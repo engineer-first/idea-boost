@@ -109,12 +109,13 @@ import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useBoardImageInput } from "../logic/use-board-image-input";
 import { useBoardImageTexts } from "../logic/use-board-image-texts";
-import { useBoardImages } from "../logic/use-board-images";
+import { type BoardImageVia, useBoardImages } from "../logic/use-board-images";
 import { useBoardShapes } from "../logic/use-board-shapes";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
 import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
+import { useFirstNoteAnalytics } from "../logic/use-first-note-analytics";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import { useFreeBoardRewrite } from "../logic/use-free-board-rewrite";
 import { useFreePresentation } from "../logic/use-free-presentation";
@@ -1751,6 +1752,11 @@ export function RoomBoard({
   // フリーボードでは、書いた人の見えている所を添えて送る。サーバーがその中の空いた所に置き、
   // 全員に同じ所で配る（画面の外や書く欄の下に出さない）。
   const { requestAddNote } = notes;
+  useFirstNoteAnalytics({
+    roomId,
+    phase: roomState.phase,
+    receipt: notes.noteCreationReceipt,
+  });
   const freeBoardPhase = roomState.phase.kind === "free";
   const { boardScrollerRef, camera: boardCamera } = boardInteractions;
   const boardLiveCamera = boardInteractions.liveCamera;
@@ -1813,7 +1819,7 @@ export function RoomBoard({
     ],
   );
   const placeBoardImageSources = useCallback(
-    (sources: BoardImageSource[]) => {
+    (sources: BoardImageSource[], via: BoardImageVia) => {
       const viewport = boardScrollerRef.current;
       if (!viewport) return;
       const rect = viewport.getBoundingClientRect();
@@ -1823,7 +1829,7 @@ export function RoomBoard({
         camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
       });
       if (!area) return;
-      void addBoardImages(sources, area, boardImageObstacles());
+      void addBoardImages(sources, area, boardImageObstacles(), via);
     },
     [
       addBoardImages,
@@ -1833,12 +1839,12 @@ export function RoomBoard({
       boardImageObstacles,
     ],
   );
-  const { showNotice: showBoardImageNotice } = boardImages;
+  const { reject: rejectBoardImage } = boardImages;
   useBoardImageInput({
     enabled: imageBoardEnabled,
     onSources: placeBoardImageSources,
-    onRejected: () => showBoardImageNotice("format"),
-    onFigma: () => showBoardImageNotice("figma"),
+    onRejected: (via) => rejectBoardImage(via, "format"),
+    onFigma: () => rejectBoardImage("paste", "figma"),
   });
   // 引きずっている間は、選んだ画面の操作の列を隠す（付箋と同じ）。
   const [boardImageDragging, setBoardImageDragging] = useState(false);
@@ -2309,8 +2315,9 @@ export function RoomBoard({
             onFiles={(files) => {
               void boardImageSourcesFromFiles(files).then(
                 ({ sources, rejected }) => {
-                  if (sources.length > 0) placeBoardImageSources(sources);
-                  if (rejected) showBoardImageNotice("format");
+                  if (sources.length > 0)
+                    placeBoardImageSources(sources, "pick");
+                  if (rejected) rejectBoardImage("pick", "format");
                 },
               );
             }}

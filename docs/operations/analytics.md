@@ -60,6 +60,12 @@ WHERE event LIKE 'voice_input_%'
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
 ```
 
 ホームの入口（テーマの例・自分でカスタマイズ・残した流れ）が使われているかを見るイベント：
@@ -85,6 +91,12 @@ WHERE event IN ('theme_example_used', 'room_customize_opened', 'room_preset_sele
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
 GROUP BY event, example, preset, source, start
 ORDER BY event, n DESC
 ```
@@ -98,6 +110,10 @@ ORDER BY event, n DESC
 | `advance_notice_held` | 進む予告の帯で「まって！」を押した | `kind`：今のステップの種類 |
 | `notes_undeleted` | フリーボードで自分が消した付箋を戻した | `via`：`notice`（消した直後の通知の「元に戻す」）・`history`（Ctrl/⌘+Z・道具欄の元に戻す）、`count`：`1`・`2-plus`（まとめて戻した枚数） |
 | `room_operation_rejected` | ボードの操作をルームが断ったが、どの操作にも結び付かない（画面にも理由を通知する。状態の行き違いか不具合の手がかり） | `code`：`forbidden`・`not-found`・`invalid-message`・`phase-not-ready` など断りの種類、`board`：`free`（フリーボード）・`step`（流れに沿う） |
+
+| イベント | いつ | 値 |
+| - | - | - |
+| `note_first_added` | 参加者がそのルームで初めて自分の付箋を出した（作れたと届いた）。端末ごと・ルームごとに 1 回（印は端末の localStorage に置き、ルーム ID は送らない） | `board`：`step`（流れに沿う）・`free`、`kind`：`write`・`share`・`group` などステップの種類（フリーボードは `free`）、流れに沿う盤面では `phase`・`step`：ステップの番号 |
 
 途中で離れた場所は、同じ人（`distinct_id`）の最後の `room_step_entered` で見る。その後に `room_completed` が無ければ、そのステップで離れた。フリーボードは成果を公開しない（`room_completed` が出ない）ので、下の例では除く。
 
@@ -117,10 +133,46 @@ FROM (
       SELECT distinct_id FROM person_distinct_ids
       WHERE toString(person.properties.is_team) = 'true'
     )
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE properties.utm_source = 'agent-check'
+        AND timestamp >= now() - INTERVAL 90 DAY
+    )
   GROUP BY distinct_id
 )
 WHERE completed = 0
 GROUP BY last_step
+ORDER BY people DESC
+```
+
+最後のステップで、付箋を書いてから離れたか、書かずに離れたかは `note_first_added` で分ける。
+
+```sql
+-- 直近 7 日：完了しなかった参加者が最後にいたステップと、付箋を 1 枚でも出したか（運営チーム・確認用の端末を除く）
+SELECT last_step, wrote > 0 AS wrote_note, count() AS people
+FROM (
+  SELECT distinct_id,
+    argMaxIf(concat(toString(properties.phase), '-', toString(properties.step), ' ', toString(properties.kind)), timestamp, event = 'room_step_entered') AS last_step,
+    countIf(event = 'note_first_added') AS wrote,
+    countIf(event = 'room_completed') AS completed
+  FROM events
+  WHERE event IN ('room_step_entered', 'room_completed', 'note_first_added')
+    AND coalesce(toString(properties.kind), '') != 'free'
+    AND timestamp >= now() - INTERVAL 7 DAY
+    AND coalesce(toString(properties.is_team), '') != 'true'
+    AND distinct_id NOT IN (
+      SELECT distinct_id FROM person_distinct_ids
+      WHERE toString(person.properties.is_team) = 'true'
+    )
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE properties.utm_source = 'agent-check'
+        AND timestamp >= now() - INTERVAL 90 DAY
+    )
+  GROUP BY distinct_id
+)
+WHERE completed = 0
+GROUP BY last_step, wrote_note
 ORDER BY people DESC
 ```
 
@@ -129,7 +181,7 @@ AI のボタンが押されたか、うまくいったかを見るイベント�
 | イベント | いつ | 値 |
 | - | - | - |
 | `ai_requested` | AI のボタンを押した | `feature`：`grouping-preview`（整理の「AI でグループ分け」で案を開く）・`grouping-apply`（「これにする」）・`recipe-consult`（開始待ちの「どんな場面？」の相談）・`outcome-research`（成果画面の調査の手順）・`outcome-artifact`（成果画面の制作依頼文）。グループ分けでは、フリーボードなら `board`：`free`、既定（似た内容）でない分け方なら `style`：`broad`・`fine` を添える |
-| `ai_finished` | 結果が届いた・失敗した | `feature`、`result`：`success`・`failed`、`reason`（分かるときだけ）：グループ分けの案は `not-now`・`disabled`・`too-few`・`limit`・`failed`（「これにする」が断られたときは理由なし）、相談は `rejected`・`timeout`。どの機能も、送れなかったときは `not-sent`、返事を待つ間につなぎ直したときは `disconnected` |
+| `ai_finished` | 結果が届いた・失敗した | `feature`、`result`：`success`・`failed`、`reason`（分かるときだけ）：グループ分けの案は `not-now`・`disabled`・`too-few`・`limit`・`failed`（「これにする」が断られたときは理由なし）、相談は `rejected`・`timeout`。どの機能も、送れなかったときは `not-sent`、返事を待つ間につなぎ直したときは `disconnected`。グループ分けでは、返事を待つ間に画面を閉じた・ほかのページへ移った・ルームを離れたときは `closed`、ステップが進んだときは `left`、分け方を変えて頼み直したとき（前の頼み）は `replaced`（後から結果が届いても数え直さない） |
 
 ```sql
 -- 直近 7 日の AI：機能ごとの押した数と成功・失敗（運営チームの端末を除く）
@@ -145,6 +197,12 @@ WHERE event IN ('ai_requested', 'ai_finished')
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
 GROUP BY feature
 ORDER BY requested DESC
 ```
@@ -158,6 +216,7 @@ ORDER BY requested DESC
 | `ai_connect_copied` | コピーできた | `tool`（頼む文のときは無し）、`kind`：`url`・`command`・`json`・`prompt`、`place`：`card`・`manual`・`prompt` |
 | `ai_connect_connected` | ダイアログを開いている間に、つないだ AI が増えた（ほかのアプリから戻ったときに読み直して数える） | `count`：つないだ AI の数（9 で頭打ち。名前は送らない） |
 | `ai_connect_sign_in` | ゲストが「Google でログインしてつなぐ」を押した | なし |
+| `ai_connect_disconnected` | ダイアログの「外す」で、つないだ AI をすべて外せた | なし |
 
 成果が持ち出されたか、招待が送られたかを見るイベント：
 
@@ -185,6 +244,12 @@ WHERE event = 'cta_clicked'
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
 GROUP BY page, guide, cta
 ORDER BY clicks DESC
 ```
@@ -202,6 +267,12 @@ WHERE event IN ('cta_clicked', 'room_create_submitted')
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
+  )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
   )
 ```
 
@@ -223,13 +294,19 @@ WHERE event = 'video_clicked'
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
 GROUP BY page, guide, video, action
 ORDER BY clicks DESC
 ```
 
 フリーボードを開いたかは `room_step_entered` の `kind = 'free'` で、枝の道具は下の `branch_tool_used` で見る。
 
-成果画面の「次の一歩」で、出して終わりにならずに続いたかを見るイベント：
+成果の「次の一歩」で、出して終わりにならずに続いたかを見るイベント。2026-12-12（#2128・#2142）から、成果の盤面の台紙の左上「成果」のつまみの小さな入口で開く「次の一歩と検証の道具」の窓から使う（カレンダーから戻ったときは自動で開く）：
 
 | イベント | いつ | 値 |
 | - | - | - |
@@ -266,7 +343,49 @@ ORDER BY clicks DESC
 | `free_board_group` | フリーボードで選んだ付箋をグループにした・グループを解いた | `action`：`group`・`ungroup` |
 | `free_board_pen` | フリーボードのペンの種類・色・太さを変えた、消しゴムを選んだ、ペンの操作を取り消した | `action`：`kind`・`color`・`width`・`eraser`・`undo`。`kind`（`action` が `kind` のとき）：`pen`・`highlighter`。`via`：`click`・`key`（色や線の形・位置は送らない） |
 
-成果画面の PRD の入力欄で「/」の呼び出しが使われているか、どの項目が選ばれたか、表を広げているかを見るイベント（本文・入れた文は送らない）：
+フリーボードの文字・図形・線・矢印（#2148）と、盤面の画像・画面（#2164・#2182）が使われているかを見るイベント（色・位置・文字・ファイル名・中身は送らない）：
+
+| イベント | いつ | 値 |
+| - | - | - |
+| `free_board_shape_added` | フリーボードに文字・図形・線・矢印を置いた（板がいっぱいで置けないときは数えない） | `kind`：`text`・`rect`・`ellipse`・`triangle`・`line`・`arrow` |
+| `board_image_added` | 盤面に画像・画面を置けた（一度に持ち込んだ分をまとめて 1 件） | `entry`：`drop`（落とした）・`paste`（貼った）・`pick`（道具でファイルを選んだ）・`stitch`（Stitch の Code to Clipboard の貼り付けか zip。画面のコードを含むとき）、`count`：置いた枚数の帯 `1`・`2-4`・`5-plus` |
+| `board_image_failed` | 置けなかった（その場に知らせを出したとき） | `entry`（同上）、`reason`：`format`（受けられない形式・読めない画像）・`limit`（板の上限）・`too-large`・`unavailable`・`failed`（送れなかった）・`figma`（Figma 用のコピーを貼った） |
+
+完了後の盤面（成果から続けるキャンバス）で、次の道と AI への頼みが使われているかを見るイベント（渡した文・選んだ物の中身は送らない）：
+
+| イベント | いつ | 値 |
+| - | - | - |
+| `outcome_break_shown` | 完了後に「一区切り！」の札が出た（画面ごとに 1 度） | なし |
+| `outcome_break_chosen` | 札で次の道を押した・閉じた | `path`：`take`（持って帰る）・`mockup`（モックアップを考える）・`prd`（PRD を作る・開く）・`close`（盤面を見る・×・Escape） |
+| `board_ask_placed` | 頼む欄で「置く」を押した | `from`：`card`（AI のカードだけを選んで）・`picks`（付箋・画面・PRD などほかの物も選んで）・`root`（空いた AI の区画から、決めた内容の先に）、`count`（`root` 以外）：選んだ数の帯 `1`・`2-4`・`5-plus`、`kind`：`prompt`（AI に頼む）・`note`（文脈を足す） |
+| `board_ask_run` | 「自分の Claude で実行」を押した | `from`：`placed`（ほかの物と一緒に置いた直後の入口）・`card`（選んだ回答待ちのカード） |
+
+```sql
+-- 直近 7 日：完了後の盤面の次の道・頼む欄・図形・画像（運営チーム・確認用の端末を除く）
+SELECT event,
+  coalesce(toString(properties.path), toString(properties.from), toString(properties.kind), toString(properties.entry), '') AS kind,
+  coalesce(toString(properties.count), toString(properties.reason), '') AS detail,
+  count() AS n, count(DISTINCT distinct_id) AS people
+FROM events
+WHERE event IN ('outcome_break_shown', 'outcome_break_chosen', 'board_ask_placed', 'board_ask_run',
+    'free_board_shape_added', 'board_image_added', 'board_image_failed')
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
+GROUP BY event, kind, detail
+ORDER BY event, n DESC
+```
+
+成果の PRD（盤面の PRD の札・横の欄・全画面）の入力欄で「/」の呼び出しが使われているか、どの項目が選ばれたか、表を広げているかを見るイベント（本文・入れた文は送らない）：
 
 | イベント | いつ | 値 |
 | - | - | - |
@@ -303,9 +422,26 @@ WHERE event = '$pageview'
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
 ```
 
 2026-12-07 に本番のプロジェクトで実行し、文法が通ることと、印がまだ無い状態では件数が条件なしと同じ（273 件・83 人）になることを確かめた。
+
+確認用のアクセス（エージェントや人が本番の画面を確かめるときに `?utm_source=agent-check` を付けて開く）も、端末（`distinct_id`）ごと除く。
+`utm_source` は流入したページのイベントにしか付かず、同じ端末の後の操作（2026-12-14 の診断では `branch_tool_used` の 41 件中 11 件）には付かないため、イベント単位で `utm_source` を見るだけでは混ざる。上の例はどれも、次の条件を足している。
+
+```sql
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
+```
 
 ## UTM の付け方
 

@@ -1,12 +1,17 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiConnectionsResponse } from "@/contracts/ai-connections";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { AiConnectButton } from "./ai-connect-button";
 import {
   AiConnectProvider,
   useAiConnectListenRoom,
   useAiConnectRefreshOn,
 } from "./ai-connect-provider";
+
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
 
 const url = "https://ideaboost.test/api/mcp";
 const empty: AiConnectionsResponse = {
@@ -459,6 +464,11 @@ describe("自分の AI をつなぐ", () => {
     );
     await vi.waitFor(() =>
       expect(signIn).toHaveBeenCalledWith("/rooms/abc?step=prd&ai_connect=1"),
+    );
+    // 押したことは、ログインへ移る前に数える。
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+      "ai_connect_sign_in",
+      {},
     );
   });
 

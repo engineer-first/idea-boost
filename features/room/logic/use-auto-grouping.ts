@@ -112,8 +112,36 @@ export function useAutoGrouping({
     if (!visible) setOpen(false);
   }, [visible]);
 
+  // 返事を待つ間に終わった頼みを、理由の種類を添えて失敗として数える（結果は届いても使わない）。
+  // closed：画面を閉じた・離れた、left：ステップが進んだ、replaced：分け方を変えて頼み直した。
+  const abandon = useCallback(
+    (reason: "closed" | "left" | "replaced", which: "preview" | "all") => {
+      if (previewRef.current) {
+        captureAiFinished("grouping-preview", "failed", reason);
+        previewRef.current = null;
+        setPreviewPending(null);
+      }
+      if (which === "all" && pendingRef.current) {
+        captureAiFinished("grouping-apply", "failed", reason);
+        pendingRef.current = null;
+        setPending(null);
+      }
+    },
+    [],
+  );
+  useEffect(() => {
+    // タブを閉じる・別のページへ移るときは、外れる前に数える（送り切れるよう pagehide で）。
+    const onPageHide = () => abandon("closed", "all");
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      abandon("closed", "all");
+    };
+  }, [abandon]);
+
   useEffect(() => {
     if (!isGroupingStep) {
+      abandon("left", "all");
       setPending(null);
       setFailure(null);
       setOpen(false);
@@ -122,7 +150,7 @@ export function useAutoGrouping({
       setProposalError(null);
       setStyle(DEFAULT_AUTO_GROUPING_STYLE);
     }
-  }, [isGroupingStep]);
+  }, [isGroupingStep, abandon]);
 
   // カードには、届いた案のうち今この画面にある付箋だけを文と一緒に出す。
   const proposal = useMemo((): AutoGroupProposal | null => {
@@ -145,6 +173,7 @@ export function useAutoGrouping({
   const request = useCallback(
     (chosen: AutoGroupingStyle) => {
       if (!connected || phaseRevision === undefined) return;
+      abandon("replaced", "preview");
       const operationId = createId();
       previewRef.current = operationId;
       setPreviewPending(operationId);
@@ -162,7 +191,7 @@ export function useAutoGrouping({
         captureAiFinished("grouping-preview", "failed", "not-sent");
       }
     },
-    [analyticsExtra, connected, createId, phaseRevision, send],
+    [abandon, analyticsExtra, connected, createId, phaseRevision, send],
   );
 
   const preview = useCallback(() => {

@@ -11,6 +11,8 @@ import {
   type GraphContextItem,
   type GraphPlaceKind,
 } from "@/contracts/outcome-graph";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { pickBand } from "@/lib/analytics/count-band";
 import { askContext, askParents, placeAskCard } from "../logic/board-ask";
 import { claudeStartUrl } from "../logic/claude-start-url";
 import {
@@ -239,6 +241,17 @@ export function useContinuationGraph({
   });
 
   async function onPlace(kind: GraphPlaceKind, instruction: string) {
+    // 押したことと、どこから頼んだか・選んだ数の帯だけを数える。渡した文と選んだ物の中身は送らない。
+    void captureAnalyticsEvent(
+      "board_ask_placed",
+      askingRoot && rootAsk
+        ? { from: "root", kind }
+        : {
+            from: othersCount === 0 ? "card" : "picks",
+            count: pickBand(selected.length + othersCount),
+            kind,
+          },
+    );
     if (askingRoot && rootAsk) {
       const id = await state.place(kind, [GRAPH_ROOT_ID], instruction);
       if (!id) return false;
@@ -428,6 +441,9 @@ export function useContinuationGraph({
                     placedId && signedIn && byId.get(placedId)?.answer === null
                       ? runUrl(placedId)
                       : undefined
+                  }
+                  onRun={(from) =>
+                    void captureAnalyticsEvent("board_ask_run", { from })
                   }
                 />
               </div>

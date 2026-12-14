@@ -1,7 +1,7 @@
 // 続きのキャンバスに出す、元の成果の AI と PRD のカード（ADR 0059）。
 // 中身は元の成果のグラフの API で読み書きし、盤面での位置だけを続きのルームへ送る。
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import type { GraphResponse } from "@/contracts/outcome-graph";
 import {
@@ -9,6 +9,7 @@ import {
   GRAPH_FIXTURE_IDS as ids,
   mockupGraphResponseFixture,
 } from "@/contracts/outcome-graph.fixture";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   graphBoardLayout,
   graphBoardPosition,
@@ -19,6 +20,10 @@ import {
   type ContinuationGraphOptions,
   useContinuationGraph,
 } from "./use-continuation-graph";
+
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
 
 function ContinuationGraph(props: ContinuationGraphOptions) {
   const graph = useContinuationGraph(props);
@@ -41,6 +46,7 @@ function ContinuationGraph(props: ContinuationGraphOptions) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.mocked(captureAnalyticsEvent).mockClear();
 });
 
 const origin = "11111111-1111-4111-8111-111111111111";
@@ -374,4 +380,70 @@ it("空いた AI の区画から頼むと、決めた内容の先に頼み、そ
   expect(bodyOf(post)).toMatchObject({ parents: ["outcome"] });
   expect(bodyOf(post)).not.toHaveProperty("context");
   expect(onMove).toHaveBeenCalledWith(newId, 3000, 0);
+});
+
+describe("頼む欄の計測（渡した文は送らない）", () => {
+  it("カードの先に置いたら from: card と選んだ数の帯を送り、実行を押したら board_ask_run を送る", async () => {
+    setup();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /3 画面で作ると/ }),
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
+      target: { value: "画面の数を減らすと？" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "置く" }));
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_placed", {
+      from: "card",
+      count: "1",
+      kind: "prompt",
+    });
+    fireEvent.click(
+      await screen.findByRole("link", { name: /自分の Claude で実行/ }),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_run", {
+      from: "card",
+    });
+    expect(
+      JSON.stringify(vi.mocked(captureAnalyticsEvent).mock.calls),
+    ).not.toContain("画面の数を減らすと");
+  });
+
+  it("ほかの物と一緒に置いたら from: picks と数の帯を送り、置いた後の実行は from: placed にする", async () => {
+    const others = othersOf();
+    setup({ others });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /3 画面で作ると/ }),
+      { detail: 1, shiftKey: true },
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
+      target: { value: "比べて" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "置く" }));
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_placed", {
+      from: "picks",
+      count: "2-4",
+      kind: "prompt",
+    });
+    fireEvent.click(
+      await screen.findByRole("link", { name: /自分の Claude で実行/ }),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_run", {
+      from: "placed",
+    });
+  });
+
+  it("空いた区画から決めた内容の先に置いたら from: root を送る", async () => {
+    const { onMove } = setup({ others: othersOf({ chips: [] }) });
+    await screen.findByRole("list", { name: "AI と PRD のカード" });
+    fireEvent.click(screen.getByRole("button", { name: "空いた区画から頼む" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
+      target: { value: "最初の画面を考えて" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "置く" }));
+    await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_placed", {
+      from: "root",
+      kind: "prompt",
+    });
+  });
 });

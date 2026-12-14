@@ -6,7 +6,12 @@ import { buildBoardImage } from "@/contracts/board-image.fixture";
 const mocks = vi.hoisted(() => ({ shrink: vi.fn() }));
 vi.mock("./board-image-shrink", () => ({ shrinkBoardImage: mocks.shrink }));
 
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { useBoardImages } from "./use-board-images";
+
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
 
 const roomId = "60000000-0000-4000-8000-000000000000";
 const area = { x: 0, y: 0, width: 1200, height: 800 };
@@ -259,5 +264,89 @@ describe("useBoardImages", () => {
     expect(hook.result.current.undoAt).toEqual(expect.any(Number));
     act(() => hook.result.current.undo());
     expect(hook.result.current.undoAt).toBeNull();
+  });
+});
+
+describe("置いた・置けなかった画面の計測（ファイル名・中身は送らない）", () => {
+  it("落とした画像を置けたら入口と枚数の帯を送る", async () => {
+    const { hook } = setup([]);
+    mocks.shrink.mockResolvedValue({
+      blob: new Blob(["x"], { type: "image/webp" }),
+      width: 1600,
+      height: 800,
+    });
+    await act(() =>
+      hook.result.current.add(
+        [{ kind: "image", blob: new Blob(["a"], { type: "image/png" }) }],
+        area,
+        [],
+        "drop",
+      ),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_image_added", {
+      entry: "drop",
+      count: "1",
+    });
+  });
+
+  it("画面の HTML（Stitch）を貼ったら入口を stitch にし、画面の枚数を帯で送る", async () => {
+    const { hook } = setup([]);
+    const html = "<!DOCTYPE html><html><body>secret</body></html>";
+    await act(() =>
+      hook.result.current.add(
+        [
+          { kind: "html", html },
+          { kind: "html", html },
+          { kind: "html", html },
+        ],
+        area,
+        [],
+        "paste",
+      ),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_image_added", {
+      entry: "stitch",
+      count: "2-4",
+    });
+    expect(
+      JSON.stringify(vi.mocked(captureAnalyticsEvent).mock.calls),
+    ).not.toContain("secret");
+  });
+
+  it("置けなかったら入口と失敗の種類を送り、置けたとは数えない", async () => {
+    const { upload, hook } = setup([]);
+    upload.mockResolvedValueOnce(Response.json({ ok: false, reason: "limit" }));
+    await act(() =>
+      hook.result.current.add(
+        [{ kind: "code", summary: "1" }],
+        area,
+        [],
+        "drop",
+      ),
+    );
+    expect(vi.mocked(captureAnalyticsEvent).mock.calls).toEqual([
+      ["board_image_failed", { entry: "stitch", reason: "limit" }],
+    ]);
+  });
+
+  it("読めない画像は format、受けられないファイル・Figma 用のコピーは reject で数える", async () => {
+    const { hook } = setup([]);
+    mocks.shrink.mockResolvedValue(null);
+    await act(() =>
+      hook.result.current.add(
+        [{ kind: "image", blob: new Blob(["a"], { type: "image/png" }) }],
+        area,
+        [],
+        "paste",
+      ),
+    );
+    act(() => hook.result.current.reject("pick", "format"));
+    act(() => hook.result.current.reject("paste", "figma"));
+    expect(vi.mocked(captureAnalyticsEvent).mock.calls).toEqual([
+      ["board_image_failed", { entry: "paste", reason: "format" }],
+      ["board_image_failed", { entry: "pick", reason: "format" }],
+      ["board_image_failed", { entry: "paste", reason: "figma" }],
+    ]);
+    expect(hook.result.current.notice).toBe("figma");
   });
 });

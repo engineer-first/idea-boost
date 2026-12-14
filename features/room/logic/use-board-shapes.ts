@@ -16,6 +16,7 @@ import {
 } from "@/contracts/board-shape";
 import type { BoardStrokeColor } from "@/contracts/board-stroke";
 import type { ClientMessage } from "@/contracts/room-protocol";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 
 type ShapeMessage = Extract<
   ClientMessage,
@@ -227,6 +228,10 @@ export function useBoardShapes({
       latest.current.send({ type: "shape:add", shape: draft });
       // 板がいっぱいなら置かれない（サーバーが知らせる）。手元にも履歴にも残さない。
       if (latest.current.shapes.length >= BOARD_SHAPE_LIMIT) return;
+      // 置いた物の種類だけを数える。色・位置・文字は送らない。
+      void captureAnalyticsEvent("free_board_shape_added", {
+        kind: draft.kind,
+      });
       const front = latest.current.shapes.reduce(
         (max, shape) => Math.max(max, shape.z),
         0,

@@ -10,6 +10,8 @@ import {
   BoardImageUploadResponseSchema,
 } from "@/contracts/board-image";
 import type { ClientMessage } from "@/contracts/room-protocol";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { pickBand } from "@/lib/analytics/count-band";
 import { bakeScreenHtml } from "./bake-screen-html";
 import type { BoardImageSource } from "./board-image-input";
 import {
@@ -25,6 +27,20 @@ import { usePendingValues } from "./use-pending-values";
 
 /** 置けなかったときに、その場に出す知らせ。 */
 export type BoardImageNotice = BoardImageRejection | "failed" | "figma";
+
+/** 画面を板へ持ち込んだ入口。落とした・貼った・道具でファイルを選んだ。 */
+export type BoardImageVia = "drop" | "paste" | "pick";
+
+/**
+ * 計測で数える入口。画面のコード（Stitch の Code to Clipboard・zip）を含めば stitch、ほかは持ち込んだ入口。
+ * ファイル名・中身は送らない。
+ */
+export function boardImageEntry(
+  via: BoardImageVia,
+  sources: readonly BoardImageSource[],
+): BoardImageVia | "stitch" {
+  return sources.some((source) => source.kind !== "image") ? "stitch" : via;
+}
 
 // コードの画面の板の上での大きさ。要約の数行が読める大きさにする。
 const CODE_SIZE = { width: 320, height: 240 } as const;
@@ -133,8 +149,14 @@ export function useBoardImages({
       sources: readonly BoardImageSource[],
       area: BoardRect,
       obstacles: readonly BoardRect[],
+      via: BoardImageVia = "pick",
     ): Promise<void> => {
       if (!latest.current.enabled || sources.length === 0) return;
+      const entry = boardImageEntry(via, sources);
+      const fail = (reason: BoardImageNotice) => {
+        setNotice(reason);
+        void captureAnalyticsEvent("board_image_failed", { entry, reason });
+      };
       setNotice(null);
       setPending((count) => count + sources.length);
       try {
@@ -167,7 +189,7 @@ export function useBoardImages({
           }
           const shrunk = await shrinkBoardImage(source.blob);
           if (!shrunk) {
-            setNotice("format");
+            fail("format");
             return;
           }
           prepared.push({
@@ -212,10 +234,14 @@ export function useBoardImages({
             rejection = "failed";
           }
           if (rejection) {
-            setNotice(rejection);
+            fail(rejection);
             return;
           }
         }
+        void captureAnalyticsEvent("board_image_added", {
+          entry,
+          count: pickBand(prepared.length),
+        });
       } finally {
         setPending((count) => Math.max(0, count - sources.length));
       }
@@ -318,6 +344,11 @@ export function useBoardImages({
     pending,
     notice,
     showNotice: setNotice,
+    /** 板へ持ち込む前に断った（受けられないファイル・Figma 用のコピー）。知らせて、失敗として数える。 */
+    reject: useCallback((via: BoardImageVia, reason: BoardImageNotice) => {
+      setNotice(reason);
+      void captureAnalyticsEvent("board_image_failed", { entry: via, reason });
+    }, []),
     dismissNotice: useCallback(() => setNotice(null), []),
     add,
     selectedIds,
