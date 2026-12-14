@@ -104,6 +104,7 @@ import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import type { Decision, Member } from "../logic/room-reducer";
+import { getSettledRect } from "../logic/settled-rect";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
@@ -149,6 +150,7 @@ import type { MoveHistoryControlsProps } from "../molecules/move-history-control
 import { NoteEditCard } from "../molecules/note-edit-card";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
+import { PhaseTransitionStage } from "../molecules/phase-transition-stage";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
@@ -175,7 +177,8 @@ const MIN_FIT_AREA_HEIGHT = 200;
 
 export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
   const root = viewport.closest('[data-testid="room-board-view-root"]');
-  const area = viewport.getBoundingClientRect();
+  // フェーズの変わり目の動きの間も、動き終えたときの盤面の箱で HUD と比べる。
+  const area = getSettledRect(viewport);
   let top = 0;
   let rightInset = 0;
   let bottom = 0;
@@ -2445,6 +2448,10 @@ export function RoomBoardView({
     ] as const;
     // 付箋の層が使わない変数は、使う入れ物（左上の欄・ヒントくん）へ書く。根元へ書くと付箋の層まで
     // 引き継がれ、書いた後に寸法を読むたびに付箋を含む中身全部のスタイルを計算し直させる。
+    // フェーズの変わり目の動きの間は、盤面（ヒントくんを含む）を縮めて横に動かしている。
+    // 上の HUD の置き場所は、動き終えたときの位置で測る（動きの途中で測り直しても崩さない）。
+    const settledRectOf = (element: Element | null | undefined) =>
+      element ? getSettledRect(element) : undefined;
     const setVariable = (name: string, value: string) => {
       const holder = /^--board-(step-bar|context-top)/.test(name)
         ? root.querySelector<HTMLElement>('[data-testid="board-header-row"]')
@@ -2474,16 +2481,13 @@ export function RoomBoardView({
               '[data-testid="phase-loop-hud"], [data-testid="presenter-view-hud"]'
             : `[data-testid="${testId}"]`,
         );
-        setVariable(
-          property,
-          `${element?.getBoundingClientRect().height ?? 0}px`,
-        );
+        setVariable(property, `${settledRectOf(element)?.height ?? 0}px`);
       }
       // 先生は広い画面では現在地カードの右隣、スマホでは真下に置く。
       const locationCard = root.querySelector<HTMLElement>(
         '[data-testid="board-location-slot"]',
       );
-      const locationBounds = locationCard?.getBoundingClientRect();
+      const locationBounds = settledRectOf(locationCard);
       // スマホは決定事項の参照が現在地の下に積まれるため、先生はその下に置いて参照を隠さない。
       // 個人作業も同じ。マイ付箋の欄は先生と吹き出しの下から始まる（下の --board-private-expanded-top）。
       const references = root.querySelector<HTMLElement>(
@@ -2493,7 +2497,7 @@ export function RoomBoardView({
         window.innerWidth < 640 &&
         references &&
         references.getClientRects().length > 0
-          ? references.getBoundingClientRect().bottom
+          ? getSettledRect(references).bottom
           : 0;
       setVariable("--board-location-top", `${locationBounds?.top ?? 12}px`);
       setVariable(
@@ -2509,7 +2513,7 @@ export function RoomBoardView({
         window.innerWidth < 640 &&
         helpPanel &&
         helpPanel.getClientRects().length > 0
-          ? helpPanel.getBoundingClientRect().bottom
+          ? getSettledRect(helpPanel).bottom
           : 0;
       setVariable(
         "--board-location-bottom",
@@ -2536,9 +2540,11 @@ export function RoomBoardView({
         contextReferences !== null &&
         contextReferences.getClientRects().length > 0;
       const contextColumnRight =
-        root
-          .querySelector<HTMLElement>('[data-testid="board-context-column"]')
-          ?.getBoundingClientRect().right ?? 0;
+        settledRectOf(
+          root.querySelector<HTMLElement>(
+            '[data-testid="board-context-column"]',
+          ),
+        )?.right ?? 0;
       setVariable(
         "--board-character-left",
         characterBesideReferences
@@ -2549,13 +2555,13 @@ export function RoomBoardView({
         '[data-testid="board-step-bar"]',
       );
       if (header && stepBar && isWideBoard) {
-        const headerBounds = header.getBoundingClientRect();
-        const hud = root
-          .querySelector<HTMLElement>('[data-testid="board-control-hud"]')
-          ?.getBoundingClientRect();
-        const guide = root
-          .querySelector<HTMLElement>(characterSelector)
-          ?.getBoundingClientRect();
+        const headerBounds = getSettledRect(header);
+        const hud = settledRectOf(
+          root.querySelector<HTMLElement>('[data-testid="board-control-hud"]'),
+        );
+        const guide = settledRectOf(
+          root.querySelector<HTMLElement>(characterSelector),
+        );
         const gap = 0.75 * rem;
         const barWidth = stepBar.offsetWidth;
         const minLeft = guide ? guide.right - headerBounds.left + gap : 0;
@@ -2589,16 +2595,14 @@ export function RoomBoardView({
       // 個人で書く工程も同じにする。吹き出しは書き込み欄より上に収まり、欄の位置は動かさない。
       const characterBounds =
         window.innerWidth >= 640 && characterHint.message
-          ? root
-              .querySelector<HTMLElement>(characterSelector)
-              ?.getBoundingClientRect()
+          ? settledRectOf(root.querySelector<HTMLElement>(characterSelector))
           : undefined;
       const characterBubble = characterBounds
         ? root.querySelector<HTMLElement>(characterBubbleSelector)
         : null;
-      const controlBounds = root
-        .querySelector<HTMLElement>('[data-testid="board-control-hud"]')
-        ?.getBoundingClientRect();
+      const controlBounds = settledRectOf(
+        root.querySelector<HTMLElement>('[data-testid="board-control-hud"]'),
+      );
       const besideGap = 0.375 * rem;
       // 中央のステップの部品も、右隣に出した吹き出しと同じ段にあれば右隣の余地の終わりとして扱う。
       // 部品が下の段へ回っているとき（幅 1024 の 3-1 など）は、吹き出しの右隣を塞がない。
@@ -2609,7 +2613,7 @@ export function RoomBoardView({
         : 0;
       const stepBarBounds =
         stepBar && stepBar.getClientRects().length > 0
-          ? stepBar.getBoundingClientRect()
+          ? getSettledRect(stepBar)
           : undefined;
       const besideRight =
         controlBounds && characterBounds
@@ -2638,7 +2642,7 @@ export function RoomBoardView({
           : root.querySelector<HTMLElement>(presenterSelector);
       const presenterBounds =
         presenter && presenter.getClientRects().length > 0
-          ? presenter.getBoundingClientRect()
+          ? getSettledRect(presenter)
           : undefined;
       const wrapAvailable = characterBounds
         ? Math.min(
@@ -2702,7 +2706,7 @@ export function RoomBoardView({
         );
         const trailBounds =
           trail && trail.getClientRects().length > 0
-            ? trail.getBoundingClientRect()
+            ? getSettledRect(trail)
             : undefined;
         const trailBottom =
           trailBounds &&
@@ -2745,7 +2749,7 @@ export function RoomBoardView({
             : null;
         const guideBounds =
           guide && guide.getClientRects().length > 0
-            ? guide.getBoundingClientRect()
+            ? getSettledRect(guide)
             : undefined;
         const bubble =
           guideBounds && characterHint.message
@@ -2756,7 +2760,7 @@ export function RoomBoardView({
           guideBounds && bubble
             ? guideBounds.top + bubble.offsetTop + bubble.offsetHeight
             : 0;
-        const headerTop = header?.getBoundingClientRect().top ?? 0;
+        const headerTop = settledRectOf(header)?.top ?? 0;
         setVariable(
           "--board-context-top",
           guideBounds
@@ -2776,9 +2780,9 @@ export function RoomBoardView({
               element.getClientRects().length === 0 ||
               getComputedStyle(element).visibility === "hidden"
               ? null
-              : element.getBoundingClientRect();
+              : getSettledRect(element);
           };
-          let headerBottom = frame.getBoundingClientRect().top;
+          let headerBottom = getSettledRect(frame).top;
           for (const testId of expandedWorkspaceHeaderSurfaces) {
             // デスクトップの上端は最上段の現在地と上部メニューの真下で決め、
             // 接続案内・決定事項・開いた現在地カードはエリアの前面に重ねる。
@@ -2860,7 +2864,7 @@ export function RoomBoardView({
             : 0;
           const referenceInset =
             workspace && referenceRight > 0
-              ? referenceRight - workspace.getBoundingClientRect().left + 16
+              ? referenceRight - getSettledRect(workspace).left + 16
               : 0;
           setVariable(
             "--board-private-reference-inset",
@@ -2878,7 +2882,7 @@ export function RoomBoardView({
               Math.max(
                 88,
                 Math.floor(
-                  hintCharacter.getBoundingClientRect().bottom -
+                  getSettledRect(hintCharacter).bottom -
                     issueBounds.bottom -
                     112,
                 ),
@@ -3507,274 +3511,279 @@ export function RoomBoardView({
                   {t("switchToSelect")}
                 </p>
               ) : null}
-              <RoomBoardCanvas
-                ideaMapSettings={ideaMapSettings}
-                isPrivateNotesHandoffPending={isPrivateNotesHandoffPending}
-                reactionControls={
-                  canSendSharingReaction(phase) ? reactionControls : undefined
-                }
-                rollbackRevision={rollbackRevision}
-                moveHistory={moveHistoryControls}
-                notes={renderedNotes}
-                movePreviews={movePreviews}
-                groups={freeGroupingOff ? NO_GROUPS : groups}
-                phase={phase}
-                permissions={permissions}
-                decision={decision}
-                onDecisionClear={outcomePublished ? undefined : onDecisionClear}
-                adoptionFocusNoteId={adoptionFocusNoteId}
-                privateNotes={toolbarNotes}
-                isAdditionalWriting={isAdditionalWriting}
-                exampleNotes={exampleNotes}
-                privateNotesWorkspaceAside={
-                  currentWritingInterview ? (
-                    <WritingInterviewCards
-                      prompts={currentWritingInterview.prompts}
-                    />
-                  ) : undefined
-                }
-                isSavingBeforeShare={isSavingBeforeShare}
-                canPublishPrivateNote={
-                  !boardInteractionBlocked &&
-                  canPublishNoteInTurn(phase, sharing, currentUserId)
-                }
-                privateNotePublishBlocked={privateNotePublishBlocked}
-                sharingTurnOver={isOwnSharingTurnOver(sharing, currentUserId)}
-                expandPrivateNotesRequest={expandPrivateNotesRequest}
-                privateNoteAddRef={privateNoteAddRef}
-                noteCreationPending={noteCreationPending}
-                noteCreationReceipt={noteCreationReceipt}
-                currentUserId={currentUserId}
-                continuation={continuation}
-                continuationPick={continuationPick}
-                boardMap={boardMap}
-                strokes={strokes}
-                onAddStroke={onAddStroke}
-                onEraseStrokes={onEraseStrokes}
-                onRestoreStrokes={onRestoreStrokes}
-                shapeBoard={shapeBoard}
-                branches={branches}
-                leftBranches={leftBranches}
-                onGrowBranch={onGrowBranch}
-                branchDraftColor={branchDraftColor}
-                onRevealBounds={interactions.onRevealBounds}
-                branchStartNoteId={branchStartNoteId}
-                onBranchStartHandled={onBranchStartHandled}
-                onConnectBranch={onConnectBranch}
-                onMindMapDropIntent={onMindMapDropIntent}
-                onDisconnectBranch={onDisconnectBranch}
-                onBranchToolUsed={onBranchToolUsed}
-                onDuplicateNotes={onDuplicateNotes}
-                onPlaceNotes={onPlaceNotes}
-                onFreeBoardHoldChange={onFreeBoardHoldChange}
-                boardFeatures={boardFeatures}
-                freeVoting={isFreeVoting}
-                aiTool={freeAiTool}
-                boardImages={boardImages}
-                promptTool={promptTool}
-                freeFollowControl={
-                  // 投票中は書く欄の代わりに投票パレットが下に出るので、帯はパレットの上に積む。
-                  // 投資の欄は投票と同時には出ない（投資の間は投票を始めない。ADR 0049）。
-                  phase.kind === "free" && !isFreeVoting ? (
-                    <>
-                      {freeInvestmentControl}
-                      {presenterViewStatusControl}
-                    </>
-                  ) : undefined
-                }
-                freeModeControl={
-                  phase.kind === "free" && isAdoptMode ? (
-                    <AdoptNoteControl
-                      phaseNumber={3}
-                      isSelecting
-                      decisionContent={null}
-                      disabled={isDisconnected || boardInteractionBlocked}
-                      onStartSelection={() => setFreeDecideMode(true)}
-                      onCancelSelection={toggleFreeDecide}
-                    />
-                  ) : null
-                }
-                noteStyle={noteStyle}
-                noteCreationSupported={noteCreationSupported}
-                noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
-                selectedNoteId={selectedNoteId}
-                selectedNoteIds={selectedNoteIds}
-                interactionTool={interactionTool}
-                onToolChange={changeTool}
-                toolDisabled={
-                  rootPointerPressed ||
-                  selection.hasGesture() ||
-                  isNoteDragging ||
-                  isPanning ||
-                  voteStickerDrag !== null
-                }
-                marquee={selection.marquee}
-                pendingCandidateNoteIds={pendingCandidateNoteIds}
-                draggingNoteId={draggingNoteId}
-                localDraggingNoteId={interactions.localDraggingNoteId}
-                isDisconnected={isDisconnected}
-                boardInteractionBlocked={boardInteractionBlocked}
-                sharedNoteInlineEditing={!isPhoneBoard}
-                ideaMapSizeLevel={ideaMapSizeLevel}
-                ideaMapSizeInitialized={ideaMapSizeInitialized}
-                ideaMapSizeControls={
-                  isIdeaMapWorkspaceStep ? (
-                    <IdeaMapSizeControls
-                      sizeLevel={ideaMapSizeLevel}
-                      initialized={ideaMapSizeInitialized}
-                      isDisconnected={isDisconnected}
-                      isDragging={ideaMapIsDragging || isNoteDragging}
-                      onResize={onIdeaMapResize}
-                    />
-                  ) : undefined
-                }
-                ideaMapIsDragging={ideaMapIsDragging || isNoteDragging}
-                onIdeaMapResize={onIdeaMapResize}
-                voteRemaining={voteRemaining}
-                selectedVoteKind={selectedVoteKind}
-                pendingVoteOperations={pendingVoteOperations}
-                dragGhost={dragGhost}
-                dragPreview={dragPreview}
-                privateDropPlaceholder={privateDropPlaceholder}
-                boardScrollerRef={boardScrollerRef}
-                ideaMapPlaneRef={ideaMapPlaneRef}
-                privateToolbarRef={privateToolbarRef}
-                camera={camera}
-                liveCamera={liveCamera}
-                character={
-                  // スマホ縦では吹き出しの段を作らず、上段のヒントのボタンからシートで出す。
-                  isPhoneBoard ? null : (
-                    <BoardCharacter message={characterHint.message} />
-                  )
-                }
-                displayZoom={interactions.displayZoom}
-                gridStyle={gridStyle}
-                isPanning={isPanning}
-                onCanvasPointerDown={(event) => {
-                  handleCanvasPointerDown(event);
-                  if (
-                    !interactions.hasPan?.() &&
-                    !isNoteDragging &&
-                    voteStickerDragRef.current === null &&
-                    interactionTool === "select" &&
-                    selectedVoteKind === null &&
-                    !isAdoptMode
-                  )
-                    if (selection.onPointerDown(event))
-                      interactions.onGestureBlockedChange?.(true);
-                }}
-                onCanvasPointerMove={(event) => {
-                  if (
-                    event.buttons === 0 &&
-                    selection.hasPointer(event.pointerId)
-                  )
-                    releaseWait.wait(event.pointerId);
-                  if (!selection.onPointerMove(event))
-                    handleCanvasPointerMove(event);
-                }}
-                onCanvasPointerEnd={(event) => {
-                  if (event.type === "pointercancel") {
-                    if (selection.hasPointer(event.pointerId))
-                      selection.cancel();
-                  } else if (event.type === "lostpointercapture") {
-                    // 範囲選択は取り消さず、続いて届く離す合図で確定する。
-                    if (selection.hasPointer(event.pointerId))
-                      releaseWait.wait(event.pointerId);
-                  } else selection.onPointerEnd(event);
-                  handleCanvasPointerEnd(event);
-                }}
-                onNotePointerCaptureLost={interactions.onPointerCaptureLost}
-                onPresencePointerMove={handlePresencePointerMove}
-                onPresencePointerLeave={handlePresencePointerLeave}
-                onZoomIn={zoomIn}
-                onZoomOut={zoomOut}
-                onResetZoom={resetZoom}
-                onFitToNotes={() => {
-                  const viewport = boardScrollerRef.current;
-                  if (!viewport) return;
-                  // ヒント・マイ付箋などが広くて残りに収まらないときも、押せば効くように
-                  // パネルを無視して板全体に収め直す（断りの通知は出さない）。
-                  if (
-                    fitToNotes(getBoardFitInsets(viewport), {
-                      smooth: true,
-                    }) === false
-                  )
-                    fitToNotes(
-                      { top: 0, right: 0, bottom: 0, left: 0 },
-                      { smooth: true },
-                    );
-                }}
-                onSelect={handleNoteSelect}
-                onNoteDragStart={(noteId, event, origin) => {
-                  if (
-                    !permissions.canMoveNote ||
-                    voteStickerDragRef.current !== null
-                  )
-                    return;
-                  const ids = selection.selectionRef.current;
-                  if (ids.length > 1 && ids.includes(noteId)) {
-                    interactions.onSharedNotesDragIntent(
-                      [...ids],
-                      event,
-                      origin,
-                      noteId,
-                    );
-                    return;
+              {/* フェーズの変わり目では、本物の盤面をそのまま次の盤面の枠へ動かす。 */}
+              <PhaseTransitionStage transition={phaseTransition}>
+                <RoomBoardCanvas
+                  ideaMapSettings={ideaMapSettings}
+                  isPrivateNotesHandoffPending={isPrivateNotesHandoffPending}
+                  reactionControls={
+                    canSendSharingReaction(phase) ? reactionControls : undefined
                   }
-                  handleSharedNoteDragStart(noteId, event, origin);
-                }}
-                onNoteContentChange={onNoteContentChange}
-                draftValue={draftValue}
-                onDraftChange={onDraftChange}
-                onDraftCompositionStart={onDraftCompositionStart}
-                onDraftCompositionEnd={onDraftCompositionEnd}
-                onNoteDelete={onNoteDelete}
-                onNoteExclude={onNoteExclude}
-                onNoteRestore={onNoteRestore}
-                onNoteVote={onNoteVote}
-                onNoteVoteRemove={onNoteVoteRemove}
-                onNoteVoteStickerRemove={onNoteVoteStickerRemove}
-                onNoteVoteStickerDragStart={handleVoteStickerDragStart}
-                isAdoptMode={isAdoptMode}
-                onAdoptionFocusChange={handleCanvasAdoptionFocusChange}
-                onAdoptNote={handleAdoptNote}
-                onGroupCreate={onGroupCreate}
-                onGroupUpdateName={onGroupUpdateName}
-                onGroupDelete={onGroupDelete}
-                onGroupArrange={onGroupArrange}
-                groupingLocked={groupingLocked}
-                groupsLocked={groupingLocked || freeGroupingLocked}
-                onAddPrivateNote={(content) => {
-                  hmwHintNudge.markActivity();
-                  return content === undefined
-                    ? onAddPrivateNote()
-                    : onAddPrivateNote(content);
-                }}
-                onPrivateNoteContentChange={onPrivateNoteContentChange}
-                onPrivateNoteDelete={onPrivateNoteDelete}
-                onPrivateNoteDragStart={handlePrivateDragStart}
-                onPrivateNotePublishToView={
-                  isPhoneBoard && interactions.onPrivateNotePublishToView
-                    ? (noteId) => {
-                        // 出した付箋を選んだままにすると、盤面の付箋の操作シートが重なって開く。
-                        setSelectedNoteId(null);
-                        interactions.onPrivateNotePublishToView?.(noteId);
-                      }
-                    : undefined
-                }
-                remoteCursors={remoteCursors}
-                remoteCursorStore={remoteCursorStore}
-                isFollowingPresenterView={isFollowingPresenterView}
-                isPresenterViewOwner={isPresenterViewOwner}
-                isPresenterViewFollowedByOthers={
-                  isPresenterViewFollowedByOthers
-                }
-                presenterViewName={presenterViewName}
-                presenterViewColor={presenterViewColor}
-                presenterView={presenterView}
-                onPresenterViewChange={onPresenterViewChange}
-                onManualPanStart={onManualPanStart}
-              />
+                  rollbackRevision={rollbackRevision}
+                  moveHistory={moveHistoryControls}
+                  notes={renderedNotes}
+                  movePreviews={movePreviews}
+                  groups={freeGroupingOff ? NO_GROUPS : groups}
+                  phase={phase}
+                  permissions={permissions}
+                  decision={decision}
+                  onDecisionClear={
+                    outcomePublished ? undefined : onDecisionClear
+                  }
+                  adoptionFocusNoteId={adoptionFocusNoteId}
+                  privateNotes={toolbarNotes}
+                  isAdditionalWriting={isAdditionalWriting}
+                  exampleNotes={exampleNotes}
+                  privateNotesWorkspaceAside={
+                    currentWritingInterview ? (
+                      <WritingInterviewCards
+                        prompts={currentWritingInterview.prompts}
+                      />
+                    ) : undefined
+                  }
+                  isSavingBeforeShare={isSavingBeforeShare}
+                  canPublishPrivateNote={
+                    !boardInteractionBlocked &&
+                    canPublishNoteInTurn(phase, sharing, currentUserId)
+                  }
+                  privateNotePublishBlocked={privateNotePublishBlocked}
+                  sharingTurnOver={isOwnSharingTurnOver(sharing, currentUserId)}
+                  expandPrivateNotesRequest={expandPrivateNotesRequest}
+                  privateNoteAddRef={privateNoteAddRef}
+                  noteCreationPending={noteCreationPending}
+                  noteCreationReceipt={noteCreationReceipt}
+                  currentUserId={currentUserId}
+                  continuation={continuation}
+                  continuationPick={continuationPick}
+                  boardMap={boardMap}
+                  strokes={strokes}
+                  onAddStroke={onAddStroke}
+                  onEraseStrokes={onEraseStrokes}
+                  onRestoreStrokes={onRestoreStrokes}
+                  shapeBoard={shapeBoard}
+                  branches={branches}
+                  leftBranches={leftBranches}
+                  onGrowBranch={onGrowBranch}
+                  branchDraftColor={branchDraftColor}
+                  onRevealBounds={interactions.onRevealBounds}
+                  branchStartNoteId={branchStartNoteId}
+                  onBranchStartHandled={onBranchStartHandled}
+                  onConnectBranch={onConnectBranch}
+                  onMindMapDropIntent={onMindMapDropIntent}
+                  onDisconnectBranch={onDisconnectBranch}
+                  onBranchToolUsed={onBranchToolUsed}
+                  onDuplicateNotes={onDuplicateNotes}
+                  onPlaceNotes={onPlaceNotes}
+                  onFreeBoardHoldChange={onFreeBoardHoldChange}
+                  boardFeatures={boardFeatures}
+                  freeVoting={isFreeVoting}
+                  aiTool={freeAiTool}
+                  boardImages={boardImages}
+                  promptTool={promptTool}
+                  freeFollowControl={
+                    // 投票中は書く欄の代わりに投票パレットが下に出るので、帯はパレットの上に積む。
+                    // 投資の欄は投票と同時には出ない（投資の間は投票を始めない。ADR 0049）。
+                    phase.kind === "free" && !isFreeVoting ? (
+                      <>
+                        {freeInvestmentControl}
+                        {presenterViewStatusControl}
+                      </>
+                    ) : undefined
+                  }
+                  freeModeControl={
+                    phase.kind === "free" && isAdoptMode ? (
+                      <AdoptNoteControl
+                        phaseNumber={3}
+                        isSelecting
+                        decisionContent={null}
+                        disabled={isDisconnected || boardInteractionBlocked}
+                        onStartSelection={() => setFreeDecideMode(true)}
+                        onCancelSelection={toggleFreeDecide}
+                      />
+                    ) : null
+                  }
+                  noteStyle={noteStyle}
+                  noteCreationSupported={noteCreationSupported}
+                  noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
+                  selectedNoteId={selectedNoteId}
+                  selectedNoteIds={selectedNoteIds}
+                  interactionTool={interactionTool}
+                  onToolChange={changeTool}
+                  toolDisabled={
+                    rootPointerPressed ||
+                    selection.hasGesture() ||
+                    isNoteDragging ||
+                    isPanning ||
+                    voteStickerDrag !== null
+                  }
+                  marquee={selection.marquee}
+                  pendingCandidateNoteIds={pendingCandidateNoteIds}
+                  draggingNoteId={draggingNoteId}
+                  localDraggingNoteId={interactions.localDraggingNoteId}
+                  isDisconnected={isDisconnected}
+                  boardInteractionBlocked={boardInteractionBlocked}
+                  sharedNoteInlineEditing={!isPhoneBoard}
+                  ideaMapSizeLevel={ideaMapSizeLevel}
+                  ideaMapSizeInitialized={ideaMapSizeInitialized}
+                  ideaMapSizeControls={
+                    isIdeaMapWorkspaceStep ? (
+                      <IdeaMapSizeControls
+                        sizeLevel={ideaMapSizeLevel}
+                        initialized={ideaMapSizeInitialized}
+                        isDisconnected={isDisconnected}
+                        isDragging={ideaMapIsDragging || isNoteDragging}
+                        onResize={onIdeaMapResize}
+                      />
+                    ) : undefined
+                  }
+                  ideaMapIsDragging={ideaMapIsDragging || isNoteDragging}
+                  onIdeaMapResize={onIdeaMapResize}
+                  voteRemaining={voteRemaining}
+                  selectedVoteKind={selectedVoteKind}
+                  pendingVoteOperations={pendingVoteOperations}
+                  dragGhost={dragGhost}
+                  dragPreview={dragPreview}
+                  privateDropPlaceholder={privateDropPlaceholder}
+                  boardScrollerRef={boardScrollerRef}
+                  ideaMapPlaneRef={ideaMapPlaneRef}
+                  privateToolbarRef={privateToolbarRef}
+                  camera={camera}
+                  liveCamera={liveCamera}
+                  character={
+                    // スマホ縦では吹き出しの段を作らず、上段のヒントのボタンからシートで出す。
+                    isPhoneBoard ? null : (
+                      <BoardCharacter message={characterHint.message} />
+                    )
+                  }
+                  displayZoom={interactions.displayZoom}
+                  gridStyle={gridStyle}
+                  isPanning={isPanning}
+                  onCanvasPointerDown={(event) => {
+                    handleCanvasPointerDown(event);
+                    if (
+                      !interactions.hasPan?.() &&
+                      !isNoteDragging &&
+                      voteStickerDragRef.current === null &&
+                      interactionTool === "select" &&
+                      selectedVoteKind === null &&
+                      !isAdoptMode
+                    )
+                      if (selection.onPointerDown(event))
+                        interactions.onGestureBlockedChange?.(true);
+                  }}
+                  onCanvasPointerMove={(event) => {
+                    if (
+                      event.buttons === 0 &&
+                      selection.hasPointer(event.pointerId)
+                    )
+                      releaseWait.wait(event.pointerId);
+                    if (!selection.onPointerMove(event))
+                      handleCanvasPointerMove(event);
+                  }}
+                  onCanvasPointerEnd={(event) => {
+                    if (event.type === "pointercancel") {
+                      if (selection.hasPointer(event.pointerId))
+                        selection.cancel();
+                    } else if (event.type === "lostpointercapture") {
+                      // 範囲選択は取り消さず、続いて届く離す合図で確定する。
+                      if (selection.hasPointer(event.pointerId))
+                        releaseWait.wait(event.pointerId);
+                    } else selection.onPointerEnd(event);
+                    handleCanvasPointerEnd(event);
+                  }}
+                  onNotePointerCaptureLost={interactions.onPointerCaptureLost}
+                  onPresencePointerMove={handlePresencePointerMove}
+                  onPresencePointerLeave={handlePresencePointerLeave}
+                  onZoomIn={zoomIn}
+                  onZoomOut={zoomOut}
+                  onResetZoom={resetZoom}
+                  onFitToNotes={() => {
+                    const viewport = boardScrollerRef.current;
+                    if (!viewport) return;
+                    // ヒント・マイ付箋などが広くて残りに収まらないときも、押せば効くように
+                    // パネルを無視して板全体に収め直す（断りの通知は出さない）。
+                    if (
+                      fitToNotes(getBoardFitInsets(viewport), {
+                        smooth: true,
+                      }) === false
+                    )
+                      fitToNotes(
+                        { top: 0, right: 0, bottom: 0, left: 0 },
+                        { smooth: true },
+                      );
+                  }}
+                  onSelect={handleNoteSelect}
+                  onNoteDragStart={(noteId, event, origin) => {
+                    if (
+                      !permissions.canMoveNote ||
+                      voteStickerDragRef.current !== null
+                    )
+                      return;
+                    const ids = selection.selectionRef.current;
+                    if (ids.length > 1 && ids.includes(noteId)) {
+                      interactions.onSharedNotesDragIntent(
+                        [...ids],
+                        event,
+                        origin,
+                        noteId,
+                      );
+                      return;
+                    }
+                    handleSharedNoteDragStart(noteId, event, origin);
+                  }}
+                  onNoteContentChange={onNoteContentChange}
+                  draftValue={draftValue}
+                  onDraftChange={onDraftChange}
+                  onDraftCompositionStart={onDraftCompositionStart}
+                  onDraftCompositionEnd={onDraftCompositionEnd}
+                  onNoteDelete={onNoteDelete}
+                  onNoteExclude={onNoteExclude}
+                  onNoteRestore={onNoteRestore}
+                  onNoteVote={onNoteVote}
+                  onNoteVoteRemove={onNoteVoteRemove}
+                  onNoteVoteStickerRemove={onNoteVoteStickerRemove}
+                  onNoteVoteStickerDragStart={handleVoteStickerDragStart}
+                  isAdoptMode={isAdoptMode}
+                  onAdoptionFocusChange={handleCanvasAdoptionFocusChange}
+                  onAdoptNote={handleAdoptNote}
+                  onGroupCreate={onGroupCreate}
+                  onGroupUpdateName={onGroupUpdateName}
+                  onGroupDelete={onGroupDelete}
+                  onGroupArrange={onGroupArrange}
+                  groupingLocked={groupingLocked}
+                  groupsLocked={groupingLocked || freeGroupingLocked}
+                  onAddPrivateNote={(content) => {
+                    hmwHintNudge.markActivity();
+                    return content === undefined
+                      ? onAddPrivateNote()
+                      : onAddPrivateNote(content);
+                  }}
+                  onPrivateNoteContentChange={onPrivateNoteContentChange}
+                  onPrivateNoteDelete={onPrivateNoteDelete}
+                  onPrivateNoteDragStart={handlePrivateDragStart}
+                  onPrivateNotePublishToView={
+                    isPhoneBoard && interactions.onPrivateNotePublishToView
+                      ? (noteId) => {
+                          // 出した付箋を選んだままにすると、盤面の付箋の操作シートが重なって開く。
+                          setSelectedNoteId(null);
+                          interactions.onPrivateNotePublishToView?.(noteId);
+                        }
+                      : undefined
+                  }
+                  remoteCursors={remoteCursors}
+                  remoteCursorStore={remoteCursorStore}
+                  isFollowingPresenterView={isFollowingPresenterView}
+                  isPresenterViewOwner={isPresenterViewOwner}
+                  isPresenterViewFollowedByOthers={
+                    isPresenterViewFollowedByOthers
+                  }
+                  presenterViewName={presenterViewName}
+                  presenterViewColor={presenterViewColor}
+                  presenterView={presenterView}
+                  onPresenterViewChange={onPresenterViewChange}
+                  onManualPanStart={onManualPanStart}
+                />
+              </PhaseTransitionStage>
               {isHmwWriting ? (
                 <div
                   className="pointer-events-auto absolute bottom-3 left-3 z-40"
@@ -4056,6 +4065,13 @@ export function RoomBoardView({
                   from={phaseTransition.from}
                   to={phaseTransition.to}
                   reduced={phaseTransition.reduced}
+                  getLandingRect={() =>
+                    boardRootRef.current
+                      ?.querySelector(
+                        `[data-testid="board-reference-${phaseTransition.to === 3 ? "hmw" : "issue"}"]`,
+                      )
+                      ?.getBoundingClientRect() ?? null
+                  }
                   carryover={
                     phaseTransition.to === 3
                       ? hmwReference

@@ -22,6 +22,27 @@ describe("PhaseTransitionOverlay", () => {
     );
   });
 
+  it("決めた物を、次の盤面で本物の決定の欄が出る位置と大きさへ運ぶ", () => {
+    render(
+      <PhaseTransitionOverlay
+        from={1}
+        to={2}
+        carryover={buildCarryover()}
+        getLandingRect={() => new DOMRect(12, 60, 200, 154)}
+      />,
+    );
+
+    const overlay = screen.getByTestId("phase-transition-overlay");
+    expect(overlay.style.getPropertyValue("--landing-screen-x")).toBe("12px");
+    expect(overlay.style.getPropertyValue("--landing-screen-y")).toBe("60px");
+    expect(overlay.style.getPropertyValue("--landing-screen-width")).toBe(
+      "200px",
+    );
+    expect(overlay.style.getPropertyValue("--landing-screen-height")).toBe(
+      "154px",
+    );
+  });
+
   it("決めた物が無ければ運ぶカードを出さない", () => {
     render(<PhaseTransitionOverlay from={2} to={3} />);
     expect(
