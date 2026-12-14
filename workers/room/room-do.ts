@@ -44,6 +44,12 @@ import {
   aiRequestHandlers,
   type TakenAiRequest,
 } from "./ai-requests";
+import {
+  graphPositionHandlers,
+  graphPositionsForSnapshot,
+  outcomeItemPositionHandlers,
+  outcomeItemPositionsForSnapshot,
+} from "./continuation-board-positions";
 import { entryLockHandlers, isEntryLocked } from "./entry-lock";
 import { memberAvatarHandlers } from "./member-avatar-handlers";
 import { applyAccountName, memberNameHandlers } from "./member-name";
@@ -101,6 +107,7 @@ import type {
   CompletedSceneKind,
   LeaveOutcomeAccess,
 } from "../../contracts/completed-rooms";
+import { isGroupingLockedStep } from "../../contracts/flow-steps";
 import {
   isLobby,
   isSharingStep,
@@ -137,6 +144,7 @@ import { filterVisible, projectNoteForViewer } from "../visibility";
 import { adoptionFocusHandlers } from "./adoption-focus-handlers";
 import { getAdvanceNotice } from "./advance-notice";
 import {
+  detachAiSeat,
   forgetAiSeatOwner,
   isAiSeatUsable,
   joinAiSeat,
@@ -151,7 +159,11 @@ import {
   autoGroupingHandlers,
   generateAutoGrouping,
 } from "./auto-grouping";
-import { boardBranchHandlers, listBoardBranches } from "./board-branches";
+import {
+  boardBranchHandlers,
+  listBoardBranches,
+  listLeftBranches,
+} from "./board-branches";
 import { boardFeatureHandlers } from "./board-features";
 import { getBoardFeatures } from "./board-features-store";
 import {
@@ -163,6 +175,7 @@ import {
 } from "./board-images";
 import { boardModeHandlers } from "./board-mode";
 import { getBoardMode } from "./board-mode-store";
+import { boardShapeHandlers, listBoardShapes } from "./board-shapes";
 import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
@@ -204,6 +217,7 @@ import {
   freePresentationHandlers,
   getFreePresentation,
 } from "./free-presentation";
+import { groupArrangeHandlers } from "./group-arrange";
 import { groupHandlers, listBoardGroups } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { hostHandlers } from "./host-transfer";
@@ -239,10 +253,7 @@ import { noteStyleHandlers } from "./note-style";
 import { getNoteStyle } from "./note-style-store";
 import { noteUndeleteHandlers } from "./note-undelete";
 import { broadcastNoteUpdated, findNote, listNotes } from "./notes";
-import {
-  generatePerspectiveQuestions,
-  PerspectiveQuestionsService,
-} from "./perspective-questions";
+import { outcomeBreakHandlers, outcomeBreakSeenFor } from "./outcome-break";
 import {
   completeDueAdvanceNotice,
   completeExpiredPhaseTransition,
@@ -300,6 +311,10 @@ import {
 } from "./stitch-prompt";
 import { getTimerState, handleTimerAlarm, timerHandlers } from "./timer";
 import { listCompletedVoterIds } from "./votes";
+import {
+  generateWritingInterview,
+  WritingInterviewService,
+} from "./writing-interview";
 
 // api-worker がセッション検証済みのユーザーIDを DO へ引き継ぐヘッダー。
 // DO は外部から直接到達できないため、これは常に api-worker が設定する。
@@ -325,12 +340,16 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...boardFeatureHandlers,
   ...noteStyleHandlers,
   ...boardStrokeHandlers,
+  ...boardShapeHandlers,
   ...boardImageHandlers,
   ...boardBranchHandlers,
   ...noteUndeleteHandlers,
   ...recipeConsultHandlers,
   ...stitchPromptHandlers,
+  ...outcomeBreakHandlers,
   ...prdCardHandlers,
+  ...graphPositionHandlers,
+  ...outcomeItemPositionHandlers,
   ...aiRequestHandlers,
   ...freePresentationHandlers,
   ...adoptionFocusHandlers,
@@ -347,6 +366,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...decisionHandlers,
   ...groupHandlers,
   ...autoGroupingHandlers,
+  ...groupArrangeHandlers,
   ...demoNoteHandlers,
   ...ideaMapHandlers,
   ...phaseHandlers,
@@ -400,18 +420,44 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "note:update-content":
     case "group:auto:preview":
     case "group:auto:apply":
+    case "group:arrange":
       return message.operationId;
     default:
       return undefined;
   }
 }
 
+// 投票・2軸・決定を通った後の整理で受けない操作（handleClientMessage の前段）。
+const GROUPING_LOCKED_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set([
+  "group:create",
+  "group:update-name",
+  "group:delete",
+  "group:auto:apply",
+  "group:arrange",
+  "note:move",
+  "note:move:start",
+  "note:move:preview",
+  "note:move:commit",
+  "note:drag:start",
+  "note:drag:move",
+  "note:drag:end",
+]);
+
+// ドラッグ中の途中位置・カーソル・発表者の視点は、毎秒数十件届き、位置も票も確定しない
+// （途中位置が書くのは移動のロックの期限だけ）。これらにまでアカウントへの参加確認
+// （別の Durable Object への往復）を 1 件ずつ待つと、往復が送る間隔より遅いとき接続ごとの列に
+// 溜まり、見ている側で動きが大きく遅れて再生される。参加者であることはこの後で確かめ、
+// 移動は開始と確定のときに参加確認を通す。確定する種類をこの集合に入れない。
+const TRANSIENT_PRESENCE_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set(
+  ["note:move:preview", "cursor:update", "view:update"],
+);
+
 export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
   private readonly autoGrouping: AutoGroupingService;
   private readonly recipeConsult: RecipeConsultService;
   private readonly stitchPrompt: StitchPromptService;
-  private readonly perspectiveQuestions: PerspectiveQuestionsService;
+  private readonly writingInterviews: WritingInterviewService;
   private readonly aiRequests: AiRequestService;
   private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly prd: OutcomePrdStorage;
@@ -503,12 +549,12 @@ export class RoomDO extends DurableObject {
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
-    this.perspectiveQuestions = new PerspectiveQuestionsService({
+    this.writingInterviews = new WritingInterviewService({
       storage: ctx.storage,
       broadcaster: this.broadcaster,
-      // AI_FEATURES=disabled の環境では付箋の文を AI に渡さず、問いを出さない。
+      // AI_FEATURES=disabled の環境では付箋の文を AI に渡さず、インタビューを出さない。
       generate: settings.aiFeatures
-        ? (request) => generatePerspectiveQuestions(env.AI, request)
+        ? (request) => generateWritingInterview(env.AI, request)
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
@@ -1144,6 +1190,13 @@ export class RoomDO extends DurableObject {
    * 何度呼んでも同じ結果になる。
    */
   async forgetAccount(userId: string): Promise<void> {
+    // 盤面を抜けた後の退会は、元の成果（見返せる人の一覧に残る）にしか届かない。ここから盤面へ届ける。
+    // 見返せる人から外す前に届ける。届かなければ何も消さずに失敗し、再試行でもう一度ここへ届く。
+    const continuation = continuationRoomOf(this.sql);
+    if (continuation)
+      await namedDurableObject(this.env.ROOM_DO, continuation).forgetAccount(
+        userId,
+      );
     this.leaveMember(userId, "discard");
     this.ctx.storage.transactionSync(() => {
       this.completed.revokeViewer(userId);
@@ -1162,6 +1215,8 @@ export class RoomDO extends DurableObject {
       this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
       // 依頼文の雛形の、自分だけの下書き（ADR 0047）。
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
+      // 一区切りの案内を見た印。退会したら残さない。
+      this.sql.exec("DELETE FROM outcome_break_seen WHERE user_id=?", userId);
       // 発表ごとの投資の途中の額は、本人とつながらない形にして合計に残す（ADR 0049）。
       forgetInvestor(this.sql, userId);
       // 成果から続けたルームの、入れる人の写しと受付の作った人からも外す（ADR 0044）。
@@ -1220,6 +1275,7 @@ export class RoomDO extends DurableObject {
       beforeRemove?.();
       removeMember(this.sql, userId);
       // 依頼文の雛形の、自分だけの下書き（ADR 0047）。抜けた後の退会はこのルームに届かないことがあるので、ここで消す。
+      // 一区切りの案内を見た印は、別のルームに移って盤面に戻っても出さないよう残す（退会は元の成果から届ける）。
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
       // 発表中の人が抜けても共有が止まらないよう、同じtransactionで交代する。
       presenterPassed = passDepartedPresenter(this.sql, userId);
@@ -1440,6 +1496,7 @@ export class RoomDO extends DurableObject {
         "phase_rollback_checkpoints",
         "recipe_consultations",
         "board_strokes",
+        "board_shapes",
         "board_branches",
         "note_content_history",
         "deleted_notes",
@@ -1450,11 +1507,13 @@ export class RoomDO extends DurableObject {
         "board_image_counter",
         "stitch_prompt_drafts",
         "stitch_prompt_examples",
+        "outcome_break_seen",
         "free_presentation",
         "free_investment_entries",
         "free_investment_eligible",
         "free_investment_result",
         "free_investment_departed",
+        "continuation_board_positions",
       ]) {
         const exists = this.sql
           .exec(
@@ -1828,7 +1887,26 @@ export class RoomDO extends DurableObject {
     const context = this.graph.context(userId, cardId);
     if (!context) return null;
     const outcome = await this.completed.aiOutcome(userId);
-    return outcome ? { ...context, outcome } : null;
+    if (!outcome) return null;
+    const items = context.card.context;
+    // 添えた PRD は、頼んだときの写しではなく今の下書きを渡す（書いた節だけ）。
+    if (!items?.some((item) => item.kind === "prd"))
+      return { ...context, outcome };
+    const prd = await this.prdDoc.get(userId);
+    const prdText = (prd?.sections ?? [])
+      .filter((section) => section.body.trim() !== "")
+      .map((section) => `## ${section.key}\n${section.body}`)
+      .join("\n\n");
+    return {
+      ...context,
+      outcome,
+      card: {
+        ...context.card,
+        context: items.map((item) =>
+          item.kind === "prd" ? { ...item, text: prdText } : item,
+        ),
+      },
+    };
   }
 
   /** 本人がつないだ AI に渡す、決めた内容（決めていない項目は入れない）。閲覧者でなければ null。 */
@@ -1850,6 +1928,14 @@ export class RoomDO extends DurableObject {
     return namedDurableObject(this.env.ROOM_DO, roomId).getPrdBoardMaterials(
       viewer.roomId,
     );
+  }
+
+  /** 元の成果の閲覧者に、続きのルームがあればその ID を返す。閲覧者でなければ null（成果を開いたときの入り方の判断に使う）。 */
+  async continuationOfViewer(
+    userId: string,
+  ): Promise<{ roomId: string | null } | null> {
+    if (!this.completed.viewer(userId)) return null;
+    return { roomId: continuationRoomOf(this.sql) };
   }
 
   /** 元の成果の閲覧者に、続きのルームの ID を返す（ADR 0057 の待ち受けの道具から）。閲覧者でなければ null。 */
@@ -1919,6 +2005,7 @@ export class RoomDO extends DurableObject {
   async joinAiSeat(
     ownerUserId: string,
     via: "member" | "invite",
+    connectedAt: number | null,
   ): Promise<AiSeatResult<{ seatId: string }>> {
     this.closeExpiredIdleRoom();
     if (via === "member" && !this.isMember(ownerUserId))
@@ -1939,7 +2026,15 @@ export class RoomDO extends DurableObject {
         this.broadcaster,
         ownerUserId,
         isMember(this.sql, ownerUserId) ? "member" : via,
+        connectedAt,
       ),
+    );
+  }
+
+  /** 持ち主が AI を外した。席は付箋と票の印のために残し、参加者の一覧から外す（ADR 0055）。 */
+  async detachAiSeat(ownerUserId: string): Promise<void> {
+    this.ctx.storage.transactionSync(() =>
+      detachAiSeat(this.sql, this.broadcaster, ownerUserId),
     );
   }
 
@@ -2568,7 +2663,11 @@ export class RoomDO extends DurableObject {
     attachment: SocketAttachment,
     message: ClientMessage,
   ): Promise<void> {
-    if (isMember(this.sql, attachment.userId) && !isRoomClosed(this.sql)) {
+    if (
+      !TRANSIENT_PRESENCE_MESSAGES.has(message.type) &&
+      isMember(this.sql, attachment.userId) &&
+      !isRoomClosed(this.sql)
+    ) {
       const identity = this.sql
         .exec("SELECT room_id FROM shared_outcome_identity WHERE id=1")
         .toArray()[0];
@@ -2729,6 +2828,19 @@ export class RoomDO extends DurableObject {
       });
       return;
     }
+    // 同じフェーズで投票・2軸・決定を通った後の整理では、票と決定が指す物を変えないよう、
+    // グループの中身と名前を変えない。本流のグループは近さで決まるので、付箋の移動も受けない。
+    if (
+      GROUPING_LOCKED_MESSAGES.has(message.type) &&
+      isGroupingLockedStep(phase, getFlowSteps(this.sql))
+    ) {
+      ctx.reply({
+        type: "error",
+        code: "forbidden",
+        message: "投票の後の整理では、グループを変えられません。",
+      });
+      return;
+    }
     // message.type とペイロード型の相関は TS がインデックスアクセス越しに
     // 追えないため、呼び出し時だけ widening する。網羅性は
     // clientMessageHandlers の型注釈で担保済み。
@@ -2806,12 +2918,12 @@ export class RoomDO extends DurableObject {
       sharedDragEnded = true;
     };
     await handler(ctx, message);
-    // 1 人のルームで書いた枚数がそろったら、別の立場からの問いを 1 回作る（ADR 0057）。
+    // 1 人のルームで書いた枚数がそろったら、インタビューを 1 回作る（ADR 0056）。
     if (
       !rejected &&
       (message.type === "note:create" || message.type === "note:update-content")
     )
-      this.perspectiveQuestions.maybeGenerate(ctx.userId);
+      this.writingInterviews.maybeGenerate(ctx.userId);
     const votingProgressChanged = (() => {
       if (rejected || votingProgressBefore === null) return false;
       const phase = getPhase(this.sql);
@@ -2959,17 +3071,24 @@ export class RoomDO extends DurableObject {
       boardFeatures: getBoardFeatures(this.sql),
       noteStyle: getNoteStyle(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
+      shapes: phase.kind === "free" ? listBoardShapes(this.sql) : undefined,
       images: phase.kind === "free" ? listBoardImages(this.sql) : undefined,
       branches:
         phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,
+      leftBranches:
+        phase.kind === "free" ? listLeftBranches(this.sql, userId) : undefined,
       continuation: readContinuation(this.sql) ?? undefined,
       prdCard: prdCardForSnapshot(this.sql),
+      graphPositions: graphPositionsForSnapshot(this.sql),
+      outcomeItemPositions: outcomeItemPositionsForSnapshot(this.sql),
       recipeConsult: this.recipeConsult.state(),
       // 下書きは本人の分だけ入れる。
       stitchPrompt:
         phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
-      // 個人の付箋から作った問いなので、本人の分だけ入れる。
-      perspectiveQuestions: this.perspectiveQuestions.list(userId),
+      // 一区切りの案内を見たかは、本人の分だけ入れる。
+      outcomeBreakSeen: outcomeBreakSeenFor(this.sql, userId),
+      // 個人の付箋から作るインタビューなので、本人の分だけ入れる。
+      writingInterviews: this.writingInterviews.list(userId),
       aiRequests:
         phase.kind === "free" ? this.aiRequests.state(userId) : undefined,
       freePresentation:

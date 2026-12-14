@@ -4,6 +4,7 @@ import { CircleAlert, Volume2, VolumeX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import type { TimerSoundControls } from "../logic/use-room-timer-sounds";
 
 export function TimerSoundControl({
@@ -54,38 +55,39 @@ export function TimerSoundControl({
 
   return (
     <>
-      <Button
-        ref={toggleRef}
-        type="button"
-        data-testid="timer-sound-toggle"
-        aria-label={t("label")}
-        aria-pressed={enabled}
-        aria-describedby={playbackBlocked ? errorId : undefined}
-        title={title}
-        variant="outline"
-        size="icon"
-        className="board-hud absolute top-1/2 right-1 z-10 size-8 -translate-y-1/2 p-0 transition-none active:not-aria-[haspopup]:-translate-y-1/2"
-        onClick={() => {
-          if (enabled) {
-            onMute();
-          } else {
-            if (playbackBlocked) setNoticeOpen(true);
-            void onEnable();
-          }
-        }}
-      >
-        {enabled ? (
-          <Volume2 aria-hidden="true" />
-        ) : (
-          <VolumeX aria-hidden="true" />
-        )}
-        {playbackBlocked && (
-          <CircleAlert
-            aria-hidden="true"
-            className="absolute -top-1 -right-1 size-3 rounded-full bg-background text-warning"
-          />
-        )}
-      </Button>
+      <Hint label={title}>
+        <Button
+          ref={toggleRef}
+          type="button"
+          data-testid="timer-sound-toggle"
+          aria-label={t("label")}
+          aria-pressed={enabled}
+          aria-describedby={playbackBlocked ? errorId : undefined}
+          variant="outline"
+          size="icon"
+          className="board-hud absolute top-1/2 right-1 z-10 size-8 -translate-y-1/2 p-0 transition-none active:not-aria-[haspopup]:-translate-y-1/2"
+          onClick={() => {
+            if (enabled) {
+              onMute();
+            } else {
+              if (playbackBlocked) setNoticeOpen(true);
+              void onEnable();
+            }
+          }}
+        >
+          {enabled ? (
+            <Volume2 aria-hidden="true" />
+          ) : (
+            <VolumeX aria-hidden="true" />
+          )}
+          {playbackBlocked && (
+            <CircleAlert
+              aria-hidden="true"
+              className="absolute -top-1 -right-1 size-3 rounded-full bg-background text-warning"
+            />
+          )}
+        </Button>
+      </Hint>
       {playbackBlocked && (
         <span id={errorId} role="status" className="sr-only">
           {playbackMessage}

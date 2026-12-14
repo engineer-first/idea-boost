@@ -34,6 +34,7 @@ import {
   type DotVoteRemaining,
   DotVoteSticker,
   dotVoteStickerName,
+  type VoteBadgeCorner,
   type VoteDisplayMode,
 } from "@/features/dot-vote";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,33 @@ import {
 } from "../logic/decided-note-placement";
 import type { Note } from "../logic/notes-reducer";
 import { type DecideHintKind, StickyNote } from "./sticky-note";
+
+/** 枝の板で、選んだ付箋のキーを板へ渡す。子・兄弟を足す、矢印で付箋を移る。 */
+// 枝の板で、選んだ付箋が受けるキー（Tab は子、Enter は兄弟を足し、矢印で枝をたどる）。
+const BRANCH_KEY_SHORTCUTS = "Tab Enter ArrowUp ArrowDown ArrowLeft ArrowRight";
+
+export type NoteBranchKey =
+  | "child"
+  | "sibling"
+  | "ArrowUp"
+  | "ArrowDown"
+  | "ArrowLeft"
+  | "ArrowRight";
+
+export type VoteBadgePlacement = { corner: VoteBadgeCorner; raised: boolean };
+
+// 札は付箋の角から横へ 8px はみ出し、縦は内側へ 8px（本文の余白）だけ入れて残りを外へ出す
+// （高さ 28px なので外へ 20px。vote-badge.ts の voteBadgeRect）。
+const VOTE_BADGE_CORNER_CLASS = {
+  "bottom-right": "-right-2 -bottom-5",
+  "bottom-left": "-left-2 -bottom-5",
+  "top-right": "-right-2 -top-5",
+  "top-left": "-left-2 -top-5",
+} satisfies Record<VoteBadgeCorner, string>;
+
+// どの角も隣に掛かるときは、白で縁取って隣の文字から浮かせる。
+const VOTE_BADGE_RAISED_CLASS =
+  "[filter:drop-shadow(0_0_1.5px_var(--background))_drop-shadow(0_0_1.5px_var(--background))_drop-shadow(0_2px_4px_rgb(15_23_42/0.3))]";
 
 export type NoteCardProps = {
   note: Note;
@@ -56,6 +84,11 @@ export type NoteCardProps = {
    * Enter で確定・Escape で取り消しにする。マイ付箋は従来どおり Enter で改行・Escape で確定。
    */
   editsInPlace?: boolean;
+  /**
+   * 枝の板で、選んだ付箋の Tab（子を足す）・Enter（兄弟を足す）・矢印（付箋を移る）を板へ渡す。
+   * 書いている途中の Enter・Tab は、確定してから渡す。板が扱ったら true を返す。
+   */
+  onBranchKey?: (noteId: string, key: NoteBranchKey) => boolean;
   maxDisplayHeight?: number;
   /**
    * 本文の文字の大きさ（ボード上の px）。渡すと付箋の枠の高さは変えずに本文だけを
@@ -64,11 +97,21 @@ export type NoteCardProps = {
   bodyFontSize?: number;
   /** 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。 */
   noteStyle?: NoteStyle;
-  interactionTool?: "select" | "hand" | "pen";
+  interactionTool?: "select" | "hand" | "pen" | "text" | "shape";
   isMultiSelected?: boolean;
   isDecided?: boolean;
   /** 採用したときに広げる起点とはんこの角。盤面が周りの付箋・グループ名を避けて選ぶ。 */
   decisionPlacement?: DecidedNotePlacement;
+  /**
+   * 票の札を貼る角と、隣に掛かるので縁取って前に出すか。盤面が周りの付箋を避けて選ぶ。
+   * 渡さなければ右下（決定のはんこが右下なら左下）に貼る。
+   */
+  voteBadgePlacement?: VoteBadgePlacement;
+  /**
+   * 票の札を描く置き場。盤面がどの付箋より前の層に用意し、付箋の重なり順が変わっても札を隠さない。
+   * 渡さなければ付箋の中に描く。
+   */
+  voteBadgeLayer?: HTMLElement;
   /** 渡すと、決定済み付箋のはんこから確定を取り消せる。 */
   onClearDecision?: () => void;
   isAdoptionFocused?: boolean;
@@ -358,6 +401,8 @@ export function NoteCard({
   isMultiSelected = false,
   isDecided = false,
   decisionPlacement,
+  voteBadgePlacement,
+  voteBadgeLayer,
   onClearDecision,
   isAdoptionFocused = false,
   isAdoptionTargetHovered = false,
@@ -365,6 +410,7 @@ export function NoteCard({
   disabled = false,
   canEditNote,
   editsInPlace = false,
+  onBranchKey,
   canDeleteNote,
   deletesSharedNote = false,
   onDeleteSelection,
@@ -1015,6 +1061,41 @@ export function NoteCard({
     if (canExcludeNote) onExclude?.(note.id);
   }
 
+  function branchKeyOf(
+    event: React.KeyboardEvent<HTMLElement>,
+  ): NoteBranchKey | null {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+      return null;
+    if (event.key === "Tab") return "child";
+    if (event.key === "Enter") return "sibling";
+    if (
+      event.key === "ArrowUp" ||
+      event.key === "ArrowDown" ||
+      event.key === "ArrowLeft" ||
+      event.key === "ArrowRight"
+    )
+      return event.key;
+    return null;
+  }
+
+  // 選んだ 1 枚の付箋のキーを、枝の板へ渡す。板が扱ったら true。
+  function passBranchKey(event: React.KeyboardEvent<HTMLElement>): boolean {
+    if (
+      !onBranchKey ||
+      disabled ||
+      !isSelected ||
+      isMultiSelected ||
+      interactionTool !== "select" ||
+      selectedStampKind !== null
+    )
+      return false;
+    const key = branchKeyOf(event);
+    if (key === null || !onBranchKey(note.id, key)) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  }
+
   function handleKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     if (
       disabled ||
@@ -1024,6 +1105,7 @@ export function NoteCard({
     )
       return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (passBranchKey(event)) return;
     if (event.key === "Tab" && !event.shiftKey && canCandidateAction) {
       event.preventDefault();
       candidateActionRef.current?.focus();
@@ -1112,6 +1194,7 @@ export function NoteCard({
   // 打ち始めを待っている欄のキー。文字はそのまま欄に入れて編集に入り、
   // それ以外は付箋の表面と同じ操作にする（欄の中身は変えない）。
   function handleArmedKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (passBranchKey(event)) return;
     if (event.key === "Tab") {
       // 付箋の候補操作（除外・戻す）があれば、表面と同じくそちらへ移る。
       if (!event.shiftKey && canCandidateAction) {
@@ -1321,7 +1404,7 @@ export function NoteCard({
   const bubbleSize =
     noteStyle === "bubble" && bodyFontSize === undefined
       ? bubbleNoteSize(localContent, note.fontSize, {
-          bottomSpace: vote.displayMode === "hidden" ? 8 : 48,
+          bottomSpace: 8,
           extraRightSpace: decisionStampTextSpace,
         })
       : null;
@@ -1340,10 +1423,9 @@ export function NoteCard({
     paddingRight:
       stampTextPadding && !isStampOnLeft ? stampTextPadding : undefined,
   } satisfies React.CSSProperties;
-  // 本文の上は pt-2。下は pb-12、結果表示では pb-2 と票の行（h-10）で、どちらも 48px。
-  // キーボードで貼るシールはこの下の帯に置く（keyboardVoteStickerPosition）。
+  // 本文の上下は pt-2・pb-2。票は付箋の角の外にはみ出す札に出すので、中に余白を取らない。
   const textTopSpace = 8;
-  const textBottomSpace = 48;
+  const textBottomSpace = 8;
   // 枠の高さを保ったまま大きな文字で見せるとき、textarea は行の途中で切れて
   // 「…」も出せない。読むための本文を重ね、収まる行数で省く。
   const clampedBodyLines =
@@ -1356,6 +1438,97 @@ export function NoteCard({
         )
       : null;
 
+  const voteBadgeCorner: VoteBadgeCorner =
+    voteBadgePlacement?.corner ??
+    (isDecided && decisionPlacement?.stampCorner === "bottom-right"
+      ? "bottom-left"
+      : "bottom-right");
+  const voteBadgeItems = (["subjective", "objective"] as const).flatMap(
+    (kind) => {
+      if (vote.displayMode === "result") {
+        const count = note.dotVotes[kind].count ?? 0;
+        if (count <= 0) return [];
+        return [
+          <DotVoteSticker
+            key={kind}
+            kind={kind}
+            count={count}
+            aiCount={
+              note.dotVoteStickers.filter(
+                (sticker) => sticker.ai === true && sticker.kind === kind,
+              ).length
+            }
+            state="result"
+            phase={vote.phase}
+            jitterSeed={note.id}
+          />,
+        ];
+      }
+      if (vote.displayMode !== "voting") return [];
+      // 投票中は自分の票だけを、種類ごとに 1 枚の札にまとめる。札を押すと、その種類で
+      // 最後に貼った 1 票を取り消し、つかんで動かすと同じ 1 票を別の付箋へ貼り直せる。
+      const stickers = note.dotVoteStickers.filter(
+        (sticker) => sticker.kind === kind,
+      );
+      const count =
+        stickers.length > 0 ? stickers.length : note.dotVotes[kind].ownCount;
+      if (count <= 0) return [];
+      const last = stickers.at(-1);
+      const pending =
+        pendingVoteKinds.includes(kind) ||
+        stickers.some((sticker) => pendingVoteStickerIds.has(sticker.id));
+      const interactive = !disabled && vote.canVote && !pending;
+      return [
+        <span
+          key={kind}
+          // 盤面は、自分の票の札への押下を付箋への投票と分けるのにこの印を使う。
+          data-vote-own-badge={kind}
+          className="pointer-events-auto inline-flex"
+        >
+          <DotVoteSticker
+            kind={kind}
+            phase={vote.phase}
+            count={count}
+            state={pending ? "pending" : "confirmed"}
+            jitterSeed={note.id}
+            stickerIds={stickers.map((sticker) => sticker.id)}
+            onRemove={
+              !interactive
+                ? undefined
+                : last === undefined || vote.onStickerRemove === undefined
+                  ? () => vote.onVoteRemove(note.id, kind)
+                  : () => vote.onStickerRemove?.(last.id)
+            }
+            onDragStart={
+              !interactive ||
+              last === undefined ||
+              vote.onStickerDragStart === undefined
+                ? undefined
+                : (event) => vote.onStickerDragStart?.(last.id, kind, event)
+            }
+          />
+        </span>,
+      ];
+    },
+  );
+  const voteBadge =
+    voteBadgeItems.length > 0 ? (
+      <div
+        data-testid="note-vote-badge"
+        data-corner={voteBadgeCorner}
+        data-raised={voteBadgePlacement?.raised || undefined}
+        className={`pointer-events-none absolute flex items-center gap-1 ${VOTE_BADGE_CORNER_CLASS[voteBadgeCorner]} ${
+          voteBadgePlacement?.raised ? VOTE_BADGE_RAISED_CLASS : ""
+        }`}
+      >
+        {voteBadgeItems}
+      </div>
+    ) : null;
+
+  const excludedTone = note.excluded
+    ? `${isSelected || isTouchActionVisible ? "opacity-90" : "opacity-45"} grayscale`
+    : "";
+
   // 候補の操作は付箋の本体の後ろに置く（本体の ref が付いてから位置を測るため。描く先は body）。
   return (
     <>
@@ -1366,6 +1539,8 @@ export function NoteCard({
         isSelected={isSelected}
         isDecided={isDecided}
         decisionPlacement={decisionPlacement}
+        voteBadge={voteBadge}
+        voteBadgeLayer={voteBadgeLayer}
         onStampClick={onClearDecision}
         stampDisabled={disabled}
         isAdoptionFocused={isAdoptionFocused}
@@ -1383,9 +1558,11 @@ export function NoteCard({
           vote.displayMode === "voting" && vote.canVote ? true : undefined
         }
         data-excluded={note.excluded || undefined}
+        // 前の層に描く札にも、除外した付箋と同じ弱め方を付ける。
+        voteBadgeLayerClassName={excludedTone}
         className={`${className ?? "absolute"} group ${note.excluded ? "z-0" : "z-10"} ${
           note.excluded
-            ? `${isSelected || isTouchActionVisible ? "opacity-90" : "opacity-45"} grayscale transition-opacity hover:opacity-90 focus-within:opacity-90`
+            ? `${excludedTone} transition-opacity hover:opacity-90 focus-within:opacity-90`
             : ""
         }`}
         style={
@@ -1411,6 +1588,9 @@ export function NoteCard({
           // 選んだ付箋の、打ち始めを待つ入力先。盤面のキー操作は文字の入力欄として扱わない。
           // 待っている間に貼った文字は打ったのと同じく本文に入り、画像は盤面が受ける。
           data-note-key-target={isKeyTargetArmed ? "" : undefined}
+          aria-keyshortcuts={
+            isKeyTargetArmed && onBranchKey ? BRANCH_KEY_SHORTCUTS : undefined
+          }
           onPointerDown={handleEditingPointerDown}
           onPointerMove={handleEditingPointerMove}
           onPointerUp={endEditingPress}
@@ -1510,10 +1690,29 @@ export function NoteCard({
               return;
             }
             // Enter で確定、Shift+Enter で改行。確定は編集を終えた後の blur で送る。
+            // 枝の板では、確定してから Enter は兄弟・Tab は子を足す。
+            const branchNext =
+              onBranchKey &&
+              !event.shiftKey &&
+              !event.altKey &&
+              !event.ctrlKey &&
+              !event.metaKey
+                ? event.key === "Enter"
+                  ? "sibling"
+                  : event.key === "Tab"
+                    ? "child"
+                    : null
+                : null;
             if (event.key === "Enter" && !event.shiftKey && !event.altKey) {
               event.preventDefault();
               event.stopPropagation();
               setIsEditing(false);
+            }
+            if (branchNext !== null) {
+              event.preventDefault();
+              event.stopPropagation();
+              if (branchNext === "child") setIsEditing(false);
+              onBranchKey?.(note.id, branchNext);
             }
           }}
           // 拡大した本文は16px前提の枠に収まらないことがあるので、編集中だけ
@@ -1525,12 +1724,7 @@ export function NoteCard({
           } bg-transparent ${
             // ふきだしは枠の内側に余白を取り、hidane のように太字で読ませる（幅は bubbleNoteSize と同じ余白）。
             bubbleSize ? "px-3 font-bold [word-break:break-all]" : "px-2"
-          } pt-2 outline-none ${
-            vote.displayMode === "result" ||
-            (bubbleSize && vote.displayMode === "hidden")
-              ? "pb-2"
-              : "pb-12"
-          } ${isEditing ? "" : "pointer-events-none select-none"} ${
+          } pt-2 pb-2 outline-none ${isEditing ? "" : "pointer-events-none select-none"} ${
             // 待っている欄は選んだ付箋の見た目のまま。文字カーソルを出さない。
             isKeyTargetArmed ? "caret-transparent" : ""
           } ${
@@ -1564,106 +1758,6 @@ export function NoteCard({
             {localContent}
           </p>
         )}
-        {vote.displayMode === "result" ? (
-          <div
-            data-testid="note-vote-results"
-            className="pointer-events-none relative z-20 flex h-10 shrink-0 items-end gap-2 pb-2 pl-2 pr-2"
-          >
-            <DotVoteSticker
-              kind="subjective"
-              count={note.dotVotes.subjective.count ?? 0}
-              aiCount={
-                note.dotVoteStickers.filter(
-                  (sticker) =>
-                    sticker.ai === true && sticker.kind === "subjective",
-                ).length
-              }
-              state="result"
-              phase={vote.phase}
-            />
-            <DotVoteSticker
-              kind="objective"
-              count={note.dotVotes.objective.count ?? 0}
-              aiCount={
-                note.dotVoteStickers.filter(
-                  (sticker) =>
-                    sticker.ai === true && sticker.kind === "objective",
-                ).length
-              }
-              state="result"
-              phase={vote.phase}
-            />
-          </div>
-        ) : null}
-        {vote.displayMode === "voting" ? (
-          <div className="pointer-events-none absolute inset-0 z-20">
-            {(note.dotVoteStickers.length > 0
-              ? note.dotVoteStickers.map((sticker) => ({
-                  ...sticker,
-                  count: 1,
-                }))
-              : (["subjective", "objective"] as const)
-                  .filter((kind) => note.dotVotes[kind].ownCount > 0)
-                  .map((kind) => ({
-                    id: `legacy-${kind}`,
-                    kind,
-                    // 結果の集計と同じく、イチオシ！を需要ありそうより左に置く。
-                    x: kind === "subjective" ? 0.62 : 0.72,
-                    y: 0.16,
-                    count: note.dotVotes[kind].ownCount,
-                  }))
-            ).map((sticker) => (
-              <div
-                key={sticker.id}
-                data-vote-sticker-id={sticker.id}
-                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2"
-                style={{
-                  left: `${sticker.x * 100}%`,
-                  top: `${sticker.y * 100}%`,
-                }}
-              >
-                <DotVoteSticker
-                  kind={sticker.kind}
-                  phase={vote.phase}
-                  count={sticker.count}
-                  state={
-                    pendingVoteStickerIds.has(sticker.id) ||
-                    pendingVoteKinds.includes(sticker.kind)
-                      ? "pending"
-                      : "confirmed"
-                  }
-                  onRemove={
-                    disabled ||
-                    !vote.canVote ||
-                    pendingVoteStickerIds.has(sticker.id) ||
-                    pendingVoteKinds.includes(sticker.kind)
-                      ? undefined
-                      : sticker.id.startsWith("legacy-") ||
-                          vote.onStickerRemove === undefined
-                        ? () => vote.onVoteRemove(note.id, sticker.kind)
-                        : () => vote.onStickerRemove?.(sticker.id)
-                  }
-                  onDragStart={
-                    disabled ||
-                    !vote.canVote ||
-                    pendingVoteStickerIds.has(sticker.id) ||
-                    pendingVoteKinds.includes(sticker.kind) ||
-                    sticker.id.startsWith("legacy-")
-                      ? undefined
-                      : vote.onStickerDragStart === undefined
-                        ? undefined
-                        : (event) =>
-                            vote.onStickerDragStart?.(
-                              sticker.id,
-                              sticker.kind,
-                              event,
-                            )
-                  }
-                />
-              </div>
-            ))}
-          </div>
-        ) : null}
         {!isEditing && (
           // 選択・ドラッグ・キー操作を受ける透明なサーフェス。
           // button要素は対話的な子要素(textarea)を持てないため、カード全体を
@@ -1688,6 +1782,11 @@ export function NoteCard({
                   })
             }
             aria-pressed={isSelected}
+            aria-keyshortcuts={
+              onBranchKey && isSelected && !isMultiSelected
+                ? BRANCH_KEY_SHORTCUTS
+                : undefined
+            }
             aria-disabled={disabled || undefined}
             aria-haspopup={canCandidateAction ? "menu" : undefined}
             aria-expanded={canCandidateAction ? isActionMenuOpen : undefined}

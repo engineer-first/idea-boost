@@ -4,7 +4,8 @@ import { DotVotePalette, type DotVotePaletteProps } from "./dot-vote-palette";
 
 function visibleText(element: HTMLElement): string {
   const clone = element.cloneNode(true) as HTMLElement;
-  for (const hidden of clone.querySelectorAll(".sr-only")) hidden.remove();
+  for (const hidden of clone.querySelectorAll(".sr-only, [hidden]"))
+    hidden.remove();
   return clone.textContent ?? "";
 }
 
@@ -35,15 +36,51 @@ describe("DotVotePalette", () => {
       );
 
       const objective = screen.getByRole("button", {
-        name: `「${objectiveLabel}」シール 残り3票`,
+        name: `客観 ${objectiveLabel}シール 残り3票`,
       });
       expect(within(objective).getByText(objectiveLabel)).toBeVisible();
       expect(within(objective).getByText("客観")).toBeVisible();
       expect(
-        screen.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+        screen.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
       ).toBeVisible();
     },
   );
+
+  it("シールのボタンの読み上げ名は、見えている種類とシール名を見える順で含み、残りの票数も伝える", () => {
+    render(
+      <DotVotePalette
+        phase={3}
+        voteRemaining={{ subjective: 1, objective: 2 }}
+        pendingOperationCount={0}
+        feedback={null}
+        disabled={false}
+        selectedKind={null}
+        onStickerSelect={vi.fn()}
+        onStickerDragStart={vi.fn()}
+        onWithdrawOne={vi.fn()}
+      />,
+    );
+
+    // axe の label-content-name-mismatch（WCAG 2.5.3）と同じく、ボタンの中の文字
+    // （sr-only も含み、hidden は除く）を、空白をまとめて読み上げ名と比べる。
+    const collapse = (text: string) => text.replace(/\s+/g, " ").trim();
+    const textInName = (element: HTMLElement) => {
+      const clone = element.cloneNode(true) as HTMLElement;
+      for (const hidden of clone.querySelectorAll("[hidden]")) hidden.remove();
+      return clone.textContent ?? "";
+    };
+    const buttons = within(paletteRegion()).getAllByRole("button");
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(collapse(button.getAttribute("aria-label") ?? "")).toContain(
+        collapse(textInName(button)),
+      );
+    }
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "主観 イチオシ！シール 残り1票",
+      "客観 需要ありそうシール 残り2票",
+    ]);
+  });
 
   it("票種と残数を表示し、投票基準と操作手順はパレットに出さない", () => {
     render(
@@ -62,10 +99,10 @@ describe("DotVotePalette", () => {
 
     const palette = screen.getByRole("region", { name: "投票パレット" });
     const subjective = screen.getByRole("button", {
-      name: "「イチオシ！」シール 残り1票",
+      name: "主観 イチオシ！シール 残り1票",
     });
     const objective = screen.getByRole("button", {
-      name: "「需要ありそう」シール 残り2票",
+      name: "客観 需要ありそうシール 残り2票",
     });
 
     expect(within(subjective).getByText("イチオシ！")).toBeVisible();
@@ -102,7 +139,7 @@ describe("DotVotePalette", () => {
     {
       label: "通常",
       props: { voteRemaining: { subjective: 1, objective: 2 } },
-      name: "「イチオシ！」シール 残り1票",
+      name: "主観 イチオシ！シール 残り1票",
       hidden: "選んで貼る",
     },
     {
@@ -111,13 +148,13 @@ describe("DotVotePalette", () => {
         voteRemaining: { subjective: 1, objective: 2 },
         selectedKind: "subjective" as const,
       },
-      name: "「イチオシ！」シール 残り1票",
+      name: "主観 イチオシ！シール 残り1票",
       hidden: "選択中",
     },
     {
       label: "使い切り",
       props: { voteRemaining: { subjective: 0, objective: 2 } },
-      name: "「イチオシ！」シール 残り0票",
+      name: "主観 イチオシ！シール 残り0票",
       hidden: "使い切りました",
       description:
         "使い切りました 押すと、この種類の自分の最新の1票を取り消します。",
@@ -164,12 +201,12 @@ describe("DotVotePalette", () => {
         />,
       );
 
-      for (const [kind, label, limit] of [
-        ["subjective", "イチオシ！", 1],
-        ["objective", "需要ありそう", 3],
+      for (const [kind, tag, label, limit] of [
+        ["subjective", "主観", "イチオシ！", 1],
+        ["objective", "客観", "需要ありそう", 3],
       ] as const) {
         const button = screen.getByRole("button", {
-          name: `「${label}」シール 残り${remaining[kind]}票`,
+          name: `${tag} ${label}シール 残り${remaining[kind]}票`,
         });
         const pips = within(button).getAllByTestId(
           `dot-vote-remaining-pip-${kind}`,
@@ -230,7 +267,7 @@ describe("DotVotePalette", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: "「イチオシ！」シール 残り0票" }),
+      screen.getByRole("button", { name: "主観 イチオシ！シール 残り0票" }),
     );
     expect(onStickerSelect).not.toHaveBeenCalled();
   });
@@ -380,7 +417,7 @@ describe("DotVotePalette", () => {
     );
 
     const sticker = screen.getByRole("button", {
-      name: "「需要ありそう」シール 残り2票",
+      name: "客観 需要ありそうシール 残り2票",
     });
     fireEvent.pointerDown(sticker, {
       pointerId: 1,
@@ -417,7 +454,7 @@ describe("DotVotePalette", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+      screen.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
@@ -438,10 +475,10 @@ describe("DotVotePalette", () => {
     );
 
     const subjective = screen.getByRole("button", {
-      name: "「イチオシ！」シール 残り0票",
+      name: "主観 イチオシ！シール 残り0票",
     });
     const objective = screen.getByRole("button", {
-      name: "「需要ありそう」シール 残り2票",
+      name: "客観 需要ありそうシール 残り2票",
     });
 
     expect(subjective).toHaveClass(
@@ -478,7 +515,7 @@ describe("DotVotePalette", () => {
     );
 
     const selected = screen.getByRole("button", {
-      name: "「需要ありそう」シール 残り2票",
+      name: "客観 需要ありそうシール 残り2票",
     });
     expect(selected).toHaveClass(
       "border-vote-objective",
@@ -551,7 +588,7 @@ describe("DotVotePalette", () => {
     );
     expect(screen.getAllByText("使い切りました")).toHaveLength(1);
     const objective = screen.getByRole("button", {
-      name: "「需要ありそう」シール 残り1票",
+      name: "客観 需要ありそうシール 残り1票",
     });
     expect(objective).toBeEnabled();
     fireEvent.click(objective);
@@ -607,7 +644,7 @@ describe("DotVotePalette", () => {
     };
     const { rerender } = render(<DotVotePalette {...props} />);
     const button = screen.getByRole("button", {
-      name: "「イチオシ！」シール 残り1票",
+      name: "主観 イチオシ！シール 残り1票",
     });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("aria-pressed", "false");
@@ -663,9 +700,9 @@ describe("DotVotePalette", () => {
     };
     const { rerender } = render(<DotVotePalette {...props} />);
     const subjective = screen.getByRole("button", {
-      name: "「イチオシ！」シール 残り0票",
+      name: "主観 イチオシ！シール 残り0票",
     });
-    expect(within(subjective).getByText("使い切りました")).toBeVisible();
+    expect(subjective).toHaveAccessibleDescription("使い切りました");
     expect(screen.queryByText("接続待ち")).not.toBeInTheDocument();
     expect(subjective).toBeDisabled();
 
@@ -677,7 +714,7 @@ describe("DotVotePalette", () => {
     expect(props.onStickerDragStart).not.toHaveBeenCalled();
     expect(props.onWithdrawOne).toHaveBeenCalledWith("subjective");
     expect(
-      screen.getByRole("button", { name: "「需要ありそう」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 需要ありそうシール 残り3票" }),
     ).toBeEnabled();
   });
 });

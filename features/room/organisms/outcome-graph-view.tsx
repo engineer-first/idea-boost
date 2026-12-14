@@ -4,18 +4,12 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type {
-  GraphCard,
-  GraphPlaceKind,
-  GraphResponse,
-} from "@/contracts/outcome-graph";
+import type { GraphPlaceKind, GraphResponse } from "@/contracts/outcome-graph";
+import {
+  GraphAnswerDialog,
+  type GraphReadable,
+} from "../molecules/graph-answer-dialog";
 import { GraphCardList } from "../molecules/graph-card-list";
 import {
   GraphComposer,
@@ -42,7 +36,7 @@ export type OutcomeGraphViewProps = {
     error: string | null;
   };
   /** 回答の入ったカードを 1 枚選んでいるとき、全文を読める。 */
-  readable: { card: GraphCard; number: number } | null;
+  readable: GraphReadable | null;
   /** 右（狭い幅では「PRD」のタブ）に置く、みんなで直す PRD。 */
   prd: ReactNode;
   backHref: string;
@@ -187,37 +181,11 @@ export function OutcomeGraphView({
           </TabsContent>
         </Tabs>
       )}
-      <Dialog open={reading && readable !== null} onOpenChange={setReading}>
-        <DialogContent
-          aria-describedby={undefined}
-          className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {readable ? t("number", { n: readable.number }) : ""}
-            </DialogTitle>
-          </DialogHeader>
-          {readable ? (
-            <div className="space-y-4">
-              <p className="whitespace-pre-line text-base font-semibold leading-7">
-                {readable.card.instruction}
-              </p>
-              {readable.card.answer ? (
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">
-                    {readable.card.answer.model
-                      ? t("model", { model: readable.card.answer.model })
-                      : t("answer")}
-                  </p>
-                  <p className="whitespace-pre-line rounded-lg bg-secondary px-3 py-2 text-base leading-7">
-                    {readable.card.answer.body}
-                  </p>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <GraphAnswerDialog
+        readable={readable}
+        open={reading}
+        onOpenChange={setReading}
+      />
     </>
   );
 }

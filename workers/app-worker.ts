@@ -12,6 +12,7 @@
 import nextHandler from "../.open-next/worker.js";
 import { withDocumentLang } from "./lib/document-lang";
 import { rejectDisallowedIp } from "./lib/ip-allowlist";
+import { assignLandingVariant, withSetCookie } from "./lib/landing-test";
 import { servePublicPage } from "./lib/public-page-cache";
 
 type AppWorkerEnv = {
@@ -37,13 +38,17 @@ export default {
     ) {
       return env.API_WORKER.fetch(request);
     }
+    // LP の A/B テストの変種を決める（クローラーには付けない）。キャッシュのキーにも入る。
+    const assigned = assignLandingVariant(request);
     // ログインしていない閲覧者の公開ページだけ、CDN のキャッシュから返す。
     // 文書の言語（html lang）はパスで決まるので、キャッシュのキーに入れなくてよい。
-    return servePublicPage(
-      request,
+    const response = await servePublicPage(
+      assigned.request,
       env.CF_VERSION_METADATA?.id,
       ctx,
       (forwarded) => nextHandler.fetch(withDocumentLang(forwarded), env, ctx),
     );
+    // Set-Cookie はキャッシュに保存した後で足す（保存する写しに載せない）。
+    return withSetCookie(response, assigned.setCookie);
   },
 };

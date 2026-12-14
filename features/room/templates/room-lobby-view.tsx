@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
+import { Hint } from "@/components/ui/tooltip";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
 import type { RecipeConsultCard } from "@/contracts/recipe-consult";
 import type { RoomRecipeId } from "@/contracts/room-recipes";
@@ -17,7 +18,6 @@ import {
 } from "@/features/invite";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { Member } from "../logic/room-reducer";
-import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardModeControls } from "../logic/use-board-mode";
 import type { FlowStepsControls } from "../logic/use-flow-steps";
 import type { IdeaMapSettingsControls } from "../logic/use-idea-map-settings";
@@ -34,7 +34,10 @@ import { BoardFailureNotice } from "../molecules/board-failure-notice";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { LobbyFlowGuide } from "../molecules/lobby-flow-guide";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
-import { RecipeConsultPanel } from "../molecules/recipe-consult-panel";
+import {
+  RecipeConsultPanel,
+  RecipeSampleChips,
+} from "../molecules/recipe-consult-panel";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
@@ -80,9 +83,11 @@ export type RoomLobbyViewProps = {
   boardMode?: BoardModeControls;
   // 始めるフェーズ。渡さない画面や旧サーバーでは、アイデアだけ出すを選べない。
   startPhase?: StartPhaseControls;
-  boardFeatures?: BoardFeatureControls;
   noteStyle?: NoteStyleControls;
   connectedUserIds?: readonly string[];
+  // 進み方（本流・アイデアだけ出す・フリーボードなど）が決まったか。決まる前は、どれかの進み方に
+  // 見える中身（全体の流れ・進み方の説明・選択肢）を描かない。既定は決まっている。
+  settingsLoaded?: boolean;
   // 開始待ちの「AI に相談」。AI を使えない環境やサーバーでは state が null で欄を出さない。
   recipeConsult?: RecipeConsultControls & {
     apply: (
@@ -118,9 +123,9 @@ export function RoomLobbyView({
   flowSteps,
   connectedUserIds,
   recipeConsult,
+  settingsLoaded = true,
   boardMode,
   startPhase,
-  boardFeatures,
   noteStyle,
 }: RoomLobbyViewProps) {
   const locale = useLocale();
@@ -156,28 +161,37 @@ export function RoomLobbyView({
         <header className={styles.header}>
           <div className={styles.roomTitle}>
             {/* 状態が届く前に「テーマ未設定」と仮表示しない。高さは保って見出しの跳ねを防ぐ。 */}
-            <h1 aria-busy={roomName && !roomName.loaded ? true : undefined}>
+            <h1
+              aria-busy={
+                (roomName && !roomName.loaded) || (!roomName && !settingsLoaded)
+                  ? true
+                  : undefined
+              }
+            >
               {roomName ? (
                 roomName.loaded ? (
-                  <button
-                    type="button"
-                    className={styles.editRoomTrigger}
-                    // aria-label は付けない。付けると見出しの読み上げからテーマ名が消える。
-                    title={t("editTheme")}
-                    disabled={roomName.disabled || roomName.pending}
-                    onClick={roomName.request}
-                  >
-                    <span>{roomName.name ?? t("unsetTheme")}</span>
-                    <Pencil
-                      className={`size-4 ${styles.editRoomIcon}`}
-                      aria-hidden="true"
-                    />
-                  </button>
+                  <Hint label={t("editTheme")}>
+                    <button
+                      type="button"
+                      className={styles.editRoomTrigger}
+                      // aria-label は付けない。付けると見出しの読み上げからテーマ名が消える。
+                      disabled={roomName.disabled || roomName.pending}
+                      onClick={roomName.request}
+                    >
+                      <span>{roomName.name ?? t("unsetTheme")}</span>
+                      <Pencil
+                        className={`size-4 ${styles.editRoomIcon}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </Hint>
                 ) : (
                   "\u00a0"
                 )
-              ) : (
+              ) : settingsLoaded ? (
                 t("roomFallback")
+              ) : (
+                "\u00a0"
               )}
             </h1>
           </div>
@@ -324,6 +338,7 @@ export function RoomLobbyView({
         {/* PC では左の列に置く。時間の打ち替えは開始より後でよいので、読み上げ・Tab の順も開始の後。 */}
         <LobbyFlowGuide
           className={styles.guide}
+          loading={!settingsLoaded}
           stepMinutes={stepMinutes?.stepMinutes}
           onStepMinutesChange={stepMinutes?.change}
           stepMinutesDisabled={
@@ -359,11 +374,6 @@ export function RoomLobbyView({
           startPhaseDisabled={
             !startPhase || startPhase.disabled || isStarting || isLeaving
           }
-          boardFeatures={boardFeatures?.features}
-          onBoardFeaturesChange={boardFeatures?.change}
-          boardFeaturesDisabled={
-            !boardFeatures || boardFeatures.disabled || isStarting || isLeaving
-          }
           noteStyle={noteStyle?.noteStyle}
           onNoteStyleChange={noteStyle?.change}
           noteStyleDisabled={
@@ -381,6 +391,17 @@ export function RoomLobbyView({
                 }
                 currentRecipeId={recipeConsult.currentRecipeId}
                 onConsult={recipeConsult.consult}
+                onApply={recipeConsult.apply}
+              />
+            ) : null
+          }
+          recipes={
+            recipeConsult?.state ? (
+              <RecipeSampleChips
+                applyDisabled={
+                  recipeConsult.applyDisabled || isStarting || isLeaving
+                }
+                currentRecipeId={recipeConsult.currentRecipeId}
                 onApply={recipeConsult.apply}
               />
             ) : null

@@ -2,8 +2,10 @@
 // Server Action や認証は app/home/page.tsx の責務。
 // アプリ名 Idea Boost は root layout の AppHeader のみが担う。
 //
-// UX: 作成を主役にし、招待コードによる参加をすぐ下の段で小さく案内する。成果の一覧へのリンクは
-// 右下でいちばん目立たないよう、補足の文字にする。
+// UX: 最近のルームの帯の下を左右に分け、左に盤面の見本（見る物）を大きく、右に見出し・テーマ・
+// 作成・カスタマイズ（操作）を置く（2026-12-11 オーナーの決定）。人は右に結論があると思って見る。
+// 招待された方の参加は作成の下で小さく。カスタマイズの一覧は盤面と作成の下に全幅で開き、
+// ステップの並びを横長に読ませる。成果の一覧へのリンクは画面のいちばん下の補足の文字にする。
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -25,6 +27,8 @@ import { HomeErrorAlert } from "./home-error-alert";
 import { HomeNotice } from "./home-notice";
 import { HomeScrollArea } from "./home-scroll-area";
 import styles from "./home-view.module.css";
+
+const CUSTOMIZE_PANEL_ID = "home-customize";
 
 export type HomeViewProps = {
   error?: string;
@@ -59,26 +63,36 @@ export function HomeView({
         ) : (
           <ReturnRoomSection currentUserId={currentUserId} />
         )}
-        {/* 選ぶ所と右の付箋の絵が、同じ選んだ流れを見る。 */}
+        {/* 選ぶ所と盤面の絵が、同じ選んだ流れを見る。 */}
         <RoomStartChoiceProvider>
-          <CreateRoomSection
-            currentUserId={currentUserId}
-            recipePicker={
-              <RoomRecipePicker
-                name="recipe"
-                customHref="/home/flow"
-                savedFlows={
-                  <SavedRoomFlows
-                    currentUserId={currentUserId}
-                    href="/home/flow"
+          {/* 読む順は見出しと作成を先にする。PC 幅では盤面を左に置く。 */}
+          <div className={styles.split}>
+            <div className={styles.side}>
+              <CreateRoomSection
+                currentUserId={currentUserId}
+                recipePicker={
+                  <RoomRecipePicker
+                    name="recipe"
+                    customHref="/home/flow"
+                    panelContainerId={CUSTOMIZE_PANEL_ID}
+                    savedFlows={
+                      <SavedRoomFlows
+                        currentUserId={currentUserId}
+                        href="/home/flow"
+                      />
+                    }
                   />
                 }
               />
-            }
-            sample={<RoomStartSample />}
-          />
+              <JoinRoomSection />
+            </div>
+            <div className={styles.board}>
+              <RoomStartSample />
+            </div>
+          </div>
+          {/* 開いたカスタマイズの一覧。盤面と作成の並びを崩さないよう、その下に全幅で出す。 */}
+          <div id={CUSTOMIZE_PANEL_ID} className={styles.customize} />
         </RoomStartChoiceProvider>
-        <JoinRoomSection />
         <nav aria-label={t("historyAria")} className={styles.history}>
           <Link
             href="/completed-rooms"

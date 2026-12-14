@@ -26,10 +26,17 @@ describe("プリセットをもとにした設定一式", () => {
 
   it("フリーボードは、流れを使わない進め方にする", () => {
     expect(roomSetupOf("free-board")).toMatchObject({ boardMode: "free" });
+    expect(roomSetupOf("mind-map")).toMatchObject({ boardMode: "free" });
+  });
+
+  it("マインドマップは、吹き出しで書き、枝の形で自動に並べる", () => {
     expect(roomSetupOf("mind-map")).toMatchObject({
-      boardMode: "free",
-      boardFeatures: { branch: true },
+      noteStyle: "bubble",
+      boardFeatures: { autoLayout: true },
     });
+    expect(roomSetupOf("free-board").boardFeatures).not.toHaveProperty(
+      "autoLayout",
+    );
   });
 });
 

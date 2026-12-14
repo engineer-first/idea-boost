@@ -3,18 +3,13 @@
 import { ExternalLink, GitMerge, Hourglass } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ToggleGroup } from "radix-ui";
-import { useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { GraphPlaceKind } from "@/contracts/outcome-graph";
 import { cn } from "@/lib/utils";
+import type { GraphComposerMode } from "../logic/graph-composer-mode";
 
-/** 選んだカードで、次にできること。 */
-export type GraphComposerMode =
-  | { kind: "compose" }
-  | { kind: "run"; url: string }
-  | { kind: "signIn"; onSignIn: () => Promise<void> }
-  | { kind: "waitingOthers" }
-  | { kind: "blocked" };
+export type { GraphComposerMode };
 
 /**
  * 選んだカードの先に書く欄。選んだのが回答待ちの指示なら、書く代わりに実行する入口や待っていることを出す。
@@ -30,6 +25,10 @@ export function GraphComposer({
   error,
   onReadAll,
   className,
+  chips,
+  focusKey = 0,
+  placedRunUrl,
+  onRun,
 }: {
   /** 「#2・#3 の先に書く」のように、どこから続けるか。書けないときは選んだカードの番号。 */
   from: string;
@@ -42,12 +41,24 @@ export function GraphComposer({
   error: string | null;
   onReadAll?: () => void;
   className?: string;
+  /** 選んだ物の札（続きのキャンバス）。渡すと見出しの文は読み上げにだけ残す。 */
+  chips?: ReactNode;
+  /** 変わると入力欄へ移る（キーボードで選んだとき）。 */
+  focusKey?: number;
+  /** 選んだままで置いたカードを、自分の Claude で実行する入口。 */
+  placedRunUrl?: string;
+  /** 「自分の Claude で実行」を押した。置いた直後の入口（placed）か、選んだ回答待ちのカード（card）か。 */
+  onRun?: (from: "placed" | "card") => void;
 }) {
   const t = useTranslations("app.outcomeGraph");
   const headingId = useId();
   const fieldId = useId();
   const [kind, setKind] = useState<GraphPlaceKind>("prompt");
   const [text, setText] = useState("");
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (focusKey > 0) fieldRef.current?.focus({ preventScroll: true });
+  }, [focusKey]);
   const ready = text.trim() !== "" && !placing;
   async function submit() {
     if (!ready) return;
@@ -62,9 +73,10 @@ export function GraphComposer({
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id={headingId} className="text-sm font-bold">
+        <h2 id={headingId} className={chips ? "sr-only" : "text-sm font-bold"}>
           {from}
         </h2>
+        {chips ? <div className="min-w-0 flex-1">{chips}</div> : null}
         <div className="ml-auto flex items-center gap-2">
           {onReadAll ? (
             <Button variant="ghost" size="sm" onClick={onReadAll}>
@@ -125,6 +137,7 @@ export function GraphComposer({
             {t(`field.${kind}`)}
           </label>
           <textarea
+            ref={fieldRef}
             id={fieldId}
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -140,6 +153,19 @@ export function GraphComposer({
             className="w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-base leading-7"
           />
           <div className="flex items-center justify-end gap-3">
+            {placedRunUrl ? (
+              <Button asChild variant="secondary" className="min-h-11">
+                <a
+                  href={placedRunUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onRun?.("placed")}
+                >
+                  {t("run")}
+                  <ExternalLink aria-hidden="true" />
+                </a>
+              </Button>
+            ) : null}
             <Button type="submit" disabled={!ready} className="min-h-11">
               {t("place")}
             </Button>
@@ -148,7 +174,12 @@ export function GraphComposer({
       ) : mode.kind === "run" ? (
         <div className="space-y-2">
           <Button asChild className="min-h-11">
-            <a href={mode.url} target="_blank" rel="noopener noreferrer">
+            <a
+              href={mode.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onRun?.("card")}
+            >
               {t("run")}
               <ExternalLink aria-hidden="true" />
             </a>

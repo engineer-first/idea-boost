@@ -59,6 +59,17 @@ export const VotesComplete: Story = {
   },
 };
 
+// 1 人で投票するステップで自分が押した。1 票で進めるので、いまの目安も 1 票にする。
+export const SoloVoting: Story = {
+  args: {
+    cause: "self",
+    initiatorName: undefined,
+    phase: { kind: "step", phase: 1, step: 4 },
+    durationMs: 600_000,
+    soloVoting: true,
+  },
+};
+
 // 時間切れ。10秒数え、「＋1分」で1回だけ延ばせる。
 export const TimeUp: Story = {
   args: {

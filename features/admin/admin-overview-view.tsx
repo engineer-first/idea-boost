@@ -87,7 +87,11 @@ export function AdminOverviewView({
           >
             <p>{error}</p>
             {onRetry ? (
-              <Button variant="outline" className="min-h-11" onClick={onRetry}>
+              <Button
+                variant="secondary"
+                className="min-h-11"
+                onClick={onRetry}
+              >
                 <RefreshCw aria-hidden />
                 再試行
               </Button>
@@ -300,7 +304,7 @@ function PeriodPicker({
         </div>
         <Button
           type="submit"
-          variant="outline"
+          variant="secondary"
           disabled={disabled}
           className="min-h-11"
         >
@@ -448,7 +452,7 @@ function ExportSection({
         ).map(([format, label]) => (
           <Button
             key={format}
-            variant="outline"
+            variant="secondary"
             className="min-h-11"
             disabled={disabled}
             onClick={() => onExport(format)}

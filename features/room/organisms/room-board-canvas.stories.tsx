@@ -263,6 +263,153 @@ export const ResultWithSeparatedGroupMembers: Story = {
   },
 };
 
+const overlappingVotes = (subjective: number, objective: number) => ({
+  subjective: { count: subjective, votedByMe: false, ownCount: 0 },
+  objective: { count: objective, votedByMe: false, ownCount: 0 },
+});
+// 密に並んで重なった付箋。票の札は隣に掛からない角へ移り、どこも空かないときだけ縁取って前に出る。
+const OVERLAPPING_VOTED_NOTES = [
+  buildNote({
+    id: "dense-1",
+    content: "駅前にベンチを増やす",
+    x: 300,
+    y: 100,
+    color: "blue",
+    stackOrder: 1,
+    dotVotes: overlappingVotes(3, 1),
+  }),
+  buildNote({
+    id: "dense-2",
+    content: "雨の日の傘の貸し出し",
+    x: 350,
+    y: 200,
+    color: "pink",
+    stackOrder: 2,
+    dotVotes: overlappingVotes(0, 4),
+  }),
+  buildNote({
+    id: "dense-3",
+    content: "朝の通学路のあいさつ運動",
+    x: 310,
+    y: 300,
+    color: "green",
+    stackOrder: 3,
+    dotVotes: overlappingVotes(2, 0),
+  }),
+  buildNote({
+    id: "dense-4",
+    content: "図書室を夜まで開ける",
+    x: 620,
+    y: 120,
+    color: "yellow",
+    stackOrder: 4,
+    dotVotes: overlappingVotes(8, 20),
+  }),
+];
+
+export const ResultVoteBadgesOnOverlappingNotes: Story = {
+  args: {
+    phase: buildPhaseStep(5),
+    permissions: getBoardPermissions(buildPhaseStep(5)),
+    notes: OVERLAPPING_VOTED_NOTES,
+  },
+};
+
+export const ResultVoteBadgesOnOverlappingBubbles: Story = {
+  args: {
+    phase: buildPhaseStep(5),
+    permissions: getBoardPermissions(buildPhaseStep(5)),
+    noteStyle: "bubble",
+    notes: OVERLAPPING_VOTED_NOTES.map((note, index) => ({
+      ...note,
+      y: 100 + index * 40,
+    })),
+  },
+};
+
+// 四隅とも隣の付箋に掛かり、下の隣を決定して前に出した付箋（札は付箋より前の層に描くので隠れない）、
+// 票の多い付箋、札どうしが向かい合う 2 枚、票のある除外した付箋（札も付箋と同じく弱める）を並べる。
+export const ResultVoteBadgesSurroundedByDecidedNote: Story = {
+  args: {
+    phase: buildPhaseStep(5),
+    permissions: getBoardPermissions(buildPhaseStep(5)),
+    decision: buildDecision({ noteId: "surround-below", phase: 5 }),
+    notes: [
+      buildNote({
+        id: "surround-center",
+        content: "会議の前に議題を集める",
+        x: 300,
+        y: 200,
+        color: "yellow",
+        stackOrder: 2,
+        dotVotes: overlappingVotes(1, 1),
+      }),
+      buildNote({
+        id: "surround-above",
+        content: "議事録を一か所に残す",
+        x: 280,
+        y: 60,
+        color: "blue",
+        stackOrder: 3,
+      }),
+      buildNote({
+        id: "surround-below",
+        content: "資料を探さずに済ませる",
+        x: 280,
+        y: 340,
+        color: "green",
+        stackOrder: 1,
+        dotVotes: overlappingVotes(0, 2),
+      }),
+      buildNote({
+        id: "surround-many",
+        content: "担当を会議中に決める",
+        x: 620,
+        y: 80,
+        color: "pink",
+        stackOrder: 4,
+        dotVotes: overlappingVotes(3, 9),
+      }),
+      buildNote({
+        id: "surround-left",
+        content: "決めたことを読み返す",
+        x: 620,
+        y: 300,
+        color: "yellow",
+        stackOrder: 5,
+        dotVotes: overlappingVotes(1, 1),
+      }),
+      buildNote({
+        id: "surround-right",
+        content: "次の会議で振り返る",
+        x: 830,
+        y: 300,
+        color: "yellow",
+        stackOrder: 6,
+        dotVotes: overlappingVotes(0, 1),
+      }),
+      buildNote({
+        id: "surround-excluded",
+        content: "毎回の会議を録画する",
+        x: 1000,
+        y: 100,
+        color: "pink",
+        stackOrder: 8,
+        excluded: true,
+        dotVotes: overlappingVotes(1, 0),
+      }),
+      buildNote({
+        id: "surround-corner",
+        content: "宿題を一覧にする",
+        x: 1000,
+        y: 440,
+        color: "blue",
+        stackOrder: 7,
+      }),
+    ],
+  },
+};
+
 // Step 1-2 では永続グループが存在しても枠を表示しない。
 export const GroupsHiddenBeforeGrouping: Story = {
   args: {

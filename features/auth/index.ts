@@ -7,6 +7,10 @@ export {
   AccountDeletion,
   type AccountDeletionProps,
 } from "./containers/account-deletion";
+export {
+  AccountDeletionMenuItem,
+  type AccountDeletionMenuItemProps,
+} from "./containers/account-deletion-menu-item";
 export { LoginChoice, type LoginChoiceProps } from "./containers/login-choice";
 export { SignOutControl } from "./containers/sign-out-control";
 export {
@@ -63,7 +67,6 @@ export {
   type DisplayNameControls,
   useDisplayName,
 } from "./logic/use-display-name";
-export { AccountDeletedView } from "./molecules/account-deletion-view";
 export {
   AccountLinkSection,
   type AccountLinkSectionProps,

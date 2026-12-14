@@ -38,7 +38,10 @@ export type PrdDocStatus =
   | "closed";
 /** 最初の同期をこれだけ待っても終わらなければ、つながらないと知らせる。 */
 export const PRD_DOC_UNREACHABLE_MS = 12_000;
-/** いま同じ PRD を開いているほかの人。名前と色はサーバーが付けたもの。 */
+/**
+ * いま同じ PRD を開いている・打っているほかの人。名前と色はサーバーが付けたもの。
+ * 続きのキャンバスでは盤面にいる人がみな札の文書につなぐので、開いた（reading）か打っている（cursor）人だけにする。
+ */
 export type PrdPeer = {
   clientId: number;
   name: string;
@@ -65,6 +68,11 @@ function connectWebsocket(roomId: string): ConnectPrdDoc {
   };
 }
 
+type RemoteState = {
+  user?: RemoteUser;
+  reading?: unknown;
+  cursor?: unknown;
+};
 type RemoteUser = {
   name?: unknown;
   colorId?: unknown;
@@ -81,8 +89,11 @@ function paintPeers(awareness: Awareness): PrdPeer[] {
   const peers: PrdPeer[] = [];
   for (const [clientId, state] of awareness.getStates()) {
     if (clientId === awareness.clientID) continue;
-    const user = (state as { user?: RemoteUser }).user;
+    const remote = state as RemoteState;
+    const user = remote.user;
     if (!user || typeof user.name !== "string") continue;
+    // 盤面に札があるだけの人は数えない（開いていない人が見ているように見えないように）。
+    if (remote.reading !== true && remote.cursor == null) continue;
     const color = NoteColorSchema.safeParse(user.colorId);
     if (color.success) {
       const style = NOTE_COLOR_STYLES[color.data];
@@ -114,7 +125,11 @@ function samePeers(a: PrdPeer[], b: PrdPeer[]): boolean {
 /** 成果の PRD を同時に書く文書につなぐ。画面を離れたら閉じる。 */
 export function usePrdDoc(
   roomId: string,
-  options: { connect?: ConnectPrdDoc } = {},
+  options: {
+    connect?: ConnectPrdDoc;
+    /** 自分がいま PRD を開いているか。ほかの人の「一緒に書いている人」に出るかが決まる。既定は開いている。 */
+    reading?: boolean;
+  } = {},
 ): {
   doc: Y.Doc | null;
   awareness: Awareness | null;
@@ -122,6 +137,7 @@ export function usePrdDoc(
   peers: PrdPeer[];
 } {
   const connect = options.connect;
+  const reading = options.reading ?? true;
   const [session, setSession] = useState<{
     doc: Y.Doc;
     awareness: Awareness;
@@ -171,6 +187,13 @@ export function usePrdDoc(
       setPeers([]);
     };
   }, [roomId, connect]);
+
+  const awareness = session?.awareness ?? null;
+  useEffect(() => {
+    awareness?.setLocalStateField("reading", reading);
+    // 入力欄はフォーカスが外れてもカーソルを消さないので、閉じたら外す。残すと閉じた後も名札が出続ける。
+    if (!reading) awareness?.setLocalStateField("cursor", null);
+  }, [awareness, reading]);
 
   return {
     doc: session?.doc ?? null,

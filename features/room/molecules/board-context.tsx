@@ -19,6 +19,7 @@ import { usePhoneBoard } from "../logic/use-wide-board";
 import styles from "./board-context.module.css";
 import { BoardLocation } from "./board-location";
 import { BoardSheet } from "./board-sheet";
+import type { PhaseStepTrailRestartWriting } from "./phase-step-trail";
 
 export type BoardContextProps = {
   initialDisclosureId?: "hmw" | "issue" | null;
@@ -32,6 +33,8 @@ export type BoardContextProps = {
   guideControl?: ReactNode;
   // 広い画面では現在のステップと「進め方」を中央のステップバーで示すため、現在地カードごと出さない。
   locationOnNarrowOnly?: boolean;
+  // 渡したときは、現在地カードの左端に「↶ 個人」を出して個人に戻って書き足せる。
+  restartWriting?: PhaseStepTrailRestartWriting;
   // 作業中に「テーマ何だっけ」とメニューを開かずに済むよう常に見せる。渡さない画面では出さない。
   roomName?: string | null;
   // ルームの状態が届く前は高さだけ保つ。テーマが無いと分かったら出さない。
@@ -48,6 +51,7 @@ export function BoardContext({
   hmwReference,
   guideControl,
   locationOnNarrowOnly,
+  restartWriting,
   roomName,
   roomNameLoading = false,
 }: BoardContextProps) {
@@ -83,6 +87,8 @@ export function BoardContext({
   // スマホ縦では決定事項を小さな札だけにし、押すと下のシートで全文を読む（A1）。
   // 盤面の上に本文のカードを広げず、付箋の場所を残す。
   const isPhoneBoard = usePhoneBoard();
+  // アイデアマップの広い幅では、札の帯に見出しと本文を1行で並べる。
+  const showsInlineContent = usesIdeaMapViewport && !isPhoneBoard;
   // 開いたシートはステップが変わるか広い幅になったら閉じ、狭い幅へ戻っても勝手に開き直さない。
   const [sheetState, setSheetState] = useState<{
     phaseKey: string;
@@ -125,6 +131,7 @@ export function BoardContext({
         outcomePublished={outcomePublished}
         action={guideControl}
         narrowOnly={locationOnNarrowOnly}
+        restartWriting={restartWriting}
       />
       {/* テーマを付けていないルームでは「テーマ未設定」を出さない（2026-12-03 オーナーの指摘）。 */}
       {roomName !== undefined && (roomName !== null || roomNameLoading) ? (
@@ -165,10 +172,34 @@ export function BoardContext({
                 color={disclosure.reference?.color ?? null}
                 isDecided
                 decisionPresentation="reference"
-                // 盤面の付箋の高さの見積もりは下の票の段（64px）を数えないため、
                 // 中身に合わせて伸ばし、長い本文だけを上限の中でスクロールさせる。
                 style={{ height: "auto", minHeight: NOTE_HEIGHT }}
-                className={`${styles.referenceNote} max-h-60`}
+                // 票の札は付箋の上の辺からはみ出すので、枠で切れないよう上に空きを取る。
+                className={`${styles.referenceNote} max-h-60 ${
+                  disclosure.reference?.dotVotes ? "mt-5" : ""
+                }`}
+                // 右下ははんこが内側に入るので、票の札は離れた左上に、上の辺にまたがせて貼る
+                // （参照欄の枠で左が切れないよう、横には出さない）。
+                voteBadge={
+                  disclosure.reference?.dotVotes ? (
+                    <span className="absolute -top-5 left-2 flex gap-1">
+                      <DotVoteSticker
+                        kind="subjective"
+                        phase={disclosure.votePhase}
+                        state="result"
+                        count={disclosure.reference.dotVotes.subjective}
+                        jitterSeed={disclosure.reference.noteId}
+                      />
+                      <DotVoteSticker
+                        kind="objective"
+                        phase={disclosure.votePhase}
+                        state="result"
+                        count={disclosure.reference.dotVotes.objective}
+                        jitterSeed={disclosure.reference.noteId}
+                      />
+                    </span>
+                  ) : null
+                }
               >
                 <section
                   data-testid={`board-reference-${disclosure.id}-content`}
@@ -185,31 +216,20 @@ export function BoardContext({
                     {disclosure.content}
                   </p>
                 </section>
-                <div className="grid h-16 shrink-0 content-center gap-1 pl-2 pr-16">
-                  {disclosure.reference?.dotVotes ? (
-                    <>
-                      <DotVoteSticker
-                        kind="subjective"
-                        phase={disclosure.votePhase}
-                        state="result"
-                        count={disclosure.reference.dotVotes.subjective}
-                      />
-                      <DotVoteSticker
-                        kind="objective"
-                        phase={disclosure.votePhase}
-                        state="result"
-                        count={disclosure.reference.dotVotes.objective}
-                      />
-                    </>
-                  ) : null}
-                </div>
+                {/* 内側の右下に傾けて押すはんこ（44px）が本文にかからないよう、下に空きを取る。 */}
+                <div aria-hidden="true" className="h-15 shrink-0" />
               </StickyNote>
             );
             const trigger = (
               <button
                 id={triggerId}
                 type="button"
-                aria-label={usesIdeaMapViewport ? disclosure.label : undefined}
+                // 帯に本文も見せるときは、見えている文字を見える順で読み上げ名に含める（WCAG 2.5.3）。
+                aria-label={
+                  showsInlineContent
+                    ? `${disclosure.label} ${disclosure.content}`
+                    : undefined
+                }
                 aria-expanded={isOpen}
                 aria-haspopup={isPhoneBoard ? "dialog" : undefined}
                 aria-controls={isPhoneBoard ? undefined : contentId}
@@ -246,7 +266,7 @@ export function BoardContext({
                   <span className="min-w-0 max-w-full truncate">
                     {disclosure.label}
                   </span>
-                  {usesIdeaMapViewport && !isPhoneBoard ? (
+                  {showsInlineContent ? (
                     <span
                       className="min-w-[2em] flex-1 basis-0 truncate font-normal text-muted-foreground"
                       title={disclosure.content ?? undefined}

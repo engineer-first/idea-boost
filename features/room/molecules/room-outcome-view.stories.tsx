@@ -8,7 +8,6 @@ import {
   FeedbackPrompt,
   useFeedback,
 } from "@/features/feedback";
-import { OutcomeCanvasEntry } from "./outcome-canvas-entry";
 import { RoomOutcomeView } from "./room-outcome-view";
 
 const meta = {
@@ -48,23 +47,13 @@ export const Solo: Story = {
     },
   },
 };
-/** 上から ① アイデア → ② モックアップ → ③ AI と PRD → ④ 文書。次の一歩と AI の道具は文書の下に折りたたむ。 */
-export const FourSections: Story = {
+/** 上から ① アイデア → ② モックアップ。次の一歩と AI の道具はその下に折りたたむ。 */
+export const Sections: Story = {
   args: {
     mockup: (
       <section aria-label="モックアップを作る" style={{ marginTop: "2rem" }}>
         <h2 className="text-lg font-bold">モックアップを作る</h2>
         <p>画面のたたき台を作って、ここへ戻します。</p>
-      </section>
-    ),
-    canvas: <OutcomeCanvasEntry href="/completed-rooms/room/graph" />,
-    prd: (
-      <section
-        aria-label="PRD の下書き"
-        style={{ marginTop: "2rem", minHeight: "40rem" }}
-      >
-        <h2 className="text-lg font-bold">PRD の下書き</h2>
-        <p>課題・使う人・作るもの…</p>
       </section>
     ),
     followThrough: (
@@ -80,12 +69,12 @@ export const FourSections: Story = {
     ),
   },
 };
-/** 道しるべの「文書」を押した後。道しるべの下で止まり、着いた段を淡い青で示し、道しるべの丸を青にする。 */
-export const ArrivedAtDocument: Story = {
-  args: { ...FourSections.args },
+/** 道しるべの「モックアップ」を押した後。道しるべの下で止まり、着いた段を淡い青で示し、道しるべの丸を青にする。 */
+export const ArrivedAtMockup: Story = {
+  args: { ...Sections.args },
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "文書" }),
+      within(canvasElement).getByRole("button", { name: "モックアップ" }),
     );
   },
 };

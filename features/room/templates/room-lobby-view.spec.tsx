@@ -225,7 +225,7 @@ describe("招待リンク/コード", () => {
       within(invite).getByRole("button", { name: "招待リンクをコピー" }),
     ).toHaveTextContent("リンクをコピー");
     expect(
-      within(invite).getByRole("button", { name: "招待コードをコピー" }),
+      within(invite).getByRole("button", { name: / 招待コードをコピー$/ }),
     ).toHaveTextContent("ZZ99XX");
     expect(invite).not.toHaveTextContent("https://example/invite/ZZ99XX");
     expect(invite.innerHTML).not.toContain("https://example/invite/ZZ99XX");
@@ -355,7 +355,9 @@ it("待機画面でホスト=%sも現在名を確認して変更を開ける", (
   const request = vi.fn();
   renderView({ roomName: buildRoomNameControls({ request }) });
   expect(screen.getByText("J05")).toBeInTheDocument();
-  fireEvent.click(screen.getByTitle("テーマを変更"));
+  const edit = screen.getByRole("button", { name: "J05" });
+  expect(edit).toHaveAccessibleDescription("テーマを変更");
+  fireEvent.click(edit);
   expect(request).toHaveBeenCalledOnce();
 });
 

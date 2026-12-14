@@ -95,3 +95,11 @@ export const ReadOnly: Story = {
     canGroupNote: false,
   },
 };
+
+// グループを変えない間（投票後の整理・フリーボードの確定）。枠は実線、名札に錠。
+export const Locked: Story = {
+  args: {
+    canGroupNote: false,
+    locked: true,
+  },
+};

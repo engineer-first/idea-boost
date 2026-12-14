@@ -18,7 +18,8 @@ function stubClipboard(impl: () => Promise<void>) {
   });
   return writeText;
 }
-const button = () => screen.getByRole("button", { name: "招待URLをコピー" });
+const button = (value = url) =>
+  screen.getByRole("button", { name: `${value} 招待URLをコピー` });
 const clickCopy = async () => {
   await act(async () => fireEvent.click(button()));
 };
@@ -62,7 +63,9 @@ describe("CopyInviteButton", () => {
         <CopyInviteButton value="ABC234" itemLabel="招待コード" />
       </>,
     );
-    const code = screen.getByRole("button", { name: "招待コードをコピー" });
+    const code = screen.getByRole("button", {
+      name: "ABC234 招待コードをコピー",
+    });
     await act(async () => fireEvent.click(code));
     expect(writeText).toHaveBeenCalledExactlyOnceWith("ABC234");
     expect(code).toHaveTextContent("ABC234");
@@ -137,6 +140,25 @@ describe("CopyInviteButton", () => {
     expect(button()).toHaveAttribute("data-copy-state", "error");
   });
 
+  it("見えている値を読み上げ名の先頭に含め、値の代わりに文言を見せるときは対象名で呼ぶ", () => {
+    render(
+      <>
+        <CopyInviteButton value="ABC234" itemLabel="招待コード" />
+        <CopyInviteButton
+          value={url}
+          itemLabel="招待リンク"
+          label="リンクをコピー"
+        />
+      </>,
+    );
+    expect(
+      screen.getByRole("button", { name: /^ABC234 / }),
+    ).toHaveAccessibleName("ABC234 招待コードをコピー");
+    expect(
+      screen.getByRole("button", { name: "招待リンクをコピー" }),
+    ).toHaveTextContent("リンクをコピー");
+  });
+
   it("ルーム変更後は前ルームの遅い結果とタイマーを持ち越さない", async () => {
     let resolve!: () => void;
     const writeText = stubClipboard(
@@ -151,11 +173,12 @@ describe("CopyInviteButton", () => {
       <CopyInviteButton value="https://idea-flow.example/invite/NEW234" />,
     );
     await act(async () => resolve());
-    expect(button()).toHaveAttribute("data-copy-state", "idle");
-    expect(button()).toBeEnabled();
+    const next = button("https://idea-flow.example/invite/NEW234");
+    expect(next).toHaveAttribute("data-copy-state", "idle");
+    expect(next).toBeEnabled();
     expect(vi.getTimerCount()).toBe(0);
     writeText.mockResolvedValueOnce(undefined);
-    await clickCopy();
+    await act(async () => fireEvent.click(next));
     expect(writeText).toHaveBeenLastCalledWith(
       "https://idea-flow.example/invite/NEW234",
     );
@@ -177,7 +200,7 @@ describe("CopyInviteButton", () => {
     render(<CopyInviteButton value="ABC234" itemLabel="招待コード" />);
     await act(async () =>
       fireEvent.click(
-        screen.getByRole("button", { name: "招待コードをコピー" }),
+        screen.getByRole("button", { name: "ABC234 招待コードをコピー" }),
       ),
     );
     expect(captureAnalyticsEvent.mock.calls).toEqual([

@@ -151,11 +151,12 @@
         "loadFailed": "Couldn't load your saved flows."
       }
     },
-    "sectionTitle": "Create a room"
+    "titleLead": "From a real problem",
+    "titleGap": " ",
+    "titleRest": "to ideas people use."
   },
   "joinRoom": {
-    "title": "Join a room",
-    "description": "Enter the six-character invitation code shared with you.",
+    "title": "Invited?",
     "label": "Invitation code",
     "placeholder": "e.g. AB12CD",
     "codeError": "Enter six letters or numbers.",
@@ -191,6 +192,12 @@
     "editDisplayName": "Change display name",
     "about": "About Idea Boost",
     "deleteAccount": "Delete account",
+    "deleteAccountTitle": "Delete your account?",
+    "deleteAccountDescription": "This removes your sign-in details, your private notes, and your room history. Sticky notes you shared stay in the room. This can't be undone.",
+    "deleteAccountConfirm": "Delete",
+    "deleteAccountCancel": "Cancel",
+    "deleteAccountFailed": "Your account couldn't be deleted. Check your connection and try again.",
+    "deleteAccountReload": "Your sign-in has changed. Reload the page.",
     "guestSignOut": "Remove my identity from this browser",
     "logout": "Sign out"
   },
@@ -258,8 +265,7 @@
       "legend": "How to run",
       "flow": "From challenge to idea",
       "ideas": "Ideas only",
-      "free": "Free board",
-      "freeHint": "Notes appear on everyone's board as soon as you write them. The app places them for you."
+      "free": "Free board"
     },
     "skipStep": "Remove {step}",
     "skipStepShort": "Remove this step",
@@ -309,8 +315,8 @@
       }
     }
   },
-  "perspectiveQuestions": {
-    "label": "Questions from other standpoints"
+  "writingInterview": {
+    "label": "Interview"
   },
   "boardHeader": {
     "votingComplete": "Voting complete",
@@ -366,7 +372,6 @@
     "completed": "Completed",
     "current": "Current",
     "waiting": "Waiting to start",
-    "free": "Free board",
     "phaseNames": {
       "1": "Challenge",
       "2": "Question",
@@ -533,7 +538,8 @@
       "3-3": "For now, rough positions are enough",
       "3-4": "For now, it is enough that all votes are used",
       "free": "For now, it's enough to have notes to talk about"
-    }
+    },
+    "enoughSoloVote": "For now, one vote is enough"
   },
   "boardAdopt": {
     "targetNote": "note",
@@ -935,9 +941,7 @@
     "steps": {
       "nav": "Outcome steps",
       "idea": "Idea",
-      "mockup": "Mockup",
-      "canvas": "AI & PRD",
-      "prd": "Document"
+      "mockup": "Mockup"
     },
     "tools": "Next steps and validation tools"
   },
@@ -948,20 +952,12 @@
     "loadFailedRetry": "Couldn’t load these results. Please try “Retry”.",
     "identityError": "We can’t confirm who you are, so this outcome can’t be shown. Open this page in the same browser you used when the outcome was saved.",
     "unavailable": "The viewing period has ended, or you aren’t one of the people who can view this outcome.",
-    "sceneLoadFailed": "Couldn’t load this moment. Please try “Reload this moment”.",
+    "sceneLoadFailed": "Couldn’t load this moment.",
     "retry": "Retry",
-    "recordTitle": "Record details",
-    "timeZone": "Japan time",
-    "completedAt": "Completed",
-    "expiresAt": "Viewable until",
-    "readOnly": "Read-only",
-    "reopenPath": "Reopen: Home > Past outcomes",
     "historyToggle": "See how you got here",
-    "historyNote": "Look back at the shared sticky notes and their layout. The layout doesn’t explain why an idea was chosen.",
     "sceneLabel": "Moment to look back on",
-    "sceneRetry": "Reload this moment",
     "sceneLoading": "Loading this moment…",
-    "recordedAt": "Recorded: {date} (Japan time)",
+    "scenePosition": "{index} / {total}",
     "scenes": {
       "problem-grouping": "When you grouped the challenges",
       "problem-decision": "When you chose the challenge",
@@ -973,23 +969,17 @@
       "saved": "Saved",
       "pending": "This moment can’t be shown yet. Please try again later.",
       "failed": "This moment couldn’t be saved.",
-      "missing": "The record couldn’t be saved, so this moment can’t be viewed.",
-      "before-recording": "This room finished before recording was added, so there is no record of this moment."
+      "missing": "This moment wasn’t recorded.",
+      "before-recording": "This room is from before recording was added."
     },
-    "recordLabel": "Record of the finished room",
     "board": {
-      "label": "Shared board at the time",
-      "noteCount": "Shared sticky notes · {count}",
       "empty": "There were no shared sticky notes at this moment.",
-      "axes": "Vertical axis: value (higher is greater) / Horizontal axis: feasibility (further right is easier)",
-      "axesCustom": "Vertical: {y} (higher is up) / Horizontal: {x} (higher is right)",
-      "fullTextHint": "You can read the full text of every sticky note below the layout.",
-      "mapLabel": "Layout of shared sticky notes and groups",
-      "mapTitle": "Layout of the shared sticky notes at the time",
       "fullText": "Full text of sticky notes",
       "adopted": "Adopted",
       "excluded": "Excluded",
-      "group": "Group: {name}"
+      "group": "Group: {name}",
+      "axisY": "Vertical axis: {name} (higher is up)",
+      "axisX": "Horizontal axis: {name} (further right is higher)"
     }
   },
   "completedRoomDeleted": {
@@ -1187,8 +1177,6 @@
     }
   },
   "outcomePrd": {
-    "title": "PRD draft",
-    "lead": "Turn the chosen idea into something builders can pick up. Everyone who can see this outcome can write the same text at the same time. What you type is saved right away.",
     "loading": "Loading the PRD draft…",
     "loadError": "Couldn't load the PRD draft.",
     "retry": "Reload",
@@ -1198,7 +1186,6 @@
     "unreachable": "Cannot connect to the PRD draft. Check your connection and reload.",
     "reload": "Reload",
     "byAi": "Written by AI",
-    "sharedNote": "Earlier versions are kept until the outcome expires.",
     "editor": {
       "placeholder": "Type \"/\" for headings, to-dos, or what you decided",
       "done": "Done",
@@ -1226,55 +1213,45 @@
     },
     "sections": {
       "problem": {
-        "label": "Problem",
-        "hint": "Whose problem, and what is it?"
+        "label": "Problem"
       },
       "users": {
-        "label": "Users",
-        "hint": "Who will use it first, and how they cope today."
+        "label": "Users"
       },
       "solution": {
-        "label": "Solution",
-        "hint": "How the chosen idea solves the problem."
+        "label": "Solution"
       },
       "screens": {
-        "label": "Screens and flow",
-        "hint": "The screens people move through, in order. You can use the screens and investment totals from the canvas."
+        "label": "Screens and flow"
       },
       "features": {
-        "label": "Features",
-        "hint": "What to build first. Fewer means you can test sooner."
+        "label": "Features"
       },
       "metrics": {
-        "label": "Success metrics",
-        "hint": "Numbers or behaviors that show it worked."
+        "label": "Success metrics"
       },
       "outOfScope": {
-        "label": "Out of scope",
-        "hint": "What you won't build this time."
+        "label": "Out of scope"
       },
       "openQuestions": {
-        "label": "Open questions",
-        "hint": "What you still don't know and want to check."
+        "label": "Open questions"
       }
-    },
-    "write": "Write",
-    "writeSection": "Write {label}",
-    "connector": {
-      "title": "Write with your own AI",
-      "lead": "Connect your own AI, and it reads this outcome, drafts each section, and saves it here. Earlier versions are kept.",
-      "start": "Start in Claude from this outcome",
-      "prompt": "Draft a PRD from my Idea Boost outcome (room ID: {roomId}). Use get_prd_context to read what we decided and the current draft, then save one empty section at a time with save_prd_draft. Ask me before rewriting a section a person wrote.",
-      "connect": "Connect your AI"
     }
+  },
+  "boardAsk": {
+    "note": "Note",
+    "label": "What to give the AI",
+    "remove": "Remove {item}",
+    "rest": "{count} more"
   },
   "prdCard": {
     "tool": "PRD",
     "toolHint": "Place or show the PRD card",
     "title": "PRD",
-    "lead": "This is the same document as the outcome's PRD. What you write here appears there at the same time.",
-    "open": "Open full screen",
+    "closeSide": "Close side panel",
+    "lead": "This is the outcome's PRD. What you write here appears for everyone who has it open at the same time.",
     "move": "Move the PRD card",
+    "select": "Select the PRD",
     "empty": "Not written yet",
     "byAi": "AI",
     "loading": "Loading…",
@@ -1291,6 +1268,11 @@
       "investmentHeading": "Investment totals (budget ${budget}; one input, not the deciding factor)",
       "total": "Presentation {order} (screen {screens}): ${amount}",
       "totalNoScreens": "Presentation {order} (no screens): ${amount}"
+    },
+    "views": {
+      "board": "Open on the board",
+      "side": "Open beside the board",
+      "full": "Open full screen"
     }
   },
   "outcomeMockup": {
@@ -1327,17 +1309,10 @@
     },
     "imageAlt": "Screen: {title}"
   },
-  "outcomeCanvas": {
-    "title": "Build the PRD with AI",
-    "lead": "Connect cards to work out the PRD with AI."
-  },
   "canvasContinuation": {
-    "entryTitle": "Continue on the canvas",
-    "entryLead": "Keep working on this outcome together on a canvas that starts with the problem, question, and idea you decided.",
-    "entryAction": "Open the follow-up canvas",
-    "entryPending": "Preparing the canvas…",
-    "entryFailed": "Could not open the canvas. Please try again.",
-    "backToOutcome": "Back to the outcome",
+    "openBoard": "Open the board",
+    "entryPending": "Preparing the board…",
+    "entryFailed": "Could not open the board. Please try again.",
     "cards": "Decisions carried over from the outcome",
     "phase1": "Problem",
     "phase2": "Question",
@@ -1391,7 +1366,6 @@
     "close": "Close",
     "model": "Answer by {model}",
     "canvasLabel": "Card canvas",
-    "open": "Build on the canvas",
     "after": "After {cards}",
     "controls": {
       "label": "View controls",
@@ -1401,6 +1375,13 @@
     },
     "onPath": "Sent to AI",
     "liked": "What was good: {liked}"
+  },
+  "continuationGraph": {
+    "title": "AI and PRD cards"
+  },
+  "continuationOutcome": {
+    "move": "Move {item}",
+    "step": "On {date}, {action}"
   },
   "shareCard": {
     "title": "Create a share card",
@@ -1627,6 +1608,8 @@
     "grouping": "Grouping",
     "groupingStart": "Start grouping",
     "groupingEnd": "Stop grouping",
+    "groupingLock": "Lock these groups",
+    "groupingUnlock": "Resume changes",
     "timer": "Timer",
     "vote": "Voting",
     "voting": "Voting",
@@ -1842,7 +1825,7 @@
     "handToolHint": "Hand (H / Space + drag)",
     "zoomOut": "Zoom out",
     "zoomOutHint": "Zoom out",
-    "resetZoom": "Reset zoom to 100%",
+    "resetZoom": "{percent} Reset zoom to 100%",
     "resetZoomHint": "Reset to 100%",
     "zoomIn": "Zoom in",
     "zoomInHint": "Zoom in",
@@ -1875,8 +1858,31 @@
     "sharingFinished": "Sharing is finished",
     "penTool": "Pen",
     "penToolHint": "Draw with a pen (P) or highlighter (Shift+P)",
+    "textTool": "Text",
+    "shapeTool": "Shapes",
     "voteTool": "Vote",
     "voteToolHint": "Place stickers to vote. Press again to leave"
+  },
+  "boardMinimap": {
+    "label": "Board map",
+    "goTo": "Go to {area}",
+    "fitAll": "Show everything",
+    "areas": {
+      "outcome": "Outcome",
+      "mockup": "Mockups",
+      "ai": "AI",
+      "prd": "PRD"
+    },
+    "start": {
+      "mockup": "Make a mockup",
+      "ai": "Ask AI",
+      "prd": "Open the PRD"
+    },
+    "nextPath": {
+      "take": "Take it home",
+      "mockup": "Sketch a mockup",
+      "prd": "Write the PRD"
+    }
   },
   "boardMapSize": {
     "ariaLabel": "Idea map size controls",
@@ -2074,6 +2080,7 @@
     "defaultItem": "Invitation URL",
     "copy": "Copy {item}",
     "copyValue": "Copy {item}: {value}",
+    "copyWithValue": "{value}, copy {item}",
     "copied": "{item} copied",
     "copyFailed": "Couldn’t copy {item}. Please try again.",
     "link": "Invitation link",
@@ -2213,7 +2220,10 @@
   },
   "freeBoard": {
     "mindMap": {
-      "center": "Theme"
+      "center": "Theme",
+      "undo": "Undo the last mind map change",
+      "redo": "Redo the mind map change",
+      "redoName": "Redo"
     },
     "composer": {
       "sticky": {
@@ -2253,18 +2263,45 @@
         "8": "Thick"
       },
       "eraser": "Eraser",
-      "undo": "Undo my last line"
+      "undo": "Undo pen"
+    },
+    "shapes": {
+      "shapeToolbar": "Shape tools",
+      "textToolbar": "Text tools",
+      "kinds": {
+        "rect": "Rectangle",
+        "ellipse": "Ellipse",
+        "triangle": "Triangle",
+        "line": "Line",
+        "arrow": "Arrow"
+      },
+      "fill": "Light fill",
+      "sizes": {
+        "s": "Small text",
+        "m": "Medium text",
+        "l": "Large text"
+      },
+      "menu": "Shape and text actions",
+      "opacity": "Opacity",
+      "front": "Bring to front",
+      "back": "Send to back",
+      "delete": "Delete",
+      "layer": "Shapes and text",
+      "editor": "Text",
+      "undo": "Undo shape and text change",
+      "redo": "Redo shape and text change",
+      "redoName": "Redo"
     },
     "features": {
-      "legend": "Tools to use",
-      "pen": "Pen",
-      "hold": "Choose where to place",
       "menu": "More tools",
       "failed": "Couldn't change the tools.",
       "copyText": "Copy notes as text",
       "copied": "Copied",
       "copyFailed": "Couldn't copy",
-      "branch": "Branches"
+      "savePdf": "Save as PDF",
+      "savePng": "Save as image",
+      "saved": "Saved",
+      "saveFailed": "Couldn't save"
     },
     "selection": {
       "label": "Selected notes",
@@ -2281,16 +2318,13 @@
       "legend": "Note shape",
       "sticky": "Sticky note",
       "bubble": "Speech bubble",
-      "failed": "Could not change the note shape."
+      "failed": "Could not change the note shape.",
+      "sample": "Nice!"
     },
     "branch": {
       "grow": "Add a branch",
+      "growLeft": "Add a branch to the left",
       "growLabel": "Write on the new branch",
-      "growPlaceholder": "Enter to add · Tab to go down",
-      "growPlaceholderTouch": "Type, then Enter",
-      "growUnder": "Writing under “{content}”. ",
-      "growKeys": "Enter adds a note, Tab adds it and goes under it, Shift+Tab on an empty field goes back to the parent.",
-      "growSubmit": "Add",
       "connect": "Connect with a branch (left note is the parent)",
       "disconnect": "Remove the branch",
       "arrange": "Tidy the branches",
@@ -2319,9 +2353,9 @@
     "loading": "Loading…",
     "loadFailed": "Could not load.",
     "retry": "Try again",
-    "none": "No other options",
-    "noRecord": "This step was not recorded",
-    "count": " ({count})"
+    "count": " ({count})",
+    "copiedShort": "Copied",
+    "copyFailedShort": "Couldn't copy"
   },
   "aiNoTraining": {
     "full": "Your input is not used to train AI",
@@ -2335,14 +2369,16 @@
       "narrow": "AI"
     },
     "title": "Connect your own AI",
-    "lead": "Once connected, your AI reads your Idea Boost outcomes, drafts the PRD, and saves it here.",
-    "scope": "Your AI can read only the outcomes you can see, their PRD drafts, and the sticky notes shared on the board of a room it joins. It doesn't read names or anyone's unshared notes. Usage is paid under your own AI plan.",
+    "lead": "Once connected, your AI reads your outcomes, drafts the PRD, and saves it here.",
+    "scope": "Your AI reads only the outcomes and PRDs you can see, and the notes shared on the board of a room it joins. It doesn't read names or anyone's unshared notes. Usage is paid under your own AI plan.",
     "loading": "Checking connections…",
     "connected": "Connected",
+    "disconnect": "Disconnect",
+    "disconnectError": "Couldn't disconnect",
     "lastUsed": "{name} · last used {date}",
     "connectedOn": "{name} · connected {date}",
     "justConnected": "{name} is connected",
-    "none": "Not connected yet. Pick the AI you use.",
+    "none": "Not connected yet",
     "loadError": "Couldn't load your connections.",
     "retry": "Try again",
     "unavailable": "You can't connect your own AI in this environment.",
@@ -2476,12 +2512,11 @@
     }
   },
   "boardImages": {
-    "tool": "Image",
-    "toolHint": "Place images or screen code. You can also paste with ⌘V / Ctrl+V or drop files",
+    "tool": "Drop images",
     "layer": "Screens on the board",
     "label": "Screen {n}",
-    "codeLoading": "Loading the code screen…",
-    "codeError": "Could not load the code screen.",
+    "codeLoading": "Loading the screen…",
+    "codeError": "Could not load the screen.",
     "imageAlt": "Screen {n}",
     "arrange": "Line up",
     "delete": "Delete",
@@ -2491,8 +2526,9 @@
     "undo": "Undo the screen change",
     "notice": {
       "limit": "A board can hold up to 40 screens. Delete some before adding more.",
-      "format": "You can place PNG, JPEG, or WebP images, Stitch zips, and screen code.",
-      "too-large": "The image is too large to place.",
+      "format": "You can place images (PNG, JPEG, WebP, GIF, SVG, AVIF) and Stitch Code to Clipboard or .zip exports.",
+      "figma": "A copy for Figma cannot be pasted here. Use Export → Code to Clipboard or .zip.",
+      "too-large": "Too large to place.",
       "unavailable": "Screens can only be placed on a free board.",
       "failed": "Could not place the screen. Please try again."
     },
@@ -2522,9 +2558,9 @@
     "copyAndOpen": "Copy and open Stitch",
     "copyFailed": "Couldn't copy. Select the text in the box and copy it.",
     "openBlocked": "Couldn't open a new tab. <link>Open Stitch</link>",
-    "returnHint": "Capture the screen you made in Stitch with ⌃⇧⌘4 (Win+Shift+S on Windows), then paste it on this board with ⌘V or Ctrl+V.",
+    "returnHint": "In Stitch, choose Export → Code to Clipboard, then paste on this board with ⌘V or Ctrl+V. Drop a .zip onto the board.",
     "pasteHere": "Paste the screen from Stitch here with ⌘V or Ctrl+V",
-    "captureKeys": "Capture: ⌃⇧⌘4 on Mac, Win+Shift+S on Windows",
+    "captureKeys": "Export → Code to Clipboard. Drop a .zip",
     "closePasteGuide": "Close the paste guide",
     "copy": "Copy the prompt",
     "copied": "Copied.",
@@ -2586,5 +2622,11 @@
     "resultNote": "Totals per idea. Check them and pick with Decide",
     "resultEmpty": "No ideas received investment",
     "resultDismiss": "Close"
+  },
+  "outcomeBreak": {
+    "title": "That's a wrap!",
+    "decided": "Decided",
+    "board": "See the board",
+    "started": "In progress"
   }
 }

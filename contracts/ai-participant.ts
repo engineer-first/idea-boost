@@ -4,7 +4,7 @@ import { DotVoteKindSchema, NOTE_CONTENT_MAX_LENGTH } from "./room-protocol";
 
 /**
  * 参加者が自分の AI（MCP でつないだもの）を、進行中のルームへ参加者として入れる道具の境界（ADR 0055）。
- * AI の席は 1 人 1 ルームに 1 つ。AI が見るのは、盤面に共有された付箋と AI 自身の付箋だけで、
+ * AI の席は 1 人 1 ルームに 1 つ。AI が見るのは、ルームのテーマと、盤面に共有された付箋と AI 自身の付箋だけで、
  * 書き手の名前・ほかの人の個人の付箋は渡さない。AI はステップを進めない・決めない・付箋を動かさない。
  */
 
@@ -38,7 +38,7 @@ export const ReadRoomInputSchema = z.strictObject({
     .boolean()
     .optional()
     .describe(
-      `true なら、前に読んだときからステップが変わるか、AI のすることが出るまで最大 ${AI_WAIT_MAX_SECONDS} 秒待ってから返す`,
+      `true なら、AI のすることが無いとき、またはこのステップで書いた・票を入れた後は、ステップが変わるか AI のすることが変わるまで最大 ${AI_WAIT_MAX_SECONDS} 秒待ってから返す`,
     ),
 });
 export const WriteNoteInputSchema = z.strictObject({
@@ -79,6 +79,8 @@ export const AiRoomViewSchema = z.strictObject({
   roomId: z.guid(),
   phaseRevision: z.int().nonnegative(),
   status: z.enum(["lobby", "step", "free", "completed"]),
+  /** ルームのテーマ（ルーム名）。付けていなければ無い。個人で書く間は人の付箋が見えないので、何について書くかをここで知る。 */
+  theme: z.string().optional(),
   /** 今のフェーズ（1 課題・2 問い・3 アイデア）。ステップ中だけ。 */
   phase: z.int().min(1).max(3).nullable(),
   stepKind: z.enum(STEP_KINDS).nullable(),

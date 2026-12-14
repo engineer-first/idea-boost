@@ -43,6 +43,8 @@ export type AdvanceNoticeBandProps = {
   serverOffsetMs: number;
   // 止める操作。延長を使った後の時間切れでは null（止められない）。
   stop: AdvanceNoticeStop | null;
+  // 接続中が 1 人の投票のステップ。1 票で進めるので、いまの目安も 1 票にする。
+  soloVoting?: boolean;
 };
 
 const TICK_MS = 200;
@@ -65,6 +67,7 @@ export function AdvanceNoticeBand({
   durationMs,
   serverOffsetMs,
   stop,
+  soloVoting = false,
 }: AdvanceNoticeBandProps) {
   const t = useTranslations("app.boardAdvanceNotice");
   const stepNames = useTranslations("app.boardLocation");
@@ -150,7 +153,11 @@ export function AdvanceNoticeBand({
                 ? translate(`todoWithoutVotes.${next.phase}`)
                 : translate(`todo.${nextLabelKeyOf(phase, flowSteps)}`)}
             </p>
-            <p className={styles.enough}>{translate(`enough.${phaseKey}`)}</p>
+            <p className={styles.enough}>
+              {soloVoting
+                ? t("enoughSoloVote")
+                : translate(`enough.${phaseKey}`)}
+            </p>
           </>
         ) : null}
       </div>

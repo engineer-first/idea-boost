@@ -121,7 +121,7 @@ export function OutcomeMockupView({
             />
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               className="min-h-11"
               disabled={importing || code.trim() === ""}
               onClick={() => {

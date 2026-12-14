@@ -477,8 +477,13 @@ describe("RoomBoardHeader", () => {
         hmwDecidedIssue: "発言する人が偏る",
       });
 
-      const question = screen.getByRole("button", { name: "決定した問い" });
-      const issue = screen.getByRole("button", { name: "決定した課題" });
+      // 帯に見えている本文も、見える順で読み上げ名に含める（WCAG 2.5.3）。
+      const question = screen.getByRole("button", {
+        name: "決定した問い どうすれば全員が参加できるだろうか？",
+      });
+      const issue = screen.getByRole("button", {
+        name: "決定した課題 発言する人が偏る",
+      });
       expect(question).toHaveAttribute("aria-expanded", "false");
       expect(issue).toHaveAttribute("aria-expanded", "false");
       fireEvent.click(question);
@@ -862,7 +867,7 @@ describe("RoomBoardHeader", () => {
         screen.getByRole("button", { name: "招待リンクをコピー" }),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "招待コードをコピー" }),
+        screen.getByRole("button", { name: / 招待コードをコピー$/ }),
       ).toHaveTextContent("AB12CD");
     });
 
@@ -997,7 +1002,7 @@ describe("RoomBoardHeader", () => {
       ).toHaveTextContent("リンクをコピー");
       expect(within(invite).getByText("招待コード")).toHaveClass("block");
       expect(
-        within(invite).getByRole("button", { name: "招待コードをコピー" }),
+        within(invite).getByRole("button", { name: / 招待コードをコピー$/ }),
       ).toHaveClass("w-full", "text-left");
     });
 
@@ -1033,7 +1038,7 @@ describe("RoomBoardHeader", () => {
           within(invite).getByRole("button", { name: "招待リンクをコピー" }),
         ).toBeInTheDocument();
         expect(
-          within(invite).getByRole("button", { name: "招待コードをコピー" }),
+          within(invite).getByRole("button", { name: / 招待コードをコピー$/ }),
         ).toHaveTextContent("AB12CD");
       },
     );
@@ -1443,6 +1448,19 @@ describe("RoomBoardHeader", () => {
     const controls = screen.getByRole("group", { name: "ルームの操作" });
     expect(screen.getByTestId("timer-floating")).toBeVisible();
     expect(controls).not.toContainElement(screen.getByTestId("timer-floating"));
+  });
+
+  it("フリーボードでは左上に現在地の札を出さず、スマホ縦で空いた欄が盤面の操作を吸わない", () => {
+    setup({ phase: { kind: "free" } });
+    expect(screen.queryByTestId("board-location-card")).toBeNull();
+    expect(screen.getByTestId("board-context-column")).not.toHaveClass(
+      "max-[639px]:pointer-events-auto",
+    );
+    cleanup();
+    setup({ phase: buildPhaseStep(5) });
+    expect(screen.getByTestId("board-context-column")).toHaveClass(
+      "max-[639px]:pointer-events-auto",
+    );
   });
 
   it("フリーボードでは、右上の「タイマー・投票・決定」の 1 つのボタンにまとめ、自動では始めない", () => {
@@ -2190,8 +2208,7 @@ it("最後の発表中は発表完了操作だけを表示する", () => {
   expect(screen.queryByTestId("sharing-advance")).not.toBeInTheDocument();
   const finishSharing = screen.getByRole("button", { name: "次の人へ" });
   expect(finishSharing).toBeInTheDocument();
-  expect(finishSharing).toHaveAttribute(
-    "title",
+  expect(finishSharing).toHaveAccessibleDescription(
     "発表を終えて共有を完了します",
   );
 

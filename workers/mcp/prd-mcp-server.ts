@@ -112,7 +112,7 @@ const TOOLS = [
     name: "get_card_context",
     title: "カードの経路を読む",
     description:
-      "カードの指示と、AI に渡す文脈（決めた内容 outcome と、根からそのカードまでの祖先の指示と回答。モックアップの画面は名前・要約・良かったところ）を返します。outcome は get_prd_context と同じ形で、決めていない項目は入りません。長すぎる経路は古い祖先から外し、外した数を omitted で返します。",
+      "カードの指示と、AI に渡す文脈（決めた内容 outcome と、根からそのカードまでの祖先の指示と回答。モックアップの画面は名前・要約・良かったところ）を返します。outcome は get_prd_context と同じ形で、決めていない項目は入りません。長すぎる経路は古い祖先から外し、外した数を omitted で返します。あなたが置いたカードで、続きのキャンバスで選んだ物（付箋・貼った画面・PRD・まとめマップ・次に試すことなど）を添えていれば、card.context に種類 kind と中身 text で入ります。",
     schema: GetCardContextInputSchema,
     annotations: { readOnlyHint: true },
   },
@@ -152,6 +152,7 @@ async function runTool(
   userId: string,
   name: string,
   input: unknown,
+  connectedAt: number | null,
 ): Promise<ToolResult | null> {
   switch (name) {
     case "list_my_rooms": {
@@ -261,7 +262,7 @@ async function runTool(
     case "answer_my_request":
       return answerMyRequest(env, userId, input);
     default:
-      return runRoomTool(env, userId, name, input);
+      return runRoomTool(env, userId, name, input, connectedAt);
   }
 }
 
@@ -283,12 +284,16 @@ function rpcError(
   );
 }
 
-/** トークンを確かめた後の MCP の呼び出し。userId は本人が許可したときのアカウント。 */
+/**
+ * トークンを確かめた後の MCP の呼び出し。userId は本人が許可したときのアカウント。
+ * connectedAt はその許可をした時刻（記録の無い古い許可は null）。
+ */
 export async function handlePrdMcp(
   request: Request,
   env: ApiWorkerEnv,
   userId: string,
   waitUntil: (promise: Promise<unknown>) => void = () => {},
+  connectedAt: number | null = null,
 ): Promise<Response> {
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
@@ -354,6 +359,7 @@ export async function handlePrdMcp(
         userId,
         call.data.name,
         call.data.arguments,
+        connectedAt,
       );
       if (!result)
         return rpcError(id, -32602, `Unknown tool: ${call.data.name}`);

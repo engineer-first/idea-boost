@@ -144,7 +144,7 @@ test.each([
   "maximum-length-at-24-px",
   "result-with-long-content",
   "result-with-many-votes",
-])("%s の本文・結果を付箋内に収め、編集中も中身だけを切る", async (story) => {
+])("%s の本文を付箋内に収め、編集中も中身だけを切る", async (story) => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -162,19 +162,17 @@ test.each([
         const bounds = element.getBoundingClientRect();
         return {
           overflow: getComputedStyle(content).overflow,
-          contained: [
-            ...content.querySelectorAll(
-              'textarea,[data-testid="note-vote-results"]',
-            ),
-          ].every((child) => {
-            const box = child.getBoundingClientRect();
-            return (
-              box.left >= bounds.left &&
-              box.right <= bounds.right &&
-              box.top >= bounds.top &&
-              box.bottom <= bounds.bottom
-            );
-          }),
+          contained: [...content.querySelectorAll("textarea")].every(
+            (child) => {
+              const box = child.getBoundingClientRect();
+              return (
+                box.left >= bounds.left &&
+                box.right <= bounds.right &&
+                box.top >= bounds.top &&
+                box.bottom <= bounds.bottom
+              );
+            },
+          ),
         };
       });
       expect(geometry).toEqual({ overflow: "hidden", contained: true });
@@ -194,7 +192,7 @@ test.each([
   }
 });
 
-test("決定付箋のシールを紙面の相対位置に保ち、拡大したtextareaへのクリック位置でカーソルと入力が合う", async () => {
+test("決定付箋の票の札を拡大した紙面の右下の角にまたがせ、拡大したtextareaへのクリック位置でカーソルと入力が合う", async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ reducedMotion: "reduce" });
@@ -208,25 +206,28 @@ test("決定付箋のシールを紙面の相対位置に保ち、拡大したte
       const content = element.querySelector(
         '[data-slot="sticky-note-content"]',
       );
-      const sticker = element.querySelector("[data-vote-sticker-id]");
-      if (!paper || !content || !sticker)
+      const badge = element.querySelector('[data-testid="note-vote-badge"]');
+      if (!paper || !content || !badge)
         throw new Error("付箋の構成要素がありません");
       const p = paper.getBoundingClientRect();
       const c = content.getBoundingClientRect();
-      const v = sticker.getBoundingClientRect();
+      const v = badge.getBoundingClientRect();
       return {
         aligned:
           p.x === c.x &&
           p.y === c.y &&
           p.width === c.width &&
           p.height === c.height,
-        x: (v.x + v.width / 2 - p.x) / p.width,
-        y: (v.y + v.height / 2 - p.y) / p.height,
+        // 札は紙面の下の辺をまたぎ、右端は紙面の右の辺の外に来る。
+        badgeTopFromBottom: v.y - p.bottom,
+        badgeBottomFromBottom: v.bottom - p.bottom,
+        badgeRightOutside: v.right - p.right,
       };
     });
     expect(geometry.aligned).toBe(true);
-    expect(geometry.x).toBeCloseTo(0.25);
-    expect(geometry.y).toBeCloseTo(0.75);
+    expect(geometry.badgeTopFromBottom).toBeLessThan(0);
+    expect(geometry.badgeBottomFromBottom).toBeGreaterThan(0);
+    expect(geometry.badgeRightOutside).toBeGreaterThan(0);
     const outerBefore = await note.boundingBox();
     await note.getByRole("button", { name: "付箋", exact: true }).click();
     const textarea = note.getByRole("textbox");

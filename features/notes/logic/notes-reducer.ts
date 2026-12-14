@@ -145,18 +145,27 @@ export function applyServerMessage(
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
+    case "branch:sided":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
-    case "perspective-questions:ready":
+    case "outcome-break:updated":
+    case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "graph-card:moved":
+    case "outcome-item:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
+    case "ai-seat:left":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "error": {
       // ノート以外の状態は別リデューサが担当する（room-reducer.ts）。
       // グループ・フェーズの同期は RoomBoard 側で管理するため、ここでは付箋状態を変えない。

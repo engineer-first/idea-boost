@@ -1038,6 +1038,91 @@ describe("フリーボードのグループ", () => {
     });
   });
 
+  it("このグループで確定すると、付箋は動かせてもグループは変えられず、全員に届き、入り直しても残る。変更を再開すると戻る", async () => {
+    const { roomId, owner, a, b } = await startFree();
+    const [n1, n2, n3] = (await writeNotes(a, b, ["一", "二", "三"])) as [
+      string,
+      string,
+      string,
+    ];
+    const groupId = crypto.randomUUID();
+    send(a, {
+      type: "group:create",
+      group: group(groupId, "まとめ", [n1, n2]),
+    });
+    await replyOf(b, "group:updated");
+    await replyOf(a, "group:updated");
+    const lockId = crypto.randomUUID();
+    send(b, {
+      type: "room:board-features",
+      features: { pen: true, groupingEditable: false },
+      operationId: lockId,
+    });
+    expect(await replyOf(a, "room:board-features-changed")).toMatchObject({
+      features: { pen: true, groupingEditable: false },
+    });
+    await replyOf(b, "room:board-features-changed");
+
+    send(a, { type: "group:update-name", groupId, name: "変える" });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    send(a, { type: "group:delete", groupId });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    send(a, {
+      type: "group:create",
+      group: group(crypto.randomUUID(), "別", [n1, n3]),
+    });
+    expect(await replyOf(a, "error")).toMatchObject({ code: "forbidden" });
+    // 付箋は動かせるが、枠へ落としても入らない。
+    const target = await positionOf(roomId, n1);
+    const outside = await positionOf(roomId, n3);
+    await moveBy(roomId, b, n3, {
+      x: target.x - outside.x + 10,
+      y: target.y - outside.y + 10,
+    });
+    expect(await positionOf(roomId, n3)).toEqual({
+      x: target.x + 10,
+      y: target.y + 10,
+    });
+    const stored = await runInRoomDO(roomId, (_room, state) =>
+      state.storage.sql.exec("SELECT note_ids FROM groups").toArray(),
+    );
+    expect(stored.map((row) => JSON.parse(String(row.note_ids)))).toEqual([
+      [n1, n2],
+    ]);
+
+    // 確定を知らない古い画面が機能を変えても、確定は残る。
+    send(a, {
+      type: "room:board-features",
+      features: { pen: true, grouping: true },
+      operationId: crypto.randomUUID(),
+    });
+    expect(await replyOf(b, "room:board-features-changed")).toMatchObject({
+      features: { groupingEditable: false },
+    });
+    await replyOf(a, "room:board-features-changed");
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    expect(await again.next()).toMatchObject({
+      type: "snapshot",
+      boardFeatures: { groupingEditable: false },
+      groups: [{ id: groupId, noteIds: [n1, n2] }],
+    });
+
+    send(b, {
+      type: "room:board-features",
+      features: { pen: true, groupingEditable: true },
+      operationId: crypto.randomUUID(),
+    });
+    const back = (await replyOf(a, "room:board-features-changed")) as {
+      features: Record<string, unknown>;
+    };
+    expect(back.features).not.toHaveProperty("groupingEditable");
+    send(a, { type: "group:update-name", groupId, name: "戻った" });
+    expect(await replyOf(b, "group:updated")).toMatchObject({
+      group: { id: groupId, name: "戻った" },
+    });
+  });
+
   it("見えない付箋・ない付箋ではグループにできず、ないグループは解けない", async () => {
     const { a, b } = await startFree();
     const [mine] = await writeNotes(a, b, ["一"]);

@@ -155,4 +155,94 @@ describe("PhaseStepTrail", () => {
     ]);
     expect(steps[2]).toHaveAttribute("aria-current", "step");
   });
+
+  it("戻れないときは、終えた「個人」を押せない完了の印のまま出す", () => {
+    render(<PhaseStepTrail phase={buildPhaseStep(2, 1)} />);
+
+    const personal = within(
+      screen.getByRole("list", { name: /のステップ$/ }),
+    ).getAllByRole("listitem")[0];
+    expect(within(personal).getByRole("img", { name: "完了" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "個人に戻って書き足す" }),
+    ).toBeNull();
+  });
+
+  it("戻れるときは、終えた「個人」を押して確認の後に個人へ戻れる", async () => {
+    const onConfirm = vi.fn();
+    render(
+      <PhaseStepTrail
+        phase={buildPhaseStep(2, 1)}
+        restartWriting={{
+          resetKey: "1",
+          disabled: false,
+          pending: false,
+          onConfirm,
+        }}
+      />,
+    );
+
+    const personal = within(
+      screen.getByRole("list", { name: /のステップ$/ }),
+    ).getAllByRole("listitem")[0];
+    const back = within(personal).getByRole("button", {
+      name: "個人に戻って書き足す",
+    });
+    // 常に出す文字は増やさず、名前はホバーのヒントで出す。
+    expect(back).toHaveTextContent(/^個人$/);
+    fireEvent.pointerMove(back, { pointerType: "mouse" });
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "個人に戻って書き足す",
+    );
+    expect(within(personal).queryByRole("img", { name: "完了" })).toBeNull();
+
+    fireEvent.click(back);
+    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(
+        screen.getByRole("alertdialog", {
+          name: "全員で「個人」に戻って、付箋を書き足しますか？",
+        }),
+      ).getByRole("button", { name: "個人に戻って書き足す" }),
+    );
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it("戻る操作を止めている間は、終えた「個人」を押せない", () => {
+    render(
+      <PhaseStepTrail
+        phase={buildPhaseStep(2, 1)}
+        restartWriting={{
+          resetKey: "1",
+          disabled: true,
+          pending: false,
+          onConfirm: vi.fn(),
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "個人に戻って書き足す" }),
+    ).toBeDisabled();
+  });
+});
+
+// ルームの状態が届く前は、外したステップ・並びが分からない。既定の並びを仮に描くと、
+// 「投票だけで決める」などの部屋で通らないステップが一瞬見える（2026-12-12 オーナーの指摘）。
+describe("ステップの並びが届く前", () => {
+  it("ステップを並べず、フェーズの名前だけを出す", () => {
+    render(
+      <SkippedStepsProvider skippedSteps={[]} known={false}>
+        <PhaseStepTrail phase={buildPhaseStep(1, 1)} />
+      </SkippedStepsProvider>,
+    );
+    expect(
+      within(
+        screen.getByRole("list", { name: "①課題のステップ" }),
+      ).queryAllByRole("listitem"),
+    ).toEqual([]);
+    expect(screen.getByTestId("phase-step-trail-phase")).toHaveTextContent(
+      "①課題",
+    );
+  });
 });

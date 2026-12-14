@@ -1,4 +1,4 @@
-import { type Browser, chromium, type Page } from "playwright";
+import { type Browser, chromium, type Locator, type Page } from "playwright";
 import {
   afterAll,
   afterEach,
@@ -29,6 +29,13 @@ afterEach(async () => {
 afterAll(async () => {
   await browser.close();
 });
+// 付箋に貼った自分のシールの数。札は付箋の重なりと別の、前の層（board-vote-badge-<id>）に描く。
+async function stickerCount(card: Locator): Promise<number> {
+  const id = await card.getAttribute("data-note-id");
+  return page
+    .locator(`[data-testid="board-vote-badge-${id}"] [data-vote-sticker-id]`)
+    .count();
+}
 async function transform(): Promise<string> {
   return page.getByTestId("board-canvas").evaluate(async (element) => {
     await new Promise<void>((resolve) =>
@@ -91,7 +98,7 @@ test.each(widths(640, 1280))(
       ["選択ツール", "選択（V）"],
       ["手のひらツール", "手のひら"],
       ["キャンバスを縮小", "縮小"],
-      ["ズームを100%に戻す", "100%に戻す"],
+      [/^\d+% ズームを100%に戻す$/, "100%に戻す"],
       ["キャンバスを拡大", "拡大"],
       ["付箋全体を表示", "全体を表示"],
     ] as const) {
@@ -403,7 +410,8 @@ test.each([25, 100, 200])(
           clientX: 640,
           clientY: 360,
           ctrlKey: true,
-          deltaY: -Math.log(zoom / 100) / 0.002,
+          // Ctrl+ホイールの1回の大きな deltaY の効き（deltaY 1 あたりの対数の変化量 0.003。1回の変化が 0.3 を超える大きな値はこのまま）から、狙いの倍率の deltaY を出す。
+          deltaY: -Math.log(zoom / 100) / 0.003,
         }),
       );
     }, zoom);
@@ -573,14 +581,14 @@ for (const source of ["palette", "sticker"] as const) {
       `${origin}/iframe.html?id=room-roomboardview--canvas-input-voting&viewMode=story`,
     );
     const palette = page.getByRole("button", {
-      name: /「いいね」シール 残り/,
+      name: /客観 いいねシール 残り/,
     });
     await palette.waitFor();
     const sticker = page
-      .getByRole("button", { name: "「いいね」シールを取り消す" })
+      .getByRole("button", { name: "「いいね」シール 1票を取り消す" })
       .first();
     const countBefore = await page
-      .getByRole("button", { name: "「いいね」シールを取り消す" })
+      .getByRole("button", { name: "「いいね」シール 1票を取り消す" })
       .count();
     const owner = source === "palette" ? palette : sticker;
     await owner.evaluate((el) => {
@@ -636,7 +644,7 @@ for (const source of ["palette", "sticker"] as const) {
     expect(
       await page
         .getByRole("button", {
-          name: "「いいね」シールを取り消す",
+          name: "「いいね」シール 1票を取り消す",
         })
         .count(),
     ).toBe(countBefore);
@@ -767,7 +775,7 @@ for (const tool of ["選択ツール", "手のひらツール"] as const) {
       `${origin}/iframe.html?id=room-roomboardview--canvas-input-voting&viewMode=story`,
     );
     const sticker = page.getByRole("button", {
-      name: "「いいね」シールを取り消す",
+      name: "「いいね」シール 1票を取り消す",
     });
     await sticker.waitFor();
     await sticker.evaluate((el) => {
@@ -787,7 +795,7 @@ for (const tool of ["選択ツール", "手のひらツール"] as const) {
     );
     expect(
       await page
-        .getByRole("button", { name: "「いいね」シール 残り3票" })
+        .getByRole("button", { name: "客観 いいねシール 残り3票" })
         .count(),
     ).toBe(1);
     expect(await transform()).toBe(camera);
@@ -804,7 +812,7 @@ for (const releaseFirst of ["first", "second"] as const) {
       .nth(1)
       .getByRole("button", { name: "付箋", exact: true });
     const palette = page.getByRole("button", {
-      name: "「いいね」シール 残り2票",
+      name: "客観 いいねシール 残り2票",
     });
     await palette.waitFor();
     const a = await surface.boundingBox();
@@ -909,9 +917,7 @@ for (const releaseFirst of ["first", "second"] as const) {
       await selectedCount(1);
       expect(await cards.nth(1).getAttribute("data-selected")).toBe("true");
       expect(await page.locator("[data-state='preview']").count()).toBe(0);
-      expect(await cards.nth(2).locator("[data-vote-sticker-id]").count()).toBe(
-        0,
-      );
+      expect(await stickerCount(cards.nth(2))).toBe(0);
       expect(await palette.count()).toBe(1);
       await palette.evaluate(
         (el, id) =>
@@ -938,9 +944,7 @@ for (const releaseFirst of ["first", "second"] as const) {
         rejectedId,
       );
       expect(await palette.getAttribute("aria-pressed")).toBe("false");
-      expect(await cards.nth(2).locator("[data-vote-sticker-id]").count()).toBe(
-        0,
-      );
+      expect(await stickerCount(cards.nth(2))).toBe(0);
       await palette.focus();
       await page.keyboard.press("Enter");
       expect(await palette.getAttribute("aria-pressed")).toBe("true");
@@ -953,12 +957,10 @@ for (const releaseFirst of ["first", "second"] as const) {
         .poll(() => page.locator("[data-state='preview']").count())
         .toBe(1);
       await page.mouse.up();
-      await expect
-        .poll(() => cards.nth(2).locator("[data-vote-sticker-id]").count())
-        .toBe(1);
+      await expect.poll(() => stickerCount(cards.nth(2))).toBe(1);
       expect(
         await page
-          .getByRole("button", { name: "「いいね」シール 残り1票" })
+          .getByRole("button", { name: "客観 いいねシール 残り1票" })
           .count(),
       ).toBe(1);
       expect(
@@ -976,11 +978,11 @@ for (const key of ["Enter", "Space"] as const) {
       `${origin}/iframe.html?id=room-roomboardview--canvas-input-voting&viewMode=story`,
     );
     const palette = page.getByRole("button", {
-      name: "「いいね」シール 残り2票",
+      name: "客観 いいねシール 残り2票",
     });
     await palette.click();
     const owner = page.getByRole("button", {
-      name: "「いいね」シールを取り消す",
+      name: "「いいね」シール 1票を取り消す",
     });
     const cards = page.getByTestId("note-card");
     const surface = cards.nth(2).getByRole("button", { name: /付箋/ });
@@ -1015,14 +1017,10 @@ for (const key of ["Enter", "Space"] as const) {
       expect(await surface.getAttribute("data-native-key-prevented")).toBe(
         "false",
       );
-      expect(await cards.nth(2).locator("[data-vote-sticker-id]").count()).toBe(
-        0,
-      );
+      expect(await stickerCount(cards.nth(2))).toBe(0);
     }
     await page.keyboard.press(key);
-    expect(await cards.nth(2).locator("[data-vote-sticker-id]").count()).toBe(
-      0,
-    );
+    expect(await stickerCount(cards.nth(2))).toBe(0);
     expect(await palette.count()).toBe(1);
     expect(
       await owner.evaluate((el) =>
@@ -1041,12 +1039,8 @@ for (const key of ["Enter", "Space"] as const) {
     await page.mouse.up();
     await page.keyboard.up("Space");
     await page.keyboard.up("Control");
-    await expect
-      .poll(() => cards.nth(2).locator("[data-vote-sticker-id]").count())
-      .toBe(1);
-    expect(await cards.first().locator("[data-vote-sticker-id]").count()).toBe(
-      0,
-    );
+    await expect.poll(() => stickerCount(cards.nth(2))).toBe(1);
+    expect(await stickerCount(cards.first())).toBe(0);
     expect(await palette.count()).toBe(1);
     expect(await page.getByTestId("vote-stamp-cursor").count()).toBe(1);
     expect(
@@ -1054,12 +1048,10 @@ for (const key of ["Enter", "Space"] as const) {
     ).toBe(true);
     await surface.focus();
     await page.keyboard.press(key);
-    await expect
-      .poll(() => cards.nth(2).locator("[data-vote-sticker-id]").count())
-      .toBe(2);
+    await expect.poll(() => stickerCount(cards.nth(2))).toBe(2);
     expect(
       await page
-        .getByRole("button", { name: "「いいね」シール 残り1票" })
+        .getByRole("button", { name: "客観 いいねシール 残り1票" })
         .count(),
     ).toBe(1);
   });

@@ -5,9 +5,7 @@ const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   currentUser: vi.fn(),
   clearSessionCookie: vi.fn(),
-  redirect: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/lib/api-client", () => ({ apiFetch: mocks.apiFetch }));
 vi.mock("@/lib/session/current-user", () => ({
   getCurrentUser: mocks.currentUser,
@@ -25,9 +23,10 @@ beforeEach(() => {
 });
 
 describe("deleteAccount", () => {
-  it("画面を開いた本人のIDを送り、削除できたらこの端末のログインも消して完了のページへ移る", async () => {
+  it("画面を開いた本人のIDを送り、削除できたらこの端末のログインも消して成功を返す", async () => {
+    // redirect() で返すと、クライアントの await が reject で終わり、成功の後片付けができない。
     mocks.apiFetch.mockResolvedValue(Response.json({ deleted: true }));
-    await deleteAccount(principal);
+    await expect(deleteAccount(principal)).resolves.toEqual({ ok: true });
     expect(mocks.apiFetch).toHaveBeenCalledWith(
       "/api/me/account",
       expect.objectContaining({
@@ -36,13 +35,13 @@ describe("deleteAccount", () => {
       }),
     );
     expect(mocks.clearSessionCookie).toHaveBeenCalled();
-    expect(mocks.redirect).toHaveBeenCalledWith("/account/deleted");
   });
 
   it("ログイン中の本人が変わっていたらAPIを呼ばずに再読み込みを案内する", async () => {
     mocks.currentUser.mockResolvedValue({ sub: "someone-else" });
     await expect(deleteAccount(principal)).resolves.toMatchObject({
       ok: false,
+      reason: "principal-changed",
       error: expect.stringContaining("再読み込み"),
     });
     expect(mocks.apiFetch).not.toHaveBeenCalled();
@@ -62,6 +61,5 @@ describe("deleteAccount", () => {
       error: expect.stringContaining("もう一度"),
     });
     expect(mocks.clearSessionCookie).not.toHaveBeenCalled();
-    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });

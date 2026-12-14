@@ -11,18 +11,29 @@
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  type ReactNode,
   startTransition,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
+import {
+  getNoteHeight,
+  NOTE_DEFAULT_FONT_SIZE,
+  NOTE_WIDTH,
+} from "@/contracts/board";
+import type { BoardBranchSide } from "@/contracts/board-branch";
+import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
 import {
   type ContinuationCard,
+  type GraphCardPosition,
+  type OutcomeItemKey,
+  type OutcomeItemPosition,
   PRD_CARD_HEIGHT,
   PRD_CARD_WIDTH,
   type PrdCard,
@@ -37,7 +48,11 @@ import {
 } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
-import { useAiConnect, useAiConnectListenRoom } from "@/features/ai-connect";
+import {
+  useAiConnect,
+  useAiConnectListenRoom,
+  useAiConnectRefreshOn,
+} from "@/features/ai-connect";
 import { type DisplayNameResult, RoomArrivalContext } from "@/features/auth";
 import { submitFeedback, useFeedback } from "@/features/feedback";
 import { HMW_EXAMPLES } from "@/features/hmw";
@@ -50,39 +65,69 @@ import {
   useRoomNotes,
 } from "@/features/notes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { consumeCheckInReturn } from "@/lib/room-client/check-in-return-storage";
 import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
 import { placeBoardImages } from "../logic/board-image-layout";
 import { boardImageUndoFirst } from "../logic/board-image-undo-order";
+import { BOARD_AREA_PADDING, boardAreas } from "../logic/board-minimap";
 import { getBoardPermissions } from "../logic/board-permissions";
-import { clampCanvasCoordinate, screenToWorld } from "../logic/canvas-camera";
+import {
+  type CanvasBounds,
+  clampCanvasCoordinate,
+  screenToWorld,
+} from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
 import { presenterFollowOf } from "../logic/free-presentation";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
+import type { MindMapDropIntent } from "../logic/mind-map-drop";
+import { useMindMapNotes } from "../logic/mind-map-layout";
+import {
+  areaFitBounds,
+  type NextPathKey,
+  nextPathTags,
+  outcomeRimBounds,
+} from "../logic/outcome-rim";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
+import { PRD_INLINE_MIN_ZOOM } from "../logic/prd-inline-zoom";
 import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
-import type { Member } from "../logic/room-reducer";
+import {
+  applyBoardBranchServerMessage,
+  applyBoardBranchSideServerMessage,
+  type Member,
+} from "../logic/room-reducer";
+import { type HistorySource, pickRedo } from "../logic/shape-history-order";
 import { useAiRequests } from "../logic/use-ai-requests";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useBoardImageInput } from "../logic/use-board-image-input";
 import { useBoardImageTexts } from "../logic/use-board-image-texts";
-import { useBoardImages } from "../logic/use-board-images";
+import { type BoardImageVia, useBoardImages } from "../logic/use-board-images";
+import { useBoardShapes } from "../logic/use-board-shapes";
+import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
 import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
+import { useFirstNoteAnalytics } from "../logic/use-first-note-analytics";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import { useFreeBoardRewrite } from "../logic/use-free-board-rewrite";
 import { useFreePresentation } from "../logic/use-free-presentation";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
+import {
+  changesBoard,
+  type MindMapHistoryState,
+  useMindMapHistory,
+} from "../logic/use-mind-map-history";
+import { useOutcomeBreak } from "../logic/use-outcome-break";
+import { usePendingPositions } from "../logic/use-pending-values";
 import { usePresenterView } from "../logic/use-presenter-view";
 import { useRoomBoardInteractions } from "../logic/use-room-board-interactions";
 import { useRoomConnection } from "../logic/use-room-connection";
@@ -91,8 +136,12 @@ import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
-import { usePhoneBoard } from "../logic/use-wide-board";
+import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
+import {
+  BoardAreaStart,
+  type BoardStartArea,
+} from "../molecules/board-area-start";
 import { BoardImageActions } from "../molecules/board-image-actions";
 import {
   BOARD_IMAGE_LABEL_SPACE,
@@ -103,16 +152,22 @@ import { BoardImageViewer } from "../molecules/board-image-viewer";
 import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
-import { OutcomeCanvasEntry } from "../molecules/outcome-canvas-entry";
+import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
+import { OutcomeBreakDialog } from "../molecules/outcome-break-dialog";
+import { OutcomeExportDialog } from "../molecules/outcome-export-dialog";
+import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
+import { OutcomeToolsDialog } from "../molecules/outcome-tools-dialog";
 import { PrdCardTool } from "../molecules/prd-card-tool";
+import type { PrdView } from "../molecules/prd-view-switch";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
 import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
+import { BoardMinimap } from "../organisms/board-minimap";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
 import { ContinuationPrd } from "./continuation-prd";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
+import { OutcomeHistoryRequestProvider } from "./outcome-history-request";
 import { OutcomeMockup } from "./outcome-mockup";
-import { OutcomePrd } from "./outcome-prd";
 import { OutcomeReflection } from "./outcome-reflection";
 import {
   RoomSharingReactionControls,
@@ -120,6 +175,16 @@ import {
   RoomSharingReactions,
   type SharingReactionMessageHandler,
 } from "./room-sharing-reactions";
+import {
+  type BoardAsk,
+  type BoardAskCardKey,
+  useBoardAsk,
+} from "./use-board-ask";
+import {
+  type ContinuationGraph,
+  useContinuationGraph,
+} from "./use-continuation-graph";
+import { useContinuationOutcome } from "./use-continuation-outcome";
 
 const renderSharingReactionControls = (disabled: boolean) => (
   <RoomSharingReactionControls disabled={disabled} />
@@ -143,7 +208,15 @@ export type RoomBoardProps = {
     input: SetDisplayNameInput,
   ) => Promise<DisplayNameResult>;
   // テストでボード操作を単体検証するときは案内モーダルを無効化する。
+  /** 続きのキャンバスから開く、元の成果の検討の経緯の窓（成果の機能の部品をページが渡す）。 */
+  outcomeHistory?: ReactNode;
 };
+
+// 枝を伸ばせなかった文を帯に出す形にする（長い文は 80 字で切る）。
+function growFailedContent(contents: readonly string[]): string {
+  const joined = contents.filter((content) => content !== "").join("、");
+  return joined.length > 80 ? `${joined.slice(0, 80)}…` : joined;
+}
 
 function isPrivateNotesWorkspaceHandoff(
   from: RoomPhase,
@@ -168,6 +241,20 @@ function getPersonalNoteExamples(
 
 const NO_CONTINUATION_CARDS: readonly ContinuationCard[] = [];
 
+// 掴んで離した並べ替えを、届くまで先に並べておく長さ。
+const PENDING_BRANCH_MOVE_MS = 3_000;
+
+// 届く前の移動を重ねる札の鍵。PRD の札は 1 枚だけ。
+const PRD_CARD_KEY = "prd";
+const prdCardKey = () => PRD_CARD_KEY;
+const graphPositionKey = (position: { cardId: string }) => position.cardId;
+const outcomePositionKey = (position: { item: string }) => position.item;
+const makePrdCard = (_key: string, point: PrdCard): PrdCard => point;
+const makeGraphPosition = (cardId: string, point: { x: number; y: number }) =>
+  ({ cardId, ...point }) as GraphCardPosition;
+const makeOutcomePosition = (item: string, point: { x: number; y: number }) =>
+  ({ item: item as OutcomeItemKey, ...point }) as OutcomeItemPosition;
+
 export function RoomBoard({
   roomId,
   inviteCode,
@@ -180,6 +267,7 @@ export function RoomBoard({
   aiFeatures = true,
   webSocketFactory,
   saveDisplayNameAction,
+  outcomeHistory,
 }: RoomBoardProps) {
   const feedback = useFeedback(roomId, submitFeedback);
   const router = useRouter();
@@ -192,6 +280,7 @@ export function RoomBoard({
   const branchMessages = useTranslations("app.freeBoard.branch");
   const mindMapMessages = useTranslations("app.freeBoard.mindMap");
   const boardImageMessages = useTranslations("app.boardImages");
+  const shapeMessages = useTranslations("app.freeBoard.shapes");
   const tFreePresentation = useTranslations("app.freePresentation");
   const tAiAssist = useTranslations("app.aiAssist");
   const mindMapCenterOperationRef = useRef<string | null>(null);
@@ -279,6 +368,8 @@ export function RoomBoard({
   );
   // 続きのキャンバスの「依頼文の雛形」（ADR 0047）。下書きは本人にだけ残る。
   const isPhoneBoard = usePhoneBoard();
+  // PRD を盤面の横に並べて開ける幅か。狭いと全画面で開く。
+  const prdSideAvailable = useSidePanelBoard() && !isPhoneBoard;
   const continuationCards = roomState.continuation?.cards;
   const stitchPrompt = useStitchPrompt({
     cards: continuationCards ?? NO_CONTINUATION_CARDS,
@@ -287,6 +378,8 @@ export function RoomBoard({
     send,
     imageCount: roomState.images.length,
   });
+  // 完了して成果の盤面に着いた人ごとに、最初の 1 回だけ一区切りを出す。見たかはサーバーが本人の分を持つ。
+  const outcomeBreak = useOutcomeBreak(send);
   const [prdAnswered, setPrdAnswered] = useState(0);
   // 自分の AI への依頼（ADR 0057）。本人がつないだ AI が待ち受けて答え、雛形の答えは欄へ入る。
   const aiRequests = useAiRequests({
@@ -304,6 +397,10 @@ export function RoomBoard({
       ? (roomState.continuation?.originRoomId ?? null)
       : null,
   );
+  // 自分の AI がルームに入った・外れたら、開いている「自分の AI をつなぐ」の表示を今に合わせる。
+  useAiConnectRefreshOn(
+    roomState.aiSeats.map(({ seatId }) => seatId).join(","),
+  );
   // フリーボードの発表（ADR 0048）。順番・今の発表者・終わった番は RoomDO が持つ。
   const freePresentation = useFreePresentation({
     phase: roomState.phase,
@@ -316,7 +413,7 @@ export function RoomBoard({
     blocked: isLeaving || roomState.outcomePublished,
     send,
   });
-  // フリーボードの最中に、使う道具をその場で切り替える。
+  // フリーボードの最中に、グループ分けなどの機能をその場で切り替える。
   const boardFeatures = useBoardFeatures({
     features: roomState.boardFeatures,
     connected: connectionStatus === "open",
@@ -426,9 +523,45 @@ export function RoomBoard({
   };
   const undeleteRef = useRef(undelete);
   undeleteRef.current = undelete;
+  // マインドマップの部屋で、枝の操作と書き換えを戻す。戻す送信は履歴に映さない送り方で送る。
+  const mindMapHistoryStateRef = useRef<MindMapHistoryState>({
+    branches: roomState.branches,
+    notes: notes.notes,
+    phaseRevision: roomState.phaseRevision,
+  });
+  const mindMapHistory = useMindMapHistory({
+    send: sendRaw,
+    enabled:
+      connectionStatus === "open" &&
+      roomState.boardMode === "free" &&
+      roomState.phase.kind === "free" &&
+      isAutoLayoutOn(roomState.boardFeatures),
+    read: () => mindMapHistoryStateRef.current,
+  });
+  // マインドマップの部屋で、戻した順（マインドマップの操作か、それ以外か）。やり直すは新しい順にたどる。
+  // 新しく板を変えたら、やり直せるものは無くなる。
+  const [undoSources, setUndoSources] = useState<readonly ("map" | "other")[]>(
+    [],
+  );
+  // 図形・文字とほかの操作を元に戻した順。やり直しはその逆の順に行う。
+  const undoOrderRef = useRef<HistorySource[]>([]);
+  // ほかの履歴（移動・画面のカード）を戻す・やり直す送信は、新しい操作として数えない。
+  const replayingOtherRef = useRef(false);
+  const replayingOther = (run: () => unknown) => {
+    replayingOtherRef.current = true;
+    try {
+      return run();
+    } finally {
+      replayingOtherRef.current = false;
+    }
+  };
   historyObserverRef.current = (message) => {
     moveHistory.observeOutgoing(message);
     deleteUndo.observeOutgoing(message);
+    if (replayingOtherRef.current) return;
+    mindMapHistory.observeOutgoing(message);
+    if (changesBoard(message))
+      setUndoSources((current) => (current.length === 0 ? current : []));
   };
   const noteGroups = useNoteGroups({ send });
   const autoGrouping = useAutoGrouping({
@@ -687,14 +820,24 @@ export function RoomBoard({
     if (message.type === "sharing:updated") sharingGenerationRef.current += 1;
     if (roomName.applyMessage(message)) return;
     if (stitchPrompt.applyMessage(message)) return;
+    if (outcomeBreak.applyMessage(message)) return;
     if (aiRequests.applyMessage(message)) return;
     if (freePresentation.applyMessage(message)) return;
     if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
     moveHistory.applyMessage(message);
     deleteUndo.applyMessage(message);
+    mindMapHistory.applyMessage(message);
     if (boardFeatures.applyMessage(message)) return;
     autoGrouping.applyMessage(message);
+    // フリーボードで自分が寄せてグループにした付箋が届いたら、見える所へ視点を動かす（下の effect）。
+    if (message.type === "note:move:result") {
+      const gathered = gatherRequestsRef.current.get(message.operationId);
+      if (gathered) {
+        gatherRequestsRef.current.delete(message.operationId);
+        if (message.status === "accepted") setRevealGatheredIds(gathered);
+      }
+    }
     if (message.type === "group:auto:state") return;
     if (memberRemoval.applyMessage(message)) return;
     const receivedAt = Date.now();
@@ -716,9 +859,15 @@ export function RoomBoard({
     }
     // つなぎ直したら、返事の来ない枝は待たない（Tab で下りる途中も解く）。
     if (message.type === "snapshot") {
-      for (const grow of pendingGrowsRef.current.values())
-        grow.onSettled?.(null);
+      // 返事を待っていた付箋の下に書いた子・孫は送れずに捨てるので、その文を知らせる。
+      const dropped = [...pendingGrowsRef.current.values()].flatMap(
+        (grow) => grow.onSettled?.(null) ?? [],
+      );
       pendingGrowsRef.current.clear();
+      if (dropped.length > 0)
+        setBoardFailure(
+          branchMessages("growFailed", { content: growFailedContent(dropped) }),
+        );
     }
     if (
       message.type === "error" &&
@@ -726,12 +875,12 @@ export function RoomBoard({
       pendingGrowsRef.current.has(message.operationId)
     ) {
       const grow = pendingGrowsRef.current.get(message.operationId);
-      const content = grow?.content ?? "";
       pendingGrowsRef.current.delete(message.operationId);
-      grow?.onSettled?.(null);
+      // 断られた付箋と、その下に書いて送れずに捨てた子・孫の文を、まとめて知らせる。
+      const dropped = grow?.onSettled?.(null) ?? [];
       setBoardFailure(
         branchMessages("growFailed", {
-          content: content.length > 80 ? `${content.slice(0, 80)}…` : content,
+          content: growFailedContent([grow?.content ?? "", ...dropped]),
         }),
       );
       return;
@@ -875,28 +1024,37 @@ export function RoomBoard({
     (stroke: BoardStrokeDraft) => send({ type: "stroke:add", stroke }),
     [send],
   );
-  const handleDeleteStroke = useCallback(
-    (strokeId: string) => send({ type: "stroke:delete", strokeId }),
+  // 消しゴムの 1 なぞりで消す線と、取り消しで戻す線は、まとめて 1 回で送る。
+  const handleEraseStrokes = useCallback(
+    (strokeIds: string[]) => send({ type: "stroke:erase", strokeIds }),
+    [send],
+  );
+  const handleRestoreStrokes = useCallback(
+    (strokeIds: string[]) => send({ type: "stroke:restore", strokeIds }),
     [send],
   );
 
   // フリーボードの枝。子の付箋の置き場所はサーバーが親の右に決める。
   // 枝の先に書いた文は、送った時点で欄から消える。断られたら、その文を添えて知らせる。
   const pendingGrowsRef = useRef(
-    new Map<
-      string,
-      { content: string; onSettled?: (childId: string | null) => void }
-    >(),
+    new Map<string, { content: string; onSettled?: BranchGrowSettled }>(),
   );
   const handleGrowBranch = useCallback(
     (
       parentId: string,
       content: string,
-      onSettled?: (childId: string | null) => void,
+      onSettled?: BranchGrowSettled,
+      side?: BoardBranchSide,
     ) => {
       const operationId = crypto.randomUUID();
       const sent =
-        send({ type: "branch:grow", parentId, content, operationId }) !== false;
+        send({
+          type: "branch:grow",
+          parentId,
+          content,
+          operationId,
+          ...(side === "left" ? { side } : {}),
+        }) !== false;
       if (sent)
         pendingGrowsRef.current.set(operationId, { content, onSettled });
       return sent;
@@ -904,9 +1062,66 @@ export function RoomBoard({
     [send],
   );
   const handleConnectBranch = useCallback(
-    (parentId: string, childId: string) =>
-      send({ type: "branch:connect", parentId, childId }),
+    (parentId: string, childId: string, side?: BoardBranchSide) =>
+      send({
+        type: "branch:connect",
+        parentId,
+        childId,
+        ...(side === "left" ? { side } : {}),
+      }),
     [send],
+  );
+  // 掴んで離した並べ替え・つなぎ直しは、届くまでこの画面だけ先に並べる（元の場所へ戻りかけない）。
+  // 枝が届いて変わったら（または届かずに時間が過ぎたら）外す。
+  const [pendingBranchMove, setPendingBranchMove] = useState<{
+    base: typeof roomState.branches;
+    messages: Extract<
+      ServerMessage,
+      { type: "branch:added" | "branch:reordered" | "branch:sided" }
+    >[];
+  } | null>(null);
+  const shownBranches = useMemo(
+    () =>
+      pendingBranchMove?.base === roomState.branches
+        ? pendingBranchMove.messages.reduce(
+            applyBoardBranchServerMessage,
+            roomState.branches,
+          )
+        : roomState.branches,
+    [pendingBranchMove, roomState.branches],
+  );
+  // 根の反対側へ運んだ向きも、届くまでこの画面だけ先に変える。
+  const shownLeftBranches = useMemo(
+    () =>
+      pendingBranchMove?.base === roomState.branches
+        ? pendingBranchMove.messages.reduce(
+            applyBoardBranchSideServerMessage,
+            roomState.leftBranches,
+          )
+        : roomState.leftBranches,
+    [pendingBranchMove, roomState.branches, roomState.leftBranches],
+  );
+  mindMapHistoryStateRef.current = {
+    branches: shownBranches,
+    leftBranches: shownLeftBranches,
+    notes: notes.notes,
+    phaseRevision: roomState.phaseRevision,
+  };
+  useEffect(() => {
+    if (!pendingBranchMove) return;
+    const timer = setTimeout(
+      () => setPendingBranchMove(null),
+      PENDING_BRANCH_MOVE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [pendingBranchMove]);
+  // マインドマップで掴んでいる付箋を今離したら何をするか（盤面が線や輪で見せている内容）。
+  const mindMapDropRef = useRef<MindMapDropIntent | null>(null);
+  const handleMindMapDropIntent = useCallback(
+    (intent: MindMapDropIntent | null) => {
+      mindMapDropRef.current = intent;
+    },
+    [],
   );
   const handleDisconnectBranch = useCallback(
     (childId: string) => send({ type: "branch:disconnect", childId }),
@@ -932,6 +1147,32 @@ export function RoomBoard({
       void captureAnalyticsEvent("free_board_group", { action: "ungroup" });
     },
     [deleteGroup],
+  );
+
+  // フリーボードで寄せてグループにするよう頼んだ操作と、その付箋。通ったら見える所へ視点を動かす。
+  const gatherRequestsRef = useRef(new Map<string, string[]>());
+  const [revealGatheredIds, setRevealGatheredIds] = useState<string[] | null>(
+    null,
+  );
+  // 本流の整理で、選んだ付箋をグループにする（寄せる）・解く（離す）。フリーボードでは名前を付けて
+  // グループにし、重心のあたりへ寄せる。位置は RoomDO が決め、移動として記録するので
+  // 「移動を元に戻す」で戻る（workers/room/group-arrange.ts）。
+  const handleGroupArrange = useCallback(
+    (mode: "group" | "ungroup", noteIds: string[], name?: string) => {
+      const operationId = crypto.randomUUID();
+      if (freeBoardGrouping)
+        gatherRequestsRef.current.set(operationId, noteIds);
+      send({
+        type: "group:arrange",
+        operationId,
+        mode,
+        noteIds,
+        ...(name === undefined ? {} : { name }),
+      });
+      if (freeBoardGrouping)
+        void captureAnalyticsEvent("free_board_group", { action: "group" });
+    },
+    [send, freeBoardGrouping],
   );
 
   // フリーボードで選んだ付箋を複製する。置き場所はサーバーが元のすぐ隣に決める。
@@ -1035,9 +1276,21 @@ export function RoomBoard({
           ?.content ?? null)
       : null;
 
-  const boardNotes = candidates.notes.filter(
-    (note) => note.visibility === "shared",
+  const sharedBoardNotes = useMemo(
+    () => candidates.notes.filter((note) => note.visibility === "shared"),
+    [candidates.notes],
   );
+  // マインドマップの部屋は、枝の形から付箋の描く位置を決める（保存した位置は変えない）。
+  // 盤面が並べるとき（フリーボードの最中）と同じ条件にする。
+  const mindMapLayoutOn =
+    roomState.boardMode === "free" &&
+    roomState.phase.kind === "free" &&
+    isAutoLayoutOn(roomState.boardFeatures);
+  const boardNotes = useMindMapNotes(sharedBoardNotes, shownBranches, {
+    left: shownLeftBranches,
+    on: mindMapLayoutOn,
+    noteStyle: roomState.boardMode === "free" ? roomState.noteStyle : "sticky",
+  });
   const boardPrivateNotes = notes.notes.filter(
     (note) => note.visibility === "private",
   );
@@ -1089,6 +1342,338 @@ export function RoomBoard({
     () => continuationFitAreas(roomState.continuation),
     [roomState.continuation],
   );
+  // 続きのキャンバスで、元の成果から盤面に出す物（ADR 0059）。中身は元の成果の API で読み、
+  // 位置だけを続きのルームが持つ。拡大率は盤面の操作を作った後に読む（押している間だけ呼ばれる）。
+  const continuationOrigin =
+    roomState.phase.kind === "free" && roomState.continuation
+      ? roomState.continuation.originRoomId
+      : null;
+  const getBoardZoom = () =>
+    (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom;
+  // 盤面の札を引きずって離したら、届くまで動かした位置で描く（離した直後に元の位置へ戻って見えない）。
+  const heldPrdCard = usePendingPositions(
+    useMemo(
+      () => (roomState.prdCard ? [roomState.prdCard] : []),
+      [roomState.prdCard],
+    ),
+    prdCardKey,
+    makePrdCard,
+  );
+  const shownPrdCard = roomState.prdCard
+    ? (heldPrdCard.items[0] ?? roomState.prdCard)
+    : null;
+  const heldGraphPositions = usePendingPositions(
+    roomState.graphPositions,
+    graphPositionKey,
+    makeGraphPosition,
+  );
+  const heldOutcomePositions = usePendingPositions(
+    roomState.outcomeItemPositions,
+    outcomePositionKey,
+    makeOutcomePosition,
+  );
+  const prdCardRect = useMemo(
+    () =>
+      shownPrdCard
+        ? {
+            ...shownPrdCard,
+            width: PRD_CARD_WIDTH,
+            height: PRD_CARD_HEIGHT,
+          }
+        : null,
+    [shownPrdCard],
+  );
+  // フリーボードの画面のカード（ADR 0046）。続きのキャンバスでは、ほかの物と一緒に選んで AI に頼む。
+  const boardImages = useBoardImages({
+    roomId,
+    images: roomState.images,
+    send,
+    connected: connectionStatus === "open",
+    enabled: roomState.phase.kind === "free" && !roomState.outcomePublished,
+  });
+  // フリーボードの図形・線・矢印・文字（ADR 0060）。ペンと同じく、ペンを使う設定のときだけ。
+  const boardShapes = useBoardShapes({
+    shapes: roomState.shapes,
+    send,
+    connected: connectionStatus === "open",
+    enabled: roomState.phase.kind === "free" && !roomState.outcomePublished,
+  });
+  const shapeBoard = { shapes: boardShapes.shapes, controller: boardShapes };
+  const { texts: boardImageTexts, htmlWidths: boardHtmlWidths } =
+    useBoardImageTexts({
+      roomId,
+      images: roomState.images,
+    });
+  // まとめマップと次に試すことの札が避ける AI のカードの枠。カードの hook は札の選びを受け取るので後で呼び、
+  // ここは前の描画の枠を使う（札は物の数が変わったときだけ置き直すので、1 回遅れても動かない）。
+  const [graphObstaclesForOutcome, setGraphObstaclesForOutcome] = useState<
+    readonly { x: number; y: number; width: number; height: number }[]
+  >([]);
+  const outcomeObstacles = useMemo(
+    () => [
+      ...(prdCardRect ? [prdCardRect] : []),
+      ...boardImages.images,
+      ...graphObstaclesForOutcome,
+    ],
+    [prdCardRect, boardImages.images, graphObstaclesForOutcome],
+  );
+  // 元の成果のまとめマップと次に試すことの札。選んでいる札はここで持ち、札を描く hook と選ぶ hook に渡す。
+  const [askCards, setAskCards] = useState<ReadonlySet<BoardAskCardKey>>(
+    () => new Set(),
+  );
+  const outcomeSelectRef = useRef<BoardAsk["outcome"] | null>(null);
+  const askOutcomeCards = useMemo(
+    () =>
+      new Set(
+        [...askCards].filter(
+          (key): key is OutcomeItemKey => key === "map" || key === "nextSteps",
+        ),
+      ),
+    [askCards],
+  );
+  // 続きのキャンバスから、元の成果の検討の経緯を全面に重ねて開く。
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const continuationOutcome = useContinuationOutcome({
+    originRoomId: continuationOrigin,
+    continuation: roomState.continuation,
+    positions: heldOutcomePositions.items,
+    obstacles: outcomeObstacles,
+    disabled: connectionStatus !== "open",
+    getZoom: getBoardZoom,
+    onMove: (item, x, y) => {
+      send({ type: "outcome-item:move", item, x, y });
+      heldOutcomePositions.hold(item, x, y);
+    },
+    selected: askOutcomeCards,
+    onSelect: (item, add, keyboard) =>
+      outcomeSelectRef.current?.onSelect(item, add, keyboard),
+    onOpenHistory: outcomeHistory ? () => setHistoryOpen(true) : undefined,
+  });
+  const historyScenes = continuationOutcome.completed?.scenes;
+  // 付箋・画面・PRD とまとめマップ・次に試すことの札を、AI のカードと一緒に選んで頼む。
+  const graphSelectionRef = useRef<ContinuationGraph["selection"]>({
+    selected: [],
+    replace: () => {},
+  });
+  // 成果の台紙の決定カード（元の成果で決めた課題・問い・アイデア）。ほかの物と一緒に選んで頼める。
+  const continuationCardsT = useTranslations("app.canvasContinuation");
+  const askDecisions = useMemo(
+    () =>
+      (roomState.continuation?.cards ?? []).map((card) => ({
+        phase: card.phase,
+        label: continuationCardsT(`phase${card.phase}`),
+        content: card.content,
+        rect: {
+          x: card.x,
+          y: card.y,
+          width: NOTE_WIDTH,
+          height: getNoteHeight(card.content, NOTE_DEFAULT_FONT_SIZE),
+        },
+      })),
+    [roomState.continuation, continuationCardsT],
+  );
+  const boardAsk = useBoardAsk({
+    enabled: continuationOrigin !== null,
+    decisions: askDecisions,
+    notes: notes.notes,
+    images: boardImages.images,
+    imageSelectedIds: boardImages.selectedIds,
+    imageTexts: boardImageTexts,
+    replaceImages: boardImages.replaceSelection,
+    prdRect: prdCardRect,
+    outcomeRects: continuationOutcome.rectOf,
+    outcomeTexts: continuationOutcome.texts,
+    graph: () => graphSelectionRef.current,
+    cards: askCards,
+    setCards: setAskCards,
+  });
+  outcomeSelectRef.current = boardAsk.outcome;
+  // 元の成果の AI と PRD のカード。
+  const continuationGraph = useContinuationGraph({
+    originRoomId: continuationOrigin,
+    continuation: roomState.continuation,
+    positions: heldGraphPositions.items,
+    signedIn: sessionKind === "account",
+    disabled: connectionStatus !== "open",
+    getZoom: getBoardZoom,
+    onMove: (cardId, x, y) => {
+      send({ type: "graph-card:move", cardId, x, y });
+      heldGraphPositions.hold(cardId, x, y);
+    },
+    others: boardAsk.others,
+    onGraphPick: boardAsk.onGraphPick,
+  });
+  graphSelectionRef.current = continuationGraph.selection;
+  if (graphObstaclesForOutcome.length !== continuationGraph.obstacles.length)
+    setGraphObstaclesForOutcome(continuationGraph.obstacles);
+  const graphObstacles = continuationGraph.obstacles;
+  const outcomeItemRects = continuationOutcome.rects;
+  // 全体を表示と入った直後の表示には、引き継いだ札（とその上の帯）に加えて、元の成果から出した物と PRD の札も入れる。
+  const boardFitAreas = useMemo(
+    () => [
+      ...continuationAreas,
+      ...graphObstacles,
+      ...outcomeItemRects,
+      ...(prdCardRect ? [prdCardRect] : []),
+    ],
+    [continuationAreas, graphObstacles, outcomeItemRects, prdCardRect],
+  );
+  // 成果の物（引き継いだ札と、元の成果から出した物）。下に台紙を敷き、地図の「成果」の区画にする。
+  const outcomeGroup = useMemo(
+    () => [
+      ...continuationAreas.map((rect) => ({ ...rect, width: NOTE_WIDTH })),
+      ...outcomeItemRects,
+    ],
+    [continuationAreas, outcomeItemRects],
+  );
+  const outcomeRim = useMemo(
+    () => (continuationOutcome.outcome ? outcomeRimBounds(outcomeGroup) : null),
+    [continuationOutcome.outcome, outcomeGroup],
+  );
+  // 画面＝モックアップ。成果に足した画面のカードと、盤面に置いた画面の絵。
+  const mockupRects = useMemo(
+    () => [...continuationGraph.areas.mockup, ...boardImages.images],
+    [continuationGraph.areas.mockup, boardImages.images],
+  );
+  // 台紙のそばの次の道の札。使い始めた道（区画に物がある）の札は外し、地図の区画に任せる。
+  const pathTags = useMemo(
+    () =>
+      outcomeRim
+        ? nextPathTags(outcomeRim, {
+            mockup: mockupRects.length > 0,
+            prd: prdCardRect !== null,
+          })
+        : [],
+    [outcomeRim, mockupRects.length, prdCardRect],
+  );
+  const outcomeSettled = continuationOutcome.settled;
+  const outcomeInitialFit = useMemo(
+    () =>
+      continuationOrigin === null
+        ? undefined
+        : outcomeSettled
+          ? [
+              ...continuationAreas,
+              ...outcomeItemRects,
+              ...pathTags.map((tag) => tag.bounds),
+            ]
+          : null,
+    [
+      continuationOrigin,
+      outcomeSettled,
+      continuationAreas,
+      outcomeItemRects,
+      pathTags,
+    ],
+  );
+  // 並べる部屋で掴んだ付箋を離したとき。子の付箋は置いた位置を保存せず（並びの場所へ戻る）、
+  // 盤面が見せていた並べ替え・つなぎ直しを送る。別の付箋へつなぐ根も、つないだ先の並びに入るので保存しない。
+  const mindMapDropContextRef = useRef({
+    on: mindMapLayoutOn,
+    branches: roomState.branches,
+  });
+  useLayoutEffect(() => {
+    mindMapDropContextRef.current = {
+      on: mindMapLayoutOn,
+      branches: roomState.branches,
+    };
+  });
+  // 並べる部屋で子の付箋を掴んだら、選んでいるほかの付箋は動かさない（離すと子は並びへ戻り、
+  // 一緒に動かした根まで取り消さないため）。
+  const multiDragRef = useRef(false);
+  const handleNoteDragStart = useCallback(
+    (noteId: string, selectedNoteIds?: readonly string[]) => {
+      const { on, branches } = mindMapDropContextRef.current;
+      const child = on && branches.some((branch) => branch.childId === noteId);
+      const targets = child ? [noteId] : selectedNoteIds;
+      multiDragRef.current = (targets?.length ?? 1) > 1;
+      notes.startNoteDrag(noteId, targets);
+    },
+    [notes.startNoteDrag],
+  );
+  const handleNoteDragEnd = useCallback(
+    (noteId: string, x: number, y: number) => {
+      const drop =
+        mindMapDropRef.current?.childId === noteId
+          ? mindMapDropRef.current
+          : null;
+      mindMapDropRef.current = null;
+      const { on, branches } = mindMapDropContextRef.current;
+      // つなぐ・並べ替えるを先に送り、ほかの人の画面で一度元の場所へ戻らないようにする。
+      if (drop) {
+        const beforeChildId =
+          drop.kind === "reorder" ? drop.beforeChildId : null;
+        // 根の反対側へ運んだ・根の左へつないだときだけ向きを送る。
+        const side =
+          drop.kind === "reorder"
+            ? drop.side
+            : branches.some((branch) => branch.childId === drop.parentId)
+              ? undefined
+              : drop.side;
+        const sent =
+          send({
+            type: "branch:connect",
+            parentId: drop.parentId,
+            childId: drop.childId,
+            beforeChildId,
+            ...(side ? { side } : {}),
+          }) !== false;
+        const parentChanged = !branches.some(
+          (branch) =>
+            branch.childId === drop.childId &&
+            branch.parentId === drop.parentId,
+        );
+        if (sent)
+          setPendingBranchMove({
+            base: branches,
+            messages: [
+              ...(parentChanged
+                ? [
+                    {
+                      type: "branch:added" as const,
+                      branch: {
+                        parentId: drop.parentId,
+                        childId: drop.childId,
+                      },
+                    },
+                  ]
+                : []),
+              ...(side
+                ? [
+                    {
+                      type: "branch:sided" as const,
+                      childId: drop.childId,
+                      side,
+                    },
+                  ]
+                : []),
+              {
+                type: "branch:reordered" as const,
+                childId: drop.childId,
+                beforeChildId,
+              },
+            ],
+          });
+        handleBranchToolUsed(drop.kind === "reorder" ? "reorder" : "connect");
+      }
+      // 子の付箋は置いた位置を保存しない（並びの場所へ戻る）。1 枚だけ掴んで別の付箋へつなぐ根も、
+      // つないだ先の並びに入るので保存しない。複数を一緒に動かしたときは、ほかの付箋の移動を残す。
+      const placedByLayout =
+        on &&
+        (branches.some((branch) => branch.childId === noteId) ||
+          (drop !== null && !multiDragRef.current));
+      if (placedByLayout) notes.cancelNoteDrag(noteId);
+      else notes.endNoteDrag(noteId, x, y);
+    },
+    [notes.cancelNoteDrag, notes.endNoteDrag, send, handleBranchToolUsed],
+  );
+  const handleNoteDragCancel = useCallback(
+    (noteId: string) => {
+      mindMapDropRef.current = null;
+      notes.cancelNoteDrag(noteId);
+    },
+    [notes.cancelNoteDrag],
+  );
   const boardInteractions = useRoomBoardInteractions({
     freeBoardRoom: roomState.boardMode === "free",
     movePending: notes.movePending || moveHistory.pending,
@@ -1097,8 +1682,10 @@ export function RoomBoard({
     onPendingMoveInterrupt: notes.cancelNoteDrag,
     getFitInsets: getBoardFitInsets,
     notes: boardNotes,
-    // 成果から続けたルームは、入った直後に引き継いだ札と戻る道が見えるように合わせる。
-    extraFitAreas: continuationAreas,
+    // 成果から続けたルームは、入った直後に引き継いだ札が見えるように合わせる。
+    extraFitAreas: boardFitAreas,
+    // 入った直後は成果の区画（決めた札・まとめマップ・次に試すこと）だけを収める（一区切り）。
+    initialFitAreas: outcomeInitialFit,
     isDecided: roomState.decision !== null,
     privateNotes: boardPrivateNotes,
     currentUserId,
@@ -1114,10 +1701,10 @@ export function RoomBoard({
     ideaMapSizeInitialized: roomState.ideaMap.initialized,
     presenterView: remotePresenterView,
     isFollowingPresenter: isFollowingPresenterView,
-    onNoteDragStart: notes.startNoteDrag,
+    onNoteDragStart: handleNoteDragStart,
     onNoteDragMove: notes.moveNote,
-    onNoteDragEnd: notes.endNoteDrag,
-    onNoteDragCancel: notes.cancelNoteDrag,
+    onNoteDragEnd: handleNoteDragEnd,
+    onNoteDragCancel: handleNoteDragCancel,
     onPrivateNotePublish: handlePrivateNotePublish,
     onCursorMove: cursorPresence.updateCursor,
     onCursorLeave: cursorPresence.leaveCanvas,
@@ -1128,6 +1715,30 @@ export function RoomBoard({
       }
     },
   });
+  // フリーボードで寄せたまとまりが画面の外に出たら、押した人の視点だけを倍率を変えずにそこへ動かす。
+  const onRevealBounds = boardInteractions.onRevealBounds;
+  useEffect(() => {
+    if (!revealGatheredIds) return;
+    setRevealGatheredIds(null);
+    const gathered = notes.notes.filter((note) =>
+      revealGatheredIds.includes(note.id),
+    );
+    if (gathered.length === 0 || !onRevealBounds) return;
+    const left = Math.min(...gathered.map((note) => note.x));
+    const top = Math.min(...gathered.map((note) => note.y));
+    const right = Math.max(...gathered.map((note) => note.x + NOTE_WIDTH));
+    const bottom = Math.max(
+      ...gathered.map(
+        (note) => note.y + getNoteHeight(note.content, note.fontSize),
+      ),
+    );
+    onRevealBounds({
+      x: left,
+      y: top,
+      width: right - left,
+      height: bottom - top,
+    });
+  }, [revealGatheredIds, notes.notes, onRevealBounds]);
   // AI でグループ分けを押した人の画面だけ、並べた結果の全体が見えるよう合わせる。
   // ほかの人の視点は動かさない（各自が「付箋全体を表示」で合わせられる）。
   const onFitToNotes = boardInteractions.onFitToNotes;
@@ -1141,6 +1752,11 @@ export function RoomBoard({
   // フリーボードでは、書いた人の見えている所を添えて送る。サーバーがその中の空いた所に置き、
   // 全員に同じ所で配る（画面の外や書く欄の下に出さない）。
   const { requestAddNote } = notes;
+  useFirstNoteAnalytics({
+    roomId,
+    phase: roomState.phase,
+    receipt: notes.noteCreationReceipt,
+  });
   const freeBoardPhase = roomState.phase.kind === "free";
   const { boardScrollerRef, camera: boardCamera } = boardInteractions;
   const boardLiveCamera = boardInteractions.liveCamera;
@@ -1170,24 +1786,13 @@ export function RoomBoard({
     freeBoardPhase &&
     connectionStatus === "open" &&
     !roomState.outcomePublished;
-  const boardImages = useBoardImages({
-    roomId,
-    images: roomState.images,
-    send,
-    connected: connectionStatus === "open",
-    enabled: freeBoardPhase && !roomState.outcomePublished,
-  });
-  const boardImageTexts = useBoardImageTexts({
-    roomId,
-    images: roomState.images,
-  });
   const [openImageId, setOpenImageId] = useState<string | null>(null);
   const openImage =
-    roomState.images.find((image) => image.id === openImageId) ?? null;
+    boardImages.images.find((image) => image.id === openImageId) ?? null;
   // 見ていた画面がほかの人に消されたら、見るのをやめる（後で戻されても勝手に開き直さない）。
   if (openImageId !== null && openImage === null) setOpenImageId(null);
   const { add: addBoardImages } = boardImages;
-  // 板の画面を置く・並べるときに避ける物（付箋・ほかの画面・成果から続けたルームの札と戻る道）。
+  // 板の画面を置く・並べるときに避ける物（付箋・ほかの画面・成果から続けたルームの札とその上の帯）。
   const boardImageObstacles = useCallback(
     () => [
       ...notes.notes
@@ -1198,22 +1803,23 @@ export function RoomBoard({
           width: NOTE_WIDTH,
           height: getNoteHeight(note.content, note.fontSize),
         })),
-      ...roomState.images,
+      ...boardImages.images,
       ...continuationAreas.map((rect) => ({ ...rect, width: NOTE_WIDTH })),
-      ...(roomState.prdCard
-        ? [
-            {
-              ...roomState.prdCard,
-              width: PRD_CARD_WIDTH,
-              height: PRD_CARD_HEIGHT,
-            },
-          ]
-        : []),
+      ...(prdCardRect ? [prdCardRect] : []),
+      ...graphObstacles,
+      ...outcomeItemRects,
     ],
-    [notes.notes, roomState.images, continuationAreas, roomState.prdCard],
+    [
+      notes.notes,
+      boardImages.images,
+      continuationAreas,
+      prdCardRect,
+      graphObstacles,
+      outcomeItemRects,
+    ],
   );
   const placeBoardImageSources = useCallback(
-    (sources: BoardImageSource[]) => {
+    (sources: BoardImageSource[], via: BoardImageVia) => {
       const viewport = boardScrollerRef.current;
       if (!viewport) return;
       const rect = viewport.getBoundingClientRect();
@@ -1223,7 +1829,7 @@ export function RoomBoard({
         camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
       });
       if (!area) return;
-      void addBoardImages(sources, area, boardImageObstacles());
+      void addBoardImages(sources, area, boardImageObstacles(), via);
     },
     [
       addBoardImages,
@@ -1233,15 +1839,16 @@ export function RoomBoard({
       boardImageObstacles,
     ],
   );
-  const { showNotice: showBoardImageNotice } = boardImages;
+  const { reject: rejectBoardImage } = boardImages;
   useBoardImageInput({
     enabled: imageBoardEnabled,
     onSources: placeBoardImageSources,
-    onRejected: () => showBoardImageNotice("format"),
+    onRejected: (via) => rejectBoardImage(via, "format"),
+    onFigma: () => rejectBoardImage("paste", "figma"),
   });
   // 引きずっている間は、選んだ画面の操作の列を隠す（付箋と同じ）。
   const [boardImageDragging, setBoardImageDragging] = useState(false);
-  const selectedBoardImages = roomState.images.filter((image) =>
+  const selectedBoardImages = boardImages.images.filter((image) =>
     boardImages.selectedIds.has(image.id),
   );
   // 投資の結果（ADR 0049）。次の発表を始めるまで、右上と画面の札から見返せる。
@@ -1261,9 +1868,16 @@ export function RoomBoard({
   const prdOrigin = freeBoardPhase
     ? (roomState.continuation?.originRoomId ?? null)
     : null;
-  const prdCard = roomState.prdCard;
+  const prdCard = shownPrdCard;
   const stitchAiPending = aiRequests.pending("stitch-prompt") !== null;
-  const [prdOpen, setPrdOpen] = useState(false);
+  // PRD の開き方。盤面の札・横の欄・全画面のどれか（同じ文書）。
+  const [prdView, setPrdView] = useState<PrdView>("board");
+  const [prdSideHost, setPrdSideHost] = useState<HTMLDivElement | null>(null);
+  // 画面の指示の欄を開いたら、横の PRD は盤面の札へ戻す。
+  useEffect(() => {
+    if (stitchPrompt.open)
+      setPrdView((view) => (view === "side" ? "board" : view));
+  }, [stitchPrompt.open]);
   const prdRevealPending = useRef(false);
   const revealWorldCenter = boardInteractions.revealWorldCenter;
   const revealPrdCard = useCallback(
@@ -1274,15 +1888,49 @@ export function RoomBoard({
       }),
     [revealWorldCenter],
   );
-  // 置いた札（または、ほかの人が先に置いていた札）が届いたら、そこへ移る。
+  const fitPrdBounds = boardInteractions.onFitBounds;
+  const changePrdView = useCallback(
+    (next: PrdView) => {
+      // 右の欄は 1 つなので、横に並べるときは画面の指示の欄を閉じる。
+      if (next === "side") stitchPrompt.setOpen(false);
+      // 盤面で開くときは、札が丸ごと読める倍率（100% まで）で札の所へ寄る。盤面全体を小さく見ていても読める。
+      if (next === "board" && prdCard) {
+        if (fitPrdBounds)
+          fitPrdBounds(
+            {
+              x: prdCard.x,
+              y: prdCard.y,
+              width: PRD_CARD_WIDTH,
+              height: PRD_CARD_HEIGHT,
+            },
+            { smooth: true },
+          );
+        else revealPrdCard(prdCard);
+      }
+      setPrdView(next);
+    },
+    [stitchPrompt.setOpen, prdCard, revealPrdCard, fitPrdBounds],
+  );
+  // 置いた札（または、ほかの人が先に置いていた札）が届いたら、札が丸ごと見える所へ寄る。
+  // 区画へ寄る途中の倍率のまま中央へ動かすと、札が画面の端で切れる。
   useEffect(() => {
     if (!prdCard || !prdRevealPending.current) return;
     prdRevealPending.current = false;
-    revealPrdCard(prdCard);
-  }, [prdCard, revealPrdCard]);
+    if (fitPrdBounds)
+      fitPrdBounds(
+        {
+          x: prdCard.x,
+          y: prdCard.y,
+          width: PRD_CARD_WIDTH,
+          height: PRD_CARD_HEIGHT,
+        },
+        { smooth: true },
+      );
+    else revealPrdCard(prdCard);
+  }, [prdCard, revealPrdCard, fitPrdBounds]);
   const pressPrdTool = useCallback(() => {
     // スマホ縦は盤面の札が小さいので、そのまま全画面で開く。
-    if (isPhoneBoard) setPrdOpen(true);
+    if (isPhoneBoard) setPrdView("full");
     if (prdCard) {
       revealPrdCard(prdCard);
       return;
@@ -1322,28 +1970,247 @@ export function RoomBoard({
   const prdMaterials = useCallback(
     () =>
       boardMaterialsFromRoom(
-        roomState.images,
+        boardImages.images,
         boardImageTexts,
         investmentResult,
       ),
-    [roomState.images, boardImageTexts, investmentResult],
+    [boardImages.images, boardImageTexts, investmentResult],
   );
+  // 続きのキャンバスの右下の地図。区画は中の物の広がりから決め、物が動けば付いていく。
+  const boardMapAreas = useMemo(
+    () =>
+      boardAreas({
+        outcome: [...outcomeGroup, ...pathTags.map((tag) => tag.bounds)],
+        mockup: mockupRects,
+        ai: continuationGraph.areas.ai,
+        prd: prdCardRect ? [prdCardRect] : [],
+      }),
+    [
+      outcomeGroup,
+      pathTags,
+      mockupRects,
+      continuationGraph.areas.ai,
+      prdCardRect,
+    ],
+  );
+  const [exportOpen, setExportOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  // カレンダーの予定から成果へ戻ってきたら（成果の URL の印をこのタブが預かる）、次の一歩の欄を開いて迎える。
+  const [checkInReturned, setCheckInReturned] = useState(false);
+  const toolsAvailable = Boolean(
+    continuationOrigin && continuationOutcome.outcome,
+  );
+  useEffect(() => {
+    if (!continuationOrigin || !toolsAvailable) return;
+    if (!consumeCheckInReturn(continuationOrigin)) return;
+    setCheckInReturned(true);
+    setToolsOpen(true);
+  }, [continuationOrigin, toolsAvailable]);
+  const [breakOpen, setBreakOpen] = useState(false);
+  const breakShownRef = useRef(false);
+  const { seen: breakSeen, markSeen: markBreakSeen } = outcomeBreak;
+  const breakConnected = connectionStatus === "open";
+  // 成果の盤面に寄った後に出す（決定の直後には出さない）。出したら本人の分として覚えてもらう。
+  // 切れていて送れなかったら、閉じた後でもつながり直したときに送り直す（出し直しはしない）。
+  useEffect(() => {
+    if (
+      breakSeen !== false ||
+      !breakConnected ||
+      !outcomeSettled ||
+      !continuationOutcome.outcome ||
+      roomState.phase.kind !== "free"
+    )
+      return;
+    if (!breakShownRef.current) {
+      breakShownRef.current = true;
+      setBreakOpen(true);
+    }
+    markBreakSeen();
+  }, [
+    breakSeen,
+    breakConnected,
+    outcomeSettled,
+    continuationOutcome.outcome,
+    roomState.phase.kind,
+    markBreakSeen,
+  ]);
+  // 地図で空いた区画へ移ったら、その区画で最初にすることを出す。物が置かれたら消える。
+  const [visitedEmptyArea, setVisitedEmptyArea] =
+    useState<BoardStartArea | null>(null);
+  const emptyAreaToStart = visitedEmptyArea
+    ? boardMapAreas.find((area) => area.key === visitedEmptyArea && area.empty)
+    : undefined;
+  const boardNoteList = notes.notes;
+  const boardMapItems = useMemo(
+    () => [
+      ...boardNoteList
+        .filter((note) => note.visibility === "shared")
+        .map((note) => ({
+          x: note.x,
+          y: note.y,
+          width: NOTE_WIDTH,
+          height: getNoteHeight(note.content, note.fontSize),
+        })),
+      ...boardImages.images,
+    ],
+    [boardNoteList, boardImages.images],
+  );
+  const getBoardViewportSize = useCallback(() => {
+    const viewport = boardScrollerRef.current;
+    if (!viewport) return null;
+    const rect = viewport.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  }, [boardScrollerRef]);
+  const fitBoardBounds = boardInteractions.onFitBounds;
+  // 画面の指示の欄を開いてから寄せる区画。欄の幅を差し引いて、区画を欄に隠さない。
+  const [areaFitAfterPanel, setAreaFitAfterPanel] =
+    useState<CanvasBounds | null>(null);
+  useEffect(() => {
+    if (!areaFitAfterPanel) return;
+    // 欄を開けなかったとき（使えない部屋など）は、欄を待たずにそのまま寄せる。
+    if (!stitchPrompt.open) {
+      fitBoardBounds?.(areaFitAfterPanel, { smooth: true });
+      setAreaFitAfterPanel(null);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      fitBoardBounds?.(areaFitAfterPanel, { smooth: true });
+      setAreaFitAfterPanel(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [areaFitAfterPanel, stitchPrompt.open, fitBoardBounds]);
+  const centerBoardOn = boardInteractions.onCenterOn;
+  // 周りの欄を避けて合わせられない狭さなら、左下のボタンと同じく欄を無視して合わせ直す。
+  const fitAllFromMap = () => {
+    setVisitedEmptyArea(null);
+    if (onFitToNotes(undefined, { smooth: true }) === false)
+      onFitToNotes({ top: 0, right: 0, bottom: 0, left: 0 }, { smooth: true });
+  };
+  // 次の道の札。持って帰るは保存・共有を開き、ほかはその区画へ移って最初にすることを始める。
+  const selectNextPath = (key: NextPathKey) => {
+    if (key === "take") {
+      setExportOpen(true);
+      return;
+    }
+    const area = boardMapAreas.find((item) => item.key === key);
+    setVisitedEmptyArea(null);
+    if (key === "mockup") {
+      if (area) setAreaFitAfterPanel(areaFitBounds(area.bounds, pathTags));
+      stitchPrompt.setOpen(true);
+      return;
+    }
+    if (area)
+      fitBoardBounds?.(areaFitBounds(area.bounds, pathTags), { smooth: true });
+    if (prdCard || !area) {
+      pressPrdTool();
+      return;
+    }
+    // スマホ縦は盤面の札が小さいので、道具から置くときと同じく全画面で開く。
+    if (isPhoneBoard) setPrdView("full");
+    // 移る先の空いた PRD の区画に、付箋・画面と重ならないように置く（見えている所が動き終わるのを待たない）。
+    const [spot] = placeBoardImages(
+      [{ width: PRD_CARD_WIDTH, height: PRD_CARD_HEIGHT }],
+      area.bounds,
+      boardImageObstacles(),
+    );
+    prdRevealPending.current = true;
+    send({
+      type: "prd-card:place",
+      x: Math.round(spot?.x ?? area.bounds.x + BOARD_AREA_PADDING),
+      y: Math.round(spot?.y ?? area.bounds.y + BOARD_AREA_PADDING),
+    });
+  };
+  const boardMap =
+    continuationOrigin !== null ? (
+      <BoardMinimap
+        areas={boardMapAreas}
+        items={boardMapItems}
+        camera={boardCamera}
+        liveCamera={boardLiveCamera}
+        getViewportSize={getBoardViewportSize}
+        onAreaSelect={(area) => {
+          fitBoardBounds?.(areaFitBounds(area.bounds, pathTags), {
+            smooth: true,
+          });
+          setVisitedEmptyArea(
+            area.empty && area.key !== "outcome" ? area.key : null,
+          );
+        }}
+        onCenter={(point) => centerBoardOn?.(point)}
+        onZoomIn={boardInteractions.onZoomIn}
+        onZoomOut={boardInteractions.onZoomOut}
+        onResetZoom={boardInteractions.onResetZoom}
+        onFitAll={fitAllFromMap}
+      />
+    ) : undefined;
   const imageBoard = freeBoardPhase
     ? {
         layer: (
           <>
+            {outcomeRim ? (
+              <>
+                <OutcomeRim
+                  bounds={outcomeRim}
+                  onOpenExport={() => setExportOpen(true)}
+                  onOpenTools={
+                    continuationOrigin ? () => setToolsOpen(true) : undefined
+                  }
+                />
+                <NextPathTags
+                  tags={pathTags}
+                  disabled={connectionStatus !== "open"}
+                  onSelect={selectNextPath}
+                />
+              </>
+            ) : null}
+            {emptyAreaToStart && emptyAreaToStart.key !== "outcome" ? (
+              <BoardAreaStart
+                area={emptyAreaToStart.key}
+                bounds={emptyAreaToStart.bounds}
+                disabled={connectionStatus !== "open"}
+                onStart={() => {
+                  const { key, bounds } = emptyAreaToStart;
+                  setVisitedEmptyArea(null);
+                  if (key === "mockup") stitchPrompt.setOpen(true);
+                  else if (key === "prd") pressPrdTool();
+                  else
+                    continuationGraph.askFromRoot({
+                      x: bounds.x + BOARD_AREA_PADDING,
+                      y: bounds.y + BOARD_AREA_PADDING,
+                    });
+                }}
+              />
+            ) : null}
             {prdOrigin && prdCard ? (
               <ContinuationPrd
                 key={prdOrigin}
                 originRoomId={prdOrigin}
                 card={prdCard}
-                open={prdOpen}
-                onOpenChange={setPrdOpen}
+                // 横に並べられない幅になったら、横で開いていた PRD は全画面で開く。
+                view={
+                  prdView === "side" && !prdSideAvailable ? "full" : prdView
+                }
+                onViewChange={changePrdView}
+                // 横の欄を閉じても、見ている所は動かさない。
+                onCloseSide={() => setPrdView("board")}
+                // 文字が小さすぎる拡大率・スマホ縦では、札は読むだけにして開き方を選んでもらう。
+                inlineEditable={
+                  !isPhoneBoard && boardCamera.zoom >= PRD_INLINE_MIN_ZOOM
+                }
+                sideHost={prdSideHost}
+                sideAvailable={prdSideAvailable}
                 disabled={connectionStatus !== "open"}
                 getZoom={() =>
                   (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
                 }
-                onMove={(x, y) => send({ type: "prd-card:move", x, y })}
+                onMove={(x, y) => {
+                  send({ type: "prd-card:move", x, y });
+                  // つながっていない間は送れないので、動いたように見せない。
+                  if (connectionStatus === "open")
+                    heldPrdCard.hold(PRD_CARD_KEY, x, y);
+                }}
+                selected={boardAsk.prd.selected}
+                onSelect={boardAsk.prd.onSelect}
                 materials={prdMaterials}
                 ai={
                   aiRequests.available
@@ -1364,16 +2231,23 @@ export function RoomBoard({
                 }
               />
             ) : null}
+            {continuationOutcome.layer}
+            {continuationGraph.layer}
             <BoardImageLayer
-              images={roomState.images}
+              images={boardImages.images}
               srcOf={(imageId) => `/api/rooms/${roomId}/images/${imageId}`}
               codeTexts={boardImageTexts}
+              htmlWidths={boardHtmlWidths}
               selectedIds={boardImages.selectedIds}
               disabled={!imageBoardEnabled}
               getZoom={() =>
                 (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
               }
-              onSelect={boardImages.select}
+              onSelect={(imageId, additive) => {
+                boardImages.select(imageId, additive);
+                boardAsk.onImagePick(additive);
+              }}
+              keepSelectionOnModifier={continuationOrigin !== null}
               onMove={boardImages.move}
               onDelete={boardImages.removeSelected}
               onOpen={setOpenImageId}
@@ -1383,31 +2257,54 @@ export function RoomBoard({
             />
           </>
         ),
-        actions:
-          selectedBoardImages.length > 0 && !boardImageDragging
-            ? {
-                // 「画面 n」の札も含めた枠にし、操作の列が札を隠さないようにする。
-                boxes: selectedBoardImages.map((image) => ({
-                  x: image.x,
-                  y: image.y - BOARD_IMAGE_LABEL_SPACE,
-                  width: image.width,
-                  height: image.height + BOARD_IMAGE_LABEL_SPACE,
-                })),
-                node: (
-                  <BoardImageActions
-                    count={selectedBoardImages.length}
-                    canArrange={boardImages.canArrange}
-                    disabled={!imageBoardEnabled}
-                    onArrange={() => boardImages.arrange(boardImageObstacles())}
-                    onOpen={() => {
-                      const only = selectedBoardImages[0];
-                      if (only) setOpenImageId(only.id);
-                    }}
-                    onDelete={() => boardImages.removeSelected()}
-                  />
-                ),
-              }
-            : null,
+        actions: (() => {
+          if (boardImageDragging) return null;
+          const imageActions =
+            selectedBoardImages.length > 0 ? (
+              <BoardImageActions
+                count={selectedBoardImages.length}
+                canArrange={boardImages.canArrange}
+                disabled={!imageBoardEnabled}
+                onArrange={() => boardImages.arrange(boardImageObstacles())}
+                onOpen={() => {
+                  const only = selectedBoardImages[0];
+                  if (only) setOpenImageId(only.id);
+                }}
+                onDelete={() => boardImages.removeSelected()}
+              />
+            ) : null;
+          // 続きのキャンバスでは、選んだ物すべての下に頼む欄を出す（画面を選んでいれば、画面の操作を上に並べる）。
+          const ask = continuationGraph.actions;
+          if (ask)
+            return {
+              boxes: ask.boxes,
+              placement: "ask" as const,
+              node: imageActions ? (
+                // 画面の操作を押しても、カードや札の選びを外さない。
+                <div
+                  data-graph-keep=""
+                  data-board-ask=""
+                  className="flex flex-col items-start gap-2"
+                >
+                  {imageActions}
+                  {ask.node}
+                </div>
+              ) : (
+                ask.node
+              ),
+            };
+          if (!imageActions) return null;
+          return {
+            // 「画面 n」の札も含めた枠にし、操作の列が札を隠さないようにする。
+            boxes: selectedBoardImages.map((image) => ({
+              x: image.x,
+              y: image.y - BOARD_IMAGE_LABEL_SPACE,
+              width: image.width,
+              height: image.height + BOARD_IMAGE_LABEL_SPACE,
+            })),
+            node: imageActions,
+          };
+        })(),
         tool: (buttonClassName: string, side: "top" | "right") => (
           <BoardImageTool
             buttonClassName={buttonClassName}
@@ -1418,8 +2315,9 @@ export function RoomBoard({
             onFiles={(files) => {
               void boardImageSourcesFromFiles(files).then(
                 ({ sources, rejected }) => {
-                  if (sources.length > 0) placeBoardImageSources(sources);
-                  if (rejected) showBoardImageNotice("format");
+                  if (sources.length > 0)
+                    placeBoardImageSources(sources, "pick");
+                  if (rejected) rejectBoardImage("pick", "format");
                 },
               );
             }}
@@ -1428,7 +2326,7 @@ export function RoomBoard({
         ),
       }
     : undefined;
-  // 付箋の移動・消した付箋・画面の操作のうち、次に戻る操作の時刻で比べ、新しいほうを先に戻す。
+  // 付箋の移動・消した付箋・画面・図形の操作のうち、次に戻る操作の時刻で比べ、新しいほうを先に戻す。
   const noteUndoAt = Math.max(
     moveHistory.undoEntryAt ?? Number.NEGATIVE_INFINITY,
     deleteUndo.latestAt ?? Number.NEGATIVE_INFINITY,
@@ -1437,6 +2335,116 @@ export function RoomBoard({
     imageAt: boardImages.undoAt,
     noteAt: Number.isFinite(noteUndoAt) ? noteUndoAt : null,
   });
+  // マインドマップの枝・本文の操作がいちばん新しければ、それを先に戻す。
+  const mindMapUndoFirst =
+    mindMapHistory.undoAt !== null &&
+    mindMapHistory.undoAt >
+      Math.max(noteUndoAt, boardImages.undoAt ?? Number.NEGATIVE_INFINITY);
+  // 図形・文字の操作がいちばん新しければ、それを先に戻す。やり直しは、図形を戻した後にほかを戻して
+  // いなければ（ほかにやり直せるものが無いときも）図形を先にやり直す。
+  const latestOtherUndoAt = Math.max(
+    noteUndoAt,
+    boardImages.undoAt ?? Number.NEGATIVE_INFINITY,
+    mindMapHistory.undoAt ?? Number.NEGATIVE_INFINITY,
+  );
+  const shapeUndoFirst =
+    boardShapes.undoAt !== null && boardShapes.undoAt > latestOtherUndoAt;
+  // マインドマップの部屋では、戻した順を新しいほうからやり直す。戻した後に板を変えたら、やり直さない。
+  const redoSource = undoSources.at(-1);
+  const popUndoSource = () => setUndoSources((current) => current.slice(0, -1));
+  const historyRedo = !mindMapLayoutOn
+    ? { state: moveHistory.redoState, run: moveHistory.redo, names: {} }
+    : redoSource === "map" && mindMapHistory.canRedo
+      ? {
+          state: {
+            label: mindMapMessages("redo"),
+            reason: null,
+            disabled: mindMapHistory.pending,
+          },
+          run: () => {
+            if (mindMapHistory.redo() !== "none") popUndoSource();
+          },
+          names: {
+            redoName: mindMapMessages("redoName"),
+            redoDescription: mindMapMessages("redo"),
+          },
+        }
+      : redoSource === "other"
+        ? {
+            state: moveHistory.redoState,
+            run: () => {
+              popUndoSource();
+              replayingOther(moveHistory.redo);
+            },
+            names: {},
+          }
+        : {
+            state: { ...moveHistory.redoState, reason: null, disabled: true },
+            run: () => {},
+            names: {},
+          };
+  // 元に戻したら、どちらを戻したかを控える（マインドマップの部屋だけ）。図形・文字のやり直しと
+  // どちらを先にやり直すかに使うので、戻した時刻も控える。
+  const undoFrom = (source: "map" | "other", run: () => unknown) => () => {
+    undoOrderRef.current = [...undoOrderRef.current, "other"];
+    const result = source === "map" ? run() : replayingOther(run);
+    if (source === "map" && result !== "sent") return;
+    if (mindMapLayoutOn) setUndoSources((current) => [...current, source]);
+  };
+  // 図形・文字の操作が次に戻る・やり直す操作なら、元に戻す・やり直すをそれに差し替える。
+  const withShapeHistory = (
+    base: MoveHistoryControlsProps,
+  ): MoveHistoryControlsProps => {
+    const redoSide = pickRedo({
+      sources: undoOrderRef.current,
+      shapeRedoAt: boardShapes.redoAt,
+      latestOtherUndoAt,
+      otherCanRedo: !base.redo.disabled,
+    });
+    const shapeRedoFirst = redoSide === "shape";
+    // やり直したら、戻した順の控えの最後を除く。
+    const popUndoOrder = () => {
+      undoOrderRef.current = undoOrderRef.current.slice(0, -1);
+    };
+    return {
+      ...base,
+      onRedo: () => {
+        popUndoOrder();
+        base.onRedo();
+      },
+      ...(shapeUndoFirst
+        ? {
+            undo: {
+              label: shapeMessages("undo"),
+              reason: null,
+              disabled: false,
+            },
+            onUndo: () => {
+              undoOrderRef.current = [...undoOrderRef.current, "shape"];
+              boardShapes.undo();
+            },
+            undoName: notifications("undo"),
+            undoDescription: shapeMessages("undo"),
+          }
+        : {}),
+      ...(shapeRedoFirst
+        ? {
+            redo: {
+              label: shapeMessages("redo"),
+              reason: null,
+              disabled: false,
+            },
+            onRedo: () => {
+              popUndoOrder();
+              boardShapes.redo();
+            },
+            redoName: shapeMessages("redoName"),
+            redoDescription: shapeMessages("redo"),
+          }
+        : {}),
+      pending: shapeUndoFirst ? false : base.pending,
+    };
+  };
 
   // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマの付箋を見えている所に置く。
   // 作った本人のタブが 1 回だけ置き、届いたら選んで枝の欄を開く（ほかの人の板は付箋が増えるだけ）。
@@ -1470,8 +2478,9 @@ export function RoomBoard({
           })
         : null;
     const operationId = crypto.randomUUID();
+    // 自分で書いた付箋ではないので、元に戻すの履歴に入れない（最初の Ctrl/⌘+Z でテーマが消えないように）。
     if (
-      send({
+      sendRaw({
         type: "note:create",
         content: roomName.name ?? mindMapFallbackName,
         operationId,
@@ -1487,7 +2496,7 @@ export function RoomBoard({
     roomId,
     roomName.name,
     mindMapFallbackName,
-    send,
+    sendRaw,
     sharedNoteCount,
   ]);
   // 表示中のカメラがあれば、それを購読して送る（camera の描き直しを待たない）。
@@ -1640,24 +2649,12 @@ export function RoomBoard({
           ) : undefined
         }
         outcomeNextSteps={outcomeNextSteps}
-        outcomePrd={
-          roomState.outcomePublished ? (
-            <OutcomePrd key={`prd-${roomId}`} roomId={roomId} />
-          ) : undefined
-        }
         outcomeMockup={
           roomState.outcomePublished ? (
             <OutcomeMockup
               key={`mockup-${roomId}`}
               roomId={roomId}
               handoff={aiFeatures}
-            />
-          ) : undefined
-        }
-        outcomeCanvas={
-          roomState.outcomePublished ? (
-            <OutcomeCanvasEntry
-              href={`/completed-rooms/${encodeURIComponent(roomId)}/graph`}
             />
           ) : undefined
         }
@@ -1728,7 +2725,14 @@ export function RoomBoard({
           ) : undefined
         }
         sidePanel={
-          freeBoardPhase && stitchPrompt.open ? (
+          freeBoardPhase &&
+          !stitchPrompt.open &&
+          prdView === "side" &&
+          prdOrigin &&
+          prdCard &&
+          prdSideAvailable ? (
+            <div ref={setPrdSideHost} />
+          ) : freeBoardPhase && stitchPrompt.open ? (
             <StitchPromptPanel
               text={stitchPrompt.text}
               openBlanks={stitchPrompt.openBlanks}
@@ -1799,50 +2803,68 @@ export function RoomBoard({
               )
             : undefined
         }
-        moveHistory={
-          // 最後の自分の操作が画面のカードなら、元に戻すで画面の操作を戻す。
-          imageUndoFirst
+        moveHistory={withShapeHistory(
+          mindMapUndoFirst
             ? {
                 undo: {
-                  label: boardImageMessages("undo"),
+                  label: mindMapMessages("undo"),
                   reason: null,
                   disabled: false,
                 },
-                redo: moveHistory.redoState,
-                pending: false,
-                onUndo: boardImages.undo,
-                onRedo: moveHistory.redo,
+                redo: historyRedo.state,
+                pending: mindMapHistory.pending,
+                onUndo: undoFrom("map", mindMapHistory.undo),
+                onRedo: historyRedo.run,
+                ...historyRedo.names,
                 undoName: notifications("undo"),
-                undoDescription: boardImageMessages("undo"),
+                undoDescription: mindMapMessages("undo"),
               }
-            : // 戻せる移動が無く、消した付箋があれば、元に戻すで消した付箋を戻す。
-              !moveHistory.hasUndoEntry &&
-                !moveHistory.pending &&
-                notes.draggingNoteId === null &&
-                deleteUndo.canUndo
+            : // 最後の自分の操作が画面のカードなら、元に戻すで画面の操作を戻す。
+              imageUndoFirst
               ? {
                   undo: {
-                    label: notifications("undeleteNotes", {
-                      count: deleteUndo.count,
-                    }),
+                    label: boardImageMessages("undo"),
                     reason: null,
                     disabled: false,
                   },
-                  redo: moveHistory.redoState,
+                  redo: historyRedo.state,
                   pending: false,
-                  onUndo: () => undelete("history"),
-                  onRedo: moveHistory.redo,
+                  onUndo: undoFrom("other", boardImages.undo),
+                  onRedo: historyRedo.run,
+                  ...historyRedo.names,
                   undoName: notifications("undo"),
-                  undoDescription: notifications("undeleteDescription"),
+                  undoDescription: boardImageMessages("undo"),
                 }
-              : {
-                  undo: moveHistory.undoState,
-                  redo: moveHistory.redoState,
-                  pending: moveHistory.pending,
-                  onUndo: moveHistory.undo,
-                  onRedo: moveHistory.redo,
-                }
-        }
+              : // 戻せる移動が無く、消した付箋があれば、元に戻すで消した付箋を戻す。
+                !moveHistory.hasUndoEntry &&
+                  !moveHistory.pending &&
+                  notes.draggingNoteId === null &&
+                  deleteUndo.canUndo
+                ? {
+                    undo: {
+                      label: notifications("undeleteNotes", {
+                        count: deleteUndo.count,
+                      }),
+                      reason: null,
+                      disabled: false,
+                    },
+                    redo: historyRedo.state,
+                    pending: false,
+                    onUndo: undoFrom("other", () => undelete("history")),
+                    onRedo: historyRedo.run,
+                    ...historyRedo.names,
+                    undoName: notifications("undo"),
+                    undoDescription: notifications("undeleteDescription"),
+                  }
+                : {
+                    undo: moveHistory.undoState,
+                    redo: historyRedo.state,
+                    pending: moveHistory.pending,
+                    onUndo: undoFrom("other", moveHistory.undo),
+                    onRedo: historyRedo.run,
+                    ...historyRedo.names,
+                  },
+        )}
         autoGrouping={
           autoGrouping.visible
             ? {
@@ -1950,7 +2972,7 @@ export function RoomBoard({
         draggingNoteId={notes.frontNoteId}
         members={roomState.members}
         aiSeatCount={roomState.aiSeats.length}
-        perspectiveQuestions={roomState.perspectiveQuestions}
+        writingInterviews={roomState.writingInterviews}
         currentUserId={currentUserId}
         completedVoterIds={roomState.completedVoterIds}
         progress={roomState.progress}
@@ -1996,14 +3018,27 @@ export function RoomBoard({
         noteCreationSupported={notes.noteCreationSupported}
         noteCreationReceipt={notes.noteCreationReceipt ?? undefined}
         continuation={roomState.continuation}
+        continuationPick={
+          continuationOrigin !== null ? boardAsk.decision : undefined
+        }
+        boardMap={boardMap}
+        boardPicks={boardAsk.boardPicks}
         strokes={roomState.strokes}
         onAddStroke={handleAddStroke}
-        onDeleteStroke={handleDeleteStroke}
-        branches={roomState.branches}
+        onEraseStrokes={handleEraseStrokes}
+        onRestoreStrokes={handleRestoreStrokes}
+        shapeBoard={freeBoardPhase ? shapeBoard : undefined}
+        branches={shownBranches}
+        leftBranches={shownLeftBranches}
         onGrowBranch={handleGrowBranch}
+        branchDraftColor={
+          roomState.members.find((member) => member.userId === currentUserId)
+            ?.color
+        }
         branchStartNoteId={mindMapCenterId}
         onBranchStartHandled={handleBranchStartHandled}
         onConnectBranch={handleConnectBranch}
+        onMindMapDropIntent={handleMindMapDropIntent}
         onDisconnectBranch={handleDisconnectBranch}
         onBranchToolUsed={handleBranchToolUsed}
         onDuplicateNotes={handleDuplicateNotes}
@@ -2044,6 +3079,7 @@ export function RoomBoard({
         onGroupCreate={handleGroupCreate}
         onGroupUpdateName={noteGroups.renameGroup}
         onGroupDelete={handleGroupDelete}
+        onGroupArrange={handleGroupArrange}
         onNoteVote={notes.voteNote}
         onNoteVoteRemove={notes.removeNoteVote}
         onNoteVoteStickerRemove={notes.removeVoteSticker}
@@ -2071,8 +3107,63 @@ export function RoomBoard({
         image={openImage}
         src={openImage ? `/api/rooms/${roomId}/images/${openImage.id}` : null}
         codeText={openImage ? boardImageTexts[openImage.id] : undefined}
+        htmlWidth={openImage ? boardHtmlWidths[openImage.id] : undefined}
         onClose={() => setOpenImageId(null)}
       />
+      {continuationOutcome.outcome ? (
+        <OutcomeExportDialog
+          outcome={continuationOutcome.outcome}
+          nextSteps={continuationOutcome.steps}
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+        />
+      ) : null}
+      {/* 元の成果を読めた（見られる人だった）ときだけ。中身の読み書きの可否はサーバーが元の成果で確かめる。 */}
+      {continuationOrigin && continuationOutcome.outcome ? (
+        <OutcomeToolsDialog open={toolsOpen} onOpenChange={setToolsOpen}>
+          <OutcomeFollowThrough
+            key={`follow-through-${continuationOrigin}`}
+            roomId={continuationOrigin}
+            onStepsChange={continuationOutcome.replaceSteps}
+            returned={checkInReturned}
+          />
+          {aiFeatures ? (
+            <OutcomeReflection
+              key={`reflection-${continuationOrigin}`}
+              roomId={continuationOrigin}
+            />
+          ) : null}
+        </OutcomeToolsDialog>
+      ) : null}
+      {continuationOutcome.outcome ? (
+        <OutcomeBreakDialog
+          // 次の一歩と検証の道具（チェックインの戻りなど）を開いている間は重ねず、閉じてから出す。
+          open={breakOpen && !toolsOpen}
+          idea={continuationOutcome.outcome.idea}
+          started={{
+            mockup: mockupRects.length > 0,
+            prd: prdCardRect !== null,
+          }}
+          disabled={!breakConnected}
+          onSelect={(key) => {
+            setBreakOpen(false);
+            selectNextPath(key);
+          }}
+          onClose={() => setBreakOpen(false)}
+        />
+      ) : null}
+      {outcomeHistory && continuationOrigin && historyScenes ? (
+        <OutcomeHistoryRequestProvider
+          value={{
+            roomId: continuationOrigin,
+            scenes: historyScenes,
+            open: historyOpen,
+            onOpenChange: setHistoryOpen,
+          }}
+        >
+          {outcomeHistory}
+        </OutcomeHistoryRequestProvider>
+      ) : null}
     </RoomSharingReactions>
   );
 }

@@ -4,6 +4,7 @@ import { ArrowRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
@@ -33,6 +34,9 @@ export type RoomRecipePickerProps = {
   customHref?: string;
   // 本人が名前をつけて残した流れの一覧。画面（app/）が渡す。開いている間だけ出す。
   savedFlows?: ReactNode;
+  // 開いた一覧を出す場所の要素の id。画面（app/）が、作成の欄の外（盤面の下・全幅など）に
+  // 置くときに渡す。無ければ入口のすぐ下に出す。
+  panelContainerId?: string;
 };
 
 // ルームを作るときの流れ。初めての人は何も選ばずに主ボタンで作れば、すべてのステップの流れになる。
@@ -43,7 +47,32 @@ export function RoomRecipePicker({
   disabled,
   customHref,
   savedFlows,
+  panelContainerId,
 }: RoomRecipePickerProps) {
+  const [panelContainer, setPanelContainer] = useState<HTMLElement | null>(
+    null,
+  );
+  useEffect(() => {
+    setPanelContainer(
+      panelContainerId ? document.getElementById(panelContainerId) : null,
+    );
+  }, [panelContainerId]);
+  // 作成の欄の外に出した一覧には、作成中に外側の欄（fieldset）を止めた効き目が届かない。
+  // 入口のボタンが止まったかを見て、一覧も同じく止める。
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    const toggle = toggleRef.current;
+    if (!panelContainer || !toggle) return;
+    const update = () => setLocked(toggle.matches(":disabled"));
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(toggle.closest("form") ?? document.body, {
+      attributes: true,
+      attributeFilter: ["disabled"],
+      subtree: true,
+    });
+    return () => observer.disconnect();
+  }, [panelContainer]);
   const t = useTranslations("app.createRoom.recipes");
   const { choice, setChoice } = useRoomStartChoice();
   const [open, setOpen] = useState(false);
@@ -79,6 +108,99 @@ export function RoomRecipePicker({
     });
   };
 
+  const panel = (
+    <div
+      id={panelId}
+      className={styles.panel}
+      hidden={!open}
+      onClickCapture={(event) => {
+        const link =
+          event.target instanceof Element ? event.target.closest("a") : null;
+        if (!link) return;
+        if (locked || event.currentTarget.closest("fieldset:disabled")) {
+          event.preventDefault();
+          return;
+        }
+        // 組み立ての画面へ進んだか、残した流れを使ったかを数える。流れの名前や ID は送らない。
+        void captureAnalyticsEvent("room_flow_opened", {
+          source: new URL(link.href, window.location.href).searchParams.has(
+            "flow",
+          )
+            ? "saved"
+            : "custom",
+        });
+      }}
+    >
+      {open && (
+        <>
+          <div className={styles.options}>
+            {ROOM_START_PRESETS.map((id) => {
+              const minutes = minutesOf(id);
+              return (
+                <label key={id} className={styles.option}>
+                  <input
+                    type="radio"
+                    name={`${name}-option`}
+                    value={id}
+                    checked={choice === id}
+                    onChange={() => {
+                      setChoice(id);
+                      void captureAnalyticsEvent("room_preset_selected", {
+                        preset: id,
+                      });
+                    }}
+                    aria-label={[nameOf(id), minutes, descriptionOf(id)]
+                      .filter(Boolean)
+                      .join(" ")}
+                    className="sr-only"
+                  />
+                  <span className={styles.heading}>
+                    <b className={styles.name}>{nameOf(id)}</b>
+                    {id === ROOM_START_DEFAULT && (
+                      <span className={styles.pill}>{t("sameAsMain")}</span>
+                    )}
+                    {minutes && (
+                      <span className={styles.minutes}>{minutes}</span>
+                    )}
+                  </span>
+                  <span className={styles.description}>
+                    {descriptionOf(id)}
+                  </span>
+                  {!isFreeBoardStart(id) && (
+                    <FlowStepTrack
+                      skippedSteps={startFlowOf(id).recipe.skippedSteps}
+                      startPhase={startFlowOf(id).startPhase}
+                      phaseNames={phaseNames}
+                      layout="row"
+                    />
+                  )}
+                </label>
+              );
+            })}
+            {customHref && (
+              // プリセットと同じ並びの最後のカードにする。選んでいるプリセットをもとに、同じタブで組み立ての画面へ移る。テーマは控えで引き継ぐ。
+              <Link
+                href={`${customHref}?base=${choice}`}
+                className={styles.custom}
+                tabIndex={disabled || locked ? -1 : undefined}
+              >
+                <span className={styles.customText}>
+                  <b className={styles.name}>{t("custom.name")}</b>
+                  <span className={styles.description}>
+                    {t("custom.description")}
+                  </span>
+                </span>
+                <ArrowRight aria-hidden className={styles.customArrow} />
+              </Link>
+            )}
+          </div>
+          {savedFlows}
+          <p className={styles.later}>{t("later")}</p>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <fieldset className={styles.picker} disabled={disabled}>
       <legend className="sr-only">{t("legend")}</legend>
@@ -94,6 +216,14 @@ export function RoomRecipePicker({
           if (!open) void captureAnalyticsEvent("room_customize_opened", {});
           setOpen(!open);
           saveHomeReturnState({ customizeOpen: !open });
+          // 作成の欄の外に開くときは、開いた一覧が見える所まで送る。
+          if (!open && panelContainer)
+            requestAnimationFrame(() =>
+              panelContainer.scrollIntoView({
+                behavior: "smooth",
+                block: "nearest",
+              }),
+            );
         }}
       >
         <ChevronRight aria-hidden className={styles.chevron} />
@@ -101,96 +231,14 @@ export function RoomRecipePicker({
       </button>
       {/* 開いたまま作成が始まると、外側の作成の欄（fieldset）ごと押せなくなる。リンクは
           fieldset で止まらないので、押せない間は組み立ての画面・残した流れへ移らない。 */}
-      <div
-        id={panelId}
-        className={styles.panel}
-        hidden={!open}
-        onClickCapture={(event) => {
-          const link =
-            event.target instanceof Element ? event.target.closest("a") : null;
-          if (!link) return;
-          if (event.currentTarget.closest("fieldset:disabled")) {
-            event.preventDefault();
-            return;
-          }
-          // 組み立ての画面へ進んだか、残した流れを使ったかを数える。流れの名前や ID は送らない。
-          void captureAnalyticsEvent("room_flow_opened", {
-            source: new URL(link.href, window.location.href).searchParams.has(
-              "flow",
-            )
-              ? "saved"
-              : "custom",
-          });
-        }}
-      >
-        {open && (
-          <>
-            <div className={styles.options}>
-              {ROOM_START_PRESETS.map((id) => {
-                const minutes = minutesOf(id);
-                return (
-                  <label key={id} className={styles.option}>
-                    <input
-                      type="radio"
-                      name={`${name}-option`}
-                      value={id}
-                      checked={choice === id}
-                      onChange={() => {
-                        setChoice(id);
-                        void captureAnalyticsEvent("room_preset_selected", {
-                          preset: id,
-                        });
-                      }}
-                      aria-label={[nameOf(id), minutes, descriptionOf(id)]
-                        .filter(Boolean)
-                        .join(" ")}
-                      className="sr-only"
-                    />
-                    <span className={styles.heading}>
-                      <b className={styles.name}>{nameOf(id)}</b>
-                      {id === ROOM_START_DEFAULT && (
-                        <span className={styles.pill}>{t("sameAsMain")}</span>
-                      )}
-                      {minutes && (
-                        <span className={styles.minutes}>{minutes}</span>
-                      )}
-                    </span>
-                    <span className={styles.description}>
-                      {descriptionOf(id)}
-                    </span>
-                    {!isFreeBoardStart(id) && (
-                      <FlowStepTrack
-                        skippedSteps={startFlowOf(id).recipe.skippedSteps}
-                        startPhase={startFlowOf(id).startPhase}
-                        phaseNames={phaseNames}
-                        layout="row"
-                      />
-                    )}
-                  </label>
-                );
-              })}
-              {customHref && (
-                // プリセットと同じ並びの最後のカードにする。選んでいるプリセットをもとに、同じタブで組み立ての画面へ移る。テーマは控えで引き継ぐ。
-                <Link
-                  href={`${customHref}?base=${choice}`}
-                  className={styles.custom}
-                  tabIndex={disabled ? -1 : undefined}
-                >
-                  <span className={styles.customText}>
-                    <b className={styles.name}>{t("custom.name")}</b>
-                    <span className={styles.description}>
-                      {t("custom.description")}
-                    </span>
-                  </span>
-                  <ArrowRight aria-hidden className={styles.customArrow} />
-                </Link>
-              )}
-            </div>
-            {savedFlows}
-            <p className={styles.later}>{t("later")}</p>
-          </>
-        )}
-      </div>
+      {panelContainer
+        ? createPortal(
+            <fieldset className={styles.portal} disabled={disabled || locked}>
+              {panel}
+            </fieldset>,
+            panelContainer,
+          )
+        : panel}
       {/* 選んだプリセットを、一覧の下（押した所より後ろ）に出し、選んでも一覧をずらさない。
           読み上げの領域は常に置き、文だけを入れ替える。「戻す」は領域の外に置く。
           ホームの連携結果のお知らせ（role="status"）と重ねないよう、役割は付けず aria-live だけにする。 */}

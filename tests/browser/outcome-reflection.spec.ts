@@ -18,7 +18,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-/** 成果の画面を開き、文書の下に折りたたんだ「次の一歩と検証の道具」を開く。 */
+/** 成果の画面を開き、段の下に折りたたんだ「次の一歩と検証の道具」を開く。 */
 async function openOutcomeTools(): Promise<void> {
   await page.goto(
     `${origin}/iframe.html?id=room-outcomereflectioncontainer--outcome-page&viewMode=story`,

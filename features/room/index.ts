@@ -5,8 +5,11 @@
 
 export { OutcomeFollowThrough } from "./containers/outcome-follow-through";
 export { OutcomeGraph } from "./containers/outcome-graph";
+export {
+  type OutcomeHistoryRequest,
+  useOutcomeHistoryRequest,
+} from "./containers/outcome-history-request";
 export { OutcomeMockup } from "./containers/outcome-mockup";
-export { OutcomePrd } from "./containers/outcome-prd";
 export { OutcomeReflection } from "./containers/outcome-reflection";
 export { RoomBoard } from "./containers/room-board";
 export { RoomLobby } from "./containers/room-lobby";
@@ -15,7 +18,11 @@ export {
   SavedRoomFlowBase,
   SavedRoomFlows,
 } from "./containers/saved-room-flows";
-export { localizeIdeaMapSettings } from "./logic/idea-map-axis";
+export { CHECK_IN_RETURN_PARAM } from "./logic/follow-through";
+export {
+  localizeIdeaMapSettings,
+  resolveIdeaMapAxisLabels,
+} from "./logic/idea-map-axis";
 export {
   alternativesFromBoard,
   type OutcomeMapAlternatives,
@@ -24,12 +31,9 @@ export {
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
 export { roomSetupOf } from "./logic/room-setup";
 export { loadSavedRoomFlows } from "./logic/saved-room-flow-actions";
-export { OutcomeCanvasEntry } from "./molecules/outcome-canvas-entry";
+export { useOutcomeMapAlternatives } from "./logic/use-outcome-map-alternatives";
 export type { OutcomeMapAlternativesState } from "./molecules/outcome-map";
-export {
-  OUTCOME_STEP_PARAM,
-  RoomOutcomeView,
-} from "./molecules/room-outcome-view";
+export { RoomOutcomeView } from "./molecules/room-outcome-view";
 export { RoomRecipePicker } from "./molecules/room-recipe-picker";
 export { RoomSetupBuilder } from "./molecules/room-setup-builder";
 export { RoomStartChoiceProvider } from "./molecules/room-start-choice-provider";

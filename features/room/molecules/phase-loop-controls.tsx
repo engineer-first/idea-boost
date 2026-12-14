@@ -58,7 +58,7 @@ export function PhaseLoopControls({
       <AlertDialogTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           className="h-11 px-3 text-sm"
           disabled={disabled || candidateCount === 0}
         >

@@ -90,6 +90,52 @@
   outline: 2px solid var(--primary);
   outline-offset: -4px;
 }
+/* 戻れる間だけ左端に出す「↶ 個人」。戻るのは補助の操作なので、次への矢印の主色の面（青地・白）とも
+   今のステップの水色とも分け、白地に青の枠・文字・矢印で押せることを示す（DESIGN.md の補助のボタン）。
+   広い画面のステップバーの「↶ 個人」と同じ見た目。枠の 1px は余白から引き、大きさは変えない。 */
+.restart {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 9px 11px;
+  border: 1px solid var(--ib-color-primary);
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+  background: var(--ib-color-surface);
+  color: var(--ib-color-primary);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.restart > svg {
+  width: 16px;
+  height: 16px;
+}
+/* 押せない間は、ほかのボタンと同じく面を外して破線の枠にする。 */
+.restart:disabled {
+  border-style: dashed;
+  border-color: var(--border);
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: default;
+}
+.restart[data-hidden="true"] {
+  visibility: hidden;
+}
+.restart:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.restart:enabled:hover {
+  background: var(--ib-color-primary-soft);
+}
+/* 左に「↶ 個人」が並ぶときは、現在地ボタンの左角を丸めない。 */
+.row:has(> .restart) > .trigger {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
 /* 右に「進め方」が並ぶときは、現在地ボタンの右角を丸めない。 */
 .row:has(> .action > *) > .trigger {
   border-start-end-radius: 0;
@@ -202,4 +248,10 @@
     font-size: 15px;
     font-weight: 700;
   }
+}
+
+/* 「↶ 個人」が並ぶときもカードの幅は変えないので、「次：…」は出さずステップ名と重ならないようにする
+   （全体の流れを開けば読める）。 */
+.row:has(> .restart) .next {
+  display: none;
 }

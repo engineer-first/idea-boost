@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 
@@ -82,18 +83,19 @@ export function BoardSheet({
           aria-hidden="true"
           className="h-1 w-10 rounded-full bg-line-strong"
         />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-lg"
-          aria-label={t("close")}
-          title={t("close")}
-          // 指で押しやすい 44px 角にし、アイコンはシートの主ボタンと同じ 20px にそろえる。
-          className="absolute top-0 right-1 size-11 [&_svg:not([class*='size-'])]:size-5"
-          onClick={onClose}
-        >
-          <X aria-hidden="true" />
-        </Button>
+        <Hint label={t("close")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            aria-label={t("close")}
+            // 指で押しやすい 44px 角にし、アイコンはシートの主ボタンと同じ 20px にそろえる。
+            className="absolute top-0 right-1 size-11 [&_svg:not([class*='size-'])]:size-5"
+            onClick={onClose}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </Hint>
       </div>
       <div className="min-h-0 overflow-y-auto px-4">{children}</div>
     </section>,

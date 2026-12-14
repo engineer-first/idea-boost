@@ -140,6 +140,11 @@ function expectClose(actual: number, expected: number, label: string): void {
   expect.soft(Math.abs(actual - expected), label).toBeLessThanOrEqual(1);
 }
 
+/** 参加の欄が、見出しと入力と参加のボタンを 1 行に並べる幅か（room-entry-section.module.css の @container）。 */
+function joinInline(layout: HomeLayout): boolean {
+  return layout.join.card.width >= 360;
+}
+
 function expectEntryLayout(
   layout: HomeLayout,
   width: number,
@@ -150,30 +155,40 @@ function expectEntryLayout(
   expect
     .soft(join.card.y, `${context}: 参加は作成の下段`)
     .toBeGreaterThanOrEqual(create.card.y + create.card.height);
+  // 作成と参加は同じ列に、左端と幅をそろえて置く。
+  expectClose(create.card.x, join.card.x, `${context}: 作成と参加の左端`);
+  expectClose(create.card.width, join.card.width, `${context}: 作成と参加の幅`);
   if (width >= 1024) {
-    // 作成は左の列に入力・主ボタンを縦に積み、右の列に付箋の絵を置く。
-    // 参加は左に見出し、右に入力を置き、付箋の絵の左端と入力の左端を揃える。
-    expectClose(
-      create.card.width,
-      join.card.width,
-      `${context}: 作成と参加の幅`,
-    );
-    expect
-      .soft(layout.sample.x, `${context}: 付箋の絵は作成の入力の右`)
-      .toBeGreaterThanOrEqual(create.form.x + create.form.width);
+    // 盤面（付箋の絵）を左に大きく、右の列に見出し・テーマ・作成・参加を縦に置く（2026-12-11 オーナーの決定）。
     expect
       .soft(
         layout.sample.x + layout.sample.width,
-        `${context}: 付箋の絵は作成の欄の中`,
+        `${context}: 付箋の絵は作成の列の左`,
       )
-      .toBeLessThanOrEqual(create.card.x + create.card.width + 1);
+      .toBeLessThanOrEqual(create.card.x);
+    expect
+      .soft(layout.sample.width, `${context}: 付箋の絵は作成の列より広い`)
+      .toBeGreaterThan(create.card.width);
+    expect
+      .soft(create.button.y, `${context}: 作成の主ボタンはテーマの入力の下`)
+      .toBeGreaterThanOrEqual(create.input.y + create.input.height);
+    expectClose(
+      create.button.width,
+      create.input.width,
+      `${context}: 作成の主ボタンは欄の幅いっぱい`,
+    );
+  } else {
+    // 1 列のときは作成と参加を先に、付箋の絵はその下に置く。
+    expect
+      .soft(layout.sample.y, `${context}: 付箋の絵は参加の下`)
+      .toBeGreaterThanOrEqual(join.card.y + join.card.height);
+  }
+  if (joinInline(layout)) {
     expect
       .soft(join.button.x, `${context}: 参加操作はコードの右`)
       .toBeGreaterThanOrEqual(join.input.x + join.input.width);
     expectClose(join.input.y, join.button.y, `${context}: コードと参加の上端`);
   } else {
-    expectClose(create.card.x, join.card.x, `${context}: 縦並びの左端`);
-    expectClose(create.card.width, join.card.width, `${context}: 縦並びの幅`);
     expect
       .soft(join.button.y, `${context}: 参加操作はコードの下`)
       .toBeGreaterThanOrEqual(join.input.y + join.input.height);
@@ -439,7 +454,7 @@ it.each(filterWidths(390, 640, 1280))(
       expect(
         (errorBounds?.y ?? 844) + (errorBounds?.height ?? 0),
       ).toBeLessThanOrEqual(
-        width >= 1024
+        joinInline(errorLayout)
           ? errorLayout.join.card.y + errorLayout.join.card.height
           : (joinBounds?.y ?? 0),
       );
@@ -741,7 +756,7 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
   });
 
   it.each(widths)(
-    "%ipxでEnterから同じタブの一覧・詳細へ移動し、戻るリンクとbrowser Backが機能する",
+    "%ipxでEnterから同じタブの一覧・成果の盤面・詳細へ移動し、戻るリンクとbrowser Backが機能する",
     async (width) => {
       const browser = await chromium.launch();
       try {
@@ -771,22 +786,29 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
           .getByRole("button", { name: "開発用ユーザーでログイン" })
           .click();
         await page.waitForURL(`${app}/home`);
-        const prepared = await page.request.post(
-          `${app}/api/verification/outcomes`,
-          {
-            data: { scenario: "completed", roomName: `履歴導線${width}px` },
-            headers: { origin: app as string },
-          },
-        );
-        expect(prepared.ok()).toBe(true);
-        const { roomId } = VerificationActiveSchema.parse(
-          await prepared.json(),
-        );
-        const detailResponse = await page.request.get(
-          `${app}/api/completed-rooms/${roomId}`,
-        );
-        expect(detailResponse.ok()).toBe(true);
-        const room = CompletedRoomSchema.parse(await detailResponse.json());
+        const prepareCompleted = async (roomName: string) => {
+          const prepared = await page.request.post(
+            `${app}/api/verification/outcomes`,
+            {
+              data: { scenario: "completed", roomName },
+              headers: { origin: app as string },
+            },
+          );
+          expect(prepared.ok()).toBe(true);
+          const { roomId } = VerificationActiveSchema.parse(
+            await prepared.json(),
+          );
+          const detailResponse = await page.request.get(
+            `${app}/api/completed-rooms/${roomId}`,
+          );
+          expect(detailResponse.ok()).toBe(true);
+          return CompletedRoomSchema.parse(await detailResponse.json());
+        };
+        // 成果を開くと、別のルームにいなければ続きの盤面へ入る（#2122）。
+        // 1 つ目で盤面に入り、2 つ目は「別のルームにいる」ので成果のページの形で開く。
+        const boardRoom = await prepareCompleted(`履歴導線${width}px`);
+        const room = await prepareCompleted(`履歴導線${width}px-ページ`);
+        const roomId = room.roomId;
         await page
           .getByRole("textbox", { name: "テーマ（任意）" })
           .fill("授業の相談");
@@ -805,9 +827,35 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
           .getByRole("heading", { name: "過去の成果", exact: true })
           .waitFor();
         expect(context.pages()).toHaveLength(1);
+        const boardOutcome = page.locator(
+          `a[href="/completed-rooms/${boardRoom.roomId}"]`,
+        );
         const outcome = page.locator(`a[href="/completed-rooms/${roomId}"]`);
+        await boardOutcome.waitFor();
         await outcome.waitFor();
         await capture(page, `home-history-${width}-actual-list`);
+        await boardOutcome.click();
+        await page.waitForURL(/\/rooms\/[^/]+\?entry=/);
+        const continuationRoomId = new URL(page.url()).pathname.split("/")[2];
+        await page
+          .getByRole("application", { name: "共有キャンバス" })
+          .waitFor();
+        // 初めて成果の盤面に着いた人には「一区切り！」が出る（#2123）。成果の中身を見て閉じる。
+        const breakDialog = page.getByRole("dialog", { name: "一区切り！" });
+        await breakDialog.waitFor();
+        expect(await breakDialog.textContent()).toContain(boardRoom.idea);
+        await breakDialog.getByRole("button", { name: "閉じる" }).click();
+        await breakDialog.waitFor({ state: "hidden" });
+        await page
+          .getByRole("button", { name: "ルームメニューを開く" })
+          .waitFor();
+        expect(context.pages()).toHaveLength(1);
+        await expectNoHorizontalOverflow(page);
+        await capture(page, `home-history-${width}-actual-board`);
+        // 盤面へは履歴を置き換えて入るので、戻ると一覧に戻る。
+        await page.goBack();
+        await page.waitForURL(`${app}/completed-rooms`);
+        await outcome.waitFor();
         await outcome.click();
         await page.waitForURL(`${app}/completed-rooms/${roomId}`);
         await page
@@ -841,6 +889,19 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
         expect(context.pages()).toHaveLength(1);
         await expectNoHorizontalOverflow(page);
         await capture(page, `home-history-${width}-actual-back-home`);
+        // 次の幅の検査も成果から盤面に入れるよう、入った続きのルームから出ておく。
+        await page.goto(`${app}/rooms/${continuationRoomId}`);
+        await page
+          .getByRole("button", { name: "ルームメニューを開く" })
+          .click();
+        await page
+          .getByRole("button", { name: "退出する", exact: true })
+          .click();
+        await page
+          .getByRole("alertdialog")
+          .getByRole("button", { name: "退出する", exact: true })
+          .click();
+        await page.waitForURL(`${app}/home`);
       } finally {
         await browser.close();
       }

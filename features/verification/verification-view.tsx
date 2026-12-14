@@ -91,7 +91,7 @@ export function VerificationView({
           )}
           {isOwner && status?.canCompleteVotes && (
             <div className="flex items-center gap-3">
-              <Button variant="outline" disabled={pending} onClick={onVote}>
+              <Button variant="secondary" disabled={pending} onClick={onVote}>
                 他2人の投票を完了する
               </Button>
               <span className="text-base text-muted-foreground">
@@ -105,7 +105,7 @@ export function VerificationView({
               className="flex flex-wrap items-center gap-3 text-base text-destructive"
             >
               {error}
-              <Button variant="outline" disabled={pending} onClick={onRetry}>
+              <Button variant="secondary" disabled={pending} onClick={onRetry}>
                 再取得
               </Button>
             </div>
@@ -134,7 +134,7 @@ export function VerificationView({
               {OUTCOME_CASES.map((item) => (
                 <Button
                   key={item.scenario}
-                  variant="outline"
+                  variant="secondary"
                   disabled={pending}
                   onClick={() => onOutcome(item.scenario)}
                 >
@@ -142,7 +142,7 @@ export function VerificationView({
                 </Button>
               ))}
               <Button
-                variant="outline"
+                variant="secondary"
                 disabled={pending || !active}
                 onClick={onRecover}
               >

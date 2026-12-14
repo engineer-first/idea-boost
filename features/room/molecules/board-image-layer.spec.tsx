@@ -18,6 +18,8 @@ function setup(
     images?: BoardImage[];
     zoom?: number;
     investmentTotals?: Readonly<Record<string, number>>;
+    keepSelectionOnModifier?: boolean;
+    htmlWidths?: Record<string, number>;
   } = {},
 ) {
   const handlers = {
@@ -36,9 +38,11 @@ function setup(
         images={options.images ?? [photo, code]}
         srcOf={(id) => `/img/${id}`}
         codeTexts={{ [code.id]: "見出し: ログイン\nボタン: 送る" }}
+        htmlWidths={options.htmlWidths ?? {}}
         selectedIds={new Set(options.selected ?? [])}
         getZoom={() => options.zoom ?? 1}
         investmentTotals={options.investmentTotals}
+        keepSelectionOnModifier={options.keepSelectionOnModifier}
         {...handlers}
       />
     </div>,
@@ -58,6 +62,41 @@ describe("板の画面", () => {
     expect(second).toHaveTextContent("ボタン: 送る");
   });
 
+  it("画面の HTML は、スクリプトを動かさず同じ origin にもならない sandbox の iframe で描き、板の操作を奪わない", () => {
+    const page = buildBoardImage({
+      id: "75555555-5555-4555-8555-555555555555",
+      seq: 3,
+      kind: "code",
+      width: 282,
+      height: 640,
+    });
+    setup({ images: [page], htmlWidths: { [page.id]: 390 } });
+    const card = screen.getByRole("button", { name: "画面 3" });
+    const frame = card.querySelector("iframe");
+    expect(frame).not.toBeNull();
+    expect(frame).toHaveAttribute("src", `/img/${page.id}`);
+    expect(frame).toHaveAttribute("sandbox", "");
+    expect(frame?.className).toContain("pointer-events-none");
+  });
+
+  it("画面の HTML が自分の枠を別のページへ移したら（2 度目の読み込み）、描くのをやめる", () => {
+    const page = buildBoardImage({
+      id: "75555555-5555-4555-8555-555555555555",
+      seq: 3,
+      kind: "code",
+      width: 282,
+      height: 640,
+    });
+    setup({ images: [page], htmlWidths: { [page.id]: 390 } });
+    const card = screen.getByRole("button", { name: "画面 3" });
+    const frame = card.querySelector("iframe");
+    if (!frame) throw new Error("描いていない");
+    fireEvent.load(frame);
+    expect(card.querySelector("iframe")).not.toBeNull();
+    fireEvent.load(frame);
+    expect(card.querySelector("iframe")).toBeNull();
+  });
+
   it("押すと選び、Shift で足す。板の外を押すと選びを外す", () => {
     const handlers = setup({ selected: [photo.id] });
     fireEvent.pointerDown(screen.getByRole("button", { name: "画面 2" }), {
@@ -69,6 +108,23 @@ describe("板の画面", () => {
     expect(handlers.onSelect).toHaveBeenCalledWith(code.id, true);
     fireEvent.pointerDown(screen.getByRole("button", { name: "板の外" }));
     expect(handlers.onClearSelection).toHaveBeenCalled();
+  });
+
+  it("範囲選択で拾えるよう画面に選ぶ物の鍵を付け、続きのキャンバスでは Shift・⌘ で外を押しても選びを残す", () => {
+    const handlers = setup({
+      selected: [photo.id],
+      keepSelectionOnModifier: true,
+    });
+    expect(screen.getByRole("button", { name: "画面 1" })).toHaveAttribute(
+      "data-board-pick",
+      `image:${photo.id}`,
+    );
+    const outside = screen.getByRole("button", { name: "板の外" });
+    fireEvent.pointerDown(outside, { shiftKey: true });
+    fireEvent.pointerDown(outside, { metaKey: true });
+    expect(handlers.onClearSelection).not.toHaveBeenCalled();
+    fireEvent.pointerDown(outside);
+    expect(handlers.onClearSelection).toHaveBeenCalledTimes(1);
   });
 
   it("引きずると、拡大率で割った量だけ動かして送る", () => {

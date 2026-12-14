@@ -276,16 +276,30 @@ it("保存に失敗したら、そのカードの近くで知らせ、書きか�
   expect(input).toHaveValue("学生課");
 });
 
-it("カレンダーのリンクから戻ったら知らせて数え、印をアドレスから外す", async () => {
-  window.history.replaceState(null, "", "/completed-rooms/room?checkin=1");
+it("カレンダーの予定から戻ってきたと渡されたら知らせて数える", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(Response.json(followThroughResponseFixture())),
+  );
+  render(<OutcomeFollowThrough roomId="room" returned />);
+  expect(await screen.findByText(/おかえりなさい/)).toBeVisible();
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith("check_in_returned", {});
+});
+
+it("ふつうに開いたときは、アドレスに古い印があっても知らせない", async () => {
+  window.history.replaceState(null, "", "/rooms/room?checkin=1");
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(Response.json(followThroughResponseFixture())),
   );
   render(<OutcomeFollowThrough roomId="room" />);
-  expect(await screen.findByText(/おかえりなさい/)).toBeVisible();
-  expect(captureAnalyticsEvent).toHaveBeenCalledWith("check_in_returned", {});
-  expect(window.location.search).toBe("");
+  expect(await screen.findByText(/山田が/)).toBeVisible();
+  expect(screen.queryByText(/おかえりなさい/)).toBeNull();
+  expect(captureAnalyticsEvent).not.toHaveBeenCalledWith(
+    "check_in_returned",
+    {},
+  );
+  window.history.replaceState(null, "", "/");
 });
 
 it("読み込みに失敗したら再読み込みでやり直せる", async () => {

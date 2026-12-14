@@ -335,6 +335,16 @@ export function isFreeBoardGroupingOff(sql: SqlStorage): boolean {
   );
 }
 
+// フリーボードでグループを変えない間。切っている間と「このグループで確定」した間（付箋は動かせる）。
+export function isFreeBoardGroupingFrozen(sql: SqlStorage): boolean {
+  if (getPhase(sql).kind !== "free") return false;
+  const features = getBoardFeatures(sql);
+  return (
+    !isBoardFeatureOn(features, "grouping") ||
+    !isBoardFeatureOn(features, "groupingEditable")
+  );
+}
+
 // フリーボードで付箋を動かして確定した後に、グループの出入りを保存する（配信は移動の確定がまとめて行う）。
 // before は動かす前の付箋の行。枠は動かす前の位置で決める（contracts/free-board-grouping.ts）。
 export function regroupFreeBoardAfterMove(
@@ -346,7 +356,7 @@ export function regroupFreeBoardAfterMove(
   if (
     phase.kind !== "free" ||
     notePhase === null ||
-    isFreeBoardGroupingOff(ctx.sql)
+    isFreeBoardGroupingFrozen(ctx.sql)
   )
     return;
   const scope = listPhaseGroups(ctx.sql, notePhase);
@@ -368,7 +378,7 @@ export const groupHandlers: MessageHandlers<
 > = {
   "group:create": (ctx, message) => {
     const g = message.group;
-    if (isFreeBoardGroupingOff(ctx.sql)) {
+    if (isFreeBoardGroupingFrozen(ctx.sql)) {
       replyForbidden(ctx);
       return;
     }
@@ -423,7 +433,7 @@ export const groupHandlers: MessageHandlers<
   },
 
   "group:update-name": (ctx, message) => {
-    if (isFreeBoardGroupingOff(ctx.sql)) {
+    if (isFreeBoardGroupingFrozen(ctx.sql)) {
       replyForbidden(ctx);
       return;
     }
@@ -483,7 +493,7 @@ export const groupHandlers: MessageHandlers<
     const group = listGroups(ctx.sql).find(
       (candidate) => candidate.id === message.groupId,
     );
-    if (phase.kind !== "free" || isFreeBoardGroupingOff(ctx.sql)) {
+    if (phase.kind !== "free" || isFreeBoardGroupingFrozen(ctx.sql)) {
       replyForbidden(ctx);
       return;
     }

@@ -32,7 +32,11 @@ import type {
 import type { RoomBroadcaster } from "./broadcast";
 import { isRoomClosed } from "./completed-rooms";
 import { getDecision } from "./decisions";
-import { isFreeBoardGroupingOff, listGroups, listPhaseGroups } from "./groups";
+import {
+  isFreeBoardGroupingFrozen,
+  listGroups,
+  listPhaseGroups,
+} from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { isMember } from "./members";
 import { placeNotesAsMove, storedMoveResult } from "./move-operations";
@@ -524,7 +528,7 @@ export class AutoGroupingService {
     )
       return null;
     // フリーボードはタイマーと決定に関わらず、グループ分けを入れている間はいつでも使える。
-    if (board.free) return isFreeBoardGroupingOff(ctx.sql) ? null : board;
+    if (board.free) return isFreeBoardGroupingFrozen(ctx.sql) ? null : board;
     return (
       // 採用を決めた後は盤面を変えられない（apply は前段で止まる）。案のために AI も呼ばない。
       getDecision(ctx.sql, board.notePhase) === null &&
@@ -589,11 +593,13 @@ export class AutoGroupingService {
       : listPhaseGroups(ctx.sql, board.notePhase);
     if (board.free) {
       // フリーボードは案のグループの付箋だけを動かし、手で作ったグループやほかの付箋は動かさない。
+      // 並べ方は、手でグループにして寄せるときと同じく少しずらす（contracts/auto-grouping.ts）。
       const moving = new Set(groups.flatMap((group) => group.noteIds));
       const placements = layoutAutoGroups(
         shared.filter((note) => moving.has(note.id)),
         groups,
         shared.filter((note) => !moving.has(note.id)),
+        { scatter: true },
       );
       return placeNotesAsMove(
         ctx,

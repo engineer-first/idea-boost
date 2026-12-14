@@ -486,6 +486,71 @@ describe("useAutoGrouping の計測", () => {
   });
 });
 
+describe("返事を待つ間に離れたときの計測", () => {
+  const failed = (feature: string, reason: string) => [
+    "ai_finished",
+    { feature, result: "failed", reason },
+  ];
+  it("待つ間に画面を閉じた（外れた）ら closed で失敗を数え、2 度は数えない", () => {
+    captureAnalyticsEvent.mockClear();
+    const { result, unmount } = setup();
+    act(() => result.current.preview());
+    act(() => result.current.apply());
+    unmount();
+    const finished = captureAnalyticsEvent.mock.calls.filter(
+      ([event]) => event === "ai_finished",
+    );
+    expect(finished).toEqual([
+      failed("grouping-preview", "closed"),
+      failed("grouping-apply", "closed"),
+    ]);
+  });
+
+  it("待つ間にタブを閉じた（pagehide）ら closed で数え、後から返事が来ても数え直さない", () => {
+    captureAnalyticsEvent.mockClear();
+    const { result, unmount } = setup();
+    act(() => result.current.preview());
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    act(() => {
+      result.current.applyMessage({
+        type: "group:auto:proposal",
+        operationId: "op-1",
+        groups: [{ name: "まとめ", noteIds: ["a", "b"] }],
+      });
+    });
+    unmount();
+    const finished = captureAnalyticsEvent.mock.calls.filter(
+      ([event]) => event === "ai_finished",
+    );
+    expect(finished).toEqual([failed("grouping-preview", "closed")]);
+  });
+
+  it("待つ間にステップが進んだら left で数える", () => {
+    captureAnalyticsEvent.mockClear();
+    const { result, rerender } = setup();
+    act(() => result.current.preview());
+    rerender({ phase: STEP_1_4, notes, connected: true });
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+      ...failed("grouping-preview", "left"),
+    );
+  });
+
+  it("待つ間に分け方を変えて頼み直したら、前の頼みを replaced で数える", () => {
+    captureAnalyticsEvent.mockClear();
+    const fourNotes = ["a", "b", "c", "d"].map((id) =>
+      buildNote({ id, content: `付箋 ${id}`, visibility: "shared" }),
+    );
+    const { result } = setup({ phase: { kind: "free" }, notes: fourNotes });
+    act(() => result.current.preview());
+    act(() => result.current.changeStyle("broad"));
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+      ...failed("grouping-preview", "replaced"),
+    );
+  });
+});
+
 describe("フリーボードの AI でグループ分け", () => {
   const FREE: RoomPhase = { kind: "free" };
   const four = ["a", "b", "c", "d"].map((id) =>

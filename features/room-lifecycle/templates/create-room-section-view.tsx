@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
 import { RoomStartChoiceSchema } from "@/contracts/room-recipes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
@@ -29,7 +29,7 @@ export type CreateRoomSectionViewProps = {
   // 流れの見本を選ぶ欄。ルームの流れは room feature が持つので、画面（app/）が差し込む。
   // 欄の中の radio（name="recipe"）で選んだ見本を作成に渡す。
   recipePicker?: ReactNode;
-  // これからすることとできあがりの例（付箋の絵）。作成の欄の右に置く。狭い幅では作成の欄の下。
+  // これからすることとできあがりの例（付箋の絵）。作成の欄の下に横長で置く。
   sample?: ReactNode;
   // custom は「自分でカスタム」の画面。見出しは画面が持ち、組み立てる欄の後ろに作るボタンを置く。
   variant?: "home" | "custom";
@@ -87,8 +87,17 @@ export function CreateRoomSectionView({
     >
       <div className={styles.createLayout}>
         <div className={styles.createMain}>
-          {/* 一言の見出しは出さず（2026-12-10 オーナーの指摘）、読み上げで辿れる見出しだけ残す。 */}
-          {!custom && <h2 className="sr-only">{t("sectionTitle")}</h2>}
+          {/* 一言の見出しは残す（2026-12-10 オーナーの差し戻し）。 */}
+          {!custom && (
+            <CardHeader className={styles.createHeader}>
+              <h2>
+                <span>{t("titleLead")}</span>
+                {/* 英語は語の間に空白が要る。区切りの span の中の行末の空白は消えるので外に置く。 */}
+                {t("titleGap")}
+                <span>{t("titleRest")}</span>
+              </h2>
+            </CardHeader>
+          )}
           <CardContent className={styles.createContent}>
             <form
               className="flex w-full flex-col gap-1"
@@ -114,6 +123,9 @@ export function CreateRoomSectionView({
               <RoomEntryField
                 id="room-name"
                 label={t("label")}
+                // ホームは欄と作成のボタンを 1 行に並べるので、欄の名前は読み上げだけに残す。
+                // 空の欄は「例：」で始まる薄い字で、入力済みに見えない。
+                hideLabel={!custom}
                 name="name"
                 onChange={(event) => changeName(event.target.value)}
                 error={

@@ -2,10 +2,10 @@
 
 LPは実画面のスクリーンショットではなく、説明用のHTML/CSSモックを表示する。
 
-- ボード: `features/landing/molecules/landing-board-mock.tsx`。hero / issue / private / vote のstoriesで確認する。
-- 説明用の架空入力: `features/landing/logic/landing-board-copy.ts`。実際の掲載許可済み成果は `landing-outcomes.ts` に保持し、混同しない。
-- 動くヒーロー: `landing-demo.tsx`。CSS keyframesを8秒で繰り返し、最後にフェードして初期状態へ戻す。reduced-motionでは完成状態で静止する。
-- 色・配置・動き: `landing.module.css`。投票シールは実アプリと同じ赤系ハート・青系の天秤を参考に簡略化する。
+- 1 画面目のボード: `features/landing/molecules/landing-hero-board.tsx`。動きは CSS だけで、reduced-motion では最後の形で止める。
+- 5 場面のボード: `landing-flow-story.tsx`（スクロールで場面を進める）と `landing-flow-art.tsx`（絵）。狭い画面・低い画面・reduced-motion では 5 場面を縦に並べる。
+- 文言: `messages/ja/landing.json`・`messages/en/landing.json`（`features/landing/logic/landing-content.ts` が読む）。実際の掲載許可済み成果は `landing-outcomes.ts` に保持し、混同しない。
+- 色・配置・動き: `landing.module.css`。
 
 画面イメージは操作できず、装飾は読み上げ対象外。
 確認はLandingの各storyと実アプリのPC・狭幅で行う。ボードの更新に画像生成は不要。装飾画像は下記を参照。
@@ -18,7 +18,7 @@ npm run test:browser -- tests/browser/landing.spec.ts
 
 ボードは引き続きHTML/CSS。周囲のキャラクターのみ組み込み画像生成ツールで生成し、
 `public/landing/mood-{a,b,c,d,e}.webp` に保存する。画像に文字は入れず、付箋の文言は
-`landing-board-copy.ts` の `landingMoodCharacters` からHTMLで重ねる。
+`landing.json` の `landingMoodCharacters` からHTMLで重ねる。
 全キャラクターは装飾（alt空・aria-hidden）、現在は常時静止。
 
 再生成時の共通プロンプト:
@@ -29,12 +29,12 @@ npm run test:browser -- tests/browser/landing.spec.ts
 > Primary cobalt-blue, orange-red, sunshine-yellow, lilac illustration family.
 > Center entire figure with safe margins.
 
-| 素材            | 共通プロンプトに追加する指定                                                                               | 採否                   |
-| --------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------- |
-| A / mood-a.webp | Cobalt blue rounded humanoid holding a blank pale blue sticky note in both hands, face above note.         | 採用                   |
-| B / mood-b.webp | Orange-red five-point star character holding a blank pale pink sticky note, face above note.               | 採用                   |
-| C / mood-c.webp | Sunshine-yellow rounded humanoid holding a blank pale green sticky note, face above note.                  | 採用                   |
-| D / mood-d.webp | Lilac rounded humanoid looking left, one arm waving, no note or props.                                     | 採用                   |
+| 素材 | 共通プロンプトに追加する指定 | 採否 |
+| - | - | - |
+| A / mood-a.webp | Cobalt blue rounded humanoid holding a blank pale blue sticky note in both hands, face above note. | 採用 |
+| B / mood-b.webp | Orange-red five-point star character holding a blank pale pink sticky note, face above note. | 採用 |
+| C / mood-c.webp | Sunshine-yellow rounded humanoid holding a blank pale green sticky note, face above note. | 採用 |
+| D / mood-d.webp | Lilac rounded humanoid looking left, one arm waving, no note or props. | 採用 |
 | E / mood-e.webp | Landscape composition, three blue/orange-red/lilac characters raising their arms in celebration, no notes. | 透過縁の再編集版を採用 |
 
 A〜Cは正面向きの空の付箋を、画像中央x50%・y64%付近、幅50%・高さ32%程度と指定。

@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type FocusEvent, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import styles from "./next-step-button.module.css";
 
 // 「次のステップへ」。工程固有の条件を満たしていれば、参加者の誰でもいつでも押せる
@@ -75,16 +76,17 @@ export function NextStepButton({
     const name = pendingLabel ?? messages("next");
     return (
       <span className={styles.group}>
-        <Button
-          type="button"
-          size="icon"
-          className={`size-10 rounded-full ${styles.arrow} ${stateClass}`}
-          aria-label={name}
-          title={name}
-          {...shared}
-        >
-          <ArrowRight aria-hidden="true" className="size-5" />
-        </Button>
+        <Hint label={name}>
+          <Button
+            type="button"
+            size="icon"
+            className={`size-10 rounded-full ${styles.arrow} ${stateClass}`}
+            aria-label={name}
+            {...shared}
+          >
+            <ArrowRight aria-hidden="true" className="size-5" />
+          </Button>
+        </Hint>
       </span>
     );
   }

@@ -8,7 +8,6 @@ import {
 } from "@/contracts/outcome-prd.fixture";
 import { type ConnectPrdDoc, usePrdDoc } from "../logic/use-prd-doc";
 import { linkedPrdDocs, previewPrdDoc } from "../logic/use-prd-doc.fixture";
-import { PrdConnectorGuide } from "../molecules/prd-connector-guide";
 import { OutcomePrdView, type OutcomePrdViewProps } from "./outcome-prd-view";
 
 /** 手元の文書（サーバーの代わり）につないだ PRD。 */
@@ -70,13 +69,6 @@ export const LoadError: Story = {
 export const Offline: Story = { args: { status: "offline" } };
 /** サーバーが閉じた（ログインの期限・閲覧できなくなった）。 */
 export const Closed: Story = { args: { status: "closed" } };
-/** Google でログインした人に、自分の AI で書く案内を見出しの下に置く。 */
-export const WithConnector: Story = {
-  args: {
-    guide: <PrdConnectorGuide roomId="9c7a1e2b-1111-4111-8111-111111111111" />,
-  },
-};
-
 /** 続きのキャンバスの札から開いたとき。「画面と流れ」に盤面の材料を入れるボタン、書いた節に「続きを自分の AI に頼む」が出る。 */
 export const OnContinuationCanvas: Story = {
   args: {

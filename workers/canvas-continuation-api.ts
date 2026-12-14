@@ -3,6 +3,7 @@
 // 同じルームへ入る。結果は参加の流れと同じ形（ParticipationResult）で返し、
 // 別のルームにいる人の確認・再ログインもいつもの参加の画面で扱う。
 import {
+  CONTINUATION_ELSEWHERE_REASON,
   CONTINUATION_PREPARING_REASON,
   ContinueOnCanvasRequestSchema,
 } from "../contracts/canvas-continuation";
@@ -92,6 +93,8 @@ export async function handleContinueOnCanvas(
         true,
         // 別のルームにいる人も、いつもの移動の手順で抜けて入れるよう操作の ID を付ける。
         crypto.randomUUID(),
+        // 成果を開いたときは、確かめてから入るまでの間に別のルームへ入っていても移さない。
+        { onlyWhenFree: parsed.data.whenFree === true },
       ),
     );
   // 作れたルームを先に元の成果へ結び、結べたルームにだけ札と入れる人を書く。
@@ -120,6 +123,21 @@ export async function handleContinueOnCanvas(
     }
     return attached;
   };
+
+  // 成果を開いたときは、別のルームにいる人を移さない。続きのルームもまだ作らない。
+  if (parsed.data.whenFree) {
+    const own = await origin.continuationOfViewer(session.sub);
+    if (!own) return notFound();
+    const rooms = await accountStub(env, session.sub).currentRooms(session.sub);
+    if (!rooms)
+      return failure(503, "参加状況を確認できません。もう一度お試しください。");
+    if (rooms.some((room) => room.roomId !== own.roomId))
+      return respond({
+        kind: "rejected",
+        reason: CONTINUATION_ELSEWHERE_REASON,
+        error: "別のルームに参加しています。",
+      });
+  }
 
   try {
     let claim = await origin.claimContinuation(session.sub);
@@ -175,6 +193,8 @@ export async function handleContinueOnCanvas(
         },
       },
       true,
+      undefined,
+      { onlyWhenFree: parsed.data.whenFree === true },
     );
     if (result.kind !== "ready") return respond(result);
     const created = await getCreationStatus(

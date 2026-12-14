@@ -203,7 +203,7 @@ describe("現在地と補足情報", () => {
         </div>
       </>,
     );
-    const issue = screen.getByRole("button", { name: "決定した課題" });
+    const issue = screen.getByRole("button", { name: /^決定した課題/ });
     fireEvent.click(issue);
     const note = screen.getByRole("button", { name: "付箋" });
     fireEvent.pointerDown(note);
@@ -218,7 +218,7 @@ describe("現在地と補足情報", () => {
       decidedHmw: null,
     };
     const { rerender } = render(<BoardContext {...props} />);
-    const reference = screen.getByRole("button", { name: "決定した課題" });
+    const reference = screen.getByRole("button", { name: /^決定した課題/ });
     expect(reference).toHaveAttribute("aria-expanded", "true");
     const trigger = screen.getByRole("button", { name: /現在地/ });
     fireEvent.click(trigger);
@@ -256,8 +256,8 @@ describe("現在地と補足情報", () => {
       />,
     );
 
-    const hmw = screen.getByRole("button", { name: "決定した問い" });
-    const issue = screen.getByRole("button", { name: "決定した課題" });
+    const hmw = screen.getByRole("button", { name: /^決定した問い/ });
+    const issue = screen.getByRole("button", { name: /^決定した課題/ });
     expect(hmw).toHaveAttribute("aria-expanded", "true");
     expect(issue).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("どうすれば解決できるだろうか？")).toBeVisible();
@@ -292,8 +292,8 @@ describe("現在地と補足情報", () => {
 
       const references = screen.getByTestId("board-context-references");
       expect(references).toHaveAttribute("data-layout", "map-workspace");
-      const question = screen.getByRole("button", { name: "決定した問い" });
-      const issue = screen.getByRole("button", { name: "決定した課題" });
+      const question = screen.getByRole("button", { name: /^決定した問い/ });
+      const issue = screen.getByRole("button", { name: /^決定した課題/ });
       expect(references).toContainElement(question);
       expect(references).toContainElement(issue);
       expect(question).toHaveAttribute("aria-expanded", "false");
@@ -337,7 +337,7 @@ describe("現在地と補足情報", () => {
       const hud = screen.getByTestId("board-context-hud");
       for (const id of ["hmw", "issue"] as const) {
         const trigger = screen.getByRole("button", {
-          name: id === "hmw" ? "決定した問い" : "決定した課題",
+          name: id === "hmw" ? /^決定した問い/ : /^決定した課題/,
         });
         fireEvent.click(trigger);
 
@@ -433,7 +433,7 @@ it("閉じた参照を同一フェーズのステップ・データ更新で開�
     decidedHmw: null,
   };
   const { rerender } = render(<BoardContext {...props} />);
-  const issue = screen.getByRole("button", { name: "決定した課題" });
+  const issue = screen.getByRole("button", { name: /^決定した課題/ });
   expect(issue).toHaveAttribute("aria-expanded", "true");
   fireEvent.click(issue);
   rerender(
@@ -451,7 +451,7 @@ it("閉じた参照を同一フェーズのステップ・データ更新で開�
       decidedHmw="問い本文"
     />,
   );
-  expect(screen.getByRole("button", { name: "決定した問い" })).toHaveAttribute(
+  expect(screen.getByRole("button", { name: /^決定した問い/ })).toHaveAttribute(
     "aria-expanded",
     "true",
   );
@@ -480,7 +480,7 @@ it("採用時の本文・文字サイズと集計票を表示し、参照から�
   expect(screen.getByRole("img", { name: /いいね.*3票/ })).toBeVisible();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   expect(screen.getAllByRole("button")).toHaveLength(2);
-  fireEvent.click(screen.getByRole("button", { name: "決定した課題" }));
+  fireEvent.click(screen.getByRole("button", { name: /^決定した課題/ }));
   expect(body).not.toBeVisible();
   expect(body).toHaveAttribute("tabindex", "-1");
 });
@@ -527,13 +527,13 @@ describe("2軸マップのステップへ入るときの参照カード", () => 
       <BoardContext phase={buildPhaseStep(1, 3)} {...props} />,
     );
     expect(
-      screen.getByRole("button", { name: "決定した問い" }),
+      screen.getByRole("button", { name: /^決定した問い/ }),
     ).toHaveAttribute("aria-expanded", "true");
 
     rerender(<BoardContext phase={buildPhaseStep(2, 3)} {...props} />);
 
     expect(
-      screen.getByRole("button", { name: "決定した問い" }),
+      screen.getByRole("button", { name: /^決定した問い/ }),
     ).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -545,14 +545,14 @@ describe("2軸マップのステップへ入るときの参照カード", () => 
     const { rerender } = render(
       <BoardContext phase={buildPhaseStep(1, 2)} {...props} />,
     );
-    const issue = screen.getByRole("button", { name: "決定した課題" });
+    const issue = screen.getByRole("button", { name: /^決定した課題/ });
     expect(issue).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(issue);
 
     rerender(<BoardContext phase={buildPhaseStep(2, 2)} {...props} />);
 
     expect(
-      screen.getByRole("button", { name: "決定した課題" }),
+      screen.getByRole("button", { name: /^決定した課題/ }),
     ).toHaveAttribute("aria-expanded", "false");
   });
 });
@@ -643,8 +643,8 @@ describe("スマホ縦の決定事項（札から下のシートで開く）", (
         decidedHmw="決定した問いの本文"
       />,
     );
-    const hmw = screen.getByRole("button", { name: "決定した問い" });
-    const issue = screen.getByRole("button", { name: "決定した課題" });
+    const hmw = screen.getByRole("button", { name: /^決定した問い/ });
+    const issue = screen.getByRole("button", { name: /^決定した課題/ });
     expect(hmw).toHaveAttribute("aria-expanded", "false");
     expect(issue).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(hmw);
@@ -666,7 +666,7 @@ describe("スマホ縦の決定事項（札から下のシートで開く）", (
       />,
     );
     expect(
-      screen.getByRole("button", { name: "決定した課題" }),
+      screen.getByRole("button", { name: /^決定した課題/ }),
     ).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -679,7 +679,7 @@ describe("スマホ縦の決定事項（札から下のシートで開く）", (
         decidedHmw={null}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "決定した課題" }));
+    fireEvent.click(screen.getByRole("button", { name: /^決定した課題/ }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     rerender(
       <BoardContext

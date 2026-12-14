@@ -992,6 +992,11 @@ describe("フリーボードの AI でグループ分け", () => {
         expect(manual(h.ctx.sql)).toEqual(
           before.filter((n) => [note(5), note(6)].includes(n.id)),
         );
+        // 手でグループにして寄せるときと同じく、格子にきっちりそろえず少しずらして並べる。
+        const rowTops = positions(h.ctx.sql)
+          .filter((n) => [note(1), note(2), note(3), note(4)].includes(n.id))
+          .map((n) => n.y);
+        expect(new Set(rowTops).size).toBeGreaterThan(1);
         // 案のグループの付箋は、手で作ったグループの付箋と重ならない所に並ぶ。
         const moved = positions(h.ctx.sql).filter(
           (n) => ![note(5), note(6)].includes(n.id),
@@ -1049,6 +1054,43 @@ describe("フリーボードの AI でグループ分け", () => {
         });
         expect(positions(h.ctx.sql)).toEqual(before);
         expect(listGroups(h.ctx.sql)).toEqual(applied);
+      },
+      { contents: CONTENTS },
+    ));
+
+  it("グループを確定した後は AI のグループ分けを受けず、当てはめを元に戻しても付箋の位置だけが戻る", () =>
+    setup(
+      "auto-group-free-undo-locked",
+      async (h) => {
+        toFreeBoard(h);
+        const before = positions(h.ctx.sql);
+        preview(h);
+        await h.settle();
+        apply(h);
+        const result = h.responses.at(-1);
+        if (result?.type !== "note:move:result" || !result.receipt)
+          throw new Error("receipt がありません");
+        const applied = listGroups(h.ctx.sql);
+        h.ctx.sql.exec(
+          "INSERT INTO board_features(id, pen, hold, branch, grouping, grouping_editable) VALUES(1, 1, 1, 1, 1, 0) ON CONFLICT(id) DO UPDATE SET grouping_editable = 0",
+        );
+        moveHandlers["note:move:inverse"](h.ctx, {
+          type: "note:move:inverse",
+          operationId: UNDO,
+          sourceOperationId: OP,
+          expectedTargets: result.receipt.affected,
+          expectedGroupRevision: result.receipt.groupRevisionAfter,
+        });
+        expect(h.responses.at(-1)).toMatchObject({
+          operationId: UNDO,
+          status: "accepted",
+        });
+        expect(positions(h.ctx.sql)).toEqual(before);
+        expect(listGroups(h.ctx.sql)).toEqual(applied);
+        const calls = h.generate.mock.calls.length;
+        preview(h, OP2, h.ctx, "broad");
+        await h.settle();
+        expect(h.generate).toHaveBeenCalledTimes(calls);
       },
       { contents: CONTENTS },
     ));

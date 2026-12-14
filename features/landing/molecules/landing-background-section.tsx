@@ -23,31 +23,6 @@ export function LandingBackgroundSection({
       <h2 id="landing-background" className={landingHeadingClass}>
         {background.heading}
       </h2>
-      <p className="mt-6 max-w-3xl text-base leading-8 sm:text-lg text-[var(--lp-body)]">
-        {background.description}
-      </p>
-      <ul className="mt-2 flex flex-wrap gap-x-8">
-        <li>
-          <a
-            href={background.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={landingLinkClass}
-          >
-            {background.source}
-          </a>
-        </li>
-        <li>
-          <a
-            href={background.voteUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={landingLinkClass}
-          >
-            {background.voteSource}
-          </a>
-        </li>
-      </ul>
       <div className={styles.comparisons}>
         <div className={styles.comparison}>
           <p className={styles.comparisonLabel}>
@@ -134,6 +109,31 @@ export function LandingBackgroundSection({
           </div>
         </div>
       </div>
+      <p className="mt-12 max-w-3xl text-base leading-8 sm:text-lg text-[var(--lp-body)]">
+        {background.description}
+      </p>
+      <ul className="mt-2 flex flex-wrap gap-x-8">
+        <li>
+          <a
+            href={background.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={landingLinkClass}
+          >
+            {background.source}
+          </a>
+        </li>
+        <li>
+          <a
+            href={background.voteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={landingLinkClass}
+          >
+            {background.voteSource}
+          </a>
+        </li>
+      </ul>
       <p className="mt-8 max-w-3xl text-base font-semibold leading-8 sm:text-lg">
         {background.scope}
       </p>

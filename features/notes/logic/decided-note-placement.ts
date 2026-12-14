@@ -17,7 +17,7 @@ export type BoardRect = {
 /** 採用した付箋を広げる起点。0 は左（上）端、0.5 は中心、1 は右（下）端。 */
 export type DecidedNoteOrigin = 0 | 0.5 | 1;
 
-/** 決定はんこを押す角。左下は結果の票の段（左寄せ）を隠すので使わない。 */
+/** 決定はんこを押す角。左下は、はんこが右下のときに票の札を移す角なので使わない。 */
 export type DecisionStampCorner = "top-right" | "bottom-right" | "top-left";
 
 export type DecidedNotePlacement = {

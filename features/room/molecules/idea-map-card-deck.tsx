@@ -4,7 +4,6 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   type KeyboardEvent,
   type PointerEvent,
-  type ReactNode,
   useEffect,
   useId,
   useRef,
@@ -46,8 +45,6 @@ export type IdeaMapCardDeckProps = {
   /** 画面上の点へ付箋を置く。置けたら true。 */
   onPlace: (noteId: string, clientX: number, clientY: number) => boolean;
   disabled?: boolean;
-  /** カードの下に並べるほかの操作（「個人に戻って書き足す」など）。 */
-  footer?: ReactNode;
   /** 開始待ちで決めた2軸の設定。渡さなければ価値×実現のしやすさ。 */
   settings?: IdeaMapSettings;
 };
@@ -76,7 +73,6 @@ export function IdeaMapCardDeck({
   getPlaneRect,
   onPlace,
   disabled = false,
-  footer,
   settings = DEFAULT_IDEA_MAP_SETTINGS,
 }: IdeaMapCardDeckProps) {
   const t = useTranslations("app.mapCardDeck");
@@ -332,7 +328,6 @@ export function IdeaMapCardDeck({
         >
           {t("later")}
         </Button>
-        {footer}
       </div>
       {ghost ? (
         <div

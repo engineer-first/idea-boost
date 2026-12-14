@@ -18,6 +18,7 @@ import { canPublishNoteInTurn } from "@/contracts/sharing";
 import type { Note } from "@/features/notes";
 import { getBoardPermissions } from "./board-permissions";
 import {
+  type CanvasBounds,
   type CanvasCamera,
   type CanvasFitInsets,
   type CanvasPoint,
@@ -45,6 +46,8 @@ export type UseRoomBoardInteractionsArgs = {
   notes: Note[];
   // 付箋のほかに、最初の表示と全体表示で入れる物（成果から続けたルームの札など）。
   extraFitAreas?: readonly CanvasFitArea[];
+  /** 入った直後だけ合わせる範囲。null の間は合わせずに待つ（use-canvas-camera）。 */
+  initialFitAreas?: readonly CanvasFitArea[] | null;
   selectedNoteIds?: readonly string[];
   movePending?: boolean;
   moveBlocked?: boolean;
@@ -130,6 +133,12 @@ export type RoomBoardInteractions = {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetZoom: () => void;
+  /** 範囲が見えなければ、倍率を変えずに見える所まで寄せる（書いている付箋・キーで選んだ付箋）。 */
+  onRevealBounds?: (bounds: CanvasBounds) => void;
+  /** 範囲が丸ごと見えるように合わせる（右下の地図で区画へ移る）。 */
+  onFitBounds?: (bounds: CanvasBounds, options?: { smooth?: boolean }) => void;
+  /** 板の 1 点を、今の倍率のまま画面の真ん中にする（右下の地図を引きずる）。 */
+  onCenterOn?: (center: CanvasPoint) => void;
   onFitToNotes: (
     insets?: CanvasFitInsets,
     options?: { smooth?: boolean },
@@ -182,6 +191,7 @@ export function useRoomBoardInteractions({
   getFitInsets,
   notes,
   extraFitAreas,
+  initialFitAreas,
   selectedNoteIds,
   movePending = false,
   moveBlocked = movePending,
@@ -253,6 +263,9 @@ export function useRoomBoardInteractions({
     isPanning,
     worldPointFromClient,
     fitToNotes,
+    revealBounds,
+    fitBounds,
+    centerOn,
     zoomIn,
     zoomOut,
     resetZoom,
@@ -273,6 +286,7 @@ export function useRoomBoardInteractions({
     getFitInsets,
     notes,
     extraFitAreas,
+    initialFitAreas,
     selectedNoteIds,
     // 2軸マップの枠に合わせる。フリーボードで始めた部屋は付箋に合わせる。
     fitViewport:
@@ -959,6 +973,9 @@ export function useRoomBoardInteractions({
     onZoomOut: zoomOut,
     onResetZoom: resetZoom,
     onFitToNotes: fitToNotes,
+    onRevealBounds: revealBounds,
+    onFitBounds: fitBounds,
+    onCenterOn: centerOn,
     onPointerMove: handleBoardPointerMove,
     onPointerEnd: handleBoardPointerEnd,
     onPointerCancel: (event) => {

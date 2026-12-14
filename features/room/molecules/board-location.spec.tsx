@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { BoardLocation } from "./board-location";
 import { IdeaMapSettingsProvider } from "./idea-map-settings-context";
-import { StartPhaseProvider } from "./skipped-steps-context";
+import {
+  SkippedStepsProvider,
+  StartPhaseProvider,
+} from "./skipped-steps-context";
 
 type Listener = (event: { matches: boolean }) => void;
 
@@ -84,11 +87,10 @@ describe("開始待ちで軸の名前を変えた部屋", () => {
 });
 
 describe("フリーボードの現在地", () => {
-  it("フリーボードと出し、3 つのフェーズの流れを開く入口は出さない", () => {
+  it("名前だけの札は出さず、3 つのフェーズの流れを開く入口も出さない", () => {
     render(<BoardLocation phase={{ kind: "free" }} />);
-    expect(screen.getByTestId("board-location-card")).toHaveTextContent(
-      "フリーボード",
-    );
+    expect(screen.queryByTestId("board-location-slot")).toBeNull();
+    expect(screen.queryByText("フリーボード")).toBeNull();
     expect(screen.queryByTestId("board-location-trigger")).toBeNull();
   });
 });
@@ -112,5 +114,24 @@ describe("アイデアから始めた部屋の現在地", () => {
     expect(screen.queryByTestId("board-phase-1")).toBeNull();
     expect(screen.queryByTestId("board-phase-2")).toBeNull();
     expect(screen.getByTestId("board-phase-3")).toBeInTheDocument();
+  });
+});
+
+// ルームの状態が届く前は、外したステップ・並びが分からない。既定の並びから次のステップや
+// 進み具合を出すと、選んだのと違う進み方が一瞬見える（2026-12-12 オーナーの指摘）。
+describe("ステップの並びが届く前の現在地", () => {
+  it("フェーズだけを出し、ステップの名前・次のステップ・進み具合は描かない", () => {
+    render(
+      <SkippedStepsProvider skippedSteps={[]} known={false}>
+        <BoardLocation phase={buildPhaseStep(1)} />
+      </SkippedStepsProvider>,
+    );
+    const card = screen.getByTestId("board-location-card");
+    expect(card).toHaveTextContent("課題");
+    expect(card).not.toHaveTextContent("次：");
+    expect(screen.getByTestId("board-location-step")).toHaveTextContent(
+      /^\s*$/,
+    );
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 });

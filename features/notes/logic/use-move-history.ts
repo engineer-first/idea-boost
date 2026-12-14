@@ -79,9 +79,11 @@ export function useMoveHistory({
   }, [refresh]);
   const observeOutgoing = useCallback((message: ClientMessage) => {
     // AI でグループ分けの当てはめも、本人の1回の移動として履歴に入れて元に戻せるようにする。
+    // 本流の整理で人の手でグループにする・解くのも、同じく移動として記録される。
     if (
       message.type === "note:move:start" ||
-      message.type === "group:auto:apply"
+      message.type === "group:auto:apply" ||
+      message.type === "group:arrange"
     )
       ownMoves.current.add(message.operationId);
     else if (

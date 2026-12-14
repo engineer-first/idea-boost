@@ -1,7 +1,9 @@
 "use client";
 
+import { CornerUpLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Hint } from "@/components/ui/tooltip";
 import type { RoomPhase } from "@/contracts/phase";
 import { nextLabelKeyOf } from "../logic/advance-notice";
 import { PHASE_MARKERS } from "../logic/phase-labels";
@@ -9,7 +11,13 @@ import { usePhoneBoard } from "../logic/use-wide-board";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./board-location.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
-import { stepNameKeyAt, useBoardFlowSteps } from "./skipped-steps-context";
+import type { PhaseStepTrailRestartWriting } from "./phase-step-trail";
+import { RestartWritingConfirmDialog } from "./restart-writing-confirm-dialog";
+import {
+  stepNameKeyAt,
+  useBoardFlowSteps,
+  useBoardFlowStepsKnown,
+} from "./skipped-steps-context";
 
 // 中央のステップバーが出る幅。board-location.module.css の narrowOnly の切り替えと揃える。
 const WIDE_QUERY = "(width >= 900px)";
@@ -23,6 +31,9 @@ export type BoardLocationProps = {
   // 中央のステップバーが出る広い画面（900px 以上）では、現在のステップ・全体の流れ・進め方を
   // ステップバーから開けるので、重ねて示さないよう現在地カードごと出さない。
   narrowOnly?: boolean;
+  // 渡したときは、現在地ボタンの左に「↶ 個人」を並べ、押して個人に戻って書き足せる（確認つき）。
+  // 広い画面のステップバーの「↶ 個人」と同じ操作を、ステップバーを出さない画面で上部に置く（#2036）。
+  restartWriting?: PhaseStepTrailRestartWriting;
 };
 
 export function BoardLocation({
@@ -30,6 +41,7 @@ export function BoardLocation({
   outcomePublished = false,
   action,
   narrowOnly = false,
+  restartWriting,
 }: BoardLocationProps) {
   const t = useTranslations("app.boardLocation");
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
@@ -110,6 +122,8 @@ export function BoardLocation({
   // アイデアから始めた部屋は、通らない課題・問いのフェーズのステップも数えない。
   // 並べ替えたルームは、その並びの順に数え、その位置の種類の名前で示す（ADR 0045）。
   const flowSteps = useBoardFlowSteps();
+  // 並びが届く前は、既定の並びから出したステップの名前・次・進み具合が違う進み方のことがある。
+  const flowKnown = useBoardFlowStepsKnown();
   const currentPosition =
     phase.kind === "step"
       ? flowSteps.findIndex(
@@ -129,28 +143,8 @@ export function BoardLocation({
         ? customMapStepName
         : translate(`fullSteps.${stepNameKeyAt(flowSteps, phase)}`)
       : title;
-  // フリーボードは 3 つのフェーズを通らないので、名前だけを出し、流れを開く入口は置かない。
-  if (phase.kind === "free")
-    return (
-      <div
-        className={styles.slot}
-        data-narrow-only={narrowOnly || undefined}
-        data-testid="board-location-slot"
-      >
-        <div
-          className={`${styles.card} board-hud`}
-          data-state="compact"
-          data-testid="board-location-card"
-        >
-          <div className={styles.row}>
-            <span className={`${styles.static} ${styles.currentAction}`}>
-              <span className={styles.currentStep}>{t("free")}</span>
-            </span>
-            <div className={styles.action}>{action}</div>
-          </div>
-        </div>
-      </div>
-    );
+  // フリーボードは 3 つのフェーズを通らず、名前だけの札は役に立たないので出さない（2026-12-12 のオーナーの指摘）。
+  if (phase.kind === "free") return null;
   return (
     <div
       className={styles.slot}
@@ -177,6 +171,34 @@ export function BoardLocation({
         }}
       >
         <div className={styles.row}>
+          {phase.kind === "step" && restartWriting ? (
+            <RestartWritingConfirmDialog
+              key={restartWriting.resetKey}
+              phaseNumber={phase.phase}
+              disabled={restartWriting.disabled}
+              pending={restartWriting.pending}
+              onConfirm={restartWriting.onConfirm}
+              renderTrigger={({ label, disabled, busy }) => (
+                <Hint label={label}>
+                  <button
+                    type="button"
+                    aria-label={label}
+                    disabled={disabled}
+                    aria-busy={busy || undefined}
+                    // 全体の流れを開いている間は、現在地の操作に集中できるよう隠す（「進め方」と同じ）。
+                    aria-hidden={state !== "compact" || undefined}
+                    inert={state !== "compact"}
+                    data-hidden={state !== "compact"}
+                    className={styles.restart}
+                    data-testid="board-location-restart"
+                  >
+                    <CornerUpLeft aria-hidden="true" strokeWidth={2.5} />
+                    {translate(`stepNames.${phase.phase}-1`)}
+                  </button>
+                </Hint>
+              )}
+            />
+          ) : null}
           <button
             ref={trigger}
             type="button"
@@ -221,13 +243,13 @@ export function BoardLocation({
                     className={styles.currentStep}
                     data-testid="board-location-step"
                   >
-                    {stepLabel}
+                    {flowKnown ? stepLabel : "\u00a0"}
                   </span>
                 </>
               ) : (
                 <span className={styles.currentPhase}>{title}</span>
               )}
-              {phase.kind === "step" && !outcomePublished && (
+              {phase.kind === "step" && flowKnown && !outcomePublished && (
                 <span className={styles.next}>
                   {t("next")}
                   {translate(`nextLabels.${nextLabelKeyOf(phase, flowSteps)}`)}
@@ -242,7 +264,7 @@ export function BoardLocation({
             >
               <path d="M2 4h8L6 8z" fill="currentColor" />
             </svg>
-            {phase.kind === "step" && !isPhoneBoard ? (
+            {phase.kind === "step" && flowKnown && !isPhoneBoard ? (
               <span
                 role="progressbar"
                 aria-label={t("progressLabel")}

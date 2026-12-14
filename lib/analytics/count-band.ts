@@ -9,3 +9,13 @@ export function countBand(count: number): CountBand {
   if (count <= 8) return "5-8";
   return "9-plus";
 }
+
+/** 選んだ物・置いた画面の数を、1 つか・少しか・たくさんかの帯で送る。 */
+export type PickBand = "0" | "1" | "2-4" | "5-plus";
+
+export function pickBand(count: number): PickBand {
+  if (count <= 0) return "0";
+  if (count === 1) return "1";
+  if (count <= 4) return "2-4";
+  return "5-plus";
+}

@@ -232,7 +232,7 @@ export function SharedOutcomesView({
             <p>{error}</p>
             {retryable ? (
               <Button
-                variant="outline"
+                variant="secondary"
                 className="mt-3 min-h-11"
                 onClick={onRetry ?? onRefresh}
               >
@@ -372,7 +372,7 @@ export function SharedOutcomesView({
                 </p>
                 {filtered && onSearch && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     className="min-h-11"
                     onClick={() => onSearch(DEFAULT_OUTCOME_FILTERS)}
                   >
@@ -388,7 +388,7 @@ export function SharedOutcomesView({
               >
                 <p className="text-base text-destructive">{error}</p>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   className="min-h-11"
                   onClick={onRetry ?? onMore}
                 >

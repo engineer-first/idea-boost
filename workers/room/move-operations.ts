@@ -23,7 +23,7 @@ import type { RoomBroadcaster, SocketAttachment } from "./broadcast";
 import { isRoomClosed } from "./completed-rooms";
 import {
   canViewBoardGroup,
-  isFreeBoardGroupingOff,
+  isFreeBoardGroupingFrozen,
   listBoardGroups,
   listGroups,
   listPhaseGroups,
@@ -810,7 +810,7 @@ export const moveHandlers: MessageHandlers<
       return;
     }
     // フリーボードでグループ分けを切っている間は、付箋の位置だけを戻し、見えないグループは変えない。
-    const keepGroups = isFreeBoardGroupingOff(ctx.sql);
+    const keepGroups = isFreeBoardGroupingFrozen(ctx.sql);
     const currentGroups = listGroups(ctx.sql);
     if (
       !keepGroups &&

@@ -1073,3 +1073,24 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     expect(isDefaultShaped(defaultFlowSteps([], 1))).toBe(true);
   });
 });
+
+it("AI に相談の欄はステップの並びの下に置き、見本のチップは全体の流れの上に残す", () => {
+  render(
+    <LobbyFlowGuide
+      consult={<section aria-label="相談の欄" />}
+      recipes={<fieldset aria-label="見本のチップ" />}
+    />,
+  );
+  const consult = screen.getByRole("region", { name: "相談の欄" });
+  const recipes = screen.getByRole("group", { name: "見本のチップ" });
+  const flowHeading = screen.getByRole("heading", { name: "全体の流れ" });
+  const steps = screen.getByRole("list", { name: "全体の流れ" });
+  // 見た目の順と、キーボード・読み上げの順（DOM の順）をそろえる。
+  expect(
+    recipes.compareDocumentPosition(flowHeading) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    steps.compareDocumentPosition(consult) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});

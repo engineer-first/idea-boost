@@ -79,7 +79,7 @@ for (const width of widths(1280, 390)) {
     await page.setViewportSize({ width, height: 800 });
     onTestFinished(() => page.setViewportSize(DESKTOP_VIEWPORT));
     await page.goto(
-      `${origin}/iframe.html?id=room-roomoutcomeview--four-sections&viewMode=story`,
+      `${origin}/iframe.html?id=room-roomoutcomeview--sections&viewMode=story`,
     );
     const outcome = page.getByTestId("room-outcome-view");
     await outcome.waitFor();

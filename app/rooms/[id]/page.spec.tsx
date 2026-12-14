@@ -66,7 +66,6 @@ vi.mock("@/features/room-lifecycle", async () => ({
   ),
 }));
 vi.mock("@/features/room", () => ({
-  OUTCOME_STEP_PARAM: "step",
   RoomEntryPreview: () => <span>ルームの背景</span>,
   RoomBoard: () => <span>通常のボード</span>,
   RoomLobby: () => <span>通常のロビー</span>,

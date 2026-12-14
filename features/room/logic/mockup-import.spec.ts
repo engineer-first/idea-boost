@@ -105,16 +105,17 @@ describe("Stitch のモックアップの取り込み", () => {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
     const screens = await screensFromZip(
       await zip([
-        { name: "stitch/home/code.html", data: home, compress: true },
-        { name: "stitch/home/screen.png", data: png },
-        { name: "stitch/detail/screen.png", data: png },
+        // zip の中の並びではなく、フォルダの番号の順に並べる。
+        { name: "stitch/10. detail/screen.png", data: png },
+        { name: "stitch/2. home/code.html", data: home, compress: true },
+        { name: "stitch/2. home/screen.png", data: png },
         { name: "stitch/DESIGN.md", data: "# 色\n- 主色: 青" },
         { name: "__MACOSX/stitch/home/._code.html", data: "x" },
       ]),
     );
     expect(screens.map((screen) => screen.title)).toEqual([
       "ホーム",
-      "detail",
+      "10",
       "DESIGN",
     ]);
     expect(screens[0]?.image?.type).toBe("image/png");
@@ -124,7 +125,11 @@ describe("Stitch のモックアップの取り込み", () => {
     expect(screens[2]).toMatchObject({
       summary: "# 色\n- 主色: 青",
       image: null,
+      document: "# 色\n- 主色: 青",
     });
+    // 板で描けるよう、画面の HTML もそのまま持つ。
+    expect(screens[0]?.html).toBe(home);
+    expect(screens[1]?.html).toBeUndefined();
   });
 
   it("壊れた zip や画面の無い zip は、分かる言葉で失敗させる", async () => {

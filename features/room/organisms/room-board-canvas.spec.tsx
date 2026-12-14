@@ -534,7 +534,9 @@ describe("RoomBoardCanvas", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "キャンバスを拡大" }));
     expect(props.onZoomIn).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "ズームを100%に戻す" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^\d+% ズームを100%に戻す$/ }),
+    );
     expect(props.onResetZoom).toHaveBeenCalledOnce();
   });
 
@@ -1115,6 +1117,45 @@ describe("RoomBoardCanvas", () => {
       screen.queryByRole("button", { name: /参加者のカーソル/ }),
     ).not.toBeInTheDocument();
   });
+
+  it.each([1, 2, 3, 4])(
+    "付箋には書いた人の名前を出さない（1-%i、DESIGN.md）",
+    (step) => {
+      const authorId = "22222222-2222-4222-8222-222222222222";
+      const note = buildNote({ authorId, content: "朝の通学がつらい" });
+      setup({
+        phase: buildPhaseStep(step),
+        permissions: getBoardPermissions(buildPhaseStep(step)),
+        notes: [note],
+        decision: buildDecision({ noteId: note.id, decidedBy: authorId }),
+        remoteCursors: [
+          {
+            userId: authorId,
+            name: "Taro",
+            color: "green",
+            x: 120,
+            y: 240,
+            draggingNoteId: null,
+            lastSeenAt: Date.now(),
+            isIdle: false,
+          },
+        ],
+      });
+
+      // 名前はカーソルにだけ出し、付箋の文字・読み上げの名前・ツールチップには出さない。
+      expect(screen.getByText("Taro")).toBeInTheDocument();
+      const stickies = document.querySelectorAll('[data-slot="sticky-note"]');
+      expect(stickies.length).toBeGreaterThan(0);
+      for (const sticky of stickies) {
+        expect(sticky.textContent).not.toContain("Taro");
+        for (const element of [sticky, ...sticky.querySelectorAll("*")]) {
+          for (const attribute of ["aria-label", "title", "alt"]) {
+            expect(element.getAttribute(attribute) ?? "").not.toContain("Taro");
+          }
+        }
+      }
+    },
+  );
 
   it("pointer captureを失ったらキャンバスのパンを終了する", () => {
     const { props } = setup();
@@ -2629,16 +2670,96 @@ it("追加執筆の共有グループは所属と名前を表示し、名前編�
   expect(screen.queryByTestId("group-name-input")).not.toBeInTheDocument();
 });
 
+describe("票の札の角", () => {
+  const votes = {
+    subjective: { count: 2, votedByMe: false, ownCount: 0 },
+    objective: { count: 1, votedByMe: false, ownCount: 0 },
+  };
+
+  it("右下に隣の付箋が掛かる付箋は、票の札を空いている左下に貼り、離れた付箋は右下のまま", () => {
+    const phase = buildPhaseStep(5);
+    setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      notes: [
+        buildNote({ id: "covered", x: 100, y: 100, dotVotes: votes }),
+        buildNote({ id: "neighbor", x: 260, y: 240, dotVotes: votes }),
+      ],
+    });
+
+    const badgeOf = (id: string) =>
+      within(screen.getByTestId(`board-vote-badge-${id}`)).getByTestId(
+        "note-vote-badge",
+      );
+    expect(badgeOf("covered")).toHaveAttribute("data-corner", "bottom-left");
+    expect(badgeOf("covered")).not.toHaveAttribute("data-raised");
+    expect(badgeOf("neighbor")).toHaveAttribute("data-corner", "bottom-right");
+  });
+
+  it("四隅とも隣に掛かる付箋の札も、決定や除外で重なり順が変わっても、どの付箋より前に描く", () => {
+    const phase = buildPhaseStep(5);
+    const notes = [
+      buildNote({
+        id: "covered",
+        x: 100,
+        y: 100,
+        stackOrder: 2,
+        dotVotes: votes,
+      }),
+      // 上と下に重なる付箋で、四つの角をすべて塞ぐ。
+      buildNote({ id: "above", x: 80, y: -40, stackOrder: 3 }),
+      buildNote({ id: "below", x: 80, y: 240, stackOrder: 1 }),
+      buildNote({
+        id: "back",
+        x: 400,
+        y: 100,
+        stackOrder: 4,
+        excluded: true,
+        dotVotes: votes,
+      }),
+    ];
+    setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      notes,
+      decision: buildDecision({ noteId: "below", phase: phase.phase }),
+    });
+
+    const zIndexOf = (element: HTMLElement) => Number(element.style.zIndex);
+    const noteZIndexes = notes.map((note) =>
+      zIndexOf(screen.getByTestId(`board-note-${note.id}`)),
+    );
+    for (const id of ["covered", "back"]) {
+      const layer = screen.getByTestId(`board-vote-badge-${id}`);
+      expect(within(layer).getByTestId("note-vote-badge")).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId(`board-note-${id}`)).queryByTestId(
+          "note-vote-badge",
+        ),
+      ).not.toBeInTheDocument();
+      expect(zIndexOf(layer)).toBeGreaterThan(Math.max(...noteZIndexes));
+    }
+    // 札のために付箋の重なり順は変えない。
+    expect(zIndexOf(screen.getByTestId("board-note-covered"))).toBe(2);
+  });
+});
+
 describe("開始待ちで投票を外したフェーズ", () => {
   it("決定では票の結果を付箋に出さない。外していなければ出す", () => {
     const phase = buildPhaseStep(5);
-    setup({ phase, permissions: getBoardPermissions(phase) });
-    expect(screen.getAllByTestId("note-vote-results").length).toBeGreaterThan(
-      0,
-    );
+    const notes = [
+      buildNote({
+        dotVotes: {
+          subjective: { count: 2, votedByMe: false, ownCount: 0 },
+          objective: { count: 0, votedByMe: false, ownCount: 0 },
+        },
+      }),
+    ];
+    setup({ phase, notes, permissions: getBoardPermissions(phase) });
+    expect(screen.getAllByTestId("note-vote-badge").length).toBeGreaterThan(0);
     cleanup();
     setup(
-      { phase, permissions: getBoardPermissions(phase) },
+      { phase, notes, permissions: getBoardPermissions(phase) },
       {
         wrapper: ({ children }) => (
           <SkippedStepsProvider skippedSteps={["1-4"]}>
@@ -2647,7 +2768,7 @@ describe("開始待ちで投票を外したフェーズ", () => {
         ),
       },
     );
-    expect(screen.queryByTestId("note-vote-results")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("note-vote-badge")).not.toBeInTheDocument();
   });
 });
 

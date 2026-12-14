@@ -192,6 +192,7 @@ export function DotVotePaletteView({
                 kind,
                 voteRemaining[kind],
                 phase,
+                t(DOT_VOTE_TAG_MESSAGE[kind]),
                 locale,
               )}
               aria-pressed={isSelected}
@@ -228,6 +229,7 @@ export function DotVotePaletteView({
               >
                 {t(DOT_VOTE_TAG_MESSAGE[kind])}
               </span>
+              {/* 種類とシール名を読み上げ名と同じく空白で区切る。flex の中なので見た目は変わらない。 */}{" "}
               <span
                 className={
                   isEmpty || disabled ? "opacity-45 grayscale" : undefined
@@ -249,11 +251,14 @@ export function DotVotePaletteView({
                   muted={isEmpty}
                 />
               )}
-              <span id={`${paletteId}-${kind}-state`} className="sr-only">
+              {/* 状態と取り消しの文は hidden にして aria-describedby だけで読ませる。
+                    sr-only にすると、見えている文字に読み上げ名に無い文が混ざり（WCAG 2.5.3）、
+                    閲覧モードでは説明と本文で二度読まれる。 */}
+              <span id={`${paletteId}-${kind}-state`} hidden>
                 {stateLabel}
               </span>
               {canWithdrawOne ? (
-                <span id={`${paletteId}-${kind}-withdraw`} className="sr-only">
+                <span id={`${paletteId}-${kind}-withdraw`} hidden>
                   {t("withdraw")}
                 </span>
               ) : null}

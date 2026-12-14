@@ -145,7 +145,7 @@ function AssumptionItem({
         </select>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           className={`min-h-11 ${unavailableClass}`}
           aria-disabled={!canPlace}
           aria-label={t("placeAction", { text: item.text })}
@@ -193,7 +193,7 @@ function AssumptionItem({
           {first ? (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               className={`min-h-11 ${unavailableClass}`}
               aria-disabled={busy || undefined}
               onClick={async () => {

@@ -47,7 +47,7 @@ const meta = {
     ],
     getZoom: () => 1,
     onMove: fn(),
-    onOpen: fn(),
+    onViewChange: fn(),
   },
 } satisfies Meta<typeof PrdBoardCard>;
 export default meta;
@@ -56,12 +56,36 @@ type Story = StoryObj<typeof meta>;
 /** 節の名前と書いた文字の初め。AI が書いたままの節には印を添える。 */
 export const Default: Story = { name: "書きかけ" };
 
+/** 倍率が小さく節の初めだけ出す形でも、いま一緒に書いている人の名札を出す。 */
+export const WithPeers: Story = {
+  name: "一緒に書いている人",
+  args: { peers: [{ clientId: 2, name: "メンバーB", colorId: "green" }] },
+};
+
 export const Loading: Story = {
   name: "読み込み中",
   args: { sections: null },
 };
 
+/** 札の上でその場で書くとき。中身は ContinuationPrd の stories で確かめる。 */
+export const WithSheet: Story = {
+  name: "その場で書く枠",
+  args: {
+    children: (
+      <p className="text-sm text-muted-foreground">
+        ここに PRD の文書が入ります。
+      </p>
+    ),
+  },
+};
+
 export const Unavailable: Story = {
   name: "読み込めない",
   args: { sections: null, unavailable: true },
+};
+
+/** 続きのキャンバスで選んだ札（選んだ物から AI に頼む）。見出しの「PRD」を押して選ぶ。 */
+export const Selected: Story = {
+  name: "選んでいる",
+  args: { selected: true, onSelect: fn() },
 };

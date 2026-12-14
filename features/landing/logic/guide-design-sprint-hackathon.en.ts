@@ -15,7 +15,7 @@ export const designSprintHackathonGuideEn: Guide = {
     "design thinking hackathon",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-10",
+  dateModified: "2026-12-11",
   howTo: { sectionId: "plan-24", totalTime: "PT24H" },
   sections: [
     {
@@ -233,6 +233,12 @@ export const designSprintHackathonGuideEn: Guide = {
       question: "Can you run a design sprint during a hackathon?",
       answer:
         "Yes, if you compress the first three days (map, sketch, decide) into two to three hours, use the rest of the event to build, and keep a test with real people before the demo. The sprint's creators recommend five days, so treat this as an adaptation.",
+    },
+    {
+      question:
+        "What's the difference between a design sprint and a hackathon?",
+      answer:
+        "A design sprint is a five-day process from GV for learning whether an idea works: map, sketch, decide, prototype, and test with five customers. A sprint ends with what you learned from the test; a hackathon ends with what you built. Combining them means using the sprint's order to choose and test, and the hackathon's hours to build.",
     },
     {
       question:

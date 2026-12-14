@@ -98,15 +98,37 @@ export function dotVoteStickerName(
   return locale === "en" ? `${label} sticker` : `「${label}」シール`;
 }
 
+// 投票パレットのボタンの読み上げ名。見えている種類のタグ（主観・客観）とシール名を
+// 見える順で先に置き、残りの票数を続ける（WCAG 2.5.3 Label in Name）。
 export function dotVoteRemainingLabel(
   kind: DotVoteKind,
   remaining: number,
   phase: DotVotePhase,
+  kindTag: string,
   locale: "ja" | "en" = "ja",
 ): string {
+  const label = dotVoteLabels(phase, locale)[kind];
   return locale === "en"
-    ? `${dotVoteStickerName(kind, phase, locale)} · ${remaining} votes left`
-    : `${dotVoteStickerName(kind, phase, locale)} 残り${remaining}票`;
+    ? `${kindTag} ${label} sticker · ${remaining} ${remaining === 1 ? "vote" : "votes"} left`
+    : `${kindTag} ${label}シール 残り${remaining}票`;
+}
+
+// 札の取り消しボタンの読み上げ名。取り消しは常に1票ずつ。札に見えている票数を必ず含める
+// （WCAG 2.5.3 Label in Name）。2票以上は何票のうちの1票かを添える。
+export function dotVoteRemoveLabel(
+  kind: DotVoteKind,
+  phase: DotVotePhase,
+  count: number,
+  locale: "ja" | "en" = "ja",
+): string {
+  const name = dotVoteStickerName(kind, phase, locale);
+  if (locale === "en")
+    return count > 1
+      ? `Withdraw one of ${count} ${name} votes`
+      : `Withdraw ${count} ${name} vote`;
+  return count > 1
+    ? `${name} ${count}票のうち1票を取り消す`
+    : `${name} ${count}票を取り消す`;
 }
 
 // 付箋の上のシールに合わせたときの1行の説明。基準の一文はステップガイドで示すため含めない。
@@ -121,8 +143,8 @@ export function dotVoteStickerTooltip(
   return `${label}（${DOT_VOTE_KIND_TAGS[kind]}）`;
 }
 
-// キーボードで貼るシールは指す位置が無いので、付箋の下の投票の余白（本文が出ない
-// 下 48px の帯。NoteCard の pb-12）の中央から横へ順に、すでに貼られたシールと
+// キーボードで貼るシールは指す位置が無いので、付箋の下の帯（以前の NoteCard の
+// 下 48px の投票の余白。今の画面は角の票の札で示し、この位置は保存するだけ）の中央から横へ順に、すでに貼られたシールと
 // 重ならない位置を選ぶ。座標は付箋内の相対値（0〜1）なので、縦は表示中の付箋の
 // 高さから帯の中心を求める。距離は付箋の幅（NOTE_WIDTH）・高さと、付箋の上の
 // シールの直径（DotVoteSticker の size-7 = 28px）で測る。横の候補は30px間隔で、

@@ -21,11 +21,16 @@ import {
 } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
-import type { BoardBranch } from "@/contracts/board-branch";
+import type { BoardBranch, BoardBranchSide } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
-import { boardFlowStepsOf, type FlowSteps } from "@/contracts/flow-steps";
+import {
+  boardFlowStepsOf,
+  type FlowSteps,
+  isGroupingLockedStep,
+  readFlowSteps,
+} from "@/contracts/flow-steps";
 import type { PersistentGroup } from "@/contracts/grouping";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
@@ -33,7 +38,6 @@ import {
 } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
 import type { NextStep } from "@/contracts/outcome-follow-through";
-import type { PerspectiveQuestions } from "@/contracts/perspective-questions";
 import {
   isGroupingStep,
   isIdeaMappingStep,
@@ -60,6 +64,7 @@ import { canSendSharingReaction } from "@/contracts/sharing-reactions";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
+import type { WritingInterview } from "@/contracts/writing-interview";
 import { AiConnectButton } from "@/features/ai-connect";
 import {
   DotVotePalette,
@@ -79,7 +84,6 @@ import {
   advanceNoticeStopOf,
   isBoardAdvanceBlocked,
 } from "../logic/advance-notice";
-import { canRestartWriting } from "../logic/back-actions";
 import { boardCompletionOf } from "../logic/board-completion";
 import {
   canRewriteBoardNote,
@@ -96,6 +100,7 @@ import {
 } from "../logic/group-move";
 import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
+import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import type { Decision, Member } from "../logic/room-reducer";
@@ -103,9 +108,12 @@ import { getSettledRect } from "../logic/settled-rect";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
+import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import {
+  type CanvasPicks,
   type CanvasSelectionOptions,
   type CanvasTool,
+  isDrawingTool,
   useCanvasSelection,
 } from "../logic/use-canvas-selection";
 import { useCharacterHint } from "../logic/use-character-hint";
@@ -140,11 +148,9 @@ import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { NoteEditCard } from "../molecules/note-edit-card";
-import { PerspectiveQuestionCards } from "../molecules/perspective-question-cards";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
 import { PhaseTransitionStage } from "../molecules/phase-transition-stage";
-import { RestartWritingConfirmDialog } from "../molecules/restart-writing-confirm-dialog";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
@@ -155,10 +161,12 @@ import {
   StartPhaseProvider,
 } from "../molecules/skipped-steps-context";
 import { TimerAlert } from "../molecules/timer-alert";
+import { WritingInterviewCards } from "../molecules/writing-interview-cards";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
 import {
   type BoardImagesSlot,
   RoomBoardCanvas,
+  type RoomBoardCanvasProps,
 } from "../organisms/room-board-canvas";
 import canvasStyles from "../organisms/room-board-canvas.module.css";
 import { RoomBoardHeader } from "../organisms/room-board-header";
@@ -284,11 +292,8 @@ const NO_GROUPS: PersistentGroup[] = [];
 
 export type RoomBoardViewProps = {
   outcomeReflection?: ReactNode;
-  outcomePrd?: ReactNode;
   /** 成果画面の ② モックアップを作る段。 */
   outcomeMockup?: ReactNode;
-  /** 成果画面の ③ AI と PRD を作る段。 */
-  outcomeCanvas?: ReactNode;
   /** 決めた後の「次の一歩」。成果画面の決定内容の下に置く。 */
   outcomeFollowThrough?: ReactNode;
   /** 決めた次の一歩。成果の「テキストを保存」「成果をコピー」の文に入れる。 */
@@ -360,8 +365,8 @@ export type RoomBoardViewProps = {
   members: Member[];
   // 自分の AI として入った席の数（名前も持ち主も持たない）。
   aiSeatCount?: number;
-  // 出た別の立場からの問い（ADR 0056）。今の個人で書くステップの分だけ盤面の横に出す。
-  perspectiveQuestions?: readonly PerspectiveQuestions[];
+  // 出たインタビュー（ADR 0056）。今の個人で書くステップの分だけ盤面の横に出す。
+  writingInterviews?: readonly WritingInterview[];
   loginReturnHref?: string;
   currentUserId: string;
   // 全票を使い切ったメンバーの userId。投票先は含まない。
@@ -401,6 +406,23 @@ export type RoomBoardViewProps = {
   noteCreationReceipt?: { operationId: string; noteId: string };
   // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。
   continuation?: RoomContinuation | null;
+  /** 成果の台紙の決定カードの選び（続きのキャンバスで、ほかの物と一緒に AI に頼む）。 */
+  continuationPick?: {
+    selected: ReadonlySet<number>;
+    onSelect: (phase: 1 | 2 | 3, add: boolean, keyboard: boolean) => void;
+  };
+  /** 右下の地図（続きのキャンバス）。盤面を動かす操作を地図のそばにまとめる。 */
+  boardMap?: ReactNode;
+  /**
+   * 続きのキャンバスで、付箋と一緒に範囲選択で選ぶ物（AI のカード・画面・札）と、付箋の選びを外す合図。
+   * 付箋の選びが変わると知らせる。選んだ物からまとめて AI に頼むのに使う。
+   */
+  boardPicks?: {
+    picks: CanvasPicks;
+    onNoteSelectionChange: (noteIds: readonly string[]) => void;
+    /** key が変わると、付箋の選びを ids にする（ほかの物だけを選んだ・札の × で外した）。 */
+    noteRequest: { key: number; ids: readonly string[] };
+  };
   // フリーボードのペンの線と、描く・消すの送り先。
   strokes?: readonly BoardStroke[];
   /** フリーボードの画面のカード（ADR 0046）。 */
@@ -419,18 +441,32 @@ export type RoomBoardViewProps = {
   /** フリーボードの発表ごとの投資（ADR 0049）で、今の案に額を入れる欄。盤面の下に積む。 */
   freeInvestmentControl?: ReactNode;
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
-  onDeleteStroke?: (strokeId: string) => void;
+  onEraseStrokes?: (strokeIds: string[]) => void;
+  onRestoreStrokes?: (strokeIds: string[]) => void;
+  // フリーボードの図形・線・矢印・文字（ADR 0060）。
+  shapeBoard?: RoomBoardCanvasProps["shapeBoard"];
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。
   branches?: readonly BoardBranch[];
+  // 根の左へ伸ばした枝の子（マインドマップ）。
+  leftBranches?: ReadonlySet<string>;
   onGrowBranch?: (
     parentId: string,
     content: string,
-    onSettled?: (childId: string | null) => void,
+    onSettled?: BranchGrowSettled,
+    side?: BoardBranchSide,
   ) => boolean;
-  // マインドマップで真ん中に置いたテーマの付箋。届いたら選んで枝の欄を開く。
+  // 枝の先の書きかけの色（自分の色。足した付箋もこの色で届く）。
+  branchDraftColor?: NoteColor;
+  // マインドマップで真ん中に置いたテーマの付箋。届いたら、その子の書きかけを出す。
   branchStartNoteId?: string | null;
   onBranchStartHandled?: () => void;
-  onConnectBranch?: (parentId: string, childId: string) => void;
+  onConnectBranch?: (
+    parentId: string,
+    childId: string,
+    side?: BoardBranchSide,
+  ) => void;
+  /** マインドマップで掴んでいる付箋を今離したら何をするか（盤面が知らせる）。 */
+  onMindMapDropIntent?: (intent: MindMapDropIntent | null) => void;
   onDisconnectBranch?: (childId: string) => void;
   onBranchToolUsed?: (action: BranchToolAction) => void;
   onDuplicateNotes?: (noteIds: string[]) => void;
@@ -457,6 +493,12 @@ export type RoomBoardViewProps = {
   onGroupCreate?: (name: string, noteIds: string[]) => void;
   onGroupUpdateName?: (groupId: string, name: string) => void;
   onGroupDelete?: (groupId: string) => void;
+  /** 本流の整理で、選んだ付箋をグループにする（寄せる）・解く（離す）。 */
+  onGroupArrange?: (
+    mode: "group" | "ungroup",
+    noteIds: string[],
+    name?: string,
+  ) => void;
   onNoteVote: (noteId: string, kind: DotVoteKind, x: number, y: number) => void;
   onNoteVoteRemove: (noteId: string, kind: DotVoteKind) => void;
   onNoteVoteStickerRemove: (stickerId: string) => void;
@@ -513,9 +555,7 @@ type VoteStampPointer = {
 
 export function RoomBoardView({
   outcomeReflection,
-  outcomePrd,
   outcomeMockup,
-  outcomeCanvas,
   outcomeFollowThrough,
   outcomeNextSteps,
   sharingReactionDisplay,
@@ -565,7 +605,7 @@ export function RoomBoardView({
   draggingNoteId,
   members,
   aiSeatCount = 0,
-  perspectiveQuestions = [],
+  writingInterviews = [],
   loginReturnHref,
   currentUserId,
   completedVoterIds = [],
@@ -602,6 +642,9 @@ export function RoomBoardView({
   noteCreationPending = false,
   noteCreationReceipt,
   continuation,
+  continuationPick,
+  boardMap,
+  boardPicks,
   strokes,
   boardImages,
   promptTool,
@@ -610,12 +653,17 @@ export function RoomBoardView({
   freePresentationStatus,
   freeInvestmentControl,
   onAddStroke,
-  onDeleteStroke,
+  onEraseStrokes,
+  onRestoreStrokes,
+  shapeBoard,
   branches,
+  leftBranches,
   onGrowBranch,
+  branchDraftColor,
   branchStartNoteId,
   onBranchStartHandled,
   onConnectBranch,
+  onMindMapDropIntent,
   onDisconnectBranch,
   onBranchToolUsed,
   onDuplicateNotes,
@@ -639,6 +687,7 @@ export function RoomBoardView({
   onGroupCreate,
   onGroupUpdateName,
   onGroupDelete,
+  onGroupArrange,
   onNoteVote,
   onNoteVoteRemove,
   onNoteVoteStickerRemove,
@@ -743,21 +792,30 @@ export function RoomBoardView({
   const bottomPresenterViewStatusControl =
     phase.kind === "free" ? null : presenterViewStatusControl;
   const shouldExpandPrivateNotes = isPersonalWritingStep(phase);
-  const currentPerspectiveQuestions =
+  const currentWritingInterview =
     phase.kind === "step" && isPersonalWritingStep(phase)
-      ? perspectiveQuestions.find(
+      ? writingInterviews.find(
           (item) => item.phase === phase.phase && item.step === phase.step,
         )
       : undefined;
   const selection = useCanvasSelection({
     viewportRef: interactions.boardScrollerRef,
     notes: [...notes, ...interactions.privateNotes],
+    picks: boardPicks?.picks,
   });
   const selectedNoteIds = selection.selectedNoteIds;
   const onCameraSelectionChange = interactions.onSelectionChange;
+  const onPickedNotesChange = boardPicks?.onNoteSelectionChange;
   useEffect(() => {
     onCameraSelectionChange?.(selectedNoteIds);
-  }, [onCameraSelectionChange, selectedNoteIds]);
+    onPickedNotesChange?.(selectedNoteIds);
+  }, [onCameraSelectionChange, onPickedNotesChange, selectedNoteIds]);
+  const noteRequest = boardPicks?.noteRequest;
+  const replaceNoteSelection = selection.replaceSelection;
+  useEffect(() => {
+    if (noteRequest && noteRequest.key > 0)
+      replaceNoteSelection(noteRequest.ids);
+  }, [noteRequest, replaceNoteSelection]);
   const selectedNoteId =
     selectedNoteIds.length === 1 ? selectedNoteIds[0] : null;
   const setSelectedNoteId = selection.selectNote;
@@ -843,22 +901,19 @@ export function RoomBoardView({
   // スマホ縦には選択と手のひらの切り替えが無い（指は 1 本で盤面を動かせる）。広い幅で手のひらを
   // 選んだまま幅が狭まっても戻せなくならないよう、スマホ縦では選択として扱う。
   // ペンはスマホ縦でも、フリーボードの道具の列から入ってやめられる。
-  // ペンはフリーボードで、ペンを使う設定のときだけ。切られたらペンを使っていた人は選択に戻る。
-  const penAvailable =
-    phase.kind === "free" &&
-    onAddStroke !== undefined &&
-    isBoardFeatureOn(boardFeatures?.features, "pen");
+  // ペン・文字・図形はフリーボードでいつも持てる。フリーボードを出たら、ペンを使っていた人は選択に戻る。
+  const penAvailable = phase.kind === "free" && onAddStroke !== undefined;
   // スマホ縦のフリーボードは、押すたびに入る・やめるペンだけを選べる（手のひらは選択として扱う）。
-  const interactionTool: CanvasTool =
-    chosenTool === "pen"
-      ? penAvailable
-        ? "pen"
-        : "select"
-      : isPhoneBoard
-        ? "select"
-        : chosenTool;
+  const interactionTool: CanvasTool = isDrawingTool(chosenTool)
+    ? penAvailable
+      ? chosenTool
+      : "select"
+    : isPhoneBoard
+      ? "select"
+      : chosenTool;
   useEffect(() => {
-    if (!penAvailable && chosenTool === "pen") setInteractionTool("select");
+    if (!penAvailable && isDrawingTool(chosenTool))
+      setInteractionTool("select");
   }, [penAvailable, chosenTool]);
   // スマホ縦の投票中は、指で付箋を押したときに貼るつもりが動かしてしまわないよう、
   // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
@@ -869,6 +924,22 @@ export function RoomBoardView({
   const freeGroupingOff =
     phase.kind === "free" &&
     !isBoardFeatureOn(boardFeatures?.features, "grouping");
+  // 「このグループで確定」した間は、枠と名前は見せたまま、グループを変える入口を出さない（RoomDO も受けない）。
+  // 付箋は動かせる。本流の投票後の整理の固定（groupingLocked）と同じ見た目にする。
+  const freeGroupingLocked =
+    phase.kind === "free" &&
+    !freeGroupingOff &&
+    !isBoardFeatureOn(boardFeatures?.features, "groupingEditable");
+  // 同じフェーズで投票・2軸・決定を通った後の整理では、グループの中身と名前を変えない（RoomDO も受けない）。
+  // 本流のグループは近さで決まるので、付箋も動かさない。
+  const groupingLocked = isGroupingLockedStep(
+    phase,
+    readFlowSteps({
+      steps: flowSteps ?? undefined,
+      skippedSteps,
+      startPhase,
+    }),
+  );
   const permissions = {
     ...phasePermissions,
     canShowVote: phasePermissions.canShowVote || isFreeVoting,
@@ -878,9 +949,14 @@ export function RoomBoardView({
       phasePermissions.canGroupNote &&
       !isFreeVoting &&
       !(phase.kind === "free" && freeDecideMode) &&
-      !freeGroupingOff,
+      !freeGroupingOff &&
+      !freeGroupingLocked &&
+      !groupingLocked,
     canMoveNote:
-      phasePermissions.canMoveNote && !isVoteStickerHeld && !isPhoneVoting,
+      phasePermissions.canMoveNote &&
+      !isVoteStickerHeld &&
+      !isPhoneVoting &&
+      !groupingLocked,
   };
   const moveHistoryControls = moveHistory && {
     ...moveHistory,
@@ -903,6 +979,41 @@ export function RoomBoardView({
           : moveHistory.redo.reason,
     },
   };
+  // 選んでいた付箋が元に戻す・ほかの人の操作で板から消えると、フォーカスが body に落ちて
+  // 板の Ctrl/⌘+Z が届かなくなる。body に落ちたキーだけ、板と同じ条件で元に戻す・やり直すへ渡す。
+  const bodyHistoryKeyRef = useRef<(event: KeyboardEvent) => void>(() => {});
+  bodyHistoryKeyRef.current = (event) => {
+    if (
+      !moveHistoryControls ||
+      event.target !== document.body ||
+      isVoteStickerHeld ||
+      voteStickerDragRef.current !== null ||
+      !(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      event.key.toLowerCase() !== "z" ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.repeat ||
+      document.querySelector(
+        '[role="dialog"], [role="alertdialog"], dialog[open]',
+      ) ||
+      hasActiveCanvasGesture()
+    )
+      return;
+    const action = event.shiftKey
+      ? moveHistoryControls.redo
+      : moveHistoryControls.undo;
+    if (moveHistoryControls.pending || action.disabled) return;
+    event.preventDefault();
+    if (event.shiftKey) moveHistoryControls.onRedo();
+    else moveHistoryControls.onUndo();
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) =>
+      bodyHistoryKeyRef.current(event);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
   // 流れに沿うステップは、タイマーが動いている間だけ板を触れる。フリーボードのタイマーは
   // 目安として押した人が始めるだけなので、止まっていても板を触れる（サーバーと同じ）。
   const boardInteractionBlocked =
@@ -1240,7 +1351,9 @@ export function RoomBoardView({
   // 持ち替えられたかを返す。操作の途中などで持ち替えないときは false。
   function changeTool(tool: CanvasTool): boolean {
     if (
-      rootPressRef.current !== null ||
+      // 図形・文字を置き終えた（離した）ときは、盤面の押下が片付く前に選択へ戻す。
+      (rootPressRef.current !== null &&
+        !rootPressRef.current.owner.closest("[data-shape-surface]")) ||
       selection.hasGesture() ||
       interactions.hasPan?.() ||
       interactions.isNoteDragging ||
@@ -1256,8 +1369,8 @@ export function RoomBoardView({
       return false;
     setInteractionTool(tool);
     interactions.onToolChange?.(tool);
-    // ペンに持ち替えたら投票・決定するモードから抜ける（シールや決定とペンを同時に持たない）。
-    if (tool === "pen") {
+    // ペン・文字・図形に持ち替えたら投票・決定するモードから抜ける（シールや決定と同時に持たない）。
+    if (isDrawingTool(tool)) {
       setFreeVoteMode(false);
       setFreeDecideMode(false);
     }
@@ -1267,7 +1380,7 @@ export function RoomBoardView({
   function toggleFreeVote(): void {
     const entering = !freeVoteMode;
     // ペンを置けないときは投票モードに入らない（シールとペンを同時に持たない）。
-    if (entering && chosenTool === "pen" && !changeTool("select")) return;
+    if (entering && isDrawingTool(chosenTool) && !changeTool("select")) return;
     setFreeVoteMode(entering);
     if (entering) setFreeDecideMode(false);
     void captureAnalyticsEvent("free_board_vote_mode", {
@@ -1277,7 +1390,7 @@ export function RoomBoardView({
 
   function toggleFreeDecide(): void {
     const entering = !freeDecideMode;
-    if (entering && chosenTool === "pen" && !changeTool("select")) return;
+    if (entering && isDrawingTool(chosenTool) && !changeTool("select")) return;
     setFreeDecideMode(entering);
     if (entering) {
       setFreeVoteMode(false);
@@ -1364,7 +1477,7 @@ export function RoomBoardView({
           event.preventDefault();
           return;
         }
-        if (interactionTool === "hand" || interactionTool === "pen") {
+        if (interactionTool === "hand" || isDrawingTool(interactionTool)) {
           changeTool("select");
           event.preventDefault();
         }
@@ -1380,6 +1493,9 @@ export function RoomBoardView({
         event.preventDefault();
       } else if (key === "p" && penAvailable) {
         changeTool("pen");
+        event.preventDefault();
+      } else if (key === "t" && penAvailable && !event.shiftKey) {
+        changeTool("text");
         event.preventDefault();
       }
     }
@@ -1577,19 +1693,11 @@ export function RoomBoardView({
   // 発表者の帯（共有中だけ出る）の出入りと交代で、上部の置き場所を測り直すための値。
   const sharingPresenterIndex =
     sharing?.status === "active" ? sharing.currentIndex : null;
-  // 戻る操作（書き足しへ戻る・もう一度投票する）は、どのステップでも下部中央の進行バーに置く（#1679）。
-  const restartWritingControl =
-    phase.kind === "step" && canRestartWriting(phase, sharing) ? (
-      <RestartWritingConfirmDialog
-        key={`${phase.phase}:${phaseRevision}:${connectionStatus}`}
-        phaseNumber={phase.phase}
-        disabled={isDisconnected || isRemovingMember || isLeaving}
-        pending={isNextPhasePending}
-        onConfirm={onRestartWriting}
-      />
-    ) : null;
   const autoGroupControl =
-    autoGrouping && !isIdeaMapWorkspaceStep && phase.kind !== "free" ? (
+    autoGrouping &&
+    !isIdeaMapWorkspaceStep &&
+    phase.kind !== "free" &&
+    !groupingLocked ? (
       <AutoGroupButton
         {...autoGrouping}
         connected={
@@ -1605,7 +1713,10 @@ export function RoomBoardView({
   ) : null;
   // フリーボードは下の書く欄の邪魔をしないよう、左の道具欄に置き、押すと案のカードを横に開く。
   const freeAiTool =
-    autoGrouping && phase.kind === "free" && !freeGroupingOff
+    autoGrouping &&
+    phase.kind === "free" &&
+    !freeGroupingOff &&
+    !freeGroupingLocked
       ? (buttonClassName: string, side: "top" | "right") => (
           <AutoGroupButton
             {...autoGrouping}
@@ -1649,19 +1760,15 @@ export function RoomBoardView({
           interactions.onNotePlaceOnMap?.(noteId, clientX, clientY) ?? false
         }
         disabled={isDisconnected || boardInteractionBlocked}
-        footer={restartWritingControl}
         settings={ideaMapSettings}
       />
     ) : null;
   const progressBarControls =
     mapCardDeck ??
-    (restartWritingControl !== null ||
-    autoGroupControl !== null ||
-    demoNotesControl !== null ? (
+    (autoGroupControl !== null || demoNotesControl !== null ? (
       // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
       // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
       <div className="pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch">
-        {restartWritingControl}
         {demoNotesControl}
         {autoGroupControl}
       </div>
@@ -2065,7 +2172,7 @@ export function RoomBoardView({
       element?.closest<HTMLElement>("button") ??
       (element instanceof HTMLElement ? element : null);
     const voteButton = targetElement?.closest(
-      "[data-vote-palette], [data-vote-sticker-id]",
+      "[data-vote-palette], [data-vote-own-badge]",
     );
     const pointerId =
       "pointerId" in event.nativeEvent &&
@@ -2175,7 +2282,7 @@ export function RoomBoardView({
     // 自分のシールの上を押しても取り消さず、その付箋へもう 1 票貼る。
     // マウス・キーボードでは、シールの「取り消す」ボタンの名前どおり取り消す。
     if (
-      target.closest("[data-vote-sticker-id]") &&
+      target.closest("[data-vote-own-badge]") &&
       (event.detail === 0 || lastPointerTypeRef.current !== "touch")
     )
       return;
@@ -2297,6 +2404,9 @@ export function RoomBoardView({
         ? "self"
         : "member"
       : (shownAdvanceNotice?.trigger ?? "member");
+  // 接続中が 1 人の投票のステップは、1 票で進める（ADR 0037 の 1 人の例外）。
+  const soloVoting =
+    isVotingStep(phase) && progress?.connectedUserIds.length === 1;
   const advanceNoticeStop =
     shownAdvanceNotice === null
       ? null
@@ -2305,8 +2415,7 @@ export function RoomBoardView({
           timerEnded: timer.status === "ended",
           extensionUsed:
             timer.status === "ended" && timer.extensionUsed === true,
-          soloVoting:
-            isVotingStep(phase) && progress?.connectedUserIds.length === 1,
+          soloVoting,
         });
 
   const hasMoveHistory = moveHistory !== undefined;
@@ -2854,9 +2963,7 @@ export function RoomBoardView({
       <>
         <RoomOutcomeView
           reflection={outcomeReflection}
-          prd={outcomePrd}
           mockup={outcomeMockup}
-          canvas={outcomeCanvas}
           followThrough={outcomeFollowThrough}
           nextSteps={outcomeNextSteps}
           onOpenFeedback={feedback ? () => feedback.open("app") : undefined}
@@ -2882,7 +2989,12 @@ export function RoomBoardView({
 
   return (
     <FreeBoardRoomContext.Provider value={freeBoardRoom}>
-      <SkippedStepsProvider skippedSteps={skippedSteps} flowSteps={flowSteps}>
+      <SkippedStepsProvider
+        skippedSteps={skippedSteps}
+        flowSteps={flowSteps}
+        // 状態が届く前の既定の並びは、選んだ進み方と違うことがある。
+        known={roomName?.loaded ?? true}
+      >
         <StartPhaseProvider startPhase={startPhase}>
           <IdeaMapSettingsProvider
             settings={ideaMapSettings ?? DEFAULT_IDEA_MAP_SETTINGS}
@@ -2948,7 +3060,7 @@ export function RoomBoardView({
                   element?.closest<HTMLElement>("button") ??
                   (element instanceof HTMLElement ? element : null);
                 const voteButton = target?.closest(
-                  "[data-vote-palette], [data-vote-sticker-id]",
+                  "[data-vote-palette], [data-vote-own-badge]",
                 );
                 if (target && voteButton) {
                   if (votePointerConflicts(event.pointerId, target)) {
@@ -3288,6 +3400,7 @@ export function RoomBoardView({
                 phaseRevision={phaseRevision}
                 rollbackTarget={rollbackTarget}
                 onRollbackPhase={onRollbackPhase}
+                onRestartWriting={onRestartWriting}
                 sharing={sharing}
                 hasNoUnsharedNotes={hasNoUnsharedNotes}
                 onSharingStart={onSharingStart}
@@ -3344,11 +3457,17 @@ export function RoomBoardView({
                   phase.kind === "free" && boardFeatures
                     ? {
                         on: !freeGroupingOff,
+                        locked: freeGroupingLocked,
                         disabled: boardFeatures.disabled,
                         onToggle: () =>
                           boardFeatures.change({
                             ...boardFeatures.features,
                             grouping: freeGroupingOff,
+                          }),
+                        onLockToggle: () =>
+                          boardFeatures.change({
+                            ...boardFeatures.features,
+                            groupingEditable: freeGroupingLocked,
                           }),
                       }
                     : undefined
@@ -3415,9 +3534,9 @@ export function RoomBoardView({
                   isAdditionalWriting={isAdditionalWriting}
                   exampleNotes={exampleNotes}
                   privateNotesWorkspaceAside={
-                    currentPerspectiveQuestions ? (
-                      <PerspectiveQuestionCards
-                        questions={currentPerspectiveQuestions.questions}
+                    currentWritingInterview ? (
+                      <WritingInterviewCards
+                        prompts={currentWritingInterview.prompts}
                       />
                     ) : undefined
                   }
@@ -3434,14 +3553,22 @@ export function RoomBoardView({
                   noteCreationReceipt={noteCreationReceipt}
                   currentUserId={currentUserId}
                   continuation={continuation}
+                  continuationPick={continuationPick}
+                  boardMap={boardMap}
                   strokes={strokes}
                   onAddStroke={onAddStroke}
-                  onDeleteStroke={onDeleteStroke}
+                  onEraseStrokes={onEraseStrokes}
+                  onRestoreStrokes={onRestoreStrokes}
+                  shapeBoard={shapeBoard}
                   branches={branches}
+                  leftBranches={leftBranches}
                   onGrowBranch={onGrowBranch}
+                  branchDraftColor={branchDraftColor}
+                  onRevealBounds={interactions.onRevealBounds}
                   branchStartNoteId={branchStartNoteId}
                   onBranchStartHandled={onBranchStartHandled}
                   onConnectBranch={onConnectBranch}
+                  onMindMapDropIntent={onMindMapDropIntent}
                   onDisconnectBranch={onDisconnectBranch}
                   onBranchToolUsed={onBranchToolUsed}
                   onDuplicateNotes={onDuplicateNotes}
@@ -3621,6 +3748,9 @@ export function RoomBoardView({
                   onGroupCreate={onGroupCreate}
                   onGroupUpdateName={onGroupUpdateName}
                   onGroupDelete={onGroupDelete}
+                  onGroupArrange={onGroupArrange}
+                  groupingLocked={groupingLocked}
+                  groupsLocked={groupingLocked || freeGroupingLocked}
                   onAddPrivateNote={(content) => {
                     hmwHintNudge.markActivity();
                     return content === undefined
@@ -3717,6 +3847,7 @@ export function RoomBoardView({
                       endsAt={shownAdvanceNotice.endsAt}
                       durationMs={shownAdvanceNotice.durationMs}
                       serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
+                      soloVoting={soloVoting}
                       stop={
                         advanceNoticeStop === "extend"
                           ? {
@@ -3966,9 +4097,11 @@ export function RoomBoardView({
               />
               {sidePanel ? (
                 // 外の箱は高さを持たないので押せなくし、中の欄（fixed）を占有に数えさせる。
+                // data-board-side-panel：右の欄の間は、ふきだしの入力欄を欄の左へ寄せる（room-board-canvas）。
                 <div
                   style={{ pointerEvents: "none" }}
                   data-board-fit-edge={isPhoneBoard ? "bottom" : "right"}
+                  data-board-side-panel={isPhoneBoard ? undefined : ""}
                 >
                   {sidePanel}
                 </div>

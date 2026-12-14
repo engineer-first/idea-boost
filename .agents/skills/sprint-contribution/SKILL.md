@@ -51,7 +51,7 @@ PR がない完了済みの作業は、必要なら `git log --oneline -- <path>
 .agents/skills/sprint-contribution/scripts/fetch_pr_stats.sh $OWNER/$REPO <pr番号...>
 ```
 
-このスクリプトは `package-lock.json` 等のロックファイルを除いた実質 diff（`*_excl_lock`）も一緒に返す。**按分計算には必ずこちらを使う**（生の行数だとロックファイル込みの差分で比率が歪む。実例は script 冒頭のコメント参照）。
+このスクリプトは `package-lock.json` 等のロックファイルを除いた実質 diff（`*_excl_lock`）も一緒に返す。按分計算にはこちらを使う（生の行数だとロックファイル込みの差分で比率が歪む。実例は script 冒頭のコメント参照）。
 
 `state` が `CLOSED` で `mergedAt` が `null` の PR は develop に取り込まれず破棄されたものなので、貢献度には含めない。別の PR に置き換わったことだけ注記する。
 

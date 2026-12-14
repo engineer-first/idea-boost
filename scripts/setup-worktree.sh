@@ -18,6 +18,12 @@ fi
 readonly modules_cache_root="${IDEA_BOOST_MODULES_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/idea-boost/node_modules}"
 readonly modules_cache_keep=3
 
+# node_modules の中のファイルとフォルダの数。キャッシュの .complete に書き、複製の後に同じ数かを確かめる。
+# ほかの setup が古いキャッシュを消している途中に複製すると、cp は成功を返すのに中身が欠ける（2026-12-12）。
+count_entries() {
+  find "$1" | wc -l | tr -d ' '
+}
+
 modules_key() {
   {
     cat package-lock.json .npmrc
@@ -31,8 +37,10 @@ save_modules_cache() {
   # mkdir が成功した 1 つの setup だけが書く。読む側は .complete が付くまで使わない
   mkdir -p "$modules_cache_root"
   mkdir "$entry" 2>/dev/null || return 0
-  if cp -cRp node_modules "$entry/node_modules" 2>/dev/null; then
-    touch "$entry/.complete"
+  # .complete は数を書き終えてから mv で置く。書きかけの空の .complete を読む側に見せない
+  if cp -cRp node_modules "$entry/node_modules" 2>/dev/null &&
+    count_entries "$entry/node_modules" >"$entry/.complete.tmp" 2>/dev/null &&
+    mv "$entry/.complete.tmp" "$entry/.complete"; then
     echo "==> node_modules をキャッシュに保存しました"
   else
     rm -rf "$entry"
@@ -52,14 +60,19 @@ install_packages() {
   if [[ "$(uname -s)" == Darwin && ! -e node_modules ]]; then
     entry="$modules_cache_root/$(modules_key)"
     if [[ -f "$entry/.complete" ]]; then
-      if cp -cRp "$entry/node_modules" node_modules 2>/dev/null; then
-        touch "$entry/.complete"
+      # 先に使った印を付け、複製している間にほかの setup の整理で消されないようにする
+      touch "$entry/.complete"
+      local expected
+      expected="$(cat "$entry/.complete")"
+      if cp -cRp "$entry/node_modules" node_modules 2>/dev/null &&
+        [[ -n "$expected" && "$(count_entries node_modules)" == "$expected" ]]; then
         echo "==> node_modules をキャッシュから複製しました（npm ci を省略）"
         # npm ci なら自動で走るルートの postinstall だけを実行する
         mise exec -- npm run postinstall --if-present
         return
       fi
-      rm -rf node_modules
+      echo "==> キャッシュの node_modules が欠けていたので、npm ci で作り直します"
+      rm -rf node_modules "$entry"
     fi
   fi
   mise exec -- npm ci

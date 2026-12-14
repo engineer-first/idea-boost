@@ -1,5 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RoomRecipePicker } from "./room-recipe-picker";
 
@@ -47,6 +53,24 @@ function HomeWhileCreating({ pending }: { pending: boolean }) {
           savedFlows={<a href="/home/flow?flow=x">定例の30分</a>}
         />
       </fieldset>
+    </RoomStartChoiceProvider>
+  );
+}
+
+// 作成中は外側の作成の欄ごと止まる。一覧はその外に出す。
+function CreatingWithOutsidePanel({ pending }: { pending: boolean }) {
+  return (
+    <RoomStartChoiceProvider>
+      <form>
+        <fieldset disabled={pending}>
+          <RoomRecipePicker
+            name="recipe"
+            customHref="/home/flow"
+            panelContainerId="customize-host"
+          />
+        </fieldset>
+      </form>
+      <div data-testid="customize-host" id="customize-host" />
     </RoomStartChoiceProvider>
   );
 }
@@ -241,5 +265,64 @@ describe("ルームを作るときの流れ", () => {
     first.unmount();
     render(<HomeWhileCreating pending={false} />);
     expect(customize()).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("一覧を出す場所を渡されたとき", () => {
+  const scrollIntoView = vi.fn();
+  beforeEach(() => {
+    scrollIntoView.mockClear();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  it("開いた一覧をその場所に出して見える所まで送り、選んだ流れを作成に渡す", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <RoomStartChoiceProvider>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit(new FormData(event.currentTarget).get("recipe"));
+          }}
+        >
+          <RoomRecipePicker
+            name="recipe"
+            customHref="/home/flow"
+            panelContainerId="customize-host"
+          />
+          <button type="submit">作る</button>
+        </form>
+        <div data-testid="customize-host" id="customize-host" />
+      </RoomStartChoiceProvider>,
+    );
+    fireEvent.click(customize());
+    const host = screen.getByTestId("customize-host");
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    expect(scrollIntoView.mock.contexts[0]).toBe(host);
+    fireEvent.click(
+      within(host).getByRole("radio", { name: /投票だけで決める/ }),
+    );
+    submit();
+    expect(onSubmit).toHaveBeenCalledWith("quick");
+    fireEvent.click(customize());
+    expect(within(host).queryByRole("radio")).toBeNull();
+  });
+
+  it("作成中に外側の欄が止まると、外に出した一覧の選択とリンクも止まる", async () => {
+    const view = render(<CreatingWithOutsidePanel pending={false} />);
+    fireEvent.click(customize());
+    const host = screen.getByTestId("customize-host");
+    expect(
+      within(host).getByRole("radio", { name: /投票だけで決める/ }),
+    ).toBeEnabled();
+    view.rerender(<CreatingWithOutsidePanel pending />);
+    await waitFor(() =>
+      expect(
+        within(host).getByRole("radio", { name: /投票だけで決める/ }),
+      ).toBeDisabled(),
+    );
+    expect(
+      within(host).getByRole("link", { name: /自分でカスタム/ }),
+    ).toHaveAttribute("tabindex", "-1");
   });
 });

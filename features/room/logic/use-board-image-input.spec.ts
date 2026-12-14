@@ -34,7 +34,10 @@ describe("useBoardImageInput", () => {
     );
     const event = paste(document.body, transfer([png]));
     expect(event.defaultPrevented).toBe(true);
-    expect(onSources).toHaveBeenCalledWith([{ kind: "image", blob: png }]);
+    expect(onSources).toHaveBeenCalledWith(
+      [{ kind: "image", blob: png }],
+      "paste",
+    );
   });
 
   it("書いている欄への貼り付けとふつうの文は奪わない", () => {
@@ -70,8 +73,11 @@ describe("useBoardImageInput", () => {
     const text = new File(["x"], "a.txt", { type: "text/plain" });
     expect(drop("drop", transfer([png, text])).defaultPrevented).toBe(true);
     await waitFor(() =>
-      expect(onSources).toHaveBeenCalledWith([{ kind: "image", blob: png }]),
+      expect(onSources).toHaveBeenCalledWith(
+        [{ kind: "image", blob: png }],
+        "drop",
+      ),
     );
-    expect(onRejected).toHaveBeenCalled();
+    expect(onRejected).toHaveBeenCalledWith("drop");
   });
 });

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import { BOARD_BRANCH_GAP_X } from "@/contracts/board-branch";
+import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
 import { buildStroke, ellipsePoints } from "@/contracts/board-stroke.fixture";
 import { FREE_BOARD_GAP } from "@/contracts/free-board-placement";
 import type { FreePresentationState } from "@/contracts/free-presentation";
@@ -19,17 +20,27 @@ import {
 } from "@/contracts/room-protocol.fixture";
 import { useFeedback } from "@/features/feedback";
 import { NoteDraftRecovery } from "@/features/notes";
+import { boardAreas } from "../logic/board-minimap";
+import {
+  applyMindMapLayout,
+  boardNoteSize,
+  layoutMindMap,
+} from "../logic/mind-map-layout";
 import type { PhaseProgressState } from "../logic/room-reducer";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
+import { useBoardShapes } from "../logic/use-board-shapes";
 import { useCanvasCamera } from "../logic/use-canvas-camera";
 import {
   type RoomBoardInteractions,
   useRoomBoardInteractions,
 } from "../logic/use-room-board-interactions";
+import { SAMPLE_SCREEN_SHAPES } from "../molecules/board-shape.fixture";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
+import { PrdSidePanel } from "../molecules/prd-side-panel";
 import { SharingReactionControls } from "../molecules/sharing-reaction-controls";
+import { BoardMinimap } from "../organisms/board-minimap";
 import {
   getBoardFitInsets,
   RoomBoardView,
@@ -1181,17 +1192,17 @@ export const ExcludedVoteAttempt: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+      canvas.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
     );
     await userEvent.click(
       canvas.getByRole("button", { name: /^除外済みの付箋$/ }),
     );
     // 除外した付箋には貼らず、通知も出さない。選んだシールと残りの票はそのまま。
     await expect(
-      canvas.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+      canvas.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
     ).toBeVisible();
     await expect(
-      canvas.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      canvas.getByRole("button", { name: "客観 いいねシール 残り3票" }),
     ).toBeVisible();
   },
 };
@@ -1767,7 +1778,7 @@ export const QuestionVotingStickerSelected: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: "「いいね」シール 残り2票",
+        name: "客観 いいねシール 残り2票",
       }),
     );
     await expect(
@@ -2367,6 +2378,68 @@ export const FreeBoard: Story = {
   },
 };
 
+// 続きのキャンバス。盤面を動かす操作は右下の地図のそばにまとめ、左下にはズームの列を出さない。
+const CONTINUATION_MAP = (
+  <BoardMinimap
+    areas={boardAreas({
+      outcome: [{ x: -720, y: 0, width: 620, height: 540 }],
+      mockup: [],
+      ai: [{ x: 160, y: 120, width: 280, height: 600 }],
+      prd: [{ x: -360, y: -560, width: 360, height: 420 }],
+    })}
+    items={[]}
+    camera={{ x: 600, y: 300, zoom: 0.75 }}
+    getViewportSize={() => ({ width: 1280, height: 800 })}
+    onAreaSelect={fn()}
+    onCenter={fn()}
+    onZoomIn={fn()}
+    onZoomOut={fn()}
+    onResetZoom={fn()}
+    onFitAll={fn()}
+  />
+);
+// 成果を開いた直後。物があるのは成果の区画だけで、先の区画は点線で右に待つ。
+const CONTINUATION_MAP_FRESH = (
+  <BoardMinimap
+    areas={boardAreas({
+      outcome: [{ x: 0, y: 0, width: 1400, height: 700 }],
+      mockup: [],
+      ai: [],
+      prd: [],
+    })}
+    items={[]}
+    camera={{ x: 0, y: 0, zoom: 0.75 }}
+    getViewportSize={() => ({ width: 1280, height: 800 })}
+    onAreaSelect={fn()}
+    onCenter={fn()}
+    onZoomIn={fn()}
+    onZoomOut={fn()}
+    onResetZoom={fn()}
+    onFitAll={fn()}
+  />
+);
+export const FreeBoardContinuationMapFresh: Story = {
+  name: "続きのキャンバスの地図（開いた直後）",
+  args: { ...FreeBoard.args, boardMap: CONTINUATION_MAP_FRESH },
+};
+export const FreeBoardContinuationMap: Story = {
+  name: "続きのキャンバスの地図",
+  args: { ...FreeBoard.args, boardMap: CONTINUATION_MAP },
+};
+
+// 右の欄（PRD）を開いている間は、地図とふきだしの入力欄を欄の左に寄せる。
+export const FreeBoardContinuationMapWithSidePanel: Story = {
+  name: "続きのキャンバスの地図と右の欄",
+  args: {
+    ...FreeBoardContinuationMap.args,
+    sidePanel: (
+      <PrdSidePanel onViewChange={fn()} onClose={fn()}>
+        <p className="text-sm">PRD</p>
+      </PrdSidePanel>
+    ),
+  },
+};
+
 // フリーボードの発表（ADR 0048）。右上に今の人と何人目か、下の帯は書く欄の上に積む。
 function freePresentationStory(currentIndex: number): FreePresentationState {
   return {
@@ -2614,19 +2687,8 @@ const FREE_BOARD_STROKES = [
   }),
 ];
 
-// フリーボードでペンを切ったところ。道具の列にペンが無く、最後に「…」だけ残る。
-export const FreeBoardPenOff: Story = {
-  name: "フリーボード：ペンなし",
-  args: {
-    ...FreeBoard.args,
-    onAddStroke: fn(),
-    onDeleteStroke: fn(),
-    boardFeatures: { features: { pen: false }, disabled: false, change: fn() },
-  },
-};
-
-// フリーボードで枝を伸ばしている途中。2 段目の付箋（下の子）を選んで枝の先に書く欄を開いた。
-// すぐ上の兄弟の付箋の本文を隠さないよう、操作と欄は選んだ付箋の下に出る。
+// フリーボードで枝を伸ばしている途中。2 段目の付箋（下の子）の右に、子の書きかけをその場に出した。
+// 書きかけはほかの付箋に重ならない所に置く。
 const BRANCH_ROOT = buildNote({
   id: "branch-root",
   content: "週末の過ごし方",
@@ -2651,7 +2713,7 @@ const BRANCH_SELECTED = buildNote({
   stackOrder: 2,
 });
 export const FreeBoardBranchGrowBelowSibling: Story = {
-  name: "フリーボード：上に兄弟がある付箋で枝を伸ばす",
+  name: "フリーボード：枝の先の書きかけ",
   args: {
     ...FreeBoard.args,
     notes: [BRANCH_ROOT, BRANCH_ABOVE, BRANCH_SELECTED],
@@ -2675,18 +2737,79 @@ export const FreeBoardBranchGrowBelowSibling: Story = {
   },
 };
 
-// フリーボードで、上の付箋と少し離れた付箋を選んだところ。操作の列だけなら上に収まるが、
-// 書く欄を開いた後の大きさで上下を決めるので、「枝を伸ばす」で欄を開いても押した列は反対側へ動かない。
-export const FreeBoardBranchGrowNearSibling: Story = {
-  name: "フリーボード：上の付箋と少し離れた付箋で枝を伸ばす",
+// マインドマップで作った部屋。吹き出しで書き、枝の形で自動に並べる（親は子の並びの真ん中、
+// 子は親の右）。根から何段目かで線の色を変える（歌は 2 段目なので branch-3）。
+// 並べた位置はコンテナが決めるので、ここでは並べ終えた位置を渡す。
+const MIND_MAP_NOTES = (() => {
+  const make = (id: string, content: string, order: number) =>
+    buildNote({
+      id: `map-${id}`,
+      content,
+      visibility: "shared",
+      x: 80,
+      y: 320 + order,
+      stackOrder: order,
+    });
+  const notes = [
+    make("root", "文化祭の出し物", 0),
+    make("food", "食べ物", 1),
+    make("show", "展示", 2),
+    make("stage", "ステージ", 3),
+    make("yakisoba", "焼きそば", 4),
+    make("crepe", "クレープ", 5),
+    make("photo", "写真", 6),
+    make("drama", "劇", 7),
+    make("song", "歌", 8),
+  ];
+  const branches = [
+    ["root", "food"],
+    ["root", "show"],
+    ["root", "stage"],
+    ["food", "yakisoba"],
+    ["food", "crepe"],
+    ["show", "photo"],
+    ["stage", "drama"],
+    ["stage", "song"],
+  ].map(([parent, child]) => ({
+    parentId: `map-${parent}`,
+    childId: `map-${child}`,
+  }));
+  const positions = layoutMindMap(
+    notes.map((note) => ({
+      id: note.id,
+      x: note.x,
+      y: note.y,
+      ...boardNoteSize(note, "bubble"),
+    })),
+    branches,
+  );
+  return { notes: applyMindMapLayout(notes, positions), branches };
+})();
+export const MindMapAutoLayout: Story = {
+  name: "マインドマップ：枝の形で並べる",
   args: {
-    ...FreeBoardBranchGrowBelowSibling.args,
-    notes: [
-      BRANCH_ROOT,
-      BRANCH_ABOVE,
-      { ...BRANCH_SELECTED, y: 240 + NOTE_HEIGHT + 80 },
-    ],
-    branchStartNoteId: null,
+    ...FreeBoard.args,
+    notes: MIND_MAP_NOTES.notes,
+    branches: MIND_MAP_NOTES.branches,
+    noteStyle: "bubble",
+    boardFeatures: {
+      features: { pen: true, autoLayout: true },
+      disabled: false,
+      change: fn(),
+    },
+    onGrowBranch: fn(() => true),
+    onConnectBranch: fn(),
+    onDisconnectBranch: fn(),
+    onDuplicateNotes: fn(),
+    onPlaceNotes: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      canvasElement.querySelectorAll('[data-testid="board-branch"]'),
+    ).toHaveLength(8);
+    await expect(
+      canvasElement.querySelector('[data-branch-child="map-song"]'),
+    ).toHaveAttribute("data-branch-color", "3");
   },
 };
 
@@ -2697,7 +2820,8 @@ export const FreeBoardPen: Story = {
     ...FreeBoard.args,
     strokes: FREE_BOARD_STROKES,
     onAddStroke: fn(),
-    onDeleteStroke: fn(),
+    onEraseStrokes: fn(),
+    onRestoreStrokes: fn(),
     boardFeatures: { features: { pen: true }, disabled: false, change: fn() },
   },
   play: async ({ canvasElement }) => {
@@ -2705,6 +2829,81 @@ export const FreeBoardPen: Story = {
     await userEvent.click(await canvas.findByRole("button", { name: "ペン" }));
     await expect(
       await canvas.findByRole("toolbar", { name: "ペンの道具" }),
+    ).toBeVisible();
+  },
+};
+
+// フリーボードの文字と図形（ADR 0060）。送った操作をそのまま受け取ったことにして、置いた物を手元に反映する。
+function FreeBoardShapesRender(args: Parameters<typeof RoomBoardView>[0]) {
+  const help = useBoardHelp(args.phase);
+  const [shapes, setShapes] = useState<BoardShape[]>(SAMPLE_SCREEN_SHAPES);
+  const controller = useBoardShapes({
+    shapes,
+    connected: true,
+    enabled: true,
+    send: (message) => {
+      if (message.type === "shape:add")
+        setShapes((current) =>
+          sortBoardShapes([
+            ...current,
+            {
+              ...message.shape,
+              authorId: ME,
+              z: current.length + 1,
+            } as BoardShape,
+          ]),
+        );
+      if (message.type === "shape:update")
+        setShapes((current) =>
+          sortBoardShapes(
+            current.map((shape) => {
+              const next = message.shapes.find((item) => item.id === shape.id);
+              return next ? ({ ...shape, ...next } as BoardShape) : shape;
+            }),
+          ),
+        );
+      if (message.type === "shape:delete")
+        setShapes((current) =>
+          current.filter((shape) => !message.shapeIds.includes(shape.id)),
+        );
+    },
+  });
+  return (
+    <RoomBoardView
+      {...args}
+      help={help}
+      shapeBoard={{ shapes: controller.shapes, controller }}
+    />
+  );
+}
+
+// 図形の道具を選んだところ。下の帯に 四角・丸・三角｜線・矢印｜色｜うすく塗る が出る。
+export const FreeBoardShapes: Story = {
+  name: "フリーボード：図形",
+  render: FreeBoardShapesRender,
+  args: {
+    ...FreeBoardPen.args,
+    strokes: [],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "図形" }));
+    await expect(
+      await canvas.findByRole("toolbar", { name: "図形の道具" }),
+    ).toBeVisible();
+  },
+};
+
+// 文字の道具を選んだところ。下の帯に 大きさ 3 つ｜色 が出る。
+export const FreeBoardText: Story = {
+  name: "フリーボード：文字",
+  render: FreeBoardShapesRender,
+  args: FreeBoardShapes.args,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "文字" }));
+    await expect(
+      await canvas.findByRole("toolbar", { name: "文字の道具" }),
     ).toBeVisible();
   },
 };
@@ -2718,27 +2917,32 @@ export const SoloWriting: Story = {
     members: buildMembers(1, ME),
     interactions: {
       ...INTERACTIONS,
-      privateNotes: buildNotes(3).map((note) => ({
+      privateNotes: buildNotes(3).map((note, index) => ({
         ...note,
+        content: [
+          "朝の電車が混んでいて座れない",
+          "乗り換えの階段が長い",
+          "雨の日は駅まで歩くのがつらい",
+        ][index],
         visibility: "private" as const,
       })),
     },
   },
 };
 
-// 3 枚書いた後に、別の立場からの問いがマイ付箋の書く欄に届いた状態（ADR 0056）。
-export const SoloWritingWithPerspectiveQuestions: Story = {
-  name: "1 人で書く・別の立場からの問い",
+// 3 枚書いた後に、課題を掘るインタビューがマイ付箋の書く欄に届いた状態（ADR 0056）。
+export const SoloWritingWithInterview: Story = {
+  name: "1 人で書く・インタビュー",
   args: {
     ...SoloWriting.args,
-    perspectiveQuestions: [
+    writingInterviews: [
       {
         phase: 1,
         step: 1,
-        questions: [
-          "毎日使う現場の人は、どこで一番時間を取られている？",
-          "初めて使う人がつまずくのは、どの場面？",
-          "お金を払う人から見て、困りごとはどう見える？",
+        prompts: [
+          "混雑で座れない時、具体的に何が一番つらいですか？",
+          "雨の日の移動で、今どんな工夫をしていますか？",
+          "乗り換えの階段で、誰が一番苦労していますか？",
         ],
       },
     ],

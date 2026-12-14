@@ -1,46 +1,33 @@
 "use client";
 
-import { Share2 } from "lucide-react";
 import Link from "next/link";
-import { useLocale, useTranslations } from "next-intl";
-import {
-  type ReactNode,
-  type Ref,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useTranslations } from "next-intl";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { StickyNote } from "@/features/notes";
-import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
-import { formatStepDue } from "../logic/follow-through";
-import { createOutcomePng } from "../logic/outcome-png";
-import { formatOutcomeText, type RoomOutcome } from "../logic/outcome-text";
+import type { RoomOutcome } from "../logic/outcome-text";
+import { OutcomeExportActions } from "./outcome-export-actions";
 import { OutcomeMap, type OutcomeMapAlternativesState } from "./outcome-map";
 import styles from "./room-outcome.module.css";
-import { ShareCardDialog } from "./share-card-dialog";
 
 export type RoomOutcomeViewProps = {
   outcome: RoomOutcome | null;
   connected?: boolean;
   authorized?: boolean;
   children?: ReactNode;
-  /** AI で調べる・ほかの AI に渡す道具。文書の下の折りたたみに入れる。 */
+  /** AI で調べる・ほかの AI に渡す道具。段の下の折りたたみに入れる。 */
   reflection?: ReactNode;
   /** ② モックアップを作る段。 */
   mockup?: ReactNode;
-  /** ③ AI と PRD を作る段（カードを組み立てるキャンバスへの入口）。 */
-  canvas?: ReactNode;
-  /** ④ 文書の段。成果から書き起こす PRD。 */
-  prd?: ReactNode;
-  /** 決めた後の「次の一歩」。文書の下の折りたたみに入れる。 */
+  /** 決めた後の「次の一歩」。段の下の折りたたみに入れる。 */
   followThrough?: ReactNode;
   /** まとめマップで、ほかに出た案の枝を広げられるとき渡す（過去の成果）。 */
   mapAlternatives?: OutcomeMapAlternativesState;
   /** 決めた次の一歩。「テキストを保存」「成果をコピー」の文の「次に試すこと」に入れる。 */
   nextSteps?: readonly NextStep[];
+  /** 次の一歩の欄も AI の区画も無いときに、一般的な案内を出すか（読むだけの成果では出さない）。 */
+  nextStepsHint?: boolean;
   additionalNavigation?: ReactNode;
   recordInfo?: ReactNode;
   footer?: ReactNode;
@@ -54,9 +41,7 @@ export type RoomOutcomeViewProps = {
   headerAction?: ReactNode;
 };
 
-/** 成果画面の段をアドレスで指す（例: ?step=prd）。ログインから戻る先に使う。 */
-export const OUTCOME_STEP_PARAM = "step";
-/** 文書の下の「次の一歩と検証の道具」を開いたかを、このブラウザに覚えておく。 */
+/** 段の下の「次の一歩と検証の道具」を開いたかを、このブラウザに覚えておく。 */
 const TOOLS_OPEN_KEY = "ib:outcome-tools-open";
 
 export function RoomOutcomeView({
@@ -66,11 +51,10 @@ export function RoomOutcomeView({
   children,
   reflection,
   mockup,
-  canvas,
-  prd,
   followThrough,
   mapAlternatives,
   nextSteps = [],
+  nextStepsHint = true,
   additionalNavigation,
   recordInfo,
   onBackToBoard,
@@ -91,22 +75,8 @@ export function RoomOutcomeView({
       { label: t("question"), key: "hmw", color: "orange" },
     ] as const
   ).filter(({ key }) => outcome === null || outcome[key] !== null);
-  const [pngPending, setPngPending] = useState(false);
-  const [pngSaved, setPngSaved] = useState(false);
-  const pngSavedTimeout = useRef<number | null>(null);
-  const [copyFailed, setCopyFailed] = useState(false);
-  const [copySucceeded, setCopySucceeded] = useState(false);
-  const [downloadStarted, setDownloadStarted] = useState(false);
-  const [copyPending, setCopyPending] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
-  // 開くたびに番号を進め、ダイアログを作り直して「何も載せない」既定から始める。
-  const [shareSession, setShareSession] = useState(0);
-  const shareButtonRef = useRef<HTMLButtonElement>(null);
   const ideaSection = useRef<HTMLElement>(null);
   const mockupSection = useRef<HTMLDivElement>(null);
-  const canvasSection = useRef<HTMLDivElement>(null);
-  const prdSection = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   useEffect(() => {
@@ -118,80 +88,14 @@ export function RoomOutcomeView({
     }
   }, []);
   const arrivedTimer = useRef<number | null>(null);
-  const active = useRef(true);
-  const exportGeneration = useRef(0);
   const available = authorized ?? connected;
-  const exportKey = JSON.stringify([
-    available,
-    outcome?.issue ?? null,
-    outcome?.hmw ?? null,
-    outcome?.idea ?? null,
-  ]);
-  const generationKeyRef = useRef(exportKey);
-  useLayoutEffect(() => {
-    if (generationKeyRef.current === exportKey) return;
-
-    generationKeyRef.current = exportKey;
-    exportGeneration.current += 1;
-  }, [exportKey]);
-  const previousExportKey = useRef(exportKey);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-      onExportFailure?.();
-    };
-  }, [onExportFailure]);
-  useEffect(() => {
-    if (previousExportKey.current === exportKey) return;
-    previousExportKey.current = exportKey;
-
-    if (pngSavedTimeout.current !== null) {
-      window.clearTimeout(pngSavedTimeout.current);
-      pngSavedTimeout.current = null;
-    }
-
-    setPngSaved(false);
-    setCopyPending(false);
-    setPngPending(false);
-    setCopySucceeded(false);
-    setCopyFailed(false);
-    setDownloadStarted(false);
-    setSaveFailed(false);
-
-    onExportFailure?.();
-  }, [exportKey, onExportFailure]);
   useEffect(() => {
     return () => {
-      if (pngSavedTimeout.current !== null) {
-        window.clearTimeout(pngSavedTimeout.current);
-      }
       if (arrivedTimer.current !== null)
         window.clearTimeout(arrivedTimer.current);
     };
   }, []);
   const canExport = available && outcome !== null;
-  const locale = useLocale() === "en" ? "en" : "ja";
-  // 次の一歩は、成果画面の次の一歩カードと同じ文言（messages）で書く。日付が無いときの促しは入れない。
-  const stepT = useTranslations("app.followThrough.steps");
-  const nextStepLines = nextSteps.map((step) =>
-    stepT("exportLine", {
-      intention: step.due
-        ? stepT("intention", {
-            date: formatStepDue(step.due, locale),
-            owner: step.owner,
-            action: step.action,
-          })
-        : stepT("exportIntentionNoDate", {
-            owner: step.owner,
-            action: step.action,
-          }),
-      status: stepT(`status.${step.status}`),
-    }),
-  );
-  const outputText = outcome
-    ? formatOutcomeText(outcome, new Date(), locale, nextStepLines)
-    : "";
 
   // 道しるべから段へ移る。動きを減らす設定では動かさずに移り、着いた段に目印とフォーカスを付ける。
   function goTo(section: HTMLElement | null) {
@@ -206,12 +110,7 @@ export function RoomOutcomeView({
     section.focus({ preventScroll: true });
     if (arrivedTimer.current !== null)
       window.clearTimeout(arrivedTimer.current);
-    for (const other of [
-      ideaSection.current,
-      mockupSection.current,
-      canvasSection.current,
-      prdSection.current,
-    ])
+    for (const other of [ideaSection.current, mockupSection.current])
       other?.removeAttribute("data-arrived");
     section.setAttribute("data-arrived", "true");
     arrivedTimer.current = window.setTimeout(() => {
@@ -219,34 +118,16 @@ export function RoomOutcomeView({
       arrivedTimer.current = null;
     }, 1200);
   }
-  // 上から ① アイデア → ② モックアップ → ③ AI と PRD → ④ 文書。ある段だけを並べる。
+  // 上から ① アイデア → ② モックアップ。ある段だけを並べる。
   const steps = [
     { key: "idea", label: t("steps.idea"), ref: ideaSection },
     ...(mockup
       ? [{ key: "mockup", label: t("steps.mockup"), ref: mockupSection }]
       : []),
-    ...(canvas
-      ? [{ key: "canvas", label: t("steps.canvas"), ref: canvasSection }]
-      : []),
-    ...(prd ? [{ key: "prd", label: t("steps.prd"), ref: prdSection }] : []),
   ];
   const stepKeys = steps.map((step) => step.key).join(",");
-  // ログインから戻ったときなど、アドレスの step の段へ一度だけ移り、印をアドレスから外す。
   const stepsRef = useRef(steps);
   stepsRef.current = steps;
-  const goToRef = useRef(goTo);
-  goToRef.current = goTo;
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const step = url.searchParams.get(OUTCOME_STEP_PARAM);
-    if (!step) return;
-    url.searchParams.delete(OUTCOME_STEP_PARAM);
-    window.history.replaceState(window.history.state, "", url);
-    const target = stepsRef.current.find((item) => item.key === step);
-    if (!target) return;
-    // 開発時の二度呼びでも一度だけ移るよう、取り消さない（2 回目は印が無く何もしない）。
-    window.requestAnimationFrame(() => goToRef.current(target.ref.current));
-  }, []);
   // 見えている段を道しるべの現在地にする。初めて画面に入った段だけ、下から一度だけ出す。
   useEffect(() => {
     if (typeof IntersectionObserver !== "function") return;
@@ -276,161 +157,6 @@ export function RoomOutcomeView({
     for (const element of keyOf.keys()) observer.observe(element);
     return () => observer.disconnect();
   }, [stepKeys]);
-
-  function saveText() {
-    if (!canExport || copyPending || pngPending) return;
-    setCopySucceeded(false);
-    setCopyFailed(false);
-    let url: string | undefined;
-    const anchor = document.createElement("a");
-    try {
-      const now = new Date();
-      const blob = new Blob(
-        [`\uFEFF${formatOutcomeText(outcome, now, locale, nextStepLines)}`],
-        {
-          type: "text/plain;charset=utf-8",
-        },
-      );
-      url = URL.createObjectURL(blob);
-      anchor.href = url;
-      const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      anchor.download = `idea-boost-outcome-${localDate}.txt`;
-      document.body.append(anchor);
-      anchor.click();
-      setDownloadStarted(true);
-      setSaveFailed(false);
-      setCopySucceeded(false);
-      setCopyFailed(false);
-      onExportSuccess?.();
-      void captureAnalyticsEvent("outcome_exported", { format: "text" });
-    } catch {
-      setDownloadStarted(false);
-      setSaveFailed(true);
-      onExportFailure?.();
-    } finally {
-      anchor.remove();
-      if (url) {
-        const objectUrl = url;
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
-      }
-    }
-  }
-
-  async function savePng() {
-    if (!canExport || copyPending || pngPending || !outcome) return;
-
-    const generation = exportGeneration.current;
-    const currentOutcome = { ...outcome };
-    const now = new Date();
-
-    setPngPending(true);
-
-    if (pngSavedTimeout.current !== null) {
-      window.clearTimeout(pngSavedTimeout.current);
-      pngSavedTimeout.current = null;
-    }
-
-    setPngSaved(false);
-
-    if (copySucceeded || downloadStarted) {
-      onExportFailure?.();
-    }
-
-    setCopySucceeded(false);
-    setCopyFailed(false);
-    setDownloadStarted(false);
-    setSaveFailed(false);
-
-    let objectUrl: string | undefined;
-    let anchor: HTMLAnchorElement | undefined;
-
-    try {
-      // サーバーには送らず、ブラウザ内でCanvasを生成する。
-      const blob = await createOutcomePng(currentOutcome, locale);
-
-      // 生成中に画面を離れた・権限が失効した・成果が変わった場合は破棄。
-      if (!active.current || generation !== exportGeneration.current) {
-        return;
-      }
-
-      objectUrl = URL.createObjectURL(blob);
-      anchor = document.createElement("a");
-
-      const localDate = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, "0"),
-        String(now.getDate()).padStart(2, "0"),
-      ].join("-");
-
-      anchor.href = objectUrl;
-      anchor.download = `idea-boost-outcome-${localDate}.png`;
-
-      document.body.append(anchor);
-      anchor.click();
-
-      setDownloadStarted(true);
-      setSaveFailed(false);
-      setPngSaved(true);
-
-      pngSavedTimeout.current = window.setTimeout(() => {
-        setPngSaved(false);
-        pngSavedTimeout.current = null;
-      }, 5000);
-
-      onExportSuccess?.();
-      void captureAnalyticsEvent("outcome_exported", { format: "png" });
-    } catch (error) {
-      console.error("[PNG保存失敗]", error);
-
-      if (!active.current || generation !== exportGeneration.current) {
-        return;
-      }
-
-      setDownloadStarted(false);
-      setSaveFailed(true);
-      onExportFailure?.();
-    } finally {
-      anchor?.remove();
-
-      if (objectUrl) {
-        const url = objectUrl;
-        window.setTimeout(() => URL.revokeObjectURL(url), 0);
-      }
-
-      if (active.current && generation === exportGeneration.current) {
-        setPngPending(false);
-      }
-    }
-  }
-
-  async function copyText() {
-    if (!canExport || copyPending || pngPending) return;
-    const generation = exportGeneration.current;
-    setCopyPending(true);
-    if (copySucceeded || downloadStarted) onExportFailure?.();
-    setCopySucceeded(false);
-    setCopyFailed(false);
-    setSaveFailed(false);
-    setDownloadStarted(false);
-    try {
-      await navigator.clipboard.writeText(
-        formatOutcomeText(outcome, new Date(), locale, nextStepLines),
-      );
-      if (!active.current || generation !== exportGeneration.current) return;
-      setCopySucceeded(true);
-      setCopyFailed(false);
-      onExportSuccess?.();
-      void captureAnalyticsEvent("outcome_exported", { format: "copy" });
-    } catch {
-      if (!active.current || generation !== exportGeneration.current) return;
-      onExportFailure?.();
-      setCopySucceeded(false);
-      setCopyFailed(true);
-    } finally {
-      if (active.current && generation === exportGeneration.current)
-        setCopyPending(false);
-    }
-  }
 
   return (
     <main className={styles.page} data-testid="room-outcome-view">
@@ -544,109 +270,18 @@ export function RoomOutcomeView({
             {mockup}
           </div>
         ) : null}
-        {canvas ? (
-          <div ref={canvasSection} tabIndex={-1} className={styles.section}>
-            {canvas}
-          </div>
-        ) : null}
-        {prd ? (
-          <div ref={prdSection} tabIndex={-1} className={styles.section}>
-            {prd}
-          </div>
-        ) : null}
-        {canExport ? (
+        {canExport && outcome ? (
           <section className={styles.export}>
             <h2 className="text-lg font-bold">{t("save")}</h2>
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <Button
-                ref={shareButtonRef}
-                className="min-h-11"
-                variant="outline"
-                type="button"
-                onClick={() => {
-                  setShareSession((session) => session + 1);
-                  setShareOpen(true);
-                }}
-              >
-                <Share2 aria-hidden="true" />
-                {t("share")}
-              </Button>
-
-              <Button
-                className="min-h-11"
-                variant="outline"
-                type="button"
-                onClick={() => void savePng()}
-                disabled={copyPending || pngPending}
-              >
-                {pngPending
-                  ? t("pngPending")
-                  : pngSaved
-                    ? t("saved")
-                    : t("savePng")}
-              </Button>
-
-              <Button
-                className="min-h-11"
-                type="button"
-                variant="outline"
-                onClick={saveText}
-                disabled={copyPending || pngPending}
-              >
-                {t("saveText")}
-              </Button>
-
-              <Button
-                className="min-h-11"
-                type="button"
-                variant="outline"
-                onClick={() => void copyText()}
-                disabled={copyPending || pngPending}
-              >
-                {copyPending ? t("copyPending") : t("copy")}
-              </Button>
-            </div>
-            {/* 閉じ終えるまで部品を外さず、閉じたらフォーカスを開いたボタンへ戻す。 */}
-            <ShareCardDialog
-              key={shareSession}
+            <OutcomeExportActions
               outcome={outcome}
-              open={shareOpen}
-              onOpenChange={setShareOpen}
-              onClosed={() => shareButtonRef.current?.focus()}
+              nextSteps={nextSteps}
+              onExportSuccess={onExportSuccess}
+              onExportFailure={onExportFailure}
             />
           </section>
         ) : null}
-        {downloadStarted && canExport ? (
-          <p role="status" className="mt-3 text-base">
-            {t("downloadStarted")}
-          </p>
-        ) : null}
-        {copySucceeded && canExport ? (
-          <p role="status" className="mt-3 text-base">
-            {t("copied")}
-          </p>
-        ) : null}
-        {saveFailed && canExport ? (
-          <p role="alert" className="mt-3 text-base text-destructive">
-            {t("saveFailed")}
-          </p>
-        ) : null}
-        {copyFailed && canExport ? (
-          <div className="mt-4 rounded-lg border border-destructive/40 bg-white p-4">
-            <p role="alert" className="text-base">
-              {t("copyFailed")}
-            </p>
-            <textarea
-              readOnly
-              aria-label={t("copyAll")}
-              className="mt-3 h-56 w-full rounded-md border p-3 text-base"
-              value={outputText}
-              onFocus={(event) => event.currentTarget.select()}
-            />
-          </div>
-        ) : null}
-        {/* 次の一歩と AI の道具は消さず、文書の下に折りたたんで置く。 */}
+        {/* 次の一歩と AI の道具は消さず、段の下に折りたたんで置く。 */}
         {followThrough || reflection ? (
           <details
             open={toolsOpen}
@@ -665,7 +300,7 @@ export function RoomOutcomeView({
             {followThrough}
             {reflection}
           </details>
-        ) : (
+        ) : nextStepsHint ? (
           /* 次の一歩の欄も AI の区画も無いときだけ、一般的な案内を出す。 */
           <section className="mt-8 rounded-lg border border-border bg-card p-4 sm:p-6">
             <h2 className="text-lg font-bold">{t("nextSteps")}</h2>
@@ -673,7 +308,7 @@ export function RoomOutcomeView({
               {t("nextStepsDescription")}
             </p>
           </section>
-        )}
+        ) : null}
         {feedbackPrompt}
         {children}
         {recordInfo}

@@ -7,7 +7,7 @@ import type {
 import type { AiOutcome } from "../../contracts/outcome-prd";
 import type { SharedOutcomeSnapshot } from "../../contracts/shared-outcomes";
 import { getBoardMode } from "./board-mode-store";
-import { hasArrangedFlowSteps } from "./flow-steps";
+import { getFlowSteps, hasArrangedFlowSteps } from "./flow-steps";
 import { finalizeInvestment } from "./free-investment";
 import { getFreePresentation } from "./free-presentation";
 import { getIdeaMapSettings } from "./idea-map-settings";
@@ -30,6 +30,7 @@ type CompletionRow = {
   decisions_json: string | null;
   scenes_json: string | null;
   viewers_json: string | null;
+  participant_count: number | null;
   retry_at: number | null;
   deleted: number;
 };
@@ -72,6 +73,57 @@ function arrangedSceneRecord(
       SCENE_KINDS[scene.kind],
     )
     .toArray()[0];
+}
+
+type SceneRecordRow = { id: string; exited_at: number; save_status: string };
+// 2軸のステップを外した流れでも、アイデアの共有では 2軸に置く。その共有を終えた時の記録を 2軸の場面にする。
+function ideaShareRecord(sql: SqlStorage): SceneRecordRow | undefined {
+  return sql
+    .exec<SceneRecordRow>(
+      "SELECT id,exited_at,save_status FROM progress_history WHERE json_extract(phase_json,'$.phase')=3 AND action='next' AND (json_extract(phase_json,'$.stepKind')='share' OR (json_extract(phase_json,'$.stepKind') IS NULL AND json_extract(phase_json,'$.step')=2)) ORDER BY sequence DESC LIMIT 1",
+    )
+    .toArray()[0];
+}
+/**
+ * 完了時に固めた場面を、そのルームの流れに合わせて読む（流れは完了後に変わらない）。
+ * 流れで通らなかった場面（外した整理など）は出さない。2軸を外した流れは、共有で 2軸に置いた盤面を 2軸の場面にする。
+ * 記録の無い場面は、ルームに進んだ記録があれば「保存できなかった」、無ければ導入前のルームとする。
+ */
+function resolveScenes(
+  sql: SqlStorage,
+  scenes: readonly FixedScene[],
+): FixedScene[] {
+  if (getBoardMode(sql) === "free") return [...scenes];
+  const steps = getFlowSteps(sql);
+  const passes = (phase: number, kind: string) =>
+    steps.some((step) => step.phase === phase && step.kind === kind);
+  const recorded =
+    sql
+      .exec(
+        "SELECT 1 FROM progress_history WHERE action IS NOT NULL AND action<>'complete' LIMIT 1",
+      )
+      .toArray().length > 0;
+  const unrecorded = (scene: FixedScene): FixedScene =>
+    recorded ? { ...scene, missing: true } : scene;
+  return scenes.flatMap((scene): FixedScene[] => {
+    if (scene.recordId || scene.kind === "idea-decision") return [scene];
+    const transition = sceneTransitions.find((t) => t.kind === scene.kind);
+    if (!transition) return [];
+    if (passes(transition.phase, SCENE_KINDS[scene.kind]))
+      return [unrecorded(scene)];
+    if (scene.kind !== "idea-mapping" || !passes(3, "share")) return [];
+    const row = ideaShareRecord(sql);
+    return [
+      row
+        ? {
+            kind: scene.kind,
+            recordId: row.id,
+            recordedAt: row.exited_at,
+            missing: row.save_status === "missing",
+          }
+        : unrecorded(scene),
+    ];
+  });
 }
 
 export function readCompletion(sql: SqlStorage): CompletionRow | null {
@@ -156,13 +208,15 @@ export function fixCompletion(
     content,
   }));
   sql.exec(
-    "INSERT INTO completed_room(id,room_id,completed_at,expires_at,decisions_json,scenes_json,viewers_json,retry_at) VALUES(1,?,?,?,?,?,?,?)",
+    "INSERT INTO completed_room(id,room_id,completed_at,expires_at,decisions_json,scenes_json,viewers_json,participant_count,retry_at) VALUES(1,?,?,?,?,?,?,?,?)",
     outcome.room_id,
     now,
     now + retentionMs(sql),
     JSON.stringify(decisions),
     JSON.stringify(scenes),
     JSON.stringify(viewers),
+    // 閲覧権は後で本人が外せるので、人数は完了したときの数で残す。
+    viewers.length,
     now + 1000,
   );
   sql.exec("DELETE FROM retained_outcome_participants");
@@ -243,14 +297,14 @@ export class CompletedRoomStorage {
     return row;
   }
   private async describe(scene: FixedScene): Promise<CompletedScene> {
-    if (!scene.recordId)
-      return { kind: scene.kind, recordedAt: null, status: "before-recording" };
     if (scene.missing)
       return {
         kind: scene.kind,
         recordedAt: scene.recordedAt,
         status: "missing",
       };
+    if (!scene.recordId)
+      return { kind: scene.kind, recordedAt: null, status: "before-recording" };
     const record = await this.history.get(scene.recordId);
     return {
       kind: scene.kind,
@@ -268,8 +322,8 @@ export class CompletedRoomStorage {
       row.decisions_json,
     ) as CompletedRoom["decisions"];
     const scenes = await Promise.all(
-      (JSON.parse(row.scenes_json) as FixedScene[]).map((scene) =>
-        this.describe(scene),
+      resolveScenes(this.sql, JSON.parse(row.scenes_json) as FixedScene[]).map(
+        (scene) => this.describe(scene),
       ),
     );
     if (!this.authorized(userId)) return null;
@@ -280,6 +334,7 @@ export class CompletedRoomStorage {
       idea: decisions.find((d) => d.phase === 3)?.content ?? "",
       decisions,
       scenes,
+      ...(row.participant_count === 1 ? { solo: true as const } : {}),
     };
   }
   /**
@@ -324,9 +379,10 @@ export class CompletedRoomStorage {
   ): Promise<CompletedBoardResponse | null> {
     const row = this.authorized(userId);
     if (!row?.scenes_json) return null;
-    const selected = (JSON.parse(row.scenes_json) as FixedScene[]).find(
-      (s) => s.kind === kind,
-    );
+    const selected = resolveScenes(
+      this.sql,
+      JSON.parse(row.scenes_json) as FixedScene[],
+    ).find((s) => s.kind === kind);
     if (!selected) return null;
     const scene = await this.describe(selected);
     const record =
@@ -457,6 +513,7 @@ export class CompletedRoomStorage {
         for (const table of [
           "notes",
           "board_strokes",
+          "board_shapes",
           "board_images",
           "board_image_counter",
           "board_branches",
@@ -485,6 +542,7 @@ export class CompletedRoomStorage {
           "free_investment_departed",
           "stitch_prompt_drafts",
           "stitch_prompt_examples",
+          "outcome_break_seen",
           "phase_rollback_checkpoints",
           "progress_history_outbox",
           "progress_history",
@@ -494,6 +552,7 @@ export class CompletedRoomStorage {
           "outcome_prd_doc_updates",
           "outcome_graph_answers",
           "outcome_graph_mockups",
+          "outcome_graph_contexts",
           "outcome_graph_cards",
           "auto_groupings",
           // 成果から続けたルームの受付と、続きのルームが持つ決定の写し（ADR 0044）。

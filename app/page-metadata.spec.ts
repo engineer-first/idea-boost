@@ -8,6 +8,9 @@ vi.mock("next/font/google", () => ({
   Noto_Sans_JP: () => ({ variable: "noto" }),
   Geist_Mono: () => ({ variable: "mono" }),
 }));
+vi.mock("next/font/local", () => ({
+  default: () => ({ variable: "site" }),
+}));
 vi.mock("@/lib/session/current-user", () => ({
   getCurrentUser: async () => null,
 }));
@@ -17,6 +20,14 @@ import { metadata as rootMetadata } from "./layout";
 // Next.js はページの metadata をキーごとにレイアウトの値へ上書きする。
 function resolve(page: Metadata): Metadata {
   return { ...rootMetadata, ...page };
+}
+
+/** パラメータなしで開いた / のメタデータ。 */
+async function topPage(): Promise<{ metadata: Metadata }> {
+  const top = await import("./page");
+  return {
+    metadata: await top.generateMetadata({ searchParams: Promise.resolve({}) }),
+  };
 }
 
 function isIndexed(metadata: Metadata): boolean {
@@ -53,14 +64,14 @@ describe("検索に出す画面", () => {
   });
 
   it("LP（/）と運営者のページ（/about）を検索に出す", async () => {
-    const top = await import("./page");
+    const top = await topPage();
     const about = await import("./about/page");
     expect(isIndexed(resolve(top.metadata))).toBe(true);
     expect(isIndexed(resolve(about.metadata))).toBe(true);
   });
 
   it("metadata を持たない画面は共通の既定で noindex になり、LP の説明文を引き継がない", async () => {
-    const top = await import("./page");
+    const top = await topPage();
     expect(isIndexed(rootMetadata)).toBe(false);
     expect(rootMetadata.description).not.toBe(top.metadata.description);
   });
@@ -68,7 +79,7 @@ describe("検索に出す画面", () => {
 
 describe("LP のリンクプレビュー", () => {
   it("/ は title・説明と同じ文と共通の画像を OGP・X に出す", async () => {
-    const top = await import("./page");
+    const top = await topPage();
     expect(rootMetadata.metadataBase?.toString()).toBe(
       "https://ideaboost.dev/",
     );
@@ -80,13 +91,52 @@ describe("LP のリンクプレビュー", () => {
         siteName: "Idea Boost",
         locale: "ja_JP",
         type: "website",
-        images: [{ url: "/brand/ogp.png", width: 1200, height: 630 }],
+        images: [{ url: "/brand/share/b.png", width: 1200, height: 630 }],
       });
       expect(metadata.twitter).toMatchObject({
         card: "summary_large_image",
         title: metadata.title,
         description: metadata.description,
-        images: ["/brand/ogp.png"],
+        images: ["/brand/share/b.png"],
+      });
+    }
+  });
+});
+
+describe("LP のリンクカードの出し分け（A/B）", () => {
+  async function topMetadata(search: Record<string, string | string[]>) {
+    const top = await import("./page");
+    return top.generateMetadata({ searchParams: Promise.resolve(search) });
+  }
+
+  it("utm_content=og-d で開いた / は D の画像を OGP・X に出し、正規 URL はパラメータなしのまま", async () => {
+    const metadata = await topMetadata({
+      utm_source: "x",
+      utm_content: "og-d",
+    });
+    expect(metadata.openGraph).toMatchObject({
+      url: "https://ideaboost.dev",
+      images: [{ url: "/brand/share/d.png", width: 1200, height: 630 }],
+    });
+    expect(metadata.twitter).toMatchObject({
+      images: ["/brand/share/d.png"],
+    });
+    expect(metadata.alternates?.canonical).toBe("https://ideaboost.dev");
+  });
+
+  it("パラメータなしと一覧にない値は既定の B の画像を出す", async () => {
+    const searches: Record<string, string>[] = [
+      {},
+      { utm_content: "og-zz" },
+      { og: "d" },
+    ];
+    for (const search of searches) {
+      const metadata = await topMetadata(search);
+      expect(metadata.openGraph).toMatchObject({
+        images: [{ url: "/brand/share/b.png", width: 1200, height: 630 }],
+      });
+      expect(metadata.twitter).toMatchObject({
+        images: ["/brand/share/b.png"],
       });
     }
   });
@@ -100,7 +150,7 @@ describe("LP の言語別 URL", () => {
   };
 
   it("日本語の / は自身を正とし、英語版 /en を hreflang で示す", async () => {
-    const top = await import("./page");
+    const top = await topPage();
     for (const { metadata } of [top]) {
       expect(metadata.alternates).toEqual({
         canonical: "https://ideaboost.dev",
@@ -130,13 +180,13 @@ describe("LP の言語別 URL", () => {
         locale: "en_US",
         alternateLocale: ["ja_JP"],
         type: "website",
-        images: [{ url: "/brand/ogp.png", width: 1200, height: 630 }],
+        images: [{ url: "/brand/share/b.png", width: 1200, height: 630 }],
       });
       expect(metadata.twitter).toMatchObject({
         card: "summary_large_image",
         title: metadata.title,
         description: metadata.description,
-        images: ["/brand/ogp.png"],
+        images: ["/brand/share/b.png"],
       });
     }
   });
@@ -189,7 +239,7 @@ describe("招待URLのプレビュー", () => {
   });
 
   it("/invite/[inviteCode] は LP と同じ画像の大きいカードを出し、noindex のまま", async () => {
-    const top = await import("./page");
+    const top = await topPage();
     const { metadata } = await import("./invite/[inviteCode]/page");
     expect(metadata.openGraph).toMatchObject({
       title: metadata.title,

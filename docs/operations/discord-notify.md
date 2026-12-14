@@ -2,12 +2,12 @@
 
 GitHub の出来事を Discord に送る workflow と、その設定。webhook の URL は秘密なので secret、メンションに使うユーザー ID は公開してよい値なので variable に置く。
 
-| workflow                                                                               | 送る時                               | 設定                                                                   |
-| -------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
-| [discord-issue-assign-notify](../../.github/workflows/discord-issue-assign-notify.yml) | Issue に担当者が付いた               | secret `DISCORD_WEBHOOK_URL_ISSUE_ASSIGN`                              |
-| [discord-needs-human-notify](../../.github/workflows/discord-needs-human-notify.yml)   | open の Issue か PR に `needs-human` | secret `DISCORD_WEBHOOK_URL_ISSUE_ASSIGN`、variable `OWNER_DISCORD_ID` |
-| [discord-merge-notify](../../.github/workflows/discord-merge-notify.yml)               | PR のマージ                          | secret `DISCORD_WEBHOOK_URL`                                           |
-| [リリースの完了通知](release.md)                                                       | 本番への公開の完了・失敗             | secret `DISCORD_WEBHOOK_URL_RELEASE`                                   |
+| workflow | 送る時 | 設定 |
+| - | - | - |
+| [discord-issue-assign-notify](../../.github/workflows/discord-issue-assign-notify.yml) | Issue に担当者が付いた | secret `DISCORD_WEBHOOK_URL_ISSUE_ASSIGN` |
+| [discord-needs-human-notify](../../.github/workflows/discord-needs-human-notify.yml) | open の Issue か PR に `needs-human` | secret `DISCORD_WEBHOOK_URL_ISSUE_ASSIGN`、variable `OWNER_DISCORD_ID` |
+| [discord-merge-notify](../../.github/workflows/discord-merge-notify.yml) | PR のマージ | secret `DISCORD_WEBHOOK_URL` |
+| [リリースの完了通知](release.md) | 本番への公開の完了・失敗 | secret `DISCORD_WEBHOOK_URL_RELEASE` |
 
 ## 人に頼む通知
 

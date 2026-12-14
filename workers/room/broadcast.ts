@@ -168,14 +168,21 @@ export class RoomBroadcaster {
           | "group:auto:state"
           | "room:recipe-consulted"
           | "stitch-prompt:examples-updated"
-          | "perspective-questions:ready"
+          | "writing-interview:ready"
           | "stroke:added"
           | "stroke:deleted"
+          | "shape:added"
+          | "shape:updated"
+          | "shape:deleted"
           | "image:added"
           | "image:placed"
           | "image:deleted"
           | "prd-card:updated"
+          | "graph-card:moved"
+          | "outcome-item:moved"
           | "branch:added"
+          | "branch:reordered"
+          | "branch:sided"
           | "branch:deleted";
       }
     >,

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CornerUpLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type Ref, useState } from "react";
 import {
@@ -8,6 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Hint } from "@/components/ui/tooltip";
 import { stepNameKeyOf } from "@/contracts/flow-steps";
 import { type RoomStepPhase, VOTING_STEP_BY_PHASE } from "@/contracts/phase";
 import { nextLabelKeyOf } from "../logic/advance-notice";
@@ -15,7 +16,11 @@ import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { PHASE_MARKERS } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./phase-step-trail.module.css";
-import { useBoardFlowSteps } from "./skipped-steps-context";
+import { RestartWritingConfirmDialog } from "./restart-writing-confirm-dialog";
+import {
+  useBoardFlowSteps,
+  useBoardFlowStepsKnown,
+} from "./skipped-steps-context";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 export type PhaseStepTrailProps = {
@@ -28,6 +33,16 @@ export type PhaseStepTrailProps = {
   timeUp?: boolean;
   // 外枠のある部品（上部中央のテーマ・ステップの帯）の中に置くときは、帯自身の枠と影を外す。
   embedded?: boolean;
+  // 渡したときは、終えた「個人」を押して個人に戻って書き足せる（確認つき）。
+  restartWriting?: PhaseStepTrailRestartWriting;
+};
+
+export type PhaseStepTrailRestartWriting = {
+  // 変わったら、開いていた確認を閉じて作り直す。
+  resetKey: string;
+  disabled: boolean;
+  pending: boolean;
+  onConfirm: () => void;
 };
 
 type StepState = "done" | "current" | "upcoming";
@@ -41,6 +56,7 @@ export function PhaseStepTrail({
   guideTriggerRef,
   timeUp = false,
   embedded = false,
+  restartWriting,
 }: PhaseStepTrailProps) {
   // 全体の流れは、ステップが進んだら閉じて次に開くときに今のフェーズから見せる。
   const stepKey = `${phase.phase}-${phase.step}`;
@@ -52,6 +68,8 @@ export function PhaseStepTrail({
   const translate = (key: string) => t(key as Parameters<typeof t>[0]);
   // 開始待ちで外したステップは並べず、並べ替えたルームはその順に並べる（ADR 0045）。
   const flowSteps = useBoardFlowSteps();
+  // 並びが届く前は既定の並びが違う進み方のことがあるので、ステップを並べない。
+  const flowKnown = useBoardFlowStepsKnown();
   // フリーボードから進んだ部屋は、書き出し・共有・2軸評価を通っていないので、投票と決定だけを並べる。
   const freeBoardRoom = useFreeBoardRoom();
   const phaseName = `${PHASE_MARKERS[phase.phase]}${translate(`phaseNames.${phase.phase}`)}`;
@@ -94,6 +112,7 @@ export function PhaseStepTrail({
         {flowSteps
           .filter(
             (item) =>
+              flowKnown &&
               item.phase === phase.phase &&
               (!freeBoardRoom || item.step >= VOTING_STEP_BY_PHASE[3]),
           )
@@ -126,6 +145,43 @@ export function PhaseStepTrail({
                 {name}
               </>
             );
+            // 共有を終えて戻れる間は、終えた「個人」の完了の印を戻る矢印に替えて押せるようにする。
+            // 帯の幅を変えないよう、印の場所と名前はそのままにし、操作名はホバーのヒントで出す。
+            if (state === "done" && kind === "write" && restartWriting) {
+              return (
+                <li
+                  key={key}
+                  data-state={state}
+                  data-kind={kind}
+                  className={styles.step}
+                >
+                  <RestartWritingConfirmDialog
+                    key={restartWriting.resetKey}
+                    phaseNumber={phase.phase}
+                    disabled={restartWriting.disabled}
+                    pending={restartWriting.pending}
+                    onConfirm={restartWriting.onConfirm}
+                    renderTrigger={({ label, disabled, busy }) => (
+                      <Hint label={label}>
+                        <button
+                          type="button"
+                          aria-label={label}
+                          disabled={disabled}
+                          aria-busy={busy || undefined}
+                          className={styles.restartButton}
+                          data-testid="phase-step-trail-restart"
+                        >
+                          <span aria-hidden="true" className={styles.mark}>
+                            <CornerUpLeft aria-hidden="true" strokeWidth={3} />
+                          </span>
+                          {name}
+                        </button>
+                      </Hint>
+                    )}
+                  />
+                </li>
+              );
+            }
             return (
               <li
                 key={key}
@@ -135,17 +191,18 @@ export function PhaseStepTrail({
                 className={styles.step}
               >
                 {state === "current" && onOpenGuide ? (
-                  <button
-                    ref={guideTriggerRef}
-                    type="button"
-                    aria-label={t("openGuide", { step: name })}
-                    title={t("guideTitle")}
-                    className={styles.stepButton}
-                    data-testid="phase-step-trail-guide"
-                    onClick={onOpenGuide}
-                  >
-                    {content}
-                  </button>
+                  <Hint label={t("guideTitle")}>
+                    <button
+                      ref={guideTriggerRef}
+                      type="button"
+                      aria-label={t("openGuide", { step: name })}
+                      className={styles.stepButton}
+                      data-testid="phase-step-trail-guide"
+                      onClick={onOpenGuide}
+                    >
+                      {content}
+                    </button>
+                  </Hint>
                 ) : (
                   content
                 )}

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { RoomPhase } from "@/contracts/phase";
 import type { ProtocolMember } from "@/contracts/room-protocol";
 import { BoardContext } from "../molecules/board-context";
+import { SkippedStepsProvider } from "../molecules/skipped-steps-context";
 import { RoomLobbyView } from "./room-lobby-view";
 
 export type RoomEntryPreviewProps = {
@@ -30,6 +31,8 @@ export function RoomEntryPreview(props: RoomEntryPreviewProps) {
         <RoomLobbyView
           {...props}
           connectionStatus="connecting"
+          // 入室を確かめる前はルームの状態を読まないので、進み方は決まっていない。既定の本流を仮に描かない。
+          settingsLoaded={false}
           isStarting={false}
           isLeaving={false}
           onStart={noop}
@@ -39,11 +42,14 @@ export function RoomEntryPreview(props: RoomEntryPreviewProps) {
         <div className="relative h-full bg-muted/20">
           <div className="absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-4 p-3 sm:p-6">
             <div className="w-full max-w-[306px]">
-              <BoardContext
-                phase={props.phase}
-                hmwDecidedIssue={null}
-                decidedHmw={null}
-              />
+              {/* 状態を読まないので外したステップ・並びが分からない。並びで変わる表示は描かない。 */}
+              <SkippedStepsProvider skippedSteps={[]} known={false}>
+                <BoardContext
+                  phase={props.phase}
+                  hmwDecidedIssue={null}
+                  decidedHmw={null}
+                />
+              </SkippedStepsProvider>
             </div>
             <div className="flex h-14 items-center gap-2 rounded-lg border border-border bg-background px-4 text-base">
               <Users className="size-4" />

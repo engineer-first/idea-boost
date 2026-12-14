@@ -292,10 +292,16 @@ describe("組み立ての画面からホームへ戻ったとき", () => {
   });
 });
 
-it("ホームの作成の欄は一言の見出しを画面に出さず、読み上げでは「ルームを作成」の見出しで辿れる", () => {
+it("ホームの作成の欄は「困りごとから、使われるアイデアまで。」を見出しとして画面に出す（2026-12-10 オーナーの差し戻し）", () => {
   render(<CreateRoomSectionView onSubmit={vi.fn()} />);
+  const heading = screen.getByRole("heading", {
+    level: 2,
+    name: "困りごとから、使われるアイデアまで。",
+  });
+  expect(heading).not.toHaveClass("sr-only");
+});
+
+it("自分でカスタマイズの画面には、ホームの見出しを出さない", () => {
+  render(<CreateRoomSectionView onSubmit={vi.fn()} variant="custom" />);
   expect(screen.queryByText(/使われるアイデアまで/)).toBeNull();
-  expect(
-    screen.getByRole("heading", { level: 2, name: "ルームを作成" }),
-  ).toHaveClass("sr-only");
 });

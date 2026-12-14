@@ -61,6 +61,29 @@ export const FreeBoardYellowHighlighter: Story = {
   },
 };
 
+// 文字と図形の道具。図形の絵は最後に使った形（ここでは矢印）を映し、ペン・画像と同じ大きさに見える。
+export const FreeBoardShapeTools: Story = {
+  name: "文字と図形",
+  args: {
+    ...FreeBoardTools.args,
+    showShapeTools: true,
+    shapeKind: "arrow",
+    interactionTool: "shape",
+  },
+};
+// スマホ縦。道具の列が下で横 1 段になる。
+export const FreeBoardShapeToolsCompact: Story = {
+  name: "文字と図形：スマホ縦",
+  args: {
+    ...FreeBoardTools.args,
+    showShapeTools: true,
+    shapeKind: "ellipse",
+    interactionTool: "text",
+    compactTools: true,
+  },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};
+
 // 投票モードに入っているとき。投票の道具が押された見た目になる。
 export const FreeBoardVoteToolActive: Story = {
   args: { ...FreeBoardTools.args, voteToolActive: true },

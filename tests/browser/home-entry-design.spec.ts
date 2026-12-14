@@ -138,10 +138,9 @@ test("作成ボタンは押した瞬間に反応し、離した場所で取消�
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     });
     expect(ratio).toBeGreaterThanOrEqual(4.5);
-    await page.mouse.move(
-      before.x + before.width / 2,
-      before.y + before.height / 2,
-    );
+    // 測った後に字形の読み込みなどで位置がずれても、押す直前のボタンの中心に合わせる。
+    // ほかの要素が上に重なっていれば、hover がその要素を名指しして失敗する。
+    await button.hover();
     await page.mouse.down();
     const pressed = await button.boundingBox();
     expect(pressed?.width).toBeLessThan(before.width);
@@ -163,14 +162,65 @@ test("作成ボタンは押した瞬間に反応し、離した場所で取消�
     });
     const staticBounds = await reducedButton.boundingBox();
     if (!staticBounds) throw new Error("作成ボタンが見つかりません。");
-    await reduced.mouse.move(
-      staticBounds.x + staticBounds.width / 2,
-      staticBounds.y + staticBounds.height / 2,
-    );
+    await reducedButton.hover();
     await reduced.mouse.down();
     expect((await reducedButton.boundingBox())?.width).toBe(staticBounds.width);
     await reduced.mouse.move(1, 1);
     await reduced.mouse.up();
+  } finally {
+    await browser.close();
+  }
+});
+
+test("ノートPCの幅では盤面を左に大きく見せ、カスタマイズは盤面と作成の下に 2 列で開き、アイコンをはみ出させない", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 800 },
+      reducedMotion: "reduce",
+    });
+    await page.goto(
+      `${origin}/iframe.html?id=home-homeview--default&viewMode=story`,
+    );
+    const create = page.getByRole("button", {
+      name: "新しいルームを作成",
+      exact: true,
+    });
+    await create.waitFor({ state: "visible" });
+    const board = page.locator("[data-steps]");
+    const boardBox = await board.boundingBox();
+    const createBox = await create.boundingBox();
+    expect(boardBox?.width).toBeGreaterThanOrEqual(640);
+    expect((boardBox?.x ?? 0) + (boardBox?.width ?? 0)).toBeLessThan(
+      createBox?.x ?? 0,
+    );
+    await page.getByRole("button", { name: "自分でカスタマイズ" }).click();
+    const cards = page.locator("#home-customize label");
+    await cards.first().waitFor({ state: "visible" });
+    const layout = await page.evaluate(() => {
+      const bottom = (selector: string) =>
+        document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0;
+      const labels = [...document.querySelectorAll("#home-customize label")];
+      return {
+        above: Math.max(
+          bottom("[data-steps]"),
+          bottom('[data-testid="home-create-room"] button[type="submit"]'),
+        ),
+        cards: labels.map((label) => {
+          const box = label.getBoundingClientRect();
+          const overflow = [...label.querySelectorAll("svg")].some((icon) => {
+            const rect = icon.getBoundingClientRect();
+            return rect.left < box.left || rect.right > box.right;
+          });
+          return { top: Math.round(box.top), overflow };
+        }),
+      };
+    });
+    expect(layout.cards.some((card) => card.overflow)).toBe(false);
+    // 横に 2 つずつ並ぶ。
+    expect(layout.cards[0]?.top).toBe(layout.cards[1]?.top);
+    // 開いた一覧は盤面と作成より下に出る。
+    expect(layout.cards[0]?.top).toBeGreaterThan(layout.above);
   } finally {
     await browser.close();
   }

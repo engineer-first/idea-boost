@@ -22,6 +22,8 @@ beforeEach(() => {
     "fetch",
     vi.fn().mockResolvedValue(Response.json({ rooms: [], nextCursor: null })),
   );
+  // 自分でカスタマイズを開くと、外に出した一覧を見える所まで送る。jsdom はスクロールを持たない。
+  Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -49,6 +51,14 @@ describe("HomeView", () => {
     );
     expect(screen.getByRole("textbox", { name: "招待コード" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "参加する" })).toBeDisabled();
+  });
+
+  it("招待された人の入口は、見出しの頭の言葉だけで分かり、説明文を出さない", () => {
+    renderView();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "招待された方" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/共有された英数字6桁/)).toBeNull();
   });
 
   it("見出しの一言を出さなくても、ページの見出しを読み上げで辿れる", () => {
@@ -141,5 +151,24 @@ it("ゲストにはアカウントの記録を読みに行かない", async () =
   expect(fetch).not.toHaveBeenCalledWith(
     "/api/recent-rooms",
     expect.anything(),
+  );
+});
+
+it("自分でカスタマイズを開くと、流れの一覧は盤面と作成の欄の後ろに出る", async () => {
+  renderView();
+  fireEvent.click(screen.getByRole("button", { name: "自分でカスタマイズ" }));
+  const option = await screen.findByRole("radio", {
+    name: /課題からアイデアまで/,
+  });
+  const board = screen.getByRole("img", {
+    name: "これからすることとできあがりの例",
+  });
+  const create = screen.getByRole("button", { name: "新しいルームを作成" });
+  for (const before of [board, create])
+    expect(
+      before.compareDocumentPosition(option) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  expect(create.closest("[data-testid=home-create-room]")).not.toContainElement(
+    option,
   );
 });

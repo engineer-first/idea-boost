@@ -123,7 +123,10 @@ test("英語表示の2軸マップの工程で、左上の見出しを枠の端�
       "board-context-references",
     );
     for (const name of ["Selected question", "Selected challenge"]) {
-      const trigger = page.getByRole("button", { name, exact: true });
+      // 広い幅では読み上げ名が「見出し 本文」になるので、見出しで始まるボタンを探す（#2109）。
+      const trigger = page.getByRole("button", {
+        name: new RegExp(`^${name}(\\s|$)`),
+      });
       const label = trigger.getByText(name, { exact: true });
       const fit = await label.evaluate((node) => {
         // 見出しの外側の枠は1行の高さではみ出しを隠すため、枠の右端を越えた文字は切れて見える。

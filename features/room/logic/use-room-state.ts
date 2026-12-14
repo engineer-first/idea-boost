@@ -13,8 +13,11 @@ import {
 } from "@/contracts/board-features";
 import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
+import type { BoardShape } from "@/contracts/board-shape";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import type {
+  GraphCardPosition,
+  OutcomeItemPosition,
   PrdCard,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
@@ -24,7 +27,6 @@ import {
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
 import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
-import type { PerspectiveQuestions } from "@/contracts/perspective-questions";
 import type { RoomPhase } from "@/contracts/phase";
 import type {
   AiSeat,
@@ -35,6 +37,7 @@ import type {
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
+import type { WritingInterview } from "@/contracts/writing-interview";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { countBand } from "@/lib/analytics/count-band";
 import { roomStepKey, roomStepProperties } from "./room-analytics";
@@ -46,20 +49,23 @@ import {
   applyAiSeatsServerMessage,
   applyAuthorNamesServerMessage,
   applyBoardBranchServerMessage,
+  applyBoardBranchSideServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardImageServerMessage,
   applyBoardModeServerMessage,
+  applyBoardShapeServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
   applyContinuationServerMessage,
   applyDecisionServerMessage,
   applyFlowStepsServerMessage,
+  applyGraphPositionsServerMessage,
   applyIdeaMapServerMessage,
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
   applyNoteStyleServerMessage,
+  applyOutcomeItemPositionsServerMessage,
   applyOutcomePublishedServerMessage,
-  applyPerspectiveQuestionsServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applyPrdCardServerMessage,
@@ -69,6 +75,7 @@ import {
   applyStepMinutesServerMessage,
   applyTimerServerMessage,
   applyVotingCompletionServerMessage,
+  applyWritingInterviewServerMessage,
   type Carryover,
   type Decision,
   type IdeaMapClientState,
@@ -109,17 +116,23 @@ export type UseRoomStateResult = {
   // 始めるフェーズ（課題から／アイデアから）。
   startPhase: StartPhase;
   strokes: BoardStroke[];
+  shapes: BoardShape[];
   images: BoardImage[];
   branches: BoardBranch[];
+  /** 根の左へ伸ばした枝の子（マインドマップ）。 */
+  leftBranches: ReadonlySet<string>;
   // 成果から続けたルームの、引き継いだ札と元の成果。続きのルームでなければ null。
   continuation: RoomContinuation | null;
   // 続きのキャンバスの PRD の札（ADR 0052）。置いていない・続きのルームでなければ null。
   prdCard: PrdCard | null;
+  /** 続きのキャンバスで動かした AI と PRD のカードの位置（ADR 0059）。 */
+  graphPositions: GraphCardPosition[];
+  outcomeItemPositions: OutcomeItemPosition[];
   boardFeatures: BoardFeatures;
   noteStyle: NoteStyle;
   // 参加者がつないだ AI の席（ADR 0055）。参加者一覧に出す。
   aiSeats: readonly AiSeat[];
-  perspectiveQuestions: readonly PerspectiveQuestions[];
+  writingInterviews: readonly WritingInterview[];
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -164,19 +177,27 @@ export function useRoomState(options: {
   const [boardMode, setBoardMode] = useState<BoardMode>(DEFAULT_BOARD_MODE);
   const [startPhase, setStartPhase] = useState<StartPhase>(DEFAULT_START_PHASE);
   const [strokes, setStrokes] = useState<BoardStroke[]>([]);
+  const [shapes, setShapes] = useState<BoardShape[]>([]);
   const [images, setImages] = useState<BoardImage[]>([]);
   const [branches, setBranches] = useState<BoardBranch[]>([]);
+  const [leftBranches, setLeftBranches] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [continuation, setContinuation] = useState<RoomContinuation | null>(
     null,
   );
   const [prdCard, setPrdCard] = useState<PrdCard | null>(null);
+  const [graphPositions, setGraphPositions] = useState<GraphCardPosition[]>([]);
+  const [outcomeItemPositions, setOutcomeItemPositions] = useState<
+    OutcomeItemPosition[]
+  >([]);
   const [boardFeatures, setBoardFeatures] = useState<BoardFeatures>(
     DEFAULT_BOARD_FEATURES,
   );
   const [noteStyle, setNoteStyle] = useState<NoteStyle>(DEFAULT_NOTE_STYLE);
   const [aiSeats, setAiSeats] = useState<readonly AiSeat[]>([]);
-  const [perspectiveQuestions, setPerspectiveQuestions] = useState<
-    readonly PerspectiveQuestions[]
+  const [writingInterviews, setWritingInterviews] = useState<
+    readonly WritingInterview[]
   >([]);
   const [ideaMapSettings, setIdeaMapSettings] = useState<IdeaMapSettings>(
     DEFAULT_IDEA_MAP_SETTINGS,
@@ -273,19 +294,29 @@ export function useRoomState(options: {
         applyStartPhaseServerMessage(current, message),
       );
       setStrokes((current) => applyBoardStrokeServerMessage(current, message));
+      setShapes((current) => applyBoardShapeServerMessage(current, message));
       setImages((current) => applyBoardImageServerMessage(current, message));
       setBranches((current) => applyBoardBranchServerMessage(current, message));
+      setLeftBranches((current) =>
+        applyBoardBranchSideServerMessage(current, message),
+      );
       setContinuation((current) =>
         applyContinuationServerMessage(current, message),
       );
       setPrdCard((current) => applyPrdCardServerMessage(current, message));
+      setOutcomeItemPositions((current) =>
+        applyOutcomeItemPositionsServerMessage(current, message),
+      );
+      setGraphPositions((current) =>
+        applyGraphPositionsServerMessage(current, message),
+      );
       setBoardFeatures((current) =>
         applyBoardFeaturesServerMessage(current, message),
       );
       setNoteStyle((current) => applyNoteStyleServerMessage(current, message));
       setAiSeats((current) => applyAiSeatsServerMessage(current, message));
-      setPerspectiveQuestions((current) =>
-        applyPerspectiveQuestionsServerMessage(current, message),
+      setWritingInterviews((current) =>
+        applyWritingInterviewServerMessage(current, message),
       );
       setAdvanceNotice((current) =>
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
@@ -331,14 +362,18 @@ export function useRoomState(options: {
     boardMode,
     startPhase,
     strokes,
+    shapes,
     images,
     branches,
+    leftBranches,
     continuation,
     prdCard,
+    graphPositions,
+    outcomeItemPositions,
     boardFeatures,
     noteStyle,
     aiSeats,
-    perspectiveQuestions,
+    writingInterviews,
     advanceNotice,
     applyMessage,
   };

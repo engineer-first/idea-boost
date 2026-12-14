@@ -5,6 +5,7 @@ import {
 } from "../../contracts/board";
 import {
   firstFlowPhase,
+  isGroupingLockedStep,
   nextFlowPhase,
   previousFlowPhaseOfKind,
 } from "../../contracts/flow-steps";
@@ -313,10 +314,17 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "group:update-name":
     case "group:delete":
     case "group:auto:apply":
+    case "group:arrange":
     case "demo:notes:add":
     case "idea-map:resize":
     case "stroke:add":
     case "stroke:delete":
+    case "stroke:erase":
+    case "stroke:restore":
+    case "shape:add":
+    case "shape:update":
+    case "shape:delete":
+    case "shape:restore":
     case "image:place":
     case "image:delete":
     case "image:undelete":
@@ -346,10 +354,14 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "room:flow-steps":
     case "room:recipe-consult":
     case "stitch-prompt:draft":
+    case "outcome-break:seen":
     case "stitch-prompt:examples":
     // PRD の札は自由な盤面で時計に関係なく置ける。書ける人は prd-card.ts の canEdit で確かめる。
     case "prd-card:place":
     case "prd-card:move":
+    // 元の成果の AI のカードの置き場所も同じ。書ける人は continuation-board-positions.ts の canEdit で確かめる。
+    case "graph-card:move":
+    case "outcome-item:move":
     case "ai-request:create":
     case "ai-request:cancel":
     case "free-presentation:start":
@@ -391,6 +403,8 @@ export function isBoardMutation(message: ClientMessage): boolean {
 const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   // AI でグループ分けの「これにする」。押した人が案を見た後に送る。
   "group:auto:apply",
+  // 選んだ付箋をグループにして、重心のあたりへ寄せる（group-arrange.ts）。
+  "group:arrange",
   "note:create",
   "note:update-content",
   "note:update-font-size",
@@ -405,6 +419,13 @@ const FREE_BOARD_MUTATIONS: readonly ClientMessage["type"][] = [
   "note:undelete",
   "stroke:add",
   "stroke:delete",
+  "stroke:erase",
+  "stroke:restore",
+  // 図形・線・矢印・文字を置く・直す・消す・戻す（board-shapes.ts）。
+  "shape:add",
+  "shape:update",
+  "shape:delete",
+  "shape:restore",
   // 画面のカードを動かす・並べる・消す・戻す（置くのは HTTP。board-images.ts）。
   "image:place",
   "image:delete",
@@ -458,6 +479,8 @@ const allowedBoardMutationsByPhase: {
       "group:create",
       "group:update-name",
       "group:auto:apply",
+      // 選んだ付箋を人の手でグループにする・解く（group-arrange.ts）。
+      "group:arrange",
       "demo:notes:add",
     ],
     vote: [
@@ -967,7 +990,11 @@ async function commitAdvance(
       return false;
     }
     captureRollbackCheckpoint(ctx.sql, current);
-    if (isGroupingStep(current)) {
+    // 投票などの後の整理では、保存したグループの中身と名前を近さで作り直さない。
+    if (
+      isGroupingStep(current) &&
+      !isGroupingLockedStep(current, getFlowSteps(ctx.sql))
+    ) {
       finalizeGrouping(ctx.storage, current.phase);
     }
     recordProgressTransition(ctx.sql, current, next, "next");
@@ -1325,7 +1352,12 @@ async function restartPhase(
   const committed = ctx.storage.transactionSync(() => {
     if (ctx.authorizeMutation?.() === false) return false;
     clearRollbackHistory(ctx.sql);
-    if (!revote && isGroupingStep(current) && current.kind === "step")
+    if (
+      !revote &&
+      isGroupingStep(current) &&
+      current.kind === "step" &&
+      !isGroupingLockedStep(current, getFlowSteps(ctx.sql))
+    )
       finalizeGrouping(ctx.storage, current.phase);
     recordProgressTransition(
       ctx.sql,

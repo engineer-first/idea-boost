@@ -24,10 +24,11 @@ describe("選んだ画面の操作の列", () => {
     expect(screen.queryByRole("button", { name: "大きく見る" })).toBeNull();
   });
 
-  it("1 枚なら大きく見るを出し、並べるは出さない。アイコンのボタンは名前を見せる", () => {
+  it("1 枚なら大きく見るを出し、並べるは出さない。アイコンのボタンは名前を見せる", async () => {
     const handlers = setup(1);
     const open = screen.getByRole("button", { name: "大きく見る" });
-    expect(open).toHaveAttribute("title", "大きく見る");
+    fireEvent.pointerMove(open, { pointerType: "mouse" });
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("大きく見る");
     fireEvent.click(open);
     expect(handlers.onOpen).toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "横に並べる" })).toBeNull();

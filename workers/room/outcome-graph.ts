@@ -6,6 +6,8 @@ import {
   type GraphCard,
   type GraphCardContext,
   GraphCardKindSchema,
+  type GraphContextItem,
+  GraphContextSchema,
   type GraphCreateCard,
   type GraphCreateMockup,
   type GraphPathStep,
@@ -186,18 +188,28 @@ export class OutcomeGraphStorage {
     if (problem) return { kind: "invalid", error: problem };
     const full = this.full();
     if (full) return full;
-    this.sql.exec(
-      "INSERT INTO outcome_graph_cards(id,seq,kind,parents_json,instruction,requested_by,x,y,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-      crypto.randomUUID(),
-      this.nextSeq(),
-      action.kind,
-      JSON.stringify(action.parents),
-      action.instruction,
-      userId,
-      action.x,
-      action.y,
-      Date.now(),
-    );
+    const id = crypto.randomUUID();
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec(
+        "INSERT INTO outcome_graph_cards(id,seq,kind,parents_json,instruction,requested_by,x,y,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+        id,
+        this.nextSeq(),
+        action.kind,
+        JSON.stringify(action.parents),
+        action.instruction,
+        userId,
+        action.x,
+        action.y,
+        Date.now(),
+      );
+      // 選んで添えた物は別の表に持ち、盤面に返すカードには載せない。
+      if (action.context && action.context.length > 0)
+        this.sql.exec(
+          "INSERT INTO outcome_graph_contexts(card_id,items_json) VALUES(?,?)",
+          id,
+          JSON.stringify(action.context),
+        );
+    });
     return { kind: "ok", value: this.respond(viewer, userId) };
   }
   private counts() {
@@ -351,6 +363,9 @@ export class OutcomeGraphStorage {
       size -= sizeOf(steps[omitted] as GraphPathStep);
       omitted += 1;
     }
+    // 選んで添えた物は、置いた本人の AI にだけ渡す（続きのキャンバスの中身を、ほかの閲覧者へ広げない）。
+    const context =
+      target.requested_by === userId ? this.contextItems(target.id) : null;
     return {
       path: steps.slice(omitted),
       omitted,
@@ -359,7 +374,19 @@ export class OutcomeGraphStorage {
         instruction: instructionOf(target),
         answer: target.answer,
         merged: parentsOf(target).length > 1,
+        ...(context ? { context } : {}),
       },
     };
+  }
+  private contextItems(cardId: string): GraphContextItem[] | null {
+    const row = this.sql
+      .exec<{ items_json: string }>(
+        "SELECT items_json FROM outcome_graph_contexts WHERE card_id=?",
+        cardId,
+      )
+      .toArray()[0];
+    if (!row) return null;
+    const parsed = GraphContextSchema.safeParse(JSON.parse(row.items_json));
+    return parsed.success ? parsed.data : null;
   }
 }

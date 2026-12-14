@@ -3,12 +3,7 @@
 import { Eraser, Highlighter, Pencil, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint, TooltipProvider } from "@/components/ui/tooltip";
 import {
   BOARD_STROKE_COLORS,
   BOARD_STROKE_WIDTHS,
@@ -72,44 +67,40 @@ export function PenToolOptions({
         data-testid="pen-tool-options"
       >
         {kinds.map((option) => (
-          <Tooltip key={option.kind}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className={styles.option}
-                aria-label={t(`kinds.${option.kind}`)}
-                aria-keyshortcuts={option.keys}
-                aria-pressed={!erasing && kind === option.kind}
-                disabled={disabled}
-                onClick={() => {
-                  onKindChange(option.kind);
-                  onErasingChange(false);
-                }}
-              >
-                {option.icon}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              {t(`kindHints.${option.kind}`)}
-            </TooltipContent>
-          </Tooltip>
-        ))}
-        <Tooltip>
-          <TooltipTrigger asChild>
+          <Hint
+            key={option.kind}
+            label={t(`kindHints.${option.kind}`)}
+            side="top"
+          >
             <button
               type="button"
               className={styles.option}
-              aria-label={t("eraser")}
-              aria-keyshortcuts="E"
-              aria-pressed={erasing}
+              aria-label={t(`kinds.${option.kind}`)}
+              aria-keyshortcuts={option.keys}
+              aria-pressed={!erasing && kind === option.kind}
               disabled={disabled}
-              onClick={() => onErasingChange(!erasing)}
+              onClick={() => {
+                onKindChange(option.kind);
+                onErasingChange(false);
+              }}
             >
-              <Eraser aria-hidden="true" />
+              {option.icon}
             </button>
-          </TooltipTrigger>
-          <TooltipContent side="top">{t("eraserHint")}</TooltipContent>
-        </Tooltip>
+          </Hint>
+        ))}
+        <Hint label={t("eraserHint")} side="top">
+          <button
+            type="button"
+            className={styles.option}
+            aria-label={t("eraser")}
+            aria-keyshortcuts="E"
+            aria-pressed={erasing}
+            disabled={disabled}
+            onClick={() => onErasingChange(!erasing)}
+          >
+            <Eraser aria-hidden="true" />
+          </button>
+        </Hint>
         <span
           aria-hidden="true"
           className={`${styles.separator} ${styles.colorsSeparator}`}

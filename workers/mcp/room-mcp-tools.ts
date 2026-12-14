@@ -13,6 +13,7 @@ import {
   isValidInviteCode,
   normalizeInviteCode,
 } from "../../contracts/invite-code";
+import { DOT_VOTE_LIMITS } from "../../contracts/room-protocol";
 import type { ApiWorkerEnv } from "../api-worker";
 import { findRoomByCode, findRoomById } from "../lib/db";
 import { namedDurableObject } from "../lib/durable-object-location";
@@ -46,7 +47,7 @@ export const ROOM_TOOLS = [
   {
     name: "read_room",
     title: "ルームの盤面を読む",
-    description: `今のステップ、残り時間、AI がすること（action: write 書く／vote 投票する／wait 待つ／done 終わり）と、その説明 guide、AI に見える付箋（盤面に共有された付箋と AI 自身の付箋。mine が AI 自身。書き手の名前は入りません）、決めた課題・問い、残りの票を返します。action が wait なら wait: true で呼ぶと、ステップが変わるか AI のすることが出るまで最大 ${AI_WAIT_MAX_SECONDS} 秒待ってから返します。done になるまで呼び続けてください。`,
+    description: `ルームのテーマ、今のステップ、残り時間、AI がすること（action: write 書く／vote 投票する／wait 待つ／done 終わり）と、その説明 guide、AI に見える付箋（盤面に共有された付箋と AI 自身の付箋。mine が AI 自身。書き手の名前は入りません）、決めた課題・問い、残りの票を返します。action が wait のとき、またはこのステップで書いた・票を入れた後に wait: true で呼ぶと、ステップが変わるか AI のすることが変わるまで最大 ${AI_WAIT_MAX_SECONDS} 秒待ってから返します。done になるまで呼び続けてください。`,
     schema: ReadRoomInputSchema,
     annotations: { readOnlyHint: true },
   },
@@ -91,10 +92,14 @@ async function roomStub(env: ApiWorkerEnv, roomId: string) {
     : null;
 }
 
+const DISCONNECTED =
+  "この AI は外されています。利用者につなぎ直してもらってください。";
+
 async function join(
   env: ApiWorkerEnv,
   userId: string,
   inviteCode: string | undefined,
+  connectedAt: number | null,
 ): Promise<ToolResult> {
   let roomId: string;
   let via: "member" | "invite";
@@ -123,12 +128,52 @@ async function join(
     roomId = room.roomId;
     via = "member";
   }
+  // 席を作る前に覚える（覚えられなければ入らない）。外すときに、このルームの席も外す。
+  let remembered: boolean;
+  try {
+    remembered = await accountStub(env, userId).rememberAiSeatRoom(
+      roomId,
+      connectedAt,
+    );
+  } catch {
+    return fail("ルームに入れませんでした。もう一度試してください。");
+  }
+  if (!remembered) return fail(DISCONNECTED);
   const stub = namedDurableObject(env.ROOM_DO, roomId);
-  const joined = await stub.joinAiSeat(userId, via);
+  const joined = await stub.joinAiSeat(userId, via, connectedAt);
   if (joined.kind === "refused") return fail(joined.reason);
+  // 確かめてから席を作るまでの間に本人が外していたら、作った席を外す（外す側は、まだ席の無い
+  // ルームを外せない）。確かめられなければ、席はそのままにして、やり直してもらう。
+  let stillAllowed: boolean;
+  try {
+    stillAllowed = await accountStub(env, userId).aiConnectionAllowed(
+      connectedAt,
+    );
+  } catch {
+    return fail("ルームに入れませんでした。もう一度試してください。");
+  }
+  if (!stillAllowed) {
+    await stub.detachAiSeat(userId);
+    return fail(DISCONNECTED);
+  }
   const view = await stub.readAiRoom(userId, roomId, false);
   if (view.kind === "refused") return fail(view.reason);
   return ok({ roomId, room: view.value });
+}
+
+/**
+ * wait: true で待つか。AI のすることが無いときに加え、このステップで書いた・票を入れた後も待つ
+ * （まだ上限前でも、AI が wait: true で読むのは「ここまで」の合図。すぐ返すと短い間隔で呼び続けてしまう）。
+ */
+function shouldWait(view: AiRoomView): boolean {
+  if (view.action === "wait") return true;
+  if (view.action === "write") return (view.write?.written ?? 0) > 0;
+  if (view.action === "vote" && view.vote)
+    return (
+      view.vote.subjectiveLeft + view.vote.objectiveLeft <
+      DOT_VOTE_LIMITS.subjective + DOT_VOTE_LIMITS.objective
+    );
+  return false;
 }
 
 async function read(
@@ -140,9 +185,9 @@ async function read(
   const stub = await roomStub(env, roomId);
   if (!stub) return fail(NOT_FOUND);
   const first = await stub.readAiRoom(userId, roomId, true);
-  if (first.kind === "refused" || !wait || first.value.action !== "wait")
+  if (first.kind === "refused" || !wait || !shouldWait(first.value))
     return fromResult(first);
-  // 待つ間の読み直しは回数に数えない。ステップが変わるか、AI のすることが出たら返す。
+  // 待つ間の読み直しは回数に数えない。ステップが変わるか、AI のすることが変わったら返す。
   const deadline = Date.now() + AI_WAIT_MAX_SECONDS * 1000;
   let latest: AiSeatResult<AiRoomView> = first;
   while (Date.now() + WAIT_POLL_MS < deadline) {
@@ -150,7 +195,7 @@ async function read(
     latest = await stub.readAiRoom(userId, roomId, false);
     if (
       latest.kind === "refused" ||
-      latest.value.action !== "wait" ||
+      latest.value.action !== first.value.action ||
       latest.value.phaseRevision !== first.value.phaseRevision
     )
       break;
@@ -158,18 +203,22 @@ async function read(
   return fromResult(latest);
 }
 
-/** 進行中のルームの道具。名前が違えば null を返し、呼び出し側が次の道具を探す。 */
+/**
+ * 進行中のルームの道具。名前が違えば null を返し、呼び出し側が次の道具を探す。
+ * connectedAt は、トークンの元の許可をした時刻（記録の無い古い許可は null）。
+ */
 export async function runRoomTool(
   env: ApiWorkerEnv,
   userId: string,
   name: string,
   input: unknown,
+  connectedAt: number | null = null,
 ): Promise<ToolResult | null> {
   switch (name) {
     case "join_room": {
       const parsed = JoinRoomInputSchema.safeParse(input ?? {});
       if (!parsed.success) return fail("入力が不正です。");
-      return join(env, userId, parsed.data.inviteCode);
+      return join(env, userId, parsed.data.inviteCode, connectedAt);
     }
     case "read_room": {
       const parsed = ReadRoomInputSchema.safeParse(input);

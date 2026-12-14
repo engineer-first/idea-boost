@@ -232,6 +232,39 @@ export function isCanvasBoundsVisible(
   );
 }
 
+/**
+ * 範囲を見える所へ入れるカメラ。倍率は変えず、はみ出した向きにだけ最小限寄せる
+ * （margin は画面の端との余白）。もう見えていれば null。見える所より大きい範囲は左上を合わせる。
+ */
+export function cameraRevealingBounds(
+  bounds: CanvasBounds,
+  camera: CanvasCamera,
+  viewport: CanvasViewport,
+  insets: CanvasFitInsets = { top: 0, right: 0, bottom: 0, left: 0 },
+  margin = 0,
+): CanvasCamera | null {
+  const shift = (start: number, size: number, low: number, high: number) => {
+    if (start < low) return low - start;
+    if (start + size > high)
+      return Math.max(high - (start + size), low - start);
+    return 0;
+  };
+  const dx = shift(
+    camera.x + bounds.x * camera.zoom,
+    bounds.width * camera.zoom,
+    insets.left + margin,
+    viewport.width - insets.right - margin,
+  );
+  const dy = shift(
+    camera.y + bounds.y * camera.zoom,
+    bounds.height * camera.zoom,
+    insets.top + margin,
+    viewport.height - insets.bottom - margin,
+  );
+  if (dx === 0 && dy === 0) return null;
+  return { ...camera, x: camera.x + dx, y: camera.y + dy };
+}
+
 /** 盤面の方眼（点）の位置と間隔。カメラに合わせて背景を動かす。 */
 export function getCanvasGridStyle(camera: CanvasCamera): {
   backgroundImage: string;

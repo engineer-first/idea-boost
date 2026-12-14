@@ -3,6 +3,7 @@ import Image from "next/image";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
 import { landingOutcomes } from "../logic/landing-outcomes";
+import { landingHeadingClass } from "../logic/landing-styles";
 import styles from "./landing.module.css";
 
 /**
@@ -18,10 +19,7 @@ export function LandingOutcomesSection({
   return (
     <section className={styles.outcomeBand} aria-labelledby="landing-outcomes">
       <div className={styles.outcomeHeading}>
-        <h2
-          id="landing-outcomes"
-          className="text-2xl font-bold sm:text-3xl leading-relaxed"
-        >
+        <h2 id="landing-outcomes" className={landingHeadingClass}>
           {copy.examples.heading}
         </h2>
         <Image
@@ -33,7 +31,7 @@ export function LandingOutcomesSection({
           unoptimized
         />
       </div>
-      <p className="mt-3 text-base leading-8 sm:text-lg text-[var(--lp-body)]">
+      <p className="mt-4 text-base leading-8 sm:text-lg text-[var(--lp-body)]">
         {copy.examples.description}
       </p>
       <div className={styles.outcomeGrid}>

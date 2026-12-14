@@ -2,7 +2,7 @@
 
 import { CornerUpLeft } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,11 +18,23 @@ import { Button } from "@/components/ui/button";
 import type { RoomStepPhase } from "@/contracts/phase";
 import styles from "./restart-writing-confirm-dialog.module.css";
 
+export type RestartWritingTrigger = {
+  /** 操作名。送信待ちの間は「切り替え中…」になる。 */
+  label: string;
+  disabled: boolean;
+  busy: boolean;
+};
+
 export type RestartWritingConfirmDialogProps = {
   phaseNumber: RoomStepPhase["phase"];
   disabled: boolean;
   pending?: boolean;
   onConfirm: () => void;
+  /**
+   * 確認を開くボタンを差し替える（上部のステップバーの「個人」など）。
+   * 渡さないときは、矢印と操作名を並べたボタンを出す。
+   */
+  renderTrigger?: (trigger: RestartWritingTrigger) => ReactElement;
 };
 
 export function RestartWritingConfirmDialog({
@@ -30,6 +42,7 @@ export function RestartWritingConfirmDialog({
   disabled,
   pending = false,
   onConfirm,
+  renderTrigger,
 }: RestartWritingConfirmDialogProps) {
   const t = useTranslations("app.boardRestart");
   const locationMessages = useTranslations("app.boardLocation") as (
@@ -54,21 +67,29 @@ export function RestartWritingConfirmDialog({
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          className={`h-11 shrink-0 text-sm ${styles.trigger}`}
-          disabled={disabled || pending}
-          aria-busy={waiting || undefined}
-        >
-          <CornerUpLeft aria-hidden="true" className={styles.icon} />
-          <span
-            key={label}
-            className={`${styles.label} inline-block transition-[opacity,translate] duration-[140ms] starting:translate-y-0.5 starting:opacity-0 motion-reduce:transition-none`}
+        {renderTrigger ? (
+          renderTrigger({
+            label,
+            disabled: disabled || pending,
+            busy: waiting,
+          })
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            className={`h-11 shrink-0 text-sm ${styles.trigger}`}
+            disabled={disabled || pending}
+            aria-busy={waiting || undefined}
           >
-            {label}
-          </span>
-        </Button>
+            <CornerUpLeft aria-hidden="true" className={styles.icon} />
+            <span
+              key={label}
+              className={`${styles.label} inline-block transition-[opacity,translate] duration-[140ms] starting:translate-y-0.5 starting:opacity-0 motion-reduce:transition-none`}
+            >
+              {label}
+            </span>
+          </Button>
+        )}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

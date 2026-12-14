@@ -153,11 +153,21 @@ test.each([
 );
 
 test.each([
-  { label: "「イチオシ！」", kind: "subjective", remaining: 1 },
-  { label: "「需要ありそう」", kind: "objective", remaining: 3 },
+  {
+    label: "「イチオシ！」",
+    palette: "主観 イチオシ！",
+    kind: "subjective",
+    remaining: 1,
+  },
+  {
+    label: "「需要ありそう」",
+    palette: "客観 需要ありそう",
+    kind: "objective",
+    remaining: 3,
+  },
 ])(
   "3-4の固定マップで$label票を貼り付け・取り消しできる",
-  async ({ label, kind, remaining }) => {
+  async ({ label, palette, kind, remaining }) => {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 900 },
     });
@@ -169,7 +179,7 @@ test.each([
       const before = await note.boundingBox();
       await page
         .getByRole("button", {
-          name: `${label}シール 残り${remaining}票`,
+          name: `${palette}シール 残り${remaining}票`,
           exact: true,
         })
         .click();
@@ -186,7 +196,7 @@ test.each([
         .poll(() =>
           page
             .getByRole("button", {
-              name: `${label}シール 残り${remaining - 1}票`,
+              name: `${palette}シール 残り${remaining - 1}票`,
               exact: true,
             })
             .count(),
@@ -194,7 +204,7 @@ test.each([
         .toBe(1);
       await note
         .getByRole("button", {
-          name: `${label}シールを取り消す`,
+          name: `${label}シール 1票を取り消す`,
           exact: true,
         })
         .click();
@@ -220,7 +230,7 @@ test("3-5の固定マップで投票結果を表示し、採用する付箋を�
     );
     const before = await note.boundingBox();
     expect(
-      await note.getByTestId("dot-vote-result-count-objective").textContent(),
+      await note.getByTestId("dot-vote-badge-count-objective").textContent(),
     ).toBe("6");
     await note.getByRole("button", { name: /採用するアイデア:/ }).click();
     await expect

@@ -59,6 +59,7 @@ function hook(
       VERIFY_BOUNDARIES_CMD: "true",
       VERIFY_MD_CMD: "true",
       VERIFY_NPM_CMD: "true",
+      VERIFY_SECRETS_CMD: "true",
       ...env,
     },
   });
@@ -99,6 +100,31 @@ describe("pre-commit", () => {
     expect(log).not.toContain("npm=check:migrations");
   });
 
+  it("stage した中に秘密の値があれば止める", () => {
+    const dir = createRepo();
+    write(dir, "lib/config.ts");
+    execSync("git add -A", { cwd: dir });
+    const result = hook(dir, "pre-commit", {
+      VERIFY_SECRETS_CMD: "echo leak-found; exit 1",
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("leak-found");
+    expect(result.stderr).toContain("Secrets");
+  });
+
+  it("指示書（AGENTS.md・docs/loop）や package.json を変えたら、指示書の参照を確かめる", () => {
+    const dir = createRepo();
+    write(dir, "docs/loop/prompts/build.md", "# build\n");
+    execSync("git add -A", { cwd: dir });
+    const result = hook(dir, "pre-commit", {
+      VERIFY_NPM_CMD: 'f() { echo "npm=$*" >> npm.log; }; f',
+    });
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(dir, "npm.log"), "utf8")).toContain(
+      "npm=check:agent-harness",
+    );
+  });
+
   it("Markdown の整形がずれていたら止める", () => {
     const dir = createRepo();
     write(dir, "docs/a.md", "# a\n");
@@ -132,6 +158,7 @@ describe("pre-commit", () => {
         VERIFY_LINT_CMD: "true",
         VERIFY_BOUNDARIES_CMD: "true",
         VERIFY_NPM_CMD: "true",
+        VERIFY_SECRETS_CMD: "true",
       },
     });
     expect(result.status).toBe(0);

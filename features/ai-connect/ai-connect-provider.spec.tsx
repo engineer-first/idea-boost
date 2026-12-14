@@ -1,11 +1,17 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiConnectionsResponse } from "@/contracts/ai-connections";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { AiConnectButton } from "./ai-connect-button";
 import {
   AiConnectProvider,
   useAiConnectListenRoom,
+  useAiConnectRefreshOn,
 } from "./ai-connect-provider";
+
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
 
 const url = "https://ideaboost.test/api/mcp";
 const empty: AiConnectionsResponse = {
@@ -41,7 +47,56 @@ function ListenHere() {
   return null;
 }
 
+const withClaude: AiConnectionsResponse = {
+  ...empty,
+  connections: [
+    { name: "Claude", connectedAt: Date.UTC(2026, 11, 1, 3), lastUsedAt: null },
+  ],
+};
+
+function SeatsHere({ seats }: { seats: string }) {
+  useAiConnectRefreshOn(seats);
+  return null;
+}
+
+function Removable({ hidden = false }: { hidden?: boolean }) {
+  return hidden ? null : <AiConnectButton from="home" />;
+}
+
 describe("自分の AI をつなぐ", () => {
+  it("閉じたら、開いたボタンにフォーカスを戻す（Esc でも × でも）", async () => {
+    renderWith(async () => empty);
+    const entry = screen.getByRole("button", { name: "自分の AI をつなぐ" });
+    entry.focus();
+    let dialog = await openDialog();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await vi.waitFor(() => expect(document.activeElement).toBe(entry));
+
+    entry.focus();
+    dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(entry));
+  });
+
+  it("戻し先が画面から消えていても、閉じてエラーにならない", async () => {
+    const view = render(
+      <AiConnectProvider fetchConnections={async () => empty}>
+        <Removable />
+      </AiConnectProvider>,
+    );
+    const entry = screen.getByRole("button", { name: "自分の AI をつなぐ" });
+    entry.focus();
+    const dialog = await openDialog();
+    view.rerender(
+      <AiConnectProvider fetchConnections={async () => empty}>
+        <Removable hidden />
+      </AiConnectProvider>,
+    );
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBe(null));
+    expect(entry.isConnected).toBe(false);
+  });
+
   it("提供元の無い画面（ログイン前）には入口を出さない", () => {
     render(<AiConnectButton from="home" />);
     expect(screen.queryByRole("button", { name: "自分の AI をつなぐ" })).toBe(
@@ -67,14 +122,113 @@ describe("自分の AI をつなぐ", () => {
     ).toBeVisible();
   });
 
+  it("つないであるときだけ「外す」を出し、押すと外して、つないでいない表示に戻す", async () => {
+    let connected = true;
+    const fetchConnections = vi.fn(async () =>
+      connected
+        ? {
+            ...empty,
+            connections: [
+              {
+                name: "Claude",
+                connectedAt: Date.UTC(2026, 11, 1, 3),
+                lastUsedAt: null,
+              },
+            ],
+          }
+        : empty,
+    );
+    const disconnect = vi.fn(async () => {
+      connected = false;
+    });
+    render(
+      <AiConnectProvider
+        fetchConnections={fetchConnections}
+        disconnectConnections={disconnect}
+      >
+        <AiConnectButton from="home" />
+      </AiConnectProvider>,
+    );
+    const dialog = await openDialog();
+    await within(dialog).findByText("つながっています");
+    fireEvent.click(within(dialog).getByRole("button", { name: "外す" }));
+    expect(
+      await within(dialog).findByText("まだつないでいません"),
+    ).toBeVisible();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(within(dialog).queryByRole("button", { name: "外す" })).toBe(null);
+  });
+
+  it("外せなかったら、つながっている表示のまま、外せなかったことを出す", async () => {
+    render(
+      <AiConnectProvider
+        fetchConnections={async () => ({
+          ...empty,
+          connections: [{ name: "Claude", connectedAt: 0, lastUsedAt: null }],
+        })}
+        disconnectConnections={async () => {
+          throw new Error("503");
+        }}
+      >
+        <AiConnectButton from="home" />
+      </AiConnectProvider>,
+    );
+    const dialog = await openDialog();
+    await within(dialog).findByText("つながっています");
+    fireEvent.click(within(dialog).getByRole("button", { name: "外す" }));
+    expect(await within(dialog).findByText("外せませんでした")).toBeVisible();
+    expect(within(dialog).getByText("つながっています")).toBeVisible();
+    // 閉じて開き直したら、前の失敗の一言は残さない。
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    const reopened = await openDialog();
+    await within(reopened).findByText("つながっています");
+    expect(within(reopened).queryByText("外せませんでした")).toBe(null);
+  });
+
+  it("外している間は押せず、外せたら読み直しに失敗しても、つないでいない表示にする", async () => {
+    let calls = 0;
+    const fetchConnections = vi.fn(async () => {
+      calls += 1;
+      if (calls > 1) throw new Error("offline");
+      return {
+        ...empty,
+        connections: [{ name: "Claude", connectedAt: 0, lastUsedAt: null }],
+      };
+    });
+    let finish: () => void = () => {};
+    const disconnect = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(
+      <AiConnectProvider
+        fetchConnections={fetchConnections}
+        disconnectConnections={disconnect}
+      >
+        <AiConnectButton from="home" />
+      </AiConnectProvider>,
+    );
+    const dialog = await openDialog();
+    await within(dialog).findByText("つながっています");
+    const button = within(dialog).getByRole("button", { name: "外す" });
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(
+      await within(dialog).findByText("まだつないでいません"),
+    ).toBeVisible();
+  });
+
   it("道具ごとに、追加リンク・コピーして開く・コピーする 1 行のどれか 1 つを出す", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     renderWith(async () => empty);
     const dialog = await openDialog();
-    await within(dialog).findByText(
-      "まだつないでいません。使っている AI を選んでください。",
-    );
+    await within(dialog).findByText("まだつないでいません");
 
     const cursor = within(dialog).getByTestId("ai-connect-tool-cursor");
     expect(
@@ -120,9 +274,7 @@ describe("自分の AI をつなぐ", () => {
       });
     renderWith(fetchConnections);
     const dialog = await openDialog();
-    await within(dialog).findByText(
-      "まだつないでいません。使っている AI を選んでください。",
-    );
+    await within(dialog).findByText("まだつないでいません");
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
     });
@@ -160,13 +312,11 @@ describe("自分の AI をつなぐ", () => {
       within(dialog).getByRole("button", { name: "もう一度読む" }),
     );
     expect(
-      await within(dialog).findByText(
-        "まだつないでいません。使っている AI を選んでください。",
-      ),
+      await within(dialog).findByText("まだつないでいません"),
     ).toBeVisible();
   });
 
-  it("開き直しても、前に読んだ一覧を出したまま読み直す（読み込み中へ切り替えない）", async () => {
+  it("開き直したら、ほかの欄は出したまま、つながりは読み終わるまで言い切らない", async () => {
     let resolveSecond: (value: AiConnectionsResponse) => void = () => {};
     const fetchConnections = vi
       .fn<() => Promise<AiConnectionsResponse>>()
@@ -176,15 +326,50 @@ describe("自分の AI をつなぐ", () => {
       );
     renderWith(fetchConnections);
     let dialog = await openDialog();
-    await within(dialog).findByText(
-      "まだつないでいません。使っている AI を選んでください。",
-    );
+    await within(dialog).findByText("まだつないでいません");
     fireEvent.keyDown(dialog, { key: "Escape" });
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // 閉じている間に AI をつないだ。開き直すと、前の「まだつないでいません」は出さない。
     dialog = await openDialog();
-    expect(within(dialog).queryByText("つながりを確かめています…")).toBeNull();
+    expect(within(dialog).queryByText("まだつないでいません")).toBeNull();
     expect(within(dialog).getByTestId("ai-connect-tool-claude")).toBeVisible();
-    await act(async () => resolveSecond(empty));
+    await act(async () => resolveSecond(withClaude));
+    expect(await within(dialog).findByText("つながっています")).toBeVisible();
+  });
+
+  it("開いている間にルームの AI の席が変わったら、読み直して今のつながりを出す", async () => {
+    const fetchConnections = vi
+      .fn<() => Promise<AiConnectionsResponse>>()
+      .mockResolvedValueOnce(empty)
+      .mockResolvedValueOnce(withClaude)
+      .mockResolvedValueOnce(empty);
+    const view = render(
+      <AiConnectProvider fetchConnections={fetchConnections}>
+        <AiConnectButton from="board" />
+        <SeatsHere seats="" />
+      </AiConnectProvider>,
+    );
+    const dialog = await openDialog();
+    await within(dialog).findByText("まだつないでいません");
+    view.rerender(
+      <AiConnectProvider fetchConnections={fetchConnections}>
+        <AiConnectButton from="board" />
+        <SeatsHere seats="seat-1" />
+      </AiConnectProvider>,
+    );
+    // 開いた後につながったので、つながった知らせと「外す」を出す。
+    expect(
+      await within(dialog).findByRole("button", { name: "外す" }),
+    ).toBeVisible();
+    view.rerender(
+      <AiConnectProvider fetchConnections={fetchConnections}>
+        <AiConnectButton from="board" />
+        <SeatsHere seats="" />
+      </AiConnectProvider>,
+    );
+    expect(
+      await within(dialog).findByText("まだつないでいません"),
+    ).toBeVisible();
   });
 
   it("AI をルームに入れる一言をコピーできる", async () => {
@@ -215,7 +400,8 @@ describe("自分の AI をつなぐ", () => {
       </AiConnectProvider>,
     );
     const dialog = await openDialog();
-    const listen = within(dialog).getByRole("region", {
+    // 待ち受けの欄は、つながりを読み終えてから出る。
+    const listen = await within(dialog).findByRole("region", {
       name: "待ち受けを始める",
     });
     await act(async () => {
@@ -278,6 +464,11 @@ describe("自分の AI をつなぐ", () => {
     );
     await vi.waitFor(() =>
       expect(signIn).toHaveBeenCalledWith("/rooms/abc?step=prd&ai_connect=1"),
+    );
+    // 押したことは、ログインへ移る前に数える。
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+      "ai_connect_sign_in",
+      {},
     );
   });
 

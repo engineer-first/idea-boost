@@ -63,7 +63,7 @@ export function ReturnRoomSectionView({
           </div>
           {status !== "unavailable" && status !== "identity_unavailable" && (
             <Button
-              variant="outline"
+              variant="secondary"
               className="min-h-11 shrink-0"
               disabled={status === "checking"}
               onClick={onConfirm}
@@ -92,7 +92,7 @@ export function ReturnRoomSectionView({
               <Button
                 key={room.id}
                 type="button"
-                variant="outline"
+                variant="secondary"
                 className="h-auto min-h-11 justify-start whitespace-normal break-words text-left"
                 disabled={status === "checking"}
                 onClick={() => onOpenPrevious?.(room.id)}

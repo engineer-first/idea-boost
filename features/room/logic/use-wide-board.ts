@@ -69,3 +69,28 @@ export function useSharingAnnouncementVisible(): boolean {
     () => true,
   );
 }
+
+// 盤面の横に欄を並べて開ける幅（PRD の横の欄）。これより狭いと、下のふきだしの入力欄や
+// 左の欄と重なるので全画面で開く。CSS の min-[1100px] も同じ境目。
+export const SIDE_PANEL_BOARD_QUERY = "(width >= 1100px)";
+
+function subscribeSidePanel(onChange: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const query = window.matchMedia(SIDE_PANEL_BOARD_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function getSidePanelSnapshot(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return true;
+  return window.matchMedia(SIDE_PANEL_BOARD_QUERY).matches;
+}
+
+/** 盤面の横に欄を並べて開ける幅か。判定できない環境は並べられるとして扱う。 */
+export function useSidePanelBoard(): boolean {
+  return useSyncExternalStore(
+    subscribeSidePanel,
+    getSidePanelSnapshot,
+    () => true,
+  );
+}

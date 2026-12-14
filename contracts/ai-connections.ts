@@ -27,3 +27,12 @@ export const AiConnectionsResponseSchema = z.strictObject({
   connections: z.array(AiConnectionSchema),
 });
 export type AiConnectionsResponse = z.infer<typeof AiConnectionsResponseSchema>;
+
+/**
+ * 本人がつないだ AI をすべて外す。トークンを無効にし、本人が今いるルームの AI の席も外す。
+ * expectedPrincipal は画面を開いたときの本人。別の本人に切り替わったタブからは外さない。
+ */
+export const DisconnectAiInputSchema = z.strictObject({
+  expectedPrincipal: z.guid(),
+});
+export type DisconnectAiInput = z.infer<typeof DisconnectAiInputSchema>;

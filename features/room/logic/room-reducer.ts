@@ -1,8 +1,10 @@
 import type {
+  GraphCardPosition,
+  OutcomeItemPosition,
   PrdCard,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
-import type { PerspectiveQuestions } from "@/contracts/perspective-questions";
+import type { WritingInterview } from "@/contracts/writing-interview";
 // ルームの「ノート以外」の状態（メンバー一覧・進行状態・タイマー）に対する純粋関数群。
 // ノート (notes) は notes-reducer.ts が担当し、責務を分離する。
 //
@@ -19,6 +21,7 @@ import {
 } from "@/contracts/board-features";
 import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
+import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import type { FlowSteps } from "@/contracts/flow-steps";
 import {
@@ -179,22 +182,24 @@ export function applyAiSeatsServerMessage(
     return state.some(({ seatId }) => seatId === message.seat.seatId)
       ? state
       : [...state, message.seat];
+  if (message.type === "ai-seat:left")
+    return state.filter(({ seatId }) => seatId !== message.seatId);
   return state;
 }
 
-// 出た別の立場からの問い（ADR 0056）。一度出たステップの問いは置き換えない。
-export function applyPerspectiveQuestionsServerMessage(
-  state: readonly PerspectiveQuestions[],
+// 出たインタビュー（ADR 0056）。一度出たステップの分は置き換えない。
+export function applyWritingInterviewServerMessage(
+  state: readonly WritingInterview[],
   message: ServerMessage,
-): readonly PerspectiveQuestions[] {
-  if (message.type === "snapshot") return message.perspectiveQuestions ?? [];
-  if (message.type === "perspective-questions:ready")
+): readonly WritingInterview[] {
+  if (message.type === "snapshot") return message.writingInterviews ?? [];
+  if (message.type === "writing-interview:ready")
     return state.some(
       ({ phase, step }) =>
-        phase === message.questions.phase && step === message.questions.step,
+        phase === message.interview.phase && step === message.interview.step,
     )
       ? state
-      : [...state, message.questions];
+      : [...state, message.interview];
   return state;
 }
 
@@ -239,6 +244,32 @@ export function applyPrdCardServerMessage(
   return state;
 }
 
+// 続きのキャンバスの AI と PRD のカードの盤面の位置（ADR 0059）。真実は RoomDO にある。
+export function applyGraphPositionsServerMessage(
+  state: GraphCardPosition[],
+  message: ServerMessage,
+): GraphCardPosition[] {
+  if (message.type === "snapshot") return message.graphPositions ?? [];
+  if (message.type !== "graph-card:moved") return state;
+  const { position } = message;
+  return state.some((item) => item.cardId === position.cardId)
+    ? state.map((item) => (item.cardId === position.cardId ? position : item))
+    : [...state, position];
+}
+
+// 続きのキャンバスのまとめマップと次に試すことの札の盤面の位置。真実は RoomDO にある。
+export function applyOutcomeItemPositionsServerMessage(
+  state: OutcomeItemPosition[],
+  message: ServerMessage,
+): OutcomeItemPosition[] {
+  if (message.type === "snapshot") return message.outcomeItemPositions ?? [];
+  if (message.type !== "outcome-item:moved") return state;
+  const { position } = message;
+  return state.some((item) => item.item === position.item)
+    ? state.map((item) => (item.item === position.item ? position : item))
+    : [...state, position];
+}
+
 // フリーボードのペンの線。真実は RoomDO にあり、描いた人の画面も届いた線で描く。
 export function applyBoardStrokeServerMessage(
   state: BoardStroke[],
@@ -251,6 +282,30 @@ export function applyBoardStrokeServerMessage(
       : [...state, message.stroke];
   if (message.type === "stroke:deleted")
     return state.filter((stroke) => stroke.id !== message.strokeId);
+  return state;
+}
+
+// フリーボードの図形・線・矢印・文字（ADR 0060）。真実は RoomDO にあり、置いた人の画面も届いた物で描く。
+// 並びは重なり順（後ろから前へ）。板に無い物の書き換え（消した後に届いた書き換え）は足さない。
+export function applyBoardShapeServerMessage(
+  state: BoardShape[],
+  message: ServerMessage,
+): BoardShape[] {
+  if (message.type === "snapshot") return sortBoardShapes(message.shapes ?? []);
+  if (message.type === "shape:added")
+    return state.some((shape) => shape.id === message.shape.id)
+      ? state
+      : sortBoardShapes([...state, message.shape]);
+  if (message.type === "shape:updated") {
+    const updated = new Map(message.shapes.map((shape) => [shape.id, shape]));
+    return sortBoardShapes(
+      state.map((shape) => updated.get(shape.id) ?? shape),
+    );
+  }
+  if (message.type === "shape:deleted") {
+    const deleted = new Set(message.shapeIds);
+    return state.filter((shape) => !deleted.has(shape.id));
+  }
   return state;
 }
 
@@ -286,11 +341,24 @@ export function applyBoardBranchServerMessage(
   message: ServerMessage,
 ): BoardBranch[] {
   if (message.type === "snapshot") return message.branches ?? [];
+  // 枝の並びがそのまま兄弟の順（上から）。足した枝は最後に足す。
   if (message.type === "branch:added")
     return [
       ...state.filter((branch) => branch.childId !== message.branch.childId),
       message.branch,
     ];
+  if (message.type === "branch:reordered") {
+    const moving = state.find((branch) => branch.childId === message.childId);
+    if (!moving) return state;
+    const rest = state.filter((branch) => branch !== moving);
+    const index =
+      message.beforeChildId === null
+        ? -1
+        : rest.findIndex((branch) => branch.childId === message.beforeChildId);
+    return index < 0
+      ? [...rest, moving]
+      : [...rest.slice(0, index), moving, ...rest.slice(index)];
+  }
   if (message.type === "branch:deleted")
     return state.filter((branch) => branch.childId !== message.childId);
   // 付箋が消えたら、その付箋につながる枝も描かない（RoomDO も同時に消す）。
@@ -299,6 +367,29 @@ export function applyBoardBranchServerMessage(
       (branch) =>
         branch.childId !== message.noteId && branch.parentId !== message.noteId,
     );
+  return state;
+}
+
+// 根の左へ伸ばした枝の子。真実は RoomDO にあり、向きは branch:sided で届く（branch:added より先に届く）。
+export function applyBoardBranchSideServerMessage(
+  state: ReadonlySet<string>,
+  message: ServerMessage,
+): ReadonlySet<string> {
+  if (message.type === "snapshot") return new Set(message.leftBranches ?? []);
+  const forget = (childId: string) => {
+    if (!state.has(childId)) return state;
+    const next = new Set(state);
+    next.delete(childId);
+    return next;
+  };
+  if (message.type === "branch:sided")
+    return message.side === "left"
+      ? state.has(message.childId)
+        ? state
+        : new Set([...state, message.childId])
+      : forget(message.childId);
+  if (message.type === "branch:deleted") return forget(message.childId);
+  if (message.type === "note:deleted") return forget(message.noteId);
   return state;
 }
 
@@ -415,22 +506,31 @@ export function applyMemberServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
+    case "branch:sided":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
-    case "perspective-questions:ready":
+    case "outcome-break:updated":
+    case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "graph-card:moved":
+    case "outcome-item:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
+    case "ai-seat:left":
     case "error":
       return members;
     default: {
@@ -524,22 +624,31 @@ export function applyVotingCompletionServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
+    case "branch:sided":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
-    case "perspective-questions:ready":
+    case "outcome-break:updated":
+    case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "graph-card:moved":
+    case "outcome-item:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
+    case "ai-seat:left":
     case "error":
       return completedVoterIds;
     default: {
@@ -637,22 +746,31 @@ export function applyDecisionServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
+    case "branch:sided":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
-    case "perspective-questions:ready":
+    case "outcome-break:updated":
+    case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "graph-card:moved":
+    case "outcome-item:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
+    case "ai-seat:left":
     case "error":
       return decision;
     default: {
@@ -764,22 +882,31 @@ export function applyPhaseServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
     case "branch:added":
+    case "branch:reordered":
+    case "branch:sided":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
-    case "perspective-questions:ready":
+    case "outcome-break:updated":
+    case "writing-interview:ready":
     case "free-presentation:updated":
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "graph-card:moved":
+    case "outcome-item:moved":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
+    case "ai-seat:left":
     case "error":
       return phase;
     default: {

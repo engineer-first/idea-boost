@@ -19,7 +19,9 @@ import type { VerifiedSession } from "../../contracts/session";
 import { isDeletedAccount } from "../account-deletion";
 import type { ApiWorkerEnv } from "../api-worker";
 import { findUserIdentityById } from "../lib/db";
+import { namedDurableObject } from "../lib/durable-object-location";
 import { getSessionFromRequest } from "../lib/session";
+import { accountStub } from "../room-participation-api";
 import { handlePrdMcp } from "./prd-mcp-server";
 
 /**
@@ -44,10 +46,17 @@ export function mcpConnectorUrl(env: ApiWorkerEnv): string | null {
   return env.OAUTH_KV && env.MCP_RESOURCE ? env.MCP_RESOURCE : null;
 }
 
-const PropsSchema = z.object({ userId: z.string().min(1) });
+// connectedAt: 許可した時刻。外した後に、無効が行き渡る前の古いトークンで席に戻らせないために使う。
+// 入れる前に許可したトークンには無い。
+const PropsSchema = z.object({
+  userId: z.string().min(1),
+  connectedAt: z.number().optional(),
+});
 
 /** 30 日使わなければつなぎ直す。最後に使った時の記録も同じ長さで消す。 */
 const REFRESH_TOKEN_IDLE_SECONDS = 30 * 24 * 60 * 60;
+/** 許可した直後の AI を、KV の一覧に載るまで（最大 60 秒ほど）補う間。余裕をみて 5 分。 */
+const RECENT_CONNECTION_MS = 5 * 60 * 1000;
 /** 許可ごとの、最後にトークンを受け取った時刻。OAuth の記録（grant: など）と別の接頭辞に置く。 */
 const lastUsedKey = (grantId: string) => `ib-last-used:${grantId}`;
 
@@ -65,8 +74,12 @@ function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
           !(await isAllowedAccount(handlerEnv, props.data.userId))
         )
           return new Response(null, { status: 401 });
-        return handlePrdMcp(request, handlerEnv, props.data.userId, (promise) =>
-          ctx.waitUntil(promise),
+        return handlePrdMcp(
+          request,
+          handlerEnv,
+          props.data.userId,
+          (promise) => ctx.waitUntil(promise),
+          props.data.connectedAt ?? null,
         );
       },
     },
@@ -118,6 +131,38 @@ export async function revokeMcpGrants(
 }
 
 /**
+ * 本人がつないだ AI をすべて外す。許可とトークンを無効にし、本人が今いるルームと、AI が席を作った
+ * ルーム（招待コードで入ったものを含む）の AI の席も外す（席は付箋と票の印のために残る）。
+ * 席の行は消さず持ち主も残すので、外した後につなぎ直して入り直せば同じ席に戻る。
+ */
+export async function disconnectAi(
+  env: ApiWorkerEnv,
+  userId: string,
+): Promise<"done" | "rooms-unknown"> {
+  const account = accountStub(env, userId);
+  // 先に外した時刻を残し、無効が行き渡る前の古いトークンでは席を作らせない。
+  const seatRooms = await account.markAiDisconnected();
+  await revokeMcpGrants(env, userId);
+  const rooms = await account.currentRooms(userId);
+  // 今いるルームと、AI が席を作ったルーム（招待コードで入ったものを含む）。
+  const roomIds = new Set([
+    ...(rooms ?? []).map(({ roomId }) => roomId),
+    ...seatRooms,
+  ]);
+  // 1 つのルームで失敗しても残りは外し、やり直してもらう。
+  const results = await Promise.allSettled(
+    [...roomIds].map((roomId) =>
+      namedDurableObject(env.ROOM_DO, roomId).detachAiSeat(userId),
+    ),
+  );
+  // 今いるルームを確かめられなければ、覚えた分だけ外して、やり直してもらう。
+  if (rooms === null) return "rooms-unknown";
+  return results.every(({ status }) => status === "fulfilled")
+    ? "done"
+    : "rooms-unknown";
+}
+
+/**
  * 「自分の AI をつなぐ」ダイアログに出す、つなぐ先と、本人がつないだ AI。
  * AI の名前は登録のときに AI が名乗ったもの。許可・トークンの ID や値は返さない。
  */
@@ -131,11 +176,39 @@ export async function listAiConnections(
   if (sessionKind !== "account")
     return { url, signInRequired: true, connections: [] };
   const oauth = getOAuthApi(options(env), env);
+  // KV の許可の一覧は結果整合で、許可・外した直後は古いことがある（最大 60 秒ほど）。
+  // 本人の AccountDO に残した外した時刻と、つなぐ先ごとの最後の許可で補う。読めなければ KV の一覧だけで出す。
+  const view = await accountStub(env, userId)
+    .aiConnectionView()
+    .catch(() => null);
+  const disconnectedAt = view?.disconnectedAt ?? null;
+  const connectedAfterDisconnect = new Map(
+    (view?.connections ?? [])
+      .filter(
+        ({ connectedAt }) =>
+          disconnectedAt === null || connectedAt >= disconnectedAt,
+      )
+      .map(({ clientId, connectedAt }) => [clientId, connectedAt]),
+  );
   const connections: AiConnection[] = [];
+  const listedClients = new Set<string>();
   let cursor: string | undefined;
   do {
     const page = await oauth.listUserGrants(userId, { cursor });
     for (const grant of page.items) {
+      // 外す前の許可（一覧に残っているだけのもの）は出さない。createdAt は秒なので、外した後に
+      // 同じつなぐ先を許可した記録があり、この許可がその記録以後に作られたものなら残す。
+      const recorded = connectedAfterDisconnect.get(grant.clientId);
+      if (
+        disconnectedAt !== null &&
+        grant.createdAt * 1000 < disconnectedAt &&
+        !(
+          recorded !== undefined &&
+          grant.createdAt >= Math.floor(recorded / 1000)
+        )
+      )
+        continue;
+      listedClients.add(grant.clientId);
       const [client, lastUsed] = await Promise.all([
         oauth.lookupClient(grant.clientId).catch(() => null),
         env.OAUTH_KV?.get(lastUsedKey(grant.id)),
@@ -153,6 +226,18 @@ export async function listAiConnections(
     }
     cursor = page.cursor;
   } while (cursor);
+  // 許可した直後で、まだ一覧に載っていない AI。
+  const now = Date.now();
+  for (const [clientId, connectedAt] of connectedAfterDisconnect) {
+    if (listedClients.has(clientId)) continue;
+    if (now - connectedAt >= RECENT_CONNECTION_MS) continue;
+    const client = await oauth.lookupClient(clientId).catch(() => null);
+    connections.push({
+      name: client?.clientName?.trim().slice(0, AI_CONNECTION_NAME_MAX) || "AI",
+      connectedAt,
+      lastUsedAt: null,
+    });
+  }
   connections.sort(
     (a, b) => (b.lastUsedAt ?? b.connectedAt) - (a.lastUsedAt ?? a.connectedAt),
   );
@@ -171,14 +256,29 @@ export async function handleMcpGateway(
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
-function page(title: string, body: string, status = 200, headers?: Headers) {
+/**
+ * 許可のフォームを送った後に移ってよい先。ブラウザは form-action を送信後の転送先にも当てるので、
+ * 許可・拒否の結果を返す AI の送り先（登録済みで検証済みの redirect_uri）の origin を足す。
+ * 送り先は https かループバックの http だけ（独自スキームは allowPrivateUseRedirectUris を有効にしていないので来ない。有効にするならここを見直す）。
+ */
+function formActionSource(redirectUri: string): string {
+  return new URL(redirectUri).origin;
+}
+
+function page(
+  title: string,
+  body: string,
+  status = 200,
+  headers?: Headers,
+  formAction?: string,
+) {
   const merged = new Headers(headers);
   merged.set("Content-Type", "text/html; charset=utf-8");
   merged.set("Cache-Control", "no-store");
   merged.set("X-Frame-Options", "DENY");
   merged.set(
     "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+    `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${formAction ? ` ${formAction}` : ""}; frame-ancestors 'none'`,
   );
   return new Response(
     `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} | Idea Boost</title><style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.7;color:#0f172a}h1{font-size:1.25rem}.note{background:#fef3c7;padding:.75rem 1rem;border-radius:.75rem}button{min-height:2.75rem;padding:0 1.25rem;border-radius:.75rem;border:1px solid #cbd5e1;background:#fff;font:inherit;cursor:pointer}button[value=approve]{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.actions{display:flex;gap:.75rem;margin-top:1.5rem}</style></head><body>${body}</body></html>`,
@@ -224,7 +324,7 @@ function consentPage(details: ConsentDescription, handle: string): string {
     : "<p>この AI の名前は、AI が自分で名乗ったものです。</p>";
   return `<h1>${escapeHtml(details.clientName)} を Idea Boost につなぎますか？</h1>
 ${origin}
-<p>許可すると、この AI はあなたとして、あなたが見られる成果を読み、PRD の下書きを書けます。頼むと、あなたのルームに AI として入り、盤面に共有された付箋を読み、付箋を書き、投票します。名前や、ほかの人の手元の付箋は読みません。</p>
+<p>許可すると、この AI はあなたとして、あなたが見られる成果を読み、PRD の下書きを書けます。頼むと、あなたのルームに AI として入り、テーマと盤面に共有された付箋を読み、付箋を書き、投票します。名前や、ほかの人の手元の付箋は読みません。</p>
 <p>送り先：<strong>${escapeHtml(details.redirectHost)}</strong></p>
 ${details.redirectIsLoopback ? '<p class="note">送り先はこのパソコンの中のアプリです。いま自分でつなぎ始めたときだけ許可してください。</p>' : ""}
 <form method="post">
@@ -265,6 +365,7 @@ async function authorize(
         consentPage(details, consent.handle),
         200,
         consent.headers,
+        formActionSource(parsed.redirectUri),
       );
     }
     if (request.method !== "POST") return new Response(null, { status: 405 });
@@ -276,13 +377,20 @@ async function authorize(
       return new Response(null, { status: 302, headers: denied.headers });
     }
     const approved = await oauth.approveConsent(request, handle);
+    const connectedAt = Date.now();
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request,
       userId: account.sub,
       metadata: {},
       scope: approved.request.scope,
-      props: { userId: account.sub },
+      props: { userId: account.sub, connectedAt },
     });
+    // 表示のための補いなので、覚えられなくても許可は進める。
+    await accountStub(env, account.sub)
+      .recordAiConnection(approved.request.clientId, connectedAt)
+      .catch((error) =>
+        console.warn("[mcp] failed to record connection", error),
+      );
     approved.headers.set("Location", redirectTo);
     return new Response(null, { status: 302, headers: approved.headers });
   } catch (error) {

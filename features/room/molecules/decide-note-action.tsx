@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 
 export const DECIDE_NOTE_ACTION_SIZE = 36;
 export const DECIDE_NOTE_ACTION_INSET = 4;
@@ -17,17 +18,18 @@ export type DecideNoteActionProps = {
 export function DecideNoteAction({ x, y, onDecide }: DecideNoteActionProps) {
   const t = useTranslations("app.boardDecide");
   return (
-    <Button
-      type="button"
-      size="icon-lg"
-      variant="outline"
-      aria-label={t("selectChallenge")}
-      title={t("selectChallenge")}
-      className="absolute z-30 rounded-full bg-background/90 shadow-tool"
-      style={{ left: x, top: y }}
-      onClick={onDecide}
-    >
-      <Check aria-hidden="true" />
-    </Button>
+    <Hint label={t("selectChallenge")}>
+      <Button
+        type="button"
+        size="icon-lg"
+        variant="outline"
+        aria-label={t("selectChallenge")}
+        className="absolute z-30 rounded-full bg-background/90 shadow-tool"
+        style={{ left: x, top: y }}
+        onClick={onDecide}
+      >
+        <Check aria-hidden="true" />
+      </Button>
+    </Hint>
   );
 }

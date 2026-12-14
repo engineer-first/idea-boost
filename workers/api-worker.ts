@@ -14,6 +14,7 @@ import {
   LinkGoogleRequestSchema,
   type LinkGoogleResponse,
 } from "../contracts/account-link";
+import { DisconnectAiInputSchema } from "../contracts/ai-connections";
 import {
   CreateRoomInputSchema,
   ENTRY_LOCKED_MESSAGE,
@@ -21,6 +22,8 @@ import {
   RoomLookupResponseSchema,
 } from "../contracts/api";
 import {
+  BOARD_HTML_CONTENT_TYPE,
+  BOARD_HTML_CSP,
   BOARD_IMAGE_MAX_BYTES,
   BoardImageDraftSchema,
 } from "../contracts/board-image";
@@ -106,6 +109,7 @@ import { cleanupRoomCreations } from "./lib/room-creation-cleanup";
 import { getSessionFromRequest } from "./lib/session";
 import { requireSessionSecret } from "./lib/session-secret";
 import {
+  disconnectAi,
   handleMcpGateway,
   isMcpGatewayPath,
   listAiConnections,
@@ -528,7 +532,11 @@ async function handleReadBoardImage(
     headers: {
       "Content-Type": image.type,
       "Cache-Control": "private, no-store",
-      "Content-Security-Policy": "default-src 'none'; sandbox",
+      // 画面の HTML は別の origin に隔てて描く（ADR 0066）。ほかはスクリプトを一切動かさない。
+      "Content-Security-Policy":
+        image.type === BOARD_HTML_CONTENT_TYPE
+          ? BOARD_HTML_CSP
+          : "default-src 'none'; sandbox",
       "X-Content-Type-Options": "nosniff",
     },
   });
@@ -783,6 +791,23 @@ export function createApiWorker(
       // 「自分の AI をつなぐ」ダイアログ。つなぐ先と、本人がつないだ AI を返す。
       if (method === "GET" && pathname === "/api/me/ai-connections")
         return json(await listAiConnections(env, session.sub, session.kind));
+      // 本人がつないだ AI をすべて外す（トークンを無効にし、今いるルームの AI の席も外す）。
+      if (method === "DELETE" && pathname === "/api/me/ai-connections") {
+        const input = DisconnectAiInputSchema.safeParse(
+          await readJsonBody(request),
+        );
+        if (!input.success) return error(400, "入力が不正です。");
+        if (input.data.expectedPrincipal !== session.sub)
+          return error(409, "別のアカウントに切り替わっています。");
+        if (session.kind !== "account")
+          return error(
+            403,
+            "AI をつなげるのは Google でログインした人だけです。",
+          );
+        if ((await disconnectAi(env, session.sub)) === "rooms-unknown")
+          return error(503, "もう一度お試しください。");
+        return new Response(null, { status: 204 });
+      }
 
       if (pathname === "/api/me/display-name") {
         if (method === "GET")

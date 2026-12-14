@@ -8,10 +8,20 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { toast } from "sonner";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { Toaster } from "@/components/ui/sonner";
 import { getNoteHeight } from "@/contracts/board";
+import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
@@ -25,6 +35,7 @@ import type { Note } from "@/features/notes";
 import { buildRoomNameControls } from "../logic/room-name.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
+import { useBoardShapes } from "../logic/use-board-shapes";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
 import {
   mockPhoneWidth,
@@ -422,25 +433,24 @@ describe("共有ステップのマイ付箋の欄の案内", () => {
   });
 });
 
-describe("別の立場からの問い（ADR 0056）", () => {
-  const questions = {
+describe("インタビュー（ADR 0056）", () => {
+  const interview = {
     phase: 1,
     step: 1,
-    questions: ["使う人は？", "反対する人は？", "ほかの業界なら？"],
+    prompts: ["使う人は？", "反対する人は？", "ほかの業界なら？"],
   };
-  const cards = () =>
-    screen.queryByRole("list", { name: "別の立場からの問い" });
+  const cards = () => screen.queryByRole("list", { name: "インタビュー" });
 
-  it("今の個人で書くステップの問いを、マイ付箋の書く欄の中に出す", () => {
+  it("今の個人で書くステップのインタビューを、マイ付箋の書く欄の中に出す", () => {
     setup({
       phase: buildPhaseStep(1),
-      perspectiveQuestions: [questions],
+      writingInterviews: [interview],
     });
     const list = cards();
     expect(list).not.toBeNull();
     expect(
       within(screen.getByTestId("private-notes-toolbar")).getByRole("list", {
-        name: "別の立場からの問い",
+        name: "インタビュー",
       }),
     ).toBe(list);
     expect(within(list as HTMLElement).getAllByRole("listitem")).toHaveLength(
@@ -448,17 +458,17 @@ describe("別の立場からの問い（ADR 0056）", () => {
     );
   });
 
-  it("別のステップの問いや、書くステップでないときは出さない", () => {
+  it("別のステップのインタビューや、書くステップでないときは出さない", () => {
     setup({
       phase: buildPhaseStep(1),
-      perspectiveQuestions: [{ ...questions, phase: 2 }],
+      writingInterviews: [{ ...interview, phase: 2 }],
     });
     expect(cards()).toBeNull();
     cleanup();
     setup({
       phase: buildPhaseStep(2),
       notes: [],
-      perspectiveQuestions: [{ ...questions, step: 2 }],
+      writingInterviews: [{ ...interview, step: 2 }],
     });
     expect(cards()).toBeNull();
   });
@@ -686,7 +696,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
         notes: [buildNote({ excluded })],
       });
       const palette = screen.getByRole("button", {
-        name: "「いいね」シール 残り3票",
+        name: "客観 いいねシール 残り3票",
       });
       const surface = within(screen.getByTestId("note-card")).getByRole(
         "button",
@@ -710,7 +720,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
       notes: [note],
     });
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     const card = screen.getByTestId("note-card");
     card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
@@ -739,7 +749,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り2票" }),
     ).toHaveAttribute("aria-pressed", "true");
     // コントロールがフォーカスを失った後に、実ブラウザで発生するbody宛てのキーを再現する。
     palette.blur();
@@ -758,7 +768,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
       notes: [buildNote()],
     });
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     const card = screen.getByTestId("note-card");
     const surface = getNoteSurface(card);
@@ -905,7 +915,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
       });
       const surface = getNoteSurface(screen.getByTestId("note-card"));
       const palette = screen.getByRole("button", {
-        name: "「いいね」シール 残り2票",
+        name: "客観 いいねシール 残り2票",
       });
       const owner =
         source === "付箋押下"
@@ -913,7 +923,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
           : source === "パレット"
             ? palette
             : screen.getByRole("button", {
-                name: "「いいね」シールを取り消す",
+                name: "「いいね」シール 1票を取り消す",
               });
       if (source === "付箋押下") fireEvent.click(palette);
       fireEvent.pointerDown(owner, {
@@ -964,7 +974,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
   ])("シール選択中でも%s宛てのEscapeを奪わない", (kind) => {
     setup({ phase: buildPhaseStep(3, 2), notes: [buildNote()] });
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     fireEvent.click(palette);
     const root = screen.getByTestId("room-board-view-root");
@@ -1008,8 +1018,8 @@ describe("問いの投票シールと付箋移動の排他", () => {
       const owner = screen.getByRole("button", {
         name:
           source === "パレット"
-            ? "「いいね」シール 残り2票"
-            : "「いいね」シールを取り消す",
+            ? "客観 いいねシール 残り2票"
+            : "「いいね」シール 1票を取り消す",
       });
       const surface = getNoteSurface(screen.getByTestId("note-card"));
       fireEvent.pointerDown(owner, {
@@ -1062,12 +1072,12 @@ describe("問いの投票シールと付箋移動の排他", () => {
         ],
       });
       const palette = screen.getByRole("button", {
-        name: "「いいね」シール 残り2票",
+        name: "客観 いいねシール 残り2票",
       });
       const owner =
         source === "配置済み"
           ? screen.getByRole("button", {
-              name: "「いいね」シールを取り消す",
+              name: "「いいね」シール 1票を取り消す",
             })
           : palette;
       if (source === "選択") fireEvent.click(palette);
@@ -1119,7 +1129,7 @@ describe("問いの投票シールと付箋移動の排他", () => {
     const card = screen.getByTestId("note-card");
     card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
     fireEvent.click(
-      screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り2票" }),
     );
     const surface = card.querySelector<HTMLElement>(
       "[data-canvas-note-surface]",
@@ -2714,7 +2724,7 @@ describe("RoomBoardView", () => {
       "https://idea-flow.example/invite/ZZ99XX",
     );
     expect(
-      screen.getByRole("button", { name: "招待コードをコピー" }),
+      screen.getByRole("button", { name: / 招待コードをコピー$/ }),
     ).toHaveTextContent("ZZ99XX");
   });
 
@@ -2729,7 +2739,9 @@ describe("RoomBoardView", () => {
     interactions.camera = { x: 40, y: -20, zoom: 1.25 };
     setup({ interactions });
 
-    const reset = screen.getByRole("button", { name: "ズームを100%に戻す" });
+    const reset = screen.getByRole("button", {
+      name: /^\d+% ズームを100%に戻す$/,
+    });
     expect(reset).toHaveTextContent("125%");
     fireEvent.click(screen.getByRole("button", { name: "キャンバスを拡大" }));
     expect(interactions.onZoomIn).toHaveBeenCalledOnce();
@@ -2846,7 +2858,7 @@ describe("RoomBoardView", () => {
     });
 
     const paletteSticker = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
 
     const releasePointerCapture = vi.fn();
@@ -2895,7 +2907,7 @@ describe("RoomBoardView", () => {
     expect(onNoteVote).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", {
-        name: "「いいね」シール 残り3票",
+        name: "客観 いいねシール 残り3票",
       }),
     ).toBeDisabled();
   });
@@ -2927,7 +2939,7 @@ describe("RoomBoardView", () => {
     });
 
     const paletteSticker = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
 
     fireEvent.click(paletteSticker, {
@@ -2955,7 +2967,7 @@ describe("RoomBoardView", () => {
     expect(onNoteVote).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", {
-        name: "「いいね」シール 残り3票",
+        name: "客観 いいねシール 残り3票",
       }),
     ).toBeDisabled();
   });
@@ -2977,10 +2989,10 @@ describe("RoomBoardView", () => {
     });
 
     expect(
-      screen.getByRole("button", { name: "「イチオシ！」シール 残り0票" }),
+      screen.getByRole("button", { name: "主観 イチオシ！シール 残り0票" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り1票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り1票" }),
     ).toBeInTheDocument();
   });
 
@@ -3035,7 +3047,7 @@ describe("RoomBoardView", () => {
     });
 
     fireEvent.pointerDown(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       { pointerId: 9, clientX: 320, clientY: 24 },
     );
     fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
@@ -3079,7 +3091,7 @@ describe("RoomBoardView", () => {
     });
 
     fireEvent.pointerDown(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       { pointerId: 9, clientX: 320, clientY: 24 },
     );
     fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
@@ -3097,10 +3109,10 @@ describe("RoomBoardView", () => {
     expect(onNoteVote).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
     ).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+      screen.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
     ).toBeEnabled();
     notify.mockRestore();
   });
@@ -3108,7 +3120,7 @@ describe("RoomBoardView", () => {
   it("キーボードで選んだシールは、マウスが動くまで画面の左上の角に出さない", () => {
     setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
     const paletteSticker = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
 
     // Enter / Space による native activation は detail=0 で、座標は (0, 0) になる。
@@ -3134,7 +3146,7 @@ describe("RoomBoardView", () => {
     const note = screen.getByTestId("note-card");
     note.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
     fireEvent.click(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       { detail: 0, clientX: 0, clientY: 0 },
     );
 
@@ -3152,7 +3164,7 @@ describe("RoomBoardView", () => {
     setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       { detail: 1, clientX: 320, clientY: 24 },
     );
 
@@ -3183,7 +3195,7 @@ describe("RoomBoardView", () => {
     });
 
     const paletteSticker = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     fireEvent.click(paletteSticker, { clientX: 320, clientY: 24 });
 
@@ -3231,8 +3243,8 @@ describe("RoomBoardView", () => {
     (phase) => {
       const objectiveName =
         phase.kind === "step" && phase.phase === 3
-          ? "「需要ありそう」シール 残り3票"
-          : "「いいね」シール 残り3票";
+          ? "客観 需要ありそうシール 残り3票"
+          : "客観 いいねシール 残り3票";
       const notify = vi.spyOn(toast, "error");
       const onNoteVote = vi.fn();
       setup({
@@ -3268,7 +3280,7 @@ describe("RoomBoardView", () => {
       expect(notify).not.toHaveBeenCalled();
       expect(screen.getByRole("button", { name: objectiveName })).toBeEnabled();
       expect(
-        screen.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+        screen.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
       ).toBeEnabled();
       expect(
         screen.getByRole("button", { name: objectiveName }),
@@ -3280,7 +3292,7 @@ describe("RoomBoardView", () => {
   it("選択中のシールは同じボタンの再クリックまたはEscapeで解除する", () => {
     setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
     const paletteSticker = screen.getByRole("button", {
-      name: "「イチオシ！」シール 残り1票",
+      name: "主観 イチオシ！シール 残り1票",
     });
 
     fireEvent.click(paletteSticker, { clientX: 280, clientY: 24 });
@@ -3303,7 +3315,7 @@ describe("RoomBoardView", () => {
     });
 
     fireEvent.pointerDown(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       { pointerId: 9, clientX: 320, clientY: 24 },
     );
     fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
@@ -3373,7 +3385,7 @@ describe("RoomBoardView", () => {
     const root = screen.getByTestId("room-board-view-root");
     fireEvent.pointerDown(
       screen.getByRole("button", {
-        name: "「いいね」シールを取り消す",
+        name: "「いいね」シール 1票を取り消す",
       }),
       { pointerId: 12, clientX: 140, clientY: 145 },
     );
@@ -3453,7 +3465,7 @@ describe("RoomBoardView", () => {
     const root = screen.getByTestId("room-board-view-root");
     fireEvent.pointerDown(
       screen.getByRole("button", {
-        name: "「いいね」シールを取り消す",
+        name: "「いいね」シール 1票を取り消す",
       }),
       { pointerId: 12, clientX: 140, clientY: 145 },
     );
@@ -3471,11 +3483,11 @@ describe("RoomBoardView", () => {
 
     expect(onNoteVoteStickerMove).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り2票" }),
     ).toBeEnabled();
     expect(
       screen.getByRole("button", {
-        name: "「いいね」シールを取り消す",
+        name: "「いいね」シール 1票を取り消す",
       }),
     ).toBeInTheDocument();
     expect(notify).not.toHaveBeenCalled();
@@ -3504,7 +3516,7 @@ describe("RoomBoardView", () => {
     });
 
     const sticker = screen.getByRole("button", {
-      name: "「いいね」シールを取り消す",
+      name: "「いいね」シール 1票を取り消す",
     });
     const palette = screen.getByRole("region", { name: "投票パレット" });
     const root = screen.getByTestId("room-board-view-root");
@@ -3561,7 +3573,7 @@ describe("RoomBoardView", () => {
     });
 
     const sticker = screen.getByRole("button", {
-      name: "「いいね」シールを取り消す",
+      name: "「いいね」シール 1票を取り消す",
     });
     const root = screen.getByTestId("room-board-view-root");
     Object.defineProperty(document, "elementFromPoint", {
@@ -3611,7 +3623,7 @@ describe("RoomBoardView", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "「イチオシ！」シール 残り1票" }),
+      screen.getByRole("button", { name: "主観 イチオシ！シール 残り1票" }),
     );
 
     expect(onNoteVote).not.toHaveBeenCalled();
@@ -4462,7 +4474,7 @@ describe("招待URL/コード（host 限定表示）", () => {
       screen.queryByRole("button", { name: "招待リンクをコピー" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "招待コードをコピー" }),
+      screen.queryByRole("button", { name: / 招待コードをコピー$/ }),
     ).not.toBeInTheDocument();
   });
 });
@@ -4625,7 +4637,11 @@ describe("反復ワークフロー", () => {
         onSharingStart: vi.fn(),
       });
       const controls = within(screen.getByTestId("board-control-hud"));
-      const addMore = within(screen.getByTestId("phase-loop-hud")).getByRole(
+      // 広い画面では、上部のステップバーの終えた「個人」から戻る。下部には出さない。
+      expect(
+        screen.getAllByRole("button", { name: "個人に戻って書き足す" }),
+      ).toHaveLength(1);
+      const addMore = within(screen.getByTestId("board-step-bar")).getByRole(
         "button",
         { name: "個人に戻って書き足す" },
       );
@@ -4681,7 +4697,7 @@ describe("反復ワークフロー", () => {
       />,
     );
     expect(
-      within(screen.getByTestId("phase-loop-hud")).getByRole("button", {
+      within(screen.getByTestId("board-step-bar")).getByRole("button", {
         name: "個人に戻って書き足す",
       }),
     ).toBeEnabled();
@@ -5515,7 +5531,7 @@ describe("キャンバス入力の統合", () => {
       "select",
     );
   });
-  it("フリーボードの枝は、たたむと子孫の付箋を自分の画面から隠し、広げると戻す。枝を切ると線もボタンも出さない", () => {
+  it("フリーボードの枝は、たたむと子孫の付箋を自分の画面から隠し、広げると戻す。前に枝を切った部屋でも出し、フリーボードの外では出さない", () => {
     const notes = buildNotes(3).map((note) => ({
       ...note,
       visibility: "shared" as const,
@@ -5555,8 +5571,7 @@ describe("キャンバス入力の統合", () => {
         }}
       />,
     );
-    expect(screen.queryAllByTestId("board-branch")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: "枝をたたむ" })).toBeNull();
+    expect(screen.getAllByTestId("board-branch")).toHaveLength(2);
     rerender(<TestBoardView {...props} phase={buildPhaseStep(3)} />);
     expect(screen.queryAllByTestId("board-branch")).toHaveLength(0);
   });
@@ -5598,7 +5613,7 @@ describe("投票pointer所有と取消", () => {
     });
     const { props } = setup({ phase: buildPhaseStep(4), notes: [note] });
     const sticker = screen.getByRole("button", {
-      name: "「いいね」シールを取り消す",
+      name: "「いいね」シール 1票を取り消す",
     });
     fireEvent.pointerDown(sticker, {
       pointerId: 41,
@@ -5628,7 +5643,7 @@ describe("投票pointer所有と取消", () => {
       .spyOn(document, "elementFromPoint")
       .mockReturnValue(note);
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     fireEvent.pointerDown(palette, {
       pointerId: 41,
@@ -5727,8 +5742,8 @@ describe("AT-004: 所有gestureの取消経路", () => {
       const owner = screen.getByRole("button", {
         name:
           source === "palette"
-            ? "「いいね」シール 残り2票"
-            : "「いいね」シールを取り消す",
+            ? "客観 いいねシール 残り2票"
+            : "「いいね」シール 1票を取り消す",
       });
       const root = screen.getByTestId("room-board-view-root");
       const hand = screen.getByRole("button", { name: "手のひらツール" });
@@ -5770,7 +5785,7 @@ describe("AT-004: 所有gestureの取消経路", () => {
       fireEvent.click(owner, { detail: 1 });
       fireEvent.click(owner, { detail: 1 });
       expect(
-        screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+        screen.getByRole("button", { name: "客観 いいねシール 残り2票" }),
       ).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(getNoteSurface(card), { detail: 1 });
       expect(props.onNoteVote).not.toHaveBeenCalled();
@@ -5779,11 +5794,11 @@ describe("AT-004: 所有gestureの取消経路", () => {
       expect(props.onNoteVoteRemove).not.toHaveBeenCalled();
       expect(
         screen.getByRole("button", {
-          name: "「いいね」シールを取り消す",
+          name: "「いいね」シール 1票を取り消す",
         }),
       ).toBeInTheDocument();
       const palette = screen.getByRole("button", {
-        name: "「いいね」シール 残り2票",
+        name: "客観 いいねシール 残り2票",
       });
       fireEvent.pointerDown(palette, { pointerId: 53, button: 0, buttons: 1 });
       fireEvent.pointerUp(palette, { pointerId: 53 });
@@ -5981,7 +5996,7 @@ describe("AT-002: 第一note所有中の第二palette入力", () => {
       const cards = screen.getAllByTestId("note-card");
       const surface = getNoteSurface(cards[0]);
       const palette = screen.getByRole("button", {
-        name: "「いいね」シール 残り3票",
+        name: "客観 いいねシール 残り3票",
       });
       const capture = vi.fn();
       palette.setPointerCapture = capture;
@@ -6056,7 +6071,7 @@ describe("AT-002: 第一note所有中の第二palette入力", () => {
     setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
     const surface = getNoteSurface(screen.getByTestId("note-card"));
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     fireEvent.pointerDown(surface, { pointerId: 101, button: 0, buttons: 1 });
     fireEvent.click(palette, { detail: 0 });
@@ -6089,7 +6104,7 @@ it("AT-023: hand toolでも本人シールnative keyboard clickは1回取消す"
     detail: 0,
   });
   const sticker = screen.getByRole("button", {
-    name: "「いいね」シールを取り消す",
+    name: "「いいね」シール 1票を取り消す",
   });
   fireEvent.click(sticker, { detail: 0 });
   expect(props.onNoteVoteStickerRemove).toHaveBeenCalledTimes(1);
@@ -6102,7 +6117,7 @@ it("AT-002: 棄却palette内spanのimplicit touch captureも失効する", () =>
   setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
   const surface = getNoteSurface(screen.getByTestId("note-card"));
   const palette = screen.getByRole("button", {
-    name: "「いいね」シール 残り3票",
+    name: "客観 いいねシール 残り3票",
   });
   const child = palette.querySelector("span");
   if (!child) throw new Error("palette内spanが必要");
@@ -6140,7 +6155,7 @@ describe("CI-IN002: active gesture中のnote custom semantic key", () => {
       };
       const { props } = setup({ phase: buildPhaseStep(4), notes });
       fireEvent.click(
-        screen.getByRole("button", { name: "「いいね」シール 残り2票" }),
+        screen.getByRole("button", { name: "客観 いいねシール 残り2票" }),
         { detail: 0 },
       );
       const cards = screen.getAllByTestId("note-card");
@@ -6150,7 +6165,7 @@ describe("CI-IN002: active gesture中のnote custom semantic key", () => {
         value: () => cards[2],
       });
       const owner = screen.getByRole("button", {
-        name: "「いいね」シールを取り消す",
+        name: "「いいね」シール 1票を取り消す",
       });
       fireEvent.pointerDown(owner, {
         pointerId: 301,
@@ -6202,7 +6217,7 @@ it.each([
   (input) => {
     const { props } = setup({ phase: buildPhaseStep(4), notes: buildNotes(1) });
     fireEvent.click(
-      screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
       {
         detail: 0,
       },
@@ -6229,7 +6244,7 @@ it("CI-IN002 owner終了後の古いmodified Space clickは取消し新keydown�
   const card = screen.getByTestId("note-card");
   card.getBoundingClientRect = () => new DOMRect(0, 0, 200, 150);
   fireEvent.click(
-    screen.getByRole("button", { name: "「いいね」シール 残り3票" }),
+    screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
     {
       detail: 0,
     },
@@ -6369,6 +6384,37 @@ describe("移動履歴の入口", () => {
     fireEvent.keyDown(composer, { key: "z", ctrlKey: true });
     expect(moveHistory.onUndo).toHaveBeenCalledTimes(1);
   });
+  it("選んでいた付箋がほかの操作で板から消え、フォーカスが行き場を失っても、Ctrl/Cmd+Z と Shift を足したやり直しが届く", () => {
+    const moveHistory = history();
+    const notes = buildNotes(1).map((note) => ({
+      ...note,
+      visibility: "shared" as const,
+      authorId: ME,
+    }));
+    const { rerender, props } = setup({
+      moveHistory,
+      notes,
+      interactions: buildInteractions(notes, []),
+      phase: { kind: "free" },
+    });
+    getNoteSurface(screen.getByTestId("note-card")).focus();
+    rerender(
+      <TestBoardView
+        {...props}
+        notes={[]}
+        interactions={buildInteractions([], [])}
+      />,
+    );
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    fireEvent.keyDown(document.body, {
+      key: "Z",
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(moveHistory.onUndo).toHaveBeenCalledTimes(1);
+    expect(moveHistory.onRedo).toHaveBeenCalledTimes(1);
+  });
   it("送信中はボタンとショートカットの多重操作を止める", () => {
     const moveHistory = history(true);
     setup({ moveHistory });
@@ -6430,7 +6476,7 @@ it("作者の退出・表示名更新後も共有付箋に作者名のホバー�
 });
 
 it.each([1, 3] as const)(
-  "フェーズ%dの整理・評価では、下部中央の進行バーから追加執筆へ戻る",
+  "フェーズ%dの整理・評価では、上部のステップバーの「個人」から追加執筆へ戻る",
   (phaseNumber) => {
     const { props } = setup({
       phase: buildPhaseStep(3, phaseNumber),
@@ -6444,7 +6490,7 @@ it.each([1, 3] as const)(
         name: "個人に戻って書き足す",
       }),
     ).toBeNull();
-    const controls = within(screen.getByTestId("phase-loop-hud"));
+    const controls = within(screen.getByTestId("board-step-bar"));
     fireEvent.click(
       controls.getByRole("button", { name: "個人に戻って書き足す" }),
     );
@@ -6462,6 +6508,82 @@ it.each([1, 3] as const)(
     expect(props.onRestartWriting).toHaveBeenCalledOnce();
   },
 );
+
+describe("ステップバーを出さない狭い画面の追加執筆", () => {
+  const original = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it("共有中は戻る操作を出さず、現在地はふだんの表示のまま", () => {
+    setup({
+      phase: buildPhaseStep(2),
+      sharing: buildSharingState({ status: "active" }),
+      onRestartWriting: vi.fn(),
+    });
+
+    expect(
+      screen.queryByRole("button", { name: "個人に戻って書き足す" }),
+    ).toBeNull();
+    expect(screen.queryByTestId("board-location-restart")).toBeNull();
+  });
+
+  it.each([1, 3] as const)(
+    "フェーズ%dの整理・評価でも、上部の現在地の「個人」から追加執筆へ戻る",
+    (phaseNumber) => {
+      setup({
+        phase: buildPhaseStep(3, phaseNumber),
+        onRestartWriting: vi.fn(),
+      });
+
+      expect(
+        screen.queryByTestId("phase-loop-hud")?.textContent ?? "",
+      ).not.toContain("個人に戻って書き足す");
+      expect(
+        within(screen.getByTestId("board-location-card")).getByRole("button", {
+          name: "個人に戻って書き足す",
+        }),
+      ).toBeEnabled();
+    },
+  );
+
+  it("共有の一巡後は、上部の現在地の「個人」から追加執筆へ戻り、下部には出さない", () => {
+    const { props } = setup({
+      phase: buildPhaseStep(2),
+      sharing: buildSharingState({ status: "complete" }),
+      onRestartWriting: vi.fn(),
+    });
+
+    expect(screen.queryByTestId("board-step-bar")).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "個人に戻って書き足す" }),
+    ).toHaveLength(1);
+    const back = within(screen.getByTestId("board-location-card")).getByRole(
+      "button",
+      { name: "個人に戻って書き足す" },
+    );
+    expect(back).toHaveTextContent(/^個人$/);
+    fireEvent.click(back);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "個人に戻って書き足す",
+      }),
+    );
+    expect(props.onRestartWriting).toHaveBeenCalledOnce();
+  });
+});
 
 it("手のひらを選んでから追加執筆へ戻っても、入力欄から追加できる", () => {
   const notes = buildNotes(2);
@@ -6589,7 +6711,7 @@ describe("離す合図より先に、捕捉を失ってボタンが離れた移�
       .spyOn(document, "elementFromPoint")
       .mockReturnValue(note);
     const palette = screen.getByRole("button", {
-      name: "「いいね」シール 残り3票",
+      name: "客観 いいねシール 残り3票",
     });
     const root = screen.getByTestId("room-board-view-root");
     fireEvent.pointerDown(palette, {
@@ -7502,7 +7624,7 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
       notes: [buildNote({ id: "note-1" }), buildNote({ id: "note-2" })],
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /「需要ありそう」シール 残り/ }),
+      screen.getByRole("button", { name: /客観 需要ありそうシール 残り/ }),
     );
     tapNote(0);
     tapNote(0);
@@ -7534,12 +7656,12 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
       ],
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /「需要ありそう」シール 残り/ }),
+      screen.getByRole("button", { name: /客観 需要ありそうシール 残り/ }),
     );
     const card = screen.getByTestId("note-card");
     card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
     const sticker = card.querySelector<HTMLElement>(
-      '[data-vote-sticker-id="own-sticker"] button',
+      '[data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
     );
     if (!sticker) throw new Error("自分のシールがありません");
     for (let tap = 0; tap < 2; tap += 1) {
@@ -7586,12 +7708,12 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
       ],
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /「需要ありそう」シール 残り/ }),
+      screen.getByRole("button", { name: /客観 需要ありそうシール 残り/ }),
     );
     const sticker = screen
       .getByTestId("note-card")
       .querySelector<HTMLElement>(
-        '[data-vote-sticker-id="own-sticker"] button',
+        '[data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
       );
     if (!sticker) throw new Error("自分のシールがありません");
     fireEvent.pointerDown(sticker, {
@@ -7618,7 +7740,7 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
       notes: [buildNote({ id: "note-1" })],
     });
     const palette = screen.getByRole("button", {
-      name: /「需要ありそう」シール 残り/,
+      name: /客観 需要ありそうシール 残り/,
     });
     fireEvent.pointerDown(palette, {
       pointerId: 6,
@@ -7741,5 +7863,207 @@ describe("フリーボードで板の付箋をその場で直す", () => {
     clickNote(card);
     clickNote(card);
     expect(card).not.toHaveAttribute("data-editing");
+  });
+});
+
+// 板の図形と文字。送った操作をそのまま受け取ったことにして、置いた物を手元の状態に反映する（RoomDO の代わり）。
+function ShapeBoardHarness(props: RoomBoardViewProps) {
+  const [shapes, setShapes] = useState<BoardShape[]>([]);
+  const controller = useBoardShapes({
+    shapes,
+    connected: true,
+    enabled: true,
+    send: (message) => {
+      if (message.type === "shape:add")
+        setShapes((current) =>
+          sortBoardShapes([
+            ...current,
+            {
+              ...message.shape,
+              authorId: "11111111-1111-4111-8111-111111111111",
+              z: current.length + 1,
+            } as BoardShape,
+          ]),
+        );
+      if (message.type === "shape:update")
+        setShapes((current) =>
+          sortBoardShapes(
+            current.map((shape) => {
+              const next = message.shapes.find((item) => item.id === shape.id);
+              return next ? ({ ...shape, ...next } as BoardShape) : shape;
+            }),
+          ),
+        );
+      if (message.type === "shape:delete")
+        setShapes((current) =>
+          current.filter((shape) => !message.shapeIds.includes(shape.id)),
+        );
+    },
+  });
+  return (
+    <TestBoardView
+      {...props}
+      shapeBoard={{ shapes: controller.shapes, controller }}
+    />
+  );
+}
+
+describe("フリーボードの図形と文字", () => {
+  function prepareShapes() {
+    const notes = buildNotes(1);
+    const { props, rerender } = setup({
+      notes,
+      interactions: buildInteractions(notes, []),
+      phase: { kind: "free" },
+      onAddStroke: vi.fn(),
+    });
+    rerender(<ShapeBoardHarness {...props} />);
+    return { props, rerender };
+  }
+  function placedShapes() {
+    return [
+      ...screen.getByTestId("board-shapes").querySelectorAll("[data-shape-id]"),
+    ];
+  }
+
+  it("図形の道具で押すと既定の大きさで置き、選択の道具に戻って置いた物が選ばれる", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const bar = screen.getByTestId("shape-tool-options");
+    fireEvent.click(within(bar).getByRole("button", { name: "三角" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      clientX: 200,
+      clientY: 200,
+    });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 200, clientY: 200 });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveAttribute("data-shape-kind", "triangle");
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-interaction-tool",
+      "select",
+    );
+    expect(screen.queryByTestId("shape-surface")).toBeNull();
+    // 左の「図形」の絵は最後に使った形になり、選んだ物のメニューが出る。
+    expect(screen.getByTestId("board-shape-actions")).toBeInTheDocument();
+  });
+
+  it("スマホ縦では、2段の選んだ物のメニューが上の帯に隠れるなら図形の下に出す", () => {
+    mockPhoneWidth();
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 60, clientY: 150 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 160, clientY: 250 });
+    expect(screen.getByTestId("board-shape-actions-anchor")).toHaveAttribute(
+      "data-placement",
+      "below",
+    );
+  });
+
+  it("選んだ物のメニューで色を変え、消すで消す", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 120, clientY: 90 });
+    const menu = screen.getByTestId("board-shape-actions");
+    fireEvent.click(within(menu).getByRole("button", { name: "赤" }));
+    expect(within(menu).getByRole("button", { name: "赤" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(within(menu).getByRole("button", { name: "消す" }));
+    expect(placedShapes()).toHaveLength(0);
+    expect(screen.queryByTestId("board-shape-actions")).toBeNull();
+  });
+
+  it("文字の道具で押すとその場で打てる。変換の確定の Enter では置かず、空なら置かない", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    const field = screen.getByRole("textbox", { name: "文字" });
+    fireEvent.change(field, { target: { value: "にほんご" } });
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    expect(placedShapes()).toHaveLength(0);
+    fireEvent.change(field, { target: { value: "日本語" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("日本語");
+
+    // 空のまま打ち終えたら置かない。
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const next = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    fireEvent.pointerUp(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "文字" }), {
+      key: "Escape",
+    });
+    expect(placedShapes()).toHaveLength(1);
+  });
+
+  it("置いた文字をダブルクリックで直せる", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    const field = screen.getByRole("textbox", { name: "文字" });
+    fireEvent.change(field, { target: { value: "まえ" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.doubleClick(placedShapes()[0]);
+    const editor = screen.getByRole("textbox", { name: "文字" });
+    expect(editor).toHaveValue("まえ");
+    fireEvent.change(editor, { target: { value: "あと" } });
+    fireEvent.keyDown(editor, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("あと");
+  });
+
+  it("選択の道具のまま何もない所をダブルクリックすると、その場で文字を打てる", () => {
+    prepareShapes();
+    fireEvent.doubleClick(screen.getByTestId("board-canvas"), {
+      clientX: 300,
+      clientY: 200,
+    });
+    const field = screen.getByRole("textbox", { name: "文字" });
+    fireEvent.change(field, { target: { value: "メモ" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("メモ");
+  });
+
+  it("打っている途中に別の所で文字を始めても、打っていた文字は置く", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.change(screen.getByRole("textbox", { name: "文字" }), {
+      target: { value: "まえ" },
+    });
+    // 欄の外を押しても blur が起きない端末（iPad）を考え、blur を起こさずに次の所を押す。
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const next = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    fireEvent.pointerUp(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("まえ");
+    const field = screen.getByRole("textbox", { name: "文字" });
+    expect(field).toHaveValue("");
+    fireEvent.change(field, { target: { value: "あと" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(2);
+  });
+
+  it("流れに沿って進めるときは、文字と図形の道具を出さない", () => {
+    const { props, rerender } = prepareShapes();
+    expect(screen.getByRole("button", { name: "図形" })).toBeInTheDocument();
+    rerender(<ShapeBoardHarness {...props} phase={buildPhaseStep(3)} />);
+    expect(screen.queryByRole("button", { name: "図形" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "文字" })).toBeNull();
   });
 });

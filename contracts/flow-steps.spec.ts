@@ -9,6 +9,7 @@ import {
   FlowStepsSchema,
   firstFlowPhase,
   hasFlowStepOfKind,
+  isGroupingLockedStep,
   listOrderedFlowSteps,
   nextFlowPhase,
   previousFlowPhaseOfKind,
@@ -345,5 +346,40 @@ describe("ステップの内容（名前・紹介・案内）を引く鍵", () =
         stepId: "xa1",
       }),
     ).toBe("1-4");
+  });
+});
+
+describe("投票・2軸・決定を通った後の整理", () => {
+  const step = (phase: 1 | 2 | 3, n: number) =>
+    ({ kind: "step", phase, step: n }) as const;
+  it("既定の並びの整理は、前に投票などが無いのでグループを変えられる", () => {
+    expect(isGroupingLockedStep(step(1, 3), defaultFlowSteps([], 1))).toBe(
+      false,
+    );
+  });
+
+  it("同じフェーズで投票・2軸・決定の後に置いた整理では、グループを変えない", () => {
+    for (const kind of ["vote", "map", "decide"] as const) {
+      const steps = [
+        item("1-1", 1, "write"),
+        item("1-2", 1, "share"),
+        item("x1", 1, kind),
+        item("xg", 1, "group"),
+      ];
+      expect(isGroupingLockedStep(step(1, 4), steps)).toBe(true);
+    }
+  });
+
+  it("前のフェーズの投票や、整理でないステップは数えない", () => {
+    const steps = [
+      item("1-1", 1, "write"),
+      item("1-4", 1, "vote"),
+      item("2-1", 2, "write"),
+      item("xg", 2, "group"),
+      item("2-3", 2, "vote"),
+    ];
+    expect(isGroupingLockedStep(step(2, 2), steps)).toBe(false);
+    expect(isGroupingLockedStep(step(2, 3), steps)).toBe(false);
+    expect(isGroupingLockedStep({ kind: "free" }, steps)).toBe(false);
   });
 });

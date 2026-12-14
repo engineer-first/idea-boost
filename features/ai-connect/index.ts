@@ -6,4 +6,5 @@ export {
   AiConnectProvider,
   useAiConnect,
   useAiConnectListenRoom,
+  useAiConnectRefreshOn,
 } from "./ai-connect-provider";

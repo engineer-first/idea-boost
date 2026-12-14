@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   SelectionActions,
@@ -8,13 +8,12 @@ import {
 function setup(branch: Partial<SelectionBranchProps> = {}, count = 1) {
   const props: SelectionBranchProps = {
     actions: { grow: "p", disconnect: null, arrange: null, connect: null },
-    onGrow: vi.fn(() => true),
     onConnect: vi.fn(),
     onDisconnect: vi.fn(),
     onArrange: vi.fn(),
     ...branch,
   };
-  const result = render(
+  render(
     <SelectionActions
       count={count}
       disabled={false}
@@ -23,47 +22,16 @@ function setup(branch: Partial<SelectionBranchProps> = {}, count = 1) {
       branch={props}
     />,
   );
-  rerenderWith = (next: SelectionBranchProps) =>
-    result.rerender(
-      <SelectionActions
-        count={count}
-        disabled={false}
-        onDuplicate={vi.fn()}
-        onArrange={vi.fn()}
-        branch={next}
-      />,
-    );
   return props;
 }
-let rerenderWith: (next: SelectionBranchProps) => void = () => {};
 
 describe("選んだ付箋の枝の操作", () => {
-  it("枝を伸ばすを押すと書く欄が開き、Enter で子の付箋を足して続けて書ける", () => {
-    const props = setup();
-    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
-    expect(input).toHaveFocus();
-    fireEvent.change(input, { target: { value: "  食べ物 " } });
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(props.onGrow).toHaveBeenCalledExactlyOnceWith("食べ物", {
-      descend: false,
+  it("枝を足す操作は列に置かない（付箋の端の＋とキーで足す）", () => {
+    setup({
+      actions: { grow: "p", disconnect: null, arrange: null, connect: null },
     });
-    expect(input).toHaveValue("");
-    // 変換中の Enter と空の Enter は出さない。
-    fireEvent.change(input, { target: { value: "かな" } });
-    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
-    expect(props.onGrow).toHaveBeenCalledOnce();
-    fireEvent.keyDown(input, { key: "Escape" });
-    expect(screen.queryByRole("textbox", { name: "枝の先に書く" })).toBeNull();
-  });
-
-  it("出せなかったときは書いた文を残す", () => {
-    setup({ onGrow: vi.fn(() => false) });
-    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
-    fireEvent.change(input, { target: { value: "残る" } });
-    fireEvent.click(screen.getByRole("button", { name: "足す" }));
-    expect(input).toHaveValue("残る");
+    expect(screen.queryByRole("button", { name: "枝を伸ばす" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   it("親のある付箋は外せ、子のある付箋は並べ直せる", () => {
@@ -88,102 +56,76 @@ describe("選んだ付箋の枝の操作", () => {
       },
       2,
     );
-    expect(screen.queryByRole("button", { name: "枝を伸ばす" })).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "枝でつなぐ（左の付箋が親）" }),
     );
     expect(props.onConnect).toHaveBeenCalledOnce();
   });
+});
 
-  it("選ぶ付箋が変わったら、開いた欄と書きかけを閉じる（前の付箋の子にしない）", () => {
-    const props = setup();
-    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "枝の先に書く" }), {
-      target: { value: "書きかけ" },
-    });
-    rerenderWith({ ...props, actions: { ...props.actions, grow: "q" } });
-    expect(screen.queryByRole("textbox", { name: "枝の先に書く" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-    expect(screen.getByRole("textbox", { name: "枝の先に書く" })).toHaveValue(
-      "",
-    );
+describe("選んだ付箋の操作のヒント", () => {
+  it("道具欄と同じヒントを 0.2 秒で出し、隣へ移ると待たずに出す", () => {
+    vi.useFakeTimers();
+    try {
+      setup(
+        {
+          actions: {
+            grow: null,
+            disconnect: null,
+            arrange: null,
+            connect: null,
+          },
+        },
+        2,
+      );
+      const duplicate = screen.getByRole("button", { name: "複製" });
+      expect(duplicate).not.toHaveAttribute("title");
+      fireEvent.pointerMove(duplicate, { pointerType: "mouse" });
+      act(() => vi.advanceTimersByTime(199));
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole("tooltip")).toHaveTextContent("複製");
+
+      fireEvent.pointerLeave(duplicate);
+      const row = screen.getByRole("button", { name: "横に並べる" });
+      // 隣のボタンへ移ると、前のヒントは閉じる。
+      fireEvent.pointerMove(row, {
+        pointerType: "mouse",
+        clientX: 500,
+        clientY: 500,
+      });
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      fireEvent.pointerMove(row, { pointerType: "mouse" });
+      expect(screen.getByRole("tooltip")).toHaveTextContent("横に並べる");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("Tab で書いた文を子にして、その付箋の下へ続けて書く", () => {
-    const props = setup();
-    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
-    fireEvent.change(input, { target: { value: "学生" } });
-    const tab = fireEvent.keyDown(input, { key: "Tab" });
-    expect(tab).toBe(false);
-    expect(props.onGrow).toHaveBeenCalledWith("学生", { descend: true });
-    expect(input).toHaveValue("");
+  it("Tab で移ったときもヒントを出す", () => {
+    setup();
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    act(() => screen.getByRole("button", { name: "複製" }).focus());
+    expect(screen.getByRole("tooltip")).toHaveTextContent("複製");
   });
 
-  it("空の欄での Tab は止めず、ほかの所へ移れる", () => {
-    const props = setup();
-    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
-    expect(fireEvent.keyDown(input, { key: "Tab" })).toBe(true);
-    expect(props.onGrow).not.toHaveBeenCalled();
+  it("Tab 以外で移ったフォーカスではヒントを出さない（開いた直後・戻った直後）", () => {
+    setup();
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    act(() => screen.getByRole("button", { name: "複製" }).focus());
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
-  it("Enter は今の付箋の子（きょうだい）を足し、下へは移らない", () => {
-    const props = setup();
-    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
-    fireEvent.change(input, { target: { value: "先生" } });
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(props.onGrow).toHaveBeenCalledWith("先生", { descend: false });
-  });
-
-  it("空の欄で Shift+Tab を押すと、親の付箋へ戻る", () => {
-    const onAscend = vi.fn(() => true);
-    setup({ onAscend });
-    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-    const input = screen.getByRole("textbox", { name: "枝の先に書く" });
-    expect(fireEvent.keyDown(input, { key: "Tab", shiftKey: true })).toBe(
-      false,
-    );
-    expect(onAscend).toHaveBeenCalledOnce();
-  });
-
-  it("続けて書く先に選び直した付箋では、欄を開いたままにする", () => {
-    const props = setup();
-    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-    rerenderWith({
-      ...props,
-      actions: { ...props.actions, grow: "q" },
-      continueFrom: "q",
-    });
-    expect(screen.getByRole("textbox", { name: "枝の先に書く" })).toHaveFocus();
-  });
-
-  it("どの付箋の下に書くかを、欄の説明として読み上げる", () => {
-    setup({ parentLabel: "新しい機能" });
-    fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-    expect(
-      screen.getByRole("textbox", { name: "枝の先に書く" }),
-    ).toHaveAccessibleDescription(/「新しい機能」の下に書きます/);
-  });
-
-  it("細かく指せる道具（マウス・トラックパッド）が無い端末では、Tab の案内を出さない", () => {
-    vi.stubGlobal(
-      "matchMedia",
-      vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      })),
-    );
+  it("タッチで触れたときはヒントを出さない", () => {
+    vi.useFakeTimers();
     try {
       setup();
-      fireEvent.click(screen.getByRole("button", { name: "枝を伸ばす" }));
-      expect(
-        screen.getByRole("textbox", { name: "枝の先に書く" }),
-      ).toHaveAttribute("placeholder", "書いて Enter");
+      const duplicate = screen.getByRole("button", { name: "複製" });
+      fireEvent.pointerMove(duplicate, { pointerType: "touch" });
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     } finally {
-      vi.unstubAllGlobals();
+      vi.useRealTimers();
     }
   });
 });

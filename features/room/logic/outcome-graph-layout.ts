@@ -4,8 +4,8 @@ import { GRAPH_ROOT_ID, type GraphCard } from "@/contracts/outcome-graph";
 export const GRAPH_CARD_WIDTH = 280;
 export const GRAPH_CARD_HEIGHT = 200;
 /** 親から子へ、右へ進める間隔。 */
-const STEP_X = GRAPH_CARD_WIDTH + 80;
-const STEP_Y = GRAPH_CARD_HEIGHT + 40;
+export const GRAPH_STEP_X = GRAPH_CARD_WIDTH + 80;
+export const GRAPH_STEP_Y = GRAPH_CARD_HEIGHT + 40;
 /** 根（決めた内容）の位置。サーバーには保存せず、いつも左端に置く。 */
 export const GRAPH_ROOT_POSITION = { x: 0, y: 0 } as const;
 
@@ -59,7 +59,7 @@ export function placeChild(
 ): { x: number; y: number } {
   const byId = new Map(cards.map((card) => [card.id, card]));
   const positions = parents.map((id) => positionOf(id, byId));
-  const x = Math.max(...positions.map((position) => position.x)) + STEP_X;
+  const x = Math.max(...positions.map((position) => position.x)) + GRAPH_STEP_X;
   const top =
     positions.reduce((sum, position) => sum + position.y, 0) /
     Math.max(positions.length, 1);
@@ -70,6 +70,6 @@ export function placeChild(
         Math.abs(card.y - y) < GRAPH_CARD_HEIGHT,
     );
   let y = Math.round(top);
-  while (overlaps(y)) y += STEP_Y;
+  while (overlaps(y)) y += GRAPH_STEP_Y;
   return { x, y };
 }

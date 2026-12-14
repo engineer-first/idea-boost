@@ -11,11 +11,7 @@ import { Check, WifiOff } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint } from "@/components/ui/tooltip";
 import {
   MEMBER_AVATAR_IDS,
   type MemberAvatarId,
@@ -63,75 +59,70 @@ export function MemberAvatar({
       : displayName;
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div
-          role="img"
-          aria-label={
-            isVotingComplete
-              ? t("withStatus", {
-                  name: tooltipText,
-                  status: completionLabel ?? t("votingComplete"),
-                })
-              : tooltipText
-          }
-          data-testid="avatar"
-          data-self={isMe ? "true" : undefined}
-          data-color-ring={showColorRing && !isMe ? "true" : undefined}
-          className={`relative inline-flex shrink-0 items-center justify-center rounded-full border ${NOTE_COLOR_STYLES[color].avatarClassName} ${
-            isMe
-              ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
-              : ""
-          }`}
-          style={{
-            width: size,
-            height: size,
-            backgroundColor: NOTE_COLOR_STYLES[color].backgroundColor,
-            color: NOTE_COLOR_STYLES[color].foregroundColor,
-            // 顔の大きさを変えないよう、輪は円の外側に描く。自分の輪（isMe）とは重ねない。
-            boxShadow:
-              showColorRing && !isMe
-                ? `0 0 0 2px ${NOTE_COLOR_STYLES[color].accentColor}`
-                : undefined,
-            ...style,
-          }}
+    <Hint label={tooltipText}>
+      <div
+        role="img"
+        aria-label={
+          isVotingComplete
+            ? t("withStatus", {
+                name: tooltipText,
+                status: completionLabel ?? t("votingComplete"),
+              })
+            : tooltipText
+        }
+        data-testid="avatar"
+        data-self={isMe ? "true" : undefined}
+        data-color-ring={showColorRing && !isMe ? "true" : undefined}
+        className={`relative inline-flex shrink-0 items-center justify-center rounded-full border ${NOTE_COLOR_STYLES[color].avatarClassName} ${
+          isMe ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""
+        }`}
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: NOTE_COLOR_STYLES[color].backgroundColor,
+          color: NOTE_COLOR_STYLES[color].foregroundColor,
+          // 顔の大きさを変えないよう、輪は円の外側に描く。自分の輪（isMe）とは重ねない。
+          boxShadow:
+            showColorRing && !isMe
+              ? `0 0 0 2px ${NOTE_COLOR_STYLES[color].accentColor}`
+              : undefined,
+          ...style,
+        }}
+      >
+        <span
+          className="absolute inset-0 overflow-hidden rounded-full"
+          aria-hidden="true"
         >
+          <Image
+            src={`/avatars/${face}.webp`}
+            alt=""
+            width={size}
+            height={size}
+            unoptimized
+            // 切断中は顔を薄くし、全員チェックの分母から外れている人を一目で分かるようにする。
+            className={`size-full object-contain ${isConnected === false ? "opacity-40 grayscale" : ""}`}
+            draggable={false}
+          />
+        </span>
+        {isConnected === false ? (
           <span
-            className="absolute inset-0 overflow-hidden rounded-full"
+            data-testid="member-disconnected"
             aria-hidden="true"
+            className="absolute -bottom-1 -left-1 inline-flex size-4 items-center justify-center rounded-full border-2 border-background bg-muted-foreground text-background"
           >
-            <Image
-              src={`/avatars/${face}.webp`}
-              alt=""
-              width={size}
-              height={size}
-              unoptimized
-              // 切断中は顔を薄くし、全員チェックの分母から外れている人を一目で分かるようにする。
-              className={`size-full object-contain ${isConnected === false ? "opacity-40 grayscale" : ""}`}
-              draggable={false}
-            />
+            <WifiOff className="size-2.5" />
           </span>
-          {isConnected === false ? (
-            <span
-              data-testid="member-disconnected"
-              aria-hidden="true"
-              className="absolute -bottom-1 -left-1 inline-flex size-4 items-center justify-center rounded-full border-2 border-background bg-muted-foreground text-background"
-            >
-              <WifiOff className="size-2.5" />
-            </span>
-          ) : null}
-          {isVotingComplete ? (
-            <span
-              data-testid="member-voting-complete"
-              aria-hidden="true"
-              className="absolute -bottom-1 -right-1 inline-flex size-4 items-center justify-center rounded-full border-2 border-background bg-state-decided text-background "
-            >
-              <Check className="size-2.5" strokeWidth={3} />
-            </span>
-          ) : null}
-        </div>
-      </TooltipTrigger>
-      <TooltipContent>{tooltipText}</TooltipContent>
-    </Tooltip>
+        ) : null}
+        {isVotingComplete ? (
+          <span
+            data-testid="member-voting-complete"
+            aria-hidden="true"
+            className="absolute -bottom-1 -right-1 inline-flex size-4 items-center justify-center rounded-full border-2 border-background bg-state-decided text-background "
+          >
+            <Check className="size-2.5" strokeWidth={3} />
+          </span>
+        ) : null}
+      </div>
+    </Hint>
   );
 }

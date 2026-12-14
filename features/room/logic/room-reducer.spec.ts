@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBoardImage } from "@/contracts/board-image.fixture";
+import { buildBoxShape, buildTextShape } from "@/contracts/board-shape.fixture";
 import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
@@ -13,19 +14,22 @@ import {
   applyAdvanceNoticeServerMessage,
   applyAiSeatsServerMessage,
   applyBoardBranchServerMessage,
+  applyBoardBranchSideServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardImageServerMessage,
   applyBoardModeServerMessage,
+  applyBoardShapeServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
   applyContinuationServerMessage,
   applyDecisionServerMessage,
   applyFlowStepsServerMessage,
+  applyGraphPositionsServerMessage,
   applyIdeaMapServerMessage,
   applyIdeaMapSettingsServerMessage,
   applyMemberServerMessage,
   applyNoteStyleServerMessage,
-  applyPerspectiveQuestionsServerMessage,
+  applyOutcomeItemPositionsServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applyPrdCardServerMessage,
@@ -34,6 +38,7 @@ import {
   applyStepMinutesServerMessage,
   applyTimerServerMessage,
   applyVotingCompletionServerMessage,
+  applyWritingInterviewServerMessage,
   INITIAL_ADVANCE_NOTICE,
 } from "./room-reducer";
 
@@ -943,6 +948,66 @@ describe("applyBoardModeServerMessage", () => {
   });
 });
 
+describe("applyBoardShapeServerMessage", () => {
+  const box = buildBoxShape({ z: 2 });
+  const label = buildTextShape({ z: 1 });
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: { kind: "free" },
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の物を重なり順に並べて置き換え、欠落は物なしにする", () => {
+    expect(
+      applyBoardShapeServerMessage([], { ...snapshot, shapes: [box, label] }),
+    ).toEqual([label, box]);
+    expect(applyBoardShapeServerMessage([box], snapshot)).toEqual([]);
+  });
+
+  it("届いた物を足し（同じ id は重ねない）、書き換えを重なり順に映し、消えた物を除く", () => {
+    const added = applyBoardShapeServerMessage([box], {
+      type: "shape:added",
+      shape: label,
+    });
+    expect(added).toEqual([label, box]);
+    expect(
+      applyBoardShapeServerMessage(added, {
+        type: "shape:added",
+        shape: label,
+      }),
+    ).toBe(added);
+    const front = { ...label, z: 5, text: "前へ" };
+    expect(
+      applyBoardShapeServerMessage(added, {
+        type: "shape:updated",
+        shapes: [front],
+      }),
+    ).toEqual([box, front]);
+    expect(
+      applyBoardShapeServerMessage(added, {
+        type: "shape:deleted",
+        shapeIds: [box.id],
+      }),
+    ).toEqual([label]);
+  });
+
+  it("板に無い物の書き換えは足さない（消した後に届いた書き換え）", () => {
+    expect(
+      applyBoardShapeServerMessage([box], {
+        type: "shape:updated",
+        shapes: [label],
+      }),
+    ).toEqual([box]);
+  });
+});
+
 describe("applyBoardStrokeServerMessage", () => {
   const line = {
     id: "33333333-3333-4333-8333-333333333333",
@@ -1065,6 +1130,54 @@ describe("applyNoteStyleServerMessage", () => {
   });
 });
 
+describe("applyBoardBranchSideServerMessage", () => {
+  const left = "55555555-5555-4555-8555-555555555555";
+  const other = "66666666-6666-4666-8666-666666666666";
+
+  it("入室で左の枝を受け取り、向きが変わったら足し・外し、枝や付箋が消えたら忘れる", () => {
+    const snapshot = applyBoardBranchSideServerMessage(new Set(), {
+      type: "snapshot",
+      phaseRevision: 0,
+      notes: [],
+      members: [A],
+      phase: buildPhaseStep(1),
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: 1_000,
+      leftBranches: [left],
+    });
+    expect([...snapshot]).toEqual([left]);
+    const sided = applyBoardBranchSideServerMessage(snapshot, {
+      type: "branch:sided",
+      childId: other,
+      side: "left",
+    });
+    expect([...sided].sort()).toEqual([left, other].sort());
+    expect([
+      ...applyBoardBranchSideServerMessage(sided, {
+        type: "branch:sided",
+        childId: other,
+        side: "right",
+      }),
+    ]).toEqual([left]);
+    expect([
+      ...applyBoardBranchSideServerMessage(sided, {
+        type: "branch:deleted",
+        childId: left,
+      }),
+    ]).toEqual([other]);
+    // 関係のない知らせでは、同じものを返す（描き直さない）。
+    expect(
+      applyBoardBranchSideServerMessage(sided, {
+        type: "image:deleted",
+        imageId: other,
+      }),
+    ).toBe(sided);
+  });
+});
+
 describe("applyBoardBranchServerMessage", () => {
   const parentId = "44444444-4444-4444-8444-444444444444";
   const childId = "55555555-5555-4555-8555-555555555555";
@@ -1082,6 +1195,25 @@ describe("applyBoardBranchServerMessage", () => {
         branch: { parentId: otherId, childId },
       }),
     ).toEqual([{ parentId: otherId, childId }]);
+  });
+
+  it("兄弟の順が届いたら、その子の前へ並べ替える（null と知らない子は最後）", () => {
+    const thirdId = "77777777-7777-4777-8777-777777777777";
+    const state = [
+      { parentId, childId },
+      { parentId, childId: otherId },
+      { parentId, childId: thirdId },
+    ];
+    const order = (beforeChildId: string | null) =>
+      applyBoardBranchServerMessage(state, {
+        type: "branch:reordered",
+        childId: thirdId,
+        beforeChildId,
+      }).map((branch) => branch.childId);
+    expect(order(childId)).toEqual([thirdId, childId, otherId]);
+    expect(order(otherId)).toEqual([childId, thirdId, otherId]);
+    expect(order(null)).toEqual([childId, otherId, thirdId]);
+    expect(order(parentId)).toEqual([childId, otherId, thirdId]);
   });
 
   it("外した枝と、消えた付箋につながる枝を消す", () => {
@@ -1224,6 +1356,16 @@ describe("applyAiSeatsServerMessage", () => {
     serverNow: 0,
   } satisfies ServerMessage;
 
+  it("持ち主が AI を外したら、その席を一覧から消す", () => {
+    const other = { seatId: "44444444-4444-4444-8444-444444444444" };
+    expect(
+      applyAiSeatsServerMessage([seat, other], {
+        type: "ai-seat:left",
+        seatId: seat.seatId,
+      }),
+    ).toEqual([other]);
+  });
+
   it("snapshot の AI の席で置き換え、欠落（旧サーバー）は席なしにする", () => {
     expect(applyAiSeatsServerMessage([seat], snapshot)).toEqual([]);
     expect(
@@ -1238,11 +1380,11 @@ describe("applyAiSeatsServerMessage", () => {
   });
 });
 
-describe("applyPerspectiveQuestionsServerMessage", () => {
-  const questions = {
+describe("applyWritingInterviewServerMessage", () => {
+  const interview = {
     phase: 1,
     step: 1,
-    questions: ["使う人は？", "反対する人は？", "ほかの業界なら？"],
+    prompts: ["使う人は？", "反対する人は？", "ほかの業界なら？"],
   };
   const snapshot = {
     type: "snapshot",
@@ -1257,32 +1399,129 @@ describe("applyPerspectiveQuestionsServerMessage", () => {
     serverNow: 0,
   } satisfies ServerMessage;
 
-  it("snapshot の問いで置き換え、欠落（旧サーバー）は問いなしにする", () => {
+  it("snapshot のインタビューで置き換え、欠落（旧サーバー）は無しにする", () => {
+    expect(applyWritingInterviewServerMessage([interview], snapshot)).toEqual(
+      [],
+    );
     expect(
-      applyPerspectiveQuestionsServerMessage([questions], snapshot),
-    ).toEqual([]);
-    expect(
-      applyPerspectiveQuestionsServerMessage([], {
+      applyWritingInterviewServerMessage([], {
         ...snapshot,
-        perspectiveQuestions: [questions],
+        writingInterviews: [interview],
       }),
-    ).toEqual([questions]);
+    ).toEqual([interview]);
   });
 
-  it("出た問いを足し、同じステップの問いは置き換えない（一度出たものは変えない）", () => {
+  it("出たインタビューを足し、同じステップの分は置き換えない（一度出たものは変えない）", () => {
     const ready = {
-      type: "perspective-questions:ready",
-      questions,
+      type: "writing-interview:ready",
+      interview,
     } satisfies ServerMessage;
-    expect(applyPerspectiveQuestionsServerMessage([], ready)).toEqual([
-      questions,
-    ]);
-    const other = { ...questions, questions: ["a", "b", "c"] };
+    expect(applyWritingInterviewServerMessage([], ready)).toEqual([interview]);
+    const other = { ...interview, prompts: ["a", "b", "c"] };
     expect(
-      applyPerspectiveQuestionsServerMessage([questions], {
-        type: "perspective-questions:ready",
-        questions: other,
+      applyWritingInterviewServerMessage([interview], {
+        type: "writing-interview:ready",
+        interview: other,
       }),
-    ).toEqual([questions]);
+    ).toEqual([interview]);
+  });
+});
+
+describe("applyGraphPositionsServerMessage", () => {
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: { kind: "free" },
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+  const cardId = "11111111-1111-4111-8111-111111111111";
+  const other = "22222222-2222-4222-8222-222222222222";
+
+  it("snapshot の位置に置き換え、欠落はどれも動かしていないとする", () => {
+    expect(
+      applyGraphPositionsServerMessage([], {
+        ...snapshot,
+        graphPositions: [{ cardId, x: 1, y: 2 }],
+      }),
+    ).toEqual([{ cardId, x: 1, y: 2 }]);
+    expect(
+      applyGraphPositionsServerMessage([{ cardId, x: 1, y: 2 }], snapshot),
+    ).toEqual([]);
+  });
+  it("動かしたカードの位置だけを変え、初めて動かしたカードは足す", () => {
+    const state = [
+      { cardId, x: 1, y: 2 },
+      { cardId: other, x: 5, y: 5 },
+    ];
+    expect(
+      applyGraphPositionsServerMessage(state, {
+        type: "graph-card:moved",
+        position: { cardId, x: 30, y: 40 },
+      }),
+    ).toEqual([
+      { cardId, x: 30, y: 40 },
+      { cardId: other, x: 5, y: 5 },
+    ]);
+    const added = "33333333-3333-4333-8333-333333333333";
+    expect(
+      applyGraphPositionsServerMessage([], {
+        type: "graph-card:moved",
+        position: { cardId: added, x: 7, y: 8 },
+      }),
+    ).toEqual([{ cardId: added, x: 7, y: 8 }]);
+  });
+});
+
+describe("applyOutcomeItemPositionsServerMessage", () => {
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: { kind: "free" },
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の位置に置き換え、欠落はどれも動かしていないとする", () => {
+    expect(
+      applyOutcomeItemPositionsServerMessage([], {
+        ...snapshot,
+        outcomeItemPositions: [{ item: "map", x: 1, y: 2 }],
+      }),
+    ).toEqual([{ item: "map", x: 1, y: 2 }]);
+    expect(
+      applyOutcomeItemPositionsServerMessage(
+        [{ item: "map", x: 1, y: 2 }],
+        snapshot,
+      ),
+    ).toEqual([]);
+  });
+  it("動かした札の位置だけを変え、初めて動かした札は足す", () => {
+    const state = [{ item: "map" as const, x: 1, y: 2 }];
+    expect(
+      applyOutcomeItemPositionsServerMessage(state, {
+        type: "outcome-item:moved",
+        position: { item: "map", x: 30, y: 40 },
+      }),
+    ).toEqual([{ item: "map", x: 30, y: 40 }]);
+    expect(
+      applyOutcomeItemPositionsServerMessage(state, {
+        type: "outcome-item:moved",
+        position: { item: "nextSteps", x: 7, y: 8 },
+      }),
+    ).toEqual([
+      { item: "map", x: 1, y: 2 },
+      { item: "nextSteps", x: 7, y: 8 },
+    ]);
   });
 });

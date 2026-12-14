@@ -30,7 +30,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 成果から続けたフリーボードの左に並ぶ、決定の札と戻る道。 */
+/** 成果から続けたフリーボードの左に並ぶ、決定の札。 */
 export const Default: Story = {};
 
 /** アイデアから始めた成果は、アイデアの札 1 枚だけ。 */
@@ -47,4 +47,10 @@ export const IdeaOnly: Story = {
 export const Sticky: Story = {
   name: "付箋の形",
   args: { noteStyle: "sticky" },
+};
+
+/** AI に一緒に頼む物として選べる板では、札を押すと選ぶ（選んだ札は輪で示す）。 */
+export const Selectable: Story = {
+  name: "選べる札",
+  args: { selected: new Set([2]), onSelect: () => {} },
 };

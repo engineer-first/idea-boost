@@ -25,6 +25,7 @@ export type BranchToolAction =
   | "connect"
   | "disconnect"
   | "arrange"
+  | "reorder"
   | "collapse"
   | "expand";
 

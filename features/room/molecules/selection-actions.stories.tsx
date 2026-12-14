@@ -77,15 +77,12 @@ export const Disabled: Story = {
   args: { count: 3, disabled: true, onDelete: fn() },
 };
 
-// フリーボードで枝を使えるとき、1 枚選ぶと伸ばす・並べ直す・外すが増える。
+// フリーボードで枝を使えるとき、1 枚選ぶと並べ直す・外すが増える。枝を足すのは付箋の端の＋とキーで行う。
 export const WithBranch: Story = {
   name: "枝（1 枚）",
   args: {
     branch: {
       actions: { grow: "a", disconnect: "a", arrange: "a", connect: null },
-      onGrow: () => true,
-      onAscend: () => true,
-      parentLabel: "新しい機能",
       onConnect: fn(),
       onDisconnect: fn(),
       onArrange: fn(),
@@ -93,10 +90,12 @@ export const WithBranch: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    canvas.getByRole("button", { name: "枝を伸ばす" }).click();
     await expect(
-      await canvas.findByRole("textbox", { name: "枝の先に書く" }),
-    ).toHaveFocus();
+      canvas.queryByRole("button", { name: "枝を伸ばす" }),
+    ).toBeNull();
+    await expect(
+      canvas.getByRole("button", { name: "枝を並べ直す" }),
+    ).toBeVisible();
   },
 };
 
@@ -112,32 +111,9 @@ export const WithBranchConnect: Story = {
         arrange: null,
         connect: { parentId: "a", childId: "b" },
       },
-      onGrow: () => true,
       onConnect: fn(),
       onDisconnect: fn(),
       onArrange: fn(),
     },
-  },
-};
-
-// マインドマップの真ん中の付箋で始めたときは、枝の欄を開いたまま始める。
-export const BranchContinuing: Story = {
-  name: "枝（欄を開いたまま始まる）",
-  args: {
-    branch: {
-      actions: { grow: "a", disconnect: null, arrange: null, connect: null },
-      onGrow: () => true,
-      startOpen: true,
-      parentLabel: "新しい機能",
-      onConnect: fn(),
-      onDisconnect: fn(),
-      onArrange: fn(),
-    },
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      canvas.getByRole("textbox", { name: "枝の先に書く" }),
-    ).toHaveFocus();
   },
 };

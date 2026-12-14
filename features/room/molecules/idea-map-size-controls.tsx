@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import toolMotion from "@/components/ui/tool-motion.module.css";
+import { Hint } from "@/components/ui/tooltip";
 import { IDEA_MAP_SIZE_LEVEL_RANGE } from "@/contracts/board";
 import { useCustomIdeaMapAxes } from "./idea-map-settings-context";
 
@@ -99,30 +100,32 @@ export function IdeaMapSizeControls({
           ) : null}
         </PopoverContent>
       </Popover>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className={toolMotion.touchTarget}
-        aria-label={t("decreaseLabel")}
-        title={t("decreaseTitle")}
-        disabled={disabledReason !== null || boundedLevel <= min}
-        onClick={() => onResize(Math.max(min, boundedLevel - 1))}
-      >
-        <Minus aria-hidden="true" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className={toolMotion.touchTarget}
-        aria-label={t("increaseLabel")}
-        title={t("increaseTitle")}
-        disabled={disabledReason !== null || boundedLevel >= max}
-        onClick={() => onResize(Math.min(max, boundedLevel + 1))}
-      >
-        <Plus aria-hidden="true" />
-      </Button>
+      <Hint label={t("decreaseTitle")}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className={toolMotion.touchTarget}
+          aria-label={t("decreaseLabel")}
+          disabled={disabledReason !== null || boundedLevel <= min}
+          onClick={() => onResize(Math.max(min, boundedLevel - 1))}
+        >
+          <Minus aria-hidden="true" />
+        </Button>
+      </Hint>
+      <Hint label={t("increaseTitle")}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className={toolMotion.touchTarget}
+          aria-label={t("increaseLabel")}
+          disabled={disabledReason !== null || boundedLevel >= max}
+          onClick={() => onResize(Math.min(max, boundedLevel + 1))}
+        >
+          <Plus aria-hidden="true" />
+        </Button>
+      </Hint>
       <span className="sr-only" role="status">
         {disabledReason ?? t("currentSize", { level: boundedLevel - min + 1 })}
       </span>

@@ -563,42 +563,137 @@ test("採用案を選んだ後もボードに留まり、全員に完了チェ�
   await expectLayout();
 });
 
-test("決定ステップは高得票でも全シールを22pxのまま付箋内に表示する", async () => {
+test("決定ステップは高得票でも札が付箋の下の辺にまたがる", async () => {
   await openStory("notes-notecard--result-with-many-votes");
   const card = page.getByTestId("note-card");
-  const subjective = page.getByTestId("dot-vote-sticker-image-subjective");
-  const objective = page.getByTestId("dot-vote-sticker-image-objective");
-
-  expect(await subjective.count()).toBe(12);
-  expect(await objective.count()).toBe(27);
-  for (const sticker of await subjective.or(objective).all()) {
-    const box = await sticker.boundingBox();
-    expect({ width: box?.width, height: box?.height }).toEqual({
-      width: 22,
-      height: 22,
-    });
-  }
-
   const cardBox = await card.boundingBox();
-  const resultsBox = await page.getByTestId("note-vote-results").boundingBox();
-  expect(resultsBox?.x).toBeGreaterThanOrEqual(cardBox?.x ?? Number.NaN);
-  expect((resultsBox?.x ?? 0) + (resultsBox?.width ?? 0)).toBeLessThanOrEqual(
-    (cardBox?.x ?? Number.NaN) + (cardBox?.width ?? 0),
-  );
-  expect((resultsBox?.y ?? 0) + (resultsBox?.height ?? 0)).toBeLessThanOrEqual(
-    (cardBox?.y ?? Number.NaN) + (cardBox?.height ?? 0),
-  );
+  const badgeBox = await page.getByTestId("note-vote-badge").boundingBox();
+  if (!cardBox || !badgeBox) throw new Error("札と付箋の位置が必要");
+  const cardBottom = cardBox.y + cardBox.height;
+  expect(badgeBox.y).toBeLessThan(cardBottom);
+  expect(badgeBox.y + badgeBox.height).toBeGreaterThan(cardBottom);
   await page.screenshot({ path: `${output}/vote-results-many.png` });
 });
 
-test("長文と結果行を分け、候補操作と決定済み印にも重ねない", async () => {
-  await openStory("notes-notecard--result-with-long-content");
-  const textBox = await page.getByRole("textbox").boundingBox();
-  const resultsBox = await page.getByTestId("note-vote-results").boundingBox();
-  expect((textBox?.y ?? 0) + (textBox?.height ?? 0)).toBeLessThanOrEqual(
-    resultsBox?.y ?? Number.NaN,
+test("四隅とも隣に掛かり、隣を決定して前に出しても、票の札の数字は隠れず、札どうしも重ならない", async () => {
+  await openStory(
+    "room-roomboardcanvas--result-vote-badges-surrounded-by-decided-note",
   );
+  await page.getByTestId("note-vote-badge").first().waitFor();
+  const result = await page.evaluate(() => {
+    const hidden: string[] = [];
+    const counts = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid^="dot-vote-badge-count-"]',
+      ),
+    ];
+    // 札は押せない（pointer-events: none）ので、確かめる間だけ当たるようにし、
+    // 数字の真ん中で一番上にある要素が数字そのものかを見る。
+    const probe = document.createElement("style");
+    probe.textContent =
+      '[data-testid="note-vote-badge"], [data-testid="note-vote-badge"] * { pointer-events: auto !important; }';
+    document.head.append(probe);
+    for (const count of counts) {
+      const box = count.getBoundingClientRect();
+      const top = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      if (top !== count)
+        hidden.push(
+          count.closest<HTMLElement>('[data-testid^="board-vote-badge-"]')
+            ?.dataset.testid ?? "札の層がない",
+        );
+    }
+    probe.remove();
+    const chips = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="note-vote-badge"]',
+      ),
+    ].map((badge) => badge.getBoundingClientRect());
+    let touching = 0;
+    for (const [index, a] of chips.entries())
+      for (const b of chips.slice(index + 1))
+        if (
+          a.left < b.right + 2 &&
+          b.left < a.right + 2 &&
+          a.top < b.bottom + 2 &&
+          b.top < a.bottom + 2
+        )
+          touching += 1;
+    const paper = document
+      .querySelector(
+        '[data-testid="board-note-surround-many"] [data-slot="sticky-note-paper"]',
+      )
+      ?.getBoundingClientRect();
+    const manyBadge = document
+      .querySelector(
+        '[data-testid="board-vote-badge-surround-many"] [data-testid="note-vote-badge"]',
+      )
+      ?.getBoundingClientRect();
+    return {
+      counts: counts.length,
+      hidden,
+      touching,
+      manyRatio: paper && manyBadge ? manyBadge.width / paper.width : null,
+    };
+  });
+  expect(result.counts).toBeGreaterThan(0);
+  expect(result.hidden).toEqual([]);
+  expect(result.touching).toBe(0);
+  // 票が多くても、札は付箋の幅の 6 割に収まる。
+  expect(result.manyRatio).not.toBeNull();
+  expect(result.manyRatio ?? 1).toBeLessThanOrEqual(0.6);
+  await page.screenshot({ path: `${output}/vote-badges-surrounded.png` });
+});
 
+test("重なった付箋でも、前に出さない票の札はほかの付箋に掛けない", async () => {
+  for (const storyId of [
+    "room-roomboardcanvas--result-vote-badges-on-overlapping-notes",
+    "room-roomboardcanvas--result-vote-badges-on-overlapping-bubbles",
+  ]) {
+    await openStory(storyId);
+    await page.getByTestId("note-vote-badge").first().waitFor();
+    const overlaps = await page.evaluate(() => {
+      const notes = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-testid^="board-note-"]',
+        ),
+      ];
+      const found: string[] = [];
+      let checked = 0;
+      for (const host of notes) {
+        // 札は付箋の重なりと別の、前の層（board-vote-badge-<id>）に描く。
+        const id = host.dataset.testid?.replace("board-note-", "");
+        const badge = document.querySelector<HTMLElement>(
+          `[data-testid="board-vote-badge-${id}"] [data-testid="note-vote-badge"]:not([data-raised])`,
+        );
+        if (!badge) continue;
+        checked += 1;
+        // 札の実際の大きさ（数字の桁や拡大を含む）で、ほかの付箋の紙面と比べる。
+        const b = badge.getBoundingClientRect();
+        for (const other of notes) {
+          if (other === host) continue;
+          const paper = other.querySelector('[data-slot="sticky-note-paper"]');
+          if (!paper) continue;
+          const p = paper.getBoundingClientRect();
+          if (
+            b.left < p.right &&
+            p.left < b.right &&
+            b.top < p.bottom &&
+            p.top < b.bottom
+          )
+            found.push(`${host.dataset.testid} -> ${other.dataset.testid}`);
+        }
+      }
+      return { found, checked };
+    });
+    expect(overlaps.checked).toBeGreaterThan(0);
+    expect(overlaps.found).toEqual([]);
+  }
+});
+
+test("票の札は候補操作と決定済み印に重ねない", async () => {
   for (const [storyId, controlName, objectiveCount] of [
     ["notes-notecard--result-with-candidate-action", "除外する", 8],
     ["notes-notecard--result-with-decision", "取り組む課題に決定済み", 10],

@@ -7,6 +7,8 @@ import {
   CARD_INSTRUCTION_MAX,
   GRAPH_BODY_MAX,
   GRAPH_CARDS_MAX,
+  GRAPH_CONTEXT_ITEMS_MAX,
+  GRAPH_CONTEXT_TEXT_MAX,
   GRAPH_MOCKUP_IMAGE_MAX,
   GRAPH_MOCKUP_LIKED_MAX,
   GRAPH_MOCKUP_SUMMARY_MAX,
@@ -483,6 +485,110 @@ describe("成果から PRD を組み立てるグラフ", () => {
     const graph = (await (await request(room.roomId)).json()) as GraphResponse;
     expect(graph.cards).toEqual([]);
     room.socket.ws.close();
+  });
+
+  describe("盤面で選んだ物を添えて頼む", () => {
+    it("添えた物は置いた人の AI にだけ経路と一緒に渡し、PRD は今の下書きを入れる", async () => {
+      const room = await complete();
+      await runInRoomDO(room.roomId, (instance) =>
+        instance.updateOutcomePrd(
+          host.sub,
+          { section: "problem", revision: 0, body: "相手を探す手間" },
+          "person",
+        ),
+      );
+      const parent = await create(room.roomId, { instruction: "困りごと" });
+      await answer(room.roomId, parent.id, "相手探しが面倒");
+      const response = await request(room.roomId, host, {
+        action: "create",
+        kind: "prompt",
+        parents: [parent.id],
+        instruction: "まとめて画面の流れに",
+        context: [
+          { kind: "note", text: "夜でも使いたい" },
+          { kind: "prd", text: "" },
+          { kind: "nextSteps", text: "12/20 に、3 人に見せる" },
+        ],
+        x: 0,
+        y: 0,
+      });
+      expect(response.status).toBe(200);
+      const graph = (await response.json()) as GraphResponse;
+      const card = graph.cards.at(-1);
+      if (!card) throw new Error("カードが置かれていない");
+      // 盤面に出すカードには、添えた物の中身を載せない。
+      expect(JSON.stringify(card)).not.toContain("夜でも使いたい");
+      const mine = await runInRoomDO(room.roomId, (instance) =>
+        instance.getGraphCardContext(host.sub, card.id),
+      );
+      expect(mine?.path.map((step) => step.id)).toEqual([parent.id]);
+      expect(mine?.card.context).toEqual([
+        { kind: "note", text: "夜でも使いたい" },
+        { kind: "prd", text: "## problem\n相手を探す手間" },
+        { kind: "nextSteps", text: "12/20 に、3 人に見せる" },
+      ]);
+      // ほかの閲覧者の AI には、添えた物を渡さない。
+      const others = await runInRoomDO(room.roomId, (instance) =>
+        instance.getGraphCardContext(guest.sub, card.id),
+      );
+      expect(others?.card.context).toBeUndefined();
+      // 添えずに置いたカードは、これまでどおり context を持たない。
+      const plain = await create(room.roomId, { instruction: "添えない" });
+      const plainContext = await runInRoomDO(room.roomId, (instance) =>
+        instance.getGraphCardContext(host.sub, plain.id),
+      );
+      expect(plainContext?.card.context).toBeUndefined();
+      room.socket.ws.close();
+    });
+
+    it("添える物が多すぎる・長すぎる・知らない種類は 400 で拒み、カードを置かない", async () => {
+      const room = await complete();
+      const base = {
+        action: "create",
+        kind: "prompt",
+        parents: [GRAPH_ROOT_ID],
+        instruction: "まとめて",
+        x: 0,
+        y: 0,
+      };
+      for (const context of [
+        Array.from({ length: GRAPH_CONTEXT_ITEMS_MAX + 1 }, () => ({
+          kind: "note",
+          text: "付箋",
+        })),
+        [{ kind: "note", text: "あ".repeat(GRAPH_CONTEXT_TEXT_MAX + 1) }],
+        [
+          { kind: "note", text: "あ".repeat(GRAPH_CONTEXT_TEXT_MAX / 2) },
+          { kind: "note", text: "い".repeat(GRAPH_CONTEXT_TEXT_MAX / 2 + 1) },
+        ],
+        [{ kind: "secret", text: "知らない種類" }],
+        [{ kind: "note", text: "余分", author: "誰か" }],
+        // PRD は読むときに全文へ差し替えるので、1 枚のカードに 1 つまで。
+        [
+          { kind: "prd", text: "" },
+          { kind: "prd", text: "" },
+        ],
+      ])
+        expect(
+          (await request(room.roomId, host, { ...base, context })).status,
+        ).toBe(400);
+      // 上限ちょうどまでは受ける。
+      expect(
+        (
+          await request(room.roomId, host, {
+            ...base,
+            context: [
+              { kind: "note", text: "あ".repeat(GRAPH_CONTEXT_TEXT_MAX) },
+            ],
+          })
+        ).status,
+      ).toBe(200);
+      const graph = (await (
+        await request(room.roomId)
+      ).json()) as GraphResponse;
+      expect(graph.cards).toHaveLength(1);
+      room.socket.ws.close();
+    });
   });
 
   describe("モックアップの画面", () => {

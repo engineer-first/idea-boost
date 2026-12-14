@@ -4,6 +4,7 @@ import { CircleAlert, Share2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { CopyInviteButton } from "./copy-invite-button";
 
@@ -101,23 +102,24 @@ function InviteUrlActionsContent({
       />
       {supported ? (
         <>
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-muted-foreground"
-            onClick={handleShare}
-            disabled={pending}
-            aria-busy={pending}
-            aria-label={t("shareLink")}
-            title={failed ? t("shareFailed") : t("openShareMenu")}
-            data-share-state={failed ? "error" : "idle"}
-          >
-            <ShareIcon
-              aria-hidden="true"
-              className={failed ? "text-destructive" : undefined}
-            />
-            {t("share")}
-          </Button>
+          <Hint label={failed ? t("shareFailed") : t("openShareMenu")}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-muted-foreground"
+              onClick={handleShare}
+              disabled={pending}
+              aria-busy={pending}
+              aria-label={t("shareLink")}
+              data-share-state={failed ? "error" : "idle"}
+            >
+              <ShareIcon
+                aria-hidden="true"
+                className={failed ? "text-destructive" : undefined}
+              />
+              {t("share")}
+            </Button>
+          </Hint>
           <span
             role="status"
             aria-live="polite"

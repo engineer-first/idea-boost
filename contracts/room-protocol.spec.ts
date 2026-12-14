@@ -5,6 +5,7 @@
 //   を返すことを保証する（接続維持の挙動は workers/room-protocol.spec.ts）
 import { describe, expect, it } from "vitest";
 import { IDEA_MAP_SIZE_LEVEL_RANGE, NOTE_FONT_SIZE_RANGE } from "./board";
+import { BOARD_STROKE_LIMIT } from "./board-stroke";
 import { buildLobbyPhase, buildPhaseStep } from "./phase.fixture";
 import {
   ClientMessageSchema,
@@ -905,6 +906,23 @@ describe("ClientMessageSchema", () => {
         ClientMessageSchema.safeParse({ type: "group:delete", ...bad }).success,
       ).toBe(false);
     }
+  });
+
+  it("group:arrange はフリーボードの新しいグループの名前を任意で受け、長すぎる名前や名前以外の文字列は断る", () => {
+    const base = {
+      type: "group:arrange",
+      operationId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      mode: "group",
+      noteIds: [USER_B],
+    };
+    expect(
+      ClientMessageSchema.parse({ ...base, name: "グループ A" }),
+    ).toMatchObject({ name: "グループ A" });
+    expect(ClientMessageSchema.safeParse(base).success).toBe(true);
+    for (const name of ["あ".repeat(51), 1, null])
+      expect(ClientMessageSchema.safeParse({ ...base, name }).success).toBe(
+        false,
+      );
   });
 
   it("note:create は不正な操作IDと作者・ルームIDを拒否する", () => {
@@ -1960,6 +1978,30 @@ describe("フリーボードのペン", () => {
     ).toMatchObject({ type: "stroke:delete" });
   });
 
+  it("消しゴムの 1 なぞりで消す線と、取り消しで戻す線を、まとめて id で送れる", () => {
+    for (const type of ["stroke:erase", "stroke:restore"]) {
+      expect(
+        ClientMessageSchema.parse({ type, strokeIds: [stroke.id] }),
+      ).toMatchObject({ type, strokeIds: [stroke.id] });
+      expect(
+        ClientMessageSchema.safeParse({ type, strokeIds: [] }).success,
+      ).toBe(false);
+      expect(
+        ClientMessageSchema.safeParse({
+          type,
+          strokeIds: Array.from(
+            { length: BOARD_STROKE_LIMIT + 1 },
+            () => stroke.id,
+          ),
+        }).success,
+      ).toBe(false);
+      expect(
+        ClientMessageSchema.safeParse({ type, strokeIds: ["not-a-guid"] })
+          .success,
+      ).toBe(false);
+    }
+  });
+
   it("サーバーは描いた人つきの線と、消えた線の id を届ける", () => {
     const authorId = "22222222-2222-4222-8222-222222222222";
     expect(
@@ -2062,6 +2104,40 @@ describe("フリーボードの枝", () => {
     ).toBe(false);
   });
 
+  it("つなぐときに兄弟のどれの前へ入れるかを指せる。null は最後で、id でない値は受けない", () => {
+    const connect = { type: "branch:connect", parentId, childId };
+    for (const beforeChildId of [operationId, null])
+      expect(
+        ClientMessageSchema.safeParse({ ...connect, beforeChildId }).success,
+      ).toBe(true);
+    for (const beforeChildId of ["first", 0, ""])
+      expect(
+        ClientMessageSchema.safeParse({ ...connect, beforeChildId }).success,
+      ).toBe(false);
+    // 足した枝は前からの形のまま（古いタブも読める）。順は別の知らせで配る。
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "branch:added",
+        branch: { parentId, childId },
+        beforeChildId: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      ServerMessageSchema.parse({
+        type: "branch:reordered",
+        childId,
+        beforeChildId: null,
+      }),
+    ).toMatchObject({ beforeChildId: null });
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "branch:reordered",
+        childId,
+        beforeChildId: "first",
+      }).success,
+    ).toBe(false);
+  });
+
   it("サーバーは足した枝と外した子の id を届ける", () => {
     expect(
       ServerMessageSchema.parse({
@@ -2091,5 +2167,55 @@ describe("demo:notes:add", () => {
       { type: "demo:notes:add", set: "hackathon", authorId: "x" },
     ])
       expect(ClientMessageSchema.safeParse(message).success).toBe(false);
+  });
+});
+
+describe("続きのキャンバスの成果の札（まとめマップ・次に試すこと）の位置", () => {
+  it("決まった札だけを、盤面の座標で動かせる", () => {
+    expect(
+      parseClientMessage(
+        JSON.stringify({
+          type: "outcome-item:move",
+          item: "map",
+          x: 10,
+          y: -20,
+        }),
+      ),
+    ).toEqual({ type: "outcome-item:move", item: "map", x: 10, y: -20 });
+    expect(
+      parseClientMessage(
+        JSON.stringify({
+          type: "outcome-item:move",
+          item: "nextSteps",
+          x: 0,
+          y: 0,
+        }),
+      ),
+    ).not.toBeNull();
+  });
+
+  it("知らない札・余計な項目・座標でない値は弾く", () => {
+    for (const message of [
+      { type: "outcome-item:move", item: "prd", x: 0, y: 0 },
+      { type: "outcome-item:move", item: "map", x: 0, y: 0, roomId: "x" },
+      { type: "outcome-item:move", item: "map", x: "0", y: 0 },
+      { type: "outcome-item:move", item: "map", x: Number.NaN, y: 0 },
+    ])
+      expect(parseClientMessage(JSON.stringify(message))).toBeNull();
+  });
+
+  it("動いた位置は全員に送り、入り直した人のスナップショットにも入る", () => {
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "outcome-item:moved",
+        position: { item: "nextSteps", x: 1, y: 2 },
+      }).success,
+    ).toBe(true);
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "outcome-item:moved",
+        position: { item: "map", x: 1, y: 2, extra: true },
+      }).success,
+    ).toBe(false);
   });
 });

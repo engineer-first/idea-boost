@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
-import { RecipeConsultPanel } from "./recipe-consult-panel";
+import { RecipeConsultPanel, RecipeSampleChips } from "./recipe-consult-panel";
 
 const consultation = recipeConsultationFixture;
 
@@ -55,8 +55,8 @@ describe("開始待ちで AI に流れを相談する欄", () => {
     });
   });
 
-  it("失敗したときや回数を使い切ったときも、見本から直接選べる", () => {
-    const { onApply } = renderPanel({
+  it("失敗したときや回数を使い切ったときは、相談の入力を出さない", () => {
+    renderPanel({
       state: { remaining: 0, consultations: [] },
       failed: true,
       disabled: true,
@@ -65,8 +65,6 @@ describe("開始待ちで AI に流れを相談する欄", () => {
     expect(
       screen.queryByRole("button", { name: "AI に相談" }),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /書いて決めるだけ/ }));
-    expect(onApply).toHaveBeenCalledWith("express", null);
   });
 
   it("返事を待つ間は考え中と出し、もう一度は送れない", () => {
@@ -76,7 +74,7 @@ describe("開始待ちで AI に流れを相談する欄", () => {
 });
 
 describe("いま当たっている見本", () => {
-  it("同じ見本のカードとチップを押された形で示す", () => {
+  it("同じ見本のカードを押された形で示す", () => {
     renderPanel({
       state: { remaining: 1, consultations: [recipeConsultationFixture] },
       currentRecipeId: "quick",
@@ -85,14 +83,7 @@ describe("いま当たっている見本", () => {
     expect(
       within(card).getByRole("button", { name: "この流れにする" }),
     ).toHaveAttribute("aria-pressed", "true");
-    expect(
-      screen.getByRole("button", { name: /^投票だけで決める/ }),
-    ).toHaveAttribute("aria-pressed", "true");
-    expect(
-      screen.getByRole("button", { name: /^課題からアイデアまで/ }),
-    ).toHaveAttribute("aria-pressed", "false");
   });
-
   it("相談を送れない間は、場面を書いても送らない", () => {
     const { onConsult } = renderPanel({ disabled: true });
     fireEvent.change(screen.getByRole("textbox", { name: "どんな場面？" }), {
@@ -109,5 +100,33 @@ describe("いま当たっている見本", () => {
     expect(
       screen.getByText("入力は AI の学習に使われません"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("見本のチップ", () => {
+  it("AI に相談しなくても見本から直接選べ、いま当たっている見本を押された形で示す", () => {
+    const onApply = vi.fn();
+    render(
+      <RecipeSampleChips
+        applyDisabled={false}
+        currentRecipeId="quick"
+        onApply={onApply}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: /^投票だけで決める/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("button", { name: /^課題からアイデアまで/ }),
+    ).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: /書いて決めるだけ/ }));
+    expect(onApply).toHaveBeenCalledWith("express", null);
+  });
+
+  it("相談の欄そのものには、見本のチップを持たない", () => {
+    renderPanel();
+    expect(
+      screen.queryByRole("button", { name: /^書いて決めるだけ/ }),
+    ).not.toBeInTheDocument();
   });
 });

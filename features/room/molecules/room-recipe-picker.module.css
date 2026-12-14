@@ -69,6 +69,14 @@
   }
 }
 
+/* 作成の欄の外に出した一覧。作成中に止めるための囲みで、見た目は持たない。 */
+.portal {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* 開いたプリセットは淡い面に並べ、選んだものだけ白い面と選択の色の枠にする。 */
 .panel {
   display: grid;
@@ -172,7 +180,8 @@
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
-.picker:disabled .custom {
+.picker:disabled .custom,
+.portal:disabled .custom {
   border: 1px dashed var(--ib-color-line-strong);
   background: transparent;
   box-shadow: none;

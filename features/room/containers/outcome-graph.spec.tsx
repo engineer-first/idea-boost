@@ -2,12 +2,17 @@
 // カードを選ぶ・置く・合流させる・自分の Claude で実行する流れを確かめる。
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Awareness } from "y-protocols/awareness";
+import type * as Y from "yjs";
 import { GRAPH_ROOT_ID, type GraphResponse } from "@/contracts/outcome-graph";
 import {
   emptyGraphResponseFixture,
   graphResponseFixture,
   GRAPH_FIXTURE_IDS as ids,
 } from "@/contracts/outcome-graph.fixture";
+import { prdResponseFixture } from "@/contracts/outcome-prd.fixture";
+import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
+import type { PrdDocConnection } from "../logic/use-prd-doc";
 import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
 import { OutcomeGraph } from "./outcome-graph";
 
@@ -197,4 +202,39 @@ it("決めていない課題・問い（フリーボードから決めた部屋�
   const root = await screen.findByRole("button", { name: /決めた内容/ });
   expect(root).toHaveTextContent("駅前で朝市を開く");
   expect(root).not.toHaveTextContent("—");
+});
+
+it("成果の PRD にすでに書いた節と AI が書いた版を、PRD の欄で読める", async () => {
+  const prd = prdResponseFixture();
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockImplementation(async (input: RequestInfo | URL) =>
+        String(input).endsWith("/prd")
+          ? Response.json(prd)
+          : Response.json(graphResponseFixture()),
+      ),
+  );
+  // 文書の接続の代わり。つないだら、保存済みの節の本文が届いたことにする。
+  const connectPrd = (doc: Y.Doc): PrdDocConnection => ({
+    awareness: new Awareness(doc),
+    onSync: (listener) =>
+      queueMicrotask(() => {
+        for (const section of prd.sections)
+          doc.getText(prdDocTextKey(section.key)).insert(0, section.body);
+        listener(true);
+      }),
+    onStatus: () => {},
+    onClosed: () => {},
+    destroy: () => {},
+  });
+  render(<OutcomeGraph roomId="room" signedIn connectPrd={connectPrd} />);
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "PRD" }));
+  const ai = prd.sections.find((section) => section.author === "ai");
+  if (!ai) throw new Error("AI の節がありません");
+  const solution = await screen.findByRole("group", { name: "解決策" });
+  // 節の本文は文書がつながってから届くので、出るのを待つ。
+  expect(await within(solution).findByText(ai.body)).toBeVisible();
+  expect(within(solution).getByText("AI が書きました")).toBeVisible();
 });

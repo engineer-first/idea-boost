@@ -22,24 +22,33 @@ vi.mock("next/navigation", () => ({
   notFound: mocks.notFound,
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
-vi.mock("@/features/completed-rooms", async (original) => ({
-  ...(await original<typeof import("@/features/completed-rooms")>()),
-  CompletedRooms: ({ accountLink }: { accountLink?: ReactNode }) => (
-    <div>一覧コンテナ{accountLink}</div>
-  ),
-  CompletedRoomDetail: ({
-    roomId,
-    accountLink,
-    continueEntry,
+vi.mock("@/features/room-lifecycle", async (original) => ({
+  ...(await original<typeof import("@/features/room-lifecycle")>()),
+  OpenOutcomeBoard: ({
+    fallback,
+    checkInReturn,
   }: {
-    roomId: string;
-    accountLink?: ReactNode;
-    continueEntry?: ReactNode;
+    fallback: ReactNode;
+    checkInReturn?: boolean;
   }) => (
     <div>
-      詳細コンテナ {roomId}
-      {accountLink}
-      {continueEntry}
+      盤面へ入る{checkInReturn ? "（チェックインの戻り）" : ""}
+      <div hidden>{fallback}</div>
+    </div>
+  ),
+}));
+vi.mock("@/features/completed-rooms", async (original) => ({
+  ...(await original<typeof import("@/features/completed-rooms")>()),
+  CompletedOutcome: ({
+    roomId,
+    openBoard,
+  }: {
+    roomId: string;
+    openBoard: ReactNode;
+  }) => (
+    <div>
+      読むだけの成果 {roomId}
+      {openBoard}
     </div>
   ),
 }));
@@ -48,25 +57,47 @@ import Page, { generateMetadata } from "./page";
 
 const id = "11111111-1111-4111-8111-111111111111";
 beforeEach(() => vi.clearAllMocks());
-it("ゲスト本人は成果コンテナを描画する", async () => {
-  mocks.user.mockResolvedValue({ kind: "guest", sub: "guest", email: null });
+it("成果を開いたら、最初から盤面へ入る。入らない人には成果を読むだけの形と、移って盤面を開くボタンを用意する", async () => {
+  mocks.user.mockResolvedValue({ kind: "account", sub: "account" });
   render(
     await Page({
       searchParams: Promise.resolve({}),
       params: Promise.resolve({ id }),
     }),
   );
-  expect(screen.getByText(/詳細コンテナ/)).toBeVisible();
+  expect(screen.getByText("盤面へ入る")).toBeVisible();
+  expect(screen.getByText(/読むだけの成果/)).not.toBeVisible();
   expect(
-    screen.getByRole("button", {
-      name: "Googleと連携",
+    screen.getByRole("button", { name: "盤面を開く", hidden: true }),
+  ).toBeInTheDocument();
+});
+it.each([
+  [{ view: "page" }],
+  [{ step: "canvas" }],
+  [{ step: "mockup" }],
+  [{ account_link: "linked" }],
+  [{ account_link: "google_account_in_use" }],
+  [{ view: "page", checkin: "1", account_link: "linked" }],
+])("古いアドレスの印（%o）が付いていても、盤面へ入る", async (query) => {
+  mocks.user.mockResolvedValue({ kind: "guest", sub: "guest" });
+  render(
+    await Page({
+      searchParams: Promise.resolve(query),
+      params: Promise.resolve({ id }),
     }),
-  ).toBeVisible();
-  // 見返せる本人は、決めた 3 件を置いたフリーボードで続けられる。
-  expect(
-    screen.getByRole("button", { name: "続きのキャンバスを開く" }),
-  ).toBeVisible();
-  expect(mocks.redirect).not.toHaveBeenCalled();
+  );
+  expect(screen.getByText(/盤面へ入る/)).toBeVisible();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+it("カレンダーの予定の戻り（?checkin=1）は、盤面で次の一歩の欄を開けるよう渡す", async () => {
+  mocks.user.mockResolvedValue({ kind: "account", sub: "account" });
+  render(
+    await Page({
+      searchParams: Promise.resolve({ checkin: "1" }),
+      params: Promise.resolve({ id }),
+    }),
+  );
+  expect(screen.getByText("盤面へ入る（チェックインの戻り）")).toBeVisible();
 });
 it("本人情報が無いときは自動遷移せず、Googleは元の成果へ・ゲストはホームへ進む始め方の選択へ案内する", async () => {
   mocks.user.mockResolvedValue(null);
@@ -105,46 +136,6 @@ it("不正IDは本人情報が無くてもnotFoundにする", async () => {
     }),
   ).rejects.toThrow("notFound");
   expect(mocks.user).not.toHaveBeenCalled();
-});
-
-it("アカウント本人には連携済み表示を出して連携ボタンを出さない", async () => {
-  mocks.user.mockResolvedValue({ kind: "account", sub: "account" });
-  render(
-    await Page({
-      params: Promise.resolve({ id }),
-      searchParams: Promise.resolve({}),
-    }),
-  );
-  expect(screen.getByText(/Google連携済み/)).toBeVisible();
-  expect(
-    screen.queryByRole("button", {
-      name: "Googleと連携",
-    }),
-  ).not.toBeInTheDocument();
-});
-it("有効な連携結果を表示する", async () => {
-  mocks.user.mockResolvedValue({ kind: "guest", sub: "guest" });
-  const account_link = "google_account_in_use";
-  render(
-    await Page({
-      params: Promise.resolve({ id }),
-      searchParams: Promise.resolve({ account_link }),
-    }),
-  );
-  expect(screen.getByRole("status")).toHaveTextContent(
-    "このGoogleアカウントは別の記録で使われているため",
-  );
-});
-it("不正な連携結果は表示しない", async () => {
-  mocks.user.mockResolvedValue({ kind: "guest", sub: "guest" });
-  const account_link = "invalid";
-  render(
-    await Page({
-      params: Promise.resolve({ id }),
-      searchParams: Promise.resolve({ account_link }),
-    }),
-  );
-  expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 
 it.each([

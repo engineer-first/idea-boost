@@ -41,7 +41,13 @@ async function findNote(): Promise<Target | null> {
     )) {
       // 自分のシールがまだ無く、ほかの付箋と重ならない付箋を選ぶ
       // （シールがあればタップは外す操作になり、重なりがあれば隣の付箋に当たる）。
-      if (card.querySelector("[data-vote-sticker-id]")) continue;
+      // 札は付箋の重なりと別の、前の層（board-vote-badge-<id>）に描く。
+      if (
+        document.querySelector(
+          `[data-testid="board-vote-badge-${card.dataset.noteId}"] [data-vote-sticker-id]`,
+        )
+      )
+        continue;
       const r = card.getBoundingClientRect();
       const cards = document.querySelectorAll<HTMLElement>(
         "[data-testid='note-card'][data-note-id]",
@@ -79,7 +85,7 @@ async function findNote(): Promise<Target | null> {
 
 function ownStickers(noteId: string) {
   return page.locator(
-    `[data-testid='note-card'][data-note-id='${noteId}'] [data-vote-sticker-id]`,
+    `[data-testid='board-vote-badge-${noteId}'] [data-vote-sticker-id]`,
   );
 }
 
@@ -138,7 +144,7 @@ describe.skipIf(!includeMobile).each([
     expect(await page.getByTestId("vote-swipe-deck").count()).toBe(0);
     const tile = page
       .getByTestId("vote-palette-hud")
-      .getByRole("button", { name: /「いいね」シール 残り/ });
+      .getByRole("button", { name: /客観 いいねシール 残り/ });
     const remaining = async () =>
       Number(
         /残り\s*(\d+)/.exec((await tile.getAttribute("aria-label")) ?? "")?.[1],

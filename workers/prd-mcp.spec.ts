@@ -67,20 +67,23 @@ function cookiesOf(response: Response): string {
     .join("; ");
 }
 
-async function register(clientName = "Claude"): Promise<string> {
+async function register(
+  clientName = "Claude",
+  redirect = redirectUri,
+): Promise<string> {
   const response = await call("/api/oauth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       client_name: clientName,
-      redirect_uris: [redirectUri],
+      redirect_uris: [redirect],
       token_endpoint_auth_method: "none",
     }),
   });
   expect(response.status).toBe(201);
   return ((await response.json()) as { client_id: string }).client_id;
 }
-async function authorizeUrl(clientId: string) {
+async function authorizeUrl(clientId: string, redirect = redirectUri) {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = base64url(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
@@ -88,7 +91,7 @@ async function authorizeUrl(clientId: string) {
   const query = new URLSearchParams({
     response_type: "code",
     client_id: clientId,
-    redirect_uri: redirectUri,
+    redirect_uri: redirect,
     state: "state-1",
     code_challenge: challenge,
     code_challenge_method: "S256",
@@ -326,6 +329,35 @@ describe("自分の AI からつなぐ MCP", () => {
     });
     expect(denied.status).toBe(302);
     expect(denied.headers.get("Location")).toContain("error=access_denied");
+  });
+
+  it("許可の画面のフォームは、許可した後に AI の送り先（このパソコンの中のアプリを含む）へ移れる", async () => {
+    // ブラウザは form-action を送信後の転送先にも当てる。'self' だけだと、許可しても AI へ戻れない。
+    const loopback = "http://localhost:63466/callback";
+    const { path } = await authorizeUrl(
+      await register("Claude Code", loopback),
+      loopback,
+    );
+    const session = await sessionCookieFor(host);
+    const consent = await call(path, { headers: { Cookie: session } });
+    const policy = consent.headers.get("Content-Security-Policy") ?? "";
+    const formAction = policy
+      .split(";")
+      .map((directive) => directive.trim())
+      .find((directive) => directive.startsWith("form-action"));
+    expect(formAction?.split(" ")).toEqual([
+      "form-action",
+      "'self'",
+      "http://localhost:63466",
+    ]);
+
+    // 送り先を確かめられなかった画面（つなげない人）は、自分の外へ送らせない。
+    const visitor = await call(path, {
+      headers: { Cookie: await sessionCookieFor(guestOnly) },
+    });
+    expect(visitor.headers.get("Content-Security-Policy")).toContain(
+      "form-action 'self';",
+    );
   });
 
   it("許可ドメインの外の人には許可させず、許可した後に絞られたり退会したりしたら使えなくする", async () => {
