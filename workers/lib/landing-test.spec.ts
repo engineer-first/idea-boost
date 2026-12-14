@@ -47,6 +47,7 @@ describe("isCrawler", () => {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.20.0",
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+    "Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
   ])("ふつうのブラウザ・アプリ内ブラウザは人として扱う（%s）", (ua) => {
     expect(isCrawler(ua)).toBe(false);
   });
@@ -122,6 +123,18 @@ describe("assignLandingVariant", () => {
     );
     expect(request.headers.has(LANDING_VARIANT_HEADER)).toBe(false);
     expect(setCookie).toBeNull();
+  });
+
+  it("クローラーが / に同名のヘッダーを付けてきても捨てる（今の LP のキャッシュを汚さない）", () => {
+    const { request } = assignLandingVariant(
+      get("/", {
+        "user-agent": "Googlebot/2.1",
+        [LANDING_VARIANT_HEADER]: "b",
+      }),
+      RUNNING,
+      () => 0.7,
+    );
+    expect(request.headers.has(LANDING_VARIANT_HEADER)).toBe(false);
   });
 
   it("利用者が送ってきた同名のヘッダーは捨てる", () => {

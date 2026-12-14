@@ -488,6 +488,7 @@ ORDER BY card
 - 検索・AI：クローラー・リンクのプレビュー取得・Lighthouse など（User-Agent で判定）、ログイン中の人、`/en` には変種を付けず今の LP を返す。替えるのは画面の文言だけで、title・description・構造化データ・llms.txt・リンクカードは変えない。
 - 計測：ブラウザの計測が Cookie を読み、`lp_test`・`lp_variant` を super property として最初の `$pageview` から全イベントに載せる。PostHog のフィーチャーフラグ・実験は使わない（フラグの取得を待つと 1 画面目が遅れるかちらつき、サーバーで取ると毎回 PostHog への往復が要るため）。費用は増えない。
 - 始めるとき：`contracts/landing-test.ts` の `LANDING_TEST.variants` に変種の名前を足し、`features/landing/logic/landing-variants.ts` の `LANDING_VARIANTS` に中身（今は 1 画面目の見出し `hero`）を書く。コピー以外を比べるときは `LandingVariant` に項目を足して `LandingView` で読む。別のテストに替えるときは `LANDING_TEST.id` も替える。変種が 1 つ（対照だけ）なら何もしない。
+- 数えるのは `/` を読み込んで計測が始まった訪問。ほかのページから画面内の移動で `/` に来た訪問には変種が載らない（偏りは出ず、数が少し減るだけ）。
 - 同時に走らせるのは対照と挑戦者の 2 つまで。訪問は週 50 人ほどなので、各変種に 200 人ほど（約 2 か月）集まるまでは判定しない。ボタンの率に 2 倍ほどの差が続いたら勝ちとみなし、それより小さい差は決めずに次の案へ替える。
 - 今のテスト：`hero-copy-1`（2026-12-14〜、対照だけ。挑戦者はキャッチコピーの見比べでオーナーが選んだ案を足す）。
 
@@ -498,6 +499,12 @@ WITH visits AS (
   FROM events
   WHERE event = '$pageview' AND properties.$pathname = '/'
     AND toString(properties.lp_test) = 'hero-copy-1'
+    AND coalesce(toString(properties.is_team), '') != 'true'
+    -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE properties.utm_source = 'agent-check'
+    )
   GROUP BY distinct_id
 )
 SELECT visits.variant AS variant,

@@ -22,7 +22,7 @@ const COOKIE_MAX_AGE_SECONDS = 90 * 24 * 60 * 60;
  * ブラウザ名が続くだけで、これらの語を含まない（LINE などのアプリ内ブラウザも含まない）。
  */
 const CRAWLER =
-  /bot\b|bot\/|crawl|spider|slurp|archiver|facebookexternalhit|meta-externalagent|externalhit|chatgpt|claude-|anthropic|perplexity|bytespider|ccbot|cohere|google-|googleother|applebot|duckassist|mediapartners|feedfetcher|inspectiontool|lighthouse|headless|preview|embedly|validator|curl\/|wget|python|go-http|java\/|node-fetch|axios|okhttp|scrapy|whatsapp/i;
+  /bot(?:\/|;|\)|-|$)|crawl|spider|slurp|archiver|facebookexternalhit|meta-externalagent|externalhit|chatgpt|claude-|anthropic|perplexity|bytespider|ccbot|cohere|google-|googleother|applebot|duckassist|mediapartners|feedfetcher|inspectiontool|lighthouse|headless|preview|embedly|validator|curl\/|wget|python|go-http|java\/|node-fetch|axios|okhttp|scrapy|whatsapp/i;
 
 export function isCrawler(userAgent: string | null): boolean {
   if (!userAgent) return true;
