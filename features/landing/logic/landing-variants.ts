@@ -46,8 +46,9 @@ export const LANDING_VARIANTS: Record<LandingVariantId, LandingVariant> = {
   /** オーナーの案「デザインスプリントをアプリで。」。型を進行役なしで回せることを言う。 */
   "design-sprint": {
     hero: {
-      heading: ["デザインスプリントを、", "アプリで。"],
-      headingAccent: "アプリで。",
+      // スマホ（390px）でも 1 行目が折れないよう、助詞と読点を付けない（「を、」だけが次の行に落ちるため）。
+      heading: ["デザインスプリント", "アプリでやろう。"],
+      headingAccent: "アプリでやろう。",
       subheading: [
         "困りごとから一案に決めるまでを、",
         "進行役なしでチームで回す。",
