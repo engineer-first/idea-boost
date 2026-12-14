@@ -28,6 +28,7 @@ export function GraphComposer({
   chips,
   focusKey = 0,
   placedRunUrl,
+  onRun,
 }: {
   /** 「#2・#3 の先に書く」のように、どこから続けるか。書けないときは選んだカードの番号。 */
   from: string;
@@ -46,6 +47,8 @@ export function GraphComposer({
   focusKey?: number;
   /** 選んだままで置いたカードを、自分の Claude で実行する入口。 */
   placedRunUrl?: string;
+  /** 「自分の Claude で実行」を押した。置いた直後の入口（placed）か、選んだ回答待ちのカード（card）か。 */
+  onRun?: (from: "placed" | "card") => void;
 }) {
   const t = useTranslations("app.outcomeGraph");
   const headingId = useId();
@@ -156,6 +159,7 @@ export function GraphComposer({
                   href={placedRunUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => onRun?.("placed")}
                 >
                   {t("run")}
                   <ExternalLink aria-hidden="true" />
@@ -170,7 +174,12 @@ export function GraphComposer({
       ) : mode.kind === "run" ? (
         <div className="space-y-2">
           <Button asChild className="min-h-11">
-            <a href={mode.url} target="_blank" rel="noopener noreferrer">
+            <a
+              href={mode.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onRun?.("card")}
+            >
               {t("run")}
               <ExternalLink aria-hidden="true" />
             </a>

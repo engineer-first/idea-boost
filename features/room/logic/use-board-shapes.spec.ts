@@ -8,7 +8,12 @@ import {
   toBoardShapeUpdate,
 } from "@/contracts/board-shape";
 import { buildBoxShape, buildTextShape } from "@/contracts/board-shape.fixture";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { useBoardShapes } from "./use-board-shapes";
+
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
 
 const box = buildBoxShape({ z: 1 });
 type BoxUpdate = Extract<BoardShapeUpdate, { width: number }>;
@@ -263,5 +268,49 @@ describe("useBoardShapes", () => {
     act(() => hook.result.current.erase([draft.id]));
     act(() => hook.result.current.undo());
     expect(hook.result.current.canUndo).toBe(false);
+  });
+});
+
+describe("置いた物の計測", () => {
+  it("図形・線・矢印・文字を置いたら種類だけを送る（色・位置・文字は送らない）", () => {
+    vi.mocked(captureAnalyticsEvent).mockClear();
+    const { hook } = setup();
+    act(() => hook.result.current.add(draft));
+    act(() =>
+      hook.result.current.add({
+        id: "77777777-7777-4777-8777-777777777778",
+        kind: "arrow",
+        color: "blue",
+        opacity: 100,
+        x1: 0,
+        y1: 0,
+        x2: 100,
+        y2: 50,
+      } as BoardShapeDraft),
+    );
+    act(() =>
+      hook.result.current.commitNewText(
+        { x: 10, y: 20, color: "black", size: "m" },
+        "ひみつのメモ",
+      ),
+    );
+    expect(vi.mocked(captureAnalyticsEvent).mock.calls).toEqual([
+      ["free_board_shape_added", { kind: "ellipse" }],
+      ["free_board_shape_added", { kind: "arrow" }],
+      ["free_board_shape_added", { kind: "text" }],
+    ]);
+  });
+
+  it("板がいっぱいで置かれないときは数えない", () => {
+    vi.mocked(captureAnalyticsEvent).mockClear();
+    const full = Array.from({ length: BOARD_SHAPE_LIMIT }, (_, index) =>
+      buildBoxShape({
+        id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+        z: index,
+      }),
+    );
+    const { hook } = setup(full);
+    act(() => hook.result.current.add(draft));
+    expect(captureAnalyticsEvent).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,16 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { OutcomeBreakDialog } from "./outcome-break-dialog";
+
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(captureAnalyticsEvent).mockClear();
+});
 
 const base = {
   idea: "駅までの屋根マップ",
@@ -76,4 +85,36 @@ it("PRD ができた後は、PRD の道を盤面の地図と同じ「PRD を開�
   );
   expect(screen.getByRole("button", { name: /PRD を開く/ })).toBeVisible();
   expect(screen.queryByRole("button", { name: /PRD を作る/ })).toBeNull();
+});
+
+describe("一区切りの札の計測", () => {
+  it("出たら 1 度だけ数え、閉じて開き直しても数え直さない", () => {
+    const { rerender } = render(<OutcomeBreakDialog {...base} open={false} />);
+    expect(captureAnalyticsEvent).not.toHaveBeenCalled();
+    rerender(<OutcomeBreakDialog {...base} open />);
+    rerender(<OutcomeBreakDialog {...base} open={false} />);
+    rerender(<OutcomeBreakDialog {...base} open />);
+    expect(
+      vi
+        .mocked(captureAnalyticsEvent)
+        .mock.calls.filter(([event]) => event === "outcome_break_shown"),
+    ).toEqual([["outcome_break_shown", {}]]);
+  });
+
+  it("押した道の種類と、閉じたことを送る（アイデアの文は送らない）", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<OutcomeBreakDialog {...base} open />);
+    await user.click(screen.getByRole("button", { name: "持って帰る" }));
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("outcome_break_chosen", {
+      path: "take",
+    });
+    rerender(<OutcomeBreakDialog {...base} open />);
+    await user.click(screen.getByRole("button", { name: "盤面を見る" }));
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("outcome_break_chosen", {
+      path: "close",
+    });
+    expect(
+      JSON.stringify(vi.mocked(captureAnalyticsEvent).mock.calls),
+    ).not.toContain(base.idea);
+  });
 });
