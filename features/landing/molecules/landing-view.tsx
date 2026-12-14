@@ -13,6 +13,7 @@ import {
   landingHeadingClass,
   landingLinkClass,
 } from "../logic/landing-styles";
+import type { LandingVariant } from "../logic/landing-variants";
 import styles from "./landing.module.css";
 import { LandingBackgroundSection } from "./landing-background-section";
 import { LandingFaqSection } from "./landing-faq-section";
@@ -32,6 +33,8 @@ export type LandingViewProps = {
   locale: AppLocale;
   /** ブラウザが望む言語。表示中と違うときだけ、その言語の版への案内を出す。 */
   browserLocale?: AppLocale;
+  /** A/B テストで見せる変種（features/landing/logic/landing-variants.ts）。無ければ今の LP。 */
+  variant?: LandingVariant | null;
 };
 
 export function LandingView({
@@ -39,6 +42,7 @@ export function LandingView({
   entry,
   locale,
   browserLocale = locale,
+  variant,
 }: LandingViewProps) {
   const copy = getLandingContent(locale).landingCopy;
   const otherLanguage =
@@ -128,7 +132,11 @@ export function LandingView({
           </div>
         </div>
       </header>
-      <LandingHeroSection locale={locale} entry={entry} />
+      <LandingHeroSection
+        locale={locale}
+        entry={entry}
+        heroCopy={variant?.hero}
+      />
       {/* 節ごとに地の色を変えて、画面の端まで塗る（場面の色 → 空色 → 薄紫 → 白 → 締めの黄） */}
       <LandingFlowStory
         locale={locale}

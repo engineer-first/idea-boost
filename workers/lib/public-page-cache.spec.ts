@@ -1,6 +1,7 @@
 // 公開の静的ページ（LP・解説・規約など）を、ログインしていない閲覧者にだけ
 // Cloudflare のキャッシュから返す。ログイン中や利用者のデータがある画面は今までどおり毎回描く。
 import { describe, expect, it, vi } from "vitest";
+import { LANDING_VARIANT_HEADER } from "../../contracts/landing-test";
 import { SESSION_COOKIE_NAME } from "../../contracts/session";
 import { publicPageCacheKey, servePublicPage } from "./public-page-cache";
 
@@ -99,6 +100,19 @@ describe("publicPageCacheKey", () => {
         VERSION,
       ),
     ).toBe(en);
+  });
+
+  it("LP の変種（Worker が付けたヘッダー）ごとに別のキーにし、変種なし（クローラー）とも分ける", () => {
+    const none = publicPageCacheKey(get("/"), VERSION);
+    const control = publicPageCacheKey(
+      get("/", { headers: { [LANDING_VARIANT_HEADER]: "control" } }),
+      VERSION,
+    );
+    const b = publicPageCacheKey(
+      get("/", { headers: { [LANDING_VARIANT_HEADER]: "b" } }),
+      VERSION,
+    );
+    expect(new Set([none, control, b]).size).toBe(3);
   });
 });
 

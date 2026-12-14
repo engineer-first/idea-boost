@@ -6,6 +6,7 @@
 // （セッションの Cookie なし・GET・クエリなし・RSC でない・公開ページのパス）に限って保存する。
 // キーにはデプロイの版を入れ、デプロイすると古いキャッシュ（古い JS・CSS を指す HTML）を使わない。
 import { resolveAppLocale } from "../../contracts/app-locale";
+import { LANDING_VARIANT_HEADER } from "../../contracts/landing-test";
 import { SESSION_COOKIE_NAME } from "../../contracts/session";
 
 /** CDN に置いておく秒数。解説の更新はデプロイで入れ替わるので、短めでよい。 */
@@ -20,6 +21,7 @@ const CACHE_STATUS_HEADER = "x-ideaboost-cache";
  * 読むと、キーに入らない違いが別の閲覧者に返る。
  * 例外：/ と /en はログイン中だけ ?view=lp を、/ はリンクカードの出し分けに ?utm_content を読む。
  * クエリ付きの要求はキャッシュしないので混ざらない（この条件を緩めるときは見直す）。
+ * / は A/B テストの変種（Worker が付けるヘッダー）も読むので、変種をキーに入れる。
  */
 const PUBLIC_PAGES = new Set(["/", "/en", "/terms", "/privacy", "/security"]);
 const PUBLIC_SECTIONS = ["/guides", "/en/guides"];
@@ -65,6 +67,8 @@ export function publicPageCacheKey(
   const locale = resolveAppLocale(request.headers.get("accept-language"));
   const key = new URL(url.pathname, url.origin);
   key.searchParams.set("__ib_locale", locale);
+  const variant = request.headers.get(LANDING_VARIANT_HEADER);
+  if (variant) key.searchParams.set("__ib_lp", variant);
   key.searchParams.set("__ib_version", version);
   return key.toString();
 }

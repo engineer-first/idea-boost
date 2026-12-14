@@ -28,6 +28,7 @@
 | 押したボタン・操作の種類と成功・失敗（下の表のイベント）、ルームが進んだステップの種類と番号、参加人数の帯、成果画面の「次の一歩」で保存した欄の種類など | 付箋・テーマ・相談の場面・AI に渡した文と返った文、次の一歩などに書いた文、担当の名前、日付、声 |
 | 閲覧した画面のパス（ID は `/rooms/:id`・`/invite/:code` に置換） | 招待コード・ルーム ID・成果 ID、`next` などのクエリ、URL のハッシュ |
 | 流入元のクエリ `utm_source`・`utm_medium`・`utm_campaign` など | 外部の参照元の検索語（`ph_keyword` は落とし、参照元は origin だけにする） |
+| LP の A/B で見せた変種（`lp_test`・`lp_variant`。下の「LP の A/B」） | 変種を覚える Cookie `ib_lp` には変種の名前のほか何も入れない |
 | ブラウザ・OS・画面サイズ・おおよその地域（PostHog の標準の項目） | 名前・メール・アカウント ID（`identify` を呼ばないので匿名のまま）、付箋の本文 |
 
 画面閲覧だけではボタンが押されたかが分からないため、改善を決める数に使う操作はカスタムイベントで数える（2026-12-09、オーナーの依頼で、押された回数・進み具合・成功失敗を足す方針にした）。足すのは定時まとめで使う数に絞り、クリックの自動収集は今後も使わない。
@@ -477,6 +478,52 @@ WHERE visits.distinct_id NOT IN (
 )
 GROUP BY card
 ORDER BY card
+```
+
+## LP の A/B
+
+トップ（`/`）の 1 画面目などを訪問者ごとに出し分け、変種ごとに 訪問 → ボタン → ルーム作成 を比べる。
+
+- 仕組み：アプリの Worker（`workers/lib/landing-test.ts`）が初めての訪問者に変種を半々で選び、Cookie `ib_lp`（`<テスト>.<変種>`、90 日）で覚えて同じ人に同じ変種を出す。画面へはヘッダーで渡してサーバーで描くので、読み込み後に文字が入れ替わらない。公開ページのキャッシュは変種ごとに分ける。
+- 検索・AI：クローラー・リンクのプレビュー取得・Lighthouse など（User-Agent で判定）、ログイン中の人、`/en` には変種を付けず今の LP を返す。替えるのは画面の文言だけで、title・description・構造化データ・llms.txt・リンクカードは変えない。
+- 計測：ブラウザの計測が Cookie を読み、`lp_test`・`lp_variant` を super property として最初の `$pageview` から全イベントに載せる。PostHog のフィーチャーフラグ・実験は使わない（フラグの取得を待つと 1 画面目が遅れるかちらつき、サーバーで取ると毎回 PostHog への往復が要るため）。費用は増えない。
+- 始めるとき：`contracts/landing-test.ts` の `LANDING_TEST.variants` に変種の名前を足し、`features/landing/logic/landing-variants.ts` の `LANDING_VARIANTS` に中身（今は 1 画面目の見出し `hero`）を書く。コピー以外を比べるときは `LandingVariant` に項目を足して `LandingView` で読む。別のテストに替えるときは `LANDING_TEST.id` も替える。変種が 1 つ（対照だけ）なら何もしない。
+- 数えるのは `/` を読み込んで計測が始まった訪問。ほかのページから画面内の移動で `/` に来た訪問には変種が載らない（偏りは出ず、数が少し減るだけ）。
+- 同時に走らせるのは対照と挑戦者の 2 つまで。訪問は週 50 人ほどなので、各変種に 200 人ほど（約 2 か月）集まるまでは判定しない。ボタンの率に 2 倍ほどの差が続いたら勝ちとみなし、それより小さい差は決めずに次の案へ替える。
+- 今のテスト：`hero-copy-1`（2026-12-14〜、対照だけ。挑戦者はキャッチコピーの見比べでオーナーが選んだ案を足す）。
+
+```sql
+-- テストごと・変種ごとの 訪問 → ボタン → ルーム作成（端末の数。運営チームの端末を除く）
+WITH visits AS (
+  SELECT distinct_id, argMin(toString(properties.lp_variant), timestamp) AS variant
+  FROM events
+  WHERE event = '$pageview' AND properties.$pathname = '/'
+    AND toString(properties.lp_test) = 'hero-copy-1'
+    AND coalesce(toString(properties.is_team), '') != 'true'
+    -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE properties.utm_source = 'agent-check'
+    )
+  GROUP BY distinct_id
+)
+SELECT visits.variant AS variant,
+  uniq(visits.distinct_id) AS visited,
+  uniqIf(e.distinct_id, e.event = 'cta_clicked') AS clicked,
+  uniqIf(e.distinct_id, e.event = 'room_create_submitted') AS created
+FROM visits
+LEFT JOIN (
+  SELECT distinct_id, event FROM events
+  WHERE event IN ('cta_clicked', 'room_create_submitted')
+    AND toString(properties.lp_test) = 'hero-copy-1'
+    AND coalesce(toString(properties.is_team), '') != 'true'
+) AS e ON e.distinct_id = visits.distinct_id
+WHERE visits.distinct_id NOT IN (
+  SELECT distinct_id FROM person_distinct_ids
+  WHERE toString(person.properties.is_team) = 'true'
+)
+GROUP BY variant
+ORDER BY variant
 ```
 
 ## UTM の付け方
