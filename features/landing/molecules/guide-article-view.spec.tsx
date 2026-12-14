@@ -30,8 +30,23 @@ it("見出し・要約・各節・よくある質問・出典を本文に出す"
 
 it("読み終えた人が、ログインを経てホームへ進み無料で始められる", () => {
   render(<GuideArticleView guide={guide} locale="ja" />);
-  const start = screen.getByRole("link", { name: "無料で始める" });
+  const start = screen
+    .getAllByRole("link", { name: "無料で始める" })
+    .find((link) => link.dataset.analyticsCta === "guide-start");
   expect(start).toHaveAttribute("href", "/login?next=%2Fhome");
+});
+
+// 検索から解説に来た人は長い本文の途中で離れやすく、末尾の始めるボタンまで届かない。
+// LP と同じく、上の帯からも始められるようにする。
+it("読み始める前にも、上の帯からログインを経てホームへ進み無料で始められる", () => {
+  render(<GuideArticleView guide={guide} locale="ja" />);
+  const [first] = screen.getAllByRole("link", { name: "無料で始める" });
+  expect(first).toHaveAttribute("href", "/login?next=%2Fhome");
+  expect(first).toHaveAttribute("data-analytics-cta", "guide-header");
+  expect(
+    first.compareDocumentPosition(screen.getByRole("heading", { level: 1 })) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 });
 
 it("パンくずで LP と解説の一覧へ戻れる", () => {

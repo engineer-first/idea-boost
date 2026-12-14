@@ -47,3 +47,10 @@ it("英語の一覧にも動画を並べ、英語の見出しをつける", () =
     within(section).getAllByRole("button", { name: /^Play / }),
   ).toHaveLength(videos.length + shorts.length);
 });
+
+it("一覧を開いた人も、上の帯からログインを経てホームへ進み無料で始められる", () => {
+  render(<GuideIndexView locale="en" />);
+  const start = screen.getByRole("link", { name: "Start for free" });
+  expect(start).toHaveAttribute("href", "/login?next=%2Fhome");
+  expect(start).toHaveAttribute("data-analytics-cta", "guide-header");
+});

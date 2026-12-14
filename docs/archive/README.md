@@ -13,6 +13,8 @@
 
 [瞬間的なドラッグの入力調査（2026-10-18）](canvas-drag-input-2026-10-18.md)は、途中moveが届かない再現条件とtldrawの入力終了処理の比較を残す。
 
+[検索流入の分析（2026-12-15）](search-inflow-2026-12-15.md)は、Search Console・PostHog・Bing の数字と、直す候補の順位を残す。計測の設定は[利用分析](../operations/analytics.md)を参照する。
+
 スプリント期間はMilestone、一度限りのProject移行はGit履歴を参照する。Issue自動化の未実装候補は[Issue #393](https://github.com/engineer-first/idea-boost/issues/393)へ移した。完了済みの運用作業や進捗の複製をarchiveへ増やさない。
 
 公開HTMLの判断資料は冒頭と[目次](../site/index.html)で過去資料と表示する。
