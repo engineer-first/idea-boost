@@ -123,6 +123,7 @@ export function GuideArticleView({
   return (
     <GuidePage
       locale={locale}
+      showStart
       alternateHref={
         guideLanguageAlternates(guide.slug)
           ? guidePath(guide.slug, other)
