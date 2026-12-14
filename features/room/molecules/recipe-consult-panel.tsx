@@ -62,6 +62,14 @@ export function RecipeConsultPanel({
   const consultations = state.consultations
     .map((consultation, order) => ({ consultation, order }))
     .reverse();
+  // 回数を使い切り、返事も 1 つも無いと、押せる物も読む物も無い欄が残るだけになる。見本のチップから選べるので出さない。
+  if (
+    state.remaining === 0 &&
+    consultations.length === 0 &&
+    !pending &&
+    !failed
+  )
+    return null;
 
   return (
     <section aria-labelledby={titleId} className={styles.panel}>
