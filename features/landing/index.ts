@@ -23,6 +23,7 @@ export {
   landingUrl,
   SITE_ORIGIN,
 } from "./logic/landing-metadata";
+export { getLandingVariant } from "./logic/landing-variants";
 export {
   getSiteOperator,
   readSiteOperator,

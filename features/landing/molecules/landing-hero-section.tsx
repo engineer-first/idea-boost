@@ -4,6 +4,7 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
 import type { LandingEntry } from "../logic/landing-entry";
 import { landingCtaClass } from "../logic/landing-styles";
+import type { LandingHeroCopy } from "../logic/landing-variants";
 import styles from "./landing.module.css";
 import { LandingHeroBoard } from "./landing-hero-board";
 import { LandingIssueStart } from "./landing-issue-start";
@@ -15,11 +16,15 @@ import { LandingIssueStart } from "./landing-issue-start";
 export function LandingHeroSection({
   entry,
   locale = "ja",
+  heroCopy,
 }: {
   entry: LandingEntry;
   locale?: AppLocale;
+  /** A/B テストの変種の見出し。無ければ今の文言。 */
+  heroCopy?: LandingHeroCopy;
 }) {
-  const { landingCopy: copy } = getLandingContent(locale);
+  const copy: LandingHeroCopy =
+    heroCopy ?? getLandingContent(locale).landingCopy;
   return (
     <section
       className={`${styles.theme} ${styles.hero}`}
