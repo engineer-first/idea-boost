@@ -7,19 +7,19 @@
  * 新しいテストを始めるときは、variants に変種の名前を足し、
  * features/landing/logic/landing-variants.ts にその中身を書く。別のテストに替えるときは id も替える
  * （前のテストの Cookie を持つ人は選び直す）。使い方と集計は docs/operations/analytics.md。
- * 訪問が少ないので、同時に走らせるのは対照と挑戦者の 2 つまで。
+ * 変種は同じ割合で出す。負けた挑戦者は variants から消すだけで外れ、その人たちは対照に戻る。
  */
 export type LandingTest = {
   /** テストの名前。Cookie と計測に載る。英小文字・数字・ハイフン。 */
   id: string;
-  /** 先頭が対照（今の LP）。2 つ以上のときだけテストを走らせ、半々に出す。 */
+  /** 先頭が対照（今の LP）。2 つ以上のときだけテストを走らせ、同じ割合で出す。 */
   variants: readonly [string, ...string[]];
 };
 
 export const LANDING_TEST = {
   id: "hero-copy-1",
-  // 挑戦者が決まったら 1 つ足す（例：["control", "meeting"]）。
-  variants: ["control"],
+  // 2026-12-14〜 対照と、オーナーが見比べで選んだ挑戦者 3 つ（中身は landing-variants.ts）。
+  variants: ["control", "meeting", "ai-together", "design-sprint"],
 } as const satisfies LandingTest;
 
 export type LandingVariantId = (typeof LANDING_TEST.variants)[number];
@@ -59,8 +59,8 @@ export function readLandingVariant(
   return test.variants.includes(value) ? value : null;
 }
 
-/** Cookie ヘッダー（document.cookie と同じ形）から、今のテストで覚えた変種を読む。 */
-export function readLandingTestCookie(
+/** Cookie ヘッダーから、今のテストで覚えた変種の名前を、一覧と照らさずに取り出す。 */
+function rememberedName(
   cookie: string | null,
   test: LandingTest,
 ): string | null {
@@ -69,8 +69,27 @@ export function readLandingTestCookie(
     const [name, value] = part.trim().split("=", 2);
     if (name !== LANDING_TEST_COOKIE || value === undefined) continue;
     const prefix = `${test.id}.`;
-    if (!value.startsWith(prefix)) return null;
-    return readLandingVariant(value.slice(prefix.length), test);
+    return value.startsWith(prefix) ? value.slice(prefix.length) : null;
   }
   return null;
+}
+
+/** Cookie ヘッダー（document.cookie と同じ形）から、今のテストで覚えた変種を読む。 */
+export function readLandingTestCookie(
+  cookie: string | null,
+  test: LandingTest,
+): string | null {
+  return readLandingVariant(rememberedName(cookie, test), test);
+}
+
+/**
+ * 今のテストで、途中で一覧から外した変種を覚えている Cookie か。
+ * 外した変種の人は対照に戻す（残りの挑戦者に混ぜない）。
+ */
+export function isRetiredLandingVariantCookie(
+  cookie: string | null,
+  test: LandingTest,
+): boolean {
+  const name = rememberedName(cookie, test);
+  return name !== null && readLandingVariant(name, test) === null;
 }

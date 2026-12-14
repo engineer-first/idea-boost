@@ -4,6 +4,7 @@
 // 見出しの文言だけを替え、title・description・構造化データ・llms.txt は変えない。
 import {
   isLandingTestRunning,
+  isRetiredLandingVariantCookie,
   LANDING_TEST,
   LANDING_TEST_COOKIE,
   LANDING_VARIANT_HEADER,
@@ -65,7 +66,12 @@ export function assignLandingVariant(
   if (isCrawler(request.headers.get("user-agent"))) return untouched;
 
   const remembered = readLandingTestCookie(cookie, test);
-  const variant = remembered ?? pickLandingVariant(test, random());
+  // 途中で外した挑戦者を覚えている人は対照に戻す。初めての人は同じ割合で選ぶ。
+  const variant =
+    remembered ??
+    (isRetiredLandingVariantCookie(cookie, test)
+      ? test.variants[0]
+      : pickLandingVariant(test, random()));
   headers.set(LANDING_VARIANT_HEADER, variant);
   return {
     request: new Request(request, { headers }),

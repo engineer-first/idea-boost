@@ -79,6 +79,16 @@ describe("assignLandingVariant", () => {
     expect(setCookie).toBeNull();
   });
 
+  it("途中で一覧から外した変種の人は、対照に戻して Cookie を書き直す", () => {
+    const { request, setCookie } = assignLandingVariant(
+      get("/", { cookie: "ib_lp=hero-copy-1.retired" }),
+      RUNNING,
+      () => 0.9,
+    );
+    expect(request.headers.get(LANDING_VARIANT_HEADER)).toBe("control");
+    expect(setCookie).toMatch(/^ib_lp=hero-copy-1\.control; /);
+  });
+
   it("前のテストの Cookie は、今のテストで選び直す", () => {
     const { request, setCookie } = assignLandingVariant(
       get("/", { cookie: "ib_lp=old-test.b" }),
