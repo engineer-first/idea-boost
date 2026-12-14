@@ -38,8 +38,8 @@ export const LANDING_VARIANTS: Record<LandingVariantId, LandingVariant> = {
       heading: ["AI と人で、", "アイデアを出し合う。"],
       headingAccent: "アイデアを出し合う。",
       subheading: [
-        "あなたの AI も付箋を書いて票を入れる。",
-        "決めるのは、みんなで。",
+        "あなたの AI も参加者になって、",
+        "付箋を書き、票を入れる。",
       ],
     },
   },
@@ -49,10 +49,7 @@ export const LANDING_VARIANTS: Record<LandingVariantId, LandingVariant> = {
       // スマホ（390px）でも 1 行目が折れないよう、助詞と読点を付けない（「を、」だけが次の行に落ちるため）。
       heading: ["デザインスプリント", "アプリでやろう。"],
       headingAccent: "アプリでやろう。",
-      subheading: [
-        "困りごとから一案に決めるまでを、",
-        "進行役なしでチームで回す。",
-      ],
+      subheading: ["困りごとから一案に決めるまでを、", "進行役なしで回す。"],
     },
   },
 };

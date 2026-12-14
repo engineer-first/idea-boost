@@ -9,8 +9,13 @@ it("挑戦者はどれも見出しを持ち、印の語は見出しのある行�
   for (const id of challengers) {
     const hero = LANDING_VARIANTS[id].hero;
     expect(hero, id).toBeDefined();
+    // 描く側は印の語を含む行を「行の頭が印」として描くので、含む行はすべて頭にあること。
+    const marked = hero?.heading.filter((line) =>
+      line.includes(hero.headingAccent),
+    );
+    expect(marked?.length, id).toBeGreaterThan(0);
     expect(
-      hero?.heading.some((line) => line.startsWith(hero.headingAccent)),
+      marked?.every((line) => line.startsWith(hero?.headingAccent ?? "")),
       id,
     ).toBe(true);
     expect(hero?.subheading.length, id).toBeGreaterThan(0);
