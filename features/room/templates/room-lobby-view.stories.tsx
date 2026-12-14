@@ -352,3 +352,20 @@ export const RecipeConsulted: Story = {
     },
   },
 };
+
+// 2 回とも返事が来ずに使い切った後。押せない相談の欄は出さず、見本のチップから選ぶ。
+export const RecipeConsultUsedUp: Story = {
+  name: "AI の相談を使い切った後（返事なし）",
+  args: {
+    recipeConsult: {
+      state: { remaining: 0, consultations: [] },
+      pending: false,
+      failed: false,
+      disabled: true,
+      consult: fn(),
+      apply: fn(),
+      applyDisabled: false,
+      currentRecipeId: null,
+    },
+  },
+};

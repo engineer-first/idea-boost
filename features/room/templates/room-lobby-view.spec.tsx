@@ -499,4 +499,22 @@ describe("待機中のアイコン変更", () => {
       screen.queryByText(/未使用のアイコンがない/),
     ).not.toBeInTheDocument();
   });
+
+  it("AI の相談を使い切り返事も無いときは、相談の欄の場所ごと出さず、見本のチップは残す", () => {
+    const { container } = renderView({
+      recipeConsult: {
+        state: { remaining: 0, consultations: [] },
+        pending: false,
+        failed: false,
+        disabled: true,
+        consult: vi.fn(),
+        apply: vi.fn(),
+        applyDisabled: false,
+        currentRecipeId: null,
+      },
+    });
+    expect(screen.getByText("見本")).toBeInTheDocument();
+    expect(screen.queryByText("AI に相談")).not.toBeInTheDocument();
+    expect(container.querySelector('[class*="consult"]')).toBeNull();
+  });
 });

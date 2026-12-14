@@ -8,6 +8,7 @@
 | - | - |
 | 何を作るか・誰のためか | [PRD](prd.md) |
 | ステップ・操作・成果の振る舞い | [進行仕様](product/sprint-flow.md) |
+| 各ステップで AI が何をしているか | [AI の出番の棚卸し](product/ai-touchpoints.md) |
 | キャンバス操作の方針を3分で読む | [操作概要](product/canvas-interactions.md) → [実装用詳細](product/canvas-interactions/details.md) |
 | FigJam / Miroの画像・GIFで操作を比較したい | [参考ギャラリー](product/canvas-interactions/reference-gallery.md) |
 | 画面の色・文字・角丸・影をどうするか | [DESIGN.md](../DESIGN.md) |

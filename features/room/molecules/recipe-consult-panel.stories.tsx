@@ -60,6 +60,11 @@ export const UsedUp: Story = {
   },
 };
 
+// 2 回とも返事が来なかった。使えない欄は出さず、見本のチップから選ぶ。
+export const UsedUpWithoutAnswers: Story = {
+  args: { state: { remaining: 0, consultations: [] }, disabled: true },
+};
+
 // 当てた見本は、カードのボタンと見本のチップを選択の線で示す。
 export const Applied: Story = {
   args: { ...Answered.args, currentRecipeId: "quick" },
