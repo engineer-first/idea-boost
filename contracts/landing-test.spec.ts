@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isLandingTestRunning,
+  isRetiredLandingVariantCookie,
   type LandingTest,
   landingTestCookieValue,
   pickLandingVariant,
@@ -25,6 +26,33 @@ describe("pickLandingVariant", () => {
     expect(pickLandingVariant(RUNNING, 0.49)).toBe("control");
     expect(pickLandingVariant(RUNNING, 0.5)).toBe("b");
     expect(pickLandingVariant(RUNNING, 0.999)).toBe("b");
+  });
+});
+
+describe("pickLandingVariant（4 変種）", () => {
+  it("対照と挑戦者 3 つを同じ割合で選ぶ", () => {
+    const four: LandingTest = {
+      id: "hero-copy-1",
+      variants: ["control", "a", "b", "c"],
+    };
+    expect(
+      [0, 0.25, 0.5, 0.75, 0.999].map((r) => pickLandingVariant(four, r)),
+    ).toEqual(["control", "a", "b", "c", "c"]);
+  });
+});
+
+describe("isRetiredLandingVariantCookie", () => {
+  it("今のテストの Cookie で、一覧から外した変種を覚えているときだけ true", () => {
+    expect(
+      isRetiredLandingVariantCookie("ib_lp=hero-copy-1.zzz", RUNNING),
+    ).toBe(true);
+    expect(isRetiredLandingVariantCookie("ib_lp=hero-copy-1.b", RUNNING)).toBe(
+      false,
+    );
+    expect(isRetiredLandingVariantCookie("ib_lp=old-test.zzz", RUNNING)).toBe(
+      false,
+    );
+    expect(isRetiredLandingVariantCookie(null, RUNNING)).toBe(false);
   });
 });
 

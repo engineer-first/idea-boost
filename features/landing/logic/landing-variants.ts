@@ -21,6 +21,39 @@ export type LandingVariant = { hero?: LandingHeroCopy };
 /** contracts/landing-test.ts の変種ごとの中身。変種を足すとここが型で求められる。 */
 export const LANDING_VARIANTS: Record<LandingVariantId, LandingVariant> = {
   control: {},
+  /** 見比べの c1。カードの B と同じ言葉で、困っている場面を見出しに。 */
+  meeting: {
+    hero: {
+      heading: ["アイデアが出ない", "会議に。"],
+      headingAccent: "アイデアが出ない",
+      subheading: [
+        "困りごとを問いに変えて付箋を出し、",
+        "票を見ずにひとつに決める。",
+      ],
+    },
+  },
+  /** 見比べの c5。自分の AI も参加者として付箋を書き、票を入れられる（ADR 0055）。 */
+  "ai-together": {
+    hero: {
+      heading: ["AI と人で、", "アイデアを出し合う。"],
+      headingAccent: "アイデアを出し合う。",
+      subheading: [
+        "あなたの AI も付箋を書いて票を入れる。",
+        "決めるのは、みんなで。",
+      ],
+    },
+  },
+  /** オーナーの案「デザインスプリントをアプリで。」。型を進行役なしで回せることを言う。 */
+  "design-sprint": {
+    hero: {
+      heading: ["デザインスプリントを、", "アプリで。"],
+      headingAccent: "アプリで。",
+      subheading: [
+        "困りごとから一案に決めるまでを、",
+        "進行役なしでチームで回す。",
+      ],
+    },
+  },
 };
 
 /** アプリの Worker が付けた変種（ヘッダーの値）から中身を引く。テスト外・不明なら null（今の LP）。 */
