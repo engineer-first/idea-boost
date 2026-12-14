@@ -443,6 +443,42 @@ WHERE event = '$pageview'
   )
 ```
 
+## リンクカードの A/B
+
+X などに貼るトップのリンクで、カードの画像を比べる。カードは URL ごとに 1 回取られて覚えられるので、訪問者ごとではなく貼るリンクで分ける。
+
+- 貼るリンク：`https://ideaboost.dev/?utm_source=x&utm_content=og-b`（`og-<id>` の `<id>` がカード）。パラメータなし・一覧にない値は既定のカード。正規 URL はパラメータなしのまま。
+- 足すとき：画像（1200×630）を `public/brand/share/<id>.png` に置き、`lib/share-image.ts` の `SHARE_CARDS` に 1 行足す。既定を替えるときは `DEFAULT_SHARE_CARD`。古い画像と行は、そのリンクが出回っている間は消さない。
+- 比べ方：`utm_content` は流入したページのイベントにしか付かないので、`og-*` で来た端末（`distinct_id`）ごとに、後の `cta_clicked`・`room_create_submitted` を数える（下の SQL）。
+
+```sql
+-- 直近 30 日：カードごとの 訪問 → ボタン → ルーム作成（端末の数。運営チームの端末を除く）
+WITH visits AS (
+  SELECT distinct_id, argMin(properties.utm_content, timestamp) AS card
+  FROM events
+  WHERE event = '$pageview' AND startsWith(toString(properties.utm_content), 'og-')
+    AND timestamp >= now() - INTERVAL 30 DAY
+  GROUP BY distinct_id
+)
+SELECT visits.card AS card,
+  uniq(visits.distinct_id) AS visited,
+  uniqIf(e.distinct_id, e.event = 'cta_clicked') AS clicked,
+  uniqIf(e.distinct_id, e.event = 'room_create_submitted') AS created
+FROM visits
+LEFT JOIN (
+  SELECT distinct_id, event FROM events
+  WHERE event IN ('cta_clicked', 'room_create_submitted')
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND coalesce(toString(properties.is_team), '') != 'true'
+) AS e ON e.distinct_id = visits.distinct_id
+WHERE visits.distinct_id NOT IN (
+  SELECT distinct_id FROM person_distinct_ids
+  WHERE toString(person.properties.is_team) = 'true'
+)
+GROUP BY card
+ORDER BY card
+```
+
 ## UTM の付け方
 
 施策ごとに `utm_source`（例：`youtube`・`x`・`note`・`hackathon`）と `utm_campaign`（例：`kobe-student-hack-2027`）を LP の URL に付ける。決まりは #1043 で決める。

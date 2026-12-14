@@ -20,7 +20,6 @@ export {
   getLandingMetadata,
   LANDING_UPDATED_AT,
   landingLanguageAlternates,
-  landingMetadata,
   landingUrl,
   SITE_ORIGIN,
 } from "./logic/landing-metadata";
