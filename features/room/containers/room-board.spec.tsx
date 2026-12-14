@@ -5088,6 +5088,96 @@ describe("Step 2-1（問いの個人執筆）", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("問いからアイデアへ移る間に測り直しても、上の進行バーは動き終えたときの盤面のヒントくんの位置で置く", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: buildPhaseStep(4, 2),
+      carryovers: [
+        buildCarryover({ phase: 1, content: "宿題を後回しにしてしまう" }),
+      ],
+    });
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    // 動きの間は盤面の層を等倍のまま右へ 1536px ずらした所に置く（動き始めの姿）。
+    // 盤面の中のヒントくんも同じだけずれ、盤面の外の HUD はずれない。
+    const inMovingLayer = (element: HTMLElement) =>
+      element.closest('[data-phase-transition-layer="active"]') !== null;
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
+      function (this: HTMLElement) {
+        if (this.dataset.phaseTransitionLayer === "active") return 1280;
+        return this.dataset.testid === "board-step-bar" ? 400 : 0;
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        if (this.dataset.phaseTransitionLayer === "active")
+          return new DOMRect(1536, 0, 1280, 800);
+        if (this.dataset.phaseTransitionStage === "active")
+          return new DOMRect(0, 0, 1280, 800);
+        const shift = inMovingLayer(this) ? 1536 : 0;
+        switch (this.dataset.testid) {
+          case "board-header-row":
+            return new DOMRect(0, 0, 1280, 60);
+          case "board-control-hud":
+            return new DOMRect(1000, 12, 268, 56);
+          case "board-character":
+            return new DOMRect(400 + shift, 12, 48, 48);
+          default:
+            return new DOMRect(0, 0, 0, 0);
+        }
+      },
+    );
+
+    act(() => {
+      socket.simulateServerMessage({
+        type: "snapshot",
+        moveProtocolVersion: 1,
+        noteCreateProtocolVersion: 1,
+        phaseRevision: 1,
+        notes: [],
+        members: [],
+        phase: buildPhaseStep(1, 3),
+        sharing: null,
+        decision: null,
+        outcomePublished: false,
+        adoptionFocusNoteId: null,
+        carryovers: [
+          buildCarryover({ phase: 1, content: "宿題を後回しにしてしまう" }),
+          buildCarryover({
+            phase: 2,
+            content: "どうすれば宿題を先に始められるか",
+          }),
+        ],
+        completedVoterIds: [],
+        timer: {
+          status: "running",
+          endsAt: Date.now() + 60_000,
+          durationMs: 60_000,
+        },
+        serverNow: Date.now(),
+      });
+      socket.simulateServerMessage({
+        type: "phase:updated",
+        phase: buildPhaseStep(1, 3),
+        phaseRevision: 1,
+        decision: null,
+      });
+    });
+    const character = screen.getByTestId("board-character");
+    expect(inMovingLayer(character)).toBe(true);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    // 動き終えたときのヒントくんの右（448px）から 12px 空けた所。動きの途中の位置（1996px）へ逃がさない。
+    expect(
+      screen
+        .getByTestId("board-header-row")
+        .style.getPropertyValue("--board-step-bar-left"),
+    ).toBe("460px");
+  });
+
   it("持ち越された決定課題を表示する", () => {
     connectAtHmwStep();
 

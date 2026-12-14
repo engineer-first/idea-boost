@@ -2448,6 +2448,10 @@ export function RoomBoardView({
     ] as const;
     // 付箋の層が使わない変数は、使う入れ物（左上の欄・ヒントくん）へ書く。根元へ書くと付箋の層まで
     // 引き継がれ、書いた後に寸法を読むたびに付箋を含む中身全部のスタイルを計算し直させる。
+    // フェーズの変わり目の動きの間は、盤面（ヒントくんを含む）を縮めて横に動かしている。
+    // 上の HUD の置き場所は、動き終えたときの位置で測る（動きの途中で測り直しても崩さない）。
+    const settledRectOf = (element: Element | null | undefined) =>
+      element ? getSettledRect(element) : undefined;
     const setVariable = (name: string, value: string) => {
       const holder = /^--board-(step-bar|context-top)/.test(name)
         ? root.querySelector<HTMLElement>('[data-testid="board-header-row"]')
@@ -2477,16 +2481,13 @@ export function RoomBoardView({
               '[data-testid="phase-loop-hud"], [data-testid="presenter-view-hud"]'
             : `[data-testid="${testId}"]`,
         );
-        setVariable(
-          property,
-          `${element?.getBoundingClientRect().height ?? 0}px`,
-        );
+        setVariable(property, `${settledRectOf(element)?.height ?? 0}px`);
       }
       // 先生は広い画面では現在地カードの右隣、スマホでは真下に置く。
       const locationCard = root.querySelector<HTMLElement>(
         '[data-testid="board-location-slot"]',
       );
-      const locationBounds = locationCard?.getBoundingClientRect();
+      const locationBounds = settledRectOf(locationCard);
       // スマホは決定事項の参照が現在地の下に積まれるため、先生はその下に置いて参照を隠さない。
       // 個人作業も同じ。マイ付箋の欄は先生と吹き出しの下から始まる（下の --board-private-expanded-top）。
       const references = root.querySelector<HTMLElement>(
@@ -2496,7 +2497,7 @@ export function RoomBoardView({
         window.innerWidth < 640 &&
         references &&
         references.getClientRects().length > 0
-          ? references.getBoundingClientRect().bottom
+          ? getSettledRect(references).bottom
           : 0;
       setVariable("--board-location-top", `${locationBounds?.top ?? 12}px`);
       setVariable(
@@ -2512,7 +2513,7 @@ export function RoomBoardView({
         window.innerWidth < 640 &&
         helpPanel &&
         helpPanel.getClientRects().length > 0
-          ? helpPanel.getBoundingClientRect().bottom
+          ? getSettledRect(helpPanel).bottom
           : 0;
       setVariable(
         "--board-location-bottom",
@@ -2539,9 +2540,11 @@ export function RoomBoardView({
         contextReferences !== null &&
         contextReferences.getClientRects().length > 0;
       const contextColumnRight =
-        root
-          .querySelector<HTMLElement>('[data-testid="board-context-column"]')
-          ?.getBoundingClientRect().right ?? 0;
+        settledRectOf(
+          root.querySelector<HTMLElement>(
+            '[data-testid="board-context-column"]',
+          ),
+        )?.right ?? 0;
       setVariable(
         "--board-character-left",
         characterBesideReferences
@@ -2552,13 +2555,13 @@ export function RoomBoardView({
         '[data-testid="board-step-bar"]',
       );
       if (header && stepBar && isWideBoard) {
-        const headerBounds = header.getBoundingClientRect();
-        const hud = root
-          .querySelector<HTMLElement>('[data-testid="board-control-hud"]')
-          ?.getBoundingClientRect();
-        const guide = root
-          .querySelector<HTMLElement>(characterSelector)
-          ?.getBoundingClientRect();
+        const headerBounds = getSettledRect(header);
+        const hud = settledRectOf(
+          root.querySelector<HTMLElement>('[data-testid="board-control-hud"]'),
+        );
+        const guide = settledRectOf(
+          root.querySelector<HTMLElement>(characterSelector),
+        );
         const gap = 0.75 * rem;
         const barWidth = stepBar.offsetWidth;
         const minLeft = guide ? guide.right - headerBounds.left + gap : 0;
@@ -2592,16 +2595,14 @@ export function RoomBoardView({
       // 個人で書く工程も同じにする。吹き出しは書き込み欄より上に収まり、欄の位置は動かさない。
       const characterBounds =
         window.innerWidth >= 640 && characterHint.message
-          ? root
-              .querySelector<HTMLElement>(characterSelector)
-              ?.getBoundingClientRect()
+          ? settledRectOf(root.querySelector<HTMLElement>(characterSelector))
           : undefined;
       const characterBubble = characterBounds
         ? root.querySelector<HTMLElement>(characterBubbleSelector)
         : null;
-      const controlBounds = root
-        .querySelector<HTMLElement>('[data-testid="board-control-hud"]')
-        ?.getBoundingClientRect();
+      const controlBounds = settledRectOf(
+        root.querySelector<HTMLElement>('[data-testid="board-control-hud"]'),
+      );
       const besideGap = 0.375 * rem;
       // 中央のステップの部品も、右隣に出した吹き出しと同じ段にあれば右隣の余地の終わりとして扱う。
       // 部品が下の段へ回っているとき（幅 1024 の 3-1 など）は、吹き出しの右隣を塞がない。
@@ -2612,7 +2613,7 @@ export function RoomBoardView({
         : 0;
       const stepBarBounds =
         stepBar && stepBar.getClientRects().length > 0
-          ? stepBar.getBoundingClientRect()
+          ? getSettledRect(stepBar)
           : undefined;
       const besideRight =
         controlBounds && characterBounds
@@ -2641,7 +2642,7 @@ export function RoomBoardView({
           : root.querySelector<HTMLElement>(presenterSelector);
       const presenterBounds =
         presenter && presenter.getClientRects().length > 0
-          ? presenter.getBoundingClientRect()
+          ? getSettledRect(presenter)
           : undefined;
       const wrapAvailable = characterBounds
         ? Math.min(
@@ -2705,7 +2706,7 @@ export function RoomBoardView({
         );
         const trailBounds =
           trail && trail.getClientRects().length > 0
-            ? trail.getBoundingClientRect()
+            ? getSettledRect(trail)
             : undefined;
         const trailBottom =
           trailBounds &&
@@ -2748,7 +2749,7 @@ export function RoomBoardView({
             : null;
         const guideBounds =
           guide && guide.getClientRects().length > 0
-            ? guide.getBoundingClientRect()
+            ? getSettledRect(guide)
             : undefined;
         const bubble =
           guideBounds && characterHint.message
@@ -2759,7 +2760,7 @@ export function RoomBoardView({
           guideBounds && bubble
             ? guideBounds.top + bubble.offsetTop + bubble.offsetHeight
             : 0;
-        const headerTop = header?.getBoundingClientRect().top ?? 0;
+        const headerTop = settledRectOf(header)?.top ?? 0;
         setVariable(
           "--board-context-top",
           guideBounds
@@ -2779,9 +2780,9 @@ export function RoomBoardView({
               element.getClientRects().length === 0 ||
               getComputedStyle(element).visibility === "hidden"
               ? null
-              : element.getBoundingClientRect();
+              : getSettledRect(element);
           };
-          let headerBottom = frame.getBoundingClientRect().top;
+          let headerBottom = getSettledRect(frame).top;
           for (const testId of expandedWorkspaceHeaderSurfaces) {
             // デスクトップの上端は最上段の現在地と上部メニューの真下で決め、
             // 接続案内・決定事項・開いた現在地カードはエリアの前面に重ねる。
@@ -2863,7 +2864,7 @@ export function RoomBoardView({
             : 0;
           const referenceInset =
             workspace && referenceRight > 0
-              ? referenceRight - workspace.getBoundingClientRect().left + 16
+              ? referenceRight - getSettledRect(workspace).left + 16
               : 0;
           setVariable(
             "--board-private-reference-inset",
@@ -2881,7 +2882,7 @@ export function RoomBoardView({
               Math.max(
                 88,
                 Math.floor(
-                  hintCharacter.getBoundingClientRect().bottom -
+                  getSettledRect(hintCharacter).bottom -
                     issueBounds.bottom -
                     112,
                 ),
