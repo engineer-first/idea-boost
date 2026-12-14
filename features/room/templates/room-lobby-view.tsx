@@ -35,6 +35,7 @@ import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { LobbyFlowGuide } from "../molecules/lobby-flow-guide";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import {
+  hasRecipeConsultContent,
   RecipeConsultPanel,
   RecipeSampleChips,
 } from "../molecules/recipe-consult-panel";
@@ -380,7 +381,11 @@ export function RoomLobbyView({
             !noteStyle || noteStyle.disabled || isStarting || isLeaving
           }
           consult={
-            recipeConsult?.state ? (
+            recipeConsult?.state &&
+            hasRecipeConsultContent({
+              ...recipeConsult,
+              state: recipeConsult.state,
+            }) ? (
               <RecipeConsultPanel
                 state={recipeConsult.state}
                 pending={recipeConsult.pending}
