@@ -101,7 +101,7 @@ export function NoteCommentThread({
             value={draft}
             rows={1}
             maxLength={NOTE_COMMENT_MAX_LENGTH}
-            className="max-h-32 min-h-9 w-full min-w-0 flex-1 resize-none field-sizing-content rounded-md border border-input bg-background px-2.5 py-1.5 text-base leading-6 placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="max-h-32 min-h-9 w-full min-w-0 flex-1 resize-none field-sizing-content rounded-md bg-muted px-2.5 py-1.5 text-base leading-6 placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (

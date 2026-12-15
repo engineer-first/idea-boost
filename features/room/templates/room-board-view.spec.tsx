@@ -8494,6 +8494,40 @@ describe("付箋のコメント", () => {
     ).not.toBeInTheDocument();
   });
 
+  // スマホ縦のシートは外を押しても閉じないので、ほかのシートを開いたらコメントのシートを閉じる。
+  it("スマホ縦の決定のステップで、コメントのシートを開いたまま候補を押すと、決定のシートだけを出す", () => {
+    mockPhoneWidth();
+    setupComments({ phase: buildPhaseStep(5) });
+    fireEvent.click(screen.getByRole("button", { name: "コメント 2 件" }));
+    expect(screen.getByTestId("note-comment-sheet")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 付箋 2" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "採用する付箋" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("note-comment-sheet")).not.toBeInTheDocument();
+  });
+
+  it("スマホ縦のフリーボードで、コメントのシートを開いたまま付箋を選ぶと、選んだ付箋のシートだけを出す", () => {
+    mockPhoneWidth();
+    const [first, second] = buildNotes(2);
+    setupComments({
+      phase: { kind: "free" },
+      notes: [
+        { ...first, comments: [OTHERS] },
+        { ...second, authorId: ME },
+      ] as Note[],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "コメント 1 件" }));
+    expect(screen.getByTestId("note-comment-sheet")).toBeInTheDocument();
+    clickNote(screen.getAllByTestId("note-card")[1] as HTMLElement);
+    expect(
+      screen.getByRole("dialog", { name: "選んだ付箋" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("note-comment-sheet")).not.toBeInTheDocument();
+  });
+
   it("スマホ縦では、道具の列のコメントから付箋を押すと下のシートで書ける", () => {
     mockPhoneWidth();
     const { props } = setupComments();

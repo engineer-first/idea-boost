@@ -38,5 +38,3 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const Open: Story = { args: { open: true } };
 export const ManyComments: Story = { args: { count: 50 } };
-// 左上の角に票の札・はんこがあるときは、左の辺の少し下へずらす。
-export const Shifted: Story = { args: { shifted: true } };

@@ -75,6 +75,7 @@ import {
 } from "@/features/dot-vote";
 import {
   bubbleNoteSize,
+  DECIDED_NOTE_SCALE,
   DECISION_STAMP_TEXT_SPACE,
   DEFAULT_DECIDED_NOTE_PLACEMENT,
   type DecideHintKind,
@@ -297,7 +298,25 @@ function getMapDragPreviewTextStyle(
 const ADOPTION_TARGET_CLASS_NAME =
   "absolute inset-0 z-20 rounded-[inherit] border-4 border-transparent bg-transparent outline-none";
 
-/** 付箋のコメント（ADR 0070）。書く・共有のステップでは渡さない（印も道具も出さない）。 */
+/**
+ * コメントの件数の印を置く角（付箋の左上を原点にした盤面の座標）。ふだんは左上の角。
+ * 決定した付箋は紙面が広がるので同じ割合で外へ出し、はんこが左上にあるときは左下の角へ移す。
+ */
+function commentBadgeAnchor(
+  noteHeight: number,
+  decided: { originX: number; originY: number; stampCorner: string } | null,
+): { left: number; top: number } {
+  if (decided === null) return { left: 0, top: 0 };
+  const cornerY = decided.stampCorner === "top-left" ? noteHeight : 0;
+  const originX = NOTE_WIDTH * decided.originX;
+  const originY = noteHeight * decided.originY;
+  return {
+    left: originX - originX * DECIDED_NOTE_SCALE,
+    top: originY + (cornerY - originY) * DECIDED_NOTE_SCALE,
+  };
+}
+
+/** 付箋のコメント（ADR 0070）。/** 付箋のコメント（ADR 0070）。書く・共有のステップでは渡さない（印も道具も出さない）。 */
 export type BoardNoteComments = {
   /** コメントを書くモード。入っている間は、全員の板の付箋を押すとその付箋のコメントを開く。 */
   toolActive: boolean;
@@ -2737,7 +2756,6 @@ export function RoomBoardCanvas({
             <button
               type="button"
               data-comment-target="true"
-              data-board-native-control=""
               aria-label={canvasMessages("commentNoteLabel", {
                 content: note.content || canvasMessages("noContent"),
               })}
@@ -2870,19 +2888,25 @@ export function RoomBoardCanvas({
             }}
           >
             {commentCount > 0 ? (
-              <NoteCommentBadge
-                count={commentCount}
-                open={commentOpen}
-                shifted={
-                  decision?.noteId === note.id &&
-                  decisionPlacement?.stampCorner === "top-left"
-                }
-                onOpen={() =>
-                  commentOpen
-                    ? noteComments.onClose()
-                    : noteComments.onOpen(note.id, false)
-                }
-              />
+              <span
+                className="absolute"
+                style={commentBadgeAnchor(
+                  getNoteHeight(note.content, note.fontSize),
+                  decision?.noteId === note.id
+                    ? (decisionPlacement ?? null)
+                    : null,
+                )}
+              >
+                <NoteCommentBadge
+                  count={commentCount}
+                  open={commentOpen}
+                  onOpen={() =>
+                    commentOpen
+                      ? noteComments.onClose()
+                      : noteComments.onOpen(note.id, false)
+                  }
+                />
+              </span>
             ) : null}
             {commentOpen && noteComments.inline ? (
               <NoteCommentPopover

@@ -1404,8 +1404,9 @@ export function RoomBoardView({
       return false;
     setInteractionTool(tool);
     interactions.onToolChange?.(tool);
-    // 道具を持ち替えたら、コメントを書くモードから抜ける。
+    // 道具を持ち替えたら、コメントを書くモードから抜け、開いていたコメントも閉じる。
     setCommentMode(false);
+    setOpenComment(null);
     // ペン・文字・図形に持ち替えたら投票・決定するモードから抜ける（シールや決定と同時に持たない）。
     if (isDrawingTool(tool)) {
       setFreeVoteMode(false);
@@ -1630,6 +1631,14 @@ export function RoomBoardView({
         ) ?? null)
       : null;
   if (openComment !== null && commentsEnabled && openCommentNote === null)
+    setOpenComment(null);
+  // スマホ縦のシートは外を押しても閉じない。付箋を選ぶ・候補を押すなどでほかのシートが開いたら、
+  // コメントのシートを閉じて重ねない（開くときは逆に、ほかのシートを閉じてから開く）。
+  if (
+    isPhoneBoard &&
+    openComment !== null &&
+    (selectedNoteSheet !== null || decideSheetNote !== null)
+  )
     setOpenComment(null);
   // フェーズの変わり目（課題 → 問い、問い → アイデア）に、盤面を引いて隣の盤面へ移る動きを重ねる。
   // 全員に同時に届く工程の更新を見て始めるので、参加者ごとにずれない。

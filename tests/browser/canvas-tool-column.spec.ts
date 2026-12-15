@@ -53,7 +53,7 @@ function overlapsBeyondOnePixel(
 
 async function open(page: Page, story: string) {
   await page.goto(`${origin}/iframe.html?id=${story}&viewMode=story`);
-  // スマホ縦は道具とズームを出さないので、どの幅にもある盤面を待つ。
+  // スマホ縦はズームを出さないので、どの幅にもある盤面を待つ。
   await page.getByTestId("board-canvas").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
@@ -83,9 +83,20 @@ it.each(
         const tools = await visibleBox(page.getByTestId("canvas-tool-bar"));
         const zoom = await visibleBox(page.getByTestId("canvas-zoom-bar"));
         if (width < 640) {
-          // スマホ縦は道具とズームを出さず、1 本指で動かす・ピンチで拡大に任せる。
-          expect(tools, story).toBeNull();
+          // スマホ縦はズームを出さず、1 本指で動かす・ピンチで拡大に任せる。
+          // 道具は、付箋のコメント（ADR 0070）があるステップでだけ左下に横 1 段で出し、ほかの部品と重ねない。
           expect(zoom, story).toBeNull();
+          if (tools) {
+            expect(tools.width, story).toBeGreaterThanOrEqual(tools.height);
+            for (const id of neighbors) {
+              const other = await visibleBox(page.locator(id));
+              if (!other) continue;
+              expect(
+                overlapsBeyondOnePixel(tools, other),
+                `${story} ${id}`,
+              ).toBe(false);
+            }
+          }
           await page.screenshot({
             path: `${output}/canvas-tool-column-${story.split("--")[1]}-${width}.png`,
           });

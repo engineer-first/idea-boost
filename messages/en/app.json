@@ -1872,7 +1872,7 @@
     "commentPanel": "Comments on this note",
     "commentList": "Comments",
     "commentInput": "Write a comment",
-    "commentPlaceholder": "Add a note",
+    "commentPlaceholder": "Add a comment",
     "commentSend": "Send comment",
     "commentDelete": "Delete comment",
     "commentLimit": "Up to {max} comments per note"
