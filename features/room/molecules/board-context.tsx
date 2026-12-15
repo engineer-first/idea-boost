@@ -179,11 +179,11 @@ export function BoardContext({
                   disclosure.reference?.dotVotes ? "mb-5" : ""
                 }`}
                 // 票の札は盤面の付箋と同じ右下に、下の辺にまたがせて貼る。右下の内側には
-                // はんこ（右から 8px、幅 44px）が入るので、盤面と同じくその左へずらす
+                // はんこ（右から 8px、幅 44px、傾きの分だけ広い）が入るので、盤面と同じくその左へずらす
                 // （参照欄の枠で右が切れないよう、横には出さない）。
                 voteBadge={
                   disclosure.reference?.dotVotes ? (
-                    <span className="absolute right-14 -bottom-5 flex gap-1">
+                    <span className="absolute right-15 -bottom-5 flex gap-1">
                       <DotVoteSticker
                         kind="subjective"
                         phase={disclosure.votePhase}
