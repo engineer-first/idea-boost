@@ -29,7 +29,11 @@ import { apiFetch } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 import { getRequestBaseUrl } from "@/lib/session/request-base-url";
-import { hasRoomEntryTime, issueRoomEntry } from "@/lib/session/room-entry";
+import {
+  freshEntrySeconds,
+  hasRoomEntryTime,
+  issueRoomEntry,
+} from "@/lib/session/room-entry";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -138,6 +142,7 @@ export default async function StartPage({
           key={parsed.data.roomId}
           roomId={parsed.data.roomId}
           entryAdmission={admission}
+          freshEntryForMs={freshEntrySeconds(user) * 1000}
           boardHref={follow ? `/rooms/${id}${suffix}` : undefined}
           inviteCode={parsed.data.inviteCode}
           inviteUrl={inviteUrl}

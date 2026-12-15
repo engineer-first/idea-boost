@@ -38,15 +38,32 @@ import type {
   ParticipationConfirmation,
   ParticipationResult,
 } from "@/contracts/room-participation";
+import type { VerifiedSession } from "@/contracts/session";
 import { apiFetch } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/session/current-user";
-import { issueRoomEntry } from "@/lib/session/room-entry";
+import {
+  entersWithoutTicket,
+  issueRoomEntry,
+  type RoomEntryStage,
+} from "@/lib/session/room-entry";
 import { prepareRoomEntrySession } from "@/lib/session/room-entry-session";
 import { GUEST_IDENTITY_UNAVAILABLE_ACTION_MESSAGE } from "./guest-identity-message";
 import {
   participationActionFailure,
   readParticipationRecovery,
 } from "./participation-recovery";
+
+// 移動先の画面へ渡す入室の控え。セッションを更新せずに済み、残りが十分なら、移動先は控えなしで
+// 入れる（allowFreshEntry）。そのときは発行せず、結び付けと確認の往復（Server Action 2 回）を省く。
+async function entryTicket(
+  roomId: string,
+  user: VerifiedSession,
+  prepared: VerifiedSession,
+  stage: RoomEntryStage,
+): Promise<{ entryToken?: string }> {
+  if (prepared.exp === user.exp && entersWithoutTicket(prepared)) return {};
+  return { entryToken: await issueRoomEntry(roomId, prepared, stage) };
+}
 
 const JoinRoomInputSchema = z.object({
   code: z
@@ -160,11 +177,12 @@ export async function createRoom(
         roomId: parsed.data.roomId,
         operationId: parsed.data.operationId,
         exitedRoomNames: parsed.data.exitedRoomNames,
-        entryToken: await issueRoomEntry(
+        ...(await entryTicket(
           parsed.data.roomId,
+          user,
           prepared.user,
           "lobby",
-        ),
+        )),
       };
   } catch {
     // 送信後の通信失敗では成功・失敗を決めない。
@@ -371,11 +389,7 @@ export async function joinRoom(
     roomId: parsed.data.roomId,
     operationId: parsed.data.operationId,
     exitedRoomNames: parsed.data.exitedRoomNames,
-    entryToken: await issueRoomEntry(
-      parsed.data.roomId,
-      prepared.user,
-      "lobby",
-    ),
+    ...(await entryTicket(parsed.data.roomId, user, prepared.user, "lobby")),
   };
 }
 
@@ -419,15 +433,15 @@ export async function returnToRoom(
       return { kind: "retry" };
     const prepared = await prepareRoomEntrySession(user);
     if (!prepared.ok) return { kind: prepared.reason };
-    const entryToken = await issueRoomEntry(
-      roomId,
-      prepared.user,
-      isLobby(parsed.data.phase) ? "lobby" : "board",
-    );
     return {
       kind: "ready",
       href: `/rooms/${roomId}${isLobby(parsed.data.phase) ? "/start" : ""}`,
-      entryToken,
+      ...(await entryTicket(
+        roomId,
+        user,
+        prepared.user,
+        isLobby(parsed.data.phase) ? "lobby" : "board",
+      )),
     };
   } catch {
     return { kind: "retry" };

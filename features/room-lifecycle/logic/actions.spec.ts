@@ -128,9 +128,46 @@ describe("createRoom", () => {
     ).resolves.toEqual({
       ok: true,
       roomId: "123e4567-e89b-42d3-a456-426614174000",
-      entryToken: "entry-admission",
     });
     expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it("セッションの残りが十分なら入室の控えを発行しない（開始待ちは控えなしで入れる）", async () => {
+    apiFetchMock.mockResolvedValue(
+      Response.json({
+        roomId: "123e4567-e89b-42d3-a456-426614174000",
+        inviteCode: "ABC123",
+      }),
+    );
+
+    const result = await createRoom({
+      requestId: "11111111-1111-4111-8111-111111111111",
+      expectedPrincipal: "123e4567-e89b-12d3-a456-426614174000",
+    });
+
+    expect(result).not.toHaveProperty("entryToken");
+    expect(issueRoomEntry).not.toHaveBeenCalled();
+  });
+
+  it("残りが 5 時間の境目に近ければ、入室の控えを発行する", async () => {
+    getCurrentUserMock.mockResolvedValue({
+      sub: "123e4567-e89b-12d3-a456-426614174000",
+      email: "dev@example.com",
+      exp: Math.floor(Date.now() / 1000) + 5 * 60 * 60 + 30,
+    });
+    apiFetchMock.mockResolvedValue(
+      Response.json({
+        roomId: "123e4567-e89b-42d3-a456-426614174000",
+        inviteCode: "ABC123",
+      }),
+    );
+
+    await expect(
+      createRoom({
+        requestId: "11111111-1111-4111-8111-111111111111",
+        expectedPrincipal: "123e4567-e89b-12d3-a456-426614174000",
+      }),
+    ).resolves.toMatchObject({ ok: true, entryToken: "entry-admission" });
   });
 
   it("名前を正規化してAPIへ渡し、長すぎる名前は送信しない", async () => {
@@ -219,9 +256,23 @@ describe("joinRoom", () => {
     ).resolves.toEqual({
       ok: true,
       roomId: "123e4567-e89b-42d3-a456-426614174000",
-      entryToken: "entry-admission",
     });
     expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it("残りが 5 時間の境目に近ければ、参加でも入室の控えを発行する", async () => {
+    getCurrentUserMock.mockResolvedValue({
+      sub: "123e4567-e89b-12d3-a456-426614174000",
+      email: "dev@example.com",
+      exp: Math.floor(Date.now() / 1000) + 5 * 60 * 60 + 30,
+    });
+    apiFetchMock.mockResolvedValue(
+      Response.json({ roomId: "123e4567-e89b-42d3-a456-426614174000" }),
+    );
+
+    await expect(
+      joinRoom(joinFormData("ABC123"), "123e4567-e89b-12d3-a456-426614174000"),
+    ).resolves.toMatchObject({ ok: true, entryToken: "entry-admission" });
   });
 
   it("API が 404 なら見つからないエラーを返す", async () => {
@@ -365,6 +416,23 @@ describe("元のルームの確認", () => {
     expect(
       await returnToRoom(roomId, "123e4567-e89b-12d3-a456-426614174000"),
     ).toMatchObject({ kind: "ready", href });
+  });
+  it("セッションの残りが十分なら、戻るときも入室の控えを発行しない", async () => {
+    apiFetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          roomId,
+          inviteCode: "ABC123",
+          phase: { kind: "lobby" },
+        }),
+      );
+    const result = await returnToRoom(
+      roomId,
+      "123e4567-e89b-12d3-a456-426614174000",
+    );
+    expect(result).toEqual({ kind: "ready", href: `/rooms/${roomId}/start` });
+    expect(issueRoomEntry).not.toHaveBeenCalled();
   });
   it("閲覧認可済み成果を優先する", async () => {
     const { completedRoomFixture } = await import(
