@@ -208,10 +208,11 @@ describe("検証用の初期状態", () => {
       JSON.stringify({
         type: "phase:next",
         expectedPhase: snapshot.phase,
-        expectedRevision: snapshot.phaseRevision,
+        expectedRevision: snapshot.phaseRevision + 1,
       }),
     );
-    // 投票未完了の進行は拒否するが、応答できる接続を維持する。
+    // 古い更新番号の進行は拒否するが、応答できる接続を維持する。
+    // 投票未完了の進行は拒否しなくなったので（ADR 0068）、必ず拒否される要求で確かめる。
     const next = await Promise.race([closed, owner.next()]);
     expect(next).toMatchObject({
       type: "error",
