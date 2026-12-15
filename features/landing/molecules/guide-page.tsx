@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { GUIDE_UI } from "../logic/guide-content";
-import { getLandingEntry } from "../logic/landing-entry";
+import { getLandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
 import { LANDING_PATHS } from "../logic/landing-metadata";
 import {
   landingHeaderCtaClass,
@@ -69,6 +69,7 @@ export function GuidePage({
           {showStart ? (
             <Link
               href={entry.href}
+              prefetch={landingLinkPrefetch(entry.href)}
               className={landingHeaderCtaClass}
               data-analytics-cta="guide-header"
             >

@@ -7,7 +7,7 @@ import {
   type SiteFactsEnvironment,
 } from "../logic/about-content";
 import { getAboutStructuredData } from "../logic/about-metadata";
-import type { LandingEntry } from "../logic/landing-entry";
+import { type LandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
 import { ABOUT_PATHS } from "../logic/landing-metadata";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
 import {
@@ -69,6 +69,7 @@ export function AboutView({
           </p>
           <Link
             href={entry.href}
+            prefetch={landingLinkPrefetch(entry.href)}
             className={landingCtaClass}
             data-analytics-cta="about-start"
           >

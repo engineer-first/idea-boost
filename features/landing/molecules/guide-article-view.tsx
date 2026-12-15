@@ -9,7 +9,7 @@ import {
   guidePath,
 } from "../logic/guide-metadata";
 import type { Guide, GuideBlock } from "../logic/guide-types";
-import { getLandingEntry } from "../logic/landing-entry";
+import { getLandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
 import { LANDING_PATHS } from "../logic/landing-metadata";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
 import { authorPath, GUIDE_AUTHOR } from "../logic/site-author";
@@ -250,6 +250,7 @@ export function GuideArticleView({
           <p className="text-base leading-8">{ui.start.description}</p>
           <Link
             href={entry.href}
+            prefetch={landingLinkPrefetch(entry.href)}
             className={landingCtaClass}
             data-analytics-cta="guide-start"
           >
