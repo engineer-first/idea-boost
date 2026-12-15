@@ -122,6 +122,11 @@ export type RoomBoardInteractions = {
   onCanvasPointerEnd: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onToolChange?: (tool: CanvasTool) => void;
   onGestureBlockedChange?: (blocked: boolean) => void;
+  /**
+   * 自分のカーソルをほかの人の盤面から隠すかを伝える。付箋のコメントを書いている間に使う
+   * （名前つきのカーソルが、誰が書いたかの手がかりになるため。ADR 0068）。
+   */
+  onCursorHiddenChange?: (hidden: boolean) => void;
   hasPan?: () => boolean;
   cancelPan?: () => void;
   consumePanClick?: () => boolean;
@@ -783,11 +788,22 @@ export function useRoomBoardInteractions({
     };
   };
 
+  // 隠している間は位置を送らない。隠した時点で、ほかの人の盤面から自分のカーソルを消す。
+  const cursorHiddenRef = useRef(false);
+  const onCursorLeaveRef = useRef(onCursorLeave);
+  onCursorLeaveRef.current = onCursorLeave;
+  const setCursorHidden = useCallback((hidden: boolean) => {
+    if (hidden && !cursorHiddenRef.current) onCursorLeaveRef.current();
+    cursorHiddenRef.current = hidden;
+  }, []);
+
   const handlePresencePointerMove = (
     event: ReactPointerEvent<HTMLDivElement>,
   ) => {
     if (!isCurrentDragPointer(event.pointerId)) return;
-    const point = presencePointFromPointer(event);
+    const point = cursorHiddenRef.current
+      ? null
+      : presencePointFromPointer(event);
     if (!point) {
       if (!holdsSharedNote(event.pointerId)) onCursorLeave();
       return;
@@ -820,7 +836,9 @@ export function useRoomBoardInteractions({
   const handleBoardPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (hasActiveDragPointer(event.pointerId)) stopReleaseWait();
     handlePointerEnd(event);
-    const point = presencePointFromPointer(event);
+    const point = cursorHiddenRef.current
+      ? null
+      : presencePointFromPointer(event);
     if (point) {
       // ドラッグ終了は次の pointermove を待たず、操作対象を即座に解除する。
       onCursorMove(point, null);
@@ -969,6 +987,7 @@ export function useRoomBoardInteractions({
     onCanvasPointerEnd,
     onToolChange: setInteractionTool,
     onGestureBlockedChange: setGestureBlocked,
+    onCursorHiddenChange: setCursorHidden,
     hasPan,
     cancelPan,
     consumePanClick,

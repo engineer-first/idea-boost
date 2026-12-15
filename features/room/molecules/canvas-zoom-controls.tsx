@@ -4,6 +4,7 @@ import {
   Hand,
   Highlighter,
   Maximize2,
+  MessageCircle,
   Minus,
   MousePointer2,
   Pencil,
@@ -49,6 +50,11 @@ export type CanvasZoomControlsProps = {
   showVoteTool?: boolean;
   voteToolActive?: boolean;
   onVoteToolToggle?: () => void;
+  // 付箋のコメント（ADR 0068）。押すとコメントを書くモードに入り、もう一度押すと抜ける。
+  // 書く・共有のステップ以外で出す。スマホ縦でも道具の列に出す。
+  showCommentTool?: boolean;
+  commentToolActive?: boolean;
+  onCommentToolToggle?: () => void;
   // フリーボードの「AI でグループ分け」。受け取ったクラスでほかの道具と同じ大きさのボタンにし、
   // side の向きに案のカードを開く（縦の列は右、スマホ縦の横の列は上）。
   aiTool?: (buttonClassName: string, side: "top" | "right") => ReactNode;
@@ -84,6 +90,9 @@ export function CanvasZoomControls({
   showVoteTool = false,
   voteToolActive = false,
   onVoteToolToggle,
+  showCommentTool = false,
+  commentToolActive = false,
+  onCommentToolToggle,
   aiTool,
   imageTool,
   promptTool,
@@ -110,6 +119,8 @@ export function CanvasZoomControls({
     return null;
   const showsToolSwitch = showNavigationControls && onToolChange !== undefined;
   const hasStepTools = moveHistory !== undefined || reactions != null;
+  // コメントを書くモードの間は、選択でなくコメントの道具を持っている形に見せる。
+  const selectActive = interactionTool === "select" && !commentToolActive;
   // 道具の列とズームの列はどちらも 44px 角のボタンにそろえる（#1681）。
   // スマホ縦は下部中央の操作とマップの場所を残すため、今までどおり 32px 角で 1 段に収める。
   const toolButton = `${toolMotion.button} size-11 [&_svg:not([class*='size-'])]:size-5 max-[639px]:size-8 max-[639px]:[&_svg:not([class*='size-'])]:size-4`;
@@ -186,6 +197,20 @@ export function CanvasZoomControls({
                 />
               </Button>
             ) : null}
+            {showCommentTool ? (
+              <Button
+                type="button"
+                variant={commentToolActive ? "secondary" : "ghost"}
+                size="icon-sm"
+                aria-label={t("commentTool")}
+                className={toolButton}
+                aria-pressed={commentToolActive}
+                disabled={toolDisabled}
+                onClick={onCommentToolToggle}
+              >
+                <MessageCircle aria-hidden="true" />
+              </Button>
+            ) : null}
             {imageTool?.(toolButton, "top")}
             {promptTool?.(toolButton, "top")}
             {aiTool?.(toolButton, "top")}
@@ -205,13 +230,11 @@ export function CanvasZoomControls({
                 <Hint label={t("selectToolHint")} side="right">
                   <Button
                     type="button"
-                    variant={
-                      interactionTool === "select" ? "secondary" : "ghost"
-                    }
+                    variant={selectActive ? "secondary" : "ghost"}
                     size="icon-sm"
                     aria-label={t("selectTool")}
                     className={toolButton}
-                    aria-pressed={interactionTool === "select"}
+                    aria-pressed={selectActive}
                     disabled={toolDisabled}
                     onClick={() => onToolChange("select")}
                   >
@@ -308,6 +331,22 @@ export function CanvasZoomControls({
                         aria-hidden="true"
                         style={{ scale: TOOL_ICON_SCALE.vote }}
                       />
+                    </Button>
+                  </Hint>
+                ) : null}
+                {showCommentTool ? (
+                  <Hint label={t("commentToolHint")} side="right">
+                    <Button
+                      type="button"
+                      variant={commentToolActive ? "secondary" : "ghost"}
+                      size="icon-sm"
+                      aria-label={t("commentTool")}
+                      className={toolButton}
+                      aria-pressed={commentToolActive}
+                      disabled={toolDisabled}
+                      onClick={onCommentToolToggle}
+                    >
+                      <MessageCircle aria-hidden="true" />
                     </Button>
                   </Hint>
                 ) : null}

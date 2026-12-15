@@ -613,6 +613,42 @@ describe("useRoomNotes", () => {
     act(() => vi.advanceTimersByTime(15000));
     expect(shownNotes(result.current)[0].x).toBe(100);
   });
+  it("付箋のコメントは新しい ID を付けて送り、消すときはコメントの ID だけを送る", () => {
+    const { result } = setup();
+    act(() => result.current.addNoteComment(NOTE_ID, "補足です"));
+    expect(send).toHaveBeenLastCalledWith({
+      type: "note:comment:add",
+      noteId: NOTE_ID,
+      commentId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      body: "補足です",
+    });
+    act(() => result.current.deleteNoteComment(STICKER_ID));
+    expect(send).toHaveBeenLastCalledWith({
+      type: "note:comment:delete",
+      commentId: STICKER_ID,
+    });
+  });
+
+  it("届いた付箋のコメントをそのまま持つ（書き手は届かない）", () => {
+    const { result } = setup();
+    act(() => result.current.applyMessage(snapshotMessage()));
+    const comments = [
+      {
+        id: STICKER_ID,
+        body: "補足です",
+        createdAt: "2026-12-15T03:00:00.000Z",
+        mine: true as const,
+      },
+    ];
+    act(() =>
+      result.current.applyMessage({
+        type: "note:updated",
+        note: buildNote({ id: NOTE_ID, comments }),
+      }),
+    );
+    expect(result.current.notes[0]?.comments).toEqual(comments);
+  });
+
   it("snapshotを適用するたびにsnapshotVersionを進める", () => {
     const { result } = setup();
     expect(result.current.snapshotVersion).toBe(0);

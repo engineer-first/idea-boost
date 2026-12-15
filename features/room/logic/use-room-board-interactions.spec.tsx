@@ -363,6 +363,36 @@ describe("useRoomBoardInteractions cursor input", () => {
     expect(result.current.camera).toEqual(camera);
   });
 
+  // 付箋のコメントを書いている間（ADR 0068）。名前つきのカーソルが付箋の上に出ると、誰が書いたかの手がかりになる。
+  it("カーソルを隠している間は、動かしても離しても位置を送らず、隠した時点でほかの人の盤面から消す", () => {
+    const { result, onCursorMove, onCursorLeave, viewport } = setup({
+      phase: buildPhaseStep(3, 3),
+    });
+    const plane = document.createElement("div");
+    plane.getBoundingClientRect = () => new DOMRect(100, 200, 400, 200);
+    result.current.ideaMapPlaneRef.current = plane;
+    const event = {
+      pointerId: 15,
+      clientX: 550,
+      clientY: 300,
+      pointerType: "mouse",
+      target: viewport,
+      currentTarget: viewport,
+    } as unknown as PointerEvent<HTMLDivElement>;
+    act(() => result.current.onPresencePointerMove(event));
+    expect(onCursorMove).toHaveBeenCalledTimes(1);
+
+    act(() => result.current.onCursorHiddenChange?.(true));
+    expect(onCursorLeave).toHaveBeenCalledTimes(1);
+    act(() => result.current.onPresencePointerMove(event));
+    act(() => result.current.onPointerEnd(event));
+    expect(onCursorMove).toHaveBeenCalledTimes(1);
+
+    act(() => result.current.onCursorHiddenChange?.(false));
+    act(() => result.current.onPresencePointerMove(event));
+    expect(onCursorMove).toHaveBeenCalledTimes(2);
+  });
+
   it("共有drag中も余白の実カーソル座標と操作対象を送る", () => {
     const { result, onCursorMove, viewport } = setup({
       phase: buildPhaseStep(3, 3),

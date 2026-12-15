@@ -41,6 +41,10 @@ import {
   mockPhoneWidth,
   mockSwitchablePhoneWidth,
 } from "../logic/use-wide-board.fixture";
+import {
+  NOTE_COMMENT_MINE_FIXTURE,
+  NOTE_COMMENT_OTHERS_FIXTURE,
+} from "../molecules/note-comment.fixture";
 import { SharingReactionDisplay } from "../molecules/sharing-reaction-display";
 import {
   getBoardFitInsets,
@@ -8338,5 +8342,177 @@ describe("フリーボードの図形と文字", () => {
     rerender(<ShapeBoardHarness {...props} phase={buildPhaseStep(3)} />);
     expect(screen.queryByRole("button", { name: "図形" })).toBeNull();
     expect(screen.queryByRole("button", { name: "文字" })).toBeNull();
+  });
+});
+
+// 付箋のコメント（ADR 0068）。書く・共有のステップ以外で、道具の列から付箋に補足を書き添える。
+// 付箋には件数だけを常に出し、中身は印を押すか、コメントの道具で付箋を押したときだけ出す。
+describe("付箋のコメント", () => {
+  const OTHERS = NOTE_COMMENT_OTHERS_FIXTURE;
+  const MINE = NOTE_COMMENT_MINE_FIXTURE;
+  function commentedNotes() {
+    const [first, second] = buildNotes(2);
+    return [{ ...first, comments: [OTHERS, MINE] }, second] as Note[];
+  }
+  function setupComments(
+    overrides: Partial<Parameters<typeof RoomBoardView>[0]> = {},
+  ) {
+    return setup({
+      phase: buildPhaseStep(3),
+      notes: commentedNotes(),
+      onNoteCommentAdd: vi.fn(),
+      onNoteCommentDelete: vi.fn(),
+      ...overrides,
+    });
+  }
+
+  it.each([
+    ["整理", 3, true],
+    ["投票", 4, true],
+    ["決定", 5, true],
+    ["書く", 1, false],
+    ["共有", 2, false],
+  ] as const)("%sのステップの道具の列と付箋の印", (_name, step, available) => {
+    setupComments({ phase: buildPhaseStep(step) });
+    expect(screen.queryAllByRole("button", { name: "コメント" })).toHaveLength(
+      available ? 1 : 0,
+    );
+    expect(
+      screen.queryAllByRole("button", { name: "コメント 2 件" }),
+    ).toHaveLength(available ? 1 : 0);
+  });
+
+  it("付箋には件数だけを出し、コメントの無い付箋には印を出さず、中身は押すまで出さない", () => {
+    setupComments();
+    expect(screen.getAllByTestId("note-comment-badge")).toHaveLength(1);
+    expect(screen.queryByText("通学中の話です")).not.toBeInTheDocument();
+    expect(screen.queryByText("週 3 回くらい")).not.toBeInTheDocument();
+  });
+
+  it("印を押すとその付箋のコメントが出て、自分のコメントだけ消せる", () => {
+    const { props } = setupComments();
+    fireEvent.click(screen.getByRole("button", { name: "コメント 2 件" }));
+    const panel = screen.getByRole("dialog", { name: "付箋のコメント" });
+    expect(
+      within(panel)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["通学中の話です", "週 3 回くらい"]);
+    // 誰が書いたかの手がかり（参加者の名前）を欄に出さない。
+    for (const member of props.members)
+      expect(within(panel).queryByText(member.name)).not.toBeInTheDocument();
+    const remove = within(panel).getAllByRole("button", {
+      name: "コメントを消す",
+    });
+    expect(remove).toHaveLength(1);
+    fireEvent.click(remove[0] as HTMLElement);
+    expect(props.onNoteCommentDelete).toHaveBeenCalledExactlyOnceWith(MINE.id);
+  });
+
+  it("コメントの道具を選んで付箋を押すと、その付箋に書いて送れる", () => {
+    const { props } = setupComments();
+    const tool = screen.getByRole("button", { name: "コメント" });
+    fireEvent.click(tool);
+    expect(tool).toHaveAttribute("aria-pressed", "true");
+    // コメントのまだ無い付箋にも書ける。
+    fireEvent.click(
+      screen.getByRole("button", { name: "付箋 2 にコメントを書く" }),
+    );
+    const panel = screen.getByRole("dialog", { name: "付箋のコメント" });
+    const input = within(panel).getByRole("textbox", {
+      name: "コメントを書く",
+    });
+    fireEvent.change(input, { target: { value: "補足です" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(props.onNoteCommentAdd).toHaveBeenCalledExactlyOnceWith(
+      "note-2",
+      "補足です",
+    );
+  });
+
+  it("コメントの道具をもう一度押すか Escape で、書くモードを抜ける", () => {
+    setupComments();
+    const tool = screen.getByRole("button", { name: "コメント" });
+    fireEvent.click(tool);
+    expect(
+      screen.getAllByRole("button", { name: /にコメントを書く$/ }),
+    ).toHaveLength(2);
+    fireEvent.click(tool);
+    expect(tool).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByRole("button", { name: /にコメントを書く$/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(tool);
+    fireEvent.keyDown(tool, { key: "Escape" });
+    expect(tool).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("決定のステップでコメントの道具を持っている間は、付箋を押しても決めない", () => {
+    const { props } = setupComments({ phase: buildPhaseStep(5) });
+    fireEvent.click(screen.getByRole("button", { name: "コメント" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "付箋 1 にコメントを書く" }),
+    );
+    expect(props.onNoteDecide).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "付箋のコメント" }),
+    ).toBeInTheDocument();
+  });
+
+  // ほかの人の盤面には自分のカーソルが名前つきで出る。書いている間も出すと、
+  // コメントが付いた瞬間に付箋の上にいた人が分かってしまう。
+  it("コメントを書いている間は、自分のカーソルをほかの人の盤面から隠す", () => {
+    const notes = commentedNotes();
+    const onCursorHiddenChange = vi.fn();
+    const interactions = {
+      ...buildInteractions(notes, []),
+      onCursorHiddenChange,
+    };
+    setupComments({ notes, interactions });
+    expect(onCursorHiddenChange).toHaveBeenLastCalledWith(false);
+    const tool = screen.getByRole("button", { name: "コメント" });
+    fireEvent.click(tool);
+    expect(onCursorHiddenChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(tool);
+    expect(onCursorHiddenChange).toHaveBeenLastCalledWith(false);
+    // 印から開いて読み書きしている間も同じ。閉じると元に戻る。
+    const badge = screen.getByRole("button", { name: "コメント 2 件" });
+    fireEvent.click(badge);
+    expect(onCursorHiddenChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(badge);
+    expect(onCursorHiddenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("つながっていない間は読むだけで、書く欄と消すボタンを出さない", () => {
+    setupComments({ connectionStatus: "connecting" });
+    fireEvent.click(screen.getByRole("button", { name: "コメント 2 件" }));
+    const panel = screen.getByRole("dialog", { name: "付箋のコメント" });
+    expect(within(panel).getByText("通学中の話です")).toBeInTheDocument();
+    expect(within(panel).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(
+      within(panel).queryByRole("button", { name: "コメントを消す" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("スマホ縦では、道具の列のコメントから付箋を押すと下のシートで書ける", () => {
+    mockPhoneWidth();
+    const { props } = setupComments();
+    fireEvent.click(screen.getByRole("button", { name: "コメント" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "付箋 1 にコメントを書く" }),
+    );
+    const sheet = screen.getByTestId("note-comment-sheet");
+    expect(within(sheet).getByText("通学中の話です")).toBeInTheDocument();
+    const input = within(sheet).getByRole("textbox", {
+      name: "コメントを書く",
+    });
+    fireEvent.change(input, { target: { value: "スマホから" } });
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: "コメントを送る" }),
+    );
+    expect(props.onNoteCommentAdd).toHaveBeenCalledExactlyOnceWith(
+      "note-1",
+      "スマホから",
+    );
   });
 });
