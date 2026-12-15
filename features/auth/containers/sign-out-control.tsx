@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { clearStoredLastRoom } from "@/lib/room-client/last-room-storage-cleanup";
+import { discardEarlyRoomSockets } from "@/lib/room-client/room-client";
 import {
   SignOutControlView,
   type SignOutControlViewProps,
@@ -30,7 +31,11 @@ export function SignOutControl({
         if (!open) onConfirmationClosed?.();
       }}
       onSignOut={signOutAction}
-      onSubmit={clearStoredLastRoom}
+      onSubmit={() => {
+        clearStoredLastRoom();
+        // 先に張ったルームの接続は張った本人のもの。次の本人に引き継がせない。
+        discardEarlyRoomSockets();
+      }}
     />
   );
 }

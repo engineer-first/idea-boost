@@ -811,7 +811,7 @@ export function RoomBoard({
     [],
   );
 
-  function handleServerMessage(message: ServerMessage) {
+  function handleServerMessage(message: ServerMessage, receivedAt: number) {
     // 状態が届き直したら、前の失敗の帯は外す（押し直せる状態に戻ったため）。
     // 接続が切れて戻した操作の失敗もここで外れ、つなぎ直した盤面そのもので結果を見せる。
     if (message.type === "snapshot" || message.type === "phase:updated")
@@ -845,7 +845,6 @@ export function RoomBoard({
     }
     if (message.type === "group:auto:state") return;
     if (memberRemoval.applyMessage(message)) return;
-    const receivedAt = Date.now();
     drafts.applyMessage(message);
     freeRewrite.applyMessage(message);
     if (candidates.applyMessage(message)) return;

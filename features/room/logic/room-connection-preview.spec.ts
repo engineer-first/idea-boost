@@ -18,6 +18,7 @@ it("ルーム接続プレビューは切断後に新ソケットのsnapshotで�
     await vi.advanceTimersByTimeAsync(1);
     expect(onMessage).toHaveBeenCalledWith(
       expect.objectContaining({ type: "snapshot" }),
+      expect.any(Number),
     );
     onMessage.mockClear();
     preview.serverEvent("disconnect");
@@ -25,6 +26,7 @@ it("ルーム接続プレビューは切断後に新ソケットのsnapshotで�
     preview.serverEvent("reconnect");
     expect(onMessage).toHaveBeenCalledWith(
       expect.objectContaining({ type: "snapshot" }),
+      expect.any(Number),
     );
   } finally {
     client.close();

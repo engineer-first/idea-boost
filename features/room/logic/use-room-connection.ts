@@ -24,7 +24,8 @@ const COMPLETION_REQUEST_TIMEOUT_MS = 10_000;
 export type UseRoomConnectionOptions = {
   roomId: string;
   currentUserId?: string;
-  onMessage: (message: ServerMessage) => void;
+  // receivedAt は知らせが接続に届いた時刻。サーバーの時計との差はこの時刻で測る。
+  onMessage: (message: ServerMessage, receivedAt: number) => void;
   // テストからフェイク WebSocket を注入するための口。本番では未指定。
   webSocketFactory?: RoomSocketFactory;
   // 自分の退出中は完了画面の回復を試みない。
@@ -156,13 +157,13 @@ export function useRoomConnection({
     }
     client = createRoomClient({
       url: roomWebSocketUrl(roomId),
-      onMessage: (message) => {
+      onMessage: (message, receivedAt) => {
         if (!active || terminal) return;
         if (message.type === "snapshot") {
           generation += 1;
           cancelCompletionRequest();
         }
-        onMessageRef.current(message);
+        onMessageRef.current(message, receivedAt);
         if (message.type === "snapshot") {
           hasSynchronized = true;
           synchronizedRef.current = true;

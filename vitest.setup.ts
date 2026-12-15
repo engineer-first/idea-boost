@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
 import { server } from "./app/mocks/node";
+import { discardEarlyRoomSockets } from "./lib/room-client/room-client";
 import appMessages from "./messages/ja/app.json";
 import landingMessages from "./messages/ja/landing.json";
 
@@ -82,6 +83,8 @@ afterEach(() => server.resetHandlers());
 // 各テスト後に明示的に破棄する。省略すると同一ファイル内の後続テストで
 // 前のテストのDOMが残り、getByRole等が複数要素にヒットして失敗する。
 afterEach(() => cleanup());
+// 移る前に張ったルームの接続（lib/room-client）を、次のテストの画面に引き継がせない。
+afterEach(() => discardEarlyRoomSockets());
 afterAll(() => server.close());
 
 // 単体テストの画面は日本語で描く。本番と同じ next-intl の翻訳処理を通すので、

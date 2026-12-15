@@ -35,7 +35,11 @@ import {
   getRoomEntryTabId,
   rememberPendingRoomEntry,
 } from "@/lib/room-client/entry-tab-storage";
-import type { RoomSocketFactory } from "@/lib/room-client/room-client";
+import {
+  openRoomSocketEarly,
+  type RoomSocketFactory,
+} from "@/lib/room-client/room-client";
+import { roomWebSocketUrl } from "@/lib/room-client/ws-url";
 import {
   flowStepsAfterStartPhaseChange,
   isPresetOrder,
@@ -393,6 +397,8 @@ export function RoomLobby({
     let active = true;
     if (!isLobby(roomState.phase)) {
       const href = boardHref ?? `/rooms/${roomId}`;
+      // 盤面の画面が引き継ぐ接続を、画面の移動と描画を待たずに張り始める。
+      openRoomSocketEarly(roomWebSocketUrl(roomId), webSocketFactory);
       if (!admission || Date.now() < freshEntryDeadline) {
         router.replace(href);
         return;
@@ -436,6 +442,7 @@ export function RoomLobby({
     admission,
     freshEntryDeadline,
     router,
+    webSocketFactory,
   ]);
 
   function handleServerMessage(message: ServerMessage) {
