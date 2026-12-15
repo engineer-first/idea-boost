@@ -1317,6 +1317,7 @@
   },
   "boardSharing": {
     "yourTurn": "あなたの順番です",
+    "yourTurnAlert": "あなたの番です！",
     "memberTurn": "{name}さんの順番です",
     "memberDisconnected": "{name}さんの接続が切れています",
     "startingSoon": "まもなく発表",

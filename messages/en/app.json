@@ -1551,6 +1551,7 @@
   },
   "boardSharing": {
     "yourTurn": "It’s your turn",
+    "yourTurnAlert": "It’s your turn!",
     "memberTurn": "It’s {name}’s turn",
     "memberDisconnected": "{name}’s connection was lost",
     "startingSoon": "Starting soon",

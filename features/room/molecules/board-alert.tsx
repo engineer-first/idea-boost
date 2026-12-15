@@ -1,42 +1,55 @@
-import { AlarmClock, Hourglass } from "lucide-react";
+import { AlarmClock, Hourglass, Megaphone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { TimerAlertKind } from "../logic/use-timer-alert";
-import styles from "./timer-alert.module.css";
+import styles from "./board-alert.module.css";
 
-export type TimerAlertProps = {
-  kind: TimerAlertKind | null;
+/** タイマーの節目（残り1分・時間切れ）と、共有で自分の番になったこと。 */
+export type BoardAlertKind = TimerAlertKind | "yourTurn";
+
+export type BoardAlertProps = {
+  kind: BoardAlertKind | null;
 };
 
-// 時間切れはタイマー本体とキャラクターが読み上げるため、読み上げは残り1分だけにする。
+// 時間切れはタイマー本体とキャラクターが読み上げるため、読み上げは残り1分と自分の番にする。
 const ALERTS = {
   oneMinute: {
-    text: "1 minute left!",
     Icon: Hourglass,
     iconClassName: "text-warning",
     announce: true,
   },
   timeUp: {
-    text: "Time is up!",
     Icon: AlarmClock,
     iconClassName: "text-foreground",
     announce: false,
   },
+  yourTurn: {
+    Icon: Megaphone,
+    iconClassName: "text-primary",
+    announce: true,
+  },
 } as const;
 
-/** 残り1分と時間切れを画面中央に短く知らせる。付箋の操作は通す */
-export function TimerAlert({ kind }: TimerAlertProps) {
-  const t = useTranslations("app.boardTimer");
+/** 残り1分・時間切れ・自分の番を画面中央に短く知らせる。1 度に出すのは 1 枚で、付箋の操作は通す */
+export function BoardAlert({ kind }: BoardAlertProps) {
+  const timerMessages = useTranslations("app.boardTimer");
+  const sharingMessages = useTranslations("app.boardSharing");
   const alert = kind ? ALERTS[kind] : null;
+  const text =
+    kind === null
+      ? ""
+      : kind === "yourTurn"
+        ? sharingMessages("yourTurnAlert")
+        : timerMessages(kind);
   return (
     <>
       {/* 読み上げソフトは既存の枠の中身の変化を読むため、枠は常に置いておく。 */}
       <p role="status" className="sr-only">
-        {alert?.announce ? t("oneMinute") : ""}
+        {alert?.announce ? text : ""}
       </p>
       {alert ? (
         <div
           aria-hidden="true"
-          data-testid="timer-alert"
+          data-testid="board-alert"
           data-kind={kind}
           className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center px-4"
         >
@@ -48,7 +61,7 @@ export function TimerAlert({ kind }: TimerAlertProps) {
               className={`size-8 shrink-0 ${alert.iconClassName}`}
               aria-hidden="true"
             />
-            {t(kind === "oneMinute" ? "oneMinute" : "timeUp")}
+            {text}
           </div>
         </div>
       ) : null}

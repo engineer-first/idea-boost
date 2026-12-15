@@ -113,15 +113,111 @@ describe("タイマーの画面中央の通知", () => {
       phase: buildPhaseStep(1, 1),
       timer: { status: "running", endsAt: 90_000, durationMs: 90_000 },
     });
-    expect(screen.queryByTestId("timer-alert")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(30_000));
-    expect(screen.getByTestId("timer-alert")).toHaveTextContent("あと1分！");
+    expect(screen.getByTestId("board-alert")).toHaveTextContent("あと1分！");
     act(() => vi.advanceTimersByTime(5_000));
-    expect(screen.queryByTestId("timer-alert")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(55_000));
-    expect(screen.getByTestId("timer-alert")).toHaveTextContent(
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
       "時間になりました！",
     );
+  });
+});
+
+describe("共有で自分の番になった知らせ", () => {
+  // 順番は 自分 → もう 1 人。
+  const order = buildMembers(2, ME);
+  const turnOf = (index: number, revision: string) =>
+    buildSharingState({
+      order,
+      status: "active",
+      currentIndex: index,
+      results: order.slice(0, index).map(() => "done" as const),
+      revision,
+      startsAt: 2_000,
+    });
+  const OTHERS_TURN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const MY_TURN = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+  it("番が自分に回ってきたときだけ「あなたの番です！」を中央に出し、しばらくすると消す", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { rerender, props } = setup({
+      phase: buildPhaseStep(2),
+      timer: { status: "idle" },
+      sharing: turnOf(1, OTHERS_TURN),
+    });
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+
+    rerender(<TestBoardView {...props} sharing={turnOf(0, MY_TURN)} />);
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
+      /^あなたの番です！$/,
+    );
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+  });
+
+  it("時間切れの知らせが出ている間に番が回ってきたら、「あなたの番です！」1 枚に替える", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { rerender, props } = setup({
+      phase: buildPhaseStep(2),
+      timer: { status: "running", endsAt: 30_000, durationMs: 180_000 },
+      sharing: { ...turnOf(1, OTHERS_TURN), startsAt: null },
+    });
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
+      "時間になりました！",
+    );
+
+    act(() => vi.advanceTimersByTime(1_000));
+    rerender(
+      <TestBoardView
+        {...props}
+        timer={{ status: "idle" }}
+        sharing={turnOf(0, MY_TURN)}
+      />,
+    );
+    expect(screen.getAllByTestId("board-alert")).toHaveLength(1);
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
+      /^あなたの番です！$/,
+    );
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+  });
+
+  it("初めての共有でステップガイドが開いている間は出さず、ガイドを閉じたときに出す", async () => {
+    setup(
+      {
+        phase: buildPhaseStep(2),
+        timer: { status: "idle" },
+        sharing: turnOf(0, MY_TURN),
+      },
+      { showOnboarding: true },
+    );
+    const guide = await screen.findByRole("dialog");
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+
+    fireEvent.click(within(guide).getByRole("button", { name: "閉じる" }));
+    expect(await screen.findByTestId("board-alert")).toHaveTextContent(
+      /^あなたの番です！$/,
+    );
+  });
+
+  it("共有ではないステップでは、順番の状態が残っていても出さない", () => {
+    setup({
+      phase: buildPhaseStep(1, 1),
+      timer: { status: "idle" },
+      sharing: turnOf(0, MY_TURN),
+    });
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
   });
 });
 
@@ -137,13 +233,13 @@ describe("時間切れの通知と未開始のタイマー", () => {
       timer: { status: "running", endsAt: 60_000, durationMs: 60_000 },
     });
     act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getByTestId("timer-alert")).toBeInTheDocument();
+    expect(screen.getByTestId("board-alert")).toBeInTheDocument();
     rerender(<TestBoardView {...props} timer={{ status: "idle" }} />);
-    expect(screen.getByTestId("timer-alert")).toHaveTextContent(
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
       "時間になりました！",
     );
     act(() => vi.advanceTimersByTime(3_000));
-    expect(screen.queryByTestId("timer-alert")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
     expect(
       screen.queryByText("タイマーが開始されていません"),
     ).not.toBeInTheDocument();
