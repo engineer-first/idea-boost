@@ -10,17 +10,17 @@ const rects = outcomeItemRects(
     cards: [{ phase: 3, content: "アイデア", x: 0, y: 0 }],
   },
   [],
-  ["map", "nextSteps"],
+  ["nextSteps"],
 );
 
-/** 決めた札の列の左に置く 2 枚。見本では札の列の左端を枠の右寄りに置く（板の座標をそのまま px で置く）。 */
+/** 重ねた決定の札の左に置く札。見本では札の列の左端を枠の右寄りに置く（板の座標をそのまま px で置く）。 */
 const meta = {
   title: "Room/ContinuationOutcomeLayer",
   component: ContinuationOutcomeLayer,
   decorators: [
     (Story) => (
-      <div className="relative h-[1100px] w-[720px] overflow-hidden bg-canvas">
-        <div className="absolute top-4 left-[680px]">
+      <div className="relative h-[420px] w-[720px] overflow-hidden bg-canvas">
+        <div className="absolute top-4 left-[700px]">
           <Story />
         </div>
       </div>
@@ -28,12 +28,6 @@ const meta = {
   ],
   args: {
     rects,
-    outcome: {
-      issue: "空きコマに一緒に勉強する仲間が見つからない",
-      hmw: "どうすれば気軽に学び合う仲間と出会えるだろう？",
-      idea: "空きコマに学び合う仲間と出会える勉強マッチ",
-    },
-    alternatives: { status: "idle", data: null, onLoad: fn() },
     steps: [
       nextStepFixture(),
       nextStepFixture({
@@ -51,11 +45,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** まとめマップは読むだけで、枝を開くとほかに出た案を読む。次に試すことは成果の画面と同じ言い方で並べる。 */
-export const Default: Story = { name: "まとめマップと次に試すこと" };
+/** 次に試すことは成果の画面と同じ言い方で並べる。担当の名前は出さない。 */
+export const Default: Story = { name: "次に試すこと" };
 
-/** 次に試すことが無いときは、まとめマップだけを出す。 */
-export const MapOnly: Story = {
-  name: "まとめマップだけ",
-  args: { steps: [] },
+/** AI に一緒に頼む物として選んだ札は、輪で示す。 */
+export const Selected: Story = {
+  name: "選んだ札",
+  args: { selected: new Set(["nextSteps"]), onSelect: fn() },
 };

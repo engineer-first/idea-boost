@@ -14,7 +14,7 @@ const continuation = buildRoomContinuation({
   ]),
 });
 
-it("引き継いだ課題・問い・アイデアを決定の札として出す。成果を開くと盤面に着くので、成果の画面へ戻る道は出さない", () => {
+it("引き継いだ課題・問い・アイデアを重ねた札として出す。成果を開くと盤面に着くので、成果の画面へ戻る道は出さない", () => {
   render(<ContinuationCards continuation={continuation} noteStyle="bubble" />);
   const group = screen.getByRole("group", { name: "成果から引き継いだ決定" });
   for (const [label, content] of [
@@ -23,13 +23,48 @@ it("引き継いだ課題・問い・アイデアを決定の札として出す�
     ["アイデア", "前日に通知する"],
   ]) {
     const card = within(group).getByText(content).closest("[data-note-id]");
-    expect(card).toHaveAttribute("data-decided", "true");
     expect(within(card as HTMLElement).getByText(label)).toBeInTheDocument();
   }
   // 札は直せない・消せない。操作の部品を出さない。
   expect(within(group).queryByRole("button")).toBeNull();
   expect(within(group).queryByRole("textbox")).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("採用したアイデアだけを決定のはんこ付きで、いちばん手前にほかの札より大きく出す", () => {
+  render(<ContinuationCards continuation={continuation} noteStyle="sticky" />);
+  const group = screen.getByRole("group", { name: "成果から引き継いだ決定" });
+  const cards = [...group.querySelectorAll<HTMLElement>("[data-note-id]")];
+  // 後ろから課題・問い・アイデアの順に描く（後に描いた札が手前）。
+  expect(cards.map((card) => card.dataset.noteId)).toEqual([
+    "continuation-1",
+    "continuation-2",
+    "continuation-3",
+  ]);
+  const [issue, question, idea] = cards;
+  if (!issue || !question || !idea) throw new Error("札がありません");
+  expect(idea).toHaveAttribute("data-decided", "true");
+  expect(within(idea).getByRole("status", { name: "採用済み" })).toBeVisible();
+  // 課題と問いは軌跡。決定の枠とはんこを付けない。
+  for (const trail of [issue, question]) {
+    expect(trail).not.toHaveAttribute("data-decided");
+    expect(within(trail).queryByRole("status")).toBeNull();
+    expect(Number.parseFloat(idea.style.width)).toBeGreaterThan(
+      Number.parseFloat(trail.style.width),
+    );
+  }
+});
+
+it("札は白ではなく項目ごとの色にする（課題・問い・アイデアで別の色）", () => {
+  render(<ContinuationCards continuation={continuation} noteStyle="sticky" />);
+  const papers = [
+    ...screen
+      .getByRole("group", { name: "成果から引き継いだ決定" })
+      .querySelectorAll<HTMLElement>('[data-slot="sticky-note-paper"]'),
+  ].map((paper) => paper.style.backgroundColor);
+  expect(papers).toHaveLength(3);
+  expect(new Set(papers).size).toBe(3);
+  for (const color of papers) expect(color).not.toBe("var(--background)");
 });
 
 it("選べるときは、決定の札を押して選び（Shift・⌘ で足す）、範囲選択で拾う鍵と選んだ印を付ける", () => {

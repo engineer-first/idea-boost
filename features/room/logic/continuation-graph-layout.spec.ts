@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  getNoteHeight,
-  NOTE_DEFAULT_FONT_SIZE,
-  NOTE_WIDTH,
-} from "@/contracts/board";
+import { getNoteHeight, NOTE_DEFAULT_FONT_SIZE } from "@/contracts/board";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import {
   graphBoardLayout,
@@ -11,6 +7,7 @@ import {
   graphPositionMap,
   placeGraphChildOnBoard,
 } from "./continuation-graph-layout";
+import { continuationStack } from "./continuation-stack";
 import { GRAPH_STEP_X, GRAPH_STEP_Y } from "./outcome-graph-layout";
 
 const continuation: RoomContinuation = {
@@ -21,18 +18,40 @@ const continuation: RoomContinuation = {
     { phase: 3, content: "アイデア", x: -260, y: 380 },
   ],
 };
-const ideaBottom = 380 + getNoteHeight("アイデア", NOTE_DEFAULT_FONT_SIZE);
+const idea = continuationStack(continuation).at(-1);
+if (!idea) throw new Error("札がありません");
+const ideaBottom = idea.y + idea.height;
+// サーバーが決めた札の列の下端。
+const columnBottom = 380 + getNoteHeight("アイデア", NOTE_DEFAULT_FONT_SIZE);
 
 describe("graphBoardLayout", () => {
-  it("根の線はアイデアの札の下の真ん中から出し、カードの並びは札の列の下から始める", () => {
+  it("根の線は重ねたいちばん手前のアイデアの札の下の真ん中から出し、カードの並びは札の下から始める", () => {
     const layout = graphBoardLayout(continuation);
-    expect(layout?.root).toEqual({ x: -260 + NOTE_WIDTH / 2, y: ideaBottom });
+    expect(layout?.root).toEqual({
+      x: idea.x + idea.width / 2,
+      y: ideaBottom,
+    });
     expect(layout?.rootSide).toEqual({
-      x: -260 + NOTE_WIDTH,
-      y: (380 + ideaBottom) / 2,
+      x: idea.x + idea.width,
+      y: idea.y + idea.height / 2,
     });
     expect(layout?.origin.x).toBe(-260);
     expect(layout?.origin.y).toBeGreaterThan(ideaBottom);
+    expect(layout?.origin.y).toBeGreaterThan(columnBottom);
+  });
+
+  it("アイデアが長く、重ねた札がサーバーの列より下へ伸びても、カードの並びを札に重ねない", () => {
+    const long = {
+      ...continuation,
+      cards: continuation.cards.map((card) =>
+        card.phase === 3 ? { ...card, content: "あ".repeat(200) } : card,
+      ),
+    };
+    const tall = continuationStack(long).at(-1);
+    if (!tall) throw new Error("札がありません");
+    expect(graphBoardLayout(long)?.origin.y).toBeGreaterThan(
+      tall.y + tall.height,
+    );
   });
 
   it("札が無ければ（続きのルームでなければ）置かない", () => {

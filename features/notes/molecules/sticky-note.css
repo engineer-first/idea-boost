@@ -98,6 +98,21 @@
   transform: rotate(-12deg);
   transition: opacity 0.15s ease-out;
 }
+/* 大きな札（成果の盤面の主役）では、はんこも札に合わせて大きくする。形・傾き・出方は参照表示と同じ。 */
+.sticky-note[data-decision-presentation="reference"][data-stamp-size="large"]
+  .sticky-note-stamp {
+  right: 16px;
+  bottom: 16px;
+  width: 72px;
+  height: 72px;
+  border-width: 3px;
+  font-size: 20px;
+}
+.sticky-note[data-decision-presentation="reference"][data-stamp-size="large"]
+  .sticky-note-stamp::after {
+  inset: 4px;
+  border-width: 2px;
+}
 @media (prefers-reduced-motion: reduce) {
   .sticky-note > .sticky-note-stamp-layer,
   .sticky-note[data-decided] > .sticky-note-stamp-layer,
