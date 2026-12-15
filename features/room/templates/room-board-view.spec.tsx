@@ -94,6 +94,14 @@ function expectDecideMode() {
   expect(screen.getByText("決定するモード")).toBeInTheDocument();
 }
 
+/** 決定するモードの外（普通のモード）にいることを確かめる。 */
+function expectNormalMode() {
+  expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
+  expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
+    "data-adopt-mode",
+  );
+}
+
 describe("タイマーの画面中央の通知", () => {
   it("作業中に残り1分と時間切れを画面中央へ一時表示する", () => {
     vi.useFakeTimers();
@@ -290,7 +298,6 @@ function setup(
     phase: buildPhaseStep(2),
     decision: null,
     outcomePublished: false,
-    adoptionFocusNoteId: null,
     timer: {
       status: "running",
       endsAt: Date.now() + 60_000,
@@ -336,7 +343,6 @@ function setup(
     onNoteDecide: vi.fn(),
     onDecisionClear: vi.fn(),
     onPublishOutcome: vi.fn(),
-    onAdoptionFocusChange: vi.fn(),
 
     connectionStatus: "open" as const,
     groups: [],
@@ -1630,13 +1636,11 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
     expect(onNoteDecide).not.toHaveBeenCalled();
   });
 
-  it("シートで読んでいる間は、候補からフォーカスが外れても注目を候補のまま保ち、閉じると外す", () => {
+  it("シートで読んでいる間は、読んでいる候補に自分の画面で枠を示し、閉じたら候補へフォーカスを戻す", () => {
     mockPhoneWidth();
-    const onAdoptionFocusChange = vi.fn();
     setup({
       phase: buildPhaseStep(5),
       notes: [buildNote({ id: "note-1", content: "候補A" })],
-      onAdoptionFocusChange,
     });
     expectDecideMode();
     const candidate = screen.getByRole("button", {
@@ -1645,7 +1649,10 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
     act(() => candidate.focus());
     fireEvent.click(candidate);
     expect(screen.getByRole("dialog", { name: "採用する付箋" })).toHaveFocus();
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
+    expect(screen.getByTestId("note-card")).toHaveAttribute(
+      "data-adoption-focused",
+      "true",
+    );
 
     fireEvent.keyDown(screen.getByRole("dialog", { name: "採用する付箋" }), {
       key: "Escape",
@@ -1653,7 +1660,6 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
     expect(
       screen.queryByRole("dialog", { name: "採用する付箋" }),
     ).not.toBeInTheDocument();
-    // 閉じたら押した候補へフォーカスを戻す。
     expect(candidate).toHaveFocus();
   });
 
@@ -1798,9 +1804,7 @@ describe("決定ステップの採用モードの既定", () => {
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       decision: buildDecision({ noteId: "note-1" }),
     });
-    expect(
-      screen.queryByText("決める付箋を押してください"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
     expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
       "data-adopt-mode",
     );
@@ -1814,11 +1818,9 @@ describe("決定ステップの採用モードの既定", () => {
     expectDecideMode();
 
     fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
-    expect(
-      screen.queryByText("決める付箋を押してください"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
-    expect(screen.getByText("決める付箋を押してください")).toBeInTheDocument();
+    expect(screen.getByText("決定するモード")).toBeInTheDocument();
   });
 });
 
@@ -1826,37 +1828,110 @@ describe("採用する付箋の選択モード", () => {
   const reopenSelection = () =>
     fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
 
-  it("hover・focus を共有し、Escape・キャンセル・確定・切断で解除を通知する", () => {
-    const onAdoptionFocusChange = vi.fn();
+  // 「決定する」モードは各自の画面だけが持つ。ほかの人の決定・取り消しでは、自分が選んだモードを変えない。
+  it("普通のモードに切り替えた人は、ほかの人が決定して取り消しても普通のモードのまま", () => {
+    const note = buildNote({ id: "note-1", content: "候補A" });
     const { props, rerender } = setup({
       phase: buildPhaseStep(5),
-
-      notes: [buildNote({ id: "note-1", content: "候補A" })],
-      onAdoptionFocusChange,
+      notes: [note],
     });
     expectDecideMode();
-    const target = () =>
-      screen.getByRole("button", { name: "採用する付箋: 候補A" });
-
-    fireEvent.pointerEnter(target());
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
-    fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Escape" });
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
-
-    reopenSelection();
-    fireEvent.focus(target());
     fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
+    expectNormalMode();
 
-    reopenSelection();
-    fireEvent.click(target());
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
+    rerender(
+      <TestBoardView
+        {...props}
+        decision={buildDecision({ noteId: "note-1" })}
+      />,
+    );
+    rerender(<TestBoardView {...props} decision={null} />);
 
-    reopenSelection();
-    fireEvent.pointerEnter(target());
-    rerender(<TestBoardView {...props} connectionStatus="closed" />);
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
+    expectNormalMode();
+    expect(
+      screen.getByRole("button", { name: "決定する付箋を選ぶ" }),
+    ).toBeInTheDocument();
   });
+
+  it("決定するモードのままの人は、ほかの人が決定して取り消すと決定するモードで選び直せる", () => {
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+    });
+    expectDecideMode();
+
+    rerender(
+      <TestBoardView
+        {...props}
+        decision={buildDecision({ noteId: "note-1" })}
+      />,
+    );
+    expectNormalMode();
+    rerender(<TestBoardView {...props} decision={null} />);
+
+    expectDecideMode();
+  });
+
+  it("自分で決めた人は、ほかの人に取り消されると決定するモードで選び直せる", () => {
+    const onNoteDecide = vi.fn();
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      onNoteDecide,
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+    );
+    expect(onNoteDecide).toHaveBeenCalledWith("note-1");
+    // 決定が届くまでの間も、もう 1 枚を押せない。
+    expectNormalMode();
+
+    rerender(
+      <TestBoardView
+        {...props}
+        decision={buildDecision({ noteId: "note-1" })}
+      />,
+    );
+    rerender(<TestBoardView {...props} decision={null} />);
+
+    expectDecideMode();
+  });
+
+  it("普通のモードの人が自分で確定を取り消すと、決定するモードで選び直せる", () => {
+    const onDecisionClear = vi.fn();
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      onDecisionClear,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
+    rerender(
+      <TestBoardView
+        {...props}
+        decision={buildDecision({ noteId: "note-1" })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "確定を取り消す" }));
+    expect(onDecisionClear).toHaveBeenCalled();
+    rerender(<TestBoardView {...props} decision={null} />);
+
+    expectDecideMode();
+  });
+
+  it("確定済みのステップを開いた人は、ほかの人が取り消すと決定するモードで選び直せる", () => {
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      decision: buildDecision({ noteId: "note-1" }),
+    });
+    expectNormalMode();
+
+    rerender(<TestBoardView {...props} decision={null} />);
+
+    expectDecideMode();
+  });
+
   it("対象を1件クリックすると確定して選択モードを終える", () => {
     const onNoteDecide = vi.fn();
     setup({
@@ -1870,17 +1945,17 @@ describe("採用する付箋の選択モード", () => {
     expect(
       screen
         .getAllByRole("status")
-        .some((status) =>
-          status.textContent?.includes("決める付箋を押してください"),
-        ),
+        .some((status) => status.textContent?.includes("決定するモード")),
     ).toBe(true);
+    // 押し方のヒントは出さない（はんこのカーソルで分かる）。
+    expect(screen.queryByText(/押してください/)).not.toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
     expect(onNoteDecide).toHaveBeenCalledWith("note-1");
     expect(
-      screen.queryByText("決める付箋を押してください", {
+      screen.queryByText("決定するモード", {
         exact: false,
       }),
     ).not.toBeInTheDocument();
@@ -1892,13 +1967,9 @@ describe("採用する付箋の選択モード", () => {
     });
     expectDecideMode();
     const expectSelectionModeOpen = () =>
-      expect(
-        screen.getByText("決める付箋を押してください"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("決定するモード")).toBeInTheDocument();
     const expectSelectionModeClosed = () =>
-      expect(
-        screen.queryByText("決める付箋を押してください"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
 
     expectSelectionModeOpen();
     fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Escape" });

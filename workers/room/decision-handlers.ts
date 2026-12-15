@@ -33,13 +33,6 @@ export const decisionHandlers: MessageHandlers<
     }
     const decisionPhase = phase.kind === "free" ? 3 : phase.phase;
 
-    if (ctx.broadcaster.retireAllAdoptionFocus()) {
-      ctx.broadcaster.broadcastToAll({
-        type: "adoption-focus:updated",
-        noteId: null,
-      });
-    }
-
     ctx.storage.transactionSync(() => {
       setDecision(
         ctx.sql,

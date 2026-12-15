@@ -723,19 +723,20 @@ test("票の札は候補操作と決定済み印に重ねない", async () => {
   }
 });
 
+// 「決定する」モードは人ごと。決定するモードの人が見ている候補の枠は、その人の画面にだけ出る。
 test.each([
   [
     "通常キャンバス",
-    "room-roomboardcanvas--two-client-shared-adoption-focus",
+    "room-roomboardcanvas--two-client-decide-mode",
     /採用する付箋:/,
   ],
   [
     "アイデアマップ",
-    "room-roomboardcanvas--two-client-shared-idea-adoption-focus",
+    "room-roomboardcanvas--two-client-idea-decide-mode",
     /採用するアイデア:/,
   ],
 ] as const)(
-  "%s の2クライアントで選択者の hover・focus を参加者の点線表示へ即時反映する",
+  "%s の2クライアントで、決定するモードの人が候補に乗せても、普通のモードの人の画面には何も出ない",
   async (label, storyId, targetName) => {
     await openStory(storyId);
     const host = page.getByRole("region", { name: "選択操作のクライアント" });
@@ -743,12 +744,12 @@ test.each([
       name: "参加者クライアント",
     });
     const target = host.getByRole("button", { name: targetName });
+    const hostNote = host.getByTestId("note-card");
     const participantNote = participant.getByTestId("note-card");
     const expectHostFocus = async () => {
       await expect
         .poll(() =>
-          host
-            .getByTestId("note-card")
+          hostNote
             .locator('[data-slot="sticky-note-paper"]')
             .evaluate((element) => {
               const style = getComputedStyle(element);
@@ -767,57 +768,44 @@ test.each([
           background: "none",
         });
     };
+    const expectParticipantUntouched = async () => {
+      await expect(
+        participantNote.getAttribute("data-adoption-focused"),
+      ).resolves.toBeNull();
+      expect(await participant.getByTestId("decide-stamp-cursor").count()).toBe(
+        0,
+      );
+      expect(await participant.locator("[data-adopt-target]").count()).toBe(0);
+    };
 
     await target.hover();
     await expectHostFocus();
-    await expect(
-      participantNote.getAttribute("data-adoption-focused"),
-    ).resolves.toBe("true");
-    const focusStyle = await participantNote
-      .locator('[data-slot="sticky-note-paper"]')
-      .evaluate((element) => {
-        const probe = document.createElement("div");
-        probe.style.outlineColor = "#C2410C";
-        document.body.append(probe);
-        const focusOrange = getComputedStyle(probe).outlineColor;
-        probe.remove();
-        const style = getComputedStyle(element);
-        return {
-          outlineStyle: style.outlineStyle,
-          outlineWidth: Number.parseFloat(style.outlineWidth),
-          outlineColor: style.outlineColor,
-          focusOrange,
-          backgroundImage: style.backgroundImage,
-        };
-      });
-    expect(focusStyle.outlineStyle).toBe("dashed");
-    expect(focusStyle.outlineWidth).toBe(3);
-    expect(focusStyle.outlineColor).toBe(focusStyle.focusOrange);
-    expect(focusStyle.backgroundImage).toBe("none");
-    expect(await participant.getByText(/検討中|フォーカス中/).count()).toBe(0);
+    await expectParticipantUntouched();
+    // はんこの横に押し方のヒントは出さない。
+    expect(await host.getByTestId("decide-stamp-cursor").textContent()).toBe(
+      "決定",
+    );
     await page.screenshot({
-      path: `${output}/shared-adoption-focus-${label}.png`,
+      path: `${output}/decide-mode-per-person-${label}.png`,
     });
 
     await page.mouse.move(0, 0);
     await expect(
-      participantNote.getAttribute("data-adoption-focused"),
+      hostNote.getAttribute("data-adoption-focused"),
     ).resolves.toBeNull();
 
     await page.keyboard.press("Tab");
     await target.focus();
     await expectHostFocus();
-    await expect(
-      participantNote.getAttribute("data-adoption-focused"),
-    ).resolves.toBe("true");
+    await expectParticipantUntouched();
     await target.evaluate((element) => (element as HTMLElement).blur());
     await expect(
-      participantNote.getAttribute("data-adoption-focused"),
+      hostNote.getAttribute("data-adoption-focused"),
     ).resolves.toBeNull();
   },
 );
 
-test("確定を取り消して選び直した時は、現在hover中の候補だけを参加者へ共有する", async () => {
+test("確定を取り消して選び直した時は、現在hover中の候補にだけ、自分の画面で枠を示す", async () => {
   await openStory("room-roomboardcanvas--two-client-adoption-reselection");
   const host = page.getByRole("region", { name: "選択操作のクライアント" });
   const participant = page.getByRole("region", {
@@ -832,16 +820,19 @@ test("確定を取り消して選び直した時は、現在hover中の候補だ
     .getByRole("button", { name: "採用する付箋: 今回選ぶ候補" })
     .hover();
 
-  const previous = participant.locator('[data-note-id="note-1"]');
-  const current = participant.locator('[data-note-id="note-2"]');
   await expect(
-    previous.getAttribute("data-adoption-focused"),
+    host
+      .locator('[data-note-id="note-1"]')
+      .getAttribute("data-adoption-focused"),
   ).resolves.toBeNull();
-  await expect(current.getAttribute("data-adoption-focused")).resolves.toBe(
-    "true",
-  );
+  await expect(
+    host
+      .locator('[data-note-id="note-2"]')
+      .getAttribute("data-adoption-focused"),
+  ).resolves.toBe("true");
+  expect(await participant.locator("[data-adoption-focused]").count()).toBe(0);
   await page.screenshot({
-    path: `${output}/shared-adoption-focus-after-reselection.png`,
+    path: `${output}/decide-mode-per-person-after-reselection.png`,
   });
 });
 

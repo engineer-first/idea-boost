@@ -549,7 +549,6 @@
     "confirmed": "One {target} selected",
     "undo": "Undo selection",
     "modeTitle": "Decide mode",
-    "clickToSelect": "Select the {target} to decide",
     "cancel": "Cancel selection",
     "cancelLabel": "Cancel",
     "chooseNote": "Choose the {target} to decide",
@@ -576,10 +575,7 @@
     "body": "Sticky note content",
     "excludedNote": "Excluded sticky note",
     "note": "Sticky note",
-    "voteOnNote": "Sticky note (place {sticker})",
-    "decideHintClick": "Click to decide",
-    "decideHintKeyboard": "Press Enter to decide",
-    "decideHintTap": "Tap again to decide"
+    "voteOnNote": "Sticky note (place {sticker})"
   },
   "boardVote": {
     "palette": "Voting palette",

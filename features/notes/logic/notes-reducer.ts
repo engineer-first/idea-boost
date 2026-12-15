@@ -116,7 +116,6 @@ export function applyServerMessage(
     case "group:deleted":
     case "decision:updated":
     case "outcome:published":
-    case "adoption-focus:updated":
     case "cursor:updated":
     case "cursor:drag-ended":
     case "cursor:left":

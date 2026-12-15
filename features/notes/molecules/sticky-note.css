@@ -191,22 +191,3 @@
   border: 1.2px solid var(--ib-color-state-decided-text);
   border-radius: 50%;
 }
-.decide-stamp-cursor-caption {
-  position: absolute;
-  left: 26px;
-  top: 12px;
-  white-space: nowrap;
-  border-radius: 6px;
-  background: var(--ib-color-ink);
-  color: var(--ib-color-surface);
-  padding: 1px 6px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.6;
-}
-/* キーボードはカーソルが無いので、中央のはんこの真下に案内を置く。 */
-.decide-stamp-cursor[data-kind="keyboard"] .decide-stamp-cursor-caption {
-  left: 0;
-  top: 28px;
-  transform: translateX(-50%);
-}

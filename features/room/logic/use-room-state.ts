@@ -44,7 +44,6 @@ import { roomStepKey, roomStepProperties } from "./room-analytics";
 import { roomNotify } from "./room-notify";
 import {
   type AdvanceNoticeClientState,
-  applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
   applyAiSeatsServerMessage,
   applyAuthorNamesServerMessage,
@@ -99,7 +98,6 @@ export type UseRoomStateResult = {
   decision: Decision | null;
   outcomePublished: boolean;
   ideaMap: IdeaMapClientState;
-  adoptionFocusNoteId: string | null;
   carryovers: Carryover[];
   timer: TimerState;
   timerServerOffsetMs: number;
@@ -162,9 +160,6 @@ export function useRoomState(options: {
   const [outcomePublished, setOutcomePublished] = useState(false);
   const [ideaMap, setIdeaMap] = useState<IdeaMapClientState>(
     INITIAL_IDEA_MAP_STATE,
-  );
-  const [adoptionFocusNoteId, setAdoptionFocusNoteId] = useState<string | null>(
-    null,
   );
   const [carryovers, setCarryovers] = useState<Carryover[]>([]);
   const [completedVoterIds, setCompletedVoterIds] = useState<string[]>([]);
@@ -269,9 +264,6 @@ export function useRoomState(options: {
         applyOutcomePublishedServerMessage(current, message),
       );
       setIdeaMap((current) => applyIdeaMapServerMessage(current, message));
-      setAdoptionFocusNoteId((current) =>
-        applyAdoptionFocusServerMessage(current, message),
-      );
       setCarryovers((current) => applyCarryoverServerMessage(current, message));
       setCompletedVoterIds((current) =>
         applyVotingCompletionServerMessage(current, message),
@@ -348,7 +340,6 @@ export function useRoomState(options: {
     decision,
     outcomePublished,
     ideaMap,
-    adoptionFocusNoteId,
     carryovers,
     timer: timerState.timer,
     timerServerOffsetMs: timerState.serverOffsetMs,

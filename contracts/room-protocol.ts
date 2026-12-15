@@ -1089,8 +1089,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     expectedHostRevision: z.int().nonnegative().optional(),
     noteId: z.guid(),
   }),
-  // 採用選択モード中にホストが現在検討している候補。userId / phase は
-  // 認証済みソケットと RoomDO の権威状態から導出する。
+  // 開いたままの古い画面が送る、決定するモードで見ている候補。「決定する」モードは各自の画面だけが
+  // 持つので、RoomDO は形だけ受けて捨てる（保存も配信もしない）。今の画面は送らない。
   z.object({
     type: z.literal("adoption-focus:update"),
     expectedHostRevision: z.int().nonnegative().optional(),
@@ -1501,8 +1501,6 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     pendingPhaseTransition: PendingPhaseTransitionSchema.nullable().optional(),
     decision: DecisionSchema.nullable(),
     outcomePublished: z.boolean().optional(),
-    // 永続化しない一時状態。再接続直後にも現在の共有フォーカスを復元する。
-    adoptionFocusNoteId: z.guid().nullable().optional(),
     // 個人付箋の本文・作者別枚数は含めず、マップの共有状態だけを復元する。
     ideaMapSizeLevel: IdeaMapSizeLevelSchema.optional(),
     ideaMapSizeInitialized: z.boolean().optional(),
@@ -1721,10 +1719,6 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("outcome:published"),
     published: z.literal(true),
-  }),
-  z.object({
-    type: z.literal("adoption-focus:updated"),
-    noteId: z.guid().nullable(),
   }),
   z.strictObject({
     type: z.literal("idea-map:state"),
