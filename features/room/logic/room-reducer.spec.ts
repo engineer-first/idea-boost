@@ -386,7 +386,6 @@ describe("applyAdvanceNoticeServerMessage", () => {
     trigger: "member" as const,
     initiatorUserId: A.userId,
     endsAt: 105_000,
-    durationMs: 5000,
   };
   const showing = { notice, serverOffsetMs: 0 };
 
@@ -1338,6 +1337,31 @@ describe("applyPrdCardServerMessage", () => {
         card: { x: 300, y: 400 },
       }),
     ).toEqual({ x: 300, y: 400 });
+  });
+  it("snapshot の幅は札に合わせて持つ。札が無ければ幅も持たない", () => {
+    expect(
+      applyPrdCardServerMessage(null, {
+        ...snapshot,
+        prdCard: { x: 10, y: 20 },
+        prdCardWidth: 720,
+      }),
+    ).toEqual({ x: 10, y: 20, width: 720 });
+    expect(
+      applyPrdCardServerMessage(null, { ...snapshot, prdCardWidth: 720 }),
+    ).toBeNull();
+  });
+  it("幅の知らせで位置と幅を変え、その後に動かしても幅は残す", () => {
+    const resized = applyPrdCardServerMessage(
+      { x: 10, y: 20 },
+      { type: "prd-card:resized", card: { x: 40, y: 80 }, width: 720 },
+    );
+    expect(resized).toEqual({ x: 40, y: 80, width: 720 });
+    expect(
+      applyPrdCardServerMessage(resized, {
+        type: "prd-card:updated",
+        card: { x: 300, y: 400 },
+      }),
+    ).toEqual({ x: 300, y: 400, width: 720 });
   });
 });
 

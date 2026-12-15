@@ -285,12 +285,17 @@ it("盤面の札の上で、その場で節を読んで書ける", async () => {
   expect(within(problem).getByRole("textbox")).toBeVisible();
 });
 
-it("札を書けない大きさのときは、札では読むだけにし、横・全画面へ移れる", async () => {
+it("札を書けない大きさのときは、札では同じ文書を触れない形で出して読むだけにし、横・全画面へ移れる", async () => {
   stubPrdApi(prdResponseFixture());
   const { onViewChange } = renderCard({ inlineEditable: false });
   const card = await screen.findByRole("region", { name: "PRD" });
-  await within(card).findByText("画面と流れ");
-  expect(within(card).queryByRole("textbox")).toBeNull();
+  const section = await within(card).findByRole("group", {
+    name: "画面と流れ",
+  });
+  // 書ける大きさのときと同じ文書を出す（盤面を縮めても札の高さが変わらない）。
+  expect(section.closest("[inert]")).not.toBeNull();
+  fireEvent.click(section);
+  expect(onViewChange).toHaveBeenLastCalledWith("side");
   fireEvent.click(within(card).getByRole("button", { name: "横に並べて開く" }));
   expect(onViewChange).toHaveBeenLastCalledWith("side");
   fireEvent.click(within(card).getByRole("button", { name: "全画面で開く" }));

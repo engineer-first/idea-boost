@@ -144,6 +144,48 @@ test("重なった付箋の操作帯を最前面で操作でき、別の付箋�
     .toBe("0");
 });
 
+test("マウスで除外を押した後は、マウスを離してもボタンを残さず、乗り直すとまた出る", async () => {
+  await openStory("notes-notecard--overlapped-candidate-action");
+  const target = page.locator('[data-note-id="target-note"]');
+  const action = page.locator('[data-candidate-action-note-id="target-note"]');
+  const opacity = () =>
+    action.evaluate((element) => getComputedStyle(element).opacity);
+  const targetBox = await target.boundingBox();
+  expect(targetBox).not.toBeNull();
+  if (!targetBox) return;
+  // 手前の付箋に重なっていない左上の角に乗せる。
+  const onNote = { x: targetBox.x + 10, y: targetBox.y + 10 };
+
+  await page.mouse.move(onNote.x, onNote.y);
+  await expect.poll(opacity).toBe("1");
+  const actionBox = await action.boundingBox();
+  expect(actionBox).not.toBeNull();
+  if (!actionBox) return;
+  await page.mouse.move(actionBox.x + 10, actionBox.y + actionBox.height / 2, {
+    steps: 10,
+  });
+  await page.mouse.down();
+  await page.mouse.up();
+
+  // 押した直後、ポインターがボタンの場所に残っていても隠れる。
+  await expect.poll(opacity).toBe("0");
+  // 隠れたボタンにフォーカスを残さない（残すと、ほかを押すまで出続ける）。
+  expect(
+    await action.evaluate((element) => element === document.activeElement),
+  ).toBe(false);
+
+  // 付箋もボタンもない場所へ離しても、出てこない。
+  await page.mouse.move(600, 500, { steps: 10 });
+  await page.waitForTimeout(400);
+  expect(await opacity()).toBe("0");
+
+  // 乗り直すと出て、離れると隠れる。
+  await page.mouse.move(onNote.x, onNote.y, { steps: 10 });
+  await expect.poll(opacity).toBe("1");
+  await page.mouse.move(600, 500, { steps: 10 });
+  await expect.poll(opacity).toBe("0");
+});
+
 test.skipIf(!includeMobile)(
   "タッチ端末では最後にタップした付箋だけ候補操作を表示する",
   async () => {

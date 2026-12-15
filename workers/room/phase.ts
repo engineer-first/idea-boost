@@ -30,7 +30,6 @@ import {
 import { PHASE_NUMBERS, type StepKind } from "../../contracts/room-flow";
 import {
   ADVANCE_NOTICE_MS,
-  ADVANCE_NOTICE_TIMEOUT_MS,
   type AdvanceNotice,
   type AdvanceNoticeEndReason,
   type ClientMessage,
@@ -359,6 +358,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     // PRD の札は自由な盤面で時計に関係なく置ける。書ける人は prd-card.ts の canEdit で確かめる。
     case "prd-card:place":
     case "prd-card:move":
+    case "prd-card:resize":
     // 元の成果の AI のカードの置き場所も同じ。書ける人は continuation-board-positions.ts の canEdit で確かめる。
     case "graph-card:move":
     case "outcome-item:move":
@@ -816,16 +816,15 @@ async function startAdvanceNotice(
   trigger: AdvanceNotice["trigger"],
   initiatorUserId: string | null,
 ): Promise<void> {
-  const durationMs =
-    trigger === "timer" ? ADVANCE_NOTICE_TIMEOUT_MS : ADVANCE_NOTICE_MS;
+  // 予告の長さは、きっかけ・ステップ・移動先によらず ADVANCE_NOTICE_MS の 1 つだけ。
   const now = Date.now();
   const notice: AdvanceNotice = {
     noticeId: crypto.randomUUID(),
     phaseRevision: getPhaseRevision(ctx.sql),
     trigger,
     initiatorUserId,
-    endsAt: now + durationMs,
-    durationMs,
+    endsAt: now + ADVANCE_NOTICE_MS,
+    durationMs: ADVANCE_NOTICE_MS,
   };
   saveAdvanceNotice(ctx.sql, notice);
   await syncRoomAlarm(ctx.storage, ctx.sql);

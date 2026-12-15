@@ -8,6 +8,7 @@ import {
 import { buildBoardImage } from "@/contracts/board-image.fixture";
 import {
   PRD_CARD_HEIGHT,
+  PRD_CARD_MAX_WIDTH,
   PRD_CARD_WIDTH,
   type RoomContinuation,
 } from "@/contracts/canvas-continuation";
@@ -352,6 +353,7 @@ function connectWithSnapshot(
     outcomeBreakSeen?: boolean;
     outcomeHistory?: ReactNode;
     prdCard?: { x: number; y: number };
+    prdCardWidth?: number;
     aiRequests?: AiRequestsState;
     flowSteps?: FlowStepItem[];
   },
@@ -387,6 +389,9 @@ function connectWithSnapshot(
         ? {}
         : { outcomeBreakSeen: options.outcomeBreakSeen }),
       ...(options?.prdCard ? { prdCard: options.prdCard } : {}),
+      ...(options?.prdCardWidth !== undefined
+        ? { prdCardWidth: options.prdCardWidth }
+        : {}),
       ...(options?.aiRequests ? { aiRequests: options.aiRequests } : {}),
       ...(options?.roomName !== undefined
         ? { roomName: options.roomName }
@@ -1863,6 +1868,57 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it("PRD の札の角を引くと左上の位置と幅を送り、届く前から引いた大きさで出す。入り直しても届いた幅で出す", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+      prdCard: { x: 40, y: 80 },
+      prdCardWidth: 720,
+    });
+    const card = screen.getByRole("region", { name: "PRD" });
+    expect(card).toHaveInlineStyle({ transform: "scale(2)" });
+    const corner = card.querySelector<HTMLElement>(
+      '[data-prd-card-corner="se"]',
+    );
+    if (!corner) throw new Error("角のつまみが無い");
+    fireEvent.pointerDown(corner, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(corner, { pointerId: 1, clientX: 5000, clientY: 0 });
+    fireEvent.pointerUp(corner, { pointerId: 1, clientX: 5000, clientY: 0 });
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string })
+        .filter((message) => message.type === "prd-card:resize"),
+    ).toEqual([
+      { type: "prd-card:resize", x: 40, y: 80, width: PRD_CARD_MAX_WIDTH },
+    ]);
+    const shown = {
+      transform: `scale(${PRD_CARD_MAX_WIDTH / PRD_CARD_WIDTH})`,
+    };
+    expect(card).toHaveInlineStyle(shown);
+    // 幅の知らせと、続けて届く位置だけの知らせ（前の版の画面向け）のどちらの後も、同じ大きさで出す。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:resized",
+        card: { x: 40, y: 80 },
+        width: PRD_CARD_MAX_WIDTH,
+      }),
+    );
+    expect(card).toHaveInlineStyle(shown);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: 40, y: 80 },
+      }),
+    );
+    expect(card).toHaveInlineStyle(shown);
+    vi.unstubAllGlobals();
+  });
+
   it("横の欄から「盤面で開く」で戻ると、盤面を小さく見ていても PRD の札が読める倍率まで寄る", async () => {
     vi.stubGlobal(
       "fetch",
@@ -2910,7 +2966,11 @@ describe("サーバーメッセージ → 画面反映", () => {
       "data-excluded",
       "true",
     );
-    expect(screen.getByRole("button", { name: /^除外を戻す/ })).toBeDisabled();
+    // 確定までは同じ付箋の操作を止める（フォーカスを保つため disabled にはしない）。
+    expect(screen.getByRole("button", { name: /^除外を戻す/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(
       screen.queryByRole("button", { name: /採用する付箋:/ }),
     ).not.toBeInTheDocument();
@@ -4752,7 +4812,6 @@ describe("保存待ちを伴わない工程進行", () => {
     trigger: "member" as const,
     initiatorUserId: "22222222-2222-4222-8222-222222222222",
     endsAt: Date.now() + 5000,
-    durationMs: 5000,
   };
 
   it("「次のステップへ」への返事として予告が届いたら、送信中を解除して予告の帯を出す", () => {
@@ -8968,6 +9027,25 @@ describe("フリーボード", () => {
     });
     afterEach(() => {
       window.matchMedia = original;
+    });
+
+    it("PRD の札に角のつまみを出さない（札は全画面で開いて読み、盤面は指で動かす）", () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(null, { status: 404 })),
+      );
+      connectWithSnapshot([], {
+        phase: { kind: "free" },
+        boardMode: "free",
+        continuation: buildRoomContinuation(),
+        prdCard: { x: 40, y: 80 },
+        prdCardWidth: 720,
+      });
+      const card = screen.getByRole("region", { name: "PRD" });
+      // 幅は PC と同じに出す。
+      expect(card).toHaveInlineStyle({ transform: "scale(2)" });
+      expect(card.querySelector("[data-prd-card-corner]")).toBeNull();
+      vi.unstubAllGlobals();
     });
 
     it("ペンを選んで描け、もう一度押すとやめる。「…」に使う道具の切り替えは無い", () => {

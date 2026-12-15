@@ -4077,7 +4077,6 @@ describe("RoomBoardView", () => {
       trigger: "member" as const,
       initiatorUserId: "22222222-2222-4222-8222-222222222222",
       endsAt: Date.now() + 5000,
-      durationMs: 5000,
     };
     const members = [
       { userId: ME, name: "わたし", color: "yellow" as const },
@@ -4146,7 +4145,6 @@ describe("RoomBoardView", () => {
         ...notice,
         trigger: "timer" as const,
         initiatorUserId: null,
-        durationMs: 10_000,
       };
       const { props, rerender } = setup({
         phase: buildPhaseStep(1),
@@ -7657,14 +7655,16 @@ describe("スマホ縦の 1-3（選んだ付箋をグループへ移動）", () 
 });
 
 describe("スマホ縦の上段（ヒントくんと進め方をシートへ）", () => {
-  const running = {
+  // 終了時刻はテストごとに作る。ファイルを読み込んだ時刻から数えると、このファイルの実行が
+  // 3 分を超えたとき（マシンが重いとき）に時間切れ後の表示になり、ヒントの文が変わって落ちる。
+  const running = () => ({
     status: "running" as const,
     endsAt: Date.now() + 180_000,
     durationMs: 180_000,
-  };
+  });
 
   it("広い幅では、先生の吹き出しを盤面に出し、ヒントのボタンは出さない", () => {
-    setup({ phase: buildPhaseStep(1), timer: running });
+    setup({ phase: buildPhaseStep(1), timer: running() });
     expect(screen.getByTestId("board-character-bubble")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "ヒントと進め方" }),
@@ -7673,7 +7673,7 @@ describe("スマホ縦の上段（ヒントくんと進め方をシートへ）"
 
   it("スマホ縦では、先生を現在地の右の小さなボタンにし、押すとヒントと進め方をシートで出す", async () => {
     mockPhoneWidth();
-    setup({ phase: buildPhaseStep(1), timer: running });
+    setup({ phase: buildPhaseStep(1), timer: running() });
     // 盤面の上に吹き出しの段を作らない。
     expect(screen.queryByTestId("board-character")).not.toBeInTheDocument();
     const button = screen.getByRole("button", { name: "ヒントと進め方" });

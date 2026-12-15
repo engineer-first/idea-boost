@@ -3870,7 +3870,6 @@ export function RoomBoardView({
                       }
                       phase={phase}
                       endsAt={shownAdvanceNotice.endsAt}
-                      durationMs={shownAdvanceNotice.durationMs}
                       serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
                       soloVoting={soloVoting}
                       stop={
