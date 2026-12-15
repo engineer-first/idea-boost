@@ -174,15 +174,16 @@ export function BoardContext({
                 decisionPresentation="reference"
                 // 中身に合わせて伸ばし、長い本文だけを上限の中でスクロールさせる。
                 style={{ height: "auto", minHeight: NOTE_HEIGHT }}
-                // 票の札は付箋の上の辺からはみ出すので、枠で切れないよう上に空きを取る。
+                // 票の札は付箋の下の辺からはみ出すので、枠で切れないよう下に空きを取る。
                 className={`${styles.referenceNote} max-h-60 ${
-                  disclosure.reference?.dotVotes ? "mt-5" : ""
+                  disclosure.reference?.dotVotes ? "mb-5" : ""
                 }`}
-                // 右下ははんこが内側に入るので、票の札は離れた左上に、上の辺にまたがせて貼る
-                // （参照欄の枠で左が切れないよう、横には出さない）。
+                // 票の札は盤面の付箋と同じ右下に、下の辺にまたがせて貼る。右下の内側には
+                // はんこ（右から 8px、幅 44px、傾きの分だけ広い）が入るので、盤面と同じくその左へずらす
+                // （参照欄の枠で右が切れないよう、横には出さない）。
                 voteBadge={
                   disclosure.reference?.dotVotes ? (
-                    <span className="absolute -top-5 left-2 flex gap-1">
+                    <span className="absolute right-15 -bottom-5 flex gap-1">
                       <DotVoteSticker
                         kind="subjective"
                         phase={disclosure.votePhase}

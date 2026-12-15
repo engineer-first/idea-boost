@@ -1,8 +1,8 @@
 import type { DotVoteKind } from "@/contracts/room-protocol";
 
-// 付箋の角に、枠をまたいではみ出して貼る票の札（DotVoteSticker の結果・自分の票）。
+// 付箋の右下の角に、枠をまたいではみ出して貼る票の札（DotVoteSticker の結果・自分の票）。
 // 札の中には票の数だけシールを少しずつ重ね、数字を添える。寸法は dot-vote-sticker.tsx の
-// 描き方と合わせ、盤面が角を選ぶときの札の幅の見積もり（voteBadgeWidth）にも使う。
+// 描き方と合わせ、盤面が札の置き方を決めるときの札の幅の見積もり（voteBadgeWidth）にも使う。
 
 /** 札の高さ（px）。付箋の角から縦に半分はみ出す。 */
 export const VOTE_BADGE_HEIGHT = 28;
@@ -21,8 +21,6 @@ export const VOTE_BADGE_MAX_STICKERS = 5;
 export const VOTE_BADGE_OUTSET_X = 8;
 /** 札が付箋の内側へ入る深さ（px）。本文の上下の余白（8px）と同じにし、本文を隠さない。 */
 export const VOTE_BADGE_INSET_Y = 8;
-/** 付箋の本文の頭とみなす上の端の高さ（px）。前に出す札は、隣の付箋のここを隠さない角を先に選ぶ。 */
-const VOTE_BADGE_TEXT_HEAD_PX = 48;
 /** 種類ごとの札の間（px）。 */
 export const VOTE_BADGE_GAP_PX = 4;
 
@@ -102,15 +100,15 @@ export function voteStickerJitter(
   };
 }
 
-/** 札を貼る付箋の角。 */
-export type VoteBadgeCorner =
-  | "bottom-right"
-  | "bottom-left"
-  | "top-right"
-  | "top-left";
-
 /** 決定のはんこの角（features/notes の DecisionStampCorner と同じ値）。 */
 export type VoteBadgeStampCorner = "top-right" | "bottom-right" | "top-left";
+
+/**
+ * 決定のはんこが右下に付く付箋で、札を左へずらす幅（px）。はんこは付箋の右の端から内側へ 28px 入るので、
+ * 札の右へのはみ出し（8px）と札の間（4px）を足す（sticky-note.css の .sticky-note-stamp）。
+ */
+export const VOTE_BADGE_STAMP_SHIFT =
+  VOTE_BADGE_OUTSET_X + 28 + VOTE_BADGE_GAP_PX;
 
 export type VoteBadgeRect = {
   x: number;
@@ -119,28 +117,18 @@ export type VoteBadgeRect = {
   height: number;
 };
 
-const CORNERS: readonly VoteBadgeCorner[] = [
-  "bottom-right",
-  "bottom-left",
-  "top-right",
-  "top-left",
-];
-
+/**
+ * 付箋の右下に貼った札の範囲。札はどの付箋でも右下に貼る（右へ 8px、下へ 20px はみ出す）。
+ * shift は下の辺に沿って左へずらす幅（px）、drop は下へ送る幅（px）。
+ */
 export function voteBadgeRect(
   note: VoteBadgeRect,
   badge: { width: number; height: number },
-  corner: VoteBadgeCorner,
+  { shift = 0, drop = 0 }: { shift?: number; drop?: number } = {},
 ): VoteBadgeRect {
-  const right = corner.endsWith("right");
-  const bottom = corner.startsWith("bottom");
-
   return {
-    x: right
-      ? note.x + note.width + VOTE_BADGE_OUTSET_X - badge.width
-      : note.x - VOTE_BADGE_OUTSET_X,
-    y: bottom
-      ? note.y + note.height - VOTE_BADGE_INSET_Y
-      : note.y + VOTE_BADGE_INSET_Y - badge.height,
+    x: note.x + note.width + VOTE_BADGE_OUTSET_X - badge.width - shift,
+    y: note.y + note.height - VOTE_BADGE_INSET_Y + drop,
     width: badge.width,
     height: badge.height,
   };
@@ -155,13 +143,21 @@ function overlaps(a: VoteBadgeRect, b: VoteBadgeRect, gap = 0): boolean {
   );
 }
 
+// 座標の計算で出る端数の誤差（1e-13 ほど）を「掛かっている」と数えないための幅（px）。
+// これが無いと、ずらした直後も同じ相手に当たり続け、盤面の場所によって置き方が変わる。
+const SHIFT_EPSILON_PX = 0.001;
+
 /**
- * 票の札を貼る角を選ぶ。右下・左下・右上・左上の順に、ほかの付箋にも、先に貼った札にも
- * 掛からない角を選ぶ（札と札の間は種類ごとの札の間と同じだけ空ける）。決定のはんこの角は使わない。
- * どの角もほかの付箋に掛かるときは、札に掛からず、隣の付箋の本文の頭も隠さない角、
- * 札に掛からない角の順に選んで前に出し（raised）、それも無ければ最初の角に前に出して置く。札は付箋より前の層に描くので、前に出しても隠れない。
+ * 票の札の置き方を決める。札はどの付箋でも右下に貼り、ほかの角へは移さない
+ * （どの付箋の票かを、いつも同じ所で探せるようにする）。
+ * - 先に貼ったほかの札やはんこに掛かるときは、下の辺に沿って左へずらす（札と札の間は種類ごとの
+ *   札の間と同じだけ空ける）。左下の端までずらしても避けられなければ、右下のまま、掛かる相手の
+ *   下まで送る（drop）。札どうしは重ねない。
+ * - 決定のはんこが右下に付く付箋は、はんこの左までずらす。
+ * - 置いた先でほかの付箋の紙面に掛かるときは、白で縁取って前に出す（raised）。
+ *   札は付箋より前の層に描くので、掛かっても隠れない。
  */
-export function chooseVoteBadgeCorner({
+export function placeVoteBadge({
   note,
   badge,
   others,
@@ -172,32 +168,71 @@ export function chooseVoteBadgeCorner({
   badge: { width: number; height: number };
   /** ほかの付箋の紙面。 */
   others: readonly VoteBadgeRect[];
-  /** 先に角を決めたほかの付箋の札。 */
+  /** 先に置いたほかの付箋の札と、ほかの付箋のはんこ。 */
   badges?: readonly VoteBadgeRect[];
   stampCorner?: VoteBadgeStampCorner;
-}): { corner: VoteBadgeCorner; raised: boolean } {
-  const corners = CORNERS.filter((corner) => corner !== stampCorner);
-  const rects = corners.map((corner) => voteBadgeRect(note, badge, corner));
-  const clearOfBadges = rects.map((rect) =>
-    badges.every((other) => !overlaps(rect, other, VOTE_BADGE_GAP_PX)),
+}): { shift: number; drop: number; raised: boolean } {
+  // 自分のはんこは、札より幅の狭い付箋でも必ず避ける（札が付箋の左へはみ出してよい）。
+  const start = stampCorner === "bottom-right" ? VOTE_BADGE_STAMP_SHIFT : 0;
+  // ほかの札を避けるときは、札の左の端が、左下に貼ったときの位置（付箋の左へ 8px はみ出す）を
+  // 越えない範囲でずらす。
+  const maxShift = Math.max(
+    start,
+    note.width + 2 * VOTE_BADGE_OUTSET_X - badge.width,
   );
-  const free = corners.findIndex(
-    (_, index) =>
-      clearOfBadges[index] &&
-      others.every((other) => !overlaps(rects[index], other)),
-  );
-  if (free >= 0) return { corner: corners[free], raised: false };
-  // 前に出す札は、隣の付箋の本文の頭（上の端）を隠さない角を先に選ぶ。
-  const heads = others.map((other) => ({
-    ...other,
-    height: Math.min(other.height, VOTE_BADGE_TEXT_HEAD_PX),
-  }));
-  const quiet = corners.findIndex(
-    (_, index) =>
-      clearOfBadges[index] &&
-      heads.every((head) => !overlaps(rects[index], head)),
-  );
-  if (quiet >= 0) return { corner: corners[quiet], raised: true };
-  const apart = clearOfBadges.indexOf(true);
-  return { corner: corners[Math.max(apart, 0)], raised: true };
+  const base = voteBadgeRect(note, badge);
+  // 下へ送る先は、どれかの札のすぐ下だけを試せばよい。いちばん下の札の下は必ず空いている。
+  const drops = [
+    0,
+    ...badges
+      .map((other) =>
+        Math.ceil(
+          other.y +
+            other.height +
+            VOTE_BADGE_GAP_PX -
+            base.y -
+            SHIFT_EPSILON_PX,
+        ),
+      )
+      .filter((drop) => drop > 0)
+      .sort((a, b) => a - b),
+  ];
+  let placement = { shift: start, drop: 0 };
+  for (const drop of drops) {
+    const shift = clearShift(note, badge, badges, { start, maxShift, drop });
+    if (shift === null) continue;
+    placement = { shift, drop };
+    break;
+  }
+  const rect = voteBadgeRect(note, badge, placement);
+  return {
+    ...placement,
+    raised: others.some((other) => overlaps(rect, other)),
+  };
+}
+
+/** 下の辺に沿って左へずらし、どの札にも掛からない最初の幅を返す。空きが無ければ null。 */
+function clearShift(
+  note: VoteBadgeRect,
+  badge: { width: number; height: number },
+  badges: readonly VoteBadgeRect[],
+  { start, maxShift, drop }: { start: number; maxShift: number; drop: number },
+): number | null {
+  const base = voteBadgeRect(note, badge);
+  let shift = start;
+  // 1 回ごとに、掛かった札 1 つの左へ出る。札の数だけ試せば、空きがあるかが分かる。
+  for (let tries = 0; tries <= badges.length; tries++) {
+    const rect = voteBadgeRect(note, badge, { shift, drop });
+    const hit = badges.find((other) =>
+      overlaps(rect, other, VOTE_BADGE_GAP_PX - SHIFT_EPSILON_PX),
+    );
+    if (hit === undefined) return shift;
+    // 付箋の位置が半端な値でも、ずらす幅は整数にする（置き方の値を増やさず、札をにじませない）。
+    const next = Math.ceil(
+      base.x + base.width - (hit.x - VOTE_BADGE_GAP_PX) - SHIFT_EPSILON_PX,
+    );
+    if (next <= shift || next > maxShift) return null;
+    shift = next;
+  }
+  return null;
 }

@@ -2744,13 +2744,13 @@ it("追加執筆の共有グループは所属と名前を表示し、名前編�
   expect(screen.queryByTestId("group-name-input")).not.toBeInTheDocument();
 });
 
-describe("票の札の角", () => {
+describe("票の札の置き方", () => {
   const votes = {
     subjective: { count: 2, votedByMe: false, ownCount: 0 },
     objective: { count: 1, votedByMe: false, ownCount: 0 },
   };
 
-  it("右下に隣の付箋が掛かる付箋は、票の札を空いている左下に貼り、離れた付箋は右下のまま", () => {
+  it("右下に隣の付箋が掛かる付箋も、離れた付箋も、票の札を同じ右下に貼り、掛かる札だけ縁取る", () => {
     const phase = buildPhaseStep(5);
     setup({
       phase,
@@ -2765,12 +2765,45 @@ describe("票の札の角", () => {
       within(screen.getByTestId(`board-vote-badge-${id}`)).getByTestId(
         "note-vote-badge",
       );
-    expect(badgeOf("covered")).toHaveAttribute("data-corner", "bottom-left");
-    expect(badgeOf("covered")).not.toHaveAttribute("data-raised");
-    expect(badgeOf("neighbor")).toHaveAttribute("data-corner", "bottom-right");
+    for (const id of ["covered", "neighbor"]) {
+      expect(badgeOf(id)).not.toHaveAttribute("data-shift");
+    }
+    expect(badgeOf("covered")).toHaveAttribute("data-raised", "true");
+    expect(badgeOf("neighbor")).not.toHaveAttribute("data-raised");
   });
 
-  it("四隅とも隣に掛かる付箋の札も、決定や除外で重なり順が変わっても、どの付箋より前に描く", () => {
+  it("2軸マップでも票の札を付箋より前の層に描き、離れた付箋の札はずらさず、隣に掛かる札だけ縁取る", () => {
+    const phase = buildPhaseStep(5, 3);
+    setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      notes: [
+        buildNote({ id: "far-a", x: 15, y: 85, dotVotes: votes }),
+        buildNote({ id: "far-b", x: 85, y: 85, dotVotes: votes }),
+        buildNote({ id: "covered", x: 50, y: 40, dotVotes: votes }),
+        buildNote({ id: "neighbor", x: 55, y: 32, dotVotes: votes }),
+      ],
+    });
+
+    const hostOf = (id: string) => screen.getByTestId(`board-vote-badge-${id}`);
+    const badgeOf = (id: string) =>
+      within(hostOf(id)).getByTestId("note-vote-badge");
+    for (const id of ["far-a", "far-b", "covered", "neighbor"]) {
+      expect(badgeOf(id)).not.toHaveAttribute("data-shift");
+      expect(Number(hostOf(id).style.zIndex)).toBeGreaterThan(
+        Number(
+          screen.getByTestId(`idea-value-feasibility-map-note-${id}`).style
+            .zIndex,
+        ),
+      );
+    }
+    expect(badgeOf("far-a")).not.toHaveAttribute("data-raised");
+    expect(badgeOf("far-b")).not.toHaveAttribute("data-raised");
+    expect(badgeOf("covered")).toHaveAttribute("data-raised", "true");
+    expect(badgeOf("neighbor")).not.toHaveAttribute("data-raised");
+  });
+
+  it("右下が隣に掛かる付箋の札も、決定や除外で重なり順が変わっても、どの付箋より前に描く", () => {
     const phase = buildPhaseStep(5);
     const notes = [
       buildNote({

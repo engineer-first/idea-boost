@@ -126,7 +126,7 @@ export const ThemeLoading: Story = {
   args: { roomName: null, roomNameLoading: true },
 };
 
-// 2-1 で4行に折り返す長い課題。左上の票の札と右下のはんこが本文に掛からない。
+// 2-1 で4行に折り返す長い課題。右下の票の札とはんこが本文に掛からない。
 export const LongIssueWithVotes: Story = {
   args: {
     phase: buildPhaseStep(1, 2),

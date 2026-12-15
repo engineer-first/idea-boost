@@ -4,7 +4,14 @@
 // feature 内に閉じる。
 
 export { bubbleNoteSize } from "./logic/bubble-note-size";
-export { decidedNotePlacementOnBoard } from "./logic/decided-note-placement";
+export type { DecidedNotePlacement } from "./logic/decided-note-placement";
+export {
+  DECIDED_NOTE_SCALE,
+  DECISION_STAMP_TEXT_SPACE,
+  DEFAULT_DECIDED_NOTE_PLACEMENT,
+  decidedNoteFootprint,
+  decidedNotePlacementOnBoard,
+} from "./logic/decided-note-placement";
 export type { Note } from "./logic/notes-reducer";
 export { useDeleteUndo } from "./logic/use-delete-undo";
 export { useMoveHistory } from "./logic/use-move-history";

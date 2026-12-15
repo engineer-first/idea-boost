@@ -75,6 +75,8 @@ import {
 } from "@/features/dot-vote";
 import {
   bubbleNoteSize,
+  DECISION_STAMP_TEXT_SPACE,
+  DEFAULT_DECIDED_NOTE_PLACEMENT,
   type DecideHintKind,
   decidedNotePlacementOnBoard,
   type MovePreviewStore,
@@ -1755,45 +1757,73 @@ export function RoomBoardCanvas({
           renderGroups.filter((group) => group.name !== ""),
         )
       : undefined;
-  // 付箋の重なり順。札の角を選ぶ順と、付箋のラッパーの zIndex で同じ値を使う。
+  // 付箋の重なり順。札を置く順と、付箋のラッパーの zIndex で同じ値を使う。
   const noteStackZIndex = (note: Note): number =>
     note.excluded
       ? 0
       : decision?.noteId === note.id
         ? decidedNoteZIndex
         : note.stackOrder;
-  // 票の札は、隣の付箋に掛からない角へ貼る。2軸マップは付箋の座標が別の平面なので、
-  // 既定の角（右下）のままにする。
-  const voteBadgePlacements = isIdeaValueFeasibilityMapVisible
-    ? undefined
-    : voteBadgePlacementsOnBoard(orderedNotes, {
-        noteStyle,
-        countsOf: (note) => {
-          const mode = noteVoteDisplayMode(note);
-          if (mode === "result")
-            return {
-              subjective: note.dotVotes.subjective.count ?? 0,
-              objective: note.dotVotes.objective.count ?? 0,
-            };
-          if (mode !== "voting") return null;
-          const own = (kind: "subjective" | "objective") => {
-            const stickers = note.dotVoteStickers.filter(
-              (sticker) => sticker.kind === kind,
-            ).length;
-            return stickers > 0 ? stickers : note.dotVotes[kind].ownCount;
-          };
-          return { subjective: own("subjective"), objective: own("objective") };
-        },
-        zIndexOf: noteStackZIndex,
-        stampCornerOf: (note) =>
-          decision?.noteId === note.id
-            ? (decisionPlacement?.stampCorner ?? "top-right")
-            : undefined,
-      });
-  const isIdeaMapWorkspaceStep =
-    isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   // マップはボード上の決まった位置に置き、ほかのステップと同じカメラで拡大・移動する。
   const ideaMapWorldPlane = getIdeaMapWorldLayout(ideaMapSizeLevel).plane;
+  // 票の札は、どの付箋でも右下に貼り、どの付箋より前の層に描く（重なった付箋の下に隠さない）。
+  // 2軸マップの付箋は座標が 0〜100 で、高さを打ち切って描くので、描く位置と大きさ（盤面の px）に
+  // 直してから置き方を決める。
+  const voteBadgeNotes = isIdeaValueFeasibilityMapVisible
+    ? orderedNotes.map((note) => {
+        const { left, top } = getIdeaMapWorldNotePosition(
+          { value: note.y, feasibility: note.x },
+          getNoteHeight(note.content, note.fontSize),
+          ideaMapWorldPlane,
+        );
+        return { ...note, x: left, y: top };
+      })
+    : orderedNotes;
+  const voteBadgePlacements = voteBadgePlacementsOnBoard(voteBadgeNotes, {
+    noteStyle,
+    sizeOf: (note) => {
+      // 決定した付箋は、はんこを避けて本文を折り返す分だけ高くなることがある（NoteCard と同じ測り方）。
+      const extraRightSpace =
+        decision?.noteId === note.id ? DECISION_STAMP_TEXT_SPACE : 0;
+      if (!isIdeaValueFeasibilityMapVisible && noteStyle === "bubble")
+        return bubbleNoteSize(note.content, note.fontSize, {
+          bottomSpace: 8,
+          extraRightSpace,
+        });
+      const height = getNoteHeight(note.content, note.fontSize, {
+        extraRightSpace,
+      });
+      return {
+        width: NOTE_WIDTH,
+        height: isIdeaValueFeasibilityMapVisible
+          ? Math.min(IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT, height)
+          : height,
+      };
+    },
+    countsOf: (note) => {
+      const mode = noteVoteDisplayMode(note);
+      if (mode === "result")
+        return {
+          subjective: note.dotVotes.subjective.count ?? 0,
+          objective: note.dotVotes.objective.count ?? 0,
+        };
+      if (mode !== "voting") return null;
+      const own = (kind: "subjective" | "objective") => {
+        const stickers = note.dotVoteStickers.filter(
+          (sticker) => sticker.kind === kind,
+        ).length;
+        return stickers > 0 ? stickers : note.dotVotes[kind].ownCount;
+      };
+      return { subjective: own("subjective"), objective: own("objective") };
+    },
+    zIndexOf: noteStackZIndex,
+    decisionPlacementOf: (note) =>
+      decision?.noteId === note.id
+        ? (decisionPlacement ?? DEFAULT_DECIDED_NOTE_PLACEMENT)
+        : undefined,
+  });
+  const isIdeaMapWorkspaceStep =
+    isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   // マップの広さはズームと同じく「どこまで見えるか」の操作なので、左下のズームの隣に置く。
   // 3-1の書き足し中は3-2/3-3にならないので、広さ操作は常にボードの操作欄に置く。
   // スマホ縦は画面に合わせた広さのまま使い、広さの操作を出さない。
@@ -2372,7 +2402,7 @@ export function RoomBoardCanvas({
         decisionPlacement={
           decision?.noteId === note.id ? decisionPlacement : undefined
         }
-        voteBadgePlacement={voteBadgePlacements?.get(note.id)?.placement}
+        voteBadgePlacement={voteBadgePlacements.get(note.id)?.placement}
         voteBadgeLayer={voteBadgeHosts.get(note.id)}
         onClearDecision={handler("onClearDecision", onDecisionClear)}
         // 当たり判定が消えると leave / blur が届かないので、押せる間だけに絞る。
@@ -2700,7 +2730,7 @@ export function RoomBoardCanvas({
             />
           ) : null}
         </div>
-        {voteBadgePlacements?.has(note.id) ? (
+        {voteBadgePlacements.has(note.id) ? (
           // 票の札の置き場。付箋と同じ位置・動きで、どの付箋より前の層に置く。
           <div
             ref={voteBadgeHostRef(note.id)}

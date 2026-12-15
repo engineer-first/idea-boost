@@ -34,7 +34,7 @@ import {
   type DotVoteRemaining,
   DotVoteSticker,
   dotVoteStickerName,
-  type VoteBadgeCorner,
+  VOTE_BADGE_STAMP_SHIFT,
   type VoteDisplayMode,
 } from "@/features/dot-vote";
 import { cn } from "@/lib/utils";
@@ -58,18 +58,20 @@ export type NoteBranchKey =
   | "ArrowLeft"
   | "ArrowRight";
 
-export type VoteBadgePlacement = { corner: VoteBadgeCorner; raised: boolean };
+// 票の札の置き方。札はどの付箋でも右下に貼る。shift は、ほかの札やはんこを避けて下の辺に沿って
+// 左へずらす幅（px）、drop は左に空きが無いときに下へ送る幅（px）、raised は隣の付箋に掛かるので
+// 縁取って前に出すか。
+export type VoteBadgePlacement = {
+  shift: number;
+  drop?: number;
+  raised: boolean;
+};
 
-// 札は付箋の角から横へ 8px はみ出し、縦は内側へ 8px（本文の余白）だけ入れて残りを外へ出す
+// 札は付箋の右下の角から横へ 8px はみ出し、縦は内側へ 8px（本文の余白）だけ入れて残りを外へ出す
 // （高さ 28px なので外へ 20px。vote-badge.ts の voteBadgeRect）。
-const VOTE_BADGE_CORNER_CLASS = {
-  "bottom-right": "-right-2 -bottom-5",
-  "bottom-left": "-left-2 -bottom-5",
-  "top-right": "-right-2 -top-5",
-  "top-left": "-left-2 -top-5",
-} satisfies Record<VoteBadgeCorner, string>;
+const VOTE_BADGE_POSITION_CLASS = "-right-2 -bottom-5";
 
-// どの角も隣に掛かるときは、白で縁取って隣の文字から浮かせる。
+// 隣の付箋に掛かるときは、白で縁取って隣の文字から浮かせる。
 const VOTE_BADGE_RAISED_CLASS =
   "[filter:drop-shadow(0_0_1.5px_var(--background))_drop-shadow(0_0_1.5px_var(--background))_drop-shadow(0_2px_4px_rgb(15_23_42/0.3))]";
 
@@ -103,8 +105,8 @@ export type NoteCardProps = {
   /** 採用したときに広げる起点とはんこの角。盤面が周りの付箋・グループ名を避けて選ぶ。 */
   decisionPlacement?: DecidedNotePlacement;
   /**
-   * 票の札を貼る角と、隣に掛かるので縁取って前に出すか。盤面が周りの付箋を避けて選ぶ。
-   * 渡さなければ右下（決定のはんこが右下なら左下）に貼る。
+   * 票の札を左へずらす幅と、隣に掛かるので縁取って前に出すか。札はいつも右下に貼り、盤面が
+   * 周りの札・はんこ・付箋を見て決める。渡さなければずらさない（決定のはんこが右下なら、はんこの左へずらす）。
    */
   voteBadgePlacement?: VoteBadgePlacement;
   /**
@@ -1543,11 +1545,13 @@ export function NoteCard({
         )
       : null;
 
-  const voteBadgeCorner: VoteBadgeCorner =
-    voteBadgePlacement?.corner ??
+  // 盤面が置き方を渡さない所（付箋を単体で描く所）でも、右下のはんこには重ねない。
+  const voteBadgeShift =
+    voteBadgePlacement?.shift ??
     (isDecided && decisionPlacement?.stampCorner === "bottom-right"
-      ? "bottom-left"
-      : "bottom-right");
+      ? VOTE_BADGE_STAMP_SHIFT
+      : 0);
+  const voteBadgeDrop = voteBadgePlacement?.drop ?? 0;
   const voteBadgeItems = (["subjective", "objective"] as const).flatMap(
     (kind) => {
       if (vote.displayMode === "result") {
@@ -1620,11 +1624,24 @@ export function NoteCard({
     voteBadgeItems.length > 0 ? (
       <div
         data-testid="note-vote-badge"
-        data-corner={voteBadgeCorner}
+        data-shift={voteBadgeShift || undefined}
+        data-drop={voteBadgeDrop || undefined}
         data-raised={voteBadgePlacement?.raised || undefined}
-        className={`pointer-events-none absolute flex items-center gap-1 ${VOTE_BADGE_CORNER_CLASS[voteBadgeCorner]} ${
+        className={`pointer-events-none absolute flex items-center gap-1 ${VOTE_BADGE_POSITION_CLASS} ${
           voteBadgePlacement?.raised ? VOTE_BADGE_RAISED_CLASS : ""
         }`}
+        style={
+          voteBadgeShift > 0 || voteBadgeDrop > 0
+            ? {
+                transform: [
+                  voteBadgeShift > 0 && `translateX(-${voteBadgeShift}px)`,
+                  voteBadgeDrop > 0 && `translateY(${voteBadgeDrop}px)`,
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+              }
+            : undefined
+        }
       >
         {voteBadgeItems}
       </div>

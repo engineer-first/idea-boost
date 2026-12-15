@@ -1,14 +1,17 @@
 import type { NoteStyle } from "@/contracts/note-style";
 import {
-  chooseVoteBadgeCorner,
+  placeVoteBadge,
   VOTE_BADGE_HEIGHT,
-  type VoteBadgeCorner,
   type VoteBadgeRect,
-  type VoteBadgeStampCorner,
   voteBadgeRect,
   voteBadgeWidth,
 } from "@/features/dot-vote";
-import type { VoteBadgePlacement } from "@/features/notes";
+import {
+  DECIDED_NOTE_SCALE,
+  type DecidedNotePlacement,
+  decidedNoteFootprint,
+  type VoteBadgePlacement,
+} from "@/features/notes";
 import { boardNoteSize } from "./mind-map-layout";
 
 type BoardNote = {
@@ -19,16 +22,17 @@ type BoardNote = {
   fontSize: number;
 };
 
-// 付箋の memo を崩さないよう、同じ角と前出しには同じオブジェクトを渡す。
+// 付箋の memo を崩さないよう、同じ置き方には同じオブジェクトを渡す。
 const PLACEMENTS = new Map<string, VoteBadgePlacement>();
 function placementOf(
-  corner: VoteBadgeCorner,
+  shift: number,
+  drop: number,
   raised: boolean,
 ): VoteBadgePlacement {
-  const key = `${corner}:${raised}`;
+  const key = `${shift}:${drop}:${raised}`;
   const cached = PLACEMENTS.get(key);
   if (cached) return cached;
-  const placement = { corner, raised };
+  const placement = { shift, drop, raised };
   PLACEMENTS.set(key, placement);
   return placement;
 }
@@ -36,10 +40,12 @@ function placementOf(
 export type BoardVoteBadgePlacement = { placement: VoteBadgePlacement };
 
 /**
- * 盤面の付箋ごとに、票の札を貼る角を選ぶ。札はほかの付箋にもほかの札にも掛からない角へ貼り
- * （右下→左下→右上→左上、決定のはんこの角は使わない）、どの角も付箋に掛かるときだけ縁取って前に出す。
- * 札は付箋の重なり順と別の、どの付箋より前の層に描くので、付箋の重なり順は変えない。
- * 前（重なり順が上）の付箋の札から先に角を選ぶ。票の無い付箋は含めない。
+ * 盤面の付箋ごとに、票の札の置き方を決める。札はどの付箋でも右下に貼る（上の角や左下へは移さない）。
+ * ほかの付箋の札やはんこに掛かるときだけ下の辺に沿って左へずらし、左に空きが無ければ下へ送る。
+ * ほかの付箋の紙面に掛かる札は縁取って前に出す。札は付箋の重なり順と別の、どの付箋より前の層に
+ * 描くので、付箋の重なり順は変えない。
+ * 札は左へ逃がすので、右の付箋から先に置く（左の付箋から置くと、右の付箋の札が逃げ場を失う）。
+ * 同じ位置なら前（重なり順が上）の付箋から置く。票の無い付箋は含めない。
  */
 export function voteBadgePlacementsOnBoard<T extends BoardNote>(
   notes: readonly T[],
@@ -47,99 +53,87 @@ export function voteBadgePlacementsOnBoard<T extends BoardNote>(
     noteStyle,
     countsOf,
     zIndexOf,
-    stampCornerOf,
+    decisionPlacementOf,
+    sizeOf = (note) => boardNoteSize(note, noteStyle),
   }: {
     noteStyle: NoteStyle;
     countsOf: (note: T) => { subjective: number; objective: number } | null;
     zIndexOf: (note: T) => number;
-    stampCornerOf: (note: T) => VoteBadgeStampCorner | undefined;
+    /** 決定した付箋の、広げる起点とはんこの角。決定していない付箋は undefined。 */
+    decisionPlacementOf: (note: T) => DecidedNotePlacement | undefined;
+    /** 付箋を描く大きさ（広げる前）。渡さなければ盤面の付箋の大きさ（2 軸マップは高さを打ち切って描くので渡す）。 */
+    sizeOf?: (note: T) => { width: number; height: number };
   },
 ): Map<string, BoardVoteBadgePlacement> {
-  const boxes = notes.map((note) => ({
-    note,
-    rect: { x: note.x, y: note.y, ...boardNoteSize(note, noteStyle) },
-    stackOrder: zIndexOf(note),
-  }));
   // 決定した付箋は 1.1 倍に広げて描き、角にはんこが付く。ほかの札はその広がりとはんこを避ける
   // （札は付箋より前の層に描くので、避けなければはんこの上に乗る）。
-  const obstacles = boxes.map((box) => {
-    const stampCorner = stampCornerOf(box.note);
-    return stampCorner === undefined
-      ? { box, rect: box.rect }
-      : {
-          box,
-          rect: decidedRect(box.rect),
-          stamp: stampRect(box.rect, stampCorner),
-        };
+  const boxes = notes.map((note) => {
+    const rect = { x: note.x, y: note.y, ...sizeOf(note) };
+    const decision = decisionPlacementOf(note);
+    const [paper, stamp] = decision
+      ? decidedNoteFootprint(rect, decision)
+      : [rect, undefined];
+    return { note, rect, decision, paper, stamp, stackOrder: zIndexOf(note) };
   });
-  const frontFirst = [...boxes].sort((a, b) => b.stackOrder - a.stackOrder);
-  const placed: VoteBadgeRect[] = obstacles.flatMap(({ stamp }) =>
-    stamp === undefined ? [] : [stamp],
+  const rightFirst = [...boxes].sort(
+    (a, b) =>
+      b.rect.x + b.rect.width - (a.rect.x + a.rect.width) ||
+      b.stackOrder - a.stackOrder,
   );
+  const placed: { box: (typeof boxes)[number]; rect: VoteBadgeRect }[] =
+    boxes.flatMap((box) =>
+      box.stamp === undefined ? [] : [{ box, rect: box.stamp }],
+    );
   const placements = new Map<string, BoardVoteBadgePlacement>();
-  for (const box of frontFirst) {
+  for (const box of rightFirst) {
     const counts = countsOf(box.note);
     if (counts === null) continue;
     const width = voteBadgeWidth(counts);
     if (width === 0) continue;
     const badge = { width, height: VOTE_BADGE_HEIGHT };
-    const { corner, raised } = chooseVoteBadgeCorner({
+    // 決定した付箋は札ごと広げて描くので、広げる前の座標に直して置き方を決める。
+    const { toLocal, toBoard } = decidedScale(box.rect, box.decision);
+    const { shift, drop, raised } = placeVoteBadge({
       note: box.rect,
       badge,
-      stampCorner: stampCornerOf(box.note),
-      others: obstacles
+      stampCorner: box.decision?.stampCorner,
+      others: boxes
+        .filter((other) => other !== box)
+        .map(({ paper }) => toLocal(paper)),
+      // 自分のはんこは stampCorner で避ける。
+      badges: placed
         .filter((other) => other.box !== box)
-        .map(({ rect }) => rect),
-      badges: placed,
+        .map(({ rect }) => toLocal(rect)),
     });
-    placed.push(
-      voteBadgeRect(
-        stampCornerOf(box.note) === undefined
-          ? box.rect
-          : decidedRect(box.rect),
-        badge,
-        corner,
-      ),
-    );
-    placements.set(box.note.id, { placement: placementOf(corner, raised) });
+    placed.push({
+      box,
+      rect: toBoard(voteBadgeRect(box.rect, badge, { shift, drop })),
+    });
+    placements.set(box.note.id, {
+      placement: placementOf(shift, drop, raised),
+    });
   }
   return placements;
 }
 
-// 決定した付箋を広げる倍率と、はんこの大きさ・はみ出し（sticky-note.css の .sticky-note-stamp）。
-const DECIDED_SCALE = 1.1;
-const STAMP_SIZE = 64;
-const STAMP_OUTSET_X = 36;
-const STAMP_OUTSET_Y = 32;
-
-/** 決定した付箋を広げた後の紙面。広げる起点に寄らず収まるよう、四方へ広げた分を見込む。 */
-function decidedRect(rect: VoteBadgeRect): VoteBadgeRect {
-  const dx = rect.width * (DECIDED_SCALE - 1);
-  const dy = rect.height * (DECIDED_SCALE - 1);
-  return {
-    x: rect.x - dx,
-    y: rect.y - dy,
-    width: rect.width + dx * 2,
-    height: rect.height + dy * 2,
+/** 決定した付箋を起点から広げて描く座標と、広げる前の座標の変換。決定していなければ何もしない。 */
+function decidedScale(
+  note: VoteBadgeRect,
+  decision: DecidedNotePlacement | undefined,
+) {
+  const scaleBy = (scale: number) => (rect: VoteBadgeRect) => {
+    if (decision === undefined) return rect;
+    const originX = note.x + note.width * decision.originX;
+    const originY = note.y + note.height * decision.originY;
+    return {
+      x: originX + (rect.x - originX) * scale,
+      y: originY + (rect.y - originY) * scale,
+      width: rect.width * scale,
+      height: rect.height * scale,
+    };
   };
-}
-
-/** 決定のはんこが付く範囲。広げた紙面の角から外へはみ出す。 */
-function stampRect(
-  rect: VoteBadgeRect,
-  corner: VoteBadgeStampCorner,
-): VoteBadgeRect {
-  const paper = decidedRect(rect);
-  const right = corner.endsWith("right");
-  const bottom = corner.startsWith("bottom");
   return {
-    x: right
-      ? paper.x + paper.width + STAMP_OUTSET_X - STAMP_SIZE
-      : paper.x - STAMP_OUTSET_X,
-    y: bottom
-      ? paper.y + paper.height + STAMP_OUTSET_Y - STAMP_SIZE
-      : paper.y - STAMP_OUTSET_Y,
-    width: STAMP_SIZE,
-    height: STAMP_SIZE,
+    toLocal: scaleBy(1 / DECIDED_NOTE_SCALE),
+    toBoard: scaleBy(DECIDED_NOTE_SCALE),
   };
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  chooseVoteBadgeCorner,
+  placeVoteBadge,
   VOTE_BADGE_HEIGHT,
+  VOTE_BADGE_STAMP_SHIFT,
+  voteBadgeRect,
   voteBadgeWidth,
   voteStickerJitter,
 } from "./vote-badge";
@@ -56,94 +58,111 @@ describe("voteBadgeWidth", () => {
 const note = { x: 0, y: 0, width: 200, height: 150 };
 const badge = { width: 80, height: VOTE_BADGE_HEIGHT };
 
-describe("chooseVoteBadgeCorner", () => {
-  it("周りに付箋が無ければ右下に置く", () => {
-    expect(chooseVoteBadgeCorner({ note, badge, others: [] })).toEqual({
-      corner: "bottom-right",
+describe("placeVoteBadge", () => {
+  // 右下の札は x 128〜208、y 142〜170 に来る（付箋の右へ 8px、下へ 20px はみ出す）。
+  it("周りに付箋が無ければ、右下にずらさず置く", () => {
+    expect(placeVoteBadge({ note, badge, others: [] })).toEqual({
+      shift: 0,
+      drop: 0,
       raised: false,
+    });
+    expect(voteBadgeRect(note, badge)).toEqual({
+      x: 128,
+      y: 142,
+      width: 80,
+      height: VOTE_BADGE_HEIGHT,
     });
   });
 
-  it("右下に隣の付箋が掛かるときは、空いている左下へ移す", () => {
-    expect(
-      chooseVoteBadgeCorner({
-        note,
-        badge,
-        others: [{ x: 150, y: 140, width: 200, height: 150 }],
-      }),
-    ).toEqual({ corner: "bottom-left", raised: false });
-  });
+  it.each([
+    ["右下に掛かる隣の付箋", { x: 150, y: 140, width: 200, height: 150 }],
+    ["下の辺の全体に掛かる付箋", { x: -60, y: 140, width: 320, height: 150 }],
+    ["四方を覆う付箋", { x: -100, y: -100, width: 400, height: 350 }],
+  ])(
+    "%sがあっても右下のままにし、ずらさずに縁取って前に出す",
+    (_label, other) => {
+      expect(placeVoteBadge({ note, badge, others: [other] })).toEqual({
+        shift: 0,
+        drop: 0,
+        raised: true,
+      });
+    },
+  );
 
-  it("下の 2 つの角が埋まっていれば、決定のはんこの無い右上・左上の順に移す", () => {
-    const below = { x: -60, y: 140, width: 320, height: 150 };
-    expect(chooseVoteBadgeCorner({ note, badge, others: [below] })).toEqual({
-      corner: "top-right",
-      raised: false,
-    });
+  it("ほかの付箋の札に掛かるときは、下の辺に沿って、札と札の間が空く所まで左へずらす", () => {
+    // 右下の札のすぐ右（隙間 2px）に隣の札がある。間を 4px 空けるには 2px ずらす。
     expect(
-      chooseVoteBadgeCorner({
-        note,
-        badge,
-        stampCorner: "top-right",
-        others: [below],
-      }),
-    ).toEqual({ corner: "top-left", raised: false });
-  });
-
-  it("決定のはんこが右下に来るときは、右下が空いていても左下に置く", () => {
-    expect(
-      chooseVoteBadgeCorner({
-        note,
-        badge,
-        stampCorner: "bottom-right",
-        others: [],
-      }),
-    ).toEqual({ corner: "bottom-left", raised: false });
-  });
-
-  it("ほかの付箋の札に掛かる角や、札と札の間が詰まる角は避ける", () => {
-    // 右下の札のすぐ右（隙間 2px）に隣の札がある。
-    expect(
-      chooseVoteBadgeCorner({
+      placeVoteBadge({
         note,
         badge,
         others: [],
         badges: [{ x: 210, y: 142, width: 60, height: VOTE_BADGE_HEIGHT }],
       }),
-    ).toEqual({ corner: "bottom-left", raised: false });
-  });
-
-  it("どの角も付箋に掛かるときは、札に掛からない角を選んで縁取る", () => {
-    const around = { x: -100, y: -100, width: 400, height: 350 };
+    ).toEqual({ shift: 2, drop: 0, raised: false });
+    // 右下の札に重なる札（x 150〜210）の左へ出るには、208 - (150 - 4) = 62px ずらす。
     expect(
-      chooseVoteBadgeCorner({
+      placeVoteBadge({
         note,
         badge,
-        others: [around],
+        others: [],
         badges: [{ x: 150, y: 142, width: 60, height: VOTE_BADGE_HEIGHT }],
       }),
-    ).toEqual({ corner: "bottom-left", raised: true });
+    ).toEqual({ shift: 62, drop: 0, raised: false });
   });
 
-  it("どの角も付箋に掛かるときは、隣の付箋の本文の頭（上の端）に掛からない角を選ぶ", () => {
-    // 上の付箋は下の端だけが掛かり、下の付箋は上の端（本文の 1 行目）が掛かる。
-    const above = { x: -20, y: -140, width: 240, height: 150 };
-    const below = { x: -20, y: 140, width: 240, height: 150 };
+  it("ずらした先にも札があれば、さらに左の空いている所までずらす", () => {
     expect(
-      chooseVoteBadgeCorner({ note, badge, others: [above, below] }),
-    ).toEqual({ corner: "top-right", raised: true });
-  });
-
-  it("どの角も付箋と札に掛かるときは、はんこの無い最初の角に縁取って置く", () => {
-    const around = { x: -100, y: -100, width: 400, height: 350 };
-    expect(
-      chooseVoteBadgeCorner({
+      placeVoteBadge({
         note,
         badge,
-        stampCorner: "bottom-right",
-        others: [around],
-        badges: [around],
+        others: [],
+        badges: [
+          { x: 190, y: 142, width: 30, height: VOTE_BADGE_HEIGHT },
+          { x: 150, y: 142, width: 30, height: VOTE_BADGE_HEIGHT },
+        ],
       }),
-    ).toEqual({ corner: "bottom-left", raised: true });
+    ).toEqual({ shift: 62, drop: 0, raised: false });
+  });
+
+  it("左下の端までずらしても札を避けられないときは、右下のまま、その札のすぐ下へ送る", () => {
+    expect(
+      placeVoteBadge({
+        note,
+        badge,
+        others: [],
+        badges: [{ x: -100, y: 142, width: 400, height: VOTE_BADGE_HEIGHT }],
+      }),
+    ).toEqual({ shift: 0, drop: 32, raised: false });
+  });
+
+  it("決定のはんこが右下に来る付箋は、はんこの左へずらし、上の角へは移さない", () => {
+    expect(
+      placeVoteBadge({ note, badge, others: [], stampCorner: "bottom-right" }),
+    ).toEqual({ shift: VOTE_BADGE_STAMP_SHIFT, drop: 0, raised: false });
+    expect(
+      voteBadgeRect(note, badge, { shift: VOTE_BADGE_STAMP_SHIFT }).y,
+    ).toBe(142);
+  });
+
+  it("札より幅の狭い付箋でも、右下の決定のはんこは避けて、その左へずらす", () => {
+    expect(
+      placeVoteBadge({
+        note: { x: 0, y: 0, width: 96, height: 60 },
+        badge: { width: 98, height: VOTE_BADGE_HEIGHT },
+        others: [],
+        stampCorner: "bottom-right",
+      }).shift,
+    ).toBe(VOTE_BADGE_STAMP_SHIFT);
+  });
+
+  it("ずらした先で隣の付箋に掛かるときも、縁取って前に出す", () => {
+    expect(
+      placeVoteBadge({
+        note,
+        badge,
+        others: [{ x: -200, y: 160, width: 300, height: 150 }],
+        badges: [{ x: 150, y: 142, width: 60, height: VOTE_BADGE_HEIGHT }],
+      }),
+    ).toEqual({ shift: 62, drop: 0, raised: true });
   });
 });

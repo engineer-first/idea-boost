@@ -5,6 +5,7 @@ import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
+import { VOTE_BADGE_STAMP_SHIFT } from "@/features/dot-vote";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { NoteCard } from "./note-card";
 
@@ -961,7 +962,6 @@ describe("NoteCard", () => {
       });
       const badge = screen.getByTestId("note-vote-badge");
       expect(badge).toContainElement(sticker);
-      expect(badge).toHaveAttribute("data-corner", "bottom-right");
       expect(screen.getByRole("textbox")).not.toHaveClass("pb-12");
     });
 
@@ -1126,7 +1126,6 @@ describe("NoteCard", () => {
       ).toBeInTheDocument();
       const badge = screen.getByTestId("note-vote-badge");
       const groups = screen.getAllByRole("img", { name: /シール \d+票/ });
-      expect(badge).toHaveAttribute("data-corner", "bottom-right");
       expect(badge).toContainElement(groups[0]);
       expect(screen.getByRole("textbox")).not.toHaveClass("pb-12");
       expect(groups[0]).toHaveAccessibleName("「イチオシ！」シール 3票");
@@ -1217,7 +1216,7 @@ describe("NoteCard", () => {
       });
     });
 
-    it("決定のはんこが右下に来るときは、票の札を左下に貼る", () => {
+    it("決定のはんこが右下に来るときも、票の札は右下のままにし、はんこの左へずらす", () => {
       setup({
         isDecided: true,
         decisionPlacement: {
@@ -1243,10 +1242,14 @@ describe("NoteCard", () => {
         },
       });
 
-      expect(screen.getByTestId("note-vote-badge")).toHaveAttribute(
-        "data-corner",
-        "bottom-left",
+      const badge = screen.getByTestId("note-vote-badge");
+      expect(badge).toHaveAttribute(
+        "data-shift",
+        String(VOTE_BADGE_STAMP_SHIFT),
       );
+      expect(badge).toHaveStyle({
+        transform: `translateX(-${VOTE_BADGE_STAMP_SHIFT}px)`,
+      });
     });
 
     it("前の層に描く除外した付箋の札も、付箋と同じく薄く灰色にする", () => {
@@ -1281,9 +1284,9 @@ describe("NoteCard", () => {
       layer.remove();
     });
 
-    it("盤面が選んだ角と、前に出して縁取る指定を札に反映する", () => {
+    it("盤面が決めた左へのずれ・下へ送る幅と、前に出して縁取る指定を、右下の札に反映する", () => {
       setup({
-        voteBadgePlacement: { corner: "top-left", raised: true },
+        voteBadgePlacement: { shift: 24, drop: 32, raised: true },
         note: buildNote({
           dotVotes: {
             subjective: { count: 2, votedByMe: false, ownCount: 0 },
@@ -1303,7 +1306,9 @@ describe("NoteCard", () => {
       });
 
       const badge = screen.getByTestId("note-vote-badge");
-      expect(badge).toHaveAttribute("data-corner", "top-left");
+      expect(badge).toHaveStyle({
+        transform: "translateX(-24px) translateY(32px)",
+      });
       expect(badge).toHaveAttribute("data-raised", "true");
     });
 

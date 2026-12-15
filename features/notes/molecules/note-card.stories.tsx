@@ -550,11 +550,12 @@ export const ResultBubble: Story = {
   },
 };
 
-// どの角も隣の付箋に掛かるときは、盤面が選んだ角に白で縁取って前に出す。
+// 右下の札が隣の付箋に掛かるときは、右下のまま白で縁取って前に出す。
+// ほかの札に掛かるときは、盤面が決めた幅だけ下の辺に沿って左へずらす。
 export const ResultRaisedBadge: Story = {
   args: {
     editingDisabled: true,
-    voteBadgePlacement: { corner: "top-left", raised: true },
+    voteBadgePlacement: { shift: 24, raised: true },
     note: buildNote({ content: "図書室を夜まで開ける", dotVotes: someVotes }),
     vote: resultVote,
   },
@@ -674,7 +675,7 @@ export const ResultWithDecisionStampTopLeft: Story = {
   },
 };
 
-/** 右上がグループ名に重なるとき盤面が選ぶ右下のはんこ。票の札は左下の角へ移る。 */
+/** 右上がグループ名に重なるとき盤面が選ぶ右下のはんこ。票の札は右下のまま、はんこの左へずれる。 */
 export const ResultWithDecisionStampBottomRight: Story = {
   args: {
     ...ResultWithLongContent.args,
