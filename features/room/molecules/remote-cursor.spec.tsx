@@ -48,7 +48,8 @@ describe("RemoteCursor", () => {
       "data-dragging-note-id",
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     );
-    expect(screen.getByText(/Very Long Participant Name/)).toBeInTheDocument();
+    // 付箋を掴んでいる間は、止まっていても誰が持っているかを示し続ける。
+    expect(screen.getByText(/Very Long Participant Name/)).toBeVisible();
     expect(screen.queryByText("付箋を移動中")).not.toBeInTheDocument();
   });
 
