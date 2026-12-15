@@ -72,19 +72,15 @@
   border-style: solid;
 }
 
-/* 決選投票に使う付箋を選ぶ間。選んだ付箋は枠で囲み、選んでいない付箋は薄くする。 */
+/* 決選投票に使う付箋を選ぶ間。選んだ付箋は選択の青で囲み（付箋との間に白い隙間）、選んでいない付箋は薄くする。 */
 .pick[aria-pressed="true"] {
-  outline: 4px solid var(--ib-color-primary);
-  outline-offset: 3px;
+  outline: 3px solid var(--ib-color-state-select);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--ib-color-surface);
 }
 
 .pick[aria-pressed="false"] {
   background: rgb(from var(--ib-color-surface) r g b / 60%);
-}
-
-.pick:focus-visible {
-  outline: 4px solid var(--ib-color-state-focus);
-  outline-offset: 3px;
 }
 
 .check {
@@ -102,6 +98,6 @@
 }
 
 .pick[aria-pressed="true"] .check {
-  border-color: var(--ib-color-primary);
-  background: var(--ib-color-primary);
+  border-color: var(--ib-color-state-select);
+  background: var(--ib-color-state-select);
 }

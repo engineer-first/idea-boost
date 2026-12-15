@@ -62,10 +62,6 @@ export function PhaseLoopControls({
         data-testid="runoff-picking-bar"
       >
         <p className="text-sm font-bold">{t("runoffGuide")}</p>
-        <span
-          aria-hidden="true"
-          className="mx-1 h-8 w-px self-center bg-border"
-        />
         <p
           aria-live="polite"
           className={`min-w-12 text-center text-sm font-bold tabular-nums ${runoffPicking.count < 2 ? "text-muted-foreground" : ""}`}

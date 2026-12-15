@@ -59,9 +59,9 @@
   position: absolute;
   inset: 6px;
   display: none;
-  border: 2px dashed var(--ib-color-line-strong);
   border-radius: var(--ib-rounded-full);
   background: var(--ib-color-surface-muted);
+  box-shadow: inset 0 2px 4px rgb(from var(--ib-color-ink) r g b / 18%);
 }
 
 .slot[aria-pressed="true"] .hole {
@@ -81,7 +81,7 @@
   height: 48px;
   border-radius: var(--ib-rounded-full);
   background: var(--ib-color-surface);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
   transform: rotate(-12deg);
   box-shadow: 0 4px 8px rgb(from var(--ib-color-ink) r g b / 18%);

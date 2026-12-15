@@ -914,3 +914,18 @@ export const Bubble: Story = {
     ),
   ],
 };
+
+// 決選投票の後の結果。前の投票の票は、今の票の手前に灰色の小さな札で残る。
+export const ResultWithPreviousVotes: Story = {
+  args: {
+    ...ResultStep.args,
+    note: buildNote({
+      content: "決選投票で残った付箋",
+      dotVotes: {
+        subjective: { count: 2, votedByMe: false, ownCount: 0 },
+        objective: { count: 1, votedByMe: false, ownCount: 0 },
+      },
+      previousVotes: { subjective: 3, objective: 4 },
+    }),
+  },
+};
