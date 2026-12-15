@@ -2241,6 +2241,18 @@ export function RoomBoardCanvas({
     scroller.focus({ preventScroll: true });
   }
 
+  // 除外・戻すをマウス・タッチで済ませたら、その付箋の選択を外す（選んでいる間はボタンが出続ける）。
+  // ボタンは盤面の外の層にあるので、残ったフォーカスは盤面へ戻し、Ctrl/Cmd+Z が届くようにする。
+  function dismissCandidateAction(noteId: string) {
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active.closest("[data-candidate-action], [data-candidate-menu]")
+    )
+      boardScrollerRef.current?.focus({ preventScroll: true });
+    if (selectionIds.includes(noteId)) onSelect(null);
+  }
+
   function deleteSelection() {
     const ids = selectedSharedNotes.map((note) => note.id);
     keepFocusOnBoard();
@@ -2379,6 +2391,10 @@ export function RoomBoardCanvas({
         onDelete={handler("onDelete", handleNoteDelete)}
         onExclude={handler("onExclude", onNoteExclude)}
         onRestore={handler("onRestore", onNoteRestore)}
+        onCandidateActionDismiss={handler(
+          "onCandidateActionDismiss",
+          dismissCandidateAction,
+        )}
         vote={{
           phase: dotVotePhaseOf(phase),
           displayMode: noteVoteDisplayMode(note),
