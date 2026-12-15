@@ -2910,7 +2910,11 @@ describe("サーバーメッセージ → 画面反映", () => {
       "data-excluded",
       "true",
     );
-    expect(screen.getByRole("button", { name: /^除外を戻す/ })).toBeDisabled();
+    // 確定までは同じ付箋の操作を止める（フォーカスを保つため disabled にはしない）。
+    expect(screen.getByRole("button", { name: /^除外を戻す/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(
       screen.queryByRole("button", { name: /採用する付箋:/ }),
     ).not.toBeInTheDocument();

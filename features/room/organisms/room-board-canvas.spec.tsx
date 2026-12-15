@@ -331,6 +331,41 @@ describe("RoomBoardCanvas", () => {
     expect(action).toHaveClass("opacity-100");
   });
 
+  it("選んだ付箋の除外をマウスで押したら、選択を外し、フォーカスを盤面へ戻す", () => {
+    const onNoteExclude = vi.fn();
+    const { props } = setup({
+      phase: buildPhaseStep(5),
+      permissions: getBoardPermissions(buildPhaseStep(5)),
+      selectedNoteId: "note-1",
+      onNoteExclude,
+    });
+    const action = screen.getAllByRole("button", { name: /^除外する/ })[0];
+    act(() => action.focus());
+
+    fireEvent.click(action, { detail: 1 });
+
+    expect(onNoteExclude).toHaveBeenCalledWith("note-1");
+    expect(props.onSelect).toHaveBeenCalledWith(null);
+    // ボタンは盤面の外の層にある。隠れたボタンにフォーカスを残さず、盤面のキー操作を保つ。
+    expect(screen.getByTestId("board-scroller")).toHaveFocus();
+  });
+
+  it("選んだ付箋の除外をキーボードで押したら、選択もフォーカスも動かさない", () => {
+    const { props } = setup({
+      phase: buildPhaseStep(5),
+      permissions: getBoardPermissions(buildPhaseStep(5)),
+      selectedNoteId: "note-1",
+      onNoteExclude: vi.fn(),
+    });
+    const action = screen.getAllByRole("button", { name: /^除外する/ })[0];
+    act(() => action.focus());
+
+    fireEvent.click(action, { detail: 0 });
+
+    expect(props.onSelect).not.toHaveBeenCalled();
+    expect(action).toHaveFocus();
+  });
+
   it("付箋を選んでも、付箋の文字の大きさを変える操作は出さない", () => {
     const phase = buildPhaseStep(2);
     setup({
