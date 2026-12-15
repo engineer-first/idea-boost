@@ -81,6 +81,15 @@ describe("PhaseLoopControls", () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
+  it("始めて予告が出ている間は、やめるも始めるも押せない（止めるのは予告の「まって！」）", () => {
+    setup({
+      disabled: true,
+      runoffPicking: { count: 3, onStart: vi.fn(), onCancel: vi.fn() },
+    });
+    expect(screen.getByRole("button", { name: "やめる" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "始める" })).toBeDisabled();
+  });
+
   it.each([0, 1])("選んだ付箋が%i枚では始められない", (count) => {
     const onStart = vi.fn();
     setup({ runoffPicking: { count, onStart, onCancel: vi.fn() } });

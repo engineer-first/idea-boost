@@ -1484,6 +1484,8 @@ export class RoomDO extends DurableObject {
         "decisions",
         "note_votes",
         "note_vote_stickers",
+        "note_previous_votes",
+        "runoff_candidates",
         "note_content_receipts",
         "used_note_drag_ids",
         "legacy_note_drag_leases",

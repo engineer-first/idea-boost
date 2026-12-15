@@ -72,6 +72,8 @@ export function PhaseLoopControls({
           type="button"
           variant="secondary"
           className="h-11 px-3 text-sm"
+          // 始めて予告が出ている間は、止めるのを予告の「まって！」だけにする（自分の画面だけ戻ると、ルームは進んでしまう）。
+          disabled={disabled}
           onClick={runoffPicking.onCancel}
         >
           {t("runoffCancel")}
