@@ -610,6 +610,9 @@ export class RoomDO extends DurableObject {
   // RPC（api-worker からのみ呼ばれる）
   // ------------------------------------------------------------
 
+  // 作成の前に起こすだけ。constructor がテーブルを作り終えるのを待つ。在籍者・作成の印は作らない。
+  async prepareForCreation(): Promise<void> {}
+
   async upsertMember(
     userId: string,
     name: string | undefined,
