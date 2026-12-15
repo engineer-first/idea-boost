@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { entersWithoutTicket, hasRoomEntryTime } from "./room-entry";
+import {
+  entersWithoutTicket,
+  freshEntrySeconds,
+  hasRoomEntryTime,
+} from "./room-entry";
 
 const user = {
   sub: "11111111-1111-4111-8111-111111111111",
@@ -49,9 +53,22 @@ describe("控えなしで入れる残り時間", () => {
   });
   it("未認証は省けない", () =>
     expect(entersWithoutTicket(null, 0)).toBe(false));
+  // 開始待ちへ渡す残り時間は、控えを省ける時間と同じ境目で 0 になる。
+  it.each([
+    [1000, 940],
+    [1940, 0],
+    [1941, 0],
+  ])("時刻 %s に開いた画面へ渡す残りは %s 秒", (now, seconds) => {
+    expect(freshEntrySeconds(user, now)).toBe(seconds);
+    if (seconds > 0)
+      expect(hasRoomEntryTime(user, now + seconds + 59)).toBe(true);
+  });
+  it("未認証へ渡す残りは 0 秒", () =>
+    expect(freshEntrySeconds(null, 0)).toBe(0));
   it("Previewでは期限の 60 秒前まで省ける", () => {
     vi.stubEnv("PREVIEW_ENABLED", "true");
     expect(entersWithoutTicket({ ...user, exp: 3600 }, 3539)).toBe(true);
     expect(entersWithoutTicket({ ...user, exp: 3600 }, 3540)).toBe(false);
+    expect(freshEntrySeconds({ ...user, exp: 3600 }, 3000)).toBe(540);
   });
 });

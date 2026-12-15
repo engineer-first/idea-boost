@@ -69,8 +69,18 @@ vi.mock("@/features/room-lifecycle", async () => ({
 vi.mock("@/features/room", () => ({
   RoomEntryPreview: () => <span>ルームの背景</span>,
   RoomBoard: () => <span>通常のボード</span>,
-  RoomLobby: ({ freshEntryForMs }: { freshEntryForMs?: number }) => (
-    <span data-testid="lobby" data-fresh-entry-for-ms={freshEntryForMs}>
+  RoomLobby: ({
+    freshEntryForMs,
+    freshEntryUntil,
+  }: {
+    freshEntryForMs?: number;
+    freshEntryUntil?: number;
+  }) => (
+    <span
+      data-testid="lobby"
+      data-fresh-entry-for-ms={freshEntryForMs}
+      data-fresh-entry-until={freshEntryUntil}
+    >
       通常のロビー
     </span>
   ),
@@ -221,11 +231,13 @@ it("startは盤面へ控えなしで入れる残り時間をロビーへ渡す",
     ),
   );
   const Page = (await import("./start/page")).default;
+  const before = Date.now();
   render(await Page({ params: Promise.resolve({ id }) }));
-  expect(screen.getByTestId("lobby")).toHaveAttribute(
-    "data-fresh-entry-for-ms",
-    "600000",
-  );
+  const lobby = screen.getByTestId("lobby");
+  expect(lobby).toHaveAttribute("data-fresh-entry-for-ms", "600000");
+  const until = Number(lobby.getAttribute("data-fresh-entry-until"));
+  expect(until).toBeGreaterThanOrEqual(before + 600000);
+  expect(until).toBeLessThanOrEqual(Date.now() + 600000);
 });
 
 it.each(["board", "start"])(

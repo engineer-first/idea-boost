@@ -434,6 +434,29 @@ describe("元のルームの確認", () => {
     expect(result).toEqual({ kind: "ready", href: `/rooms/${roomId}/start` });
     expect(issueRoomEntry).not.toHaveBeenCalled();
   });
+  it("残りが 5 時間の境目に近ければ、戻るときも入室の控えを発行する", async () => {
+    getCurrentUserMock.mockResolvedValue({
+      sub: "123e4567-e89b-12d3-a456-426614174000",
+      email: "dev@example.com",
+      exp: Math.floor(Date.now() / 1000) + 5 * 60 * 60 + 30,
+    });
+    apiFetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          roomId,
+          inviteCode: "ABC123",
+          phase: { kind: "lobby" },
+        }),
+      );
+    await expect(
+      returnToRoom(roomId, "123e4567-e89b-12d3-a456-426614174000"),
+    ).resolves.toEqual({
+      kind: "ready",
+      href: `/rooms/${roomId}/start`,
+      entryToken: "entry-admission",
+    });
+  });
   it("閲覧認可済み成果を優先する", async () => {
     const { completedRoomFixture } = await import(
       "@/contracts/completed-rooms.fixture"

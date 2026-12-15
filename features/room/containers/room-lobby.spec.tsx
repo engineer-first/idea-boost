@@ -147,6 +147,7 @@ function renderStart(
     boardHref?: string;
     entryAdmission?: string;
     freshEntryForMs?: number;
+    freshEntryUntil?: number;
     saveDisplayNameAction?: import("./room-lobby").RoomLobbyProps["saveDisplayNameAction"];
   } = {},
 ) {
@@ -165,6 +166,7 @@ function renderStart(
       boardHref={options.boardHref}
       entryAdmission={options.entryAdmission}
       freshEntryForMs={options.freshEntryForMs}
+      freshEntryUntil={options.freshEntryUntil}
       saveDisplayNameAction={options.saveDisplayNameAction}
     />,
   );
@@ -490,6 +492,55 @@ it("控えなしで盤面に入れる間は、認証引継ぎの往復を省い�
   );
   expect(navigationMocks.replace).toHaveBeenCalledWith(`/rooms/${ROOM_ID}`);
   expect(bindEntry).not.toHaveBeenCalled();
+});
+
+it("開いてから控えなしで入れる時間が過ぎたら、認証を引き継いで盤面へ移る", async () => {
+  bindEntry.mockResolvedValueOnce("bound-entry");
+  const { socket } = renderStart({
+    entryAdmission: "signed-admission",
+    freshEntryForMs: 10 * 60 * 1000,
+  });
+  const opened = Date.now();
+  const clock = vi
+    .spyOn(Date, "now")
+    .mockImplementation(() => opened + 11 * 60 * 1000);
+  try {
+    act(() =>
+      socket.simulateServerMessage({
+        type: "phase:updated",
+        phaseRevision: 1,
+        phase: buildPhaseStep(1),
+      }),
+    );
+    await waitFor(() =>
+      expect(navigationMocks.replace).toHaveBeenCalledWith(
+        `/rooms/${ROOM_ID}?entry=bound-entry`,
+      ),
+    );
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("古い開始待ちを開き直しても、サーバーの期限を過ぎていれば認証を引き継ぐ", async () => {
+  bindEntry.mockResolvedValueOnce("bound-entry");
+  const { socket } = renderStart({
+    entryAdmission: "signed-admission",
+    freshEntryForMs: 10 * 60 * 1000,
+    freshEntryUntil: Date.now() - 1000,
+  });
+  act(() =>
+    socket.simulateServerMessage({
+      type: "phase:updated",
+      phaseRevision: 1,
+      phase: buildPhaseStep(1),
+    }),
+  );
+  await waitFor(() =>
+    expect(navigationMocks.replace).toHaveBeenCalledWith(
+      `/rooms/${ROOM_ID}?entry=bound-entry`,
+    ),
+  );
 });
 
 it("控えなしで入れる時間を過ぎていたら、認証を引き継いで盤面へ移る", async () => {
