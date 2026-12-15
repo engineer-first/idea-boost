@@ -1,5 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { defaultFlowSteps, recommendedFlowSteps } from "@/contracts/flow-steps";
 import { listFlowSteps } from "@/contracts/room-flow";
 import { getRoomRecipe } from "@/contracts/room-recipes";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
@@ -26,6 +27,7 @@ function setup(
   const chooseFreeBoard = vi.fn();
   const chooseIdeasOnly = vi.fn();
   const applyCustomSetup = vi.fn();
+  const arrange = vi.fn();
   const hook = renderHook(
     ({
       ready,
@@ -49,6 +51,7 @@ function setup(
         stepMinutes: {},
         replaceSkippedSteps,
         changeStepMinutes,
+        flowSteps: { value: defaultFlowSteps([], 1), arrange },
         chooseFreeBoard,
         chooseIdeasOnly,
       }),
@@ -67,6 +70,7 @@ function setup(
     chooseFreeBoard,
     chooseIdeasOnly,
     applyCustomSetup,
+    arrange,
     ...hook,
   };
 }
@@ -103,11 +107,17 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
       );
   });
 
-  it("課題からアイデアまでは既定のままなので何も送らない", () => {
+  it("課題からアイデアまでは、問いのグループ化を足した並びだけを 1 回送る（外すステップと時間は既定のまま）", () => {
     savePendingRoomRecipe(roomId, "thorough");
-    const { replaceSkippedSteps, changeStepMinutes } = setup(true);
+    const { replaceSkippedSteps, changeStepMinutes, arrange } = setup(true);
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
     expect(changeStepMinutes).not.toHaveBeenCalled();
+    expect(arrange).toHaveBeenCalledExactlyOnceWith(recommendedFlowSteps(1));
+  });
+
+  it("整理を外した quick は、並びを送らない", () => {
+    savePendingRoomRecipe(roomId, "quick");
+    expect(setup(true).arrange).not.toHaveBeenCalled();
   });
 
   it("作るときにフリーボードを選んだ部屋は、開始待ちでフリーボードにし、流れの設定は送らない", () => {

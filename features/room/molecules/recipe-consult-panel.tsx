@@ -13,6 +13,7 @@ import {
   getRoomRecipe,
   ROOM_RECIPES,
   type RoomRecipeId,
+  roomRecipeFlowSteps,
   roomRecipeTotalMinutes,
 } from "@/contracts/room-recipes";
 import { AiNoTrainingNote } from "./ai-no-training-note";
@@ -149,6 +150,7 @@ export function RecipeConsultPanel({
                     </span>
                     <FlowStepTrack
                       skippedSteps={getRoomRecipe(card.recipeId).skippedSteps}
+                      steps={roomRecipeFlowSteps(getRoomRecipe(card.recipeId))}
                       layout="stack"
                     />
                     <span className={styles.reason}>{card.reason}</span>

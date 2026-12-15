@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { recommendedFlowSteps } from "@/contracts/flow-steps";
 import { DEFAULT_ROOM_SETUP, type RoomSetup } from "@/contracts/room-setup";
 import {
   fitStepMinutes,
@@ -99,7 +100,7 @@ describe("組み立てる流れのステップを並べ替える", () => {
   const ids = (setup: RoomSetup) =>
     setup.steps?.filter((step) => step.phase === 1).map((step) => step.id);
 
-  it("Alt＋↑で動かした並びを載せ、外した後も並びを保ち、おすすめの並びに戻すと並びも外したステップも持たない", async () => {
+  it("Alt＋↑で動かした並びを載せ、外した後も並びを保ち、おすすめの並びに戻すと外したステップを持たないおすすめの並びになる", async () => {
     const user = userEvent.setup();
     const { container } = render(
       <RoomSetupBuilder name="setup" initial={DEFAULT_ROOM_SETUP} />,
@@ -125,7 +126,7 @@ describe("組み立てる流れのステップを並べ替える", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "おすすめの並びに戻す" }),
     );
-    expect(current(container).steps).toBeUndefined();
+    expect(current(container).steps).toEqual(recommendedFlowSteps(1));
     expect(current(container).skippedSteps).toEqual([]);
   });
 
@@ -139,5 +140,33 @@ describe("組み立てる流れのステップを並べ替える", () => {
     fireEvent.click(screen.getByRole("radio", { name: "アイデアだけ出す" }));
     expect(current(container).steps).toBeUndefined();
     expect(current(container).startPhase).toBe(3);
+  });
+
+  it("課題からアイデアまでに戻すと、問いのグループ化を持つ並びに戻る。課題のグループ化を外した流れには足さない", () => {
+    const { container, unmount } = render(
+      <RoomSetupBuilder
+        name="setup"
+        initial={{ ...DEFAULT_ROOM_SETUP, startPhase: 3 }}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("radio", { name: "課題からアイデアまで" }),
+    );
+    expect(current(container).steps).toEqual(recommendedFlowSteps(1));
+    unmount();
+    const quick = render(
+      <RoomSetupBuilder
+        name="setup"
+        initial={{
+          ...DEFAULT_ROOM_SETUP,
+          startPhase: 3,
+          skippedSteps: ["1-3"],
+        }}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("radio", { name: "課題からアイデアまで" }),
+    );
+    expect(current(quick.container).steps).toBeUndefined();
   });
 });

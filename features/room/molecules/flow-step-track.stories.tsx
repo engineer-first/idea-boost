@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { recommendedFlowSteps } from "@/contracts/flow-steps";
 import { FlowStepTrack } from "./flow-step-track";
 
 const meta = {
@@ -13,6 +14,14 @@ export const AllSteps: Story = {};
 
 export const WithPhaseNames: Story = {
   args: { phaseNames: { 1: "課題", 2: "問い", 3: "アイデア" } },
+};
+
+// 問いのフェーズにもグループ化を持つ並び（見本「課題からアイデアまで」）。
+export const WithQuestionGrouping: Story = {
+  args: {
+    steps: recommendedFlowSteps(1),
+    phaseNames: { 1: "課題", 2: "問い", 3: "アイデア" },
+  },
 };
 
 // 外せるステップをすべて外すと、各フェーズは書く・共有・決定だけになる。

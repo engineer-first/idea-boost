@@ -152,3 +152,28 @@ it("流れを持たないフリーボードには、ステップの名前を出�
   const view = renderSample("free-board");
   expect(view.container.textContent).toBe(picture().textContent);
 });
+
+it("課題からアイデアまでは、問いの共有の次に問いのグループ化の盤面を見せ、その次が投票", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  reduceMotion(false);
+  renderSample();
+  // 1-1 から数えて 7 つ目が問いの共有（2-2）。
+  for (let step = 0; step < 6; step += 1)
+    act(() => vi.advanceTimersByTime(ROOM_START_SAMPLE_SCENE_MS));
+  expect(screen.getByText("問い共有")).toBeInTheDocument();
+  act(() => vi.advanceTimersByTime(ROOM_START_SAMPLE_SCENE_MS));
+  expect(screen.getByText("グループ化")).toBeInTheDocument();
+  expect(picture()).toHaveAttribute("data-scene", "xgroup2");
+  act(() => vi.advanceTimersByTime(ROOM_START_SAMPLE_SCENE_MS));
+  expect(screen.getByText("投票")).toBeInTheDocument();
+  expect(picture()).toHaveAttribute("data-scene", "2-3");
+});
+
+it("整理を外した流れ（投票だけで決める）には、問いのグループ化の盤面を出さない", () => {
+  reduceMotion(false);
+  renderSample("quick");
+  expect(picture().getAttribute("data-steps")).not.toContain("xgroup2");
+});

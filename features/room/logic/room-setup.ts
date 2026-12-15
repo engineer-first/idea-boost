@@ -9,6 +9,7 @@ import {
   ROOM_START_IDEAS_ONLY,
   ROOM_START_MIND_MAP,
   type RoomStartChoice,
+  roomRecipeFlowSteps,
 } from "@/contracts/room-recipes";
 import { DEFAULT_ROOM_SETUP, type RoomSetup } from "@/contracts/room-setup";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
@@ -40,7 +41,7 @@ export function applyRoomSetup(
   targets: RoomSetupTargets,
 ): void {
   // 始めるフェーズか外したステップを送ると、RoomDO は並べ替えをやめる。送ったら並びを送り直す。
-  let resetArrangement = sendIfChanged(targets.startPhase, setup.startPhase);
+  const resetArrangement = sendIfChanged(targets.startPhase, setup.startPhase);
   sendIfChanged(targets.boardMode, setup.boardMode);
   sendIfChanged(targets.boardFeatures, setup.boardFeatures);
   sendIfChanged(targets.noteStyle, setup.noteStyle);
@@ -50,37 +51,17 @@ export function applyRoomSetup(
     setup.steps && !isPresetOrder(setup.steps, setup.startPhase)
       ? setup.steps
       : null;
+  // 並べ替えた並びと足したステップの時間は、外したステップを送った後に applyRoomRecipe が送る。
   applyRoomRecipe(
-    { skippedSteps: setup.skippedSteps, stepMinutes: setup.stepMinutes },
+    { skippedSteps: setup.skippedSteps, stepMinutes: setup.stepMinutes, steps },
     {
       ...targets,
       // 並べ替えたルームへプリセットの順を当てるときは、外したステップが同じでも送り直す。
       arranged:
-        !steps &&
-        !!room?.value &&
-        !isPresetOrder(room.value, targets.startPhase.value),
-      replaceSkippedSteps: (skipped) => {
-        resetArrangement = true;
-        targets.replaceSkippedSteps(skipped);
-      },
+        !!room?.value && !isPresetOrder(room.value, targets.startPhase.value),
+      resetArrangement,
     },
   );
-  // 並べ替えた並びは、外したステップを送った後に送る。
-  if (
-    room &&
-    steps &&
-    (resetArrangement || JSON.stringify(room.value) !== JSON.stringify(steps))
-  )
-    room.arrange(steps);
-  // 足したステップ（"x" の識別子）の時間は、RoomDO が並びにあるものだけを受け付けるので、
-  // 並びを送った後に送る。既定のステップの時間は applyRoomRecipe が送る。
-  if (room && steps)
-    for (const item of steps) {
-      if (!item.id.startsWith("x")) continue;
-      const minutes = setup.stepMinutes[item.id];
-      if (minutes !== undefined && minutes !== targets.stepMinutes[item.id])
-        targets.changeStepMinutes(item.id, minutes);
-    }
 }
 
 // 今と違えば送り、送ったかを返す。
@@ -107,10 +88,14 @@ export function roomSetupOf(choice: RoomStartChoice): RoomSetup {
     };
   const ideasOnly = choice === ROOM_START_IDEAS_ONLY;
   const recipe = getRoomRecipe(ideasOnly ? "thorough" : choice);
+  const startPhase = ideasOnly ? 3 : 1;
+  // 問いのグループ化を持つ見本は、それを足した並びを持つ（持たない見本は並びを持たない）。
+  const steps = roomRecipeFlowSteps(recipe, startPhase);
   return {
     ...DEFAULT_ROOM_SETUP,
-    startPhase: ideasOnly ? 3 : 1,
+    startPhase,
     skippedSteps: recipe.skippedSteps,
     stepMinutes: recipe.stepMinutes,
+    ...(steps ? { steps } : {}),
   };
 }

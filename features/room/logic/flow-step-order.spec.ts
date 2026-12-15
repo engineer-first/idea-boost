@@ -4,6 +4,7 @@ import {
   addStepOfKind,
   canRemoveStep,
   flowGapsOf,
+  flowStepsAfterStartPhaseChange,
   flowWarningsOf,
   insertStepAfter,
   isPresetOrder,
@@ -136,14 +137,31 @@ describe("流れの一覧でステップを並べ替える", () => {
     expect(isPresetOrder(removeStepFrom(PRESET, "3-5"), 1)).toBe(false);
   });
 
-  it("おすすめの並びは、外したステップも戻した既定の並び", () => {
+  it("おすすめの並びは、外したステップも戻し、問いのグループ化を持つ並び", () => {
     const changed = removeStepFrom(
       moveStepBy(PRESET, "1-3", 1, 1) ?? [],
       "2-3",
     );
     expect(isPresetOrder(changed, 1)).toBe(false);
-    expect(presetOrderOf(1)).toEqual(PRESET);
+    // 問いのフェーズを通る並びは、問いの共有と投票の間にグループ化を持つ。
+    expect(ids(presetOrderOf(1)).slice(5, 10)).toEqual([
+      "2-1",
+      "2-2",
+      "xgroup2",
+      "2-3",
+      "2-4",
+    ]);
     expect(presetOrderOf(3)).toEqual(defaultFlowSteps([], 3));
+  });
+
+  it("始めるフェーズを変えた後は、課題のグループ化を外していない流れだけ、問いのグループ化を持つ並びにする", () => {
+    expect(ids(flowStepsAfterStartPhaseChange(["3-3"], 1) ?? [])).toEqual(
+      ids(presetOrderOf(1)).filter((id) => id !== "3-3"),
+    );
+    // 課題のグループ化を外した流れ（投票だけで決める見本など）は、問いでもグループ化しない。
+    expect(flowStepsAfterStartPhaseChange(["1-3"], 1)).toBeNull();
+    // 問いのフェーズを通らない流れは、並びを持たない。
+    expect(flowStepsAfterStartPhaseChange([], 3)).toBeNull();
   });
 
   it("外したステップを元の位置へ足し戻せる（行の間の＋）", () => {

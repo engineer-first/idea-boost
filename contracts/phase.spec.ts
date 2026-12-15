@@ -337,15 +337,26 @@ describe("並べ替えた流れの進行状態", () => {
     stepId: "xa1",
   } as const;
 
-  it("3番目に来た投票は、1-3（グループ化）でなく 1-4（投票）として判定し、その名前で出す", () => {
+  it("3番目に来た投票は、1-3（グループ化）でなく 1-4（投票）として判定し、今の位置の番号と投票の名前で出す", () => {
     expect(isPhaseStep(voteAtThird, 1, 3)).toBe(false);
     expect(isPhaseStep(voteAtThird, 1, 4)).toBe(true);
-    expect(getRoomPhaseLabel(voteAtThird)).toBe("1-4 投票");
+    expect(getRoomPhaseLabel(voteAtThird)).toBe("1-3 投票");
   });
 
-  it("既定に無い組み合わせ（問いのフェーズのグループ化）は、どの既定のステップとも判定せず、種類の名前で出す", () => {
+  it("既定に無い組み合わせ（問いのフェーズのグループ化）は、どの既定のステップとも判定せず、今の位置の番号と種類の名前で出す", () => {
     expect(isPhaseStep(groupInQuestions, 2, 1)).toBe(false);
     expect(isPhaseStep(groupInQuestions, 1, 3)).toBe(false);
-    expect(getRoomPhaseLabel(groupInQuestions)).toBe("グループ化");
+    expect(getRoomPhaseLabel(groupInQuestions)).toBe("2-1 グループ化");
+  });
+
+  it("問いのグループ化を持つ並びでは、後ろの投票・決定を 1 つずれた番号で出す", () => {
+    const at = (
+      step: number,
+      stepKind: "group" | "vote" | "decide",
+      stepId: string,
+    ) => ({ kind: "step", phase: 2, step, stepKind, stepId }) as const;
+    expect(getRoomPhaseLabel(at(3, "group", "xgroup2"))).toBe("2-3 グループ化");
+    expect(getRoomPhaseLabel(at(4, "vote", "2-3"))).toBe("2-4 投票");
+    expect(getRoomPhaseLabel(at(5, "decide", "2-4"))).toBe("2-5 問い決定");
   });
 });

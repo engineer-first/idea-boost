@@ -11,6 +11,7 @@ import {
   ROOM_START_IDEAS_ONLY,
   ROOM_START_MIND_MAP,
   type RoomStartChoice,
+  roomRecipeFlowSteps,
   roomRecipeTotalMinutes,
 } from "@/contracts/room-recipes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
@@ -169,6 +170,10 @@ export function RoomRecipePicker({
                   {!isFreeBoardStart(id) && (
                     <FlowStepTrack
                       skippedSteps={startFlowOf(id).recipe.skippedSteps}
+                      steps={roomRecipeFlowSteps(
+                        startFlowOf(id).recipe,
+                        startFlowOf(id).startPhase,
+                      )}
                       startPhase={startFlowOf(id).startPhase}
                       phaseNames={phaseNames}
                       layout="row"

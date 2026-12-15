@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { FlowSteps } from "@/contracts/flow-steps";
 import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
@@ -15,7 +16,7 @@ import {
   savePendingMindMapCenter,
   takePendingRoomRecipe,
 } from "@/lib/room-client/pending-room-recipe";
-import { applyRoomRecipe } from "./room-recipe";
+import { applyRoomRecipe, roomRecipeSetupOf } from "./room-recipe";
 import { roomSetupOf } from "./room-setup";
 
 type Options = {
@@ -34,6 +35,8 @@ type Options = {
   stepMinutes: StepMinutesMap;
   replaceSkippedSteps: (skippedSteps: SkippedSteps) => void;
   changeStepMinutes: (step: StepMinutesKey, minutes: number) => void;
+  // ルームの並び（ADR 0045）。問いのグループ化を持つ見本は、それを足した並びを送る。
+  flowSteps?: { value: FlowSteps | null; arrange: (steps: FlowSteps) => void };
   // 作るときにフリーボードを選んだ部屋で、進め方をフリーボードにする。
   chooseFreeBoard: () => void;
   // 作るときにアイデアだけ出すを選んだ部屋で、アイデアのフェーズから始めるにする。
@@ -55,6 +58,7 @@ export function useRoomRecipe({
   stepMinutes,
   replaceSkippedSteps,
   changeStepMinutes,
+  flowSteps,
   chooseFreeBoard,
   chooseIdeasOnly,
 }: Options): boolean {
@@ -102,11 +106,12 @@ export function useRoomRecipe({
       chooseIdeasOnly();
       return;
     }
-    applyRoomRecipe(getRoomRecipe(recipeId), {
+    applyRoomRecipe(roomRecipeSetupOf(getRoomRecipe(recipeId)), {
       skippedSteps,
       stepMinutes,
       replaceSkippedSteps,
       changeStepMinutes,
+      flowSteps,
     });
   }, [
     loaded,
@@ -119,6 +124,7 @@ export function useRoomRecipe({
     stepMinutes,
     replaceSkippedSteps,
     changeStepMinutes,
+    flowSteps,
     chooseFreeBoard,
     chooseIdeasOnly,
   ]);

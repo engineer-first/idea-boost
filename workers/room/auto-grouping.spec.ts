@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { AutoGroupingStyle } from "../../contracts/auto-grouping";
 import { calculateClusters } from "../../contracts/grouping";
 import type { ServerMessage } from "../../contracts/room-protocol";
+import {
+  getRoomRecipe,
+  roomRecipeFlowSteps,
+} from "../../contracts/room-recipes";
 import { runInRoomDO } from "../test-helpers";
 import {
   AUTO_GROUPING_ATTEMPT_LIMIT,
@@ -195,8 +199,8 @@ const proposals = (messages: unknown[]) =>
     (m) => (m as { type: string }).type === "group:auto:proposal",
   ) as Extract<ServerMessage, { type: "group:auto:proposal" }>[];
 
-function clustersOf(sql: SqlStorage): string[][] {
-  return calculateClusters(listSharedNotes(sql))
+function clustersOf(sql: SqlStorage, phase = 1): string[][] {
+  return calculateClusters(listSharedNotes(sql, phase))
     .filter((c) => c.length > 1)
     .map((c) => [...c].sort())
     .sort((a, b) => a[0].localeCompare(b[0]));
@@ -1196,4 +1200,59 @@ describe("フリーボードの AI でグループ分け", () => {
       await h.settle();
       expect(proposals(h.responses).at(-1)?.reason).toBe("not-now");
     }));
+});
+
+// 流れの見本「課題からアイデアまで」の並びは、問いの共有（2-2）と投票の間にグループ化を持つ。
+describe("問いのフェーズのグループ化（見本の並びの 2-3）で AI でグループ分け", () => {
+  const QUESTIONS = [
+    "どうすれば電車の混雑を避けて通学できるか",
+    "どうすれば高い昼食代を減らせるか",
+    "どうすればバスの遅れを先に知れるか",
+    "どうすれば教科書が高い負担を減らせるか",
+  ];
+
+  function atQuestionGrouping(sql: SqlStorage) {
+    for (const [position, step] of (
+      roomRecipeFlowSteps(getRoomRecipe("thorough")) ?? []
+    ).entries())
+      sql.exec(
+        "INSERT INTO flow_steps(position, step_id, phase, kind) VALUES(?, ?, ?, ?)",
+        position,
+        step.id,
+        step.phase,
+        step.kind,
+      );
+    sql.exec("UPDATE notes SET phase = 2");
+    // 並びの 2-3（問いのグループ化）。
+    savePhase(sql, { kind: "step", phase: 2, step: 3 });
+  }
+
+  it("準備要求で 1 回だけ先に計算し、当てはめると問いの付箋を名前つきのグループにまとめる", () =>
+    setup(
+      "auto-group-question-phase",
+      async (h) => {
+        atQuestionGrouping(h.ctx.sql);
+        h.service.prepare(h.ctx);
+        await h.settle();
+        expect(h.generate).toHaveBeenCalledTimes(1);
+        preview(h);
+        expect(proposals(h.responses).at(-1)?.groups.length).toBe(2);
+        apply(h);
+        // 一度生成した案をそのまま当てはめ、AI を呼び直さない。
+        expect(h.generate).toHaveBeenCalledTimes(1);
+        expect(clustersOf(h.ctx.sql, 2)).toEqual([
+          [note(1), note(3)],
+          [note(2), note(4)],
+        ]);
+        expect(
+          listGroups(h.ctx.sql)
+            .map((g) => g.name)
+            .sort(),
+        ).toEqual(["お金", "通学の移動"]);
+        expect(
+          h.peerMessages.find((m) => m.type === "notes:moved"),
+        ).toMatchObject({ operationId: OP });
+      },
+      { contents: QUESTIONS },
+    ));
 });

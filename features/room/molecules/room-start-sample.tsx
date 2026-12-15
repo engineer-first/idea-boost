@@ -2,12 +2,14 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { type FlowStep, listFlowSteps } from "@/contracts/room-flow";
+import { boardFlowStepsOf, stepNameKeyOf } from "@/contracts/flow-steps";
+import type { FlowStep } from "@/contracts/room-flow";
 import {
   getRoomRecipe,
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
   ROOM_START_MIND_MAP,
+  roomRecipeFlowSteps,
 } from "@/contracts/room-recipes";
 import { boardSampleSceneAt } from "../logic/board-sample-scene";
 import {
@@ -39,7 +41,14 @@ export function RoomStartSample() {
     ? getRoomRecipe(ideasOnly ? ROOM_START_DEFAULT : choice)
     : null;
   const startPhase = ideasOnly ? 3 : 1;
-  const steps = recipe ? listFlowSteps(recipe.skippedSteps, startPhase) : [];
+  // 作るルームと同じ並び（問いのグループ化を持つ見本は、それを足した並び）で送る。
+  const steps = recipe
+    ? boardFlowStepsOf(
+        roomRecipeFlowSteps(recipe, startPhase),
+        recipe.skippedSteps,
+        startPhase,
+      )
+    : [];
   const stepKeys = steps.map((step) => step.key).join(" ");
 
   if (!recipe)
@@ -98,7 +107,7 @@ function FlowStartSample({
         <span className={styles.stepIcon}>
           <Icon aria-hidden />
         </span>
-        {names(shown.key as "1-1")}
+        {names(stepNameKeyOf(shown) as "1-1")}
       </p>
       <BoardSampleStage
         picture={{ shape: "flow", scene }}

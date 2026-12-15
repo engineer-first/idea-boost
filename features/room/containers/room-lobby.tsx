@@ -36,8 +36,16 @@ import {
   rememberPendingRoomEntry,
 } from "@/lib/room-client/entry-tab-storage";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
-import { isPresetOrder, skippedStepsOf } from "../logic/flow-step-order";
-import { applyRoomRecipe, findCurrentRoomRecipe } from "../logic/room-recipe";
+import {
+  flowStepsAfterStartPhaseChange,
+  isPresetOrder,
+  skippedStepsOf,
+} from "../logic/flow-step-order";
+import {
+  applyRoomRecipe,
+  findCurrentRoomRecipe,
+  roomRecipeSetupOf,
+} from "../logic/room-recipe";
 import type { Member } from "../logic/room-reducer";
 import { applyRoomSetup } from "../logic/room-setup";
 import { useBoardFeatures } from "../logic/use-board-features";
@@ -331,6 +339,7 @@ export function RoomLobby({
     stepMinutes: stepMinutes.stepMinutes,
     replaceSkippedSteps: replaceSkips,
     changeStepMinutes: stepMinutes.change,
+    flowSteps: { value: flowSteps.flowSteps, arrange: arrangeSteps },
   });
   const recipeConsult = useRecipeConsult({
     connected: connectionStatus === "open",
@@ -344,12 +353,14 @@ export function RoomLobby({
     axisLabels: RecipeConsultCard["axisLabels"],
   ) => {
     if (skippedSteps.disabled || stepMinutes.disabled) return;
-    applyRoomRecipe(getRoomRecipe(recipeId), {
+    // 問いのグループ化を持つ見本は、それを足した並びも送る。
+    applyRoomRecipe(roomRecipeSetupOf(getRoomRecipe(recipeId)), {
       skippedSteps: skippedSteps.skippedSteps,
       arranged: roomArranged,
       stepMinutes: stepMinutes.stepMinutes,
       replaceSkippedSteps: replaceSkips,
       changeStepMinutes: stepMinutes.change,
+      flowSteps: { value: flowSteps.flowSteps, arrange: arrangeSteps },
     });
     if (axisLabels && !ideaMapSettings.disabled)
       ideaMapSettings.change({
@@ -542,19 +553,31 @@ export function RoomLobby({
         },
       }}
       boardMode={boardMode}
-      startPhase={{ ...startPhase, change: changeStartPhase }}
+      startPhase={{
+        ...startPhase,
+        // 始めるフェーズを送ると RoomDO は並べ替えをやめる。課題のグループ化を外していない流れは、
+        // 続けて問いのグループ化を持つ並びを送る（並びを配らない旧サーバーには送らない）。
+        change: (next) => {
+          changeStartPhase(next);
+          const steps = flowStepsAfterStartPhaseChange(
+            skippedSteps.skippedSteps,
+            next,
+          );
+          if (steps && flowSteps.flowSteps) arrangeSteps(steps);
+        },
+      }}
       noteStyle={noteStyle}
       recipeConsult={{
         ...recipeConsult,
         apply: applyConsultedRecipe,
         applyDisabled: skippedSteps.disabled || stepMinutes.disabled,
-        // 並べ替えたルームは、どの見本とも同じ流れでない。
-        currentRecipeId: roomArranged
-          ? null
-          : findCurrentRoomRecipe(
-              skippedSteps.skippedSteps,
-              stepMinutes.stepMinutes,
-            ),
+        // 並びが見本と同じルームだけ、その見本と同じ流れ（問いのグループ化の有無も見る）。
+        currentRecipeId: findCurrentRoomRecipe(
+          skippedSteps.skippedSteps,
+          stepMinutes.stepMinutes,
+          shownFlowSteps,
+          startPhase.startPhase,
+        ),
       }}
       memberRemoval={memberRemoval}
       members={roomState.members}
