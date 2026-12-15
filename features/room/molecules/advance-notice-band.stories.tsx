@@ -59,6 +59,15 @@ export const VotesComplete: Story = {
   },
 };
 
+// 共有で最後の人の発表が終わった。誰も押していないので名前は出ない。
+export const SharingComplete: Story = {
+  args: {
+    cause: "sharing",
+    initiatorName: undefined,
+    phase: { kind: "step", phase: 1, step: 2 },
+  },
+};
+
 // 1 人で投票するステップで自分が押した。1 票で進めるので、いまの目安も 1 票にする。
 export const SoloVoting: Story = {
   args: {

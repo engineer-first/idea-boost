@@ -496,6 +496,7 @@
     "whoMember": "{name} is moving everyone on",
     "whoSelf": "You are moving everyone on",
     "whoVotes": "Everyone has finished voting",
+    "whoSharing": "Everyone has finished sharing",
     "whoTimer": "Time is up",
     "nextLead": "Next",
     "nextStep": "{number} {name}",

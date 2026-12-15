@@ -2954,7 +2954,11 @@ export class RoomDO extends DurableObject {
       message.type.startsWith("note:drag:")
     )
       await syncRoomAlarm(this.ctx.storage, this.sql);
-    if (!rejected && (await this.advanceSharingAfterExtendedTimer())) return;
+    // 延長の期限切れで交代したら、一巡した時の予告を出してから終える。
+    if (!rejected && (await this.advanceSharingAfterExtendedTimer())) {
+      await this.reconcileAdvanceNotice();
+      return;
+    }
     // 票の出し入れ・採用の取り消し・延長などで、予告の前提が変わっていれば合わせる。
     // 工程が進んだ後の記録は reconcile 側で済ませる。
     if (
