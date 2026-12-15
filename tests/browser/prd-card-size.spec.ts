@@ -2,7 +2,7 @@ import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { type Box, boxOf, overlaps } from "./geometry";
 
-// 続きのキャンバスの PRD の札（ADR 0067）。大きくした札でも、中身は札の中を動かさずに全部見え、
+// 続きのキャンバスの PRD の札（ADR 0068）。大きくした札でも、中身は札の中を動かさずに全部見え、
 // 四隅をつかんで大きさを変えられる。盤面を小さく見ていても、角のつまみは上の帯のボタンと見出しに被らない。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;

@@ -235,7 +235,7 @@ export function applyContinuationServerMessage(
   return state;
 }
 
-// 続きのキャンバスの PRD の札の位置と幅（ADR 0052・0067）。真実は RoomDO にある。
+// 続きのキャンバスの PRD の札の位置と幅（ADR 0052・0068）。真実は RoomDO にある。
 // 幅は札とは別の項目で届く。位置だけの知らせ（置いた・動かした）では、持っている幅を保つ。
 export function applyPrdCardServerMessage(
   state: SizedPrdCard | null,

@@ -110,7 +110,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0065](0065-light-loop-issues.md) | ループの Issue は短い自由記述にし、ラベルの無い Issue を拾わない |
 | [0066](0066-render-pasted-screen-html-in-sandbox.md) | 板に貼った画面の HTML は、貼った人のタブで焼き固め、別の origin でスクリプトなしに描く |
 | [0067](0067-browser-api-direct-to-api-worker.md) | ブラウザからの /api は、アプリの Worker を通さず api-worker へ直接届ける |
-| [0067](0067-prd-card-size-width-by-person-height-by-content.md) | 盤面の PRD の札は幅だけを覚え、高さは中身で決め、文字ごと拡大する |
+| [0068](0068-prd-card-size-width-by-person-height-by-content.md) | 盤面の PRD の札は幅だけを覚え、高さは中身で決め、文字ごと拡大する |
 
 ## 検証
 

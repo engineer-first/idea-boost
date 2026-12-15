@@ -1390,7 +1390,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("prd-card:updated"),
     card: PrdCardSchema,
   }),
-  // PRD の札の幅を変えた（ADR 0067）。位置と幅を一度に運ぶ。幅を知らない前の版の画面は読み飛ばし、
+  // PRD の札の幅を変えた（ADR 0068）。位置と幅を一度に運ぶ。幅を知らない前の版の画面は読み飛ばし、
   // 続けて送る prd-card:updated で位置だけ受け取る。
   z.strictObject({
     type: z.literal("prd-card:resized"),
@@ -1462,7 +1462,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
       .optional(),
     /** 続きのキャンバスの PRD の札（ADR 0052）。続きのルームのフリーボードだけ。まだ置いていなければ null。 */
     prdCard: PrdCardSchema.nullable().optional(),
-    /** 角を引いて変えた PRD の札の幅（ADR 0067）。欠落は変えていない札か、旧サーバー。 */
+    /** 角を引いて変えた PRD の札の幅（ADR 0068）。欠落は変えていない札か、旧サーバー。 */
     prdCardWidth: PrdCardWidthSchema.optional(),
     /** 続きのキャンバスで動かした AI と PRD のカードの位置。続きのルームのフリーボードだけ。 */
     graphPositions: GraphCardPositionsSchema.optional(),
