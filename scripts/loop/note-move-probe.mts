@@ -544,6 +544,33 @@ function latestPhaseRevision(member: Member): number | null {
   return null;
 }
 
+// 全員の発表が終わると自動で出る予告を「まって！」と同じ操作で止める。帯が付箋に重なって
+// 掴めなくなり、5 秒で勝手に次のステップへ進むため。届かなければ false。
+async function holdSharingNotice(member: Member): Promise<boolean> {
+  type Notice = { noticeId: string; trigger: string } | null;
+  const latest = (): Notice | undefined => {
+    const frame = [...member.frames]
+      .reverse()
+      .find(
+        ({ direction, message }) =>
+          direction === "received" && message.type === "phase:notice",
+      );
+    return (frame?.message as (Wire & { notice?: Notice }) | undefined)?.notice;
+  };
+  const deadline = Date.now() + 4_000;
+  let held = false;
+  while (Date.now() < deadline) {
+    const notice = latest();
+    if (held && notice === null) return true;
+    if (!held && notice?.trigger === "sharing") {
+      held = true;
+      member.send({ type: "phase:hold", noticeId: notice.noticeId });
+    }
+    await wait(50);
+  }
+  return false;
+}
+
 // 共有の発表順を全員パスで一巡させ、次のステップへ進める状態にする。
 async function completeSharing(member: Member): Promise<boolean> {
   type Sharing = {
@@ -568,6 +595,10 @@ async function completeSharing(member: Member): Promise<boolean> {
   while (Date.now() < deadline) {
     const sharing = latest();
     if (sharing?.status === "complete") {
+      if (!(await holdSharingNotice(member))) {
+        console.error("共有の一巡の予告を止められませんでした。");
+        return false;
+      }
       await wait(600);
       await closeDialogs(member);
       return true;
