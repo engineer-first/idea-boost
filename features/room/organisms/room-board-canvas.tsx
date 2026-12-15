@@ -108,10 +108,7 @@ import {
   screenToWorld,
   worldToScreen,
 } from "../logic/canvas-camera";
-import {
-  getCursorLabelOffset,
-  type RenderedRemoteCursorPresence,
-} from "../logic/cursor-presence";
+import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
 import {
   arrangeNotes,
   SELECTION_ACTIONS_OFFSET,
@@ -3439,20 +3436,27 @@ export function RoomBoardCanvas({
                       fallback={remoteCursors}
                     >
                       {(cursors) =>
-                        cursors.map((cursor) => (
-                          <RemoteCursor
-                            key={cursor.userId}
-                            cursor={cursor}
-                            isIdle={cursor.isIdle}
-                            labelOffset={getCursorLabelOffset(cursor.userId)}
-                            className="z-[2147483647]"
-                            style={{
-                              left: `${cursor.x}%`,
-                              bottom: `${cursor.y}%`,
-                              transform: "none",
-                            }}
-                          />
-                        ))
+                        cursors.length > 0 ? (
+                          <LiveCameraView live={liveCamera} fallback={camera}>
+                            {(liveCameraValue) =>
+                              cursors.map((cursor) => (
+                                <RemoteCursor
+                                  key={cursor.userId}
+                                  cursor={cursor}
+                                  isIdle={cursor.isIdle}
+                                  // 縮小率は盤面の拡大・縮小と同じコマで変える。位置だけを滑らかに動かす。
+                                  className="z-[2147483647] transition-[left,bottom,opacity]"
+                                  style={{
+                                    left: `${cursor.x}%`,
+                                    bottom: `${cursor.y}%`,
+                                    // 地図は盤面ごと拡大・縮小する。矢印と札は画面上で同じ大きさに保つ。
+                                    transform: `scale(${1 / liveCameraValue.zoom})`,
+                                  }}
+                                />
+                              ))
+                            }
+                          </LiveCameraView>
+                        ) : null
                       }
                     </RemoteCursorsView>
                   }
@@ -3817,7 +3821,6 @@ export function RoomBoardCanvas({
                               ...worldToScreen(cursor, liveCameraValue),
                             }}
                             isIdle={cursor.isIdle}
-                            labelOffset={getCursorLabelOffset(cursor.userId)}
                           />
                         ))
                       }

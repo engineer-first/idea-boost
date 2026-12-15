@@ -207,23 +207,67 @@ describe("useCursorPresence", () => {
     expect(result.current.remoteCursorStore.get()).toEqual([]);
   });
 
-  it("リモートカーソルが共有可能な間だけアイドル監視を動かす", () => {
-    const setInterval = vi.spyOn(globalThis, "setInterval");
-    const clearInterval = vi.spyOn(globalThis, "clearInterval");
-    const send = vi.fn();
+  it("最後に動いてから3秒で止まった表示へ変え、それまでは購読者に知らせない", () => {
+    const { result } = renderHook(() =>
+      useCursorPresence({
+        currentUserId: ME,
+        phase: buildPhaseStep(2),
+        connectionStatus: "open",
+        send: vi.fn(),
+      }),
+    );
+    const listener = vi.fn();
+    result.current.remoteCursorStore.subscribe(listener);
+    const move = (x: number) =>
+      result.current.applyMessage({
+        type: "cursor:updated",
+        cursor: {
+          userId: OTHER,
+          name: "計測の相手",
+          color: "green",
+          x,
+          y: 20,
+          draggingNoteId: null,
+        },
+      });
+
+    act(() => move(10));
+    act(() => vi.advanceTimersByTime(500));
+    act(() => move(30));
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    // 2回目に動いてから 2999ms。止まった表示にせず、描き直しも起こさない。
+    act(() => vi.advanceTimersByTime(2_999));
+    expect(result.current.remoteCursorStore.get()).toEqual([
+      expect.objectContaining({ isIdle: false }),
+    ]);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.remoteCursorStore.get()).toEqual([
+      expect.objectContaining({ isIdle: true }),
+    ]);
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    // また動いたら、すぐ動いている表示へ戻す。
+    act(() => move(50));
+    expect(result.current.remoteCursorStore.get()).toEqual([
+      expect.objectContaining({ isIdle: false }),
+    ]);
+  });
+
+  it("全員のカーソルが止まった後と、共有できない工程では、止まった判定の時計を回さない", () => {
     const { result, rerender } = renderHook(
       ({ step }: { step: number }) =>
         useCursorPresence({
           currentUserId: ME,
           phase: buildPhaseStep(step),
           connectionStatus: "open",
-          send,
+          send: vi.fn(),
         }),
       { initialProps: { step: 2 } },
     );
-
-    expect(setInterval).not.toHaveBeenCalled();
-    act(() =>
+    const move = () =>
       result.current.applyMessage({
         type: "cursor:updated",
         cursor: {
@@ -234,12 +278,21 @@ describe("useCursorPresence", () => {
           y: 20,
           draggingNoteId: null,
         },
-      }),
-    );
-    expect(setInterval).toHaveBeenCalledWith(expect.any(Function), 1_000);
+      });
 
+    expect(vi.getTimerCount()).toBe(0);
+    act(() => move());
+    expect(vi.getTimerCount()).toBe(1);
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(result.current.remoteCursorStore.get()).toEqual([
+      expect.objectContaining({ isIdle: true }),
+    ]);
+    expect(vi.getTimerCount()).toBe(0);
+
+    act(() => move());
+    expect(vi.getTimerCount()).toBe(1);
     rerender({ step: 4 });
-    expect(clearInterval).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("破棄されたレンダーの接続状態で送信可否を変えない", () => {

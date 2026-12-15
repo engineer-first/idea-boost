@@ -23,8 +23,16 @@ test("マップ四辺の外側もカーソルと名前を描画し、mapのclipp
       "下余白",
     ].entries()) {
       const label = page.getByText(name);
-      const rect = await label.boundingBox();
-      if (!rect) throw new Error("名前がありません");
+      if (!(await label.boundingBox())) throw new Error("名前がありません");
+      // 地図の外にあるかは矢印の先で見る。札は画面上で同じ大きさに保つので、
+      // 縮小した地図の近くでは、矢印の先から下へ垂れた札が地図の縁にかかってよい。
+      // カーソルの要素は大きさ 0 で、矢印の先の位置にある。
+      const tip = await label.evaluate((element) => {
+        const cursor = element.closest("[data-testid^='remote-cursor-']");
+        if (!cursor) throw new Error("カーソルがありません");
+        const { x, y } = cursor.getBoundingClientRect();
+        return { x, y };
+      });
       expect(
         await label.evaluate((element) => {
           const rect = element.getBoundingClientRect();
@@ -49,10 +57,10 @@ test("マップ四辺の外側もカーソルと名前を描画し、mapのclipp
           return true;
         }),
       ).toBe(true);
-      if (index === 0) expect(rect.x + rect.width).toBeLessThan(bounds.x);
-      if (index === 1) expect(rect.x).toBeGreaterThan(bounds.x + bounds.width);
-      if (index === 2) expect(rect.y + rect.height).toBeLessThan(bounds.y);
-      if (index === 3) expect(rect.y).toBeGreaterThan(bounds.y + bounds.height);
+      if (index === 0) expect(tip.x).toBeLessThan(bounds.x);
+      if (index === 1) expect(tip.x).toBeGreaterThan(bounds.x + bounds.width);
+      if (index === 2) expect(tip.y).toBeLessThan(bounds.y);
+      if (index === 3) expect(tip.y).toBeGreaterThan(bounds.y + bounds.height);
     }
   } finally {
     await browser.close();
