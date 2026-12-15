@@ -419,7 +419,12 @@ describe("次のステップへ進む前の予告", () => {
       try {
         expect(await c.next()).toMatchObject({
           type: "snapshot",
-          advanceNotice: { noticeId: started.notice?.noticeId },
+          // 開いたままの古い画面は長さの欄を必須として検証するので、snapshot にも同じ定数を入れる。
+          advanceNotice: {
+            noticeId: started.notice?.noticeId,
+            endsAt: started.notice?.endsAt,
+            durationMs: ADVANCE_NOTICE_MS,
+          },
         });
       } finally {
         c.close();
