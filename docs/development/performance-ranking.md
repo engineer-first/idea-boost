@@ -51,4 +51,4 @@
 | 直した所 | PR | 前 | 後 |
 | - | - | - | - |
 | ルームを作る・参加する・戻る・スタート：残りが十分なセッションでは、入室の控えの発行・結び付け・確認（Server Action 2 往復）をしない | [#2209](https://github.com/engineer-first/idea-boost/pull/2209) | 本番でルームを作る：中央値 2731ms・最大 3073ms（5 回）。省いた 2 往復は中央値の合計 410ms。手元：中央値 258ms・最大 344ms（5 回） | 手元：中央値 201ms・最大 216ms（5 回）。本番は未確認（出てから測って書き換える） |
-| WebSocket の握手とブラウザからの `/api`：app-worker を通さず api-worker が直接受ける | この表を足した PR（[ADR 0067](../adr/0067-browser-api-direct-to-api-worker.md)） | 握手の要求（`/api/health` へ 25 回）：app-worker 経由で中央値 554ms・9 割が 924ms 以内 | api-worker へ直接（workers.dev で比べた値）：中央値 228ms・9 割が 311ms 以内。本番のドメインでの数字は未確認（出てから測って書き換える） |
+| WebSocket の握手とブラウザからの `/api`：app-worker を通さず api-worker が直接受ける | [#2210](https://github.com/engineer-first/idea-boost/pull/2210)（[ADR 0067](../adr/0067-browser-api-direct-to-api-worker.md)） | 握手の要求（`/api/health` へ 25 回）：app-worker 経由で中央値 554ms・9 割が 924ms 以内 | api-worker へ直接（workers.dev で比べた値）：中央値 228ms・9 割が 311ms 以内。本番のドメインでの数字は未確認（出てから測って書き換える） |

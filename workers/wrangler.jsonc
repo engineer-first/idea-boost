@@ -9,10 +9,13 @@
   // ブラウザからの /api（WebSocket の握手を含む）は、アプリの Worker を通さずここへ直接届ける
   // （ADR 0067）。同じホストのカスタムドメイン（アプリの Worker）より先に、この経路が受ける。
   // サーバー側（Next.js）からはこれまでどおりサービスバインディングで届く。
-  // 専用環境では、パターンとゾーンをその環境のドメインに替える（docs/operations/dedicated-environment.md）。
+  // 専用環境の写しでは、この経路を消す（docs/operations/dedicated-environment.md）。
   "routes": [
     { "pattern": "ideaboost.dev/api/*", "zone_name": "ideaboost.dev" }
   ],
+  // 経路があると wrangler は workers.dev を既定で閉じる。経路を足しただけで入口の数を変えないよう、
+  // これまでどおり開けておく（専用環境の写しでは false にする）。
+  "workers_dev": true,
   "main": "api-worker.ts",
   "dev": { "port": 8787 },
   "compatibility_date": "2026-06-01",

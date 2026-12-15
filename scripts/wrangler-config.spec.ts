@@ -39,9 +39,12 @@ it("本番の api-worker は ideaboost.dev の /api を直接受け、アプリ�
     unstable_readConfig({
       config: fileURLToPath(new URL(`../${path}`, import.meta.url)),
     });
-  expect(read("workers/wrangler.jsonc").routes).toEqual([
+  const api = read("workers/wrangler.jsonc");
+  expect(api.routes).toEqual([
     { pattern: "ideaboost.dev/api/*", zone_name: "ideaboost.dev" },
   ]);
+  // wrangler は、経路があると workers.dev を既定で閉じる。経路を足しただけで入口の数を変えない。
+  expect(api.workers_dev).toBe(true);
   expect(read("wrangler.jsonc").routes).toEqual([
     {
       pattern: "ideaboost.dev",
