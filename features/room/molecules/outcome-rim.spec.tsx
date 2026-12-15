@@ -51,6 +51,54 @@ it("道具を開けない人には、つまみに入口を出さない", () => {
   ).toBeNull();
 });
 
+it("まとめの文を渡すと、つまみから Markdown をコピーし、結果を読み上げで返す", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  render(
+    <OutcomeRim
+      bounds={{ x: 100, y: 200, width: 800, height: 500 }}
+      onOpenExport={vi.fn()}
+      copyMarkdown="- 採用したアイデア：前日に通知する"
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Markdown でコピー" }));
+  await vi.waitFor(() =>
+    expect(writeText).toHaveBeenCalledWith(
+      "- 採用したアイデア：前日に通知する",
+    ),
+  );
+  expect(await screen.findByRole("status")).toHaveTextContent("コピーしました");
+});
+
+it("検討の経緯を開く先があると、つまみから開ける", () => {
+  const onOpenHistory = vi.fn();
+  render(
+    <OutcomeRim
+      bounds={{ x: 100, y: 200, width: 800, height: 500 }}
+      onOpenExport={vi.fn()}
+      onOpenHistory={onOpenHistory}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "検討の経緯を見る" }));
+  expect(onOpenHistory).toHaveBeenCalledTimes(1);
+});
+
+it("まとめの文も経緯を開く先も無ければ、つまみにコピーと経緯の入口を出さない", () => {
+  render(
+    <OutcomeRim
+      bounds={{ x: 100, y: 200, width: 800, height: 500 }}
+      onOpenExport={vi.fn()}
+    />,
+  );
+  expect(
+    screen.queryByRole("button", { name: "Markdown でコピー" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "検討の経緯を見る" })).toBeNull();
+});
+
 it("次の道の札を渡された所に並べ、押すとその道を返す", () => {
   const onSelect = vi.fn();
   render(

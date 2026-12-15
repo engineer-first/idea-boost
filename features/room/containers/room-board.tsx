@@ -21,11 +21,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  getNoteHeight,
-  NOTE_DEFAULT_FONT_SIZE,
-  NOTE_WIDTH,
-} from "@/contracts/board";
+import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { BoardBranchSide } from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
@@ -80,6 +76,7 @@ import {
   screenToWorld,
 } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
+import { continuationStack } from "../logic/continuation-stack";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
@@ -1447,7 +1444,6 @@ export function RoomBoard({
     selected: askOutcomeCards,
     onSelect: (item, add, keyboard) =>
       outcomeSelectRef.current?.onSelect(item, add, keyboard),
-    onOpenHistory: outcomeHistory ? () => setHistoryOpen(true) : undefined,
   });
   const historyScenes = continuationOutcome.completed?.scenes;
   // 付箋・画面・PRD とまとめマップ・次に試すことの札を、AI のカードと一緒に選んで頼む。
@@ -1459,15 +1455,15 @@ export function RoomBoard({
   const continuationCardsT = useTranslations("app.canvasContinuation");
   const askDecisions = useMemo(
     () =>
-      (roomState.continuation?.cards ?? []).map((card) => ({
+      continuationStack(roomState.continuation).map((card) => ({
         phase: card.phase,
         label: continuationCardsT(`phase${card.phase}`),
         content: card.content,
         rect: {
           x: card.x,
           y: card.y,
-          width: NOTE_WIDTH,
-          height: getNoteHeight(card.content, NOTE_DEFAULT_FONT_SIZE),
+          width: card.width,
+          height: card.height,
         },
       })),
     [roomState.continuation, continuationCardsT],
@@ -1520,10 +1516,7 @@ export function RoomBoard({
   );
   // 成果の物（引き継いだ札と、元の成果から出した物）。下に台紙を敷き、地図の「成果」の区画にする。
   const outcomeGroup = useMemo(
-    () => [
-      ...continuationAreas.map((rect) => ({ ...rect, width: NOTE_WIDTH })),
-      ...outcomeItemRects,
-    ],
+    () => [...continuationAreas, ...outcomeItemRects],
     [continuationAreas, outcomeItemRects],
   );
   const outcomeRim = useMemo(
@@ -1804,7 +1797,7 @@ export function RoomBoard({
           height: getNoteHeight(note.content, note.fontSize),
         })),
       ...boardImages.images,
-      ...continuationAreas.map((rect) => ({ ...rect, width: NOTE_WIDTH })),
+      ...continuationAreas,
       ...(prdCardRect ? [prdCardRect] : []),
       ...graphObstacles,
       ...outcomeItemRects,
@@ -2154,6 +2147,10 @@ export function RoomBoard({
                   onOpenExport={() => setExportOpen(true)}
                   onOpenTools={
                     continuationOrigin ? () => setToolsOpen(true) : undefined
+                  }
+                  copyMarkdown={continuationOutcome.texts.map ?? undefined}
+                  onOpenHistory={
+                    outcomeHistory ? () => setHistoryOpen(true) : undefined
                   }
                 />
                 <NextPathTags

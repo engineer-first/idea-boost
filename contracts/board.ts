@@ -73,7 +73,11 @@ const NOTE_TEXT_HORIZONTAL_SPACE = 16;
 const NOTE_TEXT_VERTICAL_SPACE = 16;
 const NOTE_TEXT_LINE_HEIGHT_RATIO = 1.5;
 
-function countNoteTextLines(line: string, charactersPerLine: number): number {
+/** 改行を含まない 1 行が、1 行に入る文字数で何行に折り返されるか（禁則を見込む）。 */
+export function countNoteTextLines(
+  line: string,
+  charactersPerLine: number,
+): number {
   if (line.length === 0) return 1;
   let count = 0;
   let start = 0;

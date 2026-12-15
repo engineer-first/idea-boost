@@ -19,23 +19,13 @@ export type OutcomeMapProps = {
   outcome: RoomOutcome;
   /** 決める場面の記録から、ほかに出た案を枝として広げられるとき渡す。無ければ決めた物だけを描く。 */
   alternatives?: OutcomeMapAlternativesState;
-  /**
-   * board は続きのキャンバスの札の中に出す。見出しは札が持ち、説明とコピーは出さず、
-   * 見たことも数えない（成果の画面で見たことと混ぜない）。
-   */
-  variant?: "page" | "board";
 };
 
 /**
  * 成果画面のまとめマップ。決めた課題 → 問い → アイデアを 1 枚の木で描き、
  * 段ごとに「ほかに出た案」の枝を広げ・たためる。AI は使わず、すでにある結びつきから描く。
  */
-export function OutcomeMap({
-  outcome,
-  alternatives,
-  variant = "page",
-}: OutcomeMapProps) {
-  const onPage = variant === "page";
+export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
   const t = useTranslations("app.outcomeMap");
   const locale = useLocale() === "en" ? "en" : "ja";
   const headingId = useId();
@@ -54,8 +44,7 @@ export function OutcomeMap({
   const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const section = sectionRef.current;
-    if (!onPage || !section || typeof IntersectionObserver !== "function")
-      return;
+    if (!section || typeof IntersectionObserver !== "function") return;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
@@ -63,18 +52,14 @@ export function OutcomeMap({
     });
     observer.observe(section);
     return () => observer.disconnect();
-  }, [onPage]);
+  }, []);
 
-  // ほかに出た案は、まとめマップが見えたら読んでおく（盤面では描いたとき）。
+  // ほかに出た案は、まとめマップが見えたら読んでおく。
   // 案の無い段に、押しても何も増えない枝を置かないため。
   const loadAlternatives =
     alternatives?.status === "idle" ? alternatives.onLoad : null;
   useEffect(() => {
     if (!loadAlternatives) return;
-    if (!onPage) {
-      loadAlternatives();
-      return;
-    }
     const section = sectionRef.current;
     if (!section || typeof IntersectionObserver !== "function") return;
     const observer = new IntersectionObserver((entries) => {
@@ -84,7 +69,7 @@ export function OutcomeMap({
     });
     observer.observe(section);
     return () => observer.disconnect();
-  }, [loadAlternatives, onPage]);
+  }, [loadAlternatives]);
 
   function toggle(level: OutcomeMapLevel) {
     const opening = !open.has(level);
@@ -95,8 +80,7 @@ export function OutcomeMap({
       return next;
     });
     if (!opening || !alternatives) return;
-    if (onPage)
-      void captureAnalyticsEvent("outcome_map_branch_opened", { level });
+    void captureAnalyticsEvent("outcome_map_branch_opened", { level });
     if (alternatives.status === "idle" || alternatives.status === "failed")
       alternatives.onLoad();
   }
@@ -115,30 +99,26 @@ export function OutcomeMap({
   return (
     <section
       ref={sectionRef}
-      aria-labelledby={onPage ? headingId : undefined}
-      className={onPage ? styles.map : styles.board}
+      aria-labelledby={headingId}
+      className={styles.map}
     >
-      {onPage ? (
-        <>
-          <div className={styles.header}>
-            <h2 id={headingId} className={styles.title}>
-              {t("title")}
-            </h2>
-            <Button
-              type="button"
-              variant="outline"
-              // 淡い面の上の白いボタン。枠は付けず、ホバーは淡い面より少し濃くして溶けないようにする。
-              className="min-h-11 border-transparent hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_6%)]"
-              disabled={copy === "pending"}
-              onClick={() => void copyMarkdown()}
-            >
-              <Copy aria-hidden="true" />
-              {t("copyMarkdown")}
-            </Button>
-          </div>
-          <p className={styles.lead}>{t("lead")}</p>
-        </>
-      ) : null}
+      <div className={styles.header}>
+        <h2 id={headingId} className={styles.title}>
+          {t("title")}
+        </h2>
+        <Button
+          type="button"
+          variant="outline"
+          // 淡い面の上の白いボタン。枠は付けず、ホバーは淡い面より少し濃くして溶けないようにする。
+          className="min-h-11 border-transparent hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_6%)]"
+          disabled={copy === "pending"}
+          onClick={() => void copyMarkdown()}
+        >
+          <Copy aria-hidden="true" />
+          {t("copyMarkdown")}
+        </Button>
+      </div>
+      <p className={styles.lead}>{t("lead")}</p>
       <ol className={styles.levels}>
         {levels.map((level) => {
           const expanded = open.has(level);

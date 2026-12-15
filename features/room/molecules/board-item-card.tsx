@@ -25,8 +25,6 @@ export type BoardItemCardProps = {
   selected?: boolean;
   /** 渡すと見出しを押して札を選べる。add は Shift・⌘ で足すか、keyboard はキーボードで押したか。 */
   onSelect?: (add: boolean, keyboard: boolean) => void;
-  /** 見出しの右に置く操作（検討の経緯を開くなど）。 */
-  action?: ReactNode;
 };
 
 // 見出しで方向キーを 1 回押したときに動かす量（板の座標）。
@@ -51,7 +49,7 @@ type Drag = {
 };
 
 /**
- * 続きのキャンバスに置く、元の成果の読むだけの札（まとめマップ・次に試すこと）。
+ * 続きのキャンバスに置く、元の成果の読むだけの札（次に試すこと）。
  * 見出しの帯を引きずって動かし、中身が入りきらなければ札の中で送る。
  */
 export function BoardItemCard({
@@ -68,7 +66,6 @@ export function BoardItemCard({
   pickKey,
   selected = false,
   onSelect,
-  action,
 }: BoardItemCardProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -185,7 +182,6 @@ export function BoardItemCard({
             {title}
           </span>
         </button>
-        {action ? <div className="shrink-0 pr-1">{action}</div> : null}
       </div>
       {/* 盤面のホイールは、札の中が縦に動かせる間は札の中を動かす（use-canvas-camera）。 */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
