@@ -24,8 +24,7 @@ const phases = [
   { phase: 2, count: 4, goal: "問い" },
   { phase: 3, count: 5, goal: "アイデア" },
 ] as const;
-const progression =
-  /^(次へ進む|次のフェーズへ|もう一度投票する|決定する(付箋|問い|アイデア)を選ぶ)$/;
+const progression = /^(次へ進む|次のフェーズへ|決選投票)$/;
 let browser: Browser;
 let page: Page;
 
@@ -274,41 +273,30 @@ test("共有一巡後の書き足し操作は上部のステップバーの「�
 });
 
 test.each(phases)(
-  "フェーズ$phaseの再投票確認は候補件数と付箋が残ることを示す",
+  "フェーズ$phaseの決選投票は、除外していない候補を選んだ状態から付箋を選ぶ",
   async ({ phase, count }) => {
     await openStory(`room-roomboardlayout--phase-${phase}-step-${count}`);
     const trigger = page.getByRole("button", {
-      name: "もう一度投票する",
+      name: "決選投票",
       exact: true,
     });
+    await expectReachable(trigger);
     await trigger.press("Enter");
-    const dialog = page.getByRole("alertdialog", {
-      name: "候補3件に投票し直しますか？",
-    });
-    await dialog.waitFor();
-    await expectReadable(dialog);
-    expect(await dialog.textContent()).toContain("付箋は消えません");
-    expect(await dialog.locator("li, blockquote").count()).toBe(0);
+    const bar = page.getByTestId("runoff-picking-bar");
+    await bar.waitFor();
+    await expectReadable(bar);
+    expect(await bar.textContent()).toContain("3枚");
+    expect(await page.locator('[data-runoff-pick="picked"]').count()).toBe(3);
     await expectReachable(
-      dialog.getByRole("button", {
-        name: "前回の票を消して始める",
-        exact: true,
-      }),
+      bar.getByRole("button", { name: "始める", exact: true }),
     );
-    await page.screenshot({ path: `${output}/revote-${phase}.png` });
-    await dialog
-      .getByRole("button", { name: "キャンセル", exact: true })
+    await page.screenshot({ path: `${output}/runoff-${phase}.png` });
+    await bar
+      .getByRole("button", { name: "やめる", exact: true })
       .press("Enter");
-    await dialog.waitFor({ state: "hidden" });
-    expect(
-      await trigger.evaluate((element) => document.activeElement === element),
-    ).toBe(true);
-    expect(
-      await page
-        .getByRole("button", { name: progression })
-        .and(page.locator("button:enabled"))
-        .count(),
-    ).toBe(1);
+    await bar.waitFor({ state: "hidden" });
+    expect(await page.locator("[data-runoff-pick]").count()).toBe(0);
+    await expectReachable(trigger);
   },
 );
 
@@ -338,21 +326,19 @@ test("採用モード中も付箋から除外ボタンへポインターを移�
 
 test("採用はキーボードで候補を選ぶと確認ダイアログなしで選択を終える", async () => {
   await openStory("room-roomboardview--ready-to-decide");
-  // 決定ステップは最初から決定するモードで、再投票も同じ段から選べる。
-  const cancel = page.getByRole("button", {
-    name: "選択をキャンセル",
-    exact: true,
-  });
-  await cancel.waitFor();
-  await expectReachable(cancel);
-  expect((await cancel.boundingBox())?.y).toBeGreaterThan(600);
+  // 決定ステップは最初から決定のはんこを手に持った台で、決選投票は上の矢印の隣から選べる。
+  const decide = page.getByRole("button", { name: "決定", exact: true });
+  await decide.waitFor();
+  await expectReachable(decide);
+  expect(await decide.getAttribute("aria-pressed")).toBe("true");
+  expect((await decide.boundingBox())?.y).toBeGreaterThan(600);
   await expectReachable(
-    page.getByRole("button", { name: "もう一度投票する", exact: true }),
+    page.getByRole("button", { name: "決選投票", exact: true }),
   );
   const candidate = page.getByRole("button", { name: /採用する付箋:/ }).first();
   await candidate.press("Enter");
   await page.getByRole("alertdialog").waitFor({ state: "hidden" });
-  expect(await cancel.count()).toBe(0);
+  expect(await decide.count()).toBe(0);
   expect(
     await page
       .getByRole("button", { name: progression })
