@@ -112,6 +112,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0067](0067-browser-api-direct-to-api-worker.md) | ブラウザからの /api は、アプリの Worker を通さず api-worker へ直接届ける |
 | [0068](0068-prd-card-size-width-by-person-height-by-content.md) | 盤面の PRD の札は幅だけを覚え、高さは中身で決め、文字ごと拡大する |
 | [0069](0069-advance-without-waiting-for-votes.md) | 投票の完了を待たず、誰でも次のステップへ進められるようにする |
+| [0070](0070-anonymous-note-comments.md) | 付箋のコメントは RoomDO に持ち、書き手を配らずに付箋に載せて届ける |
 
 ## 検証
 

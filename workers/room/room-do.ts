@@ -248,6 +248,7 @@ import {
   releaseConnectionMoves,
   syncMovePresence,
 } from "./move-operations";
+import { noteCommentHandlers } from "./note-comments";
 import { noteHandlers } from "./note-handlers";
 import { noteStyleHandlers } from "./note-style";
 import { getNoteStyle } from "./note-style-store";
@@ -341,6 +342,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...noteStyleHandlers,
   ...boardStrokeHandlers,
   ...boardShapeHandlers,
+  ...noteCommentHandlers,
   ...boardImageHandlers,
   ...boardBranchHandlers,
   ...noteUndeleteHandlers,
@@ -422,6 +424,10 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "group:auto:apply":
     case "group:arrange":
       return message.operationId;
+    // 書いたコメントの ID を操作の ID として返し、断られたコメントを画面で見分けられるようにする。
+    case "note:comment:add":
+    case "note:comment:delete":
+      return message.commentId;
     default:
       return undefined;
   }
@@ -1486,6 +1492,7 @@ export class RoomDO extends DurableObject {
         "note_vote_stickers",
         "note_previous_votes",
         "runoff_candidates",
+        "note_comments",
         "note_content_receipts",
         "used_note_drag_ids",
         "legacy_note_drag_leases",

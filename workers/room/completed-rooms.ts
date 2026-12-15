@@ -525,6 +525,7 @@ export class CompletedRoomStorage {
           "note_vote_stickers",
           "note_previous_votes",
           "runoff_candidates",
+          "note_comments",
           "note_content_receipts",
           "note_content_versions",
           "note_content_history",

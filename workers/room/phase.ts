@@ -334,6 +334,10 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "branch:connect":
     case "branch:disconnect":
       return true;
+    // 付箋のコメント（ADR 0068）は付箋の位置・票・決定を変えないので、盤面の操作に数えない
+    // （タイマーが止まっている間・決めた後も書ける）。書ける所は note-comments.ts が確かめる。
+    case "note:comment:add":
+    case "note:comment:delete":
     case "reaction:send":
     case "cursor:update":
     case "view:update":
