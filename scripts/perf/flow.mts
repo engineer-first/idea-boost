@@ -12,7 +12,7 @@
 // PERF_FLOW_VIEWPORT（既定 1440x900）、PERF_FLOW_STATE（ログイン状態の保存先。本番で使い回す）、
 // PERF_FLOW_OUT（結果の置き場。既定 tmp/perf/flow）、PERF_FLOW_FRAMES（all でコマを全部残す）。
 import { mkdir, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   type BrowserContext,
@@ -21,7 +21,12 @@ import {
   type Page,
   type Request,
 } from "playwright";
-import { analyzeFrames, type FrameReport } from "./flow-frames.mts";
+import {
+  analyzeFrames,
+  type FrameReport,
+  redactUrls,
+  sceneFrames,
+} from "./flow-frames.mts";
 import { decodeFrames, installFlowProbe } from "./flow-page.mjs";
 
 const projectDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -36,7 +41,10 @@ const cpu = Number(process.env.PERF_FLOW_CPU ?? 1);
 const [width, height] = (process.env.PERF_FLOW_VIEWPORT ?? "1440x900")
   .split("x")
   .map(Number);
-const outDir = join(projectDir, process.env.PERF_FLOW_OUT ?? "tmp/perf/flow");
+const outDir = resolve(
+  projectDir,
+  process.env.PERF_FLOW_OUT ?? "tmp/perf/flow",
+);
 const statePath = process.env.PERF_FLOW_STATE;
 const keepAllFrames = process.env.PERF_FLOW_FRAMES === "all";
 // 本番ではアクセス解析で区別できるよう、開くページに印を付ける。
@@ -87,11 +95,7 @@ const screencast: { at: number; data: string }[] = [];
 const results = new Map<string, Trial[]>();
 
 // 部屋の ID・入室の控え・検索文字列は結果に残さない。
-const tidyPath = (url: URL) =>
-  url.pathname.replace(
-    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,
-    ":id",
-  );
+const tidyPath = (url: URL) => redactUrls(url.pathname);
 
 function watchNetwork(page: Page) {
   const host = new URL(base).host;
@@ -230,7 +234,8 @@ async function scene(
   probe.length = 0;
   calls.length = 0;
   wsFrames.length = 0;
-  screencast.length = 0;
+  // 止まった画面から始まる場面のために、直前のコマを「変わる前の画面」として残す。
+  screencast.splice(0, screencast.length - 1);
   const marks: Record<string, number> = {};
   await act();
   // 起点は、ページが受け取った最後の押下。Playwright が押せる状態を待つ時間を除く。
@@ -250,7 +255,7 @@ async function scene(
   const end = Date.now();
   for (const frame of wsFrames)
     if (frame.at >= start) marks[`ws:${frame.type}`] ??= frame.at - start;
-  const shots = screencast.filter((f) => f.at >= start - 200 && f.at <= end);
+  const shots = sceneFrames(screencast, start, end);
   const grids = (await decoder.evaluate(decodeFrames, {
     frames: shots.map((f) => f.data),
     ...GRID,
@@ -457,6 +462,13 @@ try {
       await wsSeen(["snapshot"])();
     },
   );
+} catch (error) {
+  // 待ち切れなかったときの文面には移動先の URL が入る。ルームの ID と入室の控えは伏せ、
+  // そこまでに測れた場面は下で表にする。
+  process.stderr.write(
+    `perf:flow が途中で止まりました: ${redactUrls(error instanceof Error ? error.message : String(error))}\n`,
+  );
+  process.exitCode = 1;
 } finally {
   if (statePath) await context.storageState({ path: statePath });
   await browser.close();
@@ -471,11 +483,11 @@ const summary = [...results].map(([name, trials]) => {
     readyP50: percentile(ready, 0.5),
     readyMax: Math.max(...ready),
     firstChangeP50: percentile(
-      trials.map((t) => t.frames.firstChangeMs ?? 0),
+      trials.flatMap((t) => t.frames.firstChangeMs ?? []),
       0.5,
     ),
     settledP50: percentile(
-      trials.map((t) => t.frames.settledMs ?? 0),
+      trials.flatMap((t) => t.frames.settledMs ?? []),
       0.5,
     ),
     longTaskMs: percentile(
@@ -499,7 +511,7 @@ process.stdout.write(
 );
 for (const row of summary)
   process.stdout.write(
-    `${pad(row.scene, 34)}${pad(row.n, 3)}${pad(`${row.readyP50}/${row.readyMax}ms`, 20)}${pad(`${row.firstChangeP50}ms`, 11)}${pad(`${row.settledP50}ms`, 9)}${pad(`${row.longTaskMs}ms`, 10)}${pad(`${row.cls}/${row.shiftAfterInput}`, 13)}${pad(`${row.blankMs}ms`, 9)}${Math.round(row.swapTwice * 100)}%/${Math.round(row.swapThrice * 100)}%\n`,
+    `${pad(row.scene, 34)}${pad(row.n, 3)}${pad(`${row.readyP50}/${row.readyMax}ms`, 20)}${pad(`${row.firstChangeP50 ?? "—"}ms`, 11)}${pad(`${row.settledP50 ?? "—"}ms`, 9)}${pad(`${row.longTaskMs}ms`, 10)}${pad(`${row.cls}/${row.shiftAfterInput}`, 13)}${pad(`${row.blankMs}ms`, 9)}${Math.round(row.swapTwice * 100)}%/${Math.round(row.swapThrice * 100)}%\n`,
   );
 for (const row of summary) {
   process.stdout.write(`\n■ ${row.scene}（最後の回の内訳）\n`);

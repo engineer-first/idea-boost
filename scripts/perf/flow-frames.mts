@@ -49,6 +49,30 @@ function contentShare(grid: number[]): number {
   return content / grid.length;
 }
 
+// 場面のコマを選ぶ。録画は画面が変わったときしかコマを出さないので、起点より前は
+// 「変わる前の画面」として最後の 1 枚だけ残す。
+export function sceneFrames<T extends { at: number }>(
+  shots: T[],
+  start: number,
+  end: number,
+): T[] {
+  const before = shots.findLast((shot) => shot.at < start);
+  return [
+    ...(before ? [before] : []),
+    ...shots.filter((shot) => shot.at >= start && shot.at <= end),
+  ];
+}
+
+// 失敗の文面や出力に、ルームの ID と入室の控えを残さない。
+export function redactUrls(text: string): string {
+  return text
+    .replace(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+      ":id",
+    )
+    .replace(/([?&]entry=)[^&\s"'#]+/g, "$1…");
+}
+
 export function analyzeFrames(
   frames: Frame[],
   size: { cols: number; rows: number },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeFrames } from "./flow-frames.mts";
+import { analyzeFrames, redactUrls, sceneFrames } from "./flow-frames.mts";
 
 const size = { cols: 10, rows: 10 };
 // 画面の上半分・下半分を別の明るさで塗った 1 コマ。
@@ -73,5 +73,52 @@ describe("analyzeFrames", () => {
       200,
     );
     expect(report.changedTwiceShare).toBe(0);
+  });
+});
+
+describe("sceneFrames", () => {
+  // 録画は画面が変わったときしかコマを出さない。止まった画面から始まる場面では、
+  // 起点より前の最後のコマが「変わる前の画面」になる。
+  it("起点より前は、比べる元として最後の 1 枚だけ残す", () => {
+    const shots = [{ at: 100 }, { at: 400 }, { at: 1070 }, { at: 1500 }];
+    expect(sceneFrames(shots, 1000, 2000)).toEqual([
+      { at: 400 },
+      { at: 1070 },
+      { at: 1500 },
+    ]);
+  });
+
+  it("止まった画面から始まっても、押した後の最初の変化と白い画面を拾える", () => {
+    const shots = [
+      { at: 400, grid: busy(0, 1).grid },
+      { at: 1070, grid: frame(0, 255).grid },
+      { at: 1470, grid: busy(0, 2).grid },
+    ];
+    const report = analyzeFrames(
+      sceneFrames(shots, 1000, 3000).map((shot) => ({
+        atMs: shot.at - 1000,
+        grid: shot.grid,
+      })),
+      size,
+      500,
+    );
+    expect(report.firstChangeMs).toBe(70);
+    expect(report.blankMs).toBe(400);
+  });
+
+  it("場面が終わった後のコマは含めない", () => {
+    expect(sceneFrames([{ at: 10 }, { at: 30 }], 0, 20)).toEqual([{ at: 10 }]);
+  });
+});
+
+describe("redactUrls", () => {
+  it("失敗の文面に出るルームの ID と入室の控えを伏せる", () => {
+    const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const text = redactUrls(
+      `waiting for navigation until "load"\n  navigated to "https://example.test/rooms/${id}/start?entry=abc.def-123&verify=follow"`,
+    );
+    expect(text).not.toContain(id);
+    expect(text).not.toContain("abc.def-123");
+    expect(text).toContain("/rooms/:id/start?entry=…&verify=follow");
   });
 });
