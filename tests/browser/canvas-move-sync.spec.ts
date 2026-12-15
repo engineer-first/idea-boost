@@ -183,7 +183,7 @@ describe.skipIf(!app)("実RoomDOの他者移動同期", () => {
       await browser.close();
     }
   });
-  test("1-2でマイ付箋を出し切った人が、欄の列の何も見えていない所へ共有付箋を離すと、離した位置に保存され相手にも同じ位置で出る", async () => {
+  test("1-2で発表を終えてマイ付箋を出し切った人が、欄の列の何も見えていない所へ共有付箋を離すと、離した位置に保存され相手にも同じ位置で出る", async () => {
     const browser = await chromium.launch();
     try {
       const viewport = { width: 1280, height: 720 };
@@ -256,6 +256,21 @@ describe.skipIf(!app)("実RoomDOの他者移動同期", () => {
         await actor.mouse.up();
         await expect.poll(() => mine.count()).toBeLessThan(left);
       }
+      // 次の人へ番を渡す。発表者の間は、聞き手の長い欄に隠れないよう欄の列を避けて保存する（#1534）。
+      // 番を渡した後は、見えている欄だけを避ける。
+      const passTurn = actor.getByRole("button", { name: "次の人へ" });
+      await passTurn.click();
+      await expect.poll(() => passTurn.count(), { timeout: 20_000 }).toBe(0);
+      // 次の人の発表が始まる（カウントダウンの間は盤面を動かせない）のを待つ。
+      await expect
+        .poll(
+          () => actor.getByTestId("room-timer").getAttribute("data-status"),
+          {
+            timeout: 20_000,
+          },
+        )
+        .toBe("running");
+      await closeDialogs(actor);
       const column = await bounds(actor.getByTestId("private-notes-dock"));
       await expect
         .poll(async () => {
@@ -323,7 +338,7 @@ describe.skipIf(!app)("実RoomDOの他者移動同期", () => {
     } finally {
       await browser.close();
     }
-  });
+  }, 120_000);
   test.each(["1-2", "1-3", "3-3"])(
     "%sで他者preview・取消・確定・切断が一致する",
     async (checkpoint) => {

@@ -1611,8 +1611,8 @@ describe("共有付箋のドラッグは右側のマイ付箋エリアやHUDに�
       );
     });
 
-    // マイ付箋を出し切った人の欄は短い（0〜112）。欄の列（private-notes-dock）は、
-    // 個人で書くステップで欄があった下端まで続くが、その下には何も見えていない。
+    // マイ付箋を出し切った人の欄は短い（0〜112）。欄の列（private-notes-dock）は盤面の
+    // 下端まで続くが、欄より下には何も見えていない。
     function shortPanelRef() {
       const dock = document.createElement("div");
       dock.dataset.testid = "private-notes-dock";
@@ -1633,6 +1633,24 @@ describe("共有付箋のドラッグは右側のマイ付箋エリアやHUDに�
       expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
         "shared-1",
         680,
+        300,
+      );
+    });
+
+    it("発表者として見られている間は、自分の欄が短くても、欄の列で離せば手前に収める", () => {
+      // 聞き手は発表者の視点で盤面を見ていて、マイ付箋が残る聞き手の欄は列の下端まで伸びる。
+      // 発表者が列の中に置くと、聞き手の画面では欄の後ろに隠れる（#1534）。
+      const { args, result } = setup({
+        privateToolbarRef: shortPanelRef(),
+        avoidPrivatePanelColumn: true,
+      });
+      act(() => {
+        result.current.handleSharedNoteDragStart("shared-1", grabEvent());
+        result.current.handlePointerEnd(pointerEvent(1, 700, 330));
+      });
+      expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
+        "shared-1",
+        384,
         300,
       );
     });

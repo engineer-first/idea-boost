@@ -129,6 +129,9 @@ export type UseBoardDragArgs = {
   // false の間、マイ付箋は一覧の外へ出さない。一覧の外を指している間は
   // publishBlocked を返し、呼び出し側が付箋の近くで理由を示す。
   canPublish?: boolean;
+  // true の間、共有付箋を離す位置は、見えている欄だけでなく欄が置かれる列の全体を避ける。
+  // 聞き手が自分の視点で盤面を見ている発表者に渡す（マイ付箋が残る聞き手の欄は列の下端まで伸びる）。
+  avoidPrivatePanelColumn?: boolean;
   onNoteDragStart: (
     noteId: string,
     selectedNoteIds?: readonly string[],
@@ -193,8 +196,8 @@ function getPositionFromPointer({
 
 // 共有付箋を右側のマイ付箋の欄に重ねて離すと、欄の後ろに隠れた位置に保存される（#1534）。
 // 付箋の画面上の矩形が欄に重なるときは、付箋の右端が欄の左端の手前に来るまで左へずらす。
-// 欄はどの画面幅でも盤面の右側の縦長の列なので、上下へずらすとタイマー行や下部の操作の
-// 後ろに入りうる。逃げ先は左だけにする。
+// 欄はどの画面幅でも盤面の右側の列に置かれ、上にはタイマー行、下には下部の操作がある。
+// 上下へずらすとその後ろに入りうるので、欄が短いときも逃げ先は左だけにする。
 const PRIVATE_PANEL_DROP_GAP_PX = 16;
 
 function pointerClearOfPrivatePanel({
@@ -254,6 +257,7 @@ export function useBoardDrag({
   canMoveSharedNotes = true,
   keepPrivateDragInList = false,
   canPublish = true,
+  avoidPrivatePanelColumn = false,
   onNoteDragStart,
   onNoteDragMove,
   onNoteDragEnd,
@@ -709,7 +713,15 @@ export function useBoardDrag({
       // 下端まで続く透明な箱なので、列で判定すると、何も見えていない所で離した付箋まで左へ戻される。
       // スマホ縦の下のシートは上へ逃がす。下は操作の段なので逃がさない。
       const isSheet = panel?.dataset?.sheet === "true";
-      const rect = panel?.getBoundingClientRect();
+      // 発表者として見られている間だけは、右の欄の列の全体を避ける。聞き手は発表者の視点で
+      // 盤面を見ていて、マイ付箋が残る聞き手の欄は発表者の欄より長い（#1534）。
+      const avoided =
+        avoidPrivatePanelColumn && !isSheet
+          ? (panel?.closest?.<HTMLElement>(
+              "[data-testid='private-notes-dock']",
+            ) ?? panel)
+          : panel;
+      const rect = avoided?.getBoundingClientRect();
       if (!rect || rect.right <= rect.left || rect.bottom <= rect.top) {
         return { clientX, clientY };
       }
@@ -721,7 +733,7 @@ export function useBoardDrag({
         direction: isSheet ? "up" : "left",
       });
     },
-    [privateToolbarRef],
+    [avoidPrivatePanelColumn, privateToolbarRef],
   );
 
   const handlePointerMove = useCallback(

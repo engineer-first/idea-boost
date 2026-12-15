@@ -1035,7 +1035,7 @@ const scenarios: Scenario[] = [
   {
     id: "drop-below-short-panel",
     description:
-      "共有ステップでマイ付箋を出し切った人が、短くなった欄の下（欄の列の何も見えていない所）へ共有付箋を離す",
+      "共有ステップで発表を終えてマイ付箋を出し切った人が、短くなった欄の下（欄の列の何も見えていない所）へ共有付箋を離す",
     checkpoint: "1-2",
     rooms: 6,
     async run(actor, peer, record) {
@@ -1063,6 +1063,22 @@ const scenarios: Scenario[] = [
         await mouse.up();
         await wait(latencyMs * 2 + 500);
       }
+      // 次の人へ番を渡す。発表者の間は聞き手の長い欄に隠れないよう欄の列を避けて保存するので、
+      // 番を渡した後（見えている欄だけを避ける間）の移動を数える。
+      const passTurn = sharer.page.getByRole("button", { name: "次の人へ" });
+      if ((await passTurn.count()) === 0) return;
+      await passTurn.click();
+      for (let i = 0; i < 100 && (await passTurn.count()) > 0; i++)
+        await wait(100);
+      // 次の人の発表が始まる（カウントダウンの間は盤面を動かせない）のを待つ。
+      // 最後の発表者だったルームは発表が終わってタイマーが止まるので、数えない。
+      const started = await waitTimer(sharer, "running").then(
+        () => true,
+        () => false,
+      );
+      if (!started) return;
+      await closeDialogs(sharer);
+      await wait(latencyMs * 2 + 500);
       const column = await sharer.page
         .getByTestId("private-notes-dock")
         .boundingBox();

@@ -11,6 +11,7 @@ import {
   isIdeaMappingStep,
   isPersonalWritingStep,
   isPhaseStep,
+  isPresenterViewFollowStep,
   type RoomPhase,
 } from "@/contracts/phase";
 import type { SharingState } from "@/contracts/room-protocol";
@@ -531,6 +532,8 @@ export function useRoomBoardInteractions({
     canMoveSharedNotes,
     keepPrivateDragInList: isPersonalWritingStep(phase),
     canPublish,
+    // 聞き手が発表者の視点で見るステップで、自分が発表者の間。
+    avoidPrivatePanelColumn: canPublish && isPresenterViewFollowStep(phase),
     onNoteDragStart,
     onNoteDragMove,
     onNoteDragEnd,
