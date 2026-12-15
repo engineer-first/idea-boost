@@ -119,6 +119,7 @@ import {
 import { useCharacterHint } from "../logic/use-character-hint";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
+import { useOwnTurnAlert } from "../logic/use-own-turn-alert";
 import { usePhaseTransition } from "../logic/use-phase-transition";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { useReleaseWait } from "../logic/use-release-wait";
@@ -134,6 +135,7 @@ import {
   AutoGroupButton,
   type AutoGroupButtonProps,
 } from "../molecules/auto-group-button";
+import { BoardAlert } from "../molecules/board-alert";
 import { BoardCharacter } from "../molecules/board-character";
 import { DecideNoteSheet } from "../molecules/decide-note-sheet";
 import {
@@ -160,7 +162,6 @@ import {
   SkippedStepsProvider,
   StartPhaseProvider,
 } from "../molecules/skipped-steps-context";
-import { TimerAlert } from "../molecules/timer-alert";
 import { WritingInterviewCards } from "../molecules/writing-interview-cards";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
 import {
@@ -1578,6 +1579,13 @@ export function RoomBoardView({
       (phase.kind === "step" || phase.kind === "free") &&
       !outcomePublished,
   });
+  const ownTurnAlert = useOwnTurnAlert({
+    sharing,
+    currentUserId,
+    active: !isDisconnected && isSharingStep(phase) && !outcomePublished,
+  });
+  // 1 度に出す知らせは 1 枚。重なったら、今から動く人への「あなたの番です！」を出す。
+  const boardAlert = ownTurnAlert ? "yourTurn" : timerAlert;
   const voteRemaining = {
     subjective: Math.max(
       0,
@@ -3501,7 +3509,7 @@ export function RoomBoardView({
               {canSendSharingReaction(phase) && !outcomePublished
                 ? sharingReactionDisplay
                 : null}
-              <TimerAlert kind={timerAlert} />
+              <BoardAlert kind={boardAlert} />
               {isAdoptMode && interactionTool === "hand" ? (
                 <p
                   role="status"

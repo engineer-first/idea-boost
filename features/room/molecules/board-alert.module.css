@@ -1,4 +1,4 @@
-@keyframes timer-alert-in {
+@keyframes board-alert-in {
   0% {
     opacity: 0;
     transform: scale(0.8);
@@ -13,7 +13,7 @@
   }
 }
 
-@keyframes timer-alert-out {
+@keyframes board-alert-out {
   to {
     opacity: 0;
   }
@@ -23,7 +23,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .card {
     animation:
-      timer-alert-in 320ms ease-out both,
-      timer-alert-out 400ms 2100ms ease-in both;
+      board-alert-in 320ms ease-out both,
+      board-alert-out 400ms 2100ms ease-in both;
   }
 }
