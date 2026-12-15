@@ -700,7 +700,7 @@ function getSoloUserId(ctx: AdvanceScope): string | null {
   return listMembers(ctx.sql).length === 1 ? connected[0] : null;
 }
 
-// 投票が、自動で進めてよいところまで済んでいるか（ADR 0068）。投票のステップ以外は true。
+// 投票が、自動で進めてよいところまで済んでいるか（ADR 0069）。投票のステップ以外は true。
 // 全員の投票がそろった予告と時間切れの予告だけがこの条件を見る。人が押した
 // 「次のステップへ」は、票が残っている人がいても進める（getAdvanceBlock は投票を見ない）。
 function isVotingSettled(ctx: AdvanceScope, current: RoomPhase): boolean {
@@ -725,7 +725,7 @@ function isVotingSettled(ctx: AdvanceScope, current: RoomPhase): boolean {
 
 // 工程固有の条件で進めない理由。null なら進める。message が null のときは
 // 進む先が無い（最終ステップ）ので、エラーを返さずに何もしない。
-// 完了の表明と時間切れは条件に含めない（ADR 0037）。投票の完了も含めない（ADR 0068）。
+// 完了の表明と時間切れは条件に含めない（ADR 0037）。投票の完了も含めない（ADR 0069）。
 export function getAdvanceBlock(
   ctx: AdvanceScope,
   current: RoomPhase,
@@ -751,7 +751,7 @@ export function getAdvanceBlock(
   if (isResultStep(current) && !hasCandidateNotes(ctx.sql, current.phase))
     return { message: "候補がないため次のフェーズへ進めません。" };
   // 候補のない投票からは決定へ進めない（決める付箋が無い。画面の isBoardAdvanceBlocked と同じ）。
-  // 票の有無は見ない（ADR 0068）。
+  // 票の有無は見ない（ADR 0069）。
   if (isVotingStep(current) && !hasCandidateNotes(ctx.sql, current.phase))
     return { message: "候補がないため次のステップへ進めません。" };
   const next = nextRoomPhase(ctx.sql, current);
@@ -854,7 +854,7 @@ async function cancelAdvanceNotice(
 // たびに呼び、次を1か所で決める。
 // - 条件を満たさなくなった予告、延長された時間切れの予告、見る人がいない予告を消す。
 //   自動で出した予告（投票がそろった・時間切れ）は、投票がそろわなくなっても消す。
-//   人が押した予告は、票が残っている人がいても続ける（ADR 0068）
+//   人が押した予告は、票が残っている人がいても続ける（ADR 0069）
 // - 最後の1票で全員の投票がそろった時（votesJustCompleted）に予告を出す。
 //   接続中が1人でも予告を出す（次へ進む前に必ず止められるようにする）
 // - 時間切れで、工程固有の条件を満たしていれば予告を出す（共有の工程を除く）。

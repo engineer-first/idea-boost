@@ -430,7 +430,7 @@ export function RoomBoardHeader({
     progress.connectedUserIds.every((userId) =>
       completedVoterIds.includes(userId),
     );
-  // 投票がそろったか。「次のステップへ」はそろう前でも押せ（ADR 0068）、そろうと目を向ける。
+  // 投票がそろったか。「次のステップへ」はそろう前でも押せ（ADR 0069）、そろうと目を向ける。
   const votingSettled = (votingAlone && hasCastVote) || votesAllUsed;
   const isManualProgressStep = phase.kind === "step";
   const sharingCompletionDisabled =
