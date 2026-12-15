@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ADVANCE_NOTICE_MS } from "@/contracts/room-protocol";
 import {
   type AdvanceFromPhase,
   getAdvanceNoticeSecondsLeft,
@@ -19,6 +20,7 @@ import { stepNameKeyAt, useBoardFlowSteps } from "./skipped-steps-context";
 
 // 次のステップへ進む前に、全員の画面の中央へ出す予告の帯（ADR 0037）。
 // 残り時間の真実は RoomDO にあり、ここは配られた終了時刻を数えて見せるだけ。
+// 予告の長さはどの予告も同じ（ADVANCE_NOTICE_MS）なので、props では受け取らない。
 // 強弱は4段：なぜ出たか（極小）→ 次のステップ（大）→ そこでやること（中）→
 // いまの目安（小）。残り秒と止めるボタンは「大」と同じ強さにする。
 
@@ -39,7 +41,6 @@ export type AdvanceNoticeBandProps = {
   // いまのステップ（フリーボードを含む）。次のステップと文言はここから決める。
   phase: AdvanceFromPhase;
   endsAt: number;
-  durationMs: number;
   serverOffsetMs: number;
   // 止める操作。延長を使った後の時間切れでは null（止められない）。
   stop: AdvanceNoticeStop | null;
@@ -64,7 +65,6 @@ export function AdvanceNoticeBand({
   initiatorName,
   phase,
   endsAt,
-  durationMs,
   serverOffsetMs,
   stop,
   soloVoting = false,
@@ -93,10 +93,10 @@ export function AdvanceNoticeBand({
   // 外したステップは並ばず、並べ替えたルームはその順（ADR 0045）。
   const flowSteps = useBoardFlowSteps();
   const seconds = getAdvanceNoticeSecondsLeft(endsAt, serverOffsetMs, now);
-  const leftRatio =
-    durationMs > 0
-      ? Math.min(1, Math.max(0, (endsAt - (now + serverOffsetMs)) / durationMs))
-      : 0;
+  const leftRatio = Math.min(
+    1,
+    Math.max(0, (endsAt - (now + serverOffsetMs)) / ADVANCE_NOTICE_MS),
+  );
   // 全員に同じ行き先を示す（ADR 0037）。外したステップは RoomDO と同じく飛ばす。
   const next = nextFlowStepOf(phase, flowSteps);
   const nextKind = next

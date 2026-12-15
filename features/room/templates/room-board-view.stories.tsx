@@ -8,7 +8,11 @@ import { buildStroke, ellipsePoints } from "@/contracts/board-stroke.fixture";
 import { FREE_BOARD_GAP } from "@/contracts/free-board-placement";
 import type { FreePresentationState } from "@/contracts/free-presentation";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
-import type { Decision, TimerState } from "@/contracts/room-protocol";
+import {
+  ADVANCE_NOTICE_MS,
+  type Decision,
+  type TimerState,
+} from "@/contracts/room-protocol";
 import {
   buildCarryover,
   buildDecision,
@@ -2237,21 +2241,19 @@ const NOTICE_MEMBERS = [
 function AdvanceNoticePreview({
   trigger,
   initiatorUserId,
-  durationMs,
   ...args
 }: RoomBoardViewProps & {
   trigger: "member" | "votes" | "timer";
   initiatorUserId: string | null;
-  durationMs: number;
 }) {
-  const [endsAt, setEndsAt] = useState(() => Date.now() + durationMs);
+  const [endsAt, setEndsAt] = useState(() => Date.now() + ADVANCE_NOTICE_MS);
   useEffect(() => {
     const timer = setTimeout(
-      () => setEndsAt(Date.now() + durationMs),
+      () => setEndsAt(Date.now() + ADVANCE_NOTICE_MS),
       Math.max(0, endsAt - Date.now()) + 600,
     );
     return () => clearTimeout(timer);
-  }, [durationMs, endsAt]);
+  }, [endsAt]);
   return (
     <RoomBoardView
       {...args}
@@ -2262,7 +2264,6 @@ function AdvanceNoticePreview({
           trigger,
           initiatorUserId,
           endsAt,
-          durationMs,
         },
         serverOffsetMs: 0,
       }}
@@ -2294,7 +2295,6 @@ function advanceNoticeStory(
         {...storyArgs}
         trigger={trigger}
         initiatorUserId={initiatorUserId}
-        durationMs={trigger === "timer" ? 10_000 : 5000}
       />
     ),
   };
@@ -2342,7 +2342,7 @@ export const AdvanceNoticeVotesComplete: Story = advanceNoticeStory(
   },
 );
 
-// 時間切れ。10秒数え、「＋1分」で1回だけ延ばせる。
+// 時間切れ。ほかの予告と同じ長さを数え、「＋1分」で1回だけ延ばせる。
 export const AdvanceNoticeTimeUp: Story = advanceNoticeStory(
   "予告 / 時間切れ",
   "timer",

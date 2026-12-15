@@ -33,6 +33,7 @@ import {
   STEP_KINDS,
   type StepKind,
 } from "@/contracts/room-flow";
+import { ADVANCE_NOTICE_SECONDS } from "@/contracts/room-protocol";
 import {
   isSkippableStepKey,
   type SkippableStepKey,
@@ -1029,7 +1030,7 @@ function LobbyFlowGuideContent({
                 3
               </span>
               <span className={styles.howToText}>
-                {t("notice")}
+                {t("notice", { seconds: ADVANCE_NOTICE_SECONDS })}
                 <span className={styles.holdSample}>
                   <span className="sr-only">{quoteOpen}</span>
                   {notice("hold")}

@@ -386,7 +386,6 @@ describe("applyAdvanceNoticeServerMessage", () => {
     trigger: "member" as const,
     initiatorUserId: A.userId,
     endsAt: 105_000,
-    durationMs: 5000,
   };
   const showing = { notice, serverOffsetMs: 0 };
 

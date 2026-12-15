@@ -4752,7 +4752,6 @@ describe("保存待ちを伴わない工程進行", () => {
     trigger: "member" as const,
     initiatorUserId: "22222222-2222-4222-8222-222222222222",
     endsAt: Date.now() + 5000,
-    durationMs: 5000,
   };
 
   it("「次のステップへ」への返事として予告が届いたら、送信中を解除して予告の帯を出す", () => {

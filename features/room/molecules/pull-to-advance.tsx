@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ADVANCE_NOTICE_SECONDS } from "@/contracts/room-protocol";
 import { useGestureHint } from "../logic/use-gesture-hint";
 
 /** これだけ上へ引いて離すと進む（px）。 */
@@ -174,7 +175,7 @@ export function PullToAdvance({
           <AlertDialogHeader>
             <AlertDialogTitle>{t("confirmTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("confirmDescription")}
+              {t("confirmDescription", { seconds: ADVANCE_NOTICE_SECONDS })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -245,7 +245,7 @@
     "doStep": "各ステップのやることをやる",
     "anyone": "だれでも",
     "anyoneAfter": "を押せる",
-    "notice": "5秒の予告が出る。",
+    "notice": "{seconds}秒の予告が出る。",
     "noticeAfter": "で止められる",
     "next": "次のステップへ",
     "total": "{phases}フェーズ・約{minutes}分",
@@ -1979,7 +1979,7 @@
     "release": "離すと 次へ",
     "name": "次のステップへ",
     "confirmTitle": "次のステップへ進みますか？",
-    "confirmDescription": "進むと、全員の画面に 5 秒の予告が出ます。",
+    "confirmDescription": "進むと、全員の画面に {seconds} 秒の予告が出ます。",
     "confirm": "進む",
     "cancel": "キャンセル",
     "hint": "↑ 上へ引くか、押して確かめて進む"

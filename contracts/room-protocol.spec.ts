@@ -752,6 +752,27 @@ describe("ServerMessageSchema", () => {
     ).toBe(false);
   });
 
+  it("phase:notice の予告は長さの欄が無くても受け付け、負の長さは拒否する", () => {
+    // 長さは ADVANCE_NOTICE_MS で決まり、durationMs は古い画面のために残した欄。
+    const notice = {
+      noticeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      phaseRevision: 3,
+      trigger: "timer",
+      initiatorUserId: null,
+      endsAt: 5000,
+    };
+    expect(
+      ServerMessageSchema.parse({ type: "phase:notice", notice, serverNow: 0 }),
+    ).toEqual({ type: "phase:notice", notice, serverNow: 0 });
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "phase:notice",
+        notice: { ...notice, durationMs: -1 },
+        serverNow: 0,
+      }).success,
+    ).toBe(false);
+  });
+
   it("phase:next は強制進行フラグを受け付けない", () => {
     expect(
       ClientMessageSchema.safeParse({

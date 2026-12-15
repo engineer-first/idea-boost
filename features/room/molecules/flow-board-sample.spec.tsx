@@ -165,7 +165,11 @@ describe("通しで見る", () => {
     expect(screen.queryByTestId("advance-notice-band")).toBeNull();
     act(() => vi.advanceTimersByTime(2600));
     expect(screen.getByTestId("advance-notice-band")).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(3000));
+    // 見本の帯も、ルームの予告と同じ 5 秒を数える。
+    expect(screen.getByTestId("advance-notice-seconds")).toHaveTextContent("5");
+    act(() => vi.advanceTimersByTime(4900));
+    expect(screen.getByTestId("advance-notice-band")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(100));
     expect(screen.queryByTestId("advance-notice-band")).toBeNull();
     expect(screen.getByTestId("flow-board-sample")).toHaveAttribute(
       "data-scene",
@@ -187,7 +191,7 @@ describe("通しで見る", () => {
     render(<Sample initial="1-1" />);
     fireEvent.click(screen.getByRole("button", { name: "通しで見る" }));
     act(() => vi.advanceTimersByTime(2600));
-    act(() => vi.advanceTimersByTime(3000));
+    act(() => vi.advanceTimersByTime(5000));
     fireEvent.click(screen.getByRole("button", { name: "止める" }));
     act(() => vi.advanceTimersByTime(10_000));
     expect(screen.getByTestId("flow-board-sample")).toHaveAttribute(

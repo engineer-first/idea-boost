@@ -766,7 +766,8 @@ describe("盤面の見本の行き来", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "通しで見る" }));
     act(() => vi.advanceTimersByTime(2600));
-    act(() => vi.advanceTimersByTime(3000));
+    // 見本の予告の帯は、ルームと同じ 5 秒で次の画面へ進む。
+    act(() => vi.advanceTimersByTime(5000));
     const stop = screen.getByRole("button", { name: "止める" });
     act(() => stop.focus());
     fireEvent.click(stop);
