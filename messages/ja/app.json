@@ -499,6 +499,7 @@
     "whoTimer": "時間になりました",
     "nextLead": "次は",
     "nextStep": "{number} {name}",
+    "runoffStep": "決選投票",
     "secondsLeft": "あと{seconds}秒",
     "hold": "まって！",
     "extend": "＋1分",
@@ -1543,11 +1544,15 @@
     "redoDescription": "取り消した付箋の移動をやり直します。"
   },
   "boardPhaseLoop": {
-    "revote": "もう一度投票する",
-    "confirmTitle": "候補{count}件に投票し直しますか？",
-    "notesRemain": "付箋は消えません。",
-    "cancel": "キャンセル",
-    "confirm": "前回の票を消して始める",
+    "runoff": "決選投票",
+    "runoffGuide": "決選投票に使う付箋を選んでください",
+    "runoffCount": "{count}枚",
+    "runoffCancel": "やめる",
+    "runoffStart": "始める",
+    "modes": "モード",
+    "modeNormal": "通常",
+    "modeDecide": "決定",
+    "modeExclude": "除外",
     "noCandidates": "候補がありません。薄く表示された付箋のメニューから「除外を戻す」を選んでください。"
   },
   "boardTimerSound": {
