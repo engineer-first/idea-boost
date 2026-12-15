@@ -1,19 +1,29 @@
 import { DEFAULT_OUTCOME_RETENTION_DAYS } from "@/contracts/access-controls";
+import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { INVITE_CODE_LENGTH } from "@/contracts/invite-code";
 import { PHASE_NUMBERS } from "@/contracts/room-flow";
-import { STEP_KEYS } from "@/contracts/step-minutes";
+import {
+  getRoomRecipe,
+  roomRecipeFlowSteps,
+  roomRecipeTotalMinutes,
+} from "@/contracts/room-recipes";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { EN_GUIDES, GUIDES } from "./guide-content";
 import { getLandingContent } from "./landing-content";
 
 /** 運営者のページの中身を最後に変えた日（YYYY-MM-DD）。サイトマップの lastmod にも使う。 */
-export const ABOUT_UPDATED_AT = "2026-12-10";
+export const ABOUT_UPDATED_AT = "2026-12-15";
 
 /**
- * 各ステップの既定のタイマーの合計（分）。features/room/logic/facilitation-guide.ts の
- * durationMinutes の合計（課題 26・問い 23・アイデア 31）。ステップの時間を変えたらここも直す。
+ * ホームで最初に選ばれている流れ（課題からアイデアまで）。ステップの数とタイマーの合計は、
+ * この見本から数える（問いのフェーズのグループ化を含む 15 ステップ・84 分）。
  */
-const DEFAULT_TIMER_TOTAL_MINUTES = 80;
+const DEFAULT_RECIPE = getRoomRecipe("thorough");
+const DEFAULT_STEP_COUNT = (
+  roomRecipeFlowSteps(DEFAULT_RECIPE) ??
+  defaultFlowSteps(DEFAULT_RECIPE.skippedSteps, 1)
+).length;
+const DEFAULT_TIMER_TOTAL_MINUTES = roomRecipeTotalMinutes(DEFAULT_RECIPE);
 
 export type SiteFact = { label: string; value: string };
 
@@ -38,7 +48,7 @@ export function getSiteFacts(
   environment: SiteFactsEnvironment = IDEABOOST_ENVIRONMENT,
 ): SiteFact[] {
   const phases = PHASE_NUMBERS.length;
-  const steps = STEP_KEYS.length;
+  const steps = DEFAULT_STEP_COUNT;
   const days = environment.outcomeRetentionDays;
   const keep = (fact: SiteFact | false): fact is SiteFact => fact !== false;
   if (locale === "en")

@@ -76,6 +76,36 @@ export function defaultFlowSteps(
   }));
 }
 
+// 問いのフェーズのグループ化。流れの見本が最初から持つ、足したステップ（問いの付箋は文が長いので、
+// 投票の前にまとめて読みやすくする。2026-12-15 オーナーの依頼）。既定の鍵の表（ROOM_FLOW）には
+// 入れない。今あるルーム・残した流れ・完了したルームの記録は "2-3" を投票として位置で読むので、
+// 鍵をずらすと別のステップとして読んでしまう。識別子は決まった値にし、時間配分と見本で引けるようにする。
+export const QUESTION_GROUP_STEP = {
+  id: "xgroup2",
+  phase: 2,
+  kind: "group",
+} as const satisfies FlowStepItem;
+
+// 問いの共有（2-2）のすぐ後ろへ、問いのグループ化を足す。問いのフェーズを通らない並びはそのまま。
+export function withQuestionGroupStep(
+  steps: readonly FlowStepItem[],
+): FlowStepItem[] {
+  const share = steps.findIndex((item) => item.id === "2-2");
+  if (share < 0 || steps.some((item) => item.id === QUESTION_GROUP_STEP.id))
+    return [...steps];
+  return [
+    ...steps.slice(0, share + 1),
+    QUESTION_GROUP_STEP,
+    ...steps.slice(share + 1),
+  ];
+}
+
+// おすすめの並び。既定の並びに問いのグループ化を足したもので、新しく作るルームの見本と
+// 「おすすめの順に戻す」が使う。並びを持たない今のルームは、下の readFlowSteps のまま読む。
+export function recommendedFlowSteps(startPhase: PhaseNumber): FlowStepItem[] {
+  return withQuestionGroupStep(defaultFlowSteps([], startPhase));
+}
+
 // 並びを持たない今の設定（ルーム・保存済みの流れ）は、今と同じ並びとして読む。
 // 並びを持つ設定は並びが正で、外したステップと始めるフェーズは読まない。
 export function readFlowSteps(setup: {

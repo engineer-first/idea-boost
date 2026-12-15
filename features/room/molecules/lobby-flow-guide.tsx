@@ -1508,7 +1508,7 @@ function LobbyFlowGuideContent({
                     </button>
                   ) : null}
                 </div>
-                {/* どんな並びからでも、おすすめの並び（既定の並び）へ戻せる（ADR 0045）。 */}
+                {/* どんな並びからでも、おすすめの並び（問いのフェーズにもグループ化を持つ並び）へ戻せる（ADR 0045）。 */}
                 {reorderable ? (
                   <button
                     type="button"

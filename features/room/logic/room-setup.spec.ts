@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaultFlowSteps, type FlowSteps } from "@/contracts/flow-steps";
+import {
+  defaultFlowSteps,
+  type FlowSteps,
+  recommendedFlowSteps,
+} from "@/contracts/flow-steps";
 import { getRoomRecipe } from "@/contracts/room-recipes";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
@@ -14,6 +18,12 @@ describe("プリセットをもとにした設定一式", () => {
       skippedSteps: quick.skippedSteps,
       stepMinutes: quick.stepMinutes,
     });
+  });
+
+  it("課題からアイデアまでは、問いのグループ化を足した並びを持つ", () => {
+    expect(roomSetupOf("thorough").steps).toEqual(recommendedFlowSteps(1));
+    expect(roomSetupOf("quick").steps).toBeUndefined();
+    expect(roomSetupOf("ideas-only").steps).toBeUndefined();
   });
 
   it("アイデアだけ出すは、課題からアイデアまでの時間で、アイデアから始める", () => {

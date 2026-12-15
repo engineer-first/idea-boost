@@ -122,9 +122,14 @@ describe("ルームを作るときの流れ", () => {
     ).toHaveAccessibleName(expect.stringContaining("テーマを真ん中に"));
     const main = screen.getByRole("radio", { name: /課題からアイデアまで/ });
     expect(main).toBeChecked();
-    expect(main).toHaveAccessibleName(expect.stringContaining("80分"));
+    expect(main).toHaveAccessibleName(expect.stringContaining("84分"));
     const votes = screen.getByRole("radio", { name: /投票だけで決める/ });
     expect(votes).toHaveAccessibleName(expect.stringContaining("30分"));
+    // 流れの絵は作るルームと同じ並び。課題からアイデアまでは、課題と問いの 2 つのグループ化を持つ。
+    const groupIcons = (radio: HTMLElement) =>
+      radio.closest("label")?.querySelectorAll('[data-kind="group"]').length;
+    expect(groupIcons(main)).toBe(2);
+    expect(groupIcons(votes)).toBe(0);
     fireEvent.click(votes);
     expect(screen.getByText("「投票だけで決める」で作ります")).toHaveAttribute(
       "aria-live",

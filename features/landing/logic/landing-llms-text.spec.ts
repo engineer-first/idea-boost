@@ -66,7 +66,8 @@ describe("llms.txt", () => {
   it("運営者のページへのリンクと、数字で見る Idea Boost を載せる", () => {
     expect(text).toContain("](https://ideaboost.dev/about): ");
     expect(text).toContain("**数字で見る Idea Boost**");
-    expect(text).toContain("80分");
+    expect(text).toContain("15ステップ");
+    expect(text).toContain("84分");
   });
 
   it("一般の問い（無料のブレストツール・ドット投票など）への答えを、解説と同じ文言で載せる", () => {

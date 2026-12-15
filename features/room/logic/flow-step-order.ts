@@ -6,6 +6,9 @@ import {
   FLOW_STEPS_MAX,
   type FlowStepItem,
   isDefaultShaped,
+  QUESTION_GROUP_STEP,
+  recommendedFlowSteps,
+  withQuestionGroupStep,
 } from "@/contracts/flow-steps";
 import {
   listFlowPhases,
@@ -270,9 +273,20 @@ export function skippedStepsOf(
   });
 }
 
-// おすすめの並び（外したステップも戻した既定の並び）。
+// おすすめの並び（外したステップも戻し、問いのフェーズにもグループ化を持つ並び）。
 export function presetOrderOf(startPhase: PhaseNumber): FlowStepItem[] {
-  return defaultFlowSteps([], startPhase);
+  return recommendedFlowSteps(startPhase);
+}
+
+// 始めるフェーズを変えた後の並び。並べ替えはやめる（ADR 0045）が、問いのフェーズを通り、課題の
+// グループ化を外していない流れは、おすすめの並びと同じく問いのグループ化を持つ。持たない流れは null。
+export function flowStepsAfterStartPhaseChange(
+  skippedSteps: readonly SkippableStepKey[],
+  startPhase: PhaseNumber,
+): FlowStepItem[] | null {
+  if (startPhase > QUESTION_GROUP_STEP.phase || skippedSteps.includes("1-3"))
+    return null;
+  return withQuestionGroupStep(defaultFlowSteps(skippedSteps, startPhase));
 }
 
 // 成り立ちにくい並びの知らせ。拒まずに、フェーズの見出しの下へ控えめに出す。

@@ -22,7 +22,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // 課題からアイデアまでをもとに組み立てる（ホームで何も選ばずに「自分でカスタム」へ来たとき）。
-export const FromThorough: Story = {};
+export const FromThorough: Story = {
+  args: { initial: roomSetupOf("thorough") },
+};
 // ホームで「投票だけで決める」を選んでから来たとき。
 export const FromQuick: Story = { args: { initial: roomSetupOf("quick") } };
 export const FromIdeasOnly: Story = {
