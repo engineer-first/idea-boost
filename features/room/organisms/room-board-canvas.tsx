@@ -3444,7 +3444,8 @@ export function RoomBoardCanvas({
                                   key={cursor.userId}
                                   cursor={cursor}
                                   isIdle={cursor.isIdle}
-                                  className="z-[2147483647]"
+                                  // 縮小率は盤面の拡大・縮小と同じコマで変える。位置だけを滑らかに動かす。
+                                  className="z-[2147483647] transition-[left,bottom,opacity]"
                                   style={{
                                     left: `${cursor.x}%`,
                                     bottom: `${cursor.y}%`,

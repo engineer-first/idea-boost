@@ -145,7 +145,6 @@ describe("共有する人の表示", () => {
           return {
             x: Math.round(rect.left - tip.left),
             y: Math.round(rect.top - tip.top),
-            height: Math.round(rect.height),
           };
         }),
       );
