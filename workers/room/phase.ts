@@ -700,9 +700,32 @@ function getSoloUserId(ctx: AdvanceScope): string | null {
   return listMembers(ctx.sql).length === 1 ? connected[0] : null;
 }
 
+// 投票が、自動で進めてよいところまで済んでいるか（ADR 0069）。投票のステップ以外は true。
+// 全員の投票がそろった予告と時間切れの予告だけがこの条件を見る。人が押した
+// 「次のステップへ」は、票が残っている人がいても進める（getAdvanceBlock は投票を見ない）。
+function isVotingSettled(ctx: AdvanceScope, current: RoomPhase): boolean {
+  if (current.kind !== "step" || !isVotingStep(current)) return true;
+  // 自由に並べたルームで、投票する候補がまだ無い投票は待たない（ADR 0045）。
+  if (
+    hasArrangedFlowSteps(ctx.sql) &&
+    !hasCandidateNotes(ctx.sql, current.phase)
+  )
+    return true;
+  const connectedUserIds = listConnectedMemberIds(ctx.sql, ctx.broadcaster);
+  // 接続中が 1 人（AI の席は数えない）なら、1 票で済んだとみなす（ADR 0037 の 1 人の例外）。
+  if (connectedUserIds.length === 1)
+    return hasCastAnyVote(ctx.sql, connectedUserIds[0], current.phase);
+  return (
+    connectedUserIds.length > 0 &&
+    connectedUserIds.every((userId) =>
+      hasCompletedVoting(ctx.sql, userId, current.phase),
+    )
+  );
+}
+
 // 工程固有の条件で進めない理由。null なら進める。message が null のときは
 // 進む先が無い（最終ステップ）ので、エラーを返さずに何もしない。
-// 完了の表明と時間切れは条件に含めない（ADR 0037）。
+// 完了の表明と時間切れは条件に含めない（ADR 0037）。投票の完了も含めない（ADR 0069）。
 export function getAdvanceBlock(
   ctx: AdvanceScope,
   current: RoomPhase,
@@ -721,33 +744,16 @@ export function getAdvanceBlock(
     if (sharing && sharing.status !== "complete")
       return { message: "発表順が一巡するまで次へ進めません。" };
   }
-  // 自由に並べたルームで、投票する候補がまだ無い投票は待たずに進める（ADR 0045）。
-  if (
-    isVotingStep(current) &&
-    !(
-      hasArrangedFlowSteps(ctx.sql) &&
-      !hasCandidateNotes(ctx.sql, current.phase)
-    )
-  ) {
-    const connectedUserIds = listConnectedMemberIds(ctx.sql, ctx.broadcaster);
-    // 接続中が 1 人（AI の席は数えない）なら、1 票入れれば進める（ADR 0037 の 1 人の例外）。
-    if (connectedUserIds.length === 1) {
-      if (!hasCastAnyVote(ctx.sql, connectedUserIds[0], current.phase))
-        return { message: "投票で1票入れると次へ進めます。" };
-    } else if (
-      connectedUserIds.length === 0 ||
-      connectedUserIds.some(
-        (userId) => !hasCompletedVoting(ctx.sql, userId, current.phase),
-      )
-    )
-      return { message: "全員の投票が完了するまで次へ進めません。" };
-  }
   // 自由に並べたルーム（ADR 0045）は、材料のないステップを空のまま進める。決定のステップでは、
   // 候補があれば決めるまで進めない。並べ替えていないルームは今と同じ判定のまま。
   if (hasArrangedFlowSteps(ctx.sql))
     return getArrangedAdvanceBlock(ctx, current);
   if (isResultStep(current) && !hasCandidateNotes(ctx.sql, current.phase))
     return { message: "候補がないため次のフェーズへ進めません。" };
+  // 候補のない投票からは決定へ進めない（決める付箋が無い。画面の isBoardAdvanceBlocked と同じ）。
+  // 票の有無は見ない（ADR 0069）。
+  if (isVotingStep(current) && !hasCandidateNotes(ctx.sql, current.phase))
+    return { message: "候補がないため次のステップへ進めません。" };
   const next = nextRoomPhase(ctx.sql, current);
   if (
     isVotingStep(next) &&
@@ -846,10 +852,13 @@ async function cancelAdvanceNotice(
 
 // 予告を、いまの共有状態に合わせる。クライアントの操作・接続の増減・alarm の
 // たびに呼び、次を1か所で決める。
-// - 条件を満たさなくなった予告、延長された時間切れの予告、見る人がいない予告を消す
+// - 条件を満たさなくなった予告、延長された時間切れの予告、見る人がいない予告を消す。
+//   自動で出した予告（投票がそろった・時間切れ）は、投票がそろわなくなっても消す。
+//   人が押した予告は、票が残っている人がいても続ける（ADR 0069）
 // - 最後の1票で全員の投票がそろった時（votesJustCompleted）に予告を出す。
 //   接続中が1人でも予告を出す（次へ進む前に必ず止められるようにする）
-// - 時間切れで、工程固有の条件を満たしていれば予告を出す（共有の工程を除く）
+// - 時間切れで、工程固有の条件を満たしていれば予告を出す（共有の工程を除く）。
+//   投票のステップは、投票がそろうまで時間切れでは出さない
 // 工程を進めたときは true を返す。
 export async function reconcileAdvanceNotice(
   ctx: HandlerCtx,
@@ -859,6 +868,7 @@ export async function reconcileAdvanceNotice(
   const connected = listConnectedMemberIds(ctx.sql, ctx.broadcaster);
   const timer = getTimerState(ctx.sql);
   const blocked = getAdvanceBlock(ctx, phase) !== null;
+  const votingSettled = isVotingSettled(ctx, phase);
   const notice = getAdvanceNotice(ctx.sql);
   if (notice) {
     // 全員が切断した予告は、知らせる相手がいないので理由を配らずに消す。
@@ -872,10 +882,17 @@ export async function reconcileAdvanceNotice(
       !isMember(ctx.sql, notice.initiatorUserId)
     )
       await cancelAdvanceNotice(ctx, "withdrawn");
-    else if (blocked) await cancelAdvanceNotice(ctx, "unmet");
+    else if (blocked || (notice.trigger !== "member" && !votingSettled))
+      await cancelAdvanceNotice(ctx, "unmet");
     else return false;
   }
-  if (blocked || connected.length === 0 || phase.kind !== "step") return false;
+  if (
+    blocked ||
+    !votingSettled ||
+    connected.length === 0 ||
+    phase.kind !== "step"
+  )
+    return false;
   if (
     options.votesJustCompleted &&
     isVotingStep(phase) &&
@@ -913,7 +930,9 @@ export async function completeDueAdvanceNotice(
   }
   if (
     notice.phaseRevision !== getPhaseRevision(ctx.sql) ||
-    getAdvanceBlock(ctx, phase) !== null
+    getAdvanceBlock(ctx, phase) !== null ||
+    // 自動で出した予告は、投票がそろっていなければ進めない（人が押した予告は進める）。
+    (notice.trigger !== "member" && !isVotingSettled(ctx, phase))
   ) {
     await cancelAdvanceNotice(ctx, "unmet");
     return false;

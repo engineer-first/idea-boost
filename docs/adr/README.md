@@ -79,7 +79,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0034](0034-loop-work-queue-on-issues.md) | 待ち行列を Issue に置き、beads へ移さない（[0043](0043-loop-work-queue-on-beads.md)に置き換え） |
 | [0035](0035-loop-asks-humans-for-what-only-humans-can-do.md) | ループは人にしかできない作業だけを人に頼み、頼んだことを確実に届ける |
 | [0036](0036-loop-auto-merge-parallel-ci.md) | ループは必須チェックを待たずに auto-merge を予約し、PR の必須チェックは分割して並列に回す |
-| [0037](0037-advance-notice-instead-of-ready.md) | 完了の表明をやめ、誰でも進められる予告つきの進行にする |
+| [0037](0037-advance-notice-instead-of-ready.md) | 完了の表明をやめ、誰でも進められる予告つきの進行にする（投票の完了を待つ点は[0069](0069-advance-without-waiting-for-votes.md)で変更） |
 | [0038](0038-loop-does-not-wait-for-owner-approval.md) | ループとオーナーのセッションは、オーナーの承認を待たずにマージと公開まで進める |
 | [0039](0039-advance-notice-even-when-alone.md) | 1人で使うときも、次のステップへ進む前に予告を出す |
 | [0040](0040-pr-preview-on-label.md) | PR Previewは preview ラベルを付けたPRだけに作る |
@@ -111,6 +111,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0066](0066-render-pasted-screen-html-in-sandbox.md) | 板に貼った画面の HTML は、貼った人のタブで焼き固め、別の origin でスクリプトなしに描く |
 | [0067](0067-browser-api-direct-to-api-worker.md) | ブラウザからの /api は、アプリの Worker を通さず api-worker へ直接届ける |
 | [0068](0068-prd-card-size-width-by-person-height-by-content.md) | 盤面の PRD の札は幅だけを覚え、高さは中身で決め、文字ごと拡大する |
+| [0069](0069-advance-without-waiting-for-votes.md) | 投票の完了を待たず、誰でも次のステップへ進められるようにする |
 
 ## 検証
 

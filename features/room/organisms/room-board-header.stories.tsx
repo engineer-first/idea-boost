@@ -116,7 +116,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Host: Story = {};
 
-// 接続中が自分 1 人の投票で、1 票入れたところ。票を使い切らなくても次へ進める（ADR 0037 の 1 人の例外）。
+// 接続中が自分 1 人の投票で、1 票入れたところ。票を使い切らなくても投票がそろったとみなし、「次のステップへ」を目立たせる（ADR 0037 の 1 人の例外）。
 export const SoloVoteCast: Story = {
   args: {
     phase: buildPhaseStep(4),

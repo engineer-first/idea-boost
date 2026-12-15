@@ -175,7 +175,7 @@ export type RoomBoardHeaderProps = {
   aiSeatCount?: number;
   currentUserId: string;
   completedVoterIds?: ReadonlyArray<string>;
-  // 自分がこの投票で 1 票でも入れたか。接続中が自分 1 人なら、それで次へ進める（ADR 0037）。
+  // 自分がこの投票で 1 票でも入れたか。接続中が自分 1 人なら、それで投票がそろったとみなす（ADR 0037）。
   hasCastVote?: boolean;
   progress?: PhaseProgressState;
   // 進行中の予告があるか。予告の間は「次のステップへ」をもう一度押せない。
@@ -436,8 +436,8 @@ export function RoomBoardHeader({
     progress.connectedUserIds.every((userId) =>
       completedVoterIds.includes(userId),
     );
-  const votingAllComplete =
-    !isCurrentVotingStep || (votingAlone && hasCastVote) || votesAllUsed;
+  // 投票がそろったか。「次のステップへ」はそろう前でも押せ（ADR 0069）、そろうと目を向ける。
+  const votingSettled = (votingAlone && hasCastVote) || votesAllUsed;
   const isManualProgressStep = phase.kind === "step";
   const sharingCompletionDisabled =
     activeSharing !== null &&
@@ -490,16 +490,15 @@ export function RoomBoardHeader({
     isDisconnected ||
     isNextPhasePending ||
     isNextPhaseBlocked ||
-    !votingAllComplete ||
     (activeSharing !== null && !canCompleteSharing) ||
     isRemovingMember ||
     (canCompleteSharing && isLeaving) ||
     advanceNoticeActive;
-  // いつでも押せるステップでは光らせない。条件（投票・採用・共有の一巡）がそろった
+  // いつでも押せるステップでは光らせない。投票がそろった・採用が決まった・共有が一巡した
   // ステップと、自分が予告を止めた後だけ目を向ける。
   const nextStepEmphasized =
     nextEmphasized ||
-    isCurrentVotingStep ||
+    (isCurrentVotingStep && votingSettled) ||
     isResultStep(phase) ||
     canCompleteSharing;
   const timerSoundControls = useRoomTimerSounds({

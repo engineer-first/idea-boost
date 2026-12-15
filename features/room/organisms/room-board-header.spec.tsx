@@ -366,39 +366,43 @@ describe("RoomBoardHeader", () => {
     });
     expect(screen.queryByRole("button", { name: "次の人へ" })).toBeNull();
   });
-  it("投票工程では時間切れでも、全員が票を使い切るまで次に進めず、何を待っているかを出す", () => {
+  it.each([
+    ["自分は使い切り、ほかの人の票が残っている", [ME], true],
+    ["自分は 1 票だけ入れ、誰も票を使い切っていない", [], true],
+    ["誰も 1 票も入れていない", [], false],
+  ])(
+    "接続中が 2 人の投票のステップで%sときも「次のステップへ」を押せて目立たせず、押すと onNextPhase を呼ぶ",
+    (_label, completedVoterIds, hasCastVote) => {
+      const members = buildMembers(2, ME);
+      const { onNextPhase } = setup({
+        phase: buildPhaseStep(4),
+        members,
+        progress: connectedProgress(members),
+        completedVoterIds,
+        hasCastVote,
+        timer: { status: "ended", durationMs: 300_000 },
+      });
+      const button = screen.getByRole("button", { name: "次のステップへ" });
+      expect(button).toBeEnabled();
+      // 票がそろっていない間は目を引かない。
+      expect(button).not.toHaveAttribute("data-emphasized");
+      fireEvent.click(button);
+      expect(onNextPhase).toHaveBeenCalledOnce();
+    },
+  );
+  it("投票のステップで接続中の全員が票を使い切ると、「次のステップへ」を目立たせる", () => {
     const members = buildMembers(2, ME);
-    const props = setupProps({
+    setup({
       phase: buildPhaseStep(4),
       members,
-      progress: {
-        ...connectedProgress(members),
-      },
-      completedVoterIds: [members[0].userId],
-      timer: { status: "ended", durationMs: 300_000 },
+      progress: connectedProgress(members),
+      completedVoterIds: members.map(({ userId }) => userId),
     });
-    const { rerender } = render(<RoomBoardHeader {...props} />);
-    // 自分は使い切っていて、ほかの人の票が残っている。待ちの理由の文は出さない。
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeDisabled();
-    expect(screen.queryByText("投票がそろうと次へ")).toBeNull();
-    rerender(<RoomBoardHeader {...props} completedVoterIds={[]} />);
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeDisabled();
-    expect(screen.queryByText("全票使うと次へ")).toBeNull();
-    rerender(
-      <RoomBoardHeader
-        {...props}
-        completedVoterIds={members.map(({ userId }) => userId)}
-      />,
-    );
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeEnabled();
+    const button = screen.getByRole("button", { name: "次のステップへ" });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute("data-emphasized");
   });
-  it("接続中が自分 1 人なら、1 票入れたところで次へ進める（ADR 0037 の 1 人の例外）", () => {
+  it("接続中が自分 1 人なら、1 票も入れていなくても「次のステップへ」を押せ、1 票入れると目立たせる", () => {
     const members = buildMembers(1, ME);
     const props = setupProps({
       phase: buildPhaseStep(4),
@@ -408,28 +412,15 @@ describe("RoomBoardHeader", () => {
       hasCastVote: false,
     });
     const { rerender } = render(<RoomBoardHeader {...props} />);
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeDisabled();
+    const button = screen.getByRole("button", { name: "次のステップへ" });
+    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute("data-emphasized");
     rerender(<RoomBoardHeader {...props} hasCastVote />);
     expect(
       screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeEnabled();
+    ).toHaveAttribute("data-emphasized");
     // 票を使い切ったわけではないので、投票完了の印は出さない。
     expect(screen.queryByTestId("vote-completion-indicator")).toBeNull();
-  });
-  it("接続中が 2 人なら、自分が 1 票入れただけでは次へ進めない", () => {
-    const members = buildMembers(2, ME);
-    setup({
-      phase: buildPhaseStep(4),
-      members,
-      progress: connectedProgress(members),
-      completedVoterIds: [],
-      hasCastVote: true,
-    });
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeDisabled();
   });
   it("成果公開が切断中に無効なときは強調しない", () => {
     setup({

@@ -302,14 +302,14 @@ describe("並べ替えた並びで進む", () => {
     ).toEqual({ kind: "lobby" });
   });
 
-  it("進めるかどうかは、並べ替えた位置のステップの種類で決まる（3番目の投票では、全員が投票するまで進めない）", async () => {
+  it("並べ替えた3番目の投票では、候補に誰も投票していなくても phase:next で次の位置（4番目）へ進む", async () => {
     const { roomId, owner, a } = await setup();
     arrange(a, CUSTOM);
     await replyOf(a, "room:flow-steps-changed");
     send(a, { type: "start_phase" });
     await replyOf(a, "phase:updated");
     const revision = await runInRoomDO(roomId, (_room, state) => {
-      // 候補の付箋がある投票は、全員が投票するまで進めない（候補が無ければ空のまま進める）。
+      // 候補の付箋がある投票も、票を待たずに進められる。
       state.storage.sql.exec(
         "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'候補','shared','yellow',0,0,1,'now','now')",
         crypto.randomUUID(),
@@ -329,8 +329,8 @@ describe("並べ替えた並びで進む", () => {
       expectedPhase: { kind: "step", phase: 1, step: 3 },
       expectedRevision: revision,
     });
-    expect(await replyOf(a, "error")).toMatchObject({
-      message: "全員の投票が完了するまで次へ進めません。",
+    expect(await replyOf(a, "phase:updated")).toMatchObject({
+      phase: { kind: "step", phase: 1, step: 4 },
     });
   });
 

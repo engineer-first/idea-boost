@@ -29,7 +29,7 @@ export const Emphasized: Story = {
   args: { emphasized: true },
 };
 
-// 予告の間や、投票・採用を待つ間。理由の文は出さず、押せない形だけで示す。
+// 予告の間や、採用を待つ間。理由の文は出さず、押せない形だけで示す。
 export const Disabled: Story = {
   args: { disabled: true },
 };

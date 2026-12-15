@@ -926,7 +926,7 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     // ------------------------------------------------------------
     await startStepTimer(hostClient, memberClient, 180_000);
 
-    // 投票完了前の phase:next は拒否されること（#438）。
+    // 投票完了前でも phase:next は予告を出す。「まって！」で止めると工程は進まず、投票を続けられる。
     const phaseBeforeVote = hostClient.phase;
     const revisionBeforeVote = hostClient.phaseRevision;
     hostClient.send({
@@ -934,10 +934,23 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
       expectedPhase: phaseBeforeVote,
       expectedRevision: revisionBeforeVote,
     });
-    expect(await hostClient.waitFor("error")).toMatchObject({
-      type: "error",
-      code: "forbidden",
+    const earlyNotices = await Promise.all(
+      [hostClient, memberClient].map((client) =>
+        client.waitFor("phase:notice", (m) => m.notice !== null),
+      ),
+    );
+    expect(earlyNotices[0].notice).toMatchObject({
+      trigger: "member",
+      initiatorUserId: host.sub,
     });
+    memberClient.send({
+      type: "phase:hold",
+      noticeId: earlyNotices[1].notice?.noticeId ?? "",
+    });
+    for (const client of [hostClient, memberClient])
+      expect(
+        await client.waitFor("phase:notice", (m) => m.notice === null),
+      ).toMatchObject({ reason: "held" });
     expect(hostClient.phase).toEqual(phaseBeforeVote);
     expect(hostClient.phaseRevision).toBe(revisionBeforeVote);
 
