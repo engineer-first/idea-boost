@@ -485,6 +485,28 @@ it("採用時の本文・文字サイズと集計票を表示し、参照から�
   expect(body).toHaveAttribute("tabindex", "-1");
 });
 
+it("参照の付箋の票の札も、盤面の付箋と同じ右下の角に貼る", () => {
+  const reference = buildCarryover({
+    content: "採用時の本文",
+    dotVotes: { subjective: 2, objective: 1 },
+  });
+  render(
+    <BoardContext
+      phase={buildPhaseStep(1, 2)}
+      hmwDecidedIssue={reference.content}
+      decidedHmw={null}
+      issueReference={reference}
+    />,
+  );
+  const badges = screen
+    .getAllByRole("img", { name: /票/ })
+    .map((sticker) => sticker.closest("[data-corner]"));
+  expect(badges).toHaveLength(2);
+  for (const badge of badges) {
+    expect(badge).toHaveAttribute("data-corner", "bottom-right");
+  }
+});
+
 it("「進め方」は現在地カードの中、現在地ボタンの外に並べ、カードの高さを増やさない", () => {
   render(
     <BoardContext

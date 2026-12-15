@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { VOTE_BADGE_STAMP_SHIFT } from "@/features/dot-vote";
 import { voteBadgePlacementsOnBoard } from "./vote-badge-placement";
 
 type TestNote = {
@@ -9,7 +10,7 @@ type TestNote = {
   fontSize: number;
   votes: number;
   z: number;
-  stamp?: "bottom-right" | "top-right";
+  stamp?: "bottom-right" | "top-right" | "top-left";
 };
 
 const make = (
@@ -42,52 +43,60 @@ describe("voteBadgePlacementsOnBoard", () => {
     expect(placements([make("a", 0, 0, { votes: 0 })]).has("a")).toBe(false);
   });
 
-  it("決定のはんこが右下の付箋は、隣が無くても左下に貼る", () => {
+  it("離れた付箋の札は、どれも右下にずらさず貼る", () => {
+    const result = placements([make("a", 0, 0), make("b", 400, 300)]);
+    expect(result.get("a")).toEqual({
+      placement: { shift: 0, raised: false },
+    });
+    expect(result.get("b")).toEqual({
+      placement: { shift: 0, raised: false },
+    });
+  });
+
+  it("決定のはんこが右下の付箋は、右下のまま、はんこの左へずらして貼る", () => {
     expect(
       placements([make("a", 0, 0, { stamp: "bottom-right" })]).get("a"),
-    ).toEqual({ placement: { corner: "bottom-left", raised: false } });
+    ).toEqual({ placement: { shift: VOTE_BADGE_STAMP_SHIFT, raised: false } });
   });
 
-  it("どの角も隣の付箋に掛かるときは、縁取って前に描き、付箋の重なり順は変えない", () => {
+  it("上下左右を付箋に囲まれて詰まっていても、札は右下のままにし、縁取って前に描く", () => {
     const covered = make("a", 0, 0, { z: 1 });
-    // 上下に付箋を並べて四つの角を塞ぐ。
     const above = make("b", -20, -100, { votes: 0, z: 4 });
     const below = make("c", -20, 100, { votes: 0, z: 6 });
-    // 下の付箋の本文の頭を隠さないよう、上の付箋の下の端に掛かる右上を選ぶ。
     expect(placements([covered, above, below]).get("a")).toEqual({
-      placement: { corner: "top-right", raised: true },
+      placement: { shift: 0, raised: true },
     });
   });
 
-  it("隣の付箋の札と重なる角や、接するほど近い角は避ける", () => {
-    // a の右下と b の左下が隙間 10px で向かい合う。b の右下は c に塞がれている。
-    const a = make("a", 0, 0, { z: 2 });
-    const b = make("b", 210, 0, { z: 1 });
-    const c = make("c", 380, 140, { votes: 0, z: 3 });
-    const result = placements([a, b, c]);
-    expect(result.get("a")?.placement.corner).toBe("bottom-right");
-    expect(result.get("b")?.placement).toEqual({
-      corner: "top-right",
-      raised: false,
-    });
+  it("縦に詰めて並べた付箋の札は、どれも右下にそろい、下の付箋に掛かる札だけ縁取る", () => {
+    // 付箋の高さより狭い間隔で縦に 3 枚。下に付箋のある 2 枚は、札が下の付箋の上の端に掛かる。
+    const notes = [
+      make("top", 0, 0),
+      make("middle", 0, 160),
+      make("bottom", 0, 320),
+    ];
+    const result = placements(notes);
+    expect(
+      [...result.values()].map(({ placement }) => placement.shift),
+    ).toEqual([0, 0, 0]);
+    expect(result.get("top")?.placement.raised).toBe(true);
+    expect(result.get("middle")?.placement.raised).toBe(true);
+    expect(result.get("bottom")?.placement.raised).toBe(false);
   });
 
-  it("前の付箋の札から先に角を選ぶ", () => {
-    const back = make("back", 210, 0, { z: 1 });
+  it("ほぼ同じ位置に重なった付箋は、前の付箋の札を右下に置き、後ろの付箋の札を左へずらして重ねない", () => {
+    const back = make("back", 10, 4, { z: 1 });
     const front = make("front", 0, 0, { z: 2 });
-    const blocker = make("c", 380, 140, { votes: 0, z: 3 });
-    const result = placements([back, front, blocker]);
-    expect(result.get("front")?.placement.corner).toBe("bottom-right");
-    expect(result.get("back")?.placement.corner).toBe("top-right");
+    const result = placements([back, front]);
+    expect(result.get("front")?.placement.shift).toBe(0);
+    expect(result.get("back")?.placement.shift).toBeGreaterThan(0);
   });
-  it("ほかの付箋の札は、決定した付箋のはんこと広げた紙面に掛かる角を避ける", () => {
-    // n の左上は、右上にはんこを押した決定の付箋 d のはんこに掛かる。下と右上は別の付箋で塞ぐ。
-    const decided = make("d", 0, 0, { votes: 0, z: 9, stamp: "top-right" });
-    const n = make("n", 230, 0, { z: 1 });
-    const below = make("b", 210, 140, { votes: 0, z: 2 });
-    const aboveRight = make("c", 420, -140, { votes: 0, z: 3 });
-    expect(placements([decided, n, below, aboveRight]).get("n")).toEqual({
-      placement: { corner: "top-right", raised: true },
-    });
+
+  it("ほかの付箋の札は、決定した付箋のはんこに重ねず、左へずらす", () => {
+    // n の右下の札が、右隣で決定した付箋 d の左上のはんこに掛かる。
+    const decided = make("d", 230, 150, { votes: 0, z: 9, stamp: "top-left" });
+    const n = make("n", 0, 0, { z: 1 });
+    const placement = placements([decided, n]).get("n")?.placement;
+    expect(placement?.shift).toBeGreaterThan(0);
   });
 });

@@ -267,7 +267,7 @@ const overlappingVotes = (subjective: number, objective: number) => ({
   subjective: { count: subjective, votedByMe: false, ownCount: 0 },
   objective: { count: objective, votedByMe: false, ownCount: 0 },
 });
-// 密に並んで重なった付箋。票の札は隣に掛からない角へ移り、どこも空かないときだけ縁取って前に出る。
+// 密に並んで重なった付箋。票の札はどれも右下に貼り、隣の付箋に掛かる札だけ縁取って前に出る。
 const OVERLAPPING_VOTED_NOTES = [
   buildNote({
     id: "dense-1",

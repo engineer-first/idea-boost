@@ -1,8 +1,7 @@
 import type { NoteStyle } from "@/contracts/note-style";
 import {
-  chooseVoteBadgeCorner,
+  placeVoteBadge,
   VOTE_BADGE_HEIGHT,
-  type VoteBadgeCorner,
   type VoteBadgeRect,
   type VoteBadgeStampCorner,
   voteBadgeRect,
@@ -19,16 +18,13 @@ type BoardNote = {
   fontSize: number;
 };
 
-// 付箋の memo を崩さないよう、同じ角と前出しには同じオブジェクトを渡す。
+// 付箋の memo を崩さないよう、同じずれと前出しには同じオブジェクトを渡す。
 const PLACEMENTS = new Map<string, VoteBadgePlacement>();
-function placementOf(
-  corner: VoteBadgeCorner,
-  raised: boolean,
-): VoteBadgePlacement {
-  const key = `${corner}:${raised}`;
+function placementOf(shift: number, raised: boolean): VoteBadgePlacement {
+  const key = `${shift}:${raised}`;
   const cached = PLACEMENTS.get(key);
   if (cached) return cached;
-  const placement = { corner, raised };
+  const placement = { shift, raised };
   PLACEMENTS.set(key, placement);
   return placement;
 }
@@ -36,10 +32,10 @@ function placementOf(
 export type BoardVoteBadgePlacement = { placement: VoteBadgePlacement };
 
 /**
- * 盤面の付箋ごとに、票の札を貼る角を選ぶ。札はほかの付箋にもほかの札にも掛からない角へ貼り
- * （右下→左下→右上→左上、決定のはんこの角は使わない）、どの角も付箋に掛かるときだけ縁取って前に出す。
- * 札は付箋の重なり順と別の、どの付箋より前の層に描くので、付箋の重なり順は変えない。
- * 前（重なり順が上）の付箋の札から先に角を選ぶ。票の無い付箋は含めない。
+ * 盤面の付箋ごとに、票の札の置き方を決める。札はどの付箋でも右下に貼る（上の角や左下へは移さない）。
+ * ほかの付箋の札やはんこに掛かるときだけ下の辺に沿って左へずらし、ほかの付箋の紙面に掛かる札は
+ * 縁取って前に出す。札は付箋の重なり順と別の、どの付箋より前の層に描くので、付箋の重なり順は変えない。
+ * 前（重なり順が上）の付箋の札から先に置く。票の無い付箋は含めない。
  */
 export function voteBadgePlacementsOnBoard<T extends BoardNote>(
   notes: readonly T[],
@@ -73,9 +69,10 @@ export function voteBadgePlacementsOnBoard<T extends BoardNote>(
         };
   });
   const frontFirst = [...boxes].sort((a, b) => b.stackOrder - a.stackOrder);
-  const placed: VoteBadgeRect[] = obstacles.flatMap(({ stamp }) =>
-    stamp === undefined ? [] : [stamp],
-  );
+  const placed: { box: (typeof boxes)[number]; rect: VoteBadgeRect }[] =
+    obstacles.flatMap(({ box, stamp }) =>
+      stamp === undefined ? [] : [{ box, rect: stamp }],
+    );
   const placements = new Map<string, BoardVoteBadgePlacement>();
   for (const box of frontFirst) {
     const counts = countsOf(box.note);
@@ -83,25 +80,22 @@ export function voteBadgePlacementsOnBoard<T extends BoardNote>(
     const width = voteBadgeWidth(counts);
     if (width === 0) continue;
     const badge = { width, height: VOTE_BADGE_HEIGHT };
-    const { corner, raised } = chooseVoteBadgeCorner({
-      note: box.rect,
+    const stampCorner = stampCornerOf(box.note);
+    const paper = stampCorner === undefined ? box.rect : decidedRect(box.rect);
+    const { shift, raised } = placeVoteBadge({
+      note: paper,
       badge,
-      stampCorner: stampCornerOf(box.note),
+      stampCorner,
       others: obstacles
         .filter((other) => other.box !== box)
         .map(({ rect }) => rect),
-      badges: placed,
+      // 自分のはんこは stampCorner で避ける。
+      badges: placed
+        .filter((other) => other.box !== box)
+        .map(({ rect }) => rect),
     });
-    placed.push(
-      voteBadgeRect(
-        stampCornerOf(box.note) === undefined
-          ? box.rect
-          : decidedRect(box.rect),
-        badge,
-        corner,
-      ),
-    );
-    placements.set(box.note.id, { placement: placementOf(corner, raised) });
+    placed.push({ box, rect: voteBadgeRect(paper, badge, shift) });
+    placements.set(box.note.id, { placement: placementOf(shift, raised) });
   }
   return placements;
 }

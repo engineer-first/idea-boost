@@ -2711,7 +2711,7 @@ describe("票の札の角", () => {
     objective: { count: 1, votedByMe: false, ownCount: 0 },
   };
 
-  it("右下に隣の付箋が掛かる付箋は、票の札を空いている左下に貼り、離れた付箋は右下のまま", () => {
+  it("右下に隣の付箋が掛かる付箋も、離れた付箋も、票の札を同じ右下に貼り、掛かる札だけ縁取る", () => {
     const phase = buildPhaseStep(5);
     setup({
       phase,
@@ -2726,9 +2726,12 @@ describe("票の札の角", () => {
       within(screen.getByTestId(`board-vote-badge-${id}`)).getByTestId(
         "note-vote-badge",
       );
-    expect(badgeOf("covered")).toHaveAttribute("data-corner", "bottom-left");
-    expect(badgeOf("covered")).not.toHaveAttribute("data-raised");
-    expect(badgeOf("neighbor")).toHaveAttribute("data-corner", "bottom-right");
+    for (const id of ["covered", "neighbor"]) {
+      expect(badgeOf(id)).toHaveAttribute("data-corner", "bottom-right");
+      expect(badgeOf(id)).not.toHaveAttribute("data-shift");
+    }
+    expect(badgeOf("covered")).toHaveAttribute("data-raised", "true");
+    expect(badgeOf("neighbor")).not.toHaveAttribute("data-raised");
   });
 
   it("四隅とも隣に掛かる付箋の札も、決定や除外で重なり順が変わっても、どの付箋より前に描く", () => {
