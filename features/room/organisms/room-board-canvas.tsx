@@ -1893,6 +1893,25 @@ export function RoomBoardCanvas({
     if (touchArmedNoteId !== null && !isTouchArmedValid)
       setTouchArmedNoteId(null);
   }, [touchArmedNoteId, isTouchArmedValid]);
+  // マウスで乗せていた候補が除外されると、当たり判定ごと消えて leave が届かない。戻されたときに
+  // 乗せていない付箋へ枠とはんこが出直さないよう、候補でなくなったら乗せている状態を捨てる。
+  const isAdoptionHoverValid =
+    adoptionHoverNoteId !== null &&
+    notes.some(
+      (note) =>
+        note.id === adoptionHoverNoteId &&
+        note.visibility === "shared" &&
+        !note.excluded,
+    );
+  useEffect(() => {
+    if (adoptionHoverNoteId === null || isAdoptionHoverValid) return;
+    if (adoptionPointerNoteIdRef.current === adoptionHoverNoteId)
+      adoptionPointerNoteIdRef.current = null;
+    setAdoptionHoverNoteId(null);
+    setOwnAdoptionFocusNoteId(
+      adoptionKeyboardNoteIdRef.current ?? adoptionPointerNoteIdRef.current,
+    );
+  }, [adoptionHoverNoteId, isAdoptionHoverValid]);
   const adoptionPointerTypeRef = useRef<string | null>(null);
   // マウス・指で押した候補。押したことで入るフォーカスを、キーボードの操作と見分ける。
   const adoptionPressNoteIdRef = useRef<string | null>(null);

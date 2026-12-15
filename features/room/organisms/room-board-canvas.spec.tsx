@@ -983,6 +983,40 @@ describe("RoomBoardCanvas", () => {
     ).toBeNull();
   });
 
+  it("乗せている候補がほかの人に除外されて戻されても、乗せていない付箋に枠とはんこを出し直さない", () => {
+    const notes = [
+      buildNote({ id: "note-1", content: "候補A", visibility: "shared" }),
+      buildNote({ id: "note-2", content: "候補B", visibility: "shared" }),
+    ];
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+
+      isAdoptMode: true,
+      notes,
+    });
+    const frame = () => screen.getByTestId("board-note-note-1");
+
+    fireEvent.pointerEnter(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+      { pointerType: "mouse" },
+    );
+    expect(frame().querySelector("[data-adoption-focused]")).not.toBeNull();
+
+    // 当たり判定ごと消えるので、leave は届かない。
+    rerender(
+      <RoomBoardCanvas
+        {...props}
+        notes={[{ ...notes[0], excluded: true }, notes[1]]}
+      />,
+    );
+    rerender(<RoomBoardCanvas {...props} notes={notes} />);
+
+    expect(frame().querySelector("[data-adoption-focused]")).toBeNull();
+    expect(
+      within(frame()).queryByTestId("decide-stamp-cursor"),
+    ).not.toBeInTheDocument();
+  });
+
   it("非ホストにも確定済み付箋の緑枠とはんこを示す", () => {
     setup({
       phase: buildPhaseStep(5),
