@@ -17,7 +17,7 @@
 - 保存期間を変えると、その後に計算する期限から効く。すでに完了したルームの期限は変えない。早く消したいルームは下の即時削除を使う。
 - `IP_ALLOWLIST` はアプリとAPIの両方に置く。アプリの Worker が入口ですべてを確かめ、API の Worker は `workers.dev` から直接届く分を止める。
   API の Worker は、`CF-Connecting-IP` の無いリクエストをアプリの Worker からのサービスバインディングとして通す（インターネットから届くリクエストには Cloudflare が必ず付け、利用者は消すことも偽ることもできない）。
-- `IP_ALLOWLIST` を使う環境では、API の Worker の設定に **`"workers_dev": false` を必ず書く**。直接の入口そのものを無くし、上の判定だけに頼らない。
+- `IP_ALLOWLIST` を使う環境では、API の Worker の設定に **`"workers_dev": false` を必ず書き、`"routes"` を置かない**。直接の入口そのものを無くし、上の判定だけに頼らない。ideaboost.dev は `/api` を API の Worker が直接受ける経路を持つ（[ADR 0067](../adr/0067-browser-api-direct-to-api-worker.md)）が、許可リストを使わないので当てはまらない。
 - 静的ファイル（`/_next/static` の JS・CSS・画像）は Workers の前に Cloudflare が配るため、`IP_ALLOWLIST` では止まらない。利用者のデータは含まない。止めたいときはアプリの `assets.run_worker_first` を `true` にする。
 - 社内からの接続元 IP は企業の情報システム部門に確かめる。リモートワークで VPN を使わない人がいるなら、その人は入れなくなる。
 
