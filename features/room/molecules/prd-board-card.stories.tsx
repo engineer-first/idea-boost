@@ -7,7 +7,7 @@ const meta = {
   component: PrdBoardCard,
   decorators: [
     (Story) => (
-      <div className="relative h-[480px] w-[440px] bg-canvas">
+      <div className="relative h-[820px] w-[660px] bg-canvas">
         <Story />
       </div>
     ),
@@ -47,14 +47,24 @@ const meta = {
     ],
     getZoom: () => 1,
     onMove: fn(),
+    onResize: fn(),
     onViewChange: fn(),
   },
 } satisfies Meta<typeof PrdBoardCard>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 節の名前と書いた文字の初め。AI が書いたままの節には印を添える。 */
+/** 節の名前と書いた文を全部出す（札の中は動かさず、中身に合わせて下へ伸びる）。AI が書いたままの節には印を添える。上の帯を引きずって動かし、角を引いて大きさを変える。 */
 export const Default: Story = { name: "書きかけ" };
+
+/** 角を引いて大きくした札。文字ごと同じ比で大きくなり、折り返しは変わらない。 */
+export const Resized: Story = { name: "大きくした", args: { width: 540 } };
+
+/** 大きさを変えられないとき（スマホ縦）。角のつまみを出さない。 */
+export const NotResizable: Story = {
+  name: "大きさを変えられない",
+  args: { onResize: undefined },
+};
 
 /** 倍率が小さく節の初めだけ出す形でも、いま一緒に書いている人の名札を出す。 */
 export const WithPeers: Story = {

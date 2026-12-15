@@ -8,6 +8,7 @@ import {
 import { buildBoardImage } from "@/contracts/board-image.fixture";
 import {
   PRD_CARD_HEIGHT,
+  PRD_CARD_MAX_WIDTH,
   PRD_CARD_WIDTH,
   type RoomContinuation,
 } from "@/contracts/canvas-continuation";
@@ -351,7 +352,7 @@ function connectWithSnapshot(
     stitchPrompt?: StitchPromptState;
     outcomeBreakSeen?: boolean;
     outcomeHistory?: ReactNode;
-    prdCard?: { x: number; y: number };
+    prdCard?: { x: number; y: number; width?: number };
     aiRequests?: AiRequestsState;
     flowSteps?: FlowStepItem[];
   },
@@ -1860,6 +1861,47 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(
       screen.queryByRole("complementary", { name: "PRD" }),
     ).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("PRD の札の角を引くと左上の位置と幅を送り、届く前から引いた大きさで出す。入り直しても届いた幅で出す", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+      prdCard: { x: 40, y: 80, width: 720 },
+    });
+    const card = screen.getByRole("region", { name: "PRD" });
+    expect(card).toHaveInlineStyle({ transform: "scale(2)" });
+    const corner = card.querySelector<HTMLElement>(
+      '[data-prd-card-corner="se"]',
+    );
+    if (!corner) throw new Error("角のつまみが無い");
+    fireEvent.pointerDown(corner, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(corner, { pointerId: 1, clientX: 5000, clientY: 0 });
+    fireEvent.pointerUp(corner, { pointerId: 1, clientX: 5000, clientY: 0 });
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string })
+        .filter((message) => message.type === "prd-card:resize"),
+    ).toEqual([
+      { type: "prd-card:resize", x: 40, y: 80, width: PRD_CARD_MAX_WIDTH },
+    ]);
+    const shown = {
+      transform: `scale(${PRD_CARD_MAX_WIDTH / PRD_CARD_WIDTH})`,
+    };
+    expect(card).toHaveInlineStyle(shown);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: 40, y: 80, width: PRD_CARD_MAX_WIDTH },
+      }),
+    );
+    expect(card).toHaveInlineStyle(shown);
     vi.unstubAllGlobals();
   });
 

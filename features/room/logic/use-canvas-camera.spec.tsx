@@ -1614,6 +1614,34 @@ describe("ボタン・キーの拡大縮小を滑らかにする", () => {
     card.remove();
   });
 
+  it("盤面の上で書ける札（PRD）の入力欄や上の帯の上でも、ホイールは盤面を動かす（札の中は動かない）", () => {
+    const { result } = setup();
+    const card = document.createElement("section");
+    card.dataset.boardZoomThrough = "";
+    const editor = document.createElement("textarea");
+    const bar = document.createElement("div");
+    bar.dataset.boardNativeControl = "";
+    card.append(bar, editor);
+    document.body.append(card);
+    for (const target of [editor, bar]) {
+      target.addEventListener("wheel", (event) =>
+        result.current.handleWheel(event as WheelEvent),
+      );
+      const before = result.current.cameraRef.current.y;
+      const event = new WheelEvent("wheel", {
+        deltaY: 100,
+        cancelable: true,
+        bubbles: true,
+      });
+      act(() => {
+        target.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(result.current.cameraRef.current.y).not.toBe(before);
+    }
+    card.remove();
+  });
+
   it("100%に戻すも滑らかに寄せ、視差効果を減らす設定ではすぐに変える", () => {
     const smooth = setup();
     act(() => smooth.result.current.resetZoom());

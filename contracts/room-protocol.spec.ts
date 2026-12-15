@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { IDEA_MAP_SIZE_LEVEL_RANGE, NOTE_FONT_SIZE_RANGE } from "./board";
 import { BOARD_STROKE_LIMIT } from "./board-stroke";
+import { PRD_CARD_MAX_WIDTH, PRD_CARD_MIN_WIDTH } from "./canvas-continuation";
 import { buildLobbyPhase, buildPhaseStep } from "./phase.fixture";
 import {
   ClientMessageSchema,
@@ -2217,5 +2218,46 @@ describe("続きのキャンバスの成果の札（まとめマップ・次に�
         position: { item: "map", x: 1, y: 2, extra: true },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("続きのキャンバスの PRD の札の幅", () => {
+  it("下限から上限までの幅と左上の位置を受け付ける", () => {
+    for (const width of [PRD_CARD_MIN_WIDTH, 720, PRD_CARD_MAX_WIDTH])
+      expect(
+        parseClientMessage(
+          JSON.stringify({ type: "prd-card:resize", x: -40, y: 80, width }),
+        ),
+      ).toEqual({ type: "prd-card:resize", x: -40, y: 80, width });
+  });
+
+  it("下限より狭い・上限より広い・数でない幅と、幅の無い・余計な項目のある形は弾く", () => {
+    for (const message of [
+      { type: "prd-card:resize", x: 0, y: 0, width: PRD_CARD_MIN_WIDTH - 1 },
+      { type: "prd-card:resize", x: 0, y: 0, width: PRD_CARD_MAX_WIDTH + 1 },
+      { type: "prd-card:resize", x: 0, y: 0, width: "720" },
+      { type: "prd-card:resize", x: 0, y: 0, width: Number.NaN },
+      { type: "prd-card:resize", x: 0, y: 0 },
+      { type: "prd-card:resize", x: 0, y: 0, width: 720, height: 900 },
+    ])
+      expect(parseClientMessage(JSON.stringify(message))).toBeNull();
+  });
+
+  it("札の知らせは、幅を変えていない札（幅なし）も変えた札（幅あり）も受け付ける", () => {
+    for (const card of [
+      { x: 1, y: 2 },
+      { x: 1, y: 2, width: 720 },
+    ])
+      expect(
+        parseServerMessage(JSON.stringify({ type: "prd-card:updated", card })),
+      ).toEqual({ type: "prd-card:updated", card });
+    expect(
+      parseServerMessage(
+        JSON.stringify({
+          type: "prd-card:updated",
+          card: { x: 1, y: 2, width: PRD_CARD_MAX_WIDTH + 1 },
+        }),
+      ),
+    ).toBeNull();
   });
 });

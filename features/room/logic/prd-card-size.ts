@@ -1,0 +1,86 @@
+import {
+  PRD_CARD_HEIGHT,
+  PRD_CARD_MAX_WIDTH,
+  PRD_CARD_MIN_WIDTH,
+  PRD_CARD_WIDTH,
+  type PrdCard,
+} from "@/contracts/canvas-continuation";
+
+// 続きのキャンバスの PRD の札の大きさ。幅は人が角を引いて決め、高さは中身が決める。
+// 文書はいつも PRD_CARD_WIDTH で組み、幅の比で文字ごと拡大する（折り返しは幅を変えても変わらない）。
+
+export type PrdCardRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+/** 角のつまみ。n・s は上下、w・e は左右。 */
+export type PrdCardCorner = "nw" | "ne" | "sw" | "se";
+export const PRD_CARD_CORNERS = ["nw", "ne", "sw", "se"] as const;
+
+/** 札の拡大率（決まった幅に対する今の幅の比）。 */
+export function prdCardScale(width: number | undefined): number {
+  return (width ?? PRD_CARD_WIDTH) / PRD_CARD_WIDTH;
+}
+
+export function clampPrdCardWidth(width: number): number {
+  return Math.min(PRD_CARD_MAX_WIDTH, Math.max(PRD_CARD_MIN_WIDTH, width));
+}
+
+/**
+ * 札が盤面に占める枠（板の座標）。contentHeight は、決まった幅で組んだ中身の高さ（画面が測る）。
+ * まだ測っていなければ、見込みの高さを使う。
+ */
+export function prdCardRect(
+  card: PrdCard,
+  contentHeight: number | null,
+): PrdCardRect {
+  const scale = prdCardScale(card.width);
+  return {
+    x: card.x,
+    y: card.y,
+    width: card.width ?? PRD_CARD_WIDTH,
+    height: (contentHeight ?? PRD_CARD_HEIGHT) * scale,
+  };
+}
+
+/**
+ * 札の頭の枠。札へ寄るときは、縦に長い札を丸ごと入れずにここへ寄る
+ * （丸ごと入れると文字が読めない倍率まで引いてしまう）。
+ */
+export function prdCardHeadRect(rect: PrdCardRect): PrdCardRect {
+  return {
+    ...rect,
+    height: Math.min(
+      rect.height,
+      (rect.width * PRD_CARD_HEIGHT) / PRD_CARD_WIDTH,
+    ),
+  };
+}
+
+/**
+ * 角を引いた量（板の座標）から、新しい枠を決める。向かいの角を止め、縦横の比を保つ。
+ * 横と縦で引いた量が違うときは、大きくなるほうに合わせる（横だけ・縦だけ外へ引いても大きくなる）。
+ */
+export function resizePrdCard(
+  rect: PrdCardRect,
+  corner: PrdCardCorner,
+  dx: number,
+  dy: number,
+): PrdCardRect {
+  const west = corner.endsWith("w");
+  const north = corner.startsWith("n");
+  const byWidth = (rect.width + (west ? -dx : dx)) / rect.width;
+  const byHeight =
+    rect.height > 0 ? (rect.height + (north ? -dy : dy)) / rect.height : 0;
+  const width = clampPrdCardWidth(rect.width * Math.max(byWidth, byHeight));
+  const height = (rect.height * width) / rect.width;
+  return {
+    x: west ? rect.x + rect.width - width : rect.x,
+    y: north ? rect.y + rect.height - height : rect.y,
+    width,
+    height,
+  };
+}

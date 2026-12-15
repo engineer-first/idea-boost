@@ -704,6 +704,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     x: PrdCardSchema.shape.x,
     y: PrdCardSchema.shape.y,
   }),
+  // 札の角を引いて幅を変える。左や上の角を引くと左上の位置も変わるので、一緒に送る。
+  z.strictObject({
+    type: z.literal("prd-card:resize"),
+    x: PrdCardSchema.shape.x,
+    y: PrdCardSchema.shape.y,
+    width: PrdCardSchema.shape.width.unwrap(),
+  }),
   // 続きのキャンバスの AI と PRD のカードを盤面で動かす。元の成果のカードの位置は変えない。
   z.strictObject({
     type: z.literal("graph-card:move"),
@@ -1377,7 +1384,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     presentationId: z.guid(),
     entries: z.array(FreeInvestmentEntrySchema).max(100),
   }),
-  // 続きのキャンバスの PRD の札の位置（ADR 0052）。
+  // 続きのキャンバスの PRD の札の位置と幅（ADR 0052）。
   z.strictObject({
     type: z.literal("prd-card:updated"),
     card: PrdCardSchema,

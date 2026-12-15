@@ -38,7 +38,7 @@ export type ContinuationPrdProps = {
   onViewChange: (view: PrdView) => void;
   /** 横の欄を閉じる（盤面の札だけにする）。 */
   onCloseSide: () => void;
-  /** 札の上でその場で書けるか。盤面が小さすぎる・スマホ縦では読むだけにする。 */
+  /** 札の上でその場で書けるか。盤面が小さすぎる・スマホ縦では、同じ文書を読むだけにする。 */
   inlineEditable: boolean;
   /** 横に並べて開く欄を置く所（盤面の右の欄）。無ければ横には開けない。 */
   sideHost: HTMLElement | null;
@@ -46,7 +46,13 @@ export type ContinuationPrdProps = {
   sideAvailable?: boolean;
   disabled?: boolean;
   getZoom: () => number;
+  /** 盤面の拡大率。角のつまみを画面の上で同じ大きさに保つ。 */
+  zoom?: number;
   onMove: (x: number, y: number) => void;
+  /** 角を引いて決めた左上の位置と幅。無ければ大きさは変えられない。 */
+  onResize?: (x: number, y: number, width: number) => void;
+  /** 札の中身の高さ（決まった幅で組んだ大きさ）。高さは中身が決める。 */
+  onHeightChange?: (height: number) => void;
   /** 押した時点の盤面の画面と投資の合計。無ければ null。 */
   materials: () => PrdBoardMaterials | null;
   /** 同時に書く文書の接続。テストと stories で差し替える。 */
@@ -109,7 +115,10 @@ export function ContinuationPrd({
   sideAvailable = true,
   disabled = false,
   getZoom,
+  zoom,
   onMove,
+  onResize,
+  onHeightChange,
   materials,
   connect,
   ai,
@@ -222,22 +231,32 @@ export function ContinuationPrd({
       compact={at === "board"}
     />
   );
+  const unavailable = loadError !== null || prdDoc.status === "unreachable";
   const boardCard = (
     <PrdBoardCard
       x={card.x}
       y={card.y}
+      width={card.width}
+      zoom={zoom}
       sections={sections}
-      unavailable={loadError !== null || prdDoc.status === "unreachable"}
+      unavailable={unavailable}
+      readOnly={!inlineEditable}
       disabled={disabled}
       getZoom={getZoom}
       onMove={onMove}
+      onResize={onResize}
+      onHeightChange={onHeightChange}
       onViewChange={onViewChange}
       sideAvailable={sideAvailable}
       selected={selected}
       onSelect={onSelect}
       peers={prdDoc.peers}
     >
-      {view === "board" && inlineEditable ? sheet("board") : null}
+      {/* 盤面が小さくて書けないときも同じ文書を出し、読むだけにする（盤面を拡大・縮小しても札の高さが変わらない）。 */}
+      {/* 読み込めないときだけは、読むだけだと読み込み直せないので、札の案内に任せる。 */}
+      {view === "board" && (inlineEditable || !unavailable)
+        ? sheet("board")
+        : null}
     </PrdBoardCard>
   );
   const side = view === "side" && sideAvailable && sideHost !== null;

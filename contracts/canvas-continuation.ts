@@ -50,21 +50,37 @@ export const CONTINUATION_NAME_SUFFIX = "の続き";
 /** 札の列の真上に空けておく帯の高さ。台紙の「成果」のつまみの側で、付箋の置き場所からも外す。 */
 export const CONTINUATION_HEADROOM_HEIGHT = 44;
 
-// 続きのキャンバスの PRD の札（ADR 0052）。中身は元の成果の PRD で、続きのルームは位置だけを持つ。
+// 続きのキャンバスの PRD の札（ADR 0052）。中身は元の成果の PRD で、続きのルームは位置と幅だけを持つ。
 // 1 つの盤面に 1 枚。x・y は札の左上（板の座標）。
 const prdCardCoordinate = z
   .number()
   .finite()
   .min(-CANVAS_COORDINATE_LIMIT)
   .max(CANVAS_COORDINATE_LIMIT);
+/** 札の幅（板の座標）。角を引いて変える前の幅で、中の文書はいつもこの幅で組む。 */
+export const PRD_CARD_WIDTH = 360;
+/** 角を引いて変えられる幅の範囲。下限は 100% の盤面で文字が読める大きさ。 */
+export const PRD_CARD_MIN_WIDTH = 280;
+export const PRD_CARD_MAX_WIDTH = 1440;
+/**
+ * 高さは中身で決まり、画面が測る。まだ測っていない札の高さの見込み（置く場所を探す・避けるときに使う）。
+ */
+export const PRD_CARD_HEIGHT = 420;
 export const PrdCardSchema = z.strictObject({
   x: prdCardCoordinate,
   y: prdCardCoordinate,
+  /**
+   * 角を引いて変えた幅。文書は PRD_CARD_WIDTH で組んだまま、幅の比で文字ごと拡大する。
+   * 欠落は変えていない札（PRD_CARD_WIDTH）。変える前の札は、幅を知らない前の版の画面でも読める。
+   */
+  width: z
+    .number()
+    .finite()
+    .min(PRD_CARD_MIN_WIDTH)
+    .max(PRD_CARD_MAX_WIDTH)
+    .optional(),
 });
 export type PrdCard = z.infer<typeof PrdCardSchema>;
-/** 札の大きさ（板の座標）。置く場所を探す・避けるときに使う。 */
-export const PRD_CARD_WIDTH = 360;
-export const PRD_CARD_HEIGHT = 420;
 
 // 続きのキャンバスに出す、元の成果の AI と PRD のカード（outcome_graph_cards）の盤面の位置。
 // 中身は元の成果の RoomDO にあり、続きのルームは盤面の位置だけを持つ（元の x・y は書き換えない）。

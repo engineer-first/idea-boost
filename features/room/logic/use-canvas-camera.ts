@@ -1071,14 +1071,16 @@ export function useCanvasCamera({
     (event: WheelEvent) => {
       // 盤面の上で書ける札（data-board-zoom-through）の中でも、ピンチ・Ctrl+ホイールは盤面の拡大にする。
       // 札の中の入力欄・スクロールに任せると、ブラウザがページ全体を拡大してしまう。
-      const zoomThrough =
-        (event.ctrlKey || event.metaKey) &&
+      // その札の中は動かない（高さは中身で決まる）ので、ただのホイールも盤面を動かす。
+      // 札の中に動かせる所（メニューなど）があれば、下の確かめでそこに任せる。
+      const onCard =
         event.target instanceof Element &&
         event.target.closest("[data-board-zoom-through]") !== null;
+      const zoomThrough = (event.ctrlKey || event.metaKey) && onCard;
       if (gestureBlockedRef.current || panRef.current) return;
-      if (!zoomThrough && isEditableTarget(event.target)) return;
+      if (!onCard && isEditableTarget(event.target)) return;
       if (
-        !zoomThrough &&
+        !onCard &&
         event.target instanceof HTMLElement &&
         event.target.closest("[data-board-native-control]")
       )
