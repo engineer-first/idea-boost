@@ -73,7 +73,7 @@ export function creationIdentity(
 // 名前から作る Durable Object は、最初の呼び出しで世界中に同じ名前が無いかを確かめる
 // （数百 ms）。ID が先に分かれば、作成の受付の時点で RoomDO を起こし始め、その確認と
 // テーブル作りを D1 の予約・前のルームからの退出と並べて済ませられる（api-worker の作成）。
-// 作成要求の ID はブラウザの中にしか無く、他人には分からない。
+// 作成要求の ID は作る本人のブラウザと本人の照会にしか出ず、他人には分からない。
 export async function creationRoomId(
   userId: string,
   requestId: string,
@@ -91,6 +91,22 @@ export async function creationRoomId(
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+// 作成の前に起こすルーム ID。予約が受け付けない作成要求（旧い形・受付の期限切れ・
+// 未来すぎる）では null を返し、使われない RoomDO を起こさない。
+export async function creationRoomIdToPrepare(
+  userId: string,
+  requestId: string,
+  now = Date.now(),
+): Promise<string | null> {
+  const issuedAt = creationIssuedAt(requestId.toLowerCase());
+  if (
+    issuedAt === null ||
+    issuedAt > now + ROOM_CREATION_FUTURE_MS ||
+    now >= issuedAt + ROOM_CREATION_WINDOW_MS
+  )
+    return null;
+  return creationRoomId(userId, requestId);
 }
 export async function reserveRoomCreation(
   db: D1Database,
