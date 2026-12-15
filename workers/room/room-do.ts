@@ -1222,7 +1222,7 @@ export class RoomDO extends DurableObject {
       forgetAiSeatOwner(this.sql, userId);
       // 本人が消した付箋の控え。戻せるのは本人だけなので、退会したら残さない。
       this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
-      // 付箋のコメントは付箋の中身として残し、本人とのつながりだけを切る（ADR 0068）。
+      // 付箋のコメントは付箋の中身として残し、本人とのつながりだけを切る（ADR 0070）。
       this.sql.exec(
         "UPDATE note_comments SET author_id='' WHERE author_id=?",
         userId,

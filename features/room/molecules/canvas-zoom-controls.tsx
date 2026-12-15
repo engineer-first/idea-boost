@@ -50,7 +50,7 @@ export type CanvasZoomControlsProps = {
   showVoteTool?: boolean;
   voteToolActive?: boolean;
   onVoteToolToggle?: () => void;
-  // 付箋のコメント（ADR 0068）。押すとコメントを書くモードに入り、もう一度押すと抜ける。
+  // 付箋のコメント（ADR 0070）。押すとコメントを書くモードに入り、もう一度押すと抜ける。
   // 書く・共有のステップ以外で出す。スマホ縦でも道具の列に出す。
   showCommentTool?: boolean;
   commentToolActive?: boolean;

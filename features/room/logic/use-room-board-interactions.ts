@@ -124,7 +124,7 @@ export type RoomBoardInteractions = {
   onGestureBlockedChange?: (blocked: boolean) => void;
   /**
    * 自分のカーソルをほかの人の盤面から隠すかを伝える。付箋のコメントを書いている間に使う
-   * （名前つきのカーソルが、誰が書いたかの手がかりになるため。ADR 0068）。
+   * （名前つきのカーソルが、誰が書いたかの手がかりになるため。ADR 0070）。
    */
   onCursorHiddenChange?: (hidden: boolean) => void;
   hasPan?: () => boolean;

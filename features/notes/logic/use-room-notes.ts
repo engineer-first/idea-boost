@@ -116,7 +116,7 @@ export type UseRoomNotesResult = {
   suspendNoteDrag: () => void;
   excludeNote: (noteId: string) => void;
   restoreNote: (noteId: string) => void;
-  /** 付箋にコメントを書き添える・自分のコメントを消す（ADR 0068）。結果は付箋の更新で届く。 */
+  /** 付箋にコメントを書き添える・自分のコメントを消す（ADR 0070）。結果は付箋の更新で届く。 */
   addNoteComment: (noteId: string, body: string) => void;
   deleteNoteComment: (commentId: string) => void;
   bulkExcludeZeroVoteCandidates: () => void;

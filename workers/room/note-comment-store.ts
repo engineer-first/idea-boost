@@ -1,4 +1,4 @@
-// 付箋のコメント（ADR 0068）の保存。書き手（author_id）は自分のコメントを消すためにだけ持ち、
+// 付箋のコメント（ADR 0070）の保存。書き手（author_id）は自分のコメントを消すためにだけ持ち、
 // プロトコルへは写さない。受け取る本人が書いたコメントにだけ mine を付ける。
 import type { NoteComment } from "../../contracts/note-comment";
 

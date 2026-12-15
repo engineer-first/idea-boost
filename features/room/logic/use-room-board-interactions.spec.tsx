@@ -363,7 +363,7 @@ describe("useRoomBoardInteractions cursor input", () => {
     expect(result.current.camera).toEqual(camera);
   });
 
-  // 付箋のコメントを書いている間（ADR 0068）。名前つきのカーソルが付箋の上に出ると、誰が書いたかの手がかりになる。
+  // 付箋のコメントを書いている間（ADR 0070）。名前つきのカーソルが付箋の上に出ると、誰が書いたかの手がかりになる。
   it("カーソルを隠している間は、動かしても離しても位置を送らず、隠した時点でほかの人の盤面から消す", () => {
     const { result, onCursorMove, onCursorLeave, viewport } = setup({
       phase: buildPhaseStep(3, 3),

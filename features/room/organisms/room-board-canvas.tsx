@@ -297,7 +297,7 @@ function getMapDragPreviewTextStyle(
 const ADOPTION_TARGET_CLASS_NAME =
   "absolute inset-0 z-20 rounded-[inherit] border-4 border-transparent bg-transparent outline-none";
 
-/** 付箋のコメント（ADR 0068）。書く・共有のステップでは渡さない（印も道具も出さない）。 */
+/** 付箋のコメント（ADR 0070）。書く・共有のステップでは渡さない（印も道具も出さない）。 */
 export type BoardNoteComments = {
   /** コメントを書くモード。入っている間は、全員の板の付箋を押すとその付箋のコメントを開く。 */
   toolActive: boolean;

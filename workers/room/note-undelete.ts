@@ -31,7 +31,7 @@ type Payload = {
   // side は根の左へ伸ばした枝だけ。前の控えには無い（右）。
   branches: { parentId: string; childId: string; side?: "left" }[];
   stickers: Row[];
-  // 付箋のコメント（ADR 0068）。前の控えには無い。
+  // 付箋のコメント（ADR 0070）。前の控えには無い。
   comments?: Row[];
   group: Pick<ProtocolGroup, "id" | "name" | "noteIds" | "createdAt"> | null;
 };

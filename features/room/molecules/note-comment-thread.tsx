@@ -21,7 +21,7 @@ export type NoteCommentThreadProps = {
   autoFocus?: boolean;
 };
 
-// 付箋のコメントの中身（ADR 0068）。書いた順に本文だけを並べ、誰が書いたかは出さない
+// 付箋のコメントの中身（ADR 0070）。書いた順に本文だけを並べ、誰が書いたかは出さない
 // （名前・アイコン・色・時刻を持たない）。自分のコメントにだけ消すボタンが付く。
 export function NoteCommentThread({
   comments,

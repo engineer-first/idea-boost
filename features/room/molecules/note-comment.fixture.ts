@@ -1,6 +1,6 @@
 import type { NoteComment } from "@/contracts/note-comment";
 
-// 付箋のコメントの見本（ADR 0068）。書き手は届かないので、本人の分にだけ mine が付く。
+// 付箋のコメントの見本（ADR 0070）。書き手は届かないので、本人の分にだけ mine が付く。
 /** ほかの人が書いたコメント。 */
 export const NOTE_COMMENT_OTHERS_FIXTURE: NoteComment = {
   id: "c0000000-0000-4000-8000-000000000001",

@@ -494,7 +494,7 @@ export type RoomBoardViewProps = {
   onNoteBringToFront: (noteId: string) => void;
   onNoteExclude?: (noteId: string) => void;
   onNoteRestore?: (noteId: string) => void;
-  /** 付箋にコメントを書き添える・自分のコメントを消す（ADR 0068）。渡さなければ読むだけ。 */
+  /** 付箋にコメントを書き添える・自分のコメントを消す（ADR 0070）。渡さなければ読むだけ。 */
   onNoteCommentAdd?: (noteId: string, body: string) => void;
   onNoteCommentDelete?: (commentId: string) => void;
   onGroupCreate?: (name: string, noteIds: string[]) => void;
@@ -897,7 +897,7 @@ export function RoomBoardView({
   );
   const [voteStampPointer, setVoteStampPointer] =
     useState<VoteStampPointer | null>(null);
-  // 付箋のコメント（ADR 0068）。書く・共有のステップ以外で、道具の列から書くモードに入って付箋を押す。
+  // 付箋のコメント（ADR 0070）。書く・共有のステップ以外で、道具の列から書くモードに入って付箋を押す。
   // 開いている付箋は 1 枚だけ。write は書くために開いた（欄にフォーカスを入れる）。
   const commentsEnabled = canCommentAt(phase);
   const [commentMode, setCommentMode] = useState(false);
@@ -1365,7 +1365,7 @@ export function RoomBoardView({
   ]);
 
   // ほかの人の盤面には自分のカーソルが名前つきで出る。コメントを書いている間も出すと、
-  // コメントが付いた瞬間に付箋の上にいた人が分かるので、その間は自分のカーソルを引っ込める（ADR 0068）。
+  // コメントが付いた瞬間に付箋の上にいた人が分かるので、その間は自分のカーソルを引っ込める（ADR 0070）。
   const hidesCursorForComment = isCommenting || openComment !== null;
   const onCursorHiddenChange = interactions.onCursorHiddenChange;
   useEffect(() => {
