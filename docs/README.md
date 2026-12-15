@@ -14,7 +14,7 @@
 | 画面の色・文字・角丸・影をどうするか | [DESIGN.md](../DESIGN.md) |
 | 画面や文書で何をどう呼ぶか | [用語集](glossary.md) |
 | コードをどこに置くか | [開発規約](development/conventions.md) |
-| 何をどう検証するか | [テスト方針](development/testing.md)、[ローカル検証](development/local-verification.md)、[操作の重さを測る](development/performance.md) |
+| 何をどう検証するか | [テスト方針](development/testing.md)、[ローカル検証](development/local-verification.md)、[操作の重さを測る](development/performance.md)、[遅い所とちらつきの順位表](development/performance-ranking.md) |
 | 本番の閲覧権限を付けたい | [認証と権限付与](operations/access.md) |
 | PRの変更版をローカル起動なしで試したい | [PR Preview](operations/preview.md) |
 | 流入元・利用の計測を有効にしたい | [利用分析](operations/analytics.md) |
