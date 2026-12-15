@@ -59,6 +59,7 @@ const ALL_TABLES = [
   "members",
   "note_appearances",
   "note_bulk_exclusions",
+  "note_comments",
   "note_content_history",
   "note_content_receipts",
   "note_content_versions",

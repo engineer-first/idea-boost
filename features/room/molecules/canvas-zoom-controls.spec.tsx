@@ -464,3 +464,72 @@ describe("道具の列の文字と図形", () => {
     },
   );
 });
+
+describe("道具の列のコメント", () => {
+  const base = {
+    zoom: 1,
+    onZoomOut: vi.fn(),
+    onResetZoom: vi.fn(),
+    onZoomIn: vi.fn(),
+    onFitToNotes: vi.fn(),
+    interactionTool: "select" as const,
+    onToolChange: vi.fn(),
+  };
+
+  it("コメントを使えないステップでは、コメントの道具を出さない", () => {
+    render(<CanvasZoomControls {...base} />);
+    expect(
+      screen.queryByRole("button", { name: "コメント" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["広い画面", {}],
+    ["スマホ縦", { compactTools: true, showNavigationControls: false }],
+  ] as const)(
+    "%sでは、押すたびにコメントを書くモードを入れ替える",
+    (_label, layout) => {
+      const onCommentToolToggle = vi.fn();
+      const { rerender } = render(
+        <CanvasZoomControls
+          {...base}
+          {...layout}
+          showCommentTool
+          onCommentToolToggle={onCommentToolToggle}
+        />,
+      );
+      const comment = screen.getByRole("button", { name: "コメント" });
+      expect(comment).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(comment);
+      expect(onCommentToolToggle).toHaveBeenCalledTimes(1);
+      rerender(
+        <CanvasZoomControls
+          {...base}
+          {...layout}
+          showCommentTool
+          commentToolActive
+          onCommentToolToggle={onCommentToolToggle}
+        />,
+      );
+      expect(screen.getByRole("button", { name: "コメント" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    },
+  );
+
+  it("コメントを書くモードの間は、選択ツールを持っている見た目にしない", () => {
+    render(
+      <CanvasZoomControls
+        {...base}
+        showCommentTool
+        commentToolActive
+        onCommentToolToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "選択ツール" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+});

@@ -120,6 +120,27 @@ export const FreeBoardToolsWithAiCompact: Story = {
   parameters: { viewport: { defaultViewport: "mobile1" } },
 };
 
+// 整理・投票・決定のステップの道具の列。選択・手のひらの下にコメントの道具が 1 つ足される。
+export const CommentTool: Story = {
+  name: "コメント",
+  args: { ...Tools.args, showCommentTool: true, onCommentToolToggle: fn() },
+};
+// コメントを書くモードに入っているとき。選択の代わりにコメントの道具が押された見た目になる。
+export const CommentToolActive: Story = {
+  name: "コメント：書くモード",
+  args: { ...CommentTool.args, commentToolActive: true },
+};
+// スマホ縦。道具の列は下で横 1 段になり、コメントの道具だけが出る。
+export const CommentToolCompact: Story = {
+  name: "コメント：スマホ縦",
+  args: {
+    ...CommentTool.args,
+    compactTools: true,
+    showNavigationControls: false,
+  },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};
+
 export const DisabledTools: Story = {
   args: { ...Tools.args, toolDisabled: true },
 };

@@ -21,6 +21,12 @@ import { listAiSeatIds } from "./ai-seats";
 import type { RoomBroadcaster } from "./broadcast";
 import { type HandlerCtx, replyNotFound } from "./handler-context";
 import {
+  deleteNoteComments,
+  listNoteCommentRows,
+  type NoteCommentRow,
+  toProtocolComments,
+} from "./note-comment-store";
+import {
   type ContentLockContext,
   isNoteContentLocked,
   loadContentLockContext,
@@ -533,6 +539,7 @@ export function deleteNote(sql: SqlStorage, noteId: string): void {
   sql.exec("DELETE FROM note_bulk_exclusions WHERE note_id = ?1", noteId);
   sql.exec("DELETE FROM note_appearances WHERE note_id = ?1", noteId);
   sql.exec("DELETE FROM note_content_history WHERE note_id = ?1", noteId);
+  deleteNoteComments(sql, noteId);
   sql.exec("DELETE FROM notes WHERE id = ?1", noteId);
   // 付箋が無くなった枝は残さない（画面も、消えた付箋の枝は描かない）。
   sql.exec(
@@ -580,6 +587,8 @@ type NoteExtras = {
   stickers: Map<string, VoteStickerRow[]>;
   // 決選投票の前の回の票の数（note_previous_votes）。
   previousVotes: Map<string, { subjective: number; objective: number }>;
+  // 付箋のコメント（ADR 0070）。書いた順。
+  comments: Map<string, NoteCommentRow[]>;
   // 参加者がつないだ AI の席（ADR 0055）。付箋と票の「AI が書いた」印に使う。
   aiSeatIds: Set<string>;
   // 中身をもう直せないかの判定に使う、評価の始まりと決めた付箋。
@@ -632,12 +641,19 @@ function loadNoteExtras(sql: SqlStorage, noteId?: string): NoteExtras {
       subjective: Number(row.subjective),
       objective: Number(row.objective),
     });
+  const comments = new Map<string, NoteCommentRow[]>();
+  for (const comment of listNoteCommentRows(sql, noteId)) {
+    const list = comments.get(comment.note_id);
+    if (list) list.push(comment);
+    else comments.set(comment.note_id, [comment]);
+  }
   return {
     phase: getPhase(sql),
     moveVersions,
     exclusions,
     stickers,
     previousVotes,
+    comments,
     aiSeatIds: listAiSeatIds(sql),
     contentLock: loadContentLockContext(sql),
   };
@@ -661,6 +677,7 @@ function projectNote(
     return { count, votedByMe: ownCount > 0, ownCount };
   };
   const voting = showsOnlyOwnVoteStickers(extras.phase);
+  const comments = extras.comments.get(row.id);
   return {
     id: row.id,
     authorId: row.author_id,
@@ -700,6 +717,8 @@ function projectNote(
     ...(isNoteContentLocked(row, stickers.length, extras.contentLock)
       ? { contentLocked: true as const }
       : {}),
+    // author_id はプロトコルへ写さない。受け取る本人が書いた分にだけ mine を付ける。
+    ...(comments ? { comments: toProtocolComments(comments, viewerId) } : {}),
   };
 }
 

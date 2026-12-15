@@ -37,6 +37,7 @@ import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
+import { canCommentAt } from "@/contracts/note-comment";
 import type { NoteStyle } from "@/contracts/note-style";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
@@ -151,6 +152,7 @@ import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
+import { NoteCommentSheet } from "../molecules/note-comment-sheet";
 import { NoteEditCard } from "../molecules/note-edit-card";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
@@ -492,6 +494,9 @@ export type RoomBoardViewProps = {
   onNoteBringToFront: (noteId: string) => void;
   onNoteExclude?: (noteId: string) => void;
   onNoteRestore?: (noteId: string) => void;
+  /** 付箋にコメントを書き添える・自分のコメントを消す（ADR 0070）。渡さなければ読むだけ。 */
+  onNoteCommentAdd?: (noteId: string, body: string) => void;
+  onNoteCommentDelete?: (commentId: string) => void;
   onGroupCreate?: (name: string, noteIds: string[]) => void;
   onGroupUpdateName?: (groupId: string, name: string) => void;
   onGroupDelete?: (groupId: string) => void;
@@ -685,6 +690,8 @@ export function RoomBoardView({
   onNoteDelete,
   onNoteExclude = () => undefined,
   onNoteRestore = () => undefined,
+  onNoteCommentAdd,
+  onNoteCommentDelete,
   onGroupCreate,
   onGroupUpdateName,
   onGroupDelete,
@@ -890,6 +897,21 @@ export function RoomBoardView({
   );
   const [voteStampPointer, setVoteStampPointer] =
     useState<VoteStampPointer | null>(null);
+  // 付箋のコメント（ADR 0070）。書く・共有のステップ以外で、道具の列から書くモードに入って付箋を押す。
+  // 開いている付箋は 1 枚だけ。write は書くために開いた（欄にフォーカスを入れる）。
+  const commentsEnabled = canCommentAt(phase);
+  const [commentMode, setCommentMode] = useState(false);
+  const [openComment, setOpenComment] = useState<{
+    noteId: string;
+    write: boolean;
+  } | null>(null);
+  // 書けないステップへ移ったら閉じる。シールを持ったら、書くモードを抜ける（同時に持たない）。
+  if (!commentsEnabled && (commentMode || openComment !== null)) {
+    setCommentMode(false);
+    setOpenComment(null);
+  }
+  if (commentMode && selectedVoteKind !== null) setCommentMode(false);
+  const isCommenting = commentsEnabled && commentMode;
   const suppressPaletteSelectRef = useRef(false);
   // 直前の押下が指かどうか。指で貼ったあとは、指の位置にシールの影を残さない。
   const lastPointerTypeRef = useRef<string | null>(null);
@@ -1048,10 +1070,12 @@ export function RoomBoardView({
     // フリーボードは、決まったら決定するモードを抜け、普通の板に戻す。
     if (decidedNoteId !== null) setFreeDecideMode(false);
   }
+  // コメントの道具を持っている間は決定するモードの外に置く（道具を置けば、選んでいたモードに戻る）。
   const isAdoptMode =
     (phase.kind === "free"
       ? freeDecideMode
       : adoptChoice === "decide" && runoffPicks === null) &&
+    !isCommenting &&
     phasePermissions.canDecide &&
     !boardInteractionBlocked &&
     connectionStatus === "open" &&
@@ -1063,6 +1087,7 @@ export function RoomBoardView({
     phase.kind === "step" &&
     isResultStep(phase) &&
     adoptChoice === "exclude" &&
+    !isCommenting &&
     runoffPicks === null &&
     decision === null &&
     phasePermissions.canExcludeNote &&
@@ -1339,6 +1364,14 @@ export function RoomBoardView({
     setSelectedNoteId,
   ]);
 
+  // ほかの人の盤面には自分のカーソルが名前つきで出る。コメントを書いている間も出すと、
+  // コメントが付いた瞬間に付箋の上にいた人が分かるので、その間は自分のカーソルを引っ込める（ADR 0070）。
+  const hidesCursorForComment = isCommenting || openComment !== null;
+  const onCursorHiddenChange = interactions.onCursorHiddenChange;
+  useEffect(() => {
+    onCursorHiddenChange?.(hidesCursorForComment);
+  }, [onCursorHiddenChange, hidesCursorForComment]);
+
   useEffect(() => {
     interactions.onToolChange?.(interactionTool);
     interactions.onGestureBlockedChange?.(
@@ -1363,13 +1396,17 @@ export function RoomBoardView({
         "[data-editing='true']",
       ) ||
       // 右上の「タイマー・投票・決定」の欄は、そこから投票に入るので持ち替えを止めない。
+      // 付箋のコメントの欄も、開いたまま道具を持ち替えられる（持ち替えると閉じる）。
       document.querySelector(
-        "[role='dialog']:not([data-free-board-session]), [role='menu']",
+        "[role='dialog']:not([data-free-board-session]):not([data-note-comments]):not([data-testid='note-comment-sheet']), [role='menu']",
       )
     )
       return false;
     setInteractionTool(tool);
     interactions.onToolChange?.(tool);
+    // 道具を持ち替えたら、コメントを書くモードから抜け、開いていたコメントも閉じる。
+    setCommentMode(false);
+    setOpenComment(null);
     // ペン・文字・図形に持ち替えたら投票・決定するモードから抜ける（シールや決定と同時に持たない）。
     if (isDrawingTool(tool)) {
       setFreeVoteMode(false);
@@ -1378,12 +1415,38 @@ export function RoomBoardView({
     return true;
   }
 
+  // コメントを書くモード。選択ツールに持ち替え、シール・投票・決定するモードと同時に持たない。
+  function toggleComment(): void {
+    const entering = !commentMode;
+    if (entering && chosenTool !== "select" && !changeTool("select")) return;
+    setCommentMode(entering);
+    if (entering) {
+      setFreeVoteMode(false);
+      setFreeDecideMode(false);
+      setSelectedVoteKind(null);
+      setVoteStampPointer(null);
+      setSelectedNoteId(null);
+    } else setOpenComment(null);
+  }
+
+  function openNoteComment(noteId: string, write: boolean): void {
+    // スマホ縦は下のシートに出す。選んだ付箋・決定のシートと重ねない。
+    if (isPhoneBoard) {
+      setSelectedNoteId(null);
+      closeDecideSheet();
+    }
+    setOpenComment({ noteId, write });
+  }
+
   function toggleFreeVote(): void {
     const entering = !freeVoteMode;
     // ペンを置けないときは投票モードに入らない（シールとペンを同時に持たない）。
     if (entering && isDrawingTool(chosenTool) && !changeTool("select")) return;
     setFreeVoteMode(entering);
-    if (entering) setFreeDecideMode(false);
+    if (entering) {
+      setFreeDecideMode(false);
+      setCommentMode(false);
+    }
     void captureAnalyticsEvent("free_board_vote_mode", {
       action: entering ? "enter" : "leave",
     });
@@ -1395,6 +1458,7 @@ export function RoomBoardView({
     setFreeDecideMode(entering);
     if (entering) {
       setFreeVoteMode(false);
+      setCommentMode(false);
       setSelectedNoteId(null);
     }
     void captureAnalyticsEvent("free_board_decide_mode", {
@@ -1459,6 +1523,12 @@ export function RoomBoardView({
         if (selectedVoteKind !== null) {
           setSelectedVoteKind(null);
           setVoteStampPointer(null);
+          event.preventDefault();
+          return;
+        }
+        if (isCommenting) {
+          setCommentMode(false);
+          setOpenComment(null);
           event.preventDefault();
           return;
         }
@@ -1547,6 +1617,29 @@ export function RoomBoardView({
 
   // ハイドレーション直後の高速接続確立によるMismatchedを防ぐため、マウント完了までは接続中（非活性）扱いにする
   const isDisconnected = isMounted ? connectionStatus !== "open" : true;
+  const canWriteComments =
+    commentsEnabled &&
+    onNoteCommentAdd !== undefined &&
+    !isDisconnected &&
+    !outcomePublished;
+  // 開いていた付箋が消えた・本人だけに戻ったら閉じる。
+  const openCommentNote =
+    commentsEnabled && openComment !== null
+      ? (interactions.notes.find(
+          (note) =>
+            note.id === openComment.noteId && note.visibility === "shared",
+        ) ?? null)
+      : null;
+  if (openComment !== null && commentsEnabled && openCommentNote === null)
+    setOpenComment(null);
+  // スマホ縦のシートは外を押しても閉じない。付箋を選ぶ・候補を押すなどでほかのシートが開いたら、
+  // コメントのシートを閉じて重ねない（開くときは逆に、ほかのシートを閉じてから開く）。
+  if (
+    isPhoneBoard &&
+    openComment !== null &&
+    (selectedNoteSheet !== null || decideSheetNote !== null)
+  )
+    setOpenComment(null);
   // フェーズの変わり目（課題 → 問い、問い → アイデア）に、盤面を引いて隣の盤面へ移る動きを重ねる。
   // 全員に同時に届く工程の更新を見て始めるので、参加者ごとにずれない。
   const phaseTransition = usePhaseTransition(
@@ -1780,7 +1873,10 @@ export function RoomBoardView({
       selectionDisabled={boardInteractionBlocked}
       runoffPicking={runoffPicking}
       onModeChange={(mode) => {
-        if (mode !== "normal") setSelectedNoteId(null);
+        if (mode !== "normal") {
+          setSelectedNoteId(null);
+          setCommentMode(false);
+        }
         setAdoptChoice(mode);
       }}
       onClearDecision={clearDecision}
@@ -3684,6 +3780,25 @@ export function RoomBoardView({
                   selectedNoteIds={selectedNoteIds}
                   interactionTool={interactionTool}
                   onToolChange={changeTool}
+                  noteComments={
+                    commentsEnabled
+                      ? {
+                          toolActive: isCommenting,
+                          onToolToggle:
+                            onNoteCommentAdd !== undefined && !outcomePublished
+                              ? toggleComment
+                              : undefined,
+                          openNoteId: openCommentNote?.id ?? null,
+                          write: openComment?.write ?? false,
+                          inline: !isPhoneBoard,
+                          onOpen: openNoteComment,
+                          onClose: () => setOpenComment(null),
+                          canWrite: canWriteComments,
+                          onAdd: onNoteCommentAdd,
+                          onDelete: onNoteCommentDelete,
+                        }
+                      : undefined
+                  }
                   toolDisabled={
                     rootPointerPressed ||
                     selection.hasGesture() ||
@@ -4100,6 +4215,20 @@ export function RoomBoardView({
                         "[data-canvas-note-surface]",
                       ) ?? null
                   }
+                />
+              ) : null}
+              {isPhoneBoard && openCommentNote !== null ? (
+                <NoteCommentSheet
+                  key={openCommentNote.id}
+                  note={{
+                    color: openCommentNote.color,
+                    content: openCommentNote.content,
+                  }}
+                  comments={openCommentNote.comments ?? []}
+                  canWrite={canWriteComments}
+                  onAdd={(body) => onNoteCommentAdd?.(openCommentNote.id, body)}
+                  onDelete={onNoteCommentDelete}
+                  onClose={() => setOpenComment(null)}
                 />
               ) : null}
               {editCardNote !== null ? (

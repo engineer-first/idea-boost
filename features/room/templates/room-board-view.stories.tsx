@@ -42,6 +42,7 @@ import {
 import { SAMPLE_SCREEN_SHAPES } from "../molecules/board-shape.fixture";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
+import { NOTE_COMMENTS_FIXTURE } from "../molecules/note-comment.fixture";
 import { PrdSidePanel } from "../molecules/prd-side-panel";
 import { SharingReactionControls } from "../molecules/sharing-reaction-controls";
 import { BoardMinimap } from "../organisms/board-minimap";
@@ -245,12 +246,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+// 1 枚目の付箋にコメントを付ける。コメントは書く・共有のステップ以外で、道具の列と件数の印に出る（ADR 0070）。
+function guideNotes() {
+  const [first, ...rest] = buildNotes(3);
+  return first
+    ? [{ ...first, comments: NOTE_COMMENTS_FIXTURE }, ...rest]
+    : rest;
+}
+
 function guideStory(phase: 1 | 2 | 3, step: number): Story {
   return {
     name: `フェーズ${phase} Step ${step}`,
     args: {
       phase: buildPhaseStep(step, phase),
-      notes: step === 1 ? [] : buildNotes(3),
+      notes: step === 1 ? [] : guideNotes(),
+      onNoteCommentAdd: fn(),
+      onNoteCommentDelete: fn(),
       hmwDecidedIssue: phase >= 2 ? GUIDE_ISSUE : null,
       decidedHmw: phase === 3 ? GUIDE_QUESTION : null,
     },

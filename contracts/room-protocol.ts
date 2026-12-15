@@ -79,6 +79,7 @@ import {
 import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
+import { NoteCommentBodySchema, NoteCommentSchema } from "./note-comment";
 import { NoteStyleSchema } from "./note-style";
 import { RoomPhaseSchema } from "./phase";
 import {
@@ -278,6 +279,9 @@ export const NoteSchema = z.object({
   // 中身をもう直せない付箋。票と決定が指す本文を変えないため、RoomDO が射影で付ける。
   // フリーボードは票が入った・決めた付箋、本流はそのフェーズの評価（投票・2 軸・決定）が始まった付箋。
   contentLocked: z.literal(true).optional(),
+  // 付箋のコメント（ADR 0070）。書いた順。書き手は含めず、受け取る本人の分にだけ mine が付く。
+  // 省略はコメントの無い付箋か、コメントを配らない旧サーバー。
+  comments: z.array(NoteCommentSchema).optional(),
 });
 
 export type ProtocolNote = z.infer<typeof NoteSchema>;
@@ -992,6 +996,19 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("note:undelete"),
     noteId: z.guid(),
+  }),
+  // 付箋にコメントを書き添える（ADR 0070）。commentId はクライアントが UUID で作る。
+  // 書き手は接続から決めるので、メッセージには含めない（足されたら拒む）。
+  z.strictObject({
+    type: z.literal("note:comment:add"),
+    noteId: z.guid(),
+    commentId: z.guid(),
+    body: NoteCommentBodySchema,
+  }),
+  // 自分が書いたコメントを消す。
+  z.strictObject({
+    type: z.literal("note:comment:delete"),
+    commentId: z.guid(),
   }),
   z.object({
     type: z.literal("group:create"),

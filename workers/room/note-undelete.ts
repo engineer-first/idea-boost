@@ -1,5 +1,5 @@
 // フリーボードで消した付箋を、消した本人が元に戻す。
-// 消すときに、付箋の行・表示設定・枝・票・グループの所属を控え（deleted_notes）に残し、
+// 消すときに、付箋の行・表示設定・枝・票・コメント・グループの所属を控え（deleted_notes）に残し、
 // 戻すときに今の板と食い違わない分だけを戻して、全員の板へ配信する。
 // - 枝：相手の付箋が残っていて、つなぎ直しても輪にならず、子に別の親が無いときだけ戻す。
 // - 票：貼った人が今も上限に届いていない分だけ戻す（消した後に別の付箋へ貼り直していることがある）。
@@ -31,6 +31,8 @@ type Payload = {
   // side は根の左へ伸ばした枝だけ。前の控えには無い（右）。
   branches: { parentId: string; childId: string; side?: "left" }[];
   stickers: Row[];
+  // 付箋のコメント（ADR 0070）。前の控えには無い。
+  comments?: Row[];
   group: Pick<ProtocolGroup, "id" | "name" | "noteIds" | "createdAt"> | null;
 };
 
@@ -87,6 +89,12 @@ export function saveDeletedNote(ctx: HandlerCtx, noteId: string): void {
       noteId,
     )
     .toArray();
+  const comments = ctx.sql
+    .exec<Row>(
+      "SELECT * FROM note_comments WHERE note_id = ?1 ORDER BY created_at, rowid",
+      noteId,
+    )
+    .toArray();
   const group =
     listGroups(ctx.sql).find((candidate) =>
       candidate.noteIds.includes(noteId),
@@ -96,6 +104,7 @@ export function saveDeletedNote(ctx: HandlerCtx, noteId: string): void {
     appearance,
     branches,
     stickers,
+    comments,
     group: group
       ? {
           id: group.id,
@@ -185,6 +194,22 @@ function restoreStickers(
       .toArray().length;
     if (exists) continue;
     insertRow(ctx.sql, "note_vote_stickers", sticker);
+  }
+}
+
+// コメントは書いた人が今いなくても戻す（誰が書いたかは出さないので、付箋の中身として残す）。
+// 消している間に同じ id を別のコメントに使われていたら、新しい id で戻す
+// （id は書く側が決めるので、先に使えばほかの人のコメントだけを落とせてしまう）。
+function restoreComments(ctx: HandlerCtx, payload: Payload): void {
+  for (const comment of payload.comments ?? []) {
+    const exists = ctx.sql
+      .exec("SELECT 1 FROM note_comments WHERE id = ?1", comment.id)
+      .toArray().length;
+    insertRow(
+      ctx.sql,
+      "note_comments",
+      exists ? { ...comment, id: crypto.randomUUID() } : comment,
+    );
   }
 }
 
@@ -299,6 +324,7 @@ export const noteUndeleteHandlers: MessageHandlers<"note:undelete"> = {
       if (payload.appearance)
         insertRow(ctx.sql, "note_appearances", payload.appearance);
       restoreStickers(ctx, payload, notePhase);
+      restoreComments(ctx, payload);
       branches = restoreBranches(ctx, payload, notePhase);
       // グループを切っている間・確定している間は、付箋だけを戻し、グループは変えない。
       group = isFreeBoardGroupingFrozen(ctx.sql)

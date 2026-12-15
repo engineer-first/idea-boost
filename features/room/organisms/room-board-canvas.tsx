@@ -75,6 +75,7 @@ import {
 } from "@/features/dot-vote";
 import {
   bubbleNoteSize,
+  DECIDED_NOTE_SCALE,
   DECISION_STAMP_TEXT_SPACE,
   DEFAULT_DECIDED_NOTE_PLACEMENT,
   type DecideHintKind,
@@ -206,6 +207,8 @@ import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
+import { NoteCommentBadge } from "../molecules/note-comment-badge";
+import { NoteCommentPopover } from "../molecules/note-comment-popover";
 import {
   ExcludeStampTarget,
   RunoffPickTarget,
@@ -294,6 +297,43 @@ function getMapDragPreviewTextStyle(
 // 幅の狭いパネルでも1行に収め、一覧の位置を動かさない。
 const ADOPTION_TARGET_CLASS_NAME =
   "absolute inset-0 z-20 rounded-[inherit] border-4 border-transparent bg-transparent outline-none";
+
+/**
+ * コメントの件数の印を置く角（付箋の左上を原点にした盤面の座標）。ふだんは左上の角。
+ * 決定した付箋は紙面が広がるので同じ割合で外へ出し、はんこが左上にあるときは左下の角へ移す。
+ */
+function commentBadgeAnchor(
+  noteHeight: number,
+  decided: { originX: number; originY: number; stampCorner: string } | null,
+): { left: number; top: number } {
+  if (decided === null) return { left: 0, top: 0 };
+  const cornerY = decided.stampCorner === "top-left" ? noteHeight : 0;
+  const originX = NOTE_WIDTH * decided.originX;
+  const originY = noteHeight * decided.originY;
+  return {
+    left: originX - originX * DECIDED_NOTE_SCALE,
+    top: originY + (cornerY - originY) * DECIDED_NOTE_SCALE,
+  };
+}
+
+/** 付箋のコメント（ADR 0070）。/** 付箋のコメント（ADR 0070）。書く・共有のステップでは渡さない（印も道具も出さない）。 */
+export type BoardNoteComments = {
+  /** コメントを書くモード。入っている間は、全員の板の付箋を押すとその付箋のコメントを開く。 */
+  toolActive: boolean;
+  /** 渡さなければ道具を出さない（読むだけ）。 */
+  onToolToggle?: () => void;
+  /** コメントを開いている付箋。 */
+  openNoteId: string | null;
+  /** 書くために開いた（欄にフォーカスを入れる）。 */
+  write: boolean;
+  /** 開いた中身を付箋の横に出すか。スマホ縦は下のシートに出すので false。 */
+  inline: boolean;
+  onOpen: (noteId: string, write: boolean) => void;
+  onClose: () => void;
+  canWrite: boolean;
+  onAdd?: (noteId: string, body: string) => void;
+  onDelete?: (commentId: string) => void;
+};
 
 /** フリーボードの画面のカード。層は container が作り、ここは置く場所だけを決める。 */
 export type BoardImagesSlot = {
@@ -450,6 +490,7 @@ export type RoomBoardCanvasProps = {
   /** スマホ縦のシートで読んでいる候補。フォーカスがシートへ移っても、盤面で枠を示す。 */
   adoptionFocusNoteId?: string | null;
   onAdoptNote: (noteId: string) => void;
+  noteComments?: BoardNoteComments;
   onGroupCreate?: (name: string, noteIds: string[]) => void;
   onGroupUpdateName?: (groupId: string, name: string) => void;
   // フリーボードでグループを解く。
@@ -657,6 +698,7 @@ export function RoomBoardCanvas({
   runoffPicks = null,
   adoptionFocusNoteId = null,
   onAdoptNote,
+  noteComments,
   onGroupCreate,
   onGroupUpdateName,
   onGroupDelete,
@@ -771,6 +813,7 @@ export function RoomBoardCanvas({
   const [, setUndoCount] = useState(0);
   const penAvailable = phase.kind === "free" && onAddStroke !== undefined;
   const penActive = penAvailable && interactionTool === "pen";
+  const commentToolActive = noteComments?.toolActive === true;
   const pen = usePenTool({
     penActive,
     requestPen: () => onToolChange("pen") !== false,
@@ -2515,6 +2558,9 @@ export function RoomBoardCanvas({
   }
 
   const showsBoardMap = boardMap != null && !isPhoneBoard;
+  // 追加で書くステップは道具の列を持たない（書く欄が主）。コメントの道具も出さない。
+  const showCommentTool =
+    noteComments?.onToolToggle !== undefined && !isAdditionalWritingStep;
   const canvasZoomControls = (
     <LiveCameraView live={liveCamera} fallback={camera}>
       {(live) => (
@@ -2523,7 +2569,12 @@ export function RoomBoardCanvas({
           moveHistory={isPhoneBoard ? undefined : moveHistory}
           showNavigationControls={!isPhoneBoard}
           showZoomBar={!showsBoardMap}
-          compactTools={isPhoneBoard && phase.kind === "free"}
+          compactTools={
+            isPhoneBoard && (phase.kind === "free" || showCommentTool)
+          }
+          showCommentTool={showCommentTool}
+          commentToolActive={commentToolActive}
+          onCommentToolToggle={noteComments?.onToolToggle}
           interactionTool={interactionTool}
           onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
           showPenTool={penAvailable}
@@ -2570,6 +2621,7 @@ export function RoomBoardCanvas({
     const isAdoptTarget =
       !boardInteractionBlocked &&
       isAdoptMode &&
+      !commentToolActive &&
       interactionTool === "select" &&
       !isDisconnected &&
       (isResultStep(phase) || phase.kind === "free") &&
@@ -2581,13 +2633,15 @@ export function RoomBoardCanvas({
       isResultStep(phase) && note.visibility === "shared";
     const isExcludeTarget =
       excludeMode &&
+      !commentToolActive &&
       isResultSharedNote &&
       !boardInteractionBlocked &&
       !isDisconnected &&
       interactionTool === "select" &&
       decision === null &&
       (note.excluded ? permissions.canRestoreNote : permissions.canExcludeNote);
-    const isRunoffPickTarget = runoffPicks !== null && isResultSharedNote;
+    const isRunoffPickTarget =
+      runoffPicks !== null && isResultSharedNote && !commentToolActive;
     const noteLabel = note.content || canvasMessages("noContent");
     const isRemoteDrag = !isDisconnected && peerDraggingNoteIds.has(note.id);
     const isTemporarilyFront = draggingNoteId === note.id || isRemoteDrag;
@@ -2614,11 +2668,17 @@ export function RoomBoardCanvas({
 
     const showGrowHandle =
       branchGrowAvailable &&
+      !commentToolActive &&
       note.visibility === "shared" &&
       !isAdoptTarget &&
       !isExcludeTarget &&
       !isRunoffPickTarget &&
       branchDraft === null;
+    // コメントは全員の板に出ている付箋にだけ付く。件数の印は 1 件以上で出し、開いている間は 0 件でも置き場を残す。
+    const commentable =
+      noteComments !== undefined && note.visibility === "shared";
+    const commentCount = commentable ? (note.comments?.length ?? 0) : 0;
+    const commentOpen = commentable && noteComments.openNoteId === note.id;
     return (
       <Fragment key={note.id}>
         <div
@@ -2689,6 +2749,22 @@ export function RoomBoardCanvas({
               label={noteLabel}
               disabled={runoffPicks.disabled}
               onToggle={() => runoffPicks.onToggle(note.id)}
+            />
+          ) : null}
+          {commentable && commentToolActive ? (
+            // コメントを書くモードの間の当たり判定。付箋の選択・移動・決定より前で受ける。
+            <button
+              type="button"
+              data-comment-target="true"
+              aria-label={canvasMessages("commentNoteLabel", {
+                content: note.content || canvasMessages("noContent"),
+              })}
+              className="absolute inset-0 z-30 cursor-pointer rounded-[inherit] bg-transparent outline-none focus-visible:ring-3 focus-visible:ring-ring"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                noteComments.onOpen(note.id, true);
+              }}
             />
           ) : null}
           {isAdoptTarget ? (
@@ -2797,6 +2873,54 @@ export function RoomBoardCanvas({
                 : VOTE_BADGE_LAYER_Z_INDEX,
             }}
           />
+        ) : null}
+        {commentable && (commentCount > 0 || commentOpen) ? (
+          // コメントの件数の印と、開いた中身の置き場。票の札と同じく、付箋と同じ位置・動きで前の層に置く。
+          <div
+            data-testid={`board-note-comments-${note.id}`}
+            className={`pointer-events-none absolute ${positionTransition}`}
+            style={{
+              ...position,
+              ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
+              zIndex: isTemporarilyFront
+                ? TEMPORARY_FRONT_Z_INDEX
+                : VOTE_BADGE_LAYER_Z_INDEX,
+            }}
+          >
+            {commentCount > 0 ? (
+              <span
+                className="absolute"
+                style={commentBadgeAnchor(
+                  getNoteHeight(note.content, note.fontSize),
+                  decision?.noteId === note.id
+                    ? (decisionPlacement ?? null)
+                    : null,
+                )}
+              >
+                <NoteCommentBadge
+                  count={commentCount}
+                  open={commentOpen}
+                  onOpen={() =>
+                    commentOpen
+                      ? noteComments.onClose()
+                      : noteComments.onOpen(note.id, false)
+                  }
+                />
+              </span>
+            ) : null}
+            {commentOpen && noteComments.inline ? (
+              <NoteCommentPopover
+                key={note.id}
+                noteHeight={getNoteHeight(note.content, note.fontSize)}
+                comments={note.comments ?? []}
+                canWrite={noteComments.canWrite}
+                autoFocus={noteComments.write && noteComments.canWrite}
+                onAdd={(body) => noteComments.onAdd?.(note.id, body)}
+                onDelete={noteComments.onDelete}
+                onClose={noteComments.onClose}
+              />
+            ) : null}
+          </div>
         ) : null}
       </Fragment>
     );

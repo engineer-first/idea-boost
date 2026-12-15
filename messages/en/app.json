@@ -1865,7 +1865,18 @@
     "textTool": "Text",
     "shapeTool": "Shapes",
     "voteTool": "Vote",
-    "voteToolHint": "Place stickers to vote. Press again to leave"
+    "voteToolHint": "Place stickers to vote. Press again to leave",
+    "commentTool": "Comment",
+    "commentToolHint": "Press a note to comment on it. Press again to leave",
+    "commentNoteLabel": "Comment on {content}",
+    "commentCount": "{count, plural, one {# comment} other {# comments}}",
+    "commentPanel": "Comments on this note",
+    "commentList": "Comments",
+    "commentInput": "Write a comment",
+    "commentPlaceholder": "Add a comment",
+    "commentSend": "Send comment",
+    "commentDelete": "Delete comment",
+    "commentLimit": "Up to {max} comments per note"
   },
   "boardMinimap": {
     "label": "Board map",

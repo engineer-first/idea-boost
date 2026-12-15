@@ -3091,6 +3091,8 @@ export function RoomBoard({
         onNoteBringToFront={notes.bringNoteToFront}
         onNoteExclude={candidates.exclude}
         onNoteRestore={candidates.restore}
+        onNoteCommentAdd={notes.addNoteComment}
+        onNoteCommentDelete={notes.deleteNoteComment}
         onGroupCreate={handleGroupCreate}
         onGroupUpdateName={noteGroups.renameGroup}
         onGroupDelete={handleGroupDelete}

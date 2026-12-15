@@ -1631,7 +1631,18 @@
     "textTool": "文字",
     "shapeTool": "図形",
     "voteTool": "投票",
-    "voteToolHint": "シールを貼って投票する。もう一度押すと抜ける"
+    "voteToolHint": "シールを貼って投票する。もう一度押すと抜ける",
+    "commentTool": "コメント",
+    "commentToolHint": "付箋を押してコメントを書く。もう一度押すと抜ける",
+    "commentNoteLabel": "{content} にコメントを書く",
+    "commentCount": "コメント {count} 件",
+    "commentPanel": "付箋のコメント",
+    "commentList": "コメント",
+    "commentInput": "コメントを書く",
+    "commentPlaceholder": "補足を書く",
+    "commentSend": "コメントを送る",
+    "commentDelete": "コメントを消す",
+    "commentLimit": "コメントは {max} 件までです"
   },
   "boardMinimap": {
     "label": "盤面の地図",
