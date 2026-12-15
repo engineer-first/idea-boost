@@ -9012,6 +9012,24 @@ describe("フリーボード", () => {
       window.matchMedia = original;
     });
 
+    it("PRD の札に角のつまみを出さない（札は全画面で開いて読み、盤面は指で動かす）", () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(null, { status: 404 })),
+      );
+      connectWithSnapshot([], {
+        phase: { kind: "free" },
+        boardMode: "free",
+        continuation: buildRoomContinuation(),
+        prdCard: { x: 40, y: 80, width: 720 },
+      });
+      const card = screen.getByRole("region", { name: "PRD" });
+      // 幅は PC と同じに出す。
+      expect(card).toHaveInlineStyle({ transform: "scale(2)" });
+      expect(card.querySelector("[data-prd-card-corner]")).toBeNull();
+      vi.unstubAllGlobals();
+    });
+
     it("ペンを選んで描け、もう一度押すとやめる。「…」に使う道具の切り替えは無い", () => {
       const { socket } = connectWithSnapshot([], {
         phase: { kind: "free" },

@@ -8,6 +8,7 @@ import {
 import {
   prdCardHeadRect,
   prdCardRect,
+  prdCardRevealRect,
   prdCardScale,
   resizePrdCard,
 } from "./prd-card-size";
@@ -95,5 +96,17 @@ describe("prdCardHeadRect", () => {
   it("短い札はそのまま返す", () => {
     const short = { x: 1, y: 2, width: 360, height: 200 };
     expect(prdCardHeadRect(short)).toEqual(short);
+  });
+});
+
+describe("prdCardRevealRect", () => {
+  const long = { x: 1, y: 2, width: 360, height: 1500 };
+
+  it("札の上で読み書きする画面では、縦に長い札の頭へ寄る", () => {
+    expect(prdCardRevealRect(long, true)).toEqual(prdCardHeadRect(long));
+  });
+
+  it("札の上では読まない画面（スマホ縦）では、札を丸ごと入れる", () => {
+    expect(prdCardRevealRect(long, false)).toEqual(long);
   });
 });

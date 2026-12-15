@@ -93,8 +93,8 @@ import {
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import {
   type PrdCardRect,
-  prdCardHeadRect,
   prdCardRect,
+  prdCardRevealRect,
 } from "../logic/prd-card-size";
 import { prdInlineReadable } from "../logic/prd-inline-zoom";
 import { roomStepKindOf } from "../logic/room-analytics";
@@ -1878,9 +1878,11 @@ export function RoomBoard({
   const prdRevealPending = useRef(false);
   const revealWorldCenter = boardInteractions.revealWorldCenter;
   // 札へ寄るときは札の頭へ寄る。縦に長い札を丸ごと入れると、文字が読めない倍率まで引いてしまう。
+  // スマホ縦は札を全画面で開いて読むので、盤面では丸ごと入れる。
   const prdCardHead = useMemo(
-    () => (prdCardBounds ? prdCardHeadRect(prdCardBounds) : null),
-    [prdCardBounds],
+    () =>
+      prdCardBounds ? prdCardRevealRect(prdCardBounds, !isPhoneBoard) : null,
+    [prdCardBounds, isPhoneBoard],
   );
   const revealPrdCard = useCallback(
     (head: PrdCardRect) =>

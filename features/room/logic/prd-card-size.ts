@@ -61,6 +61,17 @@ export function prdCardHeadRect(rect: PrdCardRect): PrdCardRect {
 }
 
 /**
+ * 札へ寄るときに画面へ入れる枠。札の上で読み書きする画面では頭へ寄り、
+ * 札の上では読まない画面（スマホ縦。札は全画面で開く）では丸ごと入れて、周りの盤面を指で動かせるようにする。
+ */
+export function prdCardRevealRect(
+  rect: PrdCardRect,
+  readsOnCard: boolean,
+): PrdCardRect {
+  return readsOnCard ? prdCardHeadRect(rect) : rect;
+}
+
+/**
  * 角を引いた量（板の座標）から、新しい枠を決める。向かいの角を止め、縦横の比を保つ。
  * 横と縦で引いた量が違うときは、大きくなるほうに合わせる（横だけ・縦だけ外へ引いても大きくなる）。
  */
