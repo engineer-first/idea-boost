@@ -5,14 +5,17 @@
 
 ## 結論
 
-- 経路は `ideaboost.dev/api/*` → `idea-flow-api` の 1 本。Cloudflare のゾーンに人が 1 度だけ置く。
+- 経路は `ideaboost.dev/api/*` → `idea-flow-api` の 1 本。Cloudflare のゾーンに 1 度だけ置く。本番には 2026-12-15 に置いた。
 - `workers/wrangler.jsonc` には書かない。書くと、デプロイのたびにゾーンの経路を変える権限が要る。本番のデプロイ用のトークンはその権限を持たないので、API の Worker の更新だけが済んだ所でデプロイが止まる（2026-12-15 に起きた）。
 - 経路が無くても動く。その間は、アプリの Worker がサービスバインディングで `/api` を API の Worker へ渡す。経路は速さのためだけにある。
 - 専用環境（IP の許可リストを使う環境）には置かない（[入室・保存期間・接続元の設定](access-controls.md)）。
 
 ## 置く
 
-Cloudflare のダッシュボードで、ゾーンの経路を変えられる人が行う（1 分ほど）。
+ダッシュボードか API のどちらかで置く。デプロイ用のトークンには権限が無いので使わない。
+
+- API で置くとき：`ideaboost` アカウントのゾーンに `Zone Read` と `Workers Routes Write` だけを持つ 10 分で切れるトークンを作り、`POST /zones/<zone_id>/workers/routes`（`{"pattern": "ideaboost.dev/api/*", "script": "idea-flow-api"}`）を送る。使い終えたらトークンを消す。2026-12-15 は AI がこの形で置いた。戻すときは同じトークンで `DELETE /zones/<zone_id>/workers/routes/<route_id>`。
+- 人が置くとき：Cloudflare のダッシュボードで、ゾーンの経路を変えられる人が行う（1 分ほど）。
 
 1. Workers & Pages を開き、`idea-flow-api` を選ぶ。
 2. Settings → Domains & Routes → Add → Route を選ぶ。
