@@ -19,6 +19,7 @@ import {
 import { listMembers } from "./members";
 import { getPhase } from "./phase";
 import { getSharingState, saveSharingState } from "./sharing-state";
+import { saveTimerState } from "./timer";
 
 // 共有のステップで全員の発表が終わったら、誰も押さなくても次のステップへの予告を出す。
 
@@ -191,6 +192,26 @@ describe("全員の発表が終わった時の予告", () => {
     expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
       trigger: "sharing",
     });
+  });
+
+  it("延長した最後の番の時間が切れ、次の操作で交代して一巡しても、その場で出す", async () => {
+    const { roomId, a, b } = await setupLastTurn();
+    // 延長を使った 1 分が切れたまま、alarm より先にほかの操作が届く。
+    await runInRoomDO(roomId, (_room, state) => {
+      saveTimerState(state.storage.sql, {
+        status: "running",
+        endsAt: Date.now() - 1,
+        durationMs: 60000,
+        extensionUsed: true,
+      });
+    });
+    b.ws.send(JSON.stringify({ type: "cursor:update", x: 10, y: 10 }));
+    // 交代の配信を受け取った時点で、同じ操作の中で予告も出ている（後の alarm を待たない）。
+    const completed = await nextOfType(a, "sharing:updated");
+    expect(completed.sharing.status).toBe("complete");
+    expect(await noticeRows(roomId)).toEqual([
+      expect.objectContaining({ cause: "sharing" }),
+    ]);
   });
 
   it("1 人のルームでは、共有のステップに入っても出さない", async () => {
