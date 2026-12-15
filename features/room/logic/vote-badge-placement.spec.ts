@@ -99,4 +99,23 @@ describe("voteBadgePlacementsOnBoard", () => {
     const placement = placements([decided, n]).get("n")?.placement;
     expect(placement?.shift).toBeGreaterThan(0);
   });
+
+  it("同じ並びは、盤面のどこ（負の座標や半端な座標）に置いても、札を同じ整数の幅だけずらす", () => {
+    const shiftAt = (dx: number) => {
+      const decided = make("d", 230 + dx, 150, {
+        votes: 0,
+        z: 9,
+        stamp: "top-left",
+      });
+      const n = make("n", dx, 0, { z: 1 });
+      return placements([decided, n]).get("n")?.placement.shift;
+    };
+    const expected = shiftAt(0);
+    expect(expected).toBeGreaterThan(0);
+    expect(Number.isInteger(expected)).toBe(true);
+    for (let dx = -900; dx <= 100; dx += 7) {
+      expect([dx, shiftAt(dx)]).toEqual([dx, expected]);
+      expect([dx + 0.3, shiftAt(dx + 0.3)]).toEqual([dx + 0.3, expected]);
+    }
+  });
 });

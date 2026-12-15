@@ -1540,7 +1540,7 @@ export function NoteCard({
         )
       : null;
 
-  // 盤面が置き方を決めない所（2軸マップなど）でも、右下のはんこには重ねない。
+  // 盤面が置き方を渡さない所（付箋を単体で描く所）でも、右下のはんこには重ねない。
   const voteBadgeShift =
     voteBadgePlacement?.shift ??
     (isDecided && decisionPlacement?.stampCorner === "bottom-right"
@@ -1618,7 +1618,6 @@ export function NoteCard({
     voteBadgeItems.length > 0 ? (
       <div
         data-testid="note-vote-badge"
-        data-corner="bottom-right"
         data-shift={voteBadgeShift || undefined}
         data-raised={voteBadgePlacement?.raised || undefined}
         className={`pointer-events-none absolute flex items-center gap-1 ${VOTE_BADGE_POSITION_CLASS} ${

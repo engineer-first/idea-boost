@@ -7660,10 +7660,15 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     );
     const card = screen.getByTestId("note-card");
     card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
-    const sticker = card.querySelector<HTMLElement>(
-      '[data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
+    // 票の札は付箋の重なりと別の、前の層に描く（2 軸マップでも同じ）。
+    const sticker = document.querySelector<HTMLElement>(
+      '[data-testid^="board-vote-badge-"] [data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
     );
     if (!sticker) throw new Error("自分のシールがありません");
+    // 札の層の枠は付箋と同じ位置・大きさに置く。押した位置は、この枠から付箋の中の割合に直す。
+    const frame = sticker.closest<HTMLElement>("[data-note-id]");
+    if (!frame) throw new Error("札の枠がありません");
+    frame.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
     for (let tap = 0; tap < 2; tap += 1) {
       fireEvent.pointerDown(sticker, {
         pointerId: 9 + tap,
@@ -7710,11 +7715,10 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     fireEvent.click(
       screen.getByRole("button", { name: /客観 需要ありそうシール 残り/ }),
     );
-    const sticker = screen
-      .getByTestId("note-card")
-      .querySelector<HTMLElement>(
-        '[data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
-      );
+    // 票の札は付箋の重なりと別の、前の層に描く（2 軸マップでも同じ）。
+    const sticker = document.querySelector<HTMLElement>(
+      '[data-testid^="board-vote-badge-"] [data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
+    );
     if (!sticker) throw new Error("自分のシールがありません");
     fireEvent.pointerDown(sticker, {
       pointerId: 12,

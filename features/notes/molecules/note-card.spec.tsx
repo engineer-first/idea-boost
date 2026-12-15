@@ -962,7 +962,6 @@ describe("NoteCard", () => {
       });
       const badge = screen.getByTestId("note-vote-badge");
       expect(badge).toContainElement(sticker);
-      expect(badge).toHaveAttribute("data-corner", "bottom-right");
       expect(screen.getByRole("textbox")).not.toHaveClass("pb-12");
     });
 
@@ -1127,7 +1126,6 @@ describe("NoteCard", () => {
       ).toBeInTheDocument();
       const badge = screen.getByTestId("note-vote-badge");
       const groups = screen.getAllByRole("img", { name: /シール \d+票/ });
-      expect(badge).toHaveAttribute("data-corner", "bottom-right");
       expect(badge).toContainElement(groups[0]);
       expect(screen.getByRole("textbox")).not.toHaveClass("pb-12");
       expect(groups[0]).toHaveAccessibleName("「イチオシ！」シール 3票");
@@ -1245,7 +1243,6 @@ describe("NoteCard", () => {
       });
 
       const badge = screen.getByTestId("note-vote-badge");
-      expect(badge).toHaveAttribute("data-corner", "bottom-right");
       expect(badge).toHaveAttribute(
         "data-shift",
         String(VOTE_BADGE_STAMP_SHIFT),
@@ -1309,7 +1306,6 @@ describe("NoteCard", () => {
       });
 
       const badge = screen.getByTestId("note-vote-badge");
-      expect(badge).toHaveAttribute("data-corner", "bottom-right");
       expect(badge).toHaveStyle({ transform: "translateX(-24px)" });
       expect(badge).toHaveAttribute("data-raised", "true");
     });

@@ -143,6 +143,10 @@ function overlaps(a: VoteBadgeRect, b: VoteBadgeRect, gap = 0): boolean {
   );
 }
 
+// 座標の計算で出る端数の誤差（1e-13 ほど）を「掛かっている」と数えないための幅（px）。
+// これが無いと、ずらした直後も同じ相手に当たり続け、盤面の場所によって置き方が変わる。
+const SHIFT_EPSILON_PX = 0.001;
+
 /**
  * 票の札の置き方を決める。札はどの付箋でも右下に貼り、ほかの角へは移さない
  * （どの付箋の票かを、いつも同じ所で探せるようにする）。
@@ -167,14 +171,13 @@ export function placeVoteBadge({
   badges?: readonly VoteBadgeRect[];
   stampCorner?: VoteBadgeStampCorner;
 }): { shift: number; raised: boolean } {
-  // 札の左の端が、左下に貼ったときの位置（付箋の左へ 8px はみ出す）を越えない範囲でずらす。
+  // 自分のはんこは、札より幅の狭い付箋でも必ず避ける（札が付箋の左へはみ出してよい）。
+  const start = stampCorner === "bottom-right" ? VOTE_BADGE_STAMP_SHIFT : 0;
+  // ほかの札を避けるときは、札の左の端が、左下に貼ったときの位置（付箋の左へ 8px はみ出す）を
+  // 越えない範囲でずらす。
   const maxShift = Math.max(
-    0,
+    start,
     note.width + 2 * VOTE_BADGE_OUTSET_X - badge.width,
-  );
-  const start = Math.min(
-    stampCorner === "bottom-right" ? VOTE_BADGE_STAMP_SHIFT : 0,
-    maxShift,
   );
   const right = voteBadgeRect(note, badge).x + badge.width;
   let shift = start;
@@ -183,13 +186,16 @@ export function placeVoteBadge({
   for (let tries = 0; tries <= badges.length; tries++) {
     const rect = voteBadgeRect(note, badge, shift);
     const hit = badges.find((other) =>
-      overlaps(rect, other, VOTE_BADGE_GAP_PX),
+      overlaps(rect, other, VOTE_BADGE_GAP_PX - SHIFT_EPSILON_PX),
     );
     if (hit === undefined) {
       clear = true;
       break;
     }
-    const next = right - (hit.x - VOTE_BADGE_GAP_PX);
+    // 付箋の位置が半端な値でも、ずらす幅は整数にする（置き方の値を増やさず、札をにじませない）。
+    const next = Math.ceil(
+      right - (hit.x - VOTE_BADGE_GAP_PX) - SHIFT_EPSILON_PX,
+    );
     if (next <= shift || next > maxShift) break;
     shift = next;
   }

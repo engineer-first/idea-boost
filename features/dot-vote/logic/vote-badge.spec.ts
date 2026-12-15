@@ -140,6 +140,17 @@ describe("placeVoteBadge", () => {
     expect(voteBadgeRect(note, badge, VOTE_BADGE_STAMP_SHIFT).y).toBe(142);
   });
 
+  it("札より幅の狭い付箋でも、右下の決定のはんこは避けて、その左へずらす", () => {
+    expect(
+      placeVoteBadge({
+        note: { x: 0, y: 0, width: 96, height: 60 },
+        badge: { width: 98, height: VOTE_BADGE_HEIGHT },
+        others: [],
+        stampCorner: "bottom-right",
+      }).shift,
+    ).toBe(VOTE_BADGE_STAMP_SHIFT);
+  });
+
   it("ずらした先で隣の付箋に掛かるときも、縁取って前に出す", () => {
     expect(
       placeVoteBadge({

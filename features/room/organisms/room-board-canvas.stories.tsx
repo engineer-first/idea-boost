@@ -315,6 +315,34 @@ export const ResultVoteBadgesOnOverlappingNotes: Story = {
   },
 };
 
+// ほぼ同じ所に重ねた 2 枚。札どうしがぶつかるので、後ろの付箋の札を下の辺に沿って左へずらす。
+export const ResultVoteBadgesShiftedAlongBottomEdge: Story = {
+  args: {
+    phase: buildPhaseStep(5),
+    permissions: getBoardPermissions(buildPhaseStep(5)),
+    notes: [
+      buildNote({
+        id: "stack-back",
+        content: "駅前にベンチを増やす",
+        x: 300,
+        y: 120,
+        color: "blue",
+        stackOrder: 1,
+        dotVotes: overlappingVotes(0, 3),
+      }),
+      buildNote({
+        id: "stack-front",
+        content: "雨の日の傘の貸し出し",
+        x: 340,
+        y: 128,
+        color: "yellow",
+        stackOrder: 2,
+        dotVotes: overlappingVotes(0, 3),
+      }),
+    ],
+  },
+};
+
 export const ResultVoteBadgesOnOverlappingBubbles: Story = {
   args: {
     phase: buildPhaseStep(5),
@@ -328,7 +356,7 @@ export const ResultVoteBadgesOnOverlappingBubbles: Story = {
 };
 
 // 四隅とも隣の付箋に掛かり、下の隣を決定して前に出した付箋（札は付箋より前の層に描くので隠れない）、
-// 票の多い付箋、札どうしが向かい合う 2 枚、票のある除外した付箋（札も付箋と同じく弱める）を並べる。
+// 票の多い付箋、横に並ぶ 2 枚、票のある除外した付箋（札も付箋と同じく弱める）を並べる。
 export const ResultVoteBadgesSurroundedByDecidedNote: Story = {
   args: {
     phase: buildPhaseStep(5),

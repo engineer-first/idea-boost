@@ -44,16 +44,19 @@ export function voteBadgePlacementsOnBoard<T extends BoardNote>(
     countsOf,
     zIndexOf,
     stampCornerOf,
+    sizeOf = (note) => boardNoteSize(note, noteStyle),
   }: {
     noteStyle: NoteStyle;
     countsOf: (note: T) => { subjective: number; objective: number } | null;
     zIndexOf: (note: T) => number;
     stampCornerOf: (note: T) => VoteBadgeStampCorner | undefined;
+    /** 付箋を描く大きさ。渡さなければ盤面の付箋の大きさ（2 軸マップは高さを打ち切って描くので渡す）。 */
+    sizeOf?: (note: T) => { width: number; height: number };
   },
 ): Map<string, BoardVoteBadgePlacement> {
   const boxes = notes.map((note) => ({
     note,
-    rect: { x: note.x, y: note.y, ...boardNoteSize(note, noteStyle) },
+    rect: { x: note.x, y: note.y, ...sizeOf(note) },
     stackOrder: zIndexOf(note),
   }));
   // 決定した付箋は 1.1 倍に広げて描き、角にはんこが付く。ほかの札はその広がりとはんこを避ける
@@ -100,16 +103,17 @@ export function voteBadgePlacementsOnBoard<T extends BoardNote>(
   return placements;
 }
 
-// 決定した付箋を広げる倍率と、はんこの大きさ・はみ出し（sticky-note.css の .sticky-note-stamp）。
-const DECIDED_SCALE = 1.1;
+// 決定した付箋を四方へ広げる割合（1.1 倍に描く分）と、はんこの大きさ・はみ出し
+// （sticky-note.css の .sticky-note-stamp）。
+const DECIDED_GROW = 0.1;
 const STAMP_SIZE = 64;
 const STAMP_OUTSET_X = 36;
 const STAMP_OUTSET_Y = 32;
 
 /** 決定した付箋を広げた後の紙面。広げる起点に寄らず収まるよう、四方へ広げた分を見込む。 */
 function decidedRect(rect: VoteBadgeRect): VoteBadgeRect {
-  const dx = rect.width * (DECIDED_SCALE - 1);
-  const dy = rect.height * (DECIDED_SCALE - 1);
+  const dx = rect.width * DECIDED_GROW;
+  const dy = rect.height * DECIDED_GROW;
   return {
     x: rect.x - dx,
     y: rect.y - dy,

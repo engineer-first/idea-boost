@@ -176,6 +176,8 @@ test.each([
       const note = page.getByTestId(
         "idea-value-feasibility-map-note-map-workspace-shared-5",
       );
+      // 票の札は付箋の重なりと別の、どの付箋より前の層に描く。
+      const badge = page.getByTestId("board-vote-badge-map-workspace-shared-5");
       const before = await note.boundingBox();
       await page
         .getByRole("button", {
@@ -190,7 +192,7 @@ test.each([
         })
         .click();
       await expect
-        .poll(() => note.getByTestId(`dot-vote-sticker-image-${kind}`).count())
+        .poll(() => badge.getByTestId(`dot-vote-sticker-image-${kind}`).count())
         .toBe(1);
       await expect
         .poll(() =>
@@ -202,14 +204,14 @@ test.each([
             .count(),
         )
         .toBe(1);
-      await note
+      await badge
         .getByRole("button", {
           name: `${label}シール 1票を取り消す`,
           exact: true,
         })
         .click();
       await expect
-        .poll(() => note.getByTestId(`dot-vote-sticker-image-${kind}`).count())
+        .poll(() => badge.getByTestId(`dot-vote-sticker-image-${kind}`).count())
         .toBe(0);
       expect(await note.boundingBox()).toEqual(before);
       await page.screenshot({ path: `${output}/voting-${kind}.png` });
@@ -229,8 +231,12 @@ test("3-5の固定マップで投票結果を表示し、採用する付箋を�
       "idea-value-feasibility-map-note-map-workspace-shared-5",
     );
     const before = await note.boundingBox();
+    // 票の札は付箋の重なりと別の、どの付箋より前の層に描く。
     expect(
-      await note.getByTestId("dot-vote-badge-count-objective").textContent(),
+      await page
+        .getByTestId("board-vote-badge-map-workspace-shared-5")
+        .getByTestId("dot-vote-badge-count-objective")
+        .textContent(),
     ).toBe("6");
     await note.getByRole("button", { name: /採用するアイデア:/ }).click();
     await expect

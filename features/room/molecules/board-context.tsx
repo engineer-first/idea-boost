@@ -183,10 +183,7 @@ export function BoardContext({
                 // （参照欄の枠で右が切れないよう、横には出さない）。
                 voteBadge={
                   disclosure.reference?.dotVotes ? (
-                    <span
-                      data-corner="bottom-right"
-                      className="absolute right-14 -bottom-5 flex gap-1"
-                    >
+                    <span className="absolute right-14 -bottom-5 flex gap-1">
                       <DotVoteSticker
                         kind="subjective"
                         phase={disclosure.votePhase}

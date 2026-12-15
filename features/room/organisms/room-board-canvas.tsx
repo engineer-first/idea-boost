@@ -1766,7 +1766,8 @@ export function RoomBoardCanvas({
   // マップはボード上の決まった位置に置き、ほかのステップと同じカメラで拡大・移動する。
   const ideaMapWorldPlane = getIdeaMapWorldLayout(ideaMapSizeLevel).plane;
   // 票の札は、どの付箋でも右下に貼り、どの付箋より前の層に描く（重なった付箋の下に隠さない）。
-  // 2軸マップの付箋は座標が 0〜100 なので、描く位置（盤面の px）に直してから置き方を決める。
+  // 2軸マップの付箋は座標が 0〜100 で、高さを打ち切って描くので、描く位置と大きさ（盤面の px）に
+  // 直してから置き方を決める。
   const voteBadgeNotes = isIdeaValueFeasibilityMapVisible
     ? orderedNotes.map((note) => {
         const { left, top } = getIdeaMapWorldNotePosition(
@@ -1779,6 +1780,15 @@ export function RoomBoardCanvas({
     : orderedNotes;
   const voteBadgePlacements = voteBadgePlacementsOnBoard(voteBadgeNotes, {
     noteStyle,
+    sizeOf: isIdeaValueFeasibilityMapVisible
+      ? (note) => ({
+          width: NOTE_WIDTH,
+          height: Math.min(
+            IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT,
+            getNoteHeight(note.content, note.fontSize),
+          ),
+        })
+      : undefined,
     countsOf: (note) => {
       const mode = noteVoteDisplayMode(note);
       if (mode === "result")
