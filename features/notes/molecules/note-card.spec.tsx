@@ -1284,9 +1284,9 @@ describe("NoteCard", () => {
       layer.remove();
     });
 
-    it("盤面が決めた左へのずれと、前に出して縁取る指定を、右下の札に反映する", () => {
+    it("盤面が決めた左へのずれ・下へ送る幅と、前に出して縁取る指定を、右下の札に反映する", () => {
       setup({
-        voteBadgePlacement: { shift: 24, raised: true },
+        voteBadgePlacement: { shift: 24, drop: 32, raised: true },
         note: buildNote({
           dotVotes: {
             subjective: { count: 2, votedByMe: false, ownCount: 0 },
@@ -1306,7 +1306,9 @@ describe("NoteCard", () => {
       });
 
       const badge = screen.getByTestId("note-vote-badge");
-      expect(badge).toHaveStyle({ transform: "translateX(-24px)" });
+      expect(badge).toHaveStyle({
+        transform: "translateX(-24px) translateY(32px)",
+      });
       expect(badge).toHaveAttribute("data-raised", "true");
     });
 
