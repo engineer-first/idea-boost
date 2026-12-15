@@ -102,6 +102,7 @@ import {
   CreationExpired,
   CreationGone,
   CreationUpdateRequired,
+  creationRoomIdToPrepare,
   getCreationStatus,
   isCreationPublished,
 } from "./lib/room-creation";
@@ -282,6 +283,25 @@ async function handleCreateRoom(
       },
       403,
     );
+  // 作るルームの RoomDO を先に起こし、名前の確認とテーブル作りを、下の D1 と
+  // AccountDO の処理（前のルームからの退出を含む）と並べて進める。失敗しても作成は続ける。
+  const warming = creationRoomIdToPrepare(session.sub, body.data.requestId)
+    .then((roomId) =>
+      roomId === null ? undefined : roomStub(env, roomId).prepareForCreation(),
+    )
+    .catch(() => {});
+  try {
+    return await createRoomFor(env, session, body.data);
+  } finally {
+    await warming;
+  }
+}
+
+async function createRoomFor(
+  env: ApiWorkerEnv,
+  session: VerifiedSession,
+  input: z.infer<typeof CreateRoomInputSchema>,
+): Promise<Response> {
   await ensureUser(env.DB, {
     id: session.sub,
     email: session.email,
@@ -290,7 +310,7 @@ async function handleCreateRoom(
   try {
     const result = await accountStub(env, session.sub).prepare(
       session.sub,
-      { kind: "create", input: body.data },
+      { kind: "create", input },
       true,
     );
     if (result.kind === "ready")

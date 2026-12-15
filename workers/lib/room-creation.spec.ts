@@ -1,7 +1,12 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { isUuid } from "../../contracts/ids";
 import { buildPhaseStep } from "../../contracts/phase.fixture";
-import { issueCreationId } from "../../contracts/room-creation";
+import {
+  issueCreationId,
+  ROOM_CREATION_FUTURE_MS,
+  ROOM_CREATION_WINDOW_MS,
+} from "../../contracts/room-creation";
 import { savePhase } from "../room/phase";
 import { runInRoomDO, sessionCookieFor } from "../test-helpers";
 import { ensureUser } from "./db";
@@ -9,6 +14,8 @@ import {
   CreationConflict,
   CreationGone,
   completeRoomCreation,
+  creationRoomId,
+  creationRoomIdToPrepare,
   readCreationRequest,
   reserveRoomCreation,
 } from "./room-creation";
@@ -359,3 +366,51 @@ it.each(["completed", "disbanded", "expired"])(
     ).toBe(creation.room_id);
   },
 );
+
+describe("新しいルームの RoomDO を先に起こす", () => {
+  it("新しい作成の予約は、作る人と作成要求から決まるルーム ID を使う", async () => {
+    const { requestId } = issueCreationId();
+    const roomId = await creationRoomId(USER.sub, requestId);
+    expect(isUuid(roomId)).toBe(true);
+    expect(await creationRoomId(USER.sub, requestId.toUpperCase())).toBe(
+      roomId,
+    );
+    expect(await creationRoomId(OUTSIDER.sub, requestId)).not.toBe(roomId);
+    expect(
+      await creationRoomId(USER.sub, issueCreationId().requestId),
+    ).not.toBe(roomId);
+    expect((await reserve("test", requestId)).room_id).toBe(roomId);
+  });
+
+  it("起こすのは、受付の期限内の作成要求だけ（期限切れ・旧い形・未来の要求では起こさない）", async () => {
+    const now = Date.now();
+    const fresh = issueCreationId(now).requestId;
+    expect(await creationRoomIdToPrepare(USER.sub, fresh, now)).toBe(
+      await creationRoomId(USER.sub, fresh),
+    );
+    const expired = issueCreationId(now - ROOM_CREATION_WINDOW_MS).requestId;
+    expect(await creationRoomIdToPrepare(USER.sub, expired, now)).toBeNull();
+    const future = issueCreationId(now + ROOM_CREATION_FUTURE_MS + 1).requestId;
+    expect(await creationRoomIdToPrepare(USER.sub, future, now)).toBeNull();
+    expect(
+      await creationRoomIdToPrepare(USER.sub, crypto.randomUUID(), now),
+    ).toBeNull();
+  });
+
+  it("先に起こした RoomDO は、作るまで在籍者も作成の印も持たず、作るとそのルームになる", async () => {
+    const { requestId } = issueCreationId();
+    const roomId = await creationRoomId(USER.sub, requestId);
+    const stub = env.ROOM_DO.get(env.ROOM_DO.idFromName(roomId));
+    await stub.prepareForCreation();
+    expect(await stub.isMember(USER.sub)).toBe(false);
+    await runInRoomDO(roomId, (_instance, state) => {
+      expect(
+        state.storage.sql.exec("SELECT 1 FROM room_creation_marker").toArray(),
+      ).toHaveLength(0);
+    });
+    const response = await post(requestId, "test");
+    expect(response.status).toBe(200);
+    expect((await response.json<{ roomId: string }>()).roomId).toBe(roomId);
+    expect(await stub.isMember(USER.sub)).toBe(true);
+  });
+});
