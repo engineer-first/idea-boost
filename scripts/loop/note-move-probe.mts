@@ -1099,6 +1099,8 @@ const scenarios: Scenario[] = [
         dy: panelBottom + 40 - note.y,
         steps: 12,
       });
+      if (process.env.NOTE_MOVE_PROBE_VIDEO)
+        console.error(`動画: ${await sharer.page.video()?.path()}`);
       await settle([sharer, watcher], since);
       await wait(600);
       record(
