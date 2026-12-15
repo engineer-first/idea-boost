@@ -6,15 +6,11 @@
   "name": "idea-flow-api",
   "account_id": "b50fc9e60dea7830912d07e616822266",
   "triggers": { "crons": ["0 * * * *"] },
-  // ブラウザからの /api（WebSocket の握手を含む）は、アプリの Worker を通さずここへ直接届ける
-  // （ADR 0067）。同じホストのカスタムドメイン（アプリの Worker）より先に、この経路が受ける。
-  // サーバー側（Next.js）からはこれまでどおりサービスバインディングで届く。
-  // 専用環境の写しでは、この経路を消す（docs/operations/dedicated-environment.md）。
-  "routes": [
-    { "pattern": "ideaboost.dev/api/*", "zone_name": "ideaboost.dev" }
-  ],
-  // 経路があると wrangler は workers.dev を既定で閉じる。経路を足しただけで入口の数を変えないよう、
-  // これまでどおり開けておく（専用環境の写しでは false にする）。
+  // ブラウザからの /api（WebSocket を含む）をこの Worker が直接受ける経路（ideaboost.dev/api/*）は、
+  // Cloudflare のゾーンに置く（ADR 0067、docs/operations/api-route.md）。ここに "routes" を書かない。
+  // 書くと、デプロイのたびにゾーンの経路を変える権限が要り、権限の無いデプロイが途中で止まる。
+  // 経路が無い間・無い入口では、アプリの Worker がサービスバインディングで転送する。
+  // workers.dev の入口はこれまでどおり開けておく（専用環境の写しでは false にする）。
   "workers_dev": true,
   "main": "api-worker.ts",
   "dev": { "port": 8787 },
