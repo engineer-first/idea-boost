@@ -170,7 +170,7 @@ Google ログインを確認する場合は、Google Cloud Console で OAuth ク
 | Worker | 設定ファイル | 役割 |
 | - | - | - |
 | `idea-flow-app` | `wrangler.jsonc` | UI（Next.js / OpenNext）+ サーバー側から `/api/*` を service binding で呼ぶ |
-| `idea-flow-api` | `workers/wrangler.jsonc` | REST + WebSocket（D1 / RoomDO への唯一の入口）。ブラウザからの `/api/*` を同じホストの経路で直接受ける（[ADR 0067](docs/adr/0067-browser-api-direct-to-api-worker.md)） |
+| `idea-flow-api` | `workers/wrangler.jsonc` | REST + WebSocket（D1 / RoomDO への唯一の入口）。ブラウザからの `/api/*` を同じホストの経路で直接受ける（経路は Cloudflare の側に置く。[ADR 0067](docs/adr/0067-browser-api-direct-to-api-worker.md)） |
 
 **本番の更新方法:** 開発PRを `develop` にマージし、CIと公開範囲を確認します。最新の `develop` を取得してClaude Codeで `/release` → 内容確認・必要なら `edit` → `release`。GitHub上のdevelop全体が対象です。Promote Releaseが `release` を更新し、Deployの品質ゲート → D1 → API → App → health → GitHub Releaseへ進みます。SkillなしのActions操作、実行ブランチ、手動公開と復旧は [本番リリース手順書](https://engineer-first.github.io/idea-boost/release-flow/) に記載しています。Actionsには `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `vars.NEXT_PUBLIC_SITE_URL` の設定が必要です。
 

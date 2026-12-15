@@ -16,7 +16,7 @@ flowchart LR
   Room -->|保全後に非同期反映| D1
 ```
 
-ブラウザからの`/api`（WebSocketを含む）は、同じホストのまま、ゾーンの経路でapi-workerが直接受ける（[ADR 0067](../adr/0067-browser-api-direct-to-api-worker.md)）。app-workerの`/api`転送は、経路の無い入口（専用環境・workers.dev・手元の確認）のために残す。`/api`の入口の確認はapi-workerの中に置く。
+ブラウザからの`/api`（WebSocketを含む）は、同じホストのまま、ゾーンの経路でapi-workerが直接受ける（[ADR 0067](../adr/0067-browser-api-direct-to-api-worker.md)）。経路はCloudflareの側に置き、設定ファイルには書かない（[経路の手順](../operations/api-route.md)）。app-workerの`/api`転送は、経路の無い間と、経路の無い入口（専用環境・workers.dev・手元の確認）のために残す。`/api`の入口の確認はapi-workerの中に置く。
 
 UI / Server Actions / api-worker / RoomDOの境界を保つ。ブラウザにセッション秘密や特権アクセスを置かず、境界のデータ形は`contracts/`に定義する。Next側のデータ取得は`lib/api-client.ts`、Workerの入口は`workers/api-worker.ts`。Google OIDCでログインし、HS256 JWT Cookieのセッションを各保護境界で検証する。
 
