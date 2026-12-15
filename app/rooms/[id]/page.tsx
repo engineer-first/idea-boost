@@ -69,6 +69,11 @@ export default async function RoomPage({
     );
   }
 
+  // メンバー一覧は読むだけの問い合わせなので、完了の確認・ルームの問い合わせと並べて始める。
+  // 使うのは盤面を出すときだけ。非 2xx・不正ボディ・ネットワーク障害でも snapshot で
+  // 復元できるので、空配列へ倒す。
+  const membersRequest = readInitialMembers(id);
+
   // 完了時の閲覧権は退出後も残るため、現在の在籍より先に確認する。
   let completed: Response;
   try {
@@ -125,21 +130,7 @@ export default async function RoomPage({
   }
 
   // メンバー一覧を SSR で取得して初回描画時の flicker を抑える。
-  // 非 2xx・不正ボディ・ネットワーク障害でも snapshot で復元できるので空配列へ。
-  let initialMembers: ProtocolMember[] = [];
-  try {
-    const membersRes = await apiFetch(`/api/rooms/${id}/members`);
-    const membersParsed = membersRes.ok
-      ? RoomMembersResponseSchema.safeParse(
-          await membersRes.json().catch(() => null),
-        )
-      : null;
-    if (membersParsed?.success) {
-      initialMembers = membersParsed.data.members;
-    }
-  } catch {
-    initialMembers = [];
-  }
+  const initialMembers = await membersRequest;
 
   // 本番は設定値、Previewはgatewayが確認したPRのoriginから招待URLを作る。
   const inviteUrl = buildInviteUrl(
@@ -199,4 +190,18 @@ export default async function RoomPage({
       {content}
     </RoomAdmissionGate>
   );
+}
+
+async function readInitialMembers(id: string): Promise<ProtocolMember[]> {
+  try {
+    const membersRes = await apiFetch(`/api/rooms/${id}/members`);
+    const membersParsed = membersRes.ok
+      ? RoomMembersResponseSchema.safeParse(
+          await membersRes.json().catch(() => null),
+        )
+      : null;
+    return membersParsed?.success ? membersParsed.data.members : [];
+  } catch {
+    return [];
+  }
 }

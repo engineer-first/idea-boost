@@ -160,6 +160,25 @@ it("退出済みの完了時閲覧者は現在の在籍判定より先に再訪�
   );
   expect(mocks.api).not.toHaveBeenCalledWith(`/api/rooms/${id}`);
 });
+it("メンバーの問い合わせは、完了の確認とルームの問い合わせを待たずに始める", async () => {
+  const answer = mocks.api.getMockImplementation();
+  let releaseCompleted = () => {};
+  const completedGate = new Promise<void>((resolve) => {
+    releaseCompleted = resolve;
+  });
+  mocks.api.mockImplementation(async (path: string) => {
+    if (path.startsWith("/api/completed-rooms/")) await completedGate;
+    return answer?.(path);
+  });
+  const page = RoomPage({ params: Promise.resolve({ id }) });
+  await vi.waitFor(() =>
+    expect(mocks.api).toHaveBeenCalledWith(`/api/rooms/${id}/members`),
+  );
+  expect(mocks.api).not.toHaveBeenCalledWith(`/api/rooms/${id}`);
+  releaseCompleted();
+  render(await page);
+  expect(screen.getByText("通常のボード")).toBeInTheDocument();
+});
 it("完了状態の確認が通信失敗したら再取得できる画面へ進む", async () => {
   mocks.api.mockRejectedValue(new Error("connection lost"));
   await expect(RoomPage({ params: Promise.resolve({ id }) })).rejects.toThrow(
@@ -238,6 +257,29 @@ it("startは盤面へ控えなしで入れる残り時間をロビーへ渡す",
   const until = Number(lobby.getAttribute("data-fresh-entry-until"));
   expect(until).toBeGreaterThanOrEqual(before + 600000);
   expect(until).toBeLessThanOrEqual(Date.now() + 600000);
+});
+
+it("startでも、メンバーの問い合わせはルームの問い合わせを待たずに始める", async () => {
+  let releaseRoom = () => {};
+  const roomGate = new Promise<void>((resolve) => {
+    releaseRoom = resolve;
+  });
+  mocks.api.mockImplementation(async (path: string) => {
+    if (path === `/api/rooms/${id}`) await roomGate;
+    return Response.json(
+      path.endsWith("/members")
+        ? { members: [] }
+        : { roomId: id, inviteCode: "ABCDEF", phase: { kind: "lobby" } },
+    );
+  });
+  const Page = (await import("./start/page")).default;
+  const page = Page({ params: Promise.resolve({ id }) });
+  await vi.waitFor(() =>
+    expect(mocks.api).toHaveBeenCalledWith(`/api/rooms/${id}/members`),
+  );
+  releaseRoom();
+  render(await page);
+  expect(screen.getByTestId("lobby")).toBeInTheDocument();
 });
 
 it.each(["board", "start"])(
