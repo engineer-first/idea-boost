@@ -34,16 +34,15 @@ it("本番の api-worker は、自分の AI からつなぐ OAuth の保存先 O
 
 // WebSocket の握手などブラウザからの /api は、アプリの Worker（Next.js を含む大きな bundle）を
 // 起こさずに api-worker へ直接届ける（ADR 0067）。
-it("本番の api-worker は ideaboost.dev の /api を直接受け、アプリの Worker は同じホストの残りを受ける", () => {
+it("api-worker の設定は /api の経路を持たず、アプリの Worker は ideaboost.dev を受ける", () => {
   const read = (path: string) =>
     unstable_readConfig({
       config: fileURLToPath(new URL(`../${path}`, import.meta.url)),
     });
   const api = read("workers/wrangler.jsonc");
-  expect(api.routes).toEqual([
-    { pattern: "ideaboost.dev/api/*", zone_name: "ideaboost.dev" },
-  ]);
-  // wrangler は、経路があると workers.dev を既定で閉じる。経路を足しただけで入口の数を変えない。
+  // /api を api-worker が直接受ける経路（ideaboost.dev/api/*）は、Cloudflare のゾーンに置く。
+  // 設定に書くと、デプロイのたびにゾーンの経路を変える権限が要り、権限の無いデプロイが途中で止まる。
+  expect(api.routes).toBeUndefined();
   expect(api.workers_dev).toBe(true);
   expect(read("wrangler.jsonc").routes).toEqual([
     {
