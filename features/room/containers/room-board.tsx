@@ -1211,13 +1211,34 @@ export function RoomBoard({
   }, [roomState.decision, roomState.outcomePublished, send]);
 
   const handleLoopPhase = useCallback(
-    (type: "phase:restart-writing" | "phase:revote") => {
+    (type: "phase:restart-writing") => {
       if (memberRemoval.isPending() || isNextPhasePending) return;
       setIsNextPhasePending(true);
       send({
         type,
         expectedPhase: roomState.phase,
         expectedRevision: roomState.phaseRevision,
+      });
+    },
+    [
+      memberRemoval.isPending,
+      isNextPhasePending,
+      send,
+      roomState.phase,
+      roomState.phaseRevision,
+    ],
+  );
+
+  // 決選投票は予告の帯を通ってから戻る。予告が届くまで、入口と始めるボタンを押せなくする。
+  const handleRunoff = useCallback(
+    (candidateNoteIds: string[]) => {
+      if (memberRemoval.isPending() || isNextPhasePending) return;
+      setIsNextPhasePending(true);
+      send({
+        type: "phase:runoff",
+        expectedPhase: roomState.phase,
+        expectedRevision: roomState.phaseRevision,
+        candidateNoteIds,
       });
     },
     [
@@ -3083,7 +3104,7 @@ export function RoomBoard({
         onDecisionClear={handleDecisionClear}
         onPublishOutcome={() => send({ type: "outcome:publish" })}
         onRestartWriting={() => handleLoopPhase("phase:restart-writing")}
-        onRevote={() => handleLoopPhase("phase:revote")}
+        onRunoff={handleRunoff}
         onLeave={leaveAgain}
         leaveFailure={leaveFailureNotice}
         isLeaving={isLeaving}

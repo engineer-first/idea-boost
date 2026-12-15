@@ -1098,6 +1098,71 @@ describe("NoteCard", () => {
       expect(onVote).not.toHaveBeenCalled();
     });
 
+    it("決選投票の後は、前の投票の票を今の票の手前に灰色で残す", () => {
+      setup({
+        note: buildNote({
+          dotVotes: {
+            subjective: { count: 1, votedByMe: false, ownCount: 0 },
+            objective: { count: 0, votedByMe: false, ownCount: 0 },
+          },
+          previousVotes: { subjective: 3, objective: 2 },
+        }),
+        vote: {
+          phase: 3,
+          displayMode: "result",
+          selectedKind: null,
+          voteRemaining: { subjective: 0, objective: 0 },
+          canVote: false,
+          pendingOperations: [],
+          onVote: vi.fn(),
+          onVoteRemove: vi.fn(),
+        },
+      });
+
+      const badge = screen.getByTestId("note-vote-badge");
+      const previous = within(badge).getByRole("group", { name: "前の投票" });
+      expect(previous).toHaveClass("grayscale");
+      expect(
+        within(previous).getByRole("img", { name: "「イチオシ！」シール 3票" }),
+      ).toBeInTheDocument();
+      expect(
+        within(previous).getByRole("img", {
+          name: "「需要ありそう」シール 2票",
+        }),
+      ).toBeInTheDocument();
+      // 今の票は灰色の外に、いつもの札で出す。
+      const current = screen.getByRole("img", {
+        name: "「イチオシ！」シール 1票",
+      });
+      expect(previous).not.toContainElement(current);
+      expect(badge).toContainElement(current);
+    });
+
+    it("決選投票の前の票は、投票中も残す", () => {
+      setup({
+        note: buildNote({ previousVotes: { subjective: 0, objective: 4 } }),
+        vote: {
+          phase: 3,
+          displayMode: "voting",
+          selectedKind: null,
+          voteRemaining: { subjective: 1, objective: 1 },
+          canVote: true,
+          pendingOperations: [],
+          onVote: vi.fn(),
+          onVoteRemove: vi.fn(),
+        },
+      });
+      const previous = screen.getByRole("group", { name: "前の投票" });
+      expect(
+        within(previous).getByRole("img", {
+          name: "「需要ありそう」シール 4票",
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(previous).queryByRole("img", { name: /イチオシ/ }),
+      ).not.toBeInTheDocument();
+    });
+
     it("結果では右下の角の札にイチオシ！→需要ありそうの順で全票を数え、本文の下に余白を取らない", () => {
       setup({
         note: buildNote({

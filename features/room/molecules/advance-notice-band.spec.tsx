@@ -241,6 +241,6 @@ describe("決選投票の予告", () => {
     expect(band).toHaveTextContent("決選投票");
     expect(band).not.toHaveTextContent("2-1");
     fireEvent.click(screen.getByRole("button", { name: "まって！" }));
-    expect(props.stop.onStop).toHaveBeenCalledOnce();
+    expect(props.stop?.onStop).toHaveBeenCalledOnce();
   });
 });

@@ -1454,12 +1454,6 @@ async function commitRunoff(
   });
   if (!committed) return false;
   ctx.broadcaster.retireAllActiveDrags();
-  if (ctx.broadcaster.retireAllAdoptionFocus()) {
-    ctx.broadcaster.broadcastToAll({
-      type: "adoption-focus:updated",
-      noteId: null,
-    });
-  }
   await syncRoomAlarm(ctx.storage, ctx.sql);
   ctx.refreshSnapshots();
   ctx.broadcaster.broadcastToAll({

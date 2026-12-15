@@ -576,7 +576,8 @@
     "body": "Sticky note content",
     "excludedNote": "Excluded sticky note",
     "note": "Sticky note",
-    "voteOnNote": "Sticky note (place {sticker})"
+    "voteOnNote": "Sticky note (place {sticker})",
+    "previousVotes": "Previous vote"
   },
   "boardVote": {
     "palette": "Voting palette",

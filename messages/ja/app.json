@@ -576,7 +576,8 @@
     "body": "付箋の本文",
     "excludedNote": "除外済みの付箋",
     "note": "付箋",
-    "voteOnNote": "付箋（{sticker}を貼る）"
+    "voteOnNote": "付箋（{sticker}を貼る）",
+    "previousVotes": "前の投票"
   },
   "boardVote": {
     "palette": "投票パレット",

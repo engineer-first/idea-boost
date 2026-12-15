@@ -2835,7 +2835,9 @@ describe("サーバーメッセージ → 画面反映", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5),
     });
-    expect(screen.getByText("決定するモード")).toBeInTheDocument();
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-adopt-mode",
+    );
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 最初の付箋" }),
@@ -2844,6 +2846,31 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(socket.sent).toContain(
       JSON.stringify({ type: "note:decide", noteId: NOTE_ID }),
     );
+  });
+
+  it("決選投票は選んだ付箋と今の工程を phase:runoff で送り、予告が届くまで押せなくする", () => {
+    const secondId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const { socket } = connectWithSnapshot(
+      [
+        protocolNote(),
+        protocolNote({ id: secondId, content: "二つ目の付箋", x: 400 }),
+      ],
+      { phase: buildPhaseStep(5) },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "決選投票" }));
+    expect(socket.sent).toEqual([]);
+    const start = within(screen.getByTestId("runoff-picking-bar")).getByRole(
+      "button",
+      { name: "始める" },
+    );
+    fireEvent.click(start);
+    expectSent(socket, {
+      type: "phase:runoff",
+      expectedPhase: buildPhaseStep(5),
+      expectedRevision: 0,
+      candidateNoteIds: [NOTE_ID, secondId],
+    });
+    expect(start).toBeDisabled();
   });
 
   it("最終案の決定後もボードを保ち、ホストの完了操作と公開通知で成果を表示する", () => {
@@ -2884,7 +2911,9 @@ describe("サーバーメッセージ → 画面反映", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5),
     });
-    expect(screen.getByText("決定するモード")).toBeInTheDocument();
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-adopt-mode",
+    );
     const target = screen.getByRole("button", {
       name: "採用する付箋: 最初の付箋",
     });
@@ -2894,8 +2923,8 @@ describe("サーバーメッセージ → 画面反映", () => {
     fireEvent.pointerLeave(target);
     fireEvent.focus(target);
     fireEvent.blur(target);
-    fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
-    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "通常" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
 
     expect(socket.sent.slice(sentBefore)).toEqual([]);
   });
@@ -2904,8 +2933,10 @@ describe("サーバーメッセージ → 画面反映", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5),
     });
-    fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
-    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "通常" }));
+    expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
+      "data-adopt-mode",
+    );
 
     act(() =>
       socket.simulateServerMessage({
@@ -2924,10 +2955,10 @@ describe("サーバーメッセージ → 画面反映", () => {
       }),
     );
 
-    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "決定する付箋を選ぶ" }),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
+      "data-adopt-mode",
+    );
+    expect(screen.getByRole("button", { name: "決定" })).toBeInTheDocument();
   });
 
   it("決定するモードのままの人は、ほかの人が決定して取り消すと、決定するモードで選び直せる", () => {
@@ -2940,14 +2971,18 @@ describe("サーバーメッセージ → 画面反映", () => {
         decision: { phase: 1, noteId: NOTE_ID, decidedBy: OTHER_USER_ID },
       }),
     );
-    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
+    expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
+      "data-adopt-mode",
+    );
     act(() =>
       socket.simulateServerMessage({
         type: "decision:updated",
         decision: null,
       }),
     );
-    expect(screen.getByText("決定するモード")).toBeInTheDocument();
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-adopt-mode",
+    );
   });
 
   it("ほかの参加者から注目の知らせが届いても、付箋に何も出さない", () => {

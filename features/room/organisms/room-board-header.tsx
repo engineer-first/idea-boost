@@ -12,7 +12,6 @@ import {
   MoreHorizontal,
   Pencil,
   UserPlus,
-  Vote,
 } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -110,6 +109,7 @@ import {
 } from "../molecules/phase-step-trail";
 import { PullToAdvance } from "../molecules/pull-to-advance";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
+import { RunoffStartButton } from "../molecules/runoff-start-button";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
 import { SharingPresenter } from "../molecules/sharing-presenter";
 import { useBoardStartPhase } from "../molecules/skipped-steps-context";
@@ -309,7 +309,6 @@ export function RoomBoardHeader({
   const memberColorChipIdPrefix = useId();
   const t = useTranslations("app.boardHeader");
   const nextPhaseMessages = useTranslations("app.boardNextPhase");
-  const phaseLoopMessages = useTranslations("app.boardPhaseLoop");
   const contextMessages = useTranslations("app.boardContext");
   const locale = useLocale() === "en" ? "en" : "ja";
   const controlsAreaRef = useRef<HTMLDivElement>(null);
@@ -659,22 +658,13 @@ export function RoomBoardHeader({
       : undefined;
   // 決選投票の入口。広い画面は上中央の帯の矢印の左、狭い画面は右上の操作欄に置く。
   const runoffButton = (appearance: "band" | "label") =>
-    runoff ? (
-      <Button
-        type="button"
-        variant="secondary"
-        className={
-          appearance === "band"
-            ? "h-10 shrink-0 gap-1.5 rounded-full px-3 text-sm font-bold"
-            : "text-sm h-10 shrink-0 gap-1.5 px-3 font-bold max-[900px]:px-2"
-        }
+    runoff && phase.kind === "step" ? (
+      <RunoffStartButton
+        phaseNumber={phase.phase}
+        appearance={appearance}
         disabled={runoff.disabled}
-        onClick={runoff.onStart}
-        data-testid="runoff-start"
-      >
-        <Vote aria-hidden="true" className="size-4" />
-        {phaseLoopMessages("runoff")}
-      </Button>
+        onStart={runoff.onStart}
+      />
     ) : null;
   const nextStepButton = (appearance: "label" | "arrow") => (
     <NextStepButton
