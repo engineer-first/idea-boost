@@ -150,6 +150,14 @@ describe("ホームからのルーム作成", () => {
     expect(toast).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
+  it("作ったばかりのルームへは、戻り先を問い合わせ直さずに移る", async () => {
+    render(<CreateRoomSection currentUserId={USER} />);
+    await click();
+    await waitFor(() =>
+      expect(m.push).toHaveBeenCalledWith(`/rooms/${ROOM}/start`),
+    );
+    expect(m.returnTo).not.toHaveBeenCalled();
+  });
   it("選んだ流れの見本を、作った部屋の開始待ちへ控える", async () => {
     sessionStorage.clear();
     render(

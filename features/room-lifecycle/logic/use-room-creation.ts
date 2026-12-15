@@ -245,6 +245,8 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
         }
         if (!(await selected())) return;
         let roomId = next.roomId;
+        // いま作ったルームは開始待ちだと分かっているので、戻り先を問い合わせ直さない。
+        let createdNow = false;
         let entryAdmission: string | undefined;
         let departure:
           | { operationId?: string; exitedRoomNames?: string[] }
@@ -270,6 +272,7 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
                 name: next.name,
               });
           if (result.ok) {
+            createdNow = !next.roomId;
             departure = result;
             roomId = result.roomId;
             entryAdmission =
@@ -326,13 +329,14 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
         if (!(await selected())) return;
         setIntent(next);
         rememberLastRoom(principal, roomId);
-        const destination = entryAdmission
-          ? {
-              kind: "ready" as const,
-              href: `/rooms/${roomId}/start`,
-              entryToken: entryAdmission,
-            }
-          : (recoveredDestination ?? (await returnToRoom(roomId)));
+        const destination =
+          entryAdmission || createdNow
+            ? {
+                kind: "ready" as const,
+                href: `/rooms/${roomId}/start`,
+                entryToken: entryAdmission,
+              }
+            : (recoveredDestination ?? (await returnToRoom(roomId)));
         if (!(await selected())) return;
         if (destination.kind === "reauth_required") {
           setReauthentication({ kind: "return", roomId });

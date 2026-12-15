@@ -67,6 +67,11 @@ export type RoomLobbyProps = {
   // 呼び出し元が指定したボードへの遷移先。未指定なら通常のルームURL。
   boardHref?: string;
   entryAdmission?: string;
+  // 盤面へ控えなしで入れる残り時間（開いた時点から）と、その期限（サーバーの時刻）。
+  // この間は控えの結び付けを省いて移る。端末の時計が遅れていても、古い画面を開き直しても
+  // 長く見積もらないよう、早いほうで切る。外れても、盤面のページがセッションを確かめ直す。
+  freshEntryForMs?: number;
+  freshEntryUntil?: number;
   inviteCode: string;
   inviteUrl: string;
   currentUserId: string;
@@ -83,6 +88,8 @@ export function RoomLobby({
   roomId,
   boardHref,
   entryAdmission,
+  freshEntryForMs = 0,
+  freshEntryUntil = Number.POSITIVE_INFINITY,
   inviteCode,
   inviteUrl,
   currentUserId,
@@ -100,6 +107,9 @@ export function RoomLobby({
   const arrivalRef = useRef(arrival);
   arrivalRef.current = arrival;
   const admission = entryAdmission ?? inheritedAdmission;
+  const [freshEntryDeadline] = useState(() =>
+    Math.min(Date.now() + freshEntryForMs, freshEntryUntil),
+  );
   const boardEntryRequest = useRef<{
     admission: string;
     request: Promise<string | null>;
@@ -369,7 +379,7 @@ export function RoomLobby({
     let active = true;
     if (!isLobby(roomState.phase)) {
       const href = boardHref ?? `/rooms/${roomId}`;
-      if (!admission) {
+      if (!admission || Date.now() < freshEntryDeadline) {
         router.replace(href);
         return;
       }
@@ -405,7 +415,14 @@ export function RoomLobby({
     return () => {
       active = false;
     };
-  }, [roomState.phase, roomId, boardHref, admission, router]);
+  }, [
+    roomState.phase,
+    roomId,
+    boardHref,
+    admission,
+    freshEntryDeadline,
+    router,
+  ]);
 
   function handleServerMessage(message: ServerMessage) {
     if (avatarChange.applyMessage(message)) return;

@@ -25,6 +25,7 @@ vi.mock("@/features/auth", async (importOriginal) => ({
 }));
 vi.mock("@/lib/session/room-entry", () => ({
   hasRoomEntryTime: mocks.enough,
+  freshEntrySeconds: () => 600,
   issueRoomEntry: vi.fn().mockResolvedValue("admission"),
 }));
 vi.mock("@/features/room-lifecycle", async () => ({
@@ -68,7 +69,21 @@ vi.mock("@/features/room-lifecycle", async () => ({
 vi.mock("@/features/room", () => ({
   RoomEntryPreview: () => <span>ルームの背景</span>,
   RoomBoard: () => <span>通常のボード</span>,
-  RoomLobby: () => <span>通常のロビー</span>,
+  RoomLobby: ({
+    freshEntryForMs,
+    freshEntryUntil,
+  }: {
+    freshEntryForMs?: number;
+    freshEntryUntil?: number;
+  }) => (
+    <span
+      data-testid="lobby"
+      data-fresh-entry-for-ms={freshEntryForMs}
+      data-fresh-entry-until={freshEntryUntil}
+    >
+      通常のロビー
+    </span>
+  ),
 }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -206,6 +221,24 @@ it.each(["board", "start"])(
     expect(screen.queryByText("通常のボード")).not.toBeInTheDocument();
   },
 );
+
+it("startは盤面へ控えなしで入れる残り時間をロビーへ渡す", async () => {
+  mocks.api.mockImplementation(async (path: string) =>
+    Response.json(
+      path.endsWith("/members")
+        ? { members: [] }
+        : { roomId: id, inviteCode: "ABCDEF", phase: { kind: "lobby" } },
+    ),
+  );
+  const Page = (await import("./start/page")).default;
+  const before = Date.now();
+  render(await Page({ params: Promise.resolve({ id }) }));
+  const lobby = screen.getByTestId("lobby");
+  expect(lobby).toHaveAttribute("data-fresh-entry-for-ms", "600000");
+  const until = Number(lobby.getAttribute("data-fresh-entry-until"));
+  expect(until).toBeGreaterThanOrEqual(before + 600000);
+  expect(until).toBeLessThanOrEqual(Date.now() + 600000);
+});
 
 it.each(["board", "start"])(
   "%sの確定失敗は終了した操作のIDを結果画面へ渡す",

@@ -29,7 +29,11 @@ import { apiFetch } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 import { getRequestBaseUrl } from "@/lib/session/request-base-url";
-import { hasRoomEntryTime, issueRoomEntry } from "@/lib/session/room-entry";
+import {
+  freshEntrySeconds,
+  hasRoomEntryTime,
+  issueRoomEntry,
+} from "@/lib/session/room-entry";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -127,6 +131,7 @@ export default async function StartPage({
 
   // 作成/参加はホーム / 招待 URL 側クライアントが成功時に router.push でこのスタート画面へ遷移させる。
   const enough = hasRoomEntryTime(user);
+  const freshEntryForMs = freshEntrySeconds(user) * 1000;
   const admission = enough
     ? await issueRoomEntry(id, user, "board")
     : undefined;
@@ -138,6 +143,8 @@ export default async function StartPage({
           key={parsed.data.roomId}
           roomId={parsed.data.roomId}
           entryAdmission={admission}
+          freshEntryForMs={freshEntryForMs}
+          freshEntryUntil={Date.now() + freshEntryForMs}
           boardHref={follow ? `/rooms/${id}${suffix}` : undefined}
           inviteCode={parsed.data.inviteCode}
           inviteUrl={inviteUrl}

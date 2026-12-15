@@ -75,6 +75,30 @@ it("同じ本人の作成再開は元requestIdを照会し、成功済みなら�
   expect(mocks.create).not.toHaveBeenCalled();
   expect(mocks.returnRoom).toHaveBeenCalledWith(roomId, principal);
 });
+it("作成の再開でいま作れたルームへは、戻り先を問い合わせ直さずに移る", async () => {
+  const principal = "11111111-1111-4111-8111-111111111111",
+    roomId = "22222222-2222-4222-8222-222222222222";
+  mocks.consume.mockResolvedValue({
+    ok: true,
+    principal,
+    operation: {
+      kind: "create",
+      input: {
+        expectedPrincipal: principal,
+        requestId: "33333333-3333-4333-8333-333333333333",
+        name: "元の入力",
+      },
+    },
+  });
+  mocks.query.mockResolvedValue({ ok: true, status: { kind: "unknown" } });
+  // 再ログイン直後はセッションの残りが十分なので、作成は入室の控えを返さない。
+  mocks.create.mockResolvedValue({ ok: true, roomId });
+  render(<RoomOperationResume />);
+  await waitFor(() =>
+    expect(mocks.replace).toHaveBeenCalledWith(`/rooms/${roomId}/start`),
+  );
+  expect(mocks.returnRoom).not.toHaveBeenCalled();
+});
 it.each(["join", "return"] as const)(
   "%sの再開でも操作直前に元本人を照合する",
   async (kind) => {
