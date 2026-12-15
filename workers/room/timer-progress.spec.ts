@@ -9,6 +9,7 @@ import {
   nextPhaseUpdated,
   runInRoomDO,
 } from "../test-helpers";
+import { getAdvanceNotice } from "./advance-notice";
 import { RoomBroadcaster } from "./broadcast";
 import type { HandlerCtx } from "./handler-context";
 import { getPhase, getPhaseRevision, phaseHandlers, savePhase } from "./phase";
@@ -532,12 +533,17 @@ describe("タイマーと完了条件に応じた進行", () => {
       });
     },
   );
-  it("時間切れ後も投票が未完了なら結果ステップに進めない", async () => {
+  it("時間切れ後に投票が未完了でも、phase:next は拒否せず、押した人の予告を始める", async () => {
     const roomId = await setup();
     const result = await runInRoomDO(roomId, async (_, state) => {
       const sql = state.storage.sql;
       savePhase(sql, { kind: "step", phase: 1, step: 4 });
       saveTimerState(sql, { status: "ended", durationMs: 300_000 });
+      sql.exec(
+        "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'候補','shared','yellow',0,0,1,'now','now')",
+        crypto.randomUUID(),
+        host.sub,
+      );
       const broadcaster = new RoomBroadcaster(state);
       broadcaster.connectedUserIds = () => [host.sub, member.sub];
       const replies: ServerMessage[] = [];
@@ -555,12 +561,19 @@ describe("タイマーと完了条件に応じた進行", () => {
         expectedPhase: getPhase(sql),
         expectedRevision: getPhaseRevision(sql),
       });
-      return { phase: getPhase(sql), replies };
+      return {
+        phase: getPhase(sql),
+        replies,
+        notice: getAdvanceNotice(sql),
+      };
     });
+    // 予告の間は工程を変えない。
     expect(result.phase).toEqual({ kind: "step", phase: 1, step: 4 });
-    expect(result.replies).toContainEqual(
-      expect.objectContaining({ type: "error", code: "forbidden" }),
-    );
+    expect(result.replies).toEqual([]);
+    expect(result.notice).toMatchObject({
+      trigger: "member",
+      initiatorUserId: member.sub,
+    });
   });
   it("共有が一巡した後は最後の発表者のタイマーを延長できない", async () => {
     const roomId = await setup(2);

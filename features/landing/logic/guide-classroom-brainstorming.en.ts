@@ -229,7 +229,7 @@ export const classroomBrainstormingGuideEn: Guide = {
         {
           kind: "list",
           items: [
-            "While a teacher has a room open, they count as a participant, and the voting step waits until everyone—including the teacher—has voted. Walking around and looking at each group's screen works better.",
+            "While a teacher has a room open, they count as a participant, and the voting step does not move on by itself until everyone—including the teacher—has voted (anyone in the group can still press Next step). Walking around and looking at each group's screen works better.",
             "Room contents are deleted if nobody connects for 24 hours. For a multi-session seminar, finish each room within one session.",
           ],
         },

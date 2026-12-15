@@ -3123,24 +3123,6 @@ describe("RoomDO phase:next", () => {
       }
       const host = await connectDirectly(roomName, USER_A, USER_A);
       const member = await connectDirectly(roomName, USER_B, USER_A);
-      if (incomplete) {
-        host.send(
-          JSON.stringify({
-            type: "phase:next",
-            ...(await currentPhaseExpectation(roomName)),
-          }),
-        );
-        expect(await nextJson(host)).toMatchObject({
-          type: "error",
-          code: "forbidden",
-        });
-        expect(await roomStub(roomName).getPhase()).toEqual(
-          buildPhaseStep(votingStep, phase),
-        );
-        host.close();
-        member.close();
-        return;
-      }
       const hostMessages = nextJson(host);
       const memberMessages = nextJson(member);
       const progressRevision = incomplete
@@ -3219,7 +3201,7 @@ describe("RoomDO phase:next", () => {
     },
   );
 
-  it("時間切れ後も接続中の参加者が投票を完了するまで進めない", async () => {
+  it("票が残っている参加者が接続中でも、phase:next で結果のステップへ進む", async () => {
     const roomName = "room-expired-voting-progress";
     await prepareCompletedVotingTransition(roomName, 1, 4);
     await runInRoomDO(roomName, (_room, state) => {
@@ -3237,10 +3219,10 @@ describe("RoomDO phase:next", () => {
       }),
     );
     expect(await nextJson(ws)).toMatchObject({
-      type: "error",
-      code: "forbidden",
+      type: "snapshot",
+      phase: buildPhaseStep(5),
     });
-    expect(await roomStub(roomName).getPhase()).toEqual(buildPhaseStep(4));
+    expect(await roomStub(roomName).getPhase()).toEqual(buildPhaseStep(5));
     ws.close();
     member.close();
   });
@@ -3262,20 +3244,6 @@ describe("RoomDO phase:next", () => {
         });
       }
       const host = await connectDirectly(roomName, USER_A, USER_A);
-      if (incomplete) {
-        host.send(
-          JSON.stringify({
-            type: "phase:next",
-            ...(await currentPhaseExpectation(roomName)),
-          }),
-        );
-        expect(await nextJson(host)).toMatchObject({
-          type: "error",
-          code: "forbidden",
-        });
-        host.close();
-        return;
-      }
       const messages = nextJsonMessages(host, 2);
 
       host.send(
@@ -3391,11 +3359,21 @@ describe("RoomDO phase:next", () => {
     ws.close();
   });
 
-  it("投票中でもタイマーが動いている間はStep 1-4を終了できない", async () => {
+  it("票が 1 つも無くタイマーが動いている投票でも、phase:next は押した人の予告を始め、予告の間は工程とタイマーを変えない", async () => {
     const stub = roomStub("room-phase-voting-incomplete");
     await initializeTestRoom(stub, USER_A, "Host");
     await stub.upsertMember(USER_B, "Member");
     await stub.setPhase(buildPhaseStep(4), USER_A);
+    await runInRoomDO("room-phase-voting-incomplete", (_instance, state) => {
+      const now = new Date().toISOString();
+      state.storage.sql.exec(
+        `INSERT INTO notes
+           (id, author_id, content, visibility, color, x, y, created_at, updated_at)
+         VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ?1, '候補', 'shared', 'yellow', 0, 0, ?2, ?2)`,
+        USER_A,
+        now,
+      );
+    });
 
     const res = await stub.fetch("https://do/ws", {
       headers: {
@@ -3428,11 +3406,9 @@ describe("RoomDO phase:next", () => {
       ws.addEventListener("message", resolve, { once: true });
     });
 
-    // 投票が未完了なら実行中も工程を進めない。
     expect(JSON.parse(String(message.data))).toMatchObject({
-      type: "error",
-      code: "forbidden",
-      message: expect.stringContaining("投票"),
+      type: "phase:notice",
+      notice: { trigger: "member", initiatorUserId: USER_A },
     });
     expect(await stub.getPhase()).toEqual(buildPhaseStep(4));
     expect(await stub.getTimerState()).toMatchObject({
@@ -3556,7 +3532,7 @@ describe("RoomDO phase:next", () => {
       state.storage.sql.exec(
         `INSERT INTO notes
            (id, author_id, content, visibility, color, x, y, created_at, updated_at)
-         VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ?1, '', 'shared', 'yellow', 0, 0, ?2, ?2)`,
+         VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ?1, '候補', 'shared', 'yellow', 0, 0, ?2, ?2)`,
         USER_A,
         now,
       );
