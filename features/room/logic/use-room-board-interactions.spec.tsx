@@ -1278,6 +1278,60 @@ describe("useRoomBoardInteractions cursor input", () => {
     expect(result.current.isNoteDragging).toBe(false);
   });
 
+  describe("共有ステップで、マイ付箋を出し切って欄が短い人が、欄の列の何も見えていない所で共有付箋を離す", () => {
+    // 欄の列（600〜900 × 0〜600）の上のほうに、見出しだけの短い欄（下端 112）がある。
+    // 付箋は (650,330) で離す。見えている欄には重ならない。
+    function dropBelowShortPanel(
+      sharing: SharingState,
+      { collapsed = false }: { collapsed?: boolean } = {},
+    ) {
+      const { result, onNoteDragEnd } = setup({
+        withSharedDrag: true,
+        sharing,
+      });
+      const dock = document.createElement("div");
+      dock.dataset.testid = "private-notes-dock";
+      dock.getBoundingClientRect = () => new DOMRect(600, 0, 300, 600);
+      const panel = document.createElement("div");
+      panel.dataset.expanded = String(!collapsed);
+      panel.getBoundingClientRect = () => new DOMRect(600, 0, 300, 112);
+      dock.append(panel);
+      result.current.privateToolbarRef.current = panel;
+      act(() => {
+        result.current.onNoteDragStart("shared-1", {
+          pointerId: 7,
+          clientX: 120,
+          clientY: 130,
+        } as unknown as PointerEvent<HTMLButtonElement>);
+        result.current.onPointerEnd({
+          pointerId: 7,
+          clientX: 650,
+          clientY: 330,
+          target: dock,
+        } as unknown as PointerEvent<HTMLDivElement>);
+      });
+      expect(onNoteDragEnd).toHaveBeenCalledOnce();
+      const [, x, y] = onNoteDragEnd.mock.calls[0];
+      return { x, y };
+    }
+    const othersTurn = buildSharingState({ status: "active", currentIndex: 1 });
+    const ownTurn = buildSharingState({ status: "active", currentIndex: 0 });
+
+    it("ほかの人の番のときは、離した位置に保存する", () => {
+      // 欄を閉じているとき（どこも避けない）と同じ位置。
+      expect(dropBelowShortPanel(othersTurn)).toEqual(
+        dropBelowShortPanel(othersTurn, { collapsed: true }),
+      );
+    });
+
+    it("自分が発表者の間は、聞き手の長い欄に隠れないよう、欄の列の手前に収める", () => {
+      const released = dropBelowShortPanel(othersTurn);
+      const saved = dropBelowShortPanel(ownTurn);
+      expect(saved.y).toBe(released.y);
+      expect(saved.x).toBeLessThan(released.x);
+    });
+  });
+
   it("shared drag 中の pointercancel による presence leave は付箋操作とカーソルを同時に解除する", () => {
     const { result, onCursorLeave, onNoteDragCancel } = setup({
       withSharedDrag: true,
