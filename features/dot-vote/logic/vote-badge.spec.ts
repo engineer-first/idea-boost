@@ -63,6 +63,7 @@ describe("placeVoteBadge", () => {
   it("周りに付箋が無ければ、右下にずらさず置く", () => {
     expect(placeVoteBadge({ note, badge, others: [] })).toEqual({
       shift: 0,
+      drop: 0,
       raised: false,
     });
     expect(voteBadgeRect(note, badge)).toEqual({
@@ -82,6 +83,7 @@ describe("placeVoteBadge", () => {
     (_label, other) => {
       expect(placeVoteBadge({ note, badge, others: [other] })).toEqual({
         shift: 0,
+        drop: 0,
         raised: true,
       });
     },
@@ -96,7 +98,7 @@ describe("placeVoteBadge", () => {
         others: [],
         badges: [{ x: 210, y: 142, width: 60, height: VOTE_BADGE_HEIGHT }],
       }),
-    ).toEqual({ shift: 2, raised: false });
+    ).toEqual({ shift: 2, drop: 0, raised: false });
     // 右下の札に重なる札（x 150〜210）の左へ出るには、208 - (150 - 4) = 62px ずらす。
     expect(
       placeVoteBadge({
@@ -105,7 +107,7 @@ describe("placeVoteBadge", () => {
         others: [],
         badges: [{ x: 150, y: 142, width: 60, height: VOTE_BADGE_HEIGHT }],
       }),
-    ).toEqual({ shift: 62, raised: false });
+    ).toEqual({ shift: 62, drop: 0, raised: false });
   });
 
   it("ずらした先にも札があれば、さらに左の空いている所までずらす", () => {
@@ -119,10 +121,10 @@ describe("placeVoteBadge", () => {
           { x: 150, y: 142, width: 30, height: VOTE_BADGE_HEIGHT },
         ],
       }),
-    ).toEqual({ shift: 62, raised: false });
+    ).toEqual({ shift: 62, drop: 0, raised: false });
   });
 
-  it("左下の端までずらしても札を避けられないときは、ずらさずに右下へ置く", () => {
+  it("左下の端までずらしても札を避けられないときは、右下のまま、その札のすぐ下へ送る", () => {
     expect(
       placeVoteBadge({
         note,
@@ -130,14 +132,16 @@ describe("placeVoteBadge", () => {
         others: [],
         badges: [{ x: -100, y: 142, width: 400, height: VOTE_BADGE_HEIGHT }],
       }),
-    ).toEqual({ shift: 0, raised: false });
+    ).toEqual({ shift: 0, drop: 32, raised: false });
   });
 
   it("決定のはんこが右下に来る付箋は、はんこの左へずらし、上の角へは移さない", () => {
     expect(
       placeVoteBadge({ note, badge, others: [], stampCorner: "bottom-right" }),
-    ).toEqual({ shift: VOTE_BADGE_STAMP_SHIFT, raised: false });
-    expect(voteBadgeRect(note, badge, VOTE_BADGE_STAMP_SHIFT).y).toBe(142);
+    ).toEqual({ shift: VOTE_BADGE_STAMP_SHIFT, drop: 0, raised: false });
+    expect(
+      voteBadgeRect(note, badge, { shift: VOTE_BADGE_STAMP_SHIFT }).y,
+    ).toBe(142);
   });
 
   it("札より幅の狭い付箋でも、右下の決定のはんこは避けて、その左へずらす", () => {
@@ -159,6 +163,6 @@ describe("placeVoteBadge", () => {
         others: [{ x: -200, y: 160, width: 300, height: 150 }],
         badges: [{ x: 150, y: 142, width: 60, height: VOTE_BADGE_HEIGHT }],
       }),
-    ).toEqual({ shift: 62, raised: true });
+    ).toEqual({ shift: 62, drop: 0, raised: true });
   });
 });

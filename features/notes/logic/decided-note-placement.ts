@@ -34,7 +34,7 @@ export const DEFAULT_DECIDED_NOTE_PLACEMENT: DecidedNotePlacement = {
 
 // sticky-note.css と合わせる：採用で 1.1 倍、はんこは直径 64px で、
 // 角から横へ 36px・縦へ 32px はみ出す（中心は付箋の端から外へ 4px、角の高さ）。
-const DECIDED_NOTE_SCALE = 1.1;
+export const DECIDED_NOTE_SCALE = 1.1;
 const STAMP_RADIUS = 32;
 const STAMP_CENTER_OUTSET_X = 4;
 // 採用した付箋の緑の枠（sticky-note.tsx の outline 4px・outlineOffset 4px）も紙面の外へ出る。

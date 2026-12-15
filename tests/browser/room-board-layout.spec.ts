@@ -575,7 +575,7 @@ test("決定ステップは高得票でも札が付箋の下の辺にまたが�
   await page.screenshot({ path: `${output}/vote-results-many.png` });
 });
 
-test("四隅とも隣に掛かり、隣を決定して前に出しても、票の札の数字は隠れず、札どうしも重ならない", async () => {
+test("右下が隣に掛かり、隣を決定して前に出しても、票の札の数字は隠れず、札どうしも重ならない", async () => {
   await openStory(
     "room-roomboardcanvas--result-vote-badges-surrounded-by-decided-note",
   );

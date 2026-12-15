@@ -2764,7 +2764,7 @@ describe("票の札の置き方", () => {
     expect(badgeOf("neighbor")).not.toHaveAttribute("data-raised");
   });
 
-  it("四隅とも隣に掛かる付箋の札も、決定や除外で重なり順が変わっても、どの付箋より前に描く", () => {
+  it("右下が隣に掛かる付箋の札も、決定や除外で重なり順が変わっても、どの付箋より前に描く", () => {
     const phase = buildPhaseStep(5);
     const notes = [
       buildNote({

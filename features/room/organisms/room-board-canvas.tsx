@@ -75,6 +75,8 @@ import {
 } from "@/features/dot-vote";
 import {
   bubbleNoteSize,
+  DECISION_STAMP_TEXT_SPACE,
+  DEFAULT_DECIDED_NOTE_PLACEMENT,
   type DecideHintKind,
   decidedNotePlacementOnBoard,
   type MovePreviewStore,
@@ -1780,15 +1782,25 @@ export function RoomBoardCanvas({
     : orderedNotes;
   const voteBadgePlacements = voteBadgePlacementsOnBoard(voteBadgeNotes, {
     noteStyle,
-    sizeOf: isIdeaValueFeasibilityMapVisible
-      ? (note) => ({
-          width: NOTE_WIDTH,
-          height: Math.min(
-            IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT,
-            getNoteHeight(note.content, note.fontSize),
-          ),
-        })
-      : undefined,
+    sizeOf: (note) => {
+      // 決定した付箋は、はんこを避けて本文を折り返す分だけ高くなることがある（NoteCard と同じ測り方）。
+      const extraRightSpace =
+        decision?.noteId === note.id ? DECISION_STAMP_TEXT_SPACE : 0;
+      if (!isIdeaValueFeasibilityMapVisible && noteStyle === "bubble")
+        return bubbleNoteSize(note.content, note.fontSize, {
+          bottomSpace: 8,
+          extraRightSpace,
+        });
+      const height = getNoteHeight(note.content, note.fontSize, {
+        extraRightSpace,
+      });
+      return {
+        width: NOTE_WIDTH,
+        height: isIdeaValueFeasibilityMapVisible
+          ? Math.min(IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT, height)
+          : height,
+      };
+    },
     countsOf: (note) => {
       const mode = noteVoteDisplayMode(note);
       if (mode === "result")
@@ -1806,9 +1818,9 @@ export function RoomBoardCanvas({
       return { subjective: own("subjective"), objective: own("objective") };
     },
     zIndexOf: noteStackZIndex,
-    stampCornerOf: (note) =>
+    decisionPlacementOf: (note) =>
       decision?.noteId === note.id
-        ? (decisionPlacement?.stampCorner ?? "top-right")
+        ? (decisionPlacement ?? DEFAULT_DECIDED_NOTE_PLACEMENT)
         : undefined,
   });
   const isIdeaMapWorkspaceStep =

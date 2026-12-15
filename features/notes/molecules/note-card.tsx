@@ -59,8 +59,13 @@ export type NoteBranchKey =
   | "ArrowRight";
 
 // 票の札の置き方。札はどの付箋でも右下に貼る。shift は、ほかの札やはんこを避けて下の辺に沿って
-// 左へずらす幅（px）、raised は隣の付箋に掛かるので縁取って前に出すか。
-export type VoteBadgePlacement = { shift: number; raised: boolean };
+// 左へずらす幅（px）、drop は左に空きが無いときに下へ送る幅（px）、raised は隣の付箋に掛かるので
+// 縁取って前に出すか。
+export type VoteBadgePlacement = {
+  shift: number;
+  drop?: number;
+  raised: boolean;
+};
 
 // 札は付箋の右下の角から横へ 8px はみ出し、縦は内側へ 8px（本文の余白）だけ入れて残りを外へ出す
 // （高さ 28px なので外へ 20px。vote-badge.ts の voteBadgeRect）。
@@ -1546,6 +1551,7 @@ export function NoteCard({
     (isDecided && decisionPlacement?.stampCorner === "bottom-right"
       ? VOTE_BADGE_STAMP_SHIFT
       : 0);
+  const voteBadgeDrop = voteBadgePlacement?.drop ?? 0;
   const voteBadgeItems = (["subjective", "objective"] as const).flatMap(
     (kind) => {
       if (vote.displayMode === "result") {
@@ -1619,13 +1625,21 @@ export function NoteCard({
       <div
         data-testid="note-vote-badge"
         data-shift={voteBadgeShift || undefined}
+        data-drop={voteBadgeDrop || undefined}
         data-raised={voteBadgePlacement?.raised || undefined}
         className={`pointer-events-none absolute flex items-center gap-1 ${VOTE_BADGE_POSITION_CLASS} ${
           voteBadgePlacement?.raised ? VOTE_BADGE_RAISED_CLASS : ""
         }`}
         style={
-          voteBadgeShift > 0
-            ? { transform: `translateX(-${voteBadgeShift}px)` }
+          voteBadgeShift > 0 || voteBadgeDrop > 0
+            ? {
+                transform: [
+                  voteBadgeShift > 0 && `translateX(-${voteBadgeShift}px)`,
+                  voteBadgeDrop > 0 && `translateY(${voteBadgeDrop}px)`,
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+              }
             : undefined
         }
       >

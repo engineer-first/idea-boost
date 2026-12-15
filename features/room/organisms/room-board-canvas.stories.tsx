@@ -315,7 +315,7 @@ export const ResultVoteBadgesOnOverlappingNotes: Story = {
   },
 };
 
-// ほぼ同じ所に重ねた 2 枚。札どうしがぶつかるので、後ろの付箋の札を下の辺に沿って左へずらす。
+// ほぼ同じ所に重ねた 2 枚。札どうしがぶつかるので、左の付箋の札を下の辺に沿って左へずらす。
 export const ResultVoteBadgesShiftedAlongBottomEdge: Story = {
   args: {
     phase: buildPhaseStep(5),
@@ -343,6 +343,72 @@ export const ResultVoteBadgesShiftedAlongBottomEdge: Story = {
   },
 };
 
+// 2 種類の票が付いた付箋の重なり。左の組は半分重なり、左の付箋の札だけが左へずれる。真ん中の組は
+// ほぼ同じ所にあって左に空きが無いので、左の付箋の札を右下のまま 1 段下へ送る。右の組は決定した付箋。
+export const ResultVoteBadgesOfBothKindsStacked: Story = {
+  args: {
+    phase: buildPhaseStep(5),
+    permissions: getBoardPermissions(buildPhaseStep(5)),
+    decision: buildDecision({ noteId: "decided-front", phase: 5 }),
+    notes: [
+      buildNote({
+        id: "half-front",
+        content: "駅前にベンチを増やす",
+        x: 80,
+        y: 120,
+        color: "blue",
+        stackOrder: 2,
+        dotVotes: overlappingVotes(2, 3),
+      }),
+      buildNote({
+        id: "half-back",
+        content: "雨の日の傘の貸し出し",
+        x: 140,
+        y: 130,
+        color: "yellow",
+        stackOrder: 1,
+        dotVotes: overlappingVotes(2, 3),
+      }),
+      buildNote({
+        id: "same-front",
+        content: "図書室を夜まで開ける",
+        x: 440,
+        y: 120,
+        color: "blue",
+        stackOrder: 4,
+        dotVotes: overlappingVotes(2, 3),
+      }),
+      buildNote({
+        id: "same-back",
+        content: "空き教室を自習に使う",
+        x: 450,
+        y: 124,
+        color: "yellow",
+        stackOrder: 3,
+        dotVotes: overlappingVotes(2, 3),
+      }),
+      buildNote({
+        id: "decided-front",
+        content: "学食の混み具合を見せる",
+        x: 760,
+        y: 120,
+        color: "blue",
+        stackOrder: 6,
+        dotVotes: overlappingVotes(2, 3),
+      }),
+      buildNote({
+        id: "decided-back",
+        content: "部室の予約をまとめる",
+        x: 790,
+        y: 130,
+        color: "yellow",
+        stackOrder: 5,
+        dotVotes: overlappingVotes(2, 3),
+      }),
+    ],
+  },
+};
+
 export const ResultVoteBadgesOnOverlappingBubbles: Story = {
   args: {
     phase: buildPhaseStep(5),
@@ -355,7 +421,7 @@ export const ResultVoteBadgesOnOverlappingBubbles: Story = {
   },
 };
 
-// 四隅とも隣の付箋に掛かり、下の隣を決定して前に出した付箋（札は付箋より前の層に描くので隠れない）、
+// 右下が隣の付箋に掛かり、下の隣を決定して前に出した付箋（札は付箋より前の層に描くので隠れない）、
 // 票の多い付箋、横に並ぶ 2 枚、票のある除外した付箋（札も付箋と同じく弱める）を並べる。
 export const ResultVoteBadgesSurroundedByDecidedNote: Story = {
   args: {
