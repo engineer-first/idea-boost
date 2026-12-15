@@ -60,6 +60,19 @@ export const Default: Story = { name: "書きかけ" };
 /** 角を引いて大きくした札。文字ごと同じ比で大きくなり、折り返しは変わらない。 */
 export const Resized: Story = { name: "大きくした", args: { width: 540 } };
 
+/** 盤面を小さく見ているときの札。角のつまみは画面の上で同じ大きさのまま、上の帯のボタンと見出しに被らない。 */
+export const ZoomedOut: Story = {
+  name: "盤面を小さく見ている",
+  args: { zoom: 0.5, getZoom: () => 0.5, onSelect: fn() },
+  decorators: [
+    (Story) => (
+      <div className="origin-top-left scale-50">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 /** 大きさを変えられないとき（スマホ縦）。角のつまみを出さない。 */
 export const NotResizable: Story = {
   name: "大きさを変えられない",

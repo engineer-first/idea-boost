@@ -160,6 +160,49 @@ describe("PrdBoardCard", () => {
     expect(onResize).not.toHaveBeenCalled();
   });
 
+  it("指で引いている間に、押していないマウスが動いてもやめない", () => {
+    const { props, handle } = setup();
+    fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      pointerType: "touch",
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(handle, {
+      pointerId: 1,
+      pointerType: "touch",
+      clientX: 110,
+      clientY: 50,
+    });
+    fireEvent.pointerMove(handle, {
+      pointerId: 2,
+      pointerType: "mouse",
+      buttons: 0,
+      clientX: 300,
+      clientY: 300,
+    });
+    fireEvent.pointerUp(handle, {
+      pointerId: 1,
+      pointerType: "touch",
+      clientX: 110,
+      clientY: 50,
+    });
+    expect(props.onMove).toHaveBeenCalledWith(150, 220);
+  });
+
+  it("引きずりを離さないままやめた後でも、キーボードでは見出しのボタンをすぐ押せる", () => {
+    const onSelect = vi.fn();
+    const { props } = setup({ onSelect });
+    const title = screen.getByRole("button", { name: "PRD を選ぶ" });
+    fireEvent.pointerDown(title, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(title, { pointerId: 1, clientX: 110, clientY: 50 });
+    // ほかのアプリへ移って離したので、離したことはこの画面に届かない。
+    fireEvent.blur(window);
+    fireEvent.click(title, { detail: 0 });
+    expect(props.onMove).not.toHaveBeenCalled();
+    expect(onSelect).toHaveBeenCalledWith(false, true);
+  });
+
   it("見出しの「PRD」から引きずって Escape でやめた後に離しても、札を選ばない", () => {
     const onSelect = vi.fn();
     const { props } = setup({ onSelect });
@@ -391,6 +434,30 @@ describe("PrdBoardCard", () => {
     rerender(<PrdBoardCard {...props}>{sheet}</PrdBoardCard>);
     expect(screen.getByLabelText("本文")).toBe(before);
     expect(before.closest("[inert]")).toBeNull();
+  });
+
+  it("書いている間に読むだけになったら、文書から手を離す（打つ位置を残さない）", () => {
+    const props = {
+      x: 0,
+      y: 0,
+      sections: [],
+      getZoom: () => 1,
+      onMove: vi.fn(),
+      onViewChange: vi.fn(),
+    } satisfies PrdBoardCardProps;
+    const sheet = <textarea aria-label="本文" />;
+    const { rerender } = render(
+      <PrdBoardCard {...props}>{sheet}</PrdBoardCard>,
+    );
+    const editor = screen.getByLabelText("本文");
+    act(() => editor.focus());
+    expect(document.activeElement).toBe(editor);
+    rerender(
+      <PrdBoardCard {...props} readOnly>
+        {sheet}
+      </PrdBoardCard>,
+    );
+    expect(document.activeElement).not.toBe(editor);
   });
 
   it("横・全画面で開いて節の一覧に変わっても、その場で書いていたときの高さより縮めない", () => {

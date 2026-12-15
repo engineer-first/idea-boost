@@ -138,6 +138,7 @@ export function PrdBoardCard({
   const t = useTranslations("app.prdCard");
   const tPrd = useTranslations("app.outcomePrd");
   const cardRef = useRef<HTMLElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const [sizing, setSizing] = useState<Sizing | null>(null);
@@ -233,7 +234,13 @@ export function PrdBoardCard({
   }
   const onWindowMove = useEffectEvent((event: globalThis.PointerEvent) => {
     // ほかのアプリへ移っている間などに離したことを取りこぼしたら、つかんだままにしない。
-    if (event.pointerType === "mouse" && event.buttons === 0) {
+    // つかんでいるポインターのときだけ見る（指で引いている間の、押していないマウスの動きではやめない）。
+    const held = dragRef.current ?? sizingRef.current;
+    if (
+      held?.pointerId === event.pointerId &&
+      event.pointerType === "mouse" &&
+      event.buttons === 0
+    ) {
       cancelGesture();
       return;
     }
@@ -330,6 +337,14 @@ export function PrdBoardCard({
     return () => observer.disconnect();
   }, []);
 
+  // 書いている間に読むだけになったら（盤面を縮めた）、文書から手を離す。触れない所に打つ位置を残さない。
+  useEffect(() => {
+    if (!readOnly) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && sheetRef.current?.contains(active))
+      active.blur();
+  }, [readOnly]);
+
   // 読むだけの札の中を押すと、書ける開き方へ移る。キーボードでは上の開き方のボタンを使う。
   // Shift・⌘ を押しながらのときは、ほかの物と同じく選びに足す（開かない）。
   function openFromBody(event: MouseEvent<HTMLElement>) {
@@ -407,6 +422,8 @@ export function PrdBoardCard({
         onClickCapture={(event: MouseEvent<HTMLElement>) => {
           if (!draggedRef.current) return;
           draggedRef.current = false;
+          // キーボードで押した click は、引きずりの続きではないので通す。
+          if (event.detail === 0) return;
           event.preventDefault();
           event.stopPropagation();
         }}
@@ -447,7 +464,9 @@ export function PrdBoardCard({
           className={cn("px-4 py-3", readOnly && "cursor-pointer")}
           onClick={readOnly ? openFromBody : undefined}
         >
-          <div inert={readOnly}>{children}</div>
+          <div ref={sheetRef} inert={readOnly}>
+            {children}
+          </div>
         </div>
       ) : (
         // 横・全画面で開いている間は、節の名前と書いた文を出す。押すと書ける開き方へ移る。

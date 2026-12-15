@@ -128,13 +128,13 @@ export function ContinuationPrd({
   const t = useTranslations("app.outcomePrd");
   const tCard = useTranslations("app.prdCard");
   // 打っていた節とカーソル。開き方を変えたときだけ、新しく開いた文書へ戻す。
-  // 盤面の拡大率で札の文書が作り直されたときは戻さない（付箋を選んでいる間にカーソルを奪わない）。
+  // 盤面の拡大率で札が読むだけ・書けるに変わったときは戻さない（付箋を選んでいる間にカーソルを奪わない）。
   const caret = useRef<PrdCaret | null>(null);
   const [shownView, setShownView] = useState(view);
   const [restoreIn, setRestoreIn] = useState<PrdView | null>(null);
   if (view !== shownView) {
     setShownView(view);
-    // 札が読むだけの大きさなら文書は出ないので、戻すのはやめる（後で拡大したときにカーソルを奪わない）。
+    // 札が読むだけの大きさなら文書は触れないので、戻すのはやめる（後で拡大したときにカーソルを奪わない）。
     setRestoreIn(view === "board" && !inlineEditable ? null : view);
   }
   const onCaretChange = useCallback((next: PrdCaret) => {
