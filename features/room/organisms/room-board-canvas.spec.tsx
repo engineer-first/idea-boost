@@ -1335,9 +1335,77 @@ describe("RoomBoardCanvas", () => {
 
     rerender(<RoomBoardCanvas {...props} remoteCursors={[remainingCursor]} />);
 
-    expect(screen.getByText("Hanako").parentElement).toHaveStyle({
-      transform: labelTransform,
+    expect(screen.getByText("Hanako").parentElement?.style.transform).toBe(
+      labelTransform,
+    );
+  });
+
+  it("参加者や名前の長さが違っても、名前の札をカーソルから同じ位置に置く", () => {
+    const base = {
+      color: "green" as const,
+      x: 100,
+      y: 200,
+      draggingNoteId: null,
+      lastSeenAt: Date.now(),
+      isIdle: false,
+    };
+    setup({
+      remoteCursors: [
+        {
+          ...base,
+          userId: "22222222-2222-4222-8222-222222222222",
+          name: "まめ",
+        },
+        {
+          ...base,
+          userId: "22222222-2222-4222-8222-222222222223",
+          name: "とても長い名前の参加者さん",
+        },
+        {
+          ...base,
+          userId: "22222222-2222-4222-8222-222222222224",
+          name: "Long English Display Name",
+        },
+      ],
     });
+
+    const labels = [
+      "まめ",
+      "とても長い名前の参加者さん",
+      "Long English Display Name",
+    ]
+      .map((name) => screen.getByText(name).parentElement)
+      .map((label) => ({
+        className: label?.className,
+        transform: label?.style.transform,
+      }));
+    expect(labels[1]).toEqual(labels[0]);
+    expect(labels[2]).toEqual(labels[0]);
+  });
+
+  it("2軸マップを拡大・縮小しても、ほかの人のカーソルと名前の札を画面上で同じ大きさに保つ", () => {
+    const phase = buildPhaseStep(3, 3);
+    setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      camera: { x: 0, y: 0, zoom: 2 },
+      remoteCursors: [
+        {
+          userId: "22222222-2222-4222-8222-222222222222",
+          name: "Taro",
+          color: "green",
+          x: 50,
+          y: 50,
+          draggingNoteId: null,
+          lastSeenAt: Date.now(),
+          isIdle: false,
+        },
+      ],
+    });
+
+    expect(
+      screen.getByTestId("remote-cursor-22222222-2222-4222-8222-222222222222"),
+    ).toHaveInlineStyle({ transform: "scale(0.5)" });
   });
 
   it("付箋を配置する（success）", () => {

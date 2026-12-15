@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
+  CURSOR_IDLE_AFTER_MS,
   isRemoteCursorIdle,
   type RemoteCursorPresence,
   type RenderedRemoteCursorPresence,
@@ -48,6 +49,16 @@ export function createRemoteCursorStore() {
       };
     },
     cursors: () => cursors,
+    /** まだ動いている表示のカーソルが、次に止まった表示へ変わる時刻。無ければ null。 */
+    nextIdleAt(): number | null {
+      let next: number | null = null;
+      for (const cursor of rendered) {
+        if (cursor.isIdle) continue;
+        const at = cursor.lastSeenAt + CURSOR_IDLE_AFTER_MS;
+        if (next === null || at < next) next = at;
+      }
+      return next;
+    },
     /** 受信したカーソルの一覧に置き換える。中身が同じなら知らせない。 */
     set(next: RemoteCursorPresence[], now: number) {
       if (sameCursors(cursors, next)) return;

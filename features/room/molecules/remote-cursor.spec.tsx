@@ -36,7 +36,6 @@ describe("RemoteCursor", () => {
           lastSeenAt: 1_000,
         }}
         isIdle
-        labelOffset={1}
       />,
     );
 
@@ -53,7 +52,7 @@ describe("RemoteCursor", () => {
     expect(screen.queryByText("付箋を移動中")).not.toBeInTheDocument();
   });
 
-  it("停止中も名前ラベルのコントラストを保ち、操作対象を表示しない", () => {
+  it("止まったカーソルは名前の札を見えなくし、矢印は残す", () => {
     render(
       <RemoteCursor
         cursor={{
@@ -66,7 +65,53 @@ describe("RemoteCursor", () => {
           lastSeenAt: 1_000,
         }}
         isIdle
-        labelOffset={1}
+      />,
+    );
+
+    expect(screen.getByText("Hanako")).not.toBeVisible();
+    expect(
+      screen
+        .getByTestId("remote-cursor-22222222-2222-4222-8222-222222222222")
+        .querySelector("svg"),
+    ).toBeVisible();
+  });
+
+  it("止まっていたカーソルがまた動くと、名前の札を見える状態に戻す", () => {
+    const cursor = {
+      userId: "22222222-2222-4222-8222-222222222222",
+      name: "Hanako",
+      color: "green" as const,
+      x: 10,
+      y: 20,
+      draggingNoteId: null,
+      lastSeenAt: 1_000,
+    };
+    const { rerender } = render(<RemoteCursor cursor={cursor} isIdle />);
+    expect(screen.getByText("Hanako")).not.toBeVisible();
+
+    rerender(
+      <RemoteCursor
+        cursor={{ ...cursor, x: 30, lastSeenAt: 9_000 }}
+        isIdle={false}
+      />,
+    );
+
+    expect(screen.getByText("Hanako")).toBeVisible();
+  });
+
+  it("停止中は矢印だけを薄くし、操作対象を表示しない", () => {
+    render(
+      <RemoteCursor
+        cursor={{
+          userId: "22222222-2222-4222-8222-222222222222",
+          name: "Hanako",
+          color: "green",
+          x: 10,
+          y: 20,
+          draggingNoteId: null,
+          lastSeenAt: 1_000,
+        }}
+        isIdle
       />,
     );
 

@@ -41,7 +41,7 @@ export function useCursorPresence({
   );
   storeRef.current ??= createRemoteCursorStore();
   const store = storeRef.current;
-  const idleTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sendRef = useRef(send);
   const phaseRef = useRef(phase);
   const connectionStatusRef = useRef(connectionStatus);
@@ -88,21 +88,30 @@ export function useCursorPresence({
     [],
   );
 
-  // 受信済みのカーソルがあり、共有できる間だけ、止まったカーソルを薄くする時計を回す。
+  // 止まった表示へ変わる時刻にだけ起きる。動いている間に毎コマ確かめず、
+  // 全員が止まった後と共有できない間は時計を持たない。
   const syncIdleTimer = useCallback(() => {
     const active =
-      store.cursors().length > 0 &&
       connectionStatusRef.current === "open" &&
       isCursorPresenceAllowed(phaseRef.current);
-    if (active && idleTimerRef.current === null) {
-      idleTimerRef.current = globalThis.setInterval(
-        () => store.refreshIdle(Date.now()),
-        1_000,
-      );
-    } else if (!active && idleTimerRef.current !== null) {
-      globalThis.clearInterval(idleTimerRef.current);
-      idleTimerRef.current = null;
+    const nextIdleAt = active ? store.nextIdleAt() : null;
+    if (nextIdleAt === null) {
+      if (idleTimerRef.current !== null) {
+        globalThis.clearTimeout(idleTimerRef.current);
+        idleTimerRef.current = null;
+      }
+      return;
     }
+    // 予約済みなら掛け直さない。その後に動いた分は、起きたときに次の時刻へ掛け直す。
+    if (idleTimerRef.current !== null) return;
+    idleTimerRef.current = globalThis.setTimeout(
+      () => {
+        idleTimerRef.current = null;
+        store.refreshIdle(Date.now());
+        syncIdleTimer();
+      },
+      Math.max(0, nextIdleAt - Date.now()),
+    );
   }, [store]);
 
   const applyMessage = useCallback(
@@ -137,7 +146,7 @@ export function useCursorPresence({
     () => () => {
       throttledRef.current?.cancel();
       if (idleTimerRef.current !== null)
-        globalThis.clearInterval(idleTimerRef.current);
+        globalThis.clearTimeout(idleTimerRef.current);
       idleTimerRef.current = null;
     },
     [],

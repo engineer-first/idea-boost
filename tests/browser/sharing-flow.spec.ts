@@ -126,24 +126,31 @@ describe("共有HUD", () => {
 });
 
 describe("共有する人の表示", () => {
-  it("同位置にいる別の操作者の名前を重ねない", async () => {
+  it("名前が1文字・長い・英字・絵文字入りでも、矢印の先から名前の札までの距離が同じ", async () => {
     const page = await browser.newPage();
     try {
       await page.goto(
-        `${origin}/iframe.html?id=room-remotecursor--long-name-at-same-position&viewMode=story`,
+        `${origin}/iframe.html?id=room-remotecursor--name-lengths&viewMode=story`,
       );
       const cursors = page.locator("[data-testid^='remote-cursor-']");
       await cursors.first().waitFor({ state: "attached" });
-      const labels = await cursors.evaluateAll((elements) =>
+      await page.evaluate(() => document.fonts.ready);
+      const offsets = await cursors.evaluateAll((elements) =>
         elements.map((element) => {
           const label = element.querySelector("div");
-          if (!label) throw new Error("名前ラベルがない");
-          const { top, bottom } = label.getBoundingClientRect();
-          return { top, bottom };
+          if (!label) throw new Error("名前の札がない");
+          // カーソルの要素は大きさ 0 で、矢印の先の位置にある。
+          const tip = element.getBoundingClientRect();
+          const rect = label.getBoundingClientRect();
+          return {
+            x: Math.round(rect.left - tip.left),
+            y: Math.round(rect.top - tip.top),
+            height: Math.round(rect.height),
+          };
         }),
       );
-      expect(labels).toHaveLength(2);
-      expect(labels[1].top).toBeGreaterThanOrEqual(labels[0].bottom);
+      expect(offsets).toHaveLength(5);
+      for (const offset of offsets) expect(offset).toEqual(offsets[0]);
     } finally {
       await page.close();
     }
