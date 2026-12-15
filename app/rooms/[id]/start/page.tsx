@@ -70,6 +70,10 @@ export default async function StartPage({
     );
   }
 
+  // メンバー一覧（初期表示用）は読むだけの問い合わせなので、ルームの問い合わせと並べて始める。
+  // 非 2xx・不正ボディ・ネットワーク障害でも snapshot で復元できるので空配列へ倒す。
+  const membersRequest = readInitialMembers(id);
+
   // セッション必須・メンバー必須（api-worker 側で判定、404 なら notFound）。
   const res = await apiFetch(`/api/rooms/${id}`);
   const recovery = await readParticipationRecovery(res);
@@ -107,22 +111,7 @@ export default async function StartPage({
     redirect(`/rooms/${parsed.data.roomId}${suffix}`);
   }
 
-  // メンバー一覧を SSR で取得（初期表示用）。
-  // 非 2xx・不正ボディ・ネットワーク障害でも snapshot で復元できるので空配列へ。
-  let initialMembers: ProtocolMember[] = [];
-  try {
-    const membersRes = await apiFetch(`/api/rooms/${id}/members`);
-    const membersParsed = membersRes.ok
-      ? RoomMembersResponseSchema.safeParse(
-          await membersRes.json().catch(() => null),
-        )
-      : null;
-    if (membersParsed?.success) {
-      initialMembers = membersParsed.data.members;
-    }
-  } catch {
-    initialMembers = [];
-  }
+  const initialMembers = await membersRequest;
 
   const inviteUrl = buildInviteUrl(
     await getRequestBaseUrl(),
@@ -181,4 +170,18 @@ export default async function StartPage({
       {content}
     </RoomAdmissionGate>
   );
+}
+
+async function readInitialMembers(id: string): Promise<ProtocolMember[]> {
+  try {
+    const membersRes = await apiFetch(`/api/rooms/${id}/members`);
+    const membersParsed = membersRes.ok
+      ? RoomMembersResponseSchema.safeParse(
+          await membersRes.json().catch(() => null),
+        )
+      : null;
+    return membersParsed?.success ? membersParsed.data.members : [];
+  } catch {
+    return [];
+  }
 }
