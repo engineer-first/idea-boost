@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { LOGGED_IN_LANDING_PATHS } from "@/lib/landing-path";
 import { getLandingContent } from "../logic/landing-content";
-import type { LandingEntry } from "../logic/landing-entry";
+import { type LandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
 import { LANDING_PATHS } from "../logic/landing-metadata";
 import { getLandingStructuredData } from "../logic/landing-structured-data";
 import {
@@ -113,6 +113,7 @@ export function LandingView({
               // スマホ幅では 1 行に収めるため隠す。行き先は始めるボタンと同じログイン画面。
               <Link
                 href={entry.loginHref}
+                prefetch={landingLinkPrefetch(entry.loginHref)}
                 className={`${landingLinkClass} ${entry.showCodeEntry ? "max-sm:hidden" : ""}`}
                 data-analytics-cta="header-login"
               >
@@ -123,6 +124,7 @@ export function LandingView({
             {!isLoggedIn && entry.showCodeEntry && (
               <Link
                 href={entry.href}
+                prefetch={landingLinkPrefetch(entry.href)}
                 className={landingHeaderCtaClass}
                 data-analytics-cta="header"
               >
@@ -162,6 +164,7 @@ export function LandingView({
               <div className={styles.closingAction}>
                 <Link
                   href={entry.href}
+                  prefetch={landingLinkPrefetch(entry.href)}
                   className={landingCtaClass}
                   data-analytics-cta="closing"
                 >

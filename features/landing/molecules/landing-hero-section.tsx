@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
-import type { LandingEntry } from "../logic/landing-entry";
+import { type LandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
 import { landingCtaClass } from "../logic/landing-styles";
 import type { LandingHeroCopy } from "../logic/landing-variants";
 import styles from "./landing.module.css";
@@ -65,6 +65,7 @@ export function LandingHeroSection({
           ) : (
             <Link
               href={entry.href}
+              prefetch={landingLinkPrefetch(entry.href)}
               className={`${landingCtaClass} mt-10`}
               data-analytics-cta="hero"
             >
