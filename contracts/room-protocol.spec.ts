@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { IDEA_MAP_SIZE_LEVEL_RANGE, NOTE_FONT_SIZE_RANGE } from "./board";
 import { BOARD_STROKE_LIMIT } from "./board-stroke";
+import { PRD_CARD_MAX_WIDTH, PRD_CARD_MIN_WIDTH } from "./canvas-continuation";
 import { buildLobbyPhase, buildPhaseStep } from "./phase.fixture";
 import {
   ClientMessageSchema,
@@ -2238,5 +2239,86 @@ describe("続きのキャンバスの成果の札（まとめマップ・次に�
         position: { item: "map", x: 1, y: 2, extra: true },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("続きのキャンバスの PRD の札の幅", () => {
+  it("下限から上限までの幅と左上の位置を受け付ける", () => {
+    for (const width of [PRD_CARD_MIN_WIDTH, 720, PRD_CARD_MAX_WIDTH])
+      expect(
+        parseClientMessage(
+          JSON.stringify({ type: "prd-card:resize", x: -40, y: 80, width }),
+        ),
+      ).toEqual({ type: "prd-card:resize", x: -40, y: 80, width });
+  });
+
+  it("下限より狭い・上限より広い・数でない幅と、幅の無い・余計な項目のある形は弾く", () => {
+    for (const message of [
+      { type: "prd-card:resize", x: 0, y: 0, width: PRD_CARD_MIN_WIDTH - 1 },
+      { type: "prd-card:resize", x: 0, y: 0, width: PRD_CARD_MAX_WIDTH + 1 },
+      { type: "prd-card:resize", x: 0, y: 0, width: "720" },
+      { type: "prd-card:resize", x: 0, y: 0, width: Number.NaN },
+      { type: "prd-card:resize", x: 0, y: 0 },
+      { type: "prd-card:resize", x: 0, y: 0, width: 720, height: 900 },
+    ])
+      expect(parseClientMessage(JSON.stringify(message))).toBeNull();
+  });
+
+  it("札の位置の知らせは今までの形のままで、札の中に幅を入れた形は弾く（幅を知らない前の版の画面が読める形を保つ）", () => {
+    expect(
+      parseServerMessage(
+        JSON.stringify({ type: "prd-card:updated", card: { x: 1, y: 2 } }),
+      ),
+    ).toEqual({ type: "prd-card:updated", card: { x: 1, y: 2 } });
+    expect(
+      parseServerMessage(
+        JSON.stringify({
+          type: "prd-card:updated",
+          card: { x: 1, y: 2, width: 720 },
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  it("幅の知らせは位置と幅を別の項目で持ち、範囲外の幅・幅の無い形は弾く", () => {
+    const resized = {
+      type: "prd-card:resized",
+      card: { x: 1, y: 2 },
+      width: 720,
+    };
+    expect(parseServerMessage(JSON.stringify(resized))).toEqual(resized);
+    for (const message of [
+      { ...resized, width: PRD_CARD_MIN_WIDTH - 1 },
+      { ...resized, width: PRD_CARD_MAX_WIDTH + 1 },
+      { type: "prd-card:resized", card: { x: 1, y: 2 } },
+      { type: "prd-card:resized", card: { x: 1, y: 2, width: 720 } },
+    ])
+      expect(parseServerMessage(JSON.stringify(message))).toBeNull();
+  });
+
+  it("入室時の状態は、札の幅を札とは別の項目で持つ。札の中に幅を入れた形は弾く", () => {
+    const snapshot = {
+      type: "snapshot",
+      notes: [],
+      members: [],
+      phase: { kind: "free" },
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: 1_700_000_000_000,
+      prdCard: { x: 1, y: 2 },
+    };
+    expect(
+      ServerMessageSchema.parse({ ...snapshot, prdCardWidth: 720 }),
+    ).toMatchObject({ prdCard: { x: 1, y: 2 }, prdCardWidth: 720 });
+    expect(ServerMessageSchema.parse(snapshot)).not.toHaveProperty(
+      "prdCardWidth",
+    );
+    for (const broken of [
+      { ...snapshot, prdCard: { x: 1, y: 2, width: 720 } },
+      { ...snapshot, prdCardWidth: PRD_CARD_MAX_WIDTH + 1 },
+    ])
+      expect(ServerMessageSchema.safeParse(broken).success).toBe(false);
   });
 });

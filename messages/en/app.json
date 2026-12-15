@@ -1250,7 +1250,7 @@
     "title": "PRD",
     "closeSide": "Close side panel",
     "lead": "This is the outcome's PRD. What you write here appears for everyone who has it open at the same time.",
-    "move": "Move the PRD card",
+    "resize": "PRD card size",
     "select": "Select the PRD",
     "empty": "Not written yet",
     "byAi": "AI",

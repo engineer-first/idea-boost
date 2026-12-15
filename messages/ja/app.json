@@ -1016,7 +1016,7 @@
     "title": "PRD",
     "closeSide": "横の欄を閉じる",
     "lead": "成果の PRD の文書です。ここで書くと、開いているほかの人にも同時に入ります。",
-    "move": "PRD の札を動かす",
+    "resize": "PRD の札の大きさ",
     "select": "PRD を選ぶ",
     "empty": "まだ書いていません",
     "byAi": "AI",

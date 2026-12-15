@@ -18,7 +18,6 @@ import type { BoardStroke } from "@/contracts/board-stroke";
 import type {
   GraphCardPosition,
   OutcomeItemPosition,
-  PrdCard,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
 import type { FlowSteps } from "@/contracts/flow-steps";
@@ -40,6 +39,7 @@ import type { StepMinutesMap } from "@/contracts/step-minutes";
 import type { WritingInterview } from "@/contracts/writing-interview";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { countBand } from "@/lib/analytics/count-band";
+import type { SizedPrdCard } from "./prd-card-size";
 import { roomStepKey, roomStepProperties } from "./room-analytics";
 import { roomNotify } from "./room-notify";
 import {
@@ -124,7 +124,7 @@ export type UseRoomStateResult = {
   // 成果から続けたルームの、引き継いだ札と元の成果。続きのルームでなければ null。
   continuation: RoomContinuation | null;
   // 続きのキャンバスの PRD の札（ADR 0052）。置いていない・続きのルームでなければ null。
-  prdCard: PrdCard | null;
+  prdCard: SizedPrdCard | null;
   /** 続きのキャンバスで動かした AI と PRD のカードの位置（ADR 0059）。 */
   graphPositions: GraphCardPosition[];
   outcomeItemPositions: OutcomeItemPosition[];
@@ -186,7 +186,7 @@ export function useRoomState(options: {
   const [continuation, setContinuation] = useState<RoomContinuation | null>(
     null,
   );
-  const [prdCard, setPrdCard] = useState<PrdCard | null>(null);
+  const [prdCard, setPrdCard] = useState<SizedPrdCard | null>(null);
   const [graphPositions, setGraphPositions] = useState<GraphCardPosition[]>([]);
   const [outcomeItemPositions, setOutcomeItemPositions] = useState<
     OutcomeItemPosition[]
