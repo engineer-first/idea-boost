@@ -17,6 +17,8 @@ type TestNote = {
   votes: number;
   z: number;
   stamp?: "bottom-right" | "top-right" | "top-left";
+  /** 決定した付箋を広げる起点（横・縦とも同じ）。渡さなければ中心。 */
+  origin?: 0 | 0.5 | 1;
 };
 
 const make = (
@@ -135,7 +137,7 @@ describe("札どうしが重ならない", () => {
     options: Partial<TestNote> = {},
   ): VotedNote => ({ ...make(id, x, y, options), counts });
 
-  // 札を実際に描く範囲。決定した付箋は、札ごと中心から 1.1 倍に広げて描く（sticky-note.css）。
+  // 札を実際に描く範囲。決定した付箋は、札ごと起点から 1.1 倍に広げて描く（sticky-note.css）。
   const drawnBadges = (notes: VotedNote[]): Record<string, Rect> => {
     const result = voteBadgePlacementsOnBoard(notes, {
       noteStyle: "sticky",
@@ -143,7 +145,11 @@ describe("札どうしが重ならない", () => {
       countsOf: (note) => note.counts,
       zIndexOf: (note) => note.z,
       decisionPlacementOf: (note) =>
-        note.stamp && { originX: 0.5, originY: 0.5, stampCorner: note.stamp },
+        note.stamp && {
+          originX: note.origin ?? 0.5,
+          originY: note.origin ?? 0.5,
+          stampCorner: note.stamp,
+        },
     });
     return Object.fromEntries(
       notes.map((note) => {
@@ -155,8 +161,8 @@ describe("札どうしが重ならない", () => {
           placement,
         );
         if (!note.stamp) return [note.id, rect];
-        const cx = note.x + NOTE_WIDTH / 2;
-        const cy = note.y + NOTE_HEIGHT / 2;
+        const cx = note.x + NOTE_WIDTH * (note.origin ?? 0.5);
+        const cy = note.y + NOTE_HEIGHT * (note.origin ?? 0.5);
         return [
           note.id,
           {
@@ -213,13 +219,17 @@ describe("札どうしが重ならない", () => {
     }
   });
 
-  it.each(["top-right", "top-left", "bottom-right"] as const)(
-    "決定して広げた付箋（はんこが %s）の札とも重ならない",
-    (stamp) => {
+  it.each(
+    (["top-right", "top-left", "bottom-right"] as const).flatMap((stamp) =>
+      ([0, 0.5, 1] as const).map((origin) => [stamp, origin] as const),
+    ),
+  )(
+    "決定して広げた付箋（はんこが %s、広げる起点が %s）の札とも重ならない",
+    (stamp, origin) => {
       for (let dx = -220; dx <= 220; dx += 10) {
         for (const dy of [-20, -8, 0, 8, 20]) {
           const badges = drawnBadges([
-            voted("decided", 0, 0, both, { z: 9, stamp }),
+            voted("decided", 0, 0, both, { z: 9, stamp, origin }),
             voted("other", dx, dy, { subjective: 1, objective: 0 }),
           ]);
           expect([dx, dy, overlapArea(badges.decided, badges.other)]).toEqual([
