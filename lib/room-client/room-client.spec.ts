@@ -4,7 +4,11 @@
 //   届いて状態が復元されるのが RoomDO 側の契約）
 // - close() 後は再接続しない
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRoomClient } from "@/lib/room-client/room-client";
+import {
+  createRoomClient,
+  discardEarlyRoomSockets,
+  openRoomSocketEarly,
+} from "@/lib/room-client/room-client";
 
 type Listener = (event: {
   data?: unknown;
@@ -105,6 +109,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  discardEarlyRoomSockets();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -517,4 +522,390 @@ it("認証期限のcloseは再接続・送信を止め、auth-requiredを通知�
   expect(FakeWebSocket.instances).toHaveLength(count);
   client.close();
   vi.useRealTimers();
+});
+
+// 画面を移る前に張り始めた接続を、移った先の画面が引き継ぐ（握手と画面の描画を並べる）。
+describe("先に張った接続の引き継ぎ", () => {
+  const url = "ws://test/api/rooms/early/ws";
+  const deleted = (id: string) => ({
+    type: "note:deleted",
+    noteId: `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa${id}`,
+  });
+
+  it("新しく張らずに引き継ぎ、待つ間に届いた知らせを順に渡してから open を続ける", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    early.simulateMessage(JSON.stringify(deleted("1")));
+    early.simulateMessage(JSON.stringify(deleted("2")));
+
+    const received: unknown[] = [];
+    const statuses: string[] = [];
+    const client = createRoomClient({
+      url,
+      onMessage: (message) => received.push(message),
+      onStatusChange: (status) => statuses.push(status),
+      webSocketFactory: factory,
+    });
+    vi.advanceTimersByTime(0);
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(statuses).toEqual(["connecting", "open"]);
+    expect(received).toEqual([deleted("1"), deleted("2")]);
+
+    early.simulateMessage(JSON.stringify(deleted("3")));
+    expect(received).toEqual([deleted("1"), deleted("2"), deleted("3")]);
+    client.send({ type: "note:create" });
+    expect(early.sent).toEqual([JSON.stringify({ type: "note:create" })]);
+    client.close();
+  });
+
+  // 画面の mount の途中で状態が届くと、後から走る初期化に上書きされる。ふつうの接続と同じく後で渡す。
+  it("引き継いだその場では知らせを渡さず、次の順番で渡す", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    early.simulateMessage(JSON.stringify(deleted("1")));
+
+    const received: unknown[] = [];
+    const statuses: string[] = [];
+    const client = createRoomClient({
+      url,
+      onMessage: (message) => received.push(message),
+      onStatusChange: (status) => statuses.push(status),
+      webSocketFactory: factory,
+    });
+    expect(statuses).toEqual(["connecting"]);
+    expect(received).toEqual([]);
+
+    vi.advanceTimersByTime(0);
+    expect(statuses).toEqual(["connecting", "open"]);
+    expect(received).toEqual([deleted("1")]);
+    client.close();
+  });
+
+  it("引き継いでから渡すまでの間に届いた知らせも、順を保って渡す", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    early.simulateMessage(JSON.stringify(deleted("1")));
+
+    const received: unknown[] = [];
+    const client = createRoomClient({
+      url,
+      onMessage: (message) => received.push(message),
+      webSocketFactory: factory,
+    });
+    early.simulateMessage(JSON.stringify(deleted("2")));
+    expect(received).toEqual([]);
+
+    vi.advanceTimersByTime(0);
+    expect(received).toEqual([deleted("1"), deleted("2")]);
+    client.close();
+  });
+
+  it("握手の途中で引き継いだら、開いたときに open を知らせる", () => {
+    openRoomSocketEarly(url, factory);
+    const statuses: string[] = [];
+    const client = createRoomClient({
+      url,
+      onMessage: () => {},
+      onStatusChange: (status) => statuses.push(status),
+      webSocketFactory: factory,
+    });
+    vi.advanceTimersByTime(0);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(statuses).toEqual(["connecting"]);
+    latestSocket().simulateOpen();
+    expect(statuses).toEqual(["connecting", "open"]);
+    client.close();
+  });
+
+  it("引き継いでから渡すまでの間に開いたら、open を 1 回だけ知らせる", () => {
+    openRoomSocketEarly(url, factory);
+    const statuses: string[] = [];
+    const client = createRoomClient({
+      url,
+      onMessage: () => {},
+      onStatusChange: (status) => statuses.push(status),
+      webSocketFactory: factory,
+    });
+    latestSocket().simulateOpen();
+    expect(statuses).toEqual(["connecting"]);
+    vi.advanceTimersByTime(0);
+    expect(statuses).toEqual(["connecting", "open"]);
+    client.close();
+  });
+
+  it("引き継いだ接続が切れたら、ふつうに張り直す", () => {
+    openRoomSocketEarly(url, factory);
+    latestSocket().simulateOpen();
+    const client = createRoomClient({
+      url,
+      onMessage: () => {},
+      webSocketFactory: factory,
+    });
+    vi.advanceTimersByTime(0);
+    latestSocket().simulateUnexpectedClose();
+    vi.advanceTimersByTime(1000);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    client.close();
+  });
+
+  it("引き継いでから渡すまでの間に切れたら、届いていた分は渡さず、切れたと知らせて張り直す", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    early.simulateMessage(JSON.stringify(deleted("1")));
+
+    const received: unknown[] = [];
+    const statuses: string[] = [];
+    const client = createRoomClient({
+      url,
+      onMessage: (message) => received.push(message),
+      onStatusChange: (status) => statuses.push(status),
+      webSocketFactory: factory,
+    });
+    early.simulateUnexpectedClose();
+    vi.advanceTimersByTime(0);
+    expect(statuses).toEqual(["connecting", "closed"]);
+    expect(received).toEqual([]);
+
+    vi.advanceTimersByTime(1000);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    client.close();
+  });
+
+  it("渡す前に close() したら、何も渡さず接続を閉じる", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    early.simulateMessage(JSON.stringify(deleted("1")));
+
+    const received: unknown[] = [];
+    const statuses: string[] = [];
+    const client = createRoomClient({
+      url,
+      onMessage: (message) => received.push(message),
+      onStatusChange: (status) => statuses.push(status),
+      webSocketFactory: factory,
+    });
+    client.close();
+    vi.advanceTimersByTime(1000);
+    expect(early.readyState).toBe(3);
+    expect(statuses).toEqual(["connecting"]);
+    expect(received).toEqual([]);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it("引き継ぐ前に切れた接続は使わず、新しく張る", () => {
+    openRoomSocketEarly(url, factory);
+    latestSocket().simulateUnexpectedClose();
+    const client = createRoomClient({
+      url,
+      onMessage: () => {},
+      webSocketFactory: factory,
+    });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    client.close();
+  });
+
+  it("別の URL の接続は引き継がない", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    const client = createRoomClient({
+      url: "ws://test/api/rooms/other/ws",
+      onMessage: () => {},
+      webSocketFactory: factory,
+    });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    client.close();
+    // 後始末：引き継がれなかった接続は、時間が来たら閉じる。
+    vi.advanceTimersByTime(15_000);
+    expect(early.readyState).toBe(3);
+  });
+
+  it("引き継がれないまま時間が過ぎたら閉じ、後から来た画面は新しく張る", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    vi.advanceTimersByTime(15_000);
+    expect(early.readyState).toBe(3);
+    const client = createRoomClient({
+      url,
+      onMessage: () => {},
+      webSocketFactory: factory,
+    });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    client.close();
+  });
+
+  it("同じ URL を続けて先に張っても、接続は 1 本だけ", () => {
+    openRoomSocketEarly(url, factory);
+    openRoomSocketEarly(url, factory);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  // サーバーの時計との差（タイマーの残り時間）は、届いた時刻で測る。
+  it("ためた知らせには届いた時刻を、その後の知らせには今の時刻を添えて渡す", () => {
+    vi.setSystemTime(new Date("2026-12-15T10:00:00+09:00"));
+    const arrivedAt = Date.now();
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    early.simulateMessage(JSON.stringify(deleted("1")));
+    vi.advanceTimersByTime(3_000);
+
+    const received: Array<[unknown, number]> = [];
+    const client = createRoomClient({
+      url,
+      onMessage: (message, receivedAt) => received.push([message, receivedAt]),
+      webSocketFactory: factory,
+    });
+    vi.advanceTimersByTime(0);
+    early.simulateMessage(JSON.stringify(deleted("2")));
+
+    expect(received).toEqual([
+      [deleted("1"), arrivedAt],
+      [deleted("2"), arrivedAt + 3_000],
+    ]);
+    client.close();
+  });
+
+  it("引き継ぐ前にオフラインになったら、その接続は捨てる", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    window.dispatchEvent(new Event("offline"));
+    expect(early.readyState).toBe(3);
+
+    const client = createRoomClient({
+      url,
+      onMessage: () => {},
+      webSocketFactory: factory,
+    });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    client.close();
+  });
+
+  it("引き継ぐのは画面が最初に張るときだけ。張り直しは、別の画面のために先に張った接続を使わない", () => {
+    const client = createRoomClient({
+      url,
+      onMessage: () => {},
+      webSocketFactory: factory,
+    });
+    const own = latestSocket();
+    own.simulateOpen();
+    // 開始待ちが開いている間に、盤面のための接続を先に張る。
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+
+    own.simulateUnexpectedClose();
+    vi.advanceTimersByTime(1000);
+    expect(FakeWebSocket.instances).toHaveLength(3);
+    expect(early.readyState).toBe(1);
+    client.close();
+  });
+
+  it("渡す前に入り直しが必要と切れたら、張り直さず auth-required を知らせる", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    const statuses: string[] = [];
+    createRoomClient({
+      url,
+      onMessage: () => {},
+      onStatusChange: (status) => statuses.push(status),
+      webSocketFactory: factory,
+    });
+    early.simulateAuthRequiredClose();
+    vi.advanceTimersByTime(0);
+    expect(statuses).toEqual(["connecting", "auth-required"]);
+    vi.advanceTimersByTime(60_000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it("open の知らせの中で close() されたら、ためた知らせは渡さない", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    early.simulateMessage(JSON.stringify(deleted("1")));
+    const received: unknown[] = [];
+    const client = createRoomClient({
+      url,
+      onMessage: (message) => received.push(message),
+      onStatusChange: (status) => {
+        if (status === "open") client.close();
+      },
+      webSocketFactory: factory,
+    });
+    vi.advanceTimersByTime(0);
+    expect(received).toEqual([]);
+    expect(early.readyState).toBe(3);
+  });
+
+  it("ためた知らせの 1 つで受け手が失敗しても、残りは渡す", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    early.simulateMessage(JSON.stringify(deleted("1")));
+    early.simulateMessage(JSON.stringify(deleted("2")));
+    const received: unknown[] = [];
+    const client = createRoomClient({
+      url,
+      onMessage: (message) => {
+        if (received.push(message) === 1) throw new Error("受け手の失敗");
+      },
+      webSocketFactory: factory,
+    });
+    const reported = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.advanceTimersByTime(0);
+    expect(received).toEqual([deleted("1"), deleted("2")]);
+    expect(reported).toHaveBeenCalledOnce();
+    reported.mockRestore();
+    client.close();
+  });
+
+  it("ためる知らせが多すぎたら、その接続は捨てて、後から来た画面は新しく張る", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    early.simulateOpen();
+    for (let index = 0; index <= 1_000; index++)
+      early.simulateMessage(JSON.stringify(deleted("1")));
+    expect(early.readyState).toBe(3);
+
+    const client = createRoomClient({
+      url,
+      onMessage: () => {},
+      webSocketFactory: factory,
+    });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    client.close();
+  });
+
+  it("URL を指定して捨てると、その接続だけを閉じる", () => {
+    const other = "ws://test/api/rooms/other/ws";
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    openRoomSocketEarly(other, factory);
+    const kept = latestSocket();
+    discardEarlyRoomSockets(url);
+    expect(early.readyState).toBe(3);
+    expect(kept.readyState).toBe(0);
+  });
+
+  it("捨てると、引き継がれていない接続を閉じ、後から来た画面は新しく張る", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    discardEarlyRoomSockets();
+    expect(early.readyState).toBe(3);
+    const client = createRoomClient({
+      url,
+      onMessage: () => {},
+      webSocketFactory: factory,
+    });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    client.close();
+  });
 });

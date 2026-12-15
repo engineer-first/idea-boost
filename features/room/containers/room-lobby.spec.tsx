@@ -50,6 +50,7 @@ import { Toaster } from "@/components/ui/sonner";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
 import type { ProtocolMember } from "@/contracts/room-protocol";
+import { discardEarlyRoomSockets } from "@/lib/room-client/room-client";
 import { RoomLobby } from "./room-lobby";
 
 const ROOM_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -193,6 +194,8 @@ function renderStart(
   return { view, socket };
 }
 
+// 盤面へ移るときに先に張った接続を、次のテストの開始待ちが引き継がないようにする。
+afterEach(() => discardEarlyRoomSockets());
 afterEach(() => {
   vi.restoreAllMocks();
   navigationMocks.replace.mockReset();
@@ -477,6 +480,21 @@ it.each(["rejected", "unavailable"])(
     );
   },
 );
+
+it("工程が進んだら、盤面へ移る前に盤面用の接続を張り始める", () => {
+  const { socket } = renderStart();
+  const before = FakeWebSocket.instances.length;
+  act(() =>
+    socket.simulateServerMessage({
+      type: "phase:updated",
+      phaseRevision: 1,
+      phase: buildPhaseStep(1),
+    }),
+  );
+  expect(FakeWebSocket.instances).toHaveLength(before + 1);
+  expect(FakeWebSocket.instances.at(-1)?.url).toBe(socket.url);
+  expect(navigationMocks.replace).toHaveBeenCalledWith(`/rooms/${ROOM_ID}`);
+});
 
 it("控えなしで盤面に入れる間は、認証引継ぎの往復を省いてすぐ盤面へ移る", () => {
   const { socket } = renderStart({

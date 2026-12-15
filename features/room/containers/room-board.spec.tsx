@@ -53,6 +53,11 @@ import {
   peekPendingMindMapCenter,
   savePendingMindMapCenter,
 } from "@/lib/room-client/pending-room-recipe";
+import {
+  discardEarlyRoomSockets,
+  openRoomSocketEarly,
+} from "@/lib/room-client/room-client";
+import { roomWebSocketUrl } from "@/lib/room-client/ws-url";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
 
@@ -9466,5 +9471,79 @@ describe("本流の整理で、人の手でグループにする・解く", () =
     expect(
       screen.queryByRole("button", { name: "AI でグループ分け" }),
     ).toBeNull();
+  });
+});
+
+describe("移る前に張った接続の引き継ぎ", () => {
+  afterEach(() => {
+    discardEarlyRoomSockets();
+    vi.useRealTimers();
+  });
+
+  // 先に張った接続が最初の状態を受け取り、その後で盤面が mount する。
+  async function mountAfterEarlySnapshot(waitBeforeMountMs = 0) {
+    FakeWebSocket.instances = [];
+    localStorage.setItem(stepGuideSeenStorageKey(USER_ID, "1-1"), "seen");
+    const factory = (url: string) =>
+      new FakeWebSocket(url) as unknown as WebSocket;
+    openRoomSocketEarly(roomWebSocketUrl(ROOM_ID), factory);
+    const early = FakeWebSocket.instances[0];
+    if (!early) throw new Error("WebSocket が生成されていない");
+    early.simulateOpen();
+    early.simulateServerMessage({
+      type: "snapshot",
+      moveProtocolVersion: 1,
+      noteCreateProtocolVersion: 1,
+      phaseRevision: 0,
+      notes: [],
+      members: [],
+      phase: buildPhaseStep(1),
+      sharing: null,
+      decision: null,
+      outcomePublished: false,
+      adoptionFocusNoteId: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: {
+        status: "running",
+        endsAt: Date.now() + 60_000,
+        durationMs: 60_000,
+      },
+      serverNow: Date.now(),
+    });
+    if (waitBeforeMountMs > 0) vi.setSystemTime(Date.now() + waitBeforeMountMs);
+
+    render(
+      <RoomBoard
+        roomId={ROOM_ID}
+        inviteCode="AB12CD"
+        inviteUrl="https://idea-flow.example/invite/AB12CD"
+        currentUserId={USER_ID}
+        initialMembers={[]}
+        initialPhase={buildPhaseStep(1)}
+        webSocketFactory={factory}
+      />,
+    );
+    // 引き継いだ接続の知らせは、mount の後の次の順番で届く。
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+
+  it("引き継いだ接続に先に届いていた状態でも、付箋を書く欄が出る", async () => {
+    await mountAfterEarlySnapshot();
+
+    expect(getPrivateNoteComposer()).toBeEnabled();
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  // サーバーの時計との差は、知らせが届いた時刻で測る。渡した時刻で測ると、待った分だけ残り時間が長く出る。
+  it("状態が届いてから盤面が出るまで待っても、タイマーの残り時間は届いた時刻で合わせる", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T10:00:00+09:00"));
+
+    await mountAfterEarlySnapshot(4_000);
+
+    expect(screen.getByRole("timer")).toHaveTextContent("00:56");
   });
 });
