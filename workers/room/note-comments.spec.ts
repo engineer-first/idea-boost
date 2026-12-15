@@ -357,6 +357,77 @@ describe("付箋のコメント", () => {
     expect(await storedComments(roomId)).toHaveLength(1);
   });
 
+  it("書いた本人だけに戻った付箋のコメントは、書いた人も消せない", async () => {
+    const { roomId, a, b } = await setup();
+    const commentId = addComment(b, "補足です");
+    await replyOf(a, "note:updated");
+    await replyOf(b, "note:updated");
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "UPDATE notes SET visibility = 'private' WHERE id = ?",
+        SHARED,
+      );
+    });
+    send(b, { type: "note:comment:delete", commentId });
+    expect((await replyOf(b, "error")).code).toBe("forbidden");
+    expect(await storedComments(roomId)).toHaveLength(1);
+  });
+
+  it("別のフェーズの付箋に残ったコメントは消せない", async () => {
+    const { roomId, peer, b } = await setup();
+    const commentId = crypto.randomUUID();
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO note_comments(id, note_id, author_id, body, created_at) VALUES(?, ?, ?, ?, ?)",
+        commentId,
+        OTHER_PHASE,
+        peer.sub,
+        "前のフェーズの補足",
+        1,
+      );
+    });
+    send(b, { type: "note:comment:delete", commentId });
+    expect((await replyOf(b, "error")).code).toBe("forbidden");
+    expect(await storedComments(roomId)).toHaveLength(1);
+  });
+
+  it("付箋を動かした知らせに載るコメントにも、書き手の ID とほかの人の印が入らない", async () => {
+    const { roomId, peer, a, b } = await setup({ kind: "free" });
+    await runInRoomDO(roomId, (_room, state) => {
+      saveTimerState(state.storage.sql, {
+        status: "running",
+        durationMs: 600_000,
+        endsAt: Date.now() + 600_000,
+      });
+    });
+    addComment(b, "補足です");
+    await replyOf(a, "note:updated");
+    await replyOf(b, "note:updated");
+
+    send(b, { type: "note:move", noteId: SHARED, x: 320, y: 240 });
+    const moved = await Promise.race([
+      replyOf(a, "note:updated"),
+      replyOf(a, "notes:moved"),
+    ]);
+    const text = JSON.stringify(moved);
+    expect(text).toContain("補足です");
+    expect(text).not.toContain(peer.sub);
+    expect(text).not.toContain('"mine"');
+  });
+
+  it("退会した人のコメントは付箋に残し、本人とのつながりだけを切る", async () => {
+    const { roomId, peer, a, b } = await setup();
+    addComment(b, "補足です");
+    await replyOf(a, "note:updated");
+    const rows = await runInRoomDO(roomId, async (room, state) => {
+      await room.forgetAccount(peer.sub);
+      return state.storage.sql
+        .exec("SELECT author_id, body FROM note_comments")
+        .toArray();
+    });
+    expect(rows).toEqual([{ author_id: "", body: "補足です" }]);
+  });
+
   it("フリーボードで付箋を消すとコメントも消え、元に戻すとコメントごと戻る", async () => {
     const { roomId, a, b } = await setup({ kind: "free" });
     // 付箋を消す・戻すのは盤面の操作なので、タイマーが動いている間だけ受ける。
@@ -380,5 +451,50 @@ describe("付箋のコメント", () => {
       expect.objectContaining({ id: commentId, body: "補足です", mine: true }),
     ]);
     expect(await storedComments(roomId)).toHaveLength(1);
+  });
+
+  it("消した付箋のコメントと同じ ID を別の付箋に使われても、戻した付箋にほかの人のコメントが戻る", async () => {
+    const { roomId, owner, a, b } = await setup({ kind: "free" });
+    const ANOTHER = "a0000000-0000-4000-8000-000000000004";
+    await runInRoomDO(roomId, (_room, state) => {
+      saveTimerState(state.storage.sql, {
+        status: "running",
+        durationMs: 600_000,
+        endsAt: Date.now() + 600_000,
+      });
+      insertNote(state.storage.sql, {
+        id: ANOTHER,
+        author_id: owner.sub,
+        content: "別の付箋",
+        color: "yellow",
+        font_size: 14,
+        x: 400,
+        y: 0,
+        excluded: false,
+        visibility: "shared",
+        stack_order: 3,
+        phase: 3,
+        created_at: "now",
+        updated_at: "now",
+      });
+    });
+    const commentId = addComment(b, "ほかの人の補足");
+    await replyOf(a, "note:updated");
+    await replyOf(b, "note:updated");
+
+    // 付箋を書いた人が消し、控えにあるコメントの ID を別の付箋で先に使ってから戻す。
+    send(a, { type: "note:delete", noteId: SHARED });
+    await replyOf(b, "note:deleted");
+    addComment(a, "同じ ID を先に使う", ANOTHER, commentId);
+    await replyOf(b, "note:updated");
+    send(a, { type: "note:undelete", noteId: SHARED });
+    const restored = await replyOf(b, "note:inserted");
+
+    expect(restored.note.comments).toEqual([
+      expect.objectContaining({ body: "ほかの人の補足", mine: true }),
+    ]);
+    expect(
+      (await storedComments(roomId)).map((row) => row.body).sort(),
+    ).toEqual(["ほかの人の補足", "同じ ID を先に使う"].sort());
   });
 });

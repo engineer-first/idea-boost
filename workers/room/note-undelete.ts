@@ -198,12 +198,18 @@ function restoreStickers(
 }
 
 // コメントは書いた人が今いなくても戻す（誰が書いたかは出さないので、付箋の中身として残す）。
+// 消している間に同じ id を別のコメントに使われていたら、新しい id で戻す
+// （id は書く側が決めるので、先に使えばほかの人のコメントだけを落とせてしまう）。
 function restoreComments(ctx: HandlerCtx, payload: Payload): void {
   for (const comment of payload.comments ?? []) {
     const exists = ctx.sql
       .exec("SELECT 1 FROM note_comments WHERE id = ?1", comment.id)
       .toArray().length;
-    if (!exists) insertRow(ctx.sql, "note_comments", comment);
+    insertRow(
+      ctx.sql,
+      "note_comments",
+      exists ? { ...comment, id: crypto.randomUUID() } : comment,
+    );
   }
 }
 

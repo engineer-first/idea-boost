@@ -70,7 +70,8 @@ export const noteCommentHandlers: MessageHandlers<
   },
 
   // 消せるのは自分が書いたコメントだけ。ほかの人のコメントは、付箋を書いた人でも消せない。
-  // 無いコメント・ほかの人のコメント・今のフェーズでない付箋のコメントは、同じ返事で断る。
+  // 無いコメント・ほかの人のコメント・今のフェーズでない付箋や書いた本人だけに戻った付箋のコメントは、
+  // 同じ返事で断る（見えない付箋の中身を変えさせず、付箋が今どうなっているかも返事で分けない）。
   "note:comment:delete": (ctx, message) => {
     const comment = findNoteComment(ctx.sql, message.commentId);
     const row = comment ? findNote(ctx.sql, comment.note_id) : null;
@@ -79,6 +80,7 @@ export const noteCommentHandlers: MessageHandlers<
       !comment ||
       comment.author_id !== ctx.userId ||
       !row ||
+      row.visibility !== "shared" ||
       row.phase !== notePhaseOf(getPhase(ctx.sql))
     ) {
       replyForbidden(ctx);

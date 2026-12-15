@@ -526,6 +526,8 @@ export class CompletedRoomStorage {
           "note_previous_votes",
           "runoff_candidates",
           "note_comments",
+          // フリーボードで消した付箋の控え（本文・票・コメントを含む）。
+          "deleted_notes",
           "note_content_receipts",
           "note_content_versions",
           "note_content_history",

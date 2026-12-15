@@ -169,6 +169,40 @@ describe("削除の記録", () => {
   });
 });
 
+describe("期限で消す中身", () => {
+  it("付箋のコメントと、消した付箋の控えも残さない", async () => {
+    const creator = user(14);
+    const room = await complete(creator, user(15));
+    const socket = await publish(room.roomId, creator);
+    const counts = await runInRoomDO(room.roomId, async (instance, state) => {
+      const sql = state.storage.sql;
+      sql.exec(
+        "INSERT INTO note_comments(id,note_id,author_id,body,created_at) VALUES(?,?,?,?,?)",
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        creator.sub,
+        "検証用の補足",
+        1,
+      );
+      sql.exec(
+        "INSERT INTO deleted_notes(note_id,deleted_by,deleted_at,payload) VALUES(?,?,?,?)",
+        crypto.randomUUID(),
+        creator.sub,
+        Date.now(),
+        "{}",
+      );
+      sql.exec("UPDATE completed_room SET expires_at=?", Date.now());
+      sql.exec("UPDATE shared_outcome_state SET expires_at=?", Date.now());
+      await instance.alarm();
+      return ["note_comments", "deleted_notes"].map((table) =>
+        Number(sql.exec(`SELECT COUNT(*) AS n FROM ${table}`).one().n),
+      );
+    });
+    socket.close();
+    expect(counts).toEqual([0, 0]);
+  });
+});
+
 describe("運営の即時削除", () => {
   it("管理の権限が無ければ消せない", async () => {
     const room = await createRoomAs(user(6));
