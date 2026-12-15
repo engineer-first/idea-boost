@@ -6,6 +6,13 @@
   "name": "idea-flow-api",
   "account_id": "b50fc9e60dea7830912d07e616822266",
   "triggers": { "crons": ["0 * * * *"] },
+  // ブラウザからの /api（WebSocket の握手を含む）は、アプリの Worker を通さずここへ直接届ける
+  // （ADR 0067）。同じホストのカスタムドメイン（アプリの Worker）より先に、この経路が受ける。
+  // サーバー側（Next.js）からはこれまでどおりサービスバインディングで届く。
+  // 専用環境では、パターンとゾーンをその環境のドメインに替える（docs/operations/dedicated-environment.md）。
+  "routes": [
+    { "pattern": "ideaboost.dev/api/*", "zone_name": "ideaboost.dev" }
+  ],
   "main": "api-worker.ts",
   "dev": { "port": 8787 },
   "compatibility_date": "2026-06-01",

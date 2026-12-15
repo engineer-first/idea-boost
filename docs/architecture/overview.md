@@ -8,13 +8,15 @@
 flowchart LR
   Browser[ブラウザ] --> App[app-worker / Next.js]
   App -->|service binding| API[api-worker]
-  Browser -->|同一オリジンのWS / API経路| API
+  Browser -->|同一オリジンの /api と WS（ゾーンの経路で直接）| API
   API --> D1[D1 / 横断検索・権限・投影・意見]
   API --> Account[AccountDO / 本人の参加切り替え]
   Account --> Room[RoomDO / 1ルームの共有状態]
   API --> Room
   Room -->|保全後に非同期反映| D1
 ```
+
+ブラウザからの`/api`（WebSocketを含む）は、同じホストのまま、ゾーンの経路でapi-workerが直接受ける（[ADR 0067](../adr/0067-browser-api-direct-to-api-worker.md)）。app-workerの`/api`転送は、経路の無い入口（workers.dev・手元の確認）のために残す。`/api`の入口の確認はapi-workerの中に置く。
 
 UI / Server Actions / api-worker / RoomDOの境界を保つ。ブラウザにセッション秘密や特権アクセスを置かず、境界のデータ形は`contracts/`に定義する。Next側のデータ取得は`lib/api-client.ts`、Workerの入口は`workers/api-worker.ts`。Google OIDCでログインし、HS256 JWT Cookieのセッションを各保護境界で検証する。
 

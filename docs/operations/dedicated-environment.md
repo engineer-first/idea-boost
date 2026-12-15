@@ -106,6 +106,11 @@ cp wrangler.jsonc wrangler.acme.dedicated.jsonc
   // 独自ドメイン以外の公開入口（*.workers.dev と Preview URL）を閉じる
   "workers_dev": false,
   "preview_urls": false,
+  // ブラウザからの /api を直接受ける経路（ADR 0067）。この環境のドメインとゾーンに替える。
+  // ideaboost.dev のままにしない（企業のアカウントにそのゾーンは無く、経路を作れない）。
+  "routes": [
+    { "pattern": "ideaboost.acme.co.jp/api/*", "zone_name": "acme.co.jp" },
+  ],
   "d1_databases": [
     {
       "binding": "DB",
