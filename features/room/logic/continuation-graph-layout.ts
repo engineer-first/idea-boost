@@ -1,13 +1,10 @@
-import {
-  getNoteHeight,
-  NOTE_DEFAULT_FONT_SIZE,
-  NOTE_WIDTH,
-} from "@/contracts/board";
+import { getNoteHeight, NOTE_DEFAULT_FONT_SIZE } from "@/contracts/board";
 import type {
   GraphCardPosition,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
 import type { GraphCard } from "@/contracts/outcome-graph";
+import { continuationStack } from "./continuation-stack";
 import {
   GRAPH_CARD_HEIGHT,
   GRAPH_CARD_WIDTH,
@@ -17,11 +14,11 @@ import {
 
 // 続きのキャンバスに出す、元の成果の AI と PRD のカードの置き方（ADR 0059）。
 // 盤面で動かしたカードは続きのルームが覚えた位置に置き、まだ動かしていないカードは
-// 決めた 3 件の札の下に、元のキャンバスの並びのまま置く（前もって写さない）。
+// 重ねた決定の札の下に、元のキャンバスの並びのまま置く（前もって写さない）。
 
 type Point = { x: number; y: number };
 export type GraphBoardLayout = {
-  /** 根（決めた内容）から下のカードへ出る線の始まり。アイデアの札の下の真ん中。 */
+  /** 根（決めた内容）から下のカードへ出る線の始まり。重ねたいちばん手前のアイデアの札の下の真ん中。 */
   root: Point;
   /** 根から横のカードへ出る線の始まり。アイデアの札の右の真ん中。 */
   rootSide: Point;
@@ -37,17 +34,20 @@ export function graphBoardLayout(
   continuation: RoomContinuation | null | undefined,
 ): GraphBoardLayout | null {
   const cards = continuation?.cards ?? [];
-  const idea = cards.find((card) => card.phase === 3) ?? cards.at(-1);
+  const stack = continuationStack(continuation);
+  // 重ねた札のいちばん手前（採用したアイデア）。
+  const idea = stack.at(-1);
   if (!idea) return null;
+  // サーバーが決めた札の列と、重ねた札の、低いほうの下端から空ける。
   const bottom = Math.max(
     ...cards.map(
       (card) => card.y + getNoteHeight(card.content, NOTE_DEFAULT_FONT_SIZE),
     ),
+    ...stack.map((card) => card.y + card.height),
   );
-  const ideaHeight = getNoteHeight(idea.content, NOTE_DEFAULT_FONT_SIZE);
   return {
-    root: { x: idea.x + NOTE_WIDTH / 2, y: idea.y + ideaHeight },
-    rootSide: { x: idea.x + NOTE_WIDTH, y: idea.y + ideaHeight / 2 },
+    root: { x: idea.x + idea.width / 2, y: idea.y + idea.height },
+    rootSide: { x: idea.x + idea.width, y: idea.y + idea.height / 2 },
     origin: {
       x: Math.min(...cards.map((card) => card.x)),
       y: bottom + GAP_BELOW_CARDS,

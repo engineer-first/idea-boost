@@ -2,7 +2,7 @@
 
 import { Check, CircleAlert, Copy } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
@@ -11,19 +11,24 @@ import { cn } from "@/lib/utils";
 export type OutcomeMapCopyButtonProps = {
   /** コピーする Markdown。成果の画面のまとめマップと同じ文。 */
   markdown: string;
+  /** 置く所に合わせてボタンへ足す属性（大きさ・形、盤面へ押下を渡さない印など）。 */
+  button?: Omit<ComponentProps<typeof Button>, "onClick" | "children">;
 };
 
 type CopyState = "idle" | "copied" | "failed";
 
 /**
- * 盤面のまとめマップの札の見出しから、Markdown をコピーするアイコン。結果はアイコンの形で返し、
+ * 盤面の「成果」のつまみから、まとめマップの Markdown をコピーするアイコン。結果はアイコンの形で返し、
  * 2 秒で元に戻す。中身が変わったら前の結果を持ち越さない。
  */
 export function OutcomeMapCopyButton(props: OutcomeMapCopyButtonProps) {
   return <OutcomeMapCopyButtonContent key={props.markdown} {...props} />;
 }
 
-function OutcomeMapCopyButtonContent({ markdown }: OutcomeMapCopyButtonProps) {
+function OutcomeMapCopyButtonContent({
+  markdown,
+  button,
+}: OutcomeMapCopyButtonProps) {
   const t = useTranslations("app.outcomeMap");
   const [state, setState] = useState<CopyState>("idle");
   const [pending, setPending] = useState(false);
@@ -76,6 +81,7 @@ function OutcomeMapCopyButtonContent({ markdown }: OutcomeMapCopyButtonProps) {
           type="button"
           variant="ghost"
           size="icon-lg"
+          {...button}
           aria-label={t("copyMarkdown")}
           disabled={pending}
           aria-busy={pending}

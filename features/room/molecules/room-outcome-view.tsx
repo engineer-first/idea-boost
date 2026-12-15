@@ -6,6 +6,7 @@ import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import { StickyNote } from "@/features/notes";
+import { OUTCOME_NOTE_COLORS } from "../logic/outcome-note-colors";
 import type { RoomOutcome } from "../logic/outcome-text";
 import { OutcomeExportActions } from "./outcome-export-actions";
 import { OutcomeMap, type OutcomeMapAlternativesState } from "./outcome-map";
@@ -71,8 +72,12 @@ export function RoomOutcomeView({
   // 課題は淡い赤、問いは淡い水色、採用したアイデアは濃い黄色にして、3 つを色でも見分ける。
   const cards = (
     [
-      { label: t("issue"), key: "issue", color: "pink" },
-      { label: t("question"), key: "hmw", color: "orange" },
+      { label: t("issue"), key: "issue", color: OUTCOME_NOTE_COLORS.issue },
+      {
+        label: t("question"),
+        key: "hmw",
+        color: OUTCOME_NOTE_COLORS.hmw,
+      },
     ] as const
   ).filter(({ key }) => outcome === null || outcome[key] !== null);
   const ideaSection = useRef<HTMLElement>(null);
@@ -243,7 +248,7 @@ export function RoomOutcomeView({
           ) : null}
           <StickyNote
             noteId="outcome-idea"
-            color="yellow"
+            color={OUTCOME_NOTE_COLORS.idea}
             decisionPresentation="reference"
             className={styles.adopted}
             style={{ width: "100%", height: "auto" }}

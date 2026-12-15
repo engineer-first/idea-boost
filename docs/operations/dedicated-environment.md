@@ -106,6 +106,8 @@ cp wrangler.jsonc wrangler.acme.dedicated.jsonc
   // 独自ドメイン以外の公開入口（*.workers.dev と Preview URL）を閉じる
   "workers_dev": false,
   "preview_urls": false,
+  // ideaboost.dev の経路（"routes"）は写しから消す。専用環境では API の Worker に直接の入口を作らず、
+  // /api もアプリの Worker を通す（ADR 0067。残すと、企業のアカウントにそのゾーンが無く deploy が失敗する）。
   "d1_databases": [
     {
       "binding": "DB",

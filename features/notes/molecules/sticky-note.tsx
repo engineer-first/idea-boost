@@ -31,6 +31,8 @@ export type StickyNoteProps = {
   isDecided?: boolean;
   /** board: 拡大して右上へ、reference: 拡大せず内側の右下へはんこを表示する。 */
   decisionPresentation?: "board" | "reference";
+  /** large: 参照表示のはんこを、大きな札に合わせて大きくする（成果の盤面の主役の札）。押し方の動きは変えない。 */
+  stampSize?: "large";
   /** 盤面で採用したときに広げる起点とはんこの角。周りに重ならないよう盤面側が選ぶ。 */
   decisionPlacement?: DecidedNotePlacement;
   /** 渡すと、盤面の決定はんこが「確定を取り消す」ボタンになる（参照表示では無効）。 */
@@ -73,6 +75,7 @@ export function StickyNote({
   isSelected = false,
   isDecided = false,
   decisionPresentation = "board",
+  stampSize,
   decisionPlacement = DEFAULT_DECIDED_NOTE_PLACEMENT,
   onStampClick,
   stampDisabled = false,
@@ -114,6 +117,9 @@ export function StickyNote({
       data-selected={isSelected || undefined}
       data-decided={isDecided || undefined}
       data-decision-presentation={decisionPresentation}
+      data-stamp-size={
+        decisionPresentation === "reference" ? stampSize : undefined
+      }
       data-stamp-corner={
         decisionPresentation === "board"
           ? decisionPlacement.stampCorner

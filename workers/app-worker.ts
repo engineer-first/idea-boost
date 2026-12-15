@@ -3,6 +3,9 @@
 // それ以外を OpenNext が生成した Next.js ハンドラへ渡す。
 // これによりブラウザからは同一オリジンの /api/... で api-worker
 // （WebSocket を含む）へ到達でき、Cookie がそのまま流れる。
+// ideaboost.dev では、ブラウザからの /api は api-worker がゾーンの経路で直接受ける（ADR 0067）。
+// ここの転送は、経路を持たない入口（専用環境・workers.dev・手元の確認）で働く。
+// /api の入口で確かめたいことは、ここではなく api-worker に置く。
 //
 // 注意: .open-next/worker.js は `npm run build:cf` 時に生成されるため、
 // このファイルは workers/tsconfig.json の型検査から除外している

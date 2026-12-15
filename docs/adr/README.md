@@ -109,6 +109,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0064](0064-not-open-source-in-public-text.md) | 外向けの文章でこのリポジトリをオープンソースと称さない |
 | [0065](0065-light-loop-issues.md) | ループの Issue は短い自由記述にし、ラベルの無い Issue を拾わない |
 | [0066](0066-render-pasted-screen-html-in-sandbox.md) | 板に貼った画面の HTML は、貼った人のタブで焼き固め、別の origin でスクリプトなしに描く |
+| [0067](0067-browser-api-direct-to-api-worker.md) | ブラウザからの /api は、アプリの Worker を通さず api-worker へ直接届ける |
 
 ## 検証
 

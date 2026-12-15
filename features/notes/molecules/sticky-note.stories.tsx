@@ -126,3 +126,20 @@ export const ReferenceDecision: Story = {
     ),
   },
 };
+
+/** 大きな札（成果の盤面の主役）では、参照表示のはんこも大きくする。 */
+export const ReferenceDecisionLargeStamp: Story = {
+  name: "ReferenceDecision（大きなはんこ）",
+  args: {
+    isDecided: true,
+    decisionPresentation: "reference",
+    stampSize: "large",
+    width: 400,
+    height: 250,
+    children: (
+      <p className="p-6 text-3xl leading-[1.4] font-bold">
+        前日の夕方に持ち物を知らせる
+      </p>
+    ),
+  },
+};

@@ -3,6 +3,7 @@ import {
   ClipboardList,
   Download,
   Ellipsis,
+  History,
   type LucideIcon,
   PanelsTopLeft,
   ScrollText,
@@ -13,6 +14,7 @@ import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { CanvasBounds } from "../logic/canvas-camera";
 import type { NextPathKey, NextPathTag } from "../logic/outcome-rim";
+import { OutcomeMapCopyButton } from "./outcome-map-copy-button";
 
 // 盤面の物として置く札の形。
 // 札は盤面に浮いた道具なので、枠を付けず影で浮かせる。押せない間だけ破線の枠にする（DESIGN.md「ボタン」）。
@@ -35,21 +37,29 @@ export type OutcomeRimProps = {
   onOpenExport: () => void;
   /** つまみの小さな入口から「次の一歩と検証の道具」を開く。開けない人には渡さない（入口を出さない）。 */
   onOpenTools?: () => void;
+  /** 渡すと、つまみからまとめマップの Markdown（決めた内容と、ほかに出た案）をコピーできる。 */
+  copyMarkdown?: string;
+  /** 渡すと、つまみから検討の経緯（成果の場面）を開ける。 */
+  onOpenHistory?: () => void;
 };
 
 /**
  * 続きの盤面で、成果の物の下に敷く薄い台紙。濃い線で囲まず（淡い縁だけ）、左上に地図と同じ名前「成果」のつまみを付ける。
  * 台紙は押せず（下の盤面の操作を邪魔しない）、つまみのボタンだけを押せる。
  * 「次の一歩と検証の道具」は主役（成果・モックアップ・PRD）ではないので、台紙の中に札で置かず、つまみのアイコンに畳む。
+ * まとめのコピーと検討の経緯も、台紙の中に札を置かず、つまみのアイコンから使う（台紙の主役は重ねた決定の札）。
  */
 export function OutcomeRim({
   bounds,
   disabled = false,
   onOpenExport,
   onOpenTools,
+  copyMarkdown,
+  onOpenHistory,
 }: OutcomeRimProps) {
   const tAreas = useTranslations("app.boardMinimap.areas");
   const tOutcome = useTranslations("app.roomOutcome");
+  const tDetail = useTranslations("app.completedRoomDetail");
   return (
     <div
       data-testid="outcome-rim"
@@ -75,6 +85,32 @@ export function OutcomeRim({
               onClick={onOpenTools}
             >
               <ClipboardList aria-hidden="true" />
+            </Button>
+          </Hint>
+        ) : null}
+        {copyMarkdown !== undefined ? (
+          <OutcomeMapCopyButton
+            markdown={copyMarkdown}
+            button={{
+              size: "icon",
+              className: "pointer-events-auto rounded-full",
+              ...KEEP_BOARD,
+            }}
+          />
+        ) : null}
+        {onOpenHistory ? (
+          <Hint label={tDetail("historyToggle")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={disabled}
+              aria-label={tDetail("historyToggle")}
+              className="pointer-events-auto rounded-full"
+              {...KEEP_BOARD}
+              onClick={onOpenHistory}
+            >
+              <History aria-hidden="true" />
             </Button>
           </Hint>
         ) : null}

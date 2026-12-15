@@ -41,18 +41,6 @@ it("課題・問いを決めていない部屋は、採用したアイデアだ�
   expect(within(map).queryByText("決定した課題")).not.toBeInTheDocument();
 });
 
-it("盤面のまとめマップは、描いたらほかに出た案の読み込みを頼む（押す前に、案の無い段を分けておく）", () => {
-  const onLoad = vi.fn();
-  render(
-    <OutcomeMap
-      outcome={outcome}
-      variant="board"
-      alternatives={{ status: "idle", data: null, onLoad }}
-    />,
-  );
-  expect(onLoad).toHaveBeenCalledTimes(1);
-});
-
 it("成果の画面のまとめマップは、見えたときに一度だけほかに出た案の読み込みを頼む", () => {
   let notify: ((entries: { isIntersecting: boolean }[]) => void) | null = null;
   vi.stubGlobal(

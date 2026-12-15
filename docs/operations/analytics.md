@@ -331,7 +331,7 @@ ORDER BY clicks DESC
 | - | - | - |
 | `outcome_map_viewed` | まとめマップが画面に入った（表示ごとに 1 度） | なし |
 | `outcome_map_branch_opened` | 「ほかに出た…」の枝を開いた | `level`：`issue`・`hmw`・`idea` |
-| `outcome_map_copied` | 「Markdown でコピー」でコピーできた | `format`：`markdown` |
+| `outcome_map_copied` | 「Markdown でコピー」でコピーできた（成果の盤面のつまみのコピーも同じ） | `format`：`markdown` |
 
 フリーボードの枝の道具・投票モード・決定するモード・グループ・ペンが使われているかを見るイベント：
 
