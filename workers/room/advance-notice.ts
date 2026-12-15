@@ -109,6 +109,31 @@ export function isVotesNoticeHeld(
   );
 }
 
+// 共有のステップで最後の番が終わって一巡した時に、予告を出す印を付ける（その一巡の版で 1 つ）。
+// 発表の交代と同じ transaction で付け、予告は reconcileAdvanceNotice が出す。
+export function armSharingDoneNotice(
+  sql: SqlStorage,
+  sharingRevision: string,
+): void {
+  sql.exec(
+    "INSERT INTO advance_notice_sharing_done (id, sharing_revision) VALUES (1, ?1) ON CONFLICT(id) DO UPDATE SET sharing_revision = excluded.sharing_revision",
+    sharingRevision,
+  );
+}
+
+// 今の一巡の印があれば消して true を返す。1 つの一巡で予告は 1 回だけ出す。
+export function takeSharingDoneNotice(
+  sql: SqlStorage,
+  sharingRevision: string,
+): boolean {
+  return (
+    sql.exec(
+      "DELETE FROM advance_notice_sharing_done WHERE id = 1 AND sharing_revision = ?1",
+      sharingRevision,
+    ).rowsWritten > 0
+  );
+}
+
 export function broadcastAdvanceNotice(
   broadcaster: RoomBroadcaster,
   notice: AdvanceNotice | null,

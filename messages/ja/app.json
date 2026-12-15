@@ -496,6 +496,7 @@
     "whoMember": "{name}さんが進めます",
     "whoSelf": "あなたが進めます",
     "whoVotes": "全員の投票がそろいました",
+    "whoSharing": "全員の発表が終わりました",
     "whoTimer": "時間になりました",
     "nextLead": "次は",
     "nextStep": "{number} {name}",

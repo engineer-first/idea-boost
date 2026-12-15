@@ -375,8 +375,8 @@ export const AdvanceNoticeSchema = z.object({
   noticeId: z.guid(),
   phaseRevision: z.int().nonnegative(),
   // member: 参加者が「次のステップへ」を押した / votes: 全員が票を使い切った /
-  // timer: 時間切れ。
-  trigger: z.enum(["member", "votes", "timer"]),
+  // timer: 時間切れ / sharing: 共有のステップで全員の発表が終わった。
+  trigger: z.enum(["member", "votes", "timer", "sharing"]),
   // 押した人。member のときだけ入る。止めた人は配らない。
   initiatorUserId: z.guid().nullable(),
   endsAt: TimerMillisecondsSchema,

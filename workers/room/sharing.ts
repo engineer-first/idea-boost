@@ -1,5 +1,6 @@
 import { isSharingStep } from "../../contracts/phase";
 import type { SharingState } from "../../contracts/room-protocol";
+import { armSharingDoneNotice } from "./advance-notice";
 import { syncRoomAlarm } from "./alarms";
 import {
   type HandlerCtx,
@@ -65,6 +66,8 @@ function saveNextTurn(sql: SqlStorage, state: SharingState): void {
   state.status = state.currentIndex === null ? "complete" : "active";
   state.startsAt = state.currentIndex === null ? null : Date.now() + 2000;
   saveSharingState(sql, state);
+  // 最後の番が終わって一巡したら、次のステップへの予告を出す印を付ける。
+  if (state.status === "complete") armSharingDoneNotice(sql, state.revision);
   const timer = getTimerState(sql);
   saveTimerState(
     sql,

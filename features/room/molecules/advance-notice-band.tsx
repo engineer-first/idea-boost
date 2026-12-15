@@ -34,8 +34,8 @@ export type AdvanceNoticeStop = {
 
 export type AdvanceNoticeBandProps = {
   // self: 自分が押した / member: ほかの人が押した / votes: 全員の投票がそろった /
-  // timer: 時間切れ。
-  cause: "self" | "member" | "votes" | "timer";
+  // sharing: 全員の発表が終わった / timer: 時間切れ。
+  cause: "self" | "member" | "votes" | "sharing" | "timer";
   // cause が member のときの、押した人の名前。
   initiatorName?: string;
   // いまのステップ（フリーボードを含む）。次のステップと文言はここから決める。
@@ -116,7 +116,9 @@ export function AdvanceNoticeBand({
         ? t("whoSelf")
         : cause === "votes"
           ? t("whoVotes")
-          : t("whoTimer");
+          : cause === "sharing"
+            ? t("whoSharing")
+            : t("whoTimer");
   const stopLabel = stop?.kind === "extend" ? t("extend") : t("hold");
 
   return (

@@ -47,6 +47,7 @@ import {
   listRunoffCandidateIds,
   saveAdvanceNotice,
   saveRunoffNotice,
+  takeSharingDoneNotice,
 } from "./advance-notice";
 import { shareAiNotesOnStepEntry } from "./ai-seats";
 import { syncRoomAlarm } from "./alarms";
@@ -914,6 +915,19 @@ export async function reconcileAdvanceNotice(
   ) {
     await startAdvanceNotice(ctx, "votes", null);
     return false;
+  }
+  // 共有のステップで最後の人の発表が終わったら、誰も押さなくても予告を出す。
+  // 一巡した時に付けた印を消して出すので、止めた後・入り直しでは出し直さない。
+  // 1 人のルーム（入った時点で一巡したことにする）と巻き戻しでは印が無いので出さない。
+  if (isSharingStep(phase)) {
+    const sharing = getSharingState(ctx.sql);
+    if (
+      sharing?.status === "complete" &&
+      takeSharingDoneNotice(ctx.sql, sharing.revision)
+    ) {
+      await startAdvanceNotice(ctx, "sharing", null);
+      return false;
+    }
   }
   // 1 人の投票の時間切れの予告は「まって！」でも止められる（ADR 0037 の 1 人の例外）。
   // 止めた後は自動で出し直さず、本人の「次のステップへ」で進む。

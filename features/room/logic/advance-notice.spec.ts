@@ -222,8 +222,8 @@ describe("isBoardAdvanceBlocked", () => {
 });
 
 describe("advanceNoticeStopOf", () => {
-  it("人が押した・票がそろった予告は「まって！」で止める", () => {
-    for (const trigger of ["member", "votes"] as const)
+  it("人が押した・票がそろった・全員の発表が終わった予告は「まって！」で止める", () => {
+    for (const trigger of ["member", "votes", "sharing"] as const)
       expect(
         advanceNoticeStopOf({
           trigger,

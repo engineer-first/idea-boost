@@ -79,6 +79,7 @@ describe("AdvanceNoticeBand", () => {
   it.each([
     ["self", "あなたが進めます", "まって！", "hold"],
     ["votes", "全員の投票がそろいました", "まって！", "hold"],
+    ["sharing", "全員の発表が終わりました", "まって！", "hold"],
     ["timer", "時間になりました", "＋1分", "extend"],
   ] as const)(
     "きっかけが %s のときは「%s」と出し、止めるボタンは「%s」にする",
@@ -188,6 +189,7 @@ describe("AdvanceNoticeBand", () => {
   it.each([
     ["ほかの人が押した", "まって！", "member", "hold"],
     ["全員の投票がそろった", "まって！", "votes", "hold"],
+    ["全員の発表が終わった", "まって！", "sharing", "hold"],
     ["時間切れの", "＋1分", "timer", "extend"],
   ] as const)(
     "%s予告では、フォーカスが行き場を失っていても「%s」へ移さない",

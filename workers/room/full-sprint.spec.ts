@@ -516,8 +516,9 @@ async function advanceThroughNotice(
   return finishNotice(first, second, expectedNextPhase, options);
 }
 
-// 全員が票を使い切ると、誰も押さなくても予告が出る。止めずに時間が過ぎると進む。
-async function advanceAfterVotesNotice(
+// 全員が票を使い切る・全員の発表が終わると、誰も押さなくても予告が出る。止めずに時間が過ぎると進む。
+async function advanceAfterAutoNotice(
+  trigger: "votes" | "sharing",
   first: RoomClient,
   second: RoomClient,
   expectedNextPhase: RoomPhase,
@@ -532,7 +533,7 @@ async function advanceAfterVotesNotice(
     ),
   );
   for (const { notice } of notices)
-    expect(notice).toMatchObject({ trigger: "votes", initiatorUserId: null });
+    expect(notice).toMatchObject({ trigger, initiatorUserId: null });
   return finishNotice(first, second, expectedNextPhase, options);
 }
 
@@ -860,8 +861,9 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
       ]),
     });
 
-    // 共有一巡後、1-2 → 1-3 へ進む。
-    await advanceThroughNotice(
+    // 共有が一巡すると、誰も押さなくても予告が出て 1-2 → 1-3 へ進む。
+    await advanceAfterAutoNotice(
+      "sharing",
       hostClient,
       memberClient,
       { kind: "step", phase: 1, step: 3 },
@@ -1129,7 +1131,8 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     });
 
     // 2-2 → 2-3
-    await advanceThroughNotice(
+    await advanceAfterAutoNotice(
+      "sharing",
       hostClient,
       memberClient,
       { kind: "step", phase: 2, step: 3 },
@@ -1162,7 +1165,8 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     ]);
 
     // 2-3 → 2-4
-    const { firstSnapshot: p2ResultSnapshot } = await advanceAfterVotesNotice(
+    const { firstSnapshot: p2ResultSnapshot } = await advanceAfterAutoNotice(
+      "votes",
       hostClient,
       memberClient,
       { kind: "step", phase: 2, step: 4 },
@@ -1264,7 +1268,8 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     });
 
     // 3-2 → 3-3
-    await advanceThroughNotice(
+    await advanceAfterAutoNotice(
+      "sharing",
       hostClient,
       memberClient,
       { kind: "step", phase: 3, step: 3 },
@@ -1308,7 +1313,8 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     ]);
 
     // 3-4 → 3-5
-    const { firstSnapshot: p3ResultSnapshot } = await advanceAfterVotesNotice(
+    const { firstSnapshot: p3ResultSnapshot } = await advanceAfterAutoNotice(
+      "votes",
       hostClient,
       memberClient,
       { kind: "step", phase: 3, step: 5 },
