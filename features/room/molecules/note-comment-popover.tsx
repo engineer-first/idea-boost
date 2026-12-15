@@ -55,6 +55,16 @@ export function NoteCommentPopover({
         // 読むために開いたときは、フォーカスを奪わない（書くために開いたときは欄が自分で受ける）。
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
+        // 件数の印は自分で開け閉めする。印へ押す・フォーカスが移るのを外の操作として閉じると、
+        // 続く click で開き直してしまう。
+        onInteractOutside={(event) => {
+          const target = event.target;
+          if (
+            target instanceof Element &&
+            target.closest("[data-testid='note-comment-badge']")
+          )
+            event.preventDefault();
+        }}
         onKeyDown={(event) => event.stopPropagation()}
         {...boardEventBoundary}
       >

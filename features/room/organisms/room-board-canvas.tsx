@@ -207,12 +207,12 @@ import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
+import { NoteCommentBadge } from "../molecules/note-comment-badge";
+import { NoteCommentPopover } from "../molecules/note-comment-popover";
 import {
   ExcludeStampTarget,
   RunoffPickTarget,
 } from "../molecules/note-stamp-target";
-import { NoteCommentBadge } from "../molecules/note-comment-badge";
-import { NoteCommentPopover } from "../molecules/note-comment-popover";
 import { PenSurface } from "../molecules/pen-surface";
 import { PenToolOptions } from "../molecules/pen-tool-options";
 import { RemoteCursor } from "../molecules/remote-cursor";

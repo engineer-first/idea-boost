@@ -1398,7 +1398,7 @@ export function RoomBoardView({
       // 右上の「タイマー・投票・決定」の欄は、そこから投票に入るので持ち替えを止めない。
       // 付箋のコメントの欄も、開いたまま道具を持ち替えられる（持ち替えると閉じる）。
       document.querySelector(
-        "[role='dialog']:not([data-free-board-session]):not([data-note-comments]), [role='menu']",
+        "[role='dialog']:not([data-free-board-session]):not([data-note-comments]):not([data-testid='note-comment-sheet']), [role='menu']",
       )
     )
       return false;

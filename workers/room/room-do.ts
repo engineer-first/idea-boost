@@ -424,10 +424,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "group:auto:apply":
     case "group:arrange":
       return message.operationId;
-    // 書いたコメントの ID を操作の ID として返し、断られたコメントを画面で見分けられるようにする。
-    case "note:comment:add":
-    case "note:comment:delete":
-      return message.commentId;
+    // 付箋のコメントは楽観しないので操作の ID を付けない。上限などで断ったときは、帯（kind: "failure"）で本人に知らせる。
     default:
       return undefined;
   }

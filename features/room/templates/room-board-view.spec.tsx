@@ -8409,6 +8409,22 @@ describe("付箋のコメント", () => {
     expect(props.onNoteCommentDelete).toHaveBeenCalledExactlyOnceWith(MINE.id);
   });
 
+  it("印から開いて書く欄に入ったあとでも、同じ印を押すと閉じる", () => {
+    setupComments({ onNoteCommentAdd: vi.fn() });
+    const badge = screen.getByRole("button", { name: "コメント 2 件" });
+    fireEvent.click(badge);
+    const panel = screen.getByRole("dialog", { name: "付箋のコメント" });
+    act(() =>
+      within(panel).getByRole("textbox", { name: "コメントを書く" }).focus(),
+    );
+    fireEvent.pointerDown(badge);
+    act(() => badge.focus());
+    fireEvent.click(badge);
+    expect(
+      screen.queryByRole("dialog", { name: "付箋のコメント" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("コメントの道具を選んで付箋を押すと、その付箋に書いて送れる", () => {
     const { props } = setupComments();
     const tool = screen.getByRole("button", { name: "コメント" });
@@ -8525,6 +8541,17 @@ describe("付箋のコメント", () => {
     expect(
       screen.getByRole("dialog", { name: "選んだ付箋" }),
     ).toBeInTheDocument();
+    expect(screen.queryByTestId("note-comment-sheet")).not.toBeInTheDocument();
+  });
+
+  it("スマホ縦のフリーボードで、コメントのシートを開いたままペンに持ち替えられ、シートは閉じる", () => {
+    mockPhoneWidth();
+    setupComments({ phase: { kind: "free" }, onAddStroke: vi.fn() });
+    fireEvent.click(screen.getByRole("button", { name: "コメント 2 件" }));
+    expect(screen.getByTestId("note-comment-sheet")).toBeInTheDocument();
+    const pen = screen.getByRole("button", { name: "ペン" });
+    fireEvent.click(pen);
+    expect(pen).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByTestId("note-comment-sheet")).not.toBeInTheDocument();
   });
 

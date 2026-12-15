@@ -587,7 +587,7 @@ type NoteExtras = {
   stickers: Map<string, VoteStickerRow[]>;
   // 決選投票の前の回の票の数（note_previous_votes）。
   previousVotes: Map<string, { subjective: number; objective: number }>;
-    // 付箋のコメント（ADR 0070）。書いた順。
+  // 付箋のコメント（ADR 0070）。書いた順。
   comments: Map<string, NoteCommentRow[]>;
   // 参加者がつないだ AI の席（ADR 0055）。付箋と票の「AI が書いた」印に使う。
   aiSeatIds: Set<string>;

@@ -323,7 +323,11 @@ describe("付箋のコメント", () => {
         );
     });
     addComment(b, "あふれる 1 件");
-    expect((await replyOf(b, "error")).code).toBe("forbidden");
+    const error = await replyOf(b, "error");
+    expect(error.code).toBe("forbidden");
+    // 本人が知る必要のある失敗として帯に出す。操作の ID を付けると画面は帯を出さずに捨てる。
+    expect(error.kind).toBe("failure");
+    expect(error.operationId).toBeUndefined();
     expect(await storedComments(roomId)).toHaveLength(
       NOTE_COMMENTS_PER_NOTE_MAX,
     );
