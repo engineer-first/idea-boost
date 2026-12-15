@@ -66,9 +66,7 @@ for (const width of widths(1280, 375)) {
       });
       await cancel.click();
       // 取り消した後は決定するモードに入り直し、入口を押さずに選び直せる。
-      await page
-        .getByRole("button", { name: "選択をキャンセル", exact: true })
-        .waitFor();
+      await page.locator("[data-adopt-mode]").waitFor();
       expect(await cancel.count()).toBe(0);
       const complete = page.getByRole("button", {
         name: "完了して成果を表示",

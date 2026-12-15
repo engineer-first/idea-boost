@@ -141,7 +141,7 @@ for (const { phase, count } of phases) {
       expect(await context.textContent()).not.toContain("次の作業");
       await location.click();
 
-      // 決定ステップは最初から決定するモードなので、進める操作は再投票だけが残る。
+      // 決定ステップは最初から決定のはんこを持つので、進める操作は決選投票だけが残る。
       const expected = isResult ? 1 : 0;
       const actions = page
         .getByRole("button", { name: progression })
@@ -158,8 +158,9 @@ for (const { phase, count } of phases) {
       const canRestartWriting = step === 3 && (phase === 1 || phase === 3);
       // 1-3 の整理では、下中央に「AI でグループ分け」を置く。
       const offersAutoGrouping = phase === 1 && step === 3;
+      // 決定のステップの下中央は、通常・決定・除外のモードの台。
       expect(await loopButtons.count()).toBe(
-        isResult ? 2 : offersAutoGrouping ? 1 : 0,
+        isResult ? 3 : offersAutoGrouping ? 1 : 0,
       );
       if (offersAutoGrouping)
         await expectReachable(
@@ -273,7 +274,7 @@ test("共有一巡後の書き足し操作は上部のステップバーの「�
 });
 
 test.each(phases)(
-  "フェーズ$phaseの決選投票は、除外していない候補を選んだ状態から付箋を選ぶ",
+  "フェーズ $phase の決選投票は、除外していない候補を選んだ状態から付箋を選ぶ",
   async ({ phase, count }) => {
     await openStory(`room-roomboardlayout--phase-${phase}-step-${count}`);
     const trigger = page.getByRole("button", {
@@ -338,13 +339,15 @@ test("採用はキーボードで候補を選ぶと確認ダイアログなし�
   const candidate = page.getByRole("button", { name: /採用する付箋:/ }).first();
   await candidate.press("Enter");
   await page.getByRole("alertdialog").waitFor({ state: "hidden" });
-  expect(await decide.count()).toBe(0);
+  // 押したら決定が届くまで決定するモードの外に出す（もう 1 枚を押させない）。
+  expect(await page.locator("[data-adopt-mode]").count()).toBe(0);
+  // 決定が届くまでは決まっていないので、決選投票はまだ押せる。
   expect(
     await page
       .getByRole("button", { name: progression })
       .and(page.locator("button:enabled"))
       .count(),
-  ).toBe(2);
+  ).toBe(1);
   await page.screenshot({ path: `${output}/adoption-without-confirm.png` });
 });
 

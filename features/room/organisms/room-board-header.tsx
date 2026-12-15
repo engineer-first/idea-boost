@@ -1026,7 +1026,9 @@ export function RoomBoardHeader({
                       : undefined
                   }
                 />
-                {showsNextStep ? runoffButton("band") : null}
+                {showsNextStep || showsFinalCompletion
+                  ? runoffButton("band")
+                  : null}
                 {showsNextStep
                   ? nextStepButton("arrow")
                   : showsFinalCompletion
@@ -1317,7 +1319,10 @@ export function RoomBoardHeader({
               </Button>
             ) : null}
             {showsFinalCompletion && (!isWideBoard || phase.kind === "free") ? (
-              finalCompletionControl("label")
+              <>
+                {runoffButton("label")}
+                {finalCompletionControl("label")}
+              </>
             ) : showsNextStep && !isWideBoard ? (
               // スマホ縦は下端のつまみで進むので、決選投票だけをここに置く。
               <>

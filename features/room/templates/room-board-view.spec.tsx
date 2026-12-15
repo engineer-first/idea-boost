@@ -4958,6 +4958,17 @@ describe("反復ワークフロー", () => {
     expect(onRunoff).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
   });
 
+  it("最後の決定のステップ（3-5）でも、完了の隣に決選投票を出す", () => {
+    setup({
+      phase: buildPhaseStep(5, 3),
+      notes: [
+        buildNote({ id: "a", content: "案A" }),
+        buildNote({ id: "b", content: "案B" }),
+      ],
+    });
+    expect(screen.getByRole("button", { name: "決選投票" })).toBeEnabled();
+  });
+
   it("決選投票の付箋選びは、やめると元の台に戻り、誰にも送らない", () => {
     const onRunoff = vi.fn();
     setup({

@@ -1483,7 +1483,7 @@ function keepPreviousVotes(sql: SqlStorage, phase: number): void {
        SUM(CASE WHEN v.kind = 'objective' THEN 1 ELSE 0 END)
      FROM note_vote_stickers v
      JOIN notes n ON n.id = v.note_id
-     WHERE n.phase = ?1
+     WHERE n.phase = ?1 AND n.visibility = 'shared'
      GROUP BY v.note_id
      ON CONFLICT(note_id) DO UPDATE SET
        subjective = excluded.subjective, objective = excluded.objective`,

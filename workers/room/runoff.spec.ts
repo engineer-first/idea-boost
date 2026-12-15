@@ -253,6 +253,63 @@ describe("決選投票", () => {
     }
   });
 
+  it("予告の間に候補の付箋が共有でなくなったら、時間が過ぎても投票へ戻らず何も変えない", async () => {
+    const room = await setup();
+    try {
+      await sendRunoff(room.a, room.roomId, [votedA, votedB]);
+      await nextOfType(room.a, "phase:notice");
+      await runInRoomDO(room.roomId, (_room, state) => {
+        state.storage.sql.exec(
+          "UPDATE notes SET visibility = 'private' WHERE id = ?1",
+          votedB,
+        );
+      });
+      await elapseAdvanceNoticeForTest(room.roomId);
+      expect(await phaseOf(room.roomId)).toEqual(RESULT);
+      expect((await excludedById(room.roomId))[plain]).toBe(false);
+      expect(
+        await runInRoomDO(room.roomId, (_room, state) => [
+          state.storage.sql
+            .exec("SELECT COUNT(*) AS count FROM note_vote_stickers")
+            .one().count,
+          state.storage.sql
+            .exec("SELECT COUNT(*) AS count FROM note_previous_votes")
+            .one().count,
+        ]),
+      ).toEqual([6, 0]);
+    } finally {
+      room.close();
+    }
+  });
+
+  it("前の票は共有の付箋の分だけ残し、共有していない付箋の票の数は残さない", async () => {
+    const room = await setup();
+    try {
+      await runInRoomDO(room.roomId, (_room, state) => {
+        state.storage.sql.exec(
+          "INSERT INTO note_vote_stickers(id,note_id,user_id,kind,x,y,created_at) VALUES(?,?,?,'objective',0.2,0.3,'now')",
+          crypto.randomUUID(),
+          draft,
+          host.sub,
+        );
+      });
+      await sendRunoff(room.a, room.roomId, [votedA, votedB]);
+      await nextOfType(room.a, "phase:notice");
+      await elapseAdvanceNoticeForTest(room.roomId);
+      await nextOfType(room.a, "phase:updated");
+      expect(
+        await runInRoomDO(room.roomId, (_room, state) =>
+          state.storage.sql
+            .exec("SELECT note_id FROM note_previous_votes ORDER BY note_id")
+            .toArray()
+            .map((row) => String(row.note_id)),
+        ),
+      ).toEqual([votedA, votedB]);
+    } finally {
+      room.close();
+    }
+  });
+
   it.each([
     { name: "ほかのフェーズの付箋", ids: [votedA, otherPhase] },
     { name: "共有していない付箋", ids: [votedA, draft] },

@@ -13,12 +13,13 @@ async function login(page: Page, email: string): Promise<void> {
 
 // 負荷の高い時の接続・読み込み直しを待てる長さ。
 const WAIT = { timeout: 15_000 };
-const modeBar = (page: Page) =>
-  page.getByText("決定するモード", { exact: true });
+// 決定のステップの下の、はんこを手に取る台（通常・決定・除外）。
+const modeTray = (page: Page) => page.getByRole("group", { name: "モード" });
+const modeBar = (page: Page) => page.locator("[data-adopt-mode]");
 const enterDecide = (page: Page) =>
-  page.getByRole("button", { name: /^決定する(付箋|問い|アイデア)を選ぶ$/ });
+  modeTray(page).getByRole("button", { name: "決定", exact: true });
 const cancelDecide = (page: Page) =>
-  page.getByRole("button", { name: "選択をキャンセル", exact: true });
+  modeTray(page).getByRole("button", { name: "通常", exact: true });
 const clearDecision = (page: Page) =>
   page.getByRole("button", { name: "確定を取り消す", exact: true }).first();
 
