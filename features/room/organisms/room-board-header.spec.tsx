@@ -367,25 +367,25 @@ describe("RoomBoardHeader", () => {
     expect(screen.queryByRole("button", { name: "次の人へ" })).toBeNull();
   });
   it.each([
-    ["自分は使い切り、ほかの人の票が残っている", [ME]],
-    ["誰も票を使い切っていない", []],
+    ["自分は使い切り、ほかの人の票が残っている", [ME], true],
+    ["自分は 1 票だけ入れ、誰も票を使い切っていない", [], true],
+    ["誰も 1 票も入れていない", [], false],
   ])(
-    "投票のステップで%sときも「次のステップへ」を押せ、押すと onNextPhase を呼ぶ",
-    (_label, completedVoterIds) => {
+    "接続中が 2 人の投票のステップで%sときも「次のステップへ」を押せて目立たせず、押すと onNextPhase を呼ぶ",
+    (_label, completedVoterIds, hasCastVote) => {
       const members = buildMembers(2, ME);
       const { onNextPhase } = setup({
         phase: buildPhaseStep(4),
         members,
         progress: connectedProgress(members),
         completedVoterIds,
+        hasCastVote,
         timer: { status: "ended", durationMs: 300_000 },
       });
       const button = screen.getByRole("button", { name: "次のステップへ" });
       expect(button).toBeEnabled();
-      // 票がそろっていない間は目を引かない。待ちの理由の文も出さない。
+      // 票がそろっていない間は目を引かない。
       expect(button).not.toHaveAttribute("data-emphasized");
-      expect(screen.queryByText("投票がそろうと次へ")).toBeNull();
-      expect(screen.queryByText("全票使うと次へ")).toBeNull();
       fireEvent.click(button);
       expect(onNextPhase).toHaveBeenCalledOnce();
     },

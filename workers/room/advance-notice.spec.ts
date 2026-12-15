@@ -1015,6 +1015,32 @@ describe("時間切れの予告", () => {
     }
   });
 
+  it("投票の時間切れの予告は、予告の間に票を外すと unmet で取り消す", async () => {
+    const roomId = await setup(step(1, 4));
+    const noteId = await arrangeVotes(roomId, {
+      [host.sub]: 0,
+      [member.sub]: 0,
+    });
+    const [a, b] = await connectBoth(roomId);
+    try {
+      await expireTimer(roomId);
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
+        trigger: "timer",
+      });
+      b.ws.send(
+        JSON.stringify({ type: "note:vote-remove", noteId, kind: "objective" }),
+      );
+      expect(await nextOfType(a, "phase:notice")).toMatchObject({
+        notice: null,
+        reason: "unmet",
+      });
+      expect(await phaseOf(roomId)).toEqual(step(1, 4));
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
   it("接続中の人がいない間の時間切れでは予告を出さず、誰かが接続した時に出す", async () => {
     const roomId = await setup();
     await expireTimer(roomId);
