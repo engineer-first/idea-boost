@@ -705,17 +705,11 @@ export function useBoardDrag({
       ) {
         return { clientX, clientY };
       }
-      // スマホ縦の下のシートは、置かれる列が左右いっぱいの縦長の箱なので、見えるシートだけを
-      // 避けて上へ逃がす。下は操作の段なので逃がさない。
+      // 避けるのは、いま見えている欄だけ。欄が置かれる列（private-notes-dock）は、欄が短いときも
+      // 下端まで続く透明な箱なので、列で判定すると、何も見えていない所で離した付箋まで左へ戻される。
+      // スマホ縦の下のシートは上へ逃がす。下は操作の段なので逃がさない。
       const isSheet = panel?.dataset?.sheet === "true";
-      // 欄の高さは中身で変わり、聞き手の欄は発表者より長いことがある。
-      // 欄が置かれる列（private-notes-dock）全体を避ける。
-      const column = isSheet
-        ? panel
-        : (panel?.closest?.<HTMLElement>(
-            "[data-testid='private-notes-dock']",
-          ) ?? panel);
-      const rect = column?.getBoundingClientRect();
+      const rect = panel?.getBoundingClientRect();
       if (!rect || rect.right <= rect.left || rect.bottom <= rect.top) {
         return { clientX, clientY };
       }

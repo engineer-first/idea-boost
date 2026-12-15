@@ -1611,23 +1611,43 @@ describe("共有付箋のドラッグは右側のマイ付箋エリアやHUDに�
       );
     });
 
-    it("自分の欄が短くても、欄の列（聞き手の長い欄が重なる所）で離せば手前に収める", () => {
-      // 発表者はマイ付箋を出し切って欄が短い（0〜112）。聞き手の欄は列の下端まで伸びる。
+    // マイ付箋を出し切った人の欄は短い（0〜112）。欄の列（private-notes-dock）は、
+    // 個人で書くステップで欄があった下端まで続くが、その下には何も見えていない。
+    function shortPanelRef() {
       const dock = document.createElement("div");
       dock.dataset.testid = "private-notes-dock";
       dock.getBoundingClientRect = () => new DOMRect(600, 0, 200, 500);
       const panel = document.createElement("div");
       panel.getBoundingClientRect = () => new DOMRect(600, 0, 200, 112);
       dock.append(panel);
-      const { args, result } = setup({ privateToolbarRef: { current: panel } });
+      return { current: panel };
+    }
+
+    it("欄が短いとき、欄の列でも欄が見えていない所で離せば、離した位置に保存する", () => {
+      const { args, result } = setup({ privateToolbarRef: shortPanelRef() });
       act(() => {
         result.current.handleSharedNoteDragStart("shared-1", grabEvent());
+        // 付箋（680〜880 × 300〜450）は、見えている欄（下端 112）に重ならない。
         result.current.handlePointerEnd(pointerEvent(1, 700, 330));
       });
       expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
         "shared-1",
-        384,
+        680,
         300,
+      );
+    });
+
+    it("欄が短くても、見えている欄に重なる所で離せば手前に収める", () => {
+      const { args, result } = setup({ privateToolbarRef: shortPanelRef() });
+      act(() => {
+        result.current.handleSharedNoteDragStart("shared-1", grabEvent());
+        // 付箋（680〜880 × 70〜220）の上側が、見えている欄（下端 112）に重なる。
+        result.current.handlePointerEnd(pointerEvent(1, 700, 100));
+      });
+      expect(args.onNoteDragEnd).toHaveBeenCalledExactlyOnceWith(
+        "shared-1",
+        384,
+        70,
       );
     });
 

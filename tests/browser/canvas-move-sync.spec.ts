@@ -30,6 +30,20 @@ async function startWork(actor: Page, peer: Page): Promise<void> {
       .toBe("running");
 }
 
+// 入室時に開くステップガイドなどを閉じ、ボードを操作できる状態にする。
+// 遅れて開くことがあるので、続けて 2 回開いていないのを見てから戻る。
+async function closeDialogs(page: Page): Promise<void> {
+  for (let i = 0, clear = 0; i < 12 && clear < 2; i++) {
+    await page.waitForTimeout(300);
+    if ((await page.locator('[data-slot="dialog-overlay"]').count()) === 0) {
+      clear++;
+      continue;
+    }
+    clear = 0;
+    await page.keyboard.press("Escape");
+  }
+}
+
 async function bounds(note: Locator): Promise<Bounds> {
   const box = await note.boundingBox();
   if (!box) throw new Error("移動対象が表示されていません。");
@@ -165,6 +179,147 @@ describe.skipIf(!app)("実RoomDOの他者移動同期", () => {
       await peer.reload();
       await peer.getByTestId("board-canvas").waitFor();
       expect(await peerNote.count()).toBe(1);
+    } finally {
+      await browser.close();
+    }
+  });
+  test("1-2でマイ付箋を出し切った人が、欄の列の何も見えていない所へ共有付箋を離すと、離した位置に保存され相手にも同じ位置で出る", async () => {
+    const browser = await chromium.launch();
+    try {
+      const viewport = { width: 1280, height: 720 };
+      const actorContext = await browser.newContext({ viewport });
+      const peerContext = await browser.newContext({ viewport });
+      const owner = await actorContext.newPage();
+      const member = await peerContext.newPage();
+      await login(owner, "owner@example.test");
+      await login(member, "member@example.test");
+      // ステップガイドは遅れて開くことがある。押す操作を遮ったら、その場で閉じる。
+      for (const page of [owner, member])
+        await page.addLocatorHandler(
+          page.locator('[data-slot="dialog-overlay"]'),
+          async () => {
+            await page.keyboard.press("Escape");
+          },
+        );
+      // マイ付箋を出せるのは今の発表者だけで、最初の発表者は検証ルームごとに変わる。
+      // 2人のどちらかが発表者のルームになるまで作り直す。
+      let actor: Page | undefined;
+      let peer: Page | undefined;
+      for (let attempt = 0; attempt < 6 && !actor; attempt++) {
+        if (attempt > 0) await owner.goto(`${app}/dev/verify`);
+        // 操作ページの「固定して開く」のリンクは、作る前のルームを指したまま読めることがある。
+        // 操作ページのボタンと同じ要求を送り、応答のルームを直接開く（リンクと同じ行き先）。
+        const roomId = await owner.evaluate(async () => {
+          const response = await fetch("/api/verification/rooms", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ checkpoint: "1-2" }),
+          });
+          if (!response.ok) throw new Error("検証ルームを作れません。");
+          return ((await response.json()) as { roomId: string }).roomId;
+        });
+        const href = `/rooms/${roomId}`;
+        for (const page of [owner, member]) {
+          await page.goto(`${app}${href}`);
+          await page.getByTestId("board-canvas").waitFor();
+          await page.evaluate(() => document.fonts.ready);
+          await closeDialogs(page);
+          await page
+            .getByRole("button", { name: "ズームを100%に戻す" })
+            .click();
+        }
+        for (const page of [owner, member]) await closeDialogs(page);
+        // 発表を始める操作が出てから押す（出る前に数えると、タイマーを探して待ち続ける）。
+        await owner
+          .getByRole("button", { name: "最初の人を開始", exact: true })
+          .or(owner.getByTestId("room-timer"))
+          .first()
+          .waitFor();
+        await startWork(owner, member);
+        for (const page of [owner, member]) await closeDialogs(page);
+        const waits = async (page: Page) =>
+          (await page.getByText("自分の番で発表できます").count()) > 0;
+        if (!(await waits(owner))) [actor, peer] = [owner, member];
+        else if (!(await waits(member))) [actor, peer] = [member, owner];
+      }
+      if (!actor || !peer)
+        throw new Error("2人のどちらも発表者になりませんでした。");
+      // 発表者のマイ付箋を盤面へ出し切る。欄は見出しだけの短い箱になる。
+      const toolbar = actor.getByTestId("private-notes-toolbar");
+      const mine = toolbar.getByTestId("note-card");
+      for (let i = 0; (await mine.count()) > 0 && i < 4; i++) {
+        const left = await mine.count();
+        const card = await bounds(mine.first());
+        await actor.mouse.move(card.x + card.width * 0.4, card.y + 20);
+        await actor.mouse.down();
+        await actor.mouse.move(300 + i * 40, 250 + i * 30, { steps: 10 });
+        await actor.mouse.up();
+        await expect.poll(() => mine.count()).toBeLessThan(left);
+      }
+      const column = await bounds(actor.getByTestId("private-notes-dock"));
+      await expect
+        .poll(async () => {
+          const panel = await bounds(toolbar);
+          return column.y + column.height - (panel.y + panel.height);
+        })
+        .toBeGreaterThan(260);
+      const panel = await bounds(toolbar);
+      const notes = actor.locator(
+        '[data-testid="board-canvas"] [data-testid="note-card"]',
+      );
+      let note: Locator | undefined;
+      for (let i = 0; i < (await notes.count()) && !note; i++) {
+        const candidate = notes.nth(i);
+        const box = await bounds(candidate);
+        // 欄の列より左にあり、掴む点のいちばん手前がその付箋（ほかの付箋や HUD に隠れていない）。
+        const grabbed = await actor.evaluate(
+          ({ x, y }) =>
+            document
+              .elementFromPoint(x, y)
+              ?.closest("[data-note-id]")
+              ?.getAttribute("data-note-id"),
+          { x: box.x + box.width * 0.4, y: box.y + box.height * 0.4 },
+        );
+        if (
+          box.x + box.width < column.x - 20 &&
+          grabbed === (await candidate.getAttribute("data-note-id"))
+        )
+          note = candidate;
+      }
+      if (!note) throw new Error("操作可能な付箋がありません。");
+      const id = await note.getAttribute("data-note-id");
+      const peerNote = peer
+        .getByTestId("board-canvas")
+        .locator(`[data-note-id="${id}"]`);
+      await peerNote.waitFor();
+      const box = await bounds(note);
+      const pointer = await drag(actor, note);
+      // 付箋の箱が欄の列に入り、見えている欄より下に来る所まで運ぶ。
+      await actor.mouse.move(
+        pointer.x + (column.x + 20 - box.x),
+        pointer.y + (panel.y + panel.height + 40 - box.y),
+        { steps: 12 },
+      );
+      await expect
+        .poll(async () => (await bounds(note)).x)
+        .toBeGreaterThan(column.x);
+      const held = await position(note);
+      await actor.mouse.up();
+      // 離した後、相手に確定の位置が届くまで待ってから、自分の画面の位置も確かめる。
+      const offBy = async (target: Locator) => {
+        const now = await position(target);
+        return Math.max(Math.abs(now.x - held.x), Math.abs(now.y - held.y));
+      };
+      await expect
+        .poll(() => offBy(peerNote), { timeout: 10_000 })
+        .toBeLessThan(0.5);
+      expect(await offBy(note)).toBeLessThan(0.5);
+      // 読み込み直しても、離した位置のまま。
+      await peer.reload();
+      await peer.getByTestId("board-canvas").waitFor();
+      await expect
+        .poll(() => offBy(peerNote), { timeout: 10_000 })
+        .toBeLessThan(0.5);
     } finally {
       await browser.close();
     }

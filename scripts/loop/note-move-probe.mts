@@ -1033,6 +1033,71 @@ const scenarios: Scenario[] = [
     },
   },
   {
+    id: "drop-below-short-panel",
+    description:
+      "共有ステップでマイ付箋を出し切った人が、短くなった欄の下（欄の列の何も見えていない所）へ共有付箋を離す",
+    checkpoint: "1-2",
+    rooms: 6,
+    async run(actor, peer, record) {
+      // マイ付箋を出せるのは今の発表者だけ。発表者の側で操作する。
+      const waits = async (member: Member) =>
+        (await member.page.getByText("自分の番で発表できます").count()) > 0;
+      const waiting = await waits(actor);
+      // 最初の発表者は検証ルームごとに変わる。2人とも順番待ちのルームは数えない。
+      if (waiting && (await waits(peer))) return;
+      const sharer = waiting ? peer : actor;
+      const watcher = waiting ? actor : peer;
+      const mouse = sharer.page.mouse;
+      // マイ付箋を盤面へ出し切る。欄は見出しだけの短い箱になり、欄の列の下側には何も見えなくなる。
+      const cards = sharer.page
+        .locator(
+          '[data-testid="private-notes-toolbar"] [data-testid="note-card"][data-note-id]',
+        )
+        .filter({ visible: true });
+      for (let i = 0; i < 4 && (await cards.count()) > 0; i++) {
+        const from = await cards.first().boundingBox();
+        if (!from) break;
+        await mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+        await mouse.down();
+        await mouse.move(420 + i * 40, 300 + i * 30, { steps: 8 });
+        await mouse.up();
+        await wait(latencyMs * 2 + 500);
+      }
+      const column = await sharer.page
+        .getByTestId("private-notes-dock")
+        .boundingBox();
+      const panel = await sharer.page
+        .getByTestId("private-notes-toolbar")
+        .boundingBox();
+      if (!column || !panel) throw new Error("マイ付箋の欄がありません。");
+      const panelBottom = panel.y + panel.height;
+      // 欄が短くなっていない（列の下側が空いていない）ルームは数えない。
+      if (column.y + column.height - panelBottom < 260) return;
+      const [id] = await draggableNotes(sharer);
+      const note = id ? await box(sharer, id) : null;
+      if (!id || !note) return;
+      const since = Date.now();
+      // 付箋の箱が欄の列に入り、見えている欄より下に来る所で離す。
+      const drag = await dragNote(sharer, id, {
+        dx: column.x + 20 - note.x,
+        dy: panelBottom + 40 - note.y,
+        steps: 12,
+      });
+      await settle([sharer, watcher], since);
+      await wait(600);
+      record(
+        await judge(
+          "drop-below-short-panel",
+          sharer,
+          watcher,
+          id,
+          since,
+          drag?.expected ?? null,
+        ),
+      );
+    },
+  },
+  {
     id: "parallel-different-notes",
     description: "2人が同時に別々の付箋を動かす（グループ化の通常の使い方）",
     checkpoint: "1-3",
