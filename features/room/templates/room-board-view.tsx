@@ -27,6 +27,7 @@ import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import {
   boardFlowStepsOf,
+  defaultStepKeyOf,
   type FlowSteps,
   isGroupingLockedStep,
   readFlowSteps,
@@ -106,6 +107,7 @@ import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import type { Decision, Member } from "../logic/room-reducer";
 import { getSettledRect } from "../logic/settled-rect";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
+import { getStepGuideSlides } from "../logic/step-guide-copy";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
@@ -1579,10 +1581,23 @@ export function RoomBoardView({
       (phase.kind === "step" || phase.kind === "free") &&
       !outcomePublished,
   });
+  // ステップガイドは全面を覆うので、開いている間は「あなたの番です！」を待たせ、閉じてから出す。
+  const [settledStepGuideKey, setSettledStepGuideKey] = useState<string | null>(
+    null,
+  );
+  const stepGuideKey = phase.kind === "step" ? defaultStepKeyOf(phase) : null;
+  const stepGuideSettled =
+    stepGuideKey !== null &&
+    (settledStepGuideKey === stepGuideKey ||
+      getStepGuideSlides(stepGuideKey).length === 0);
   const ownTurnAlert = useOwnTurnAlert({
     sharing,
     currentUserId,
-    active: !isDisconnected && isSharingStep(phase) && !outcomePublished,
+    active:
+      !isDisconnected &&
+      isSharingStep(phase) &&
+      !outcomePublished &&
+      stepGuideSettled,
   });
   // 1 度に出す知らせは 1 枚。重なったら、今から動く人への「あなたの番です！」を出す。
   const boardAlert = ownTurnAlert ? "yourTurn" : timerAlert;
@@ -3422,6 +3437,7 @@ export function RoomBoardView({
                 isRemovingMember={isRemovingMember}
                 isDisconnected={isDisconnected}
                 isPhaseTransitioning={phaseTransition !== null}
+                onStepGuideSettled={setSettledStepGuideKey}
                 connectionStatus={connectionStatus}
                 members={members}
                 aiSeatCount={aiSeatCount}

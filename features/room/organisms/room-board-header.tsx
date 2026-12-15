@@ -157,6 +157,11 @@ export type RoomBoardHeaderProps = {
   isDisconnected: boolean;
   /** フェーズの変わり目の動きの間。ステップガイドは動きが終わってから開く。 */
   isPhaseTransitioning?: boolean;
+  /**
+   * 今のステップのガイドが済んだ（閉じた、または見たことがあって開かなかった）ときに、ステップの鍵を返す。
+   * ガイドが全面を覆う間に出すと隠れる知らせを、閉じてから出すのに使う。
+   */
+  onStepGuideSettled?: (phaseKey: string) => void;
   connectionStatus: RoomScreenConnectionStatus;
   // 本人が直す必要のある失敗。接続の案内と同じ所に、閉じるか状態が届き直すまで出す。
   failureNotice?: {
@@ -253,6 +258,7 @@ export function RoomBoardHeader({
   stepMinutes = NO_STEP_MINUTES,
   isDisconnected,
   isPhaseTransitioning = false,
+  onStepGuideSettled,
   connectionStatus,
   failureNotice,
   members,
@@ -584,10 +590,10 @@ export function RoomBoardHeader({
   const stepGuideRef = useRef<StepGuideController>(null);
   const trailGuideTriggerRef = useRef<HTMLButtonElement>(null);
   const phoneHintButtonRef = useRef<HTMLButtonElement>(null);
-  const handleInitialOnboardingReady = useCallback(
-    () => handleGuidePhaseReady(`${startPhase}-1`),
-    [handleGuidePhaseReady, startPhase],
-  );
+  const handleInitialOnboardingReady = useCallback(() => {
+    handleGuidePhaseReady(`${startPhase}-1`);
+    onStepGuideSettled?.(guidePhaseKey);
+  }, [handleGuidePhaseReady, startPhase, onStepGuideSettled, guidePhaseKey]);
   const isPhaseOnePrivateNoteEntry = isPhaseStep(phase, startPhase, 1);
   const isPhaseThreePrivateNoteEntry = isPhaseStep(phase, 3, 1);
   const isFinalStep = finalStep ?? isPhaseStep(phase, 3, 5);

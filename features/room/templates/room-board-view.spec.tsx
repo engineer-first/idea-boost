@@ -185,6 +185,24 @@ describe("共有で自分の番になった知らせ", () => {
     expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
   });
 
+  it("初めての共有でステップガイドが開いている間は出さず、ガイドを閉じたときに出す", async () => {
+    setup(
+      {
+        phase: buildPhaseStep(2),
+        timer: { status: "idle" },
+        sharing: turnOf(0, MY_TURN),
+      },
+      { showOnboarding: true },
+    );
+    const guide = await screen.findByRole("dialog");
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+
+    fireEvent.click(within(guide).getByRole("button", { name: "閉じる" }));
+    expect(await screen.findByTestId("board-alert")).toHaveTextContent(
+      /^あなたの番です！$/,
+    );
+  });
+
   it("共有ではないステップでは、順番の状態が残っていても出さない", () => {
     setup({
       phase: buildPhaseStep(1, 1),
