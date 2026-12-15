@@ -58,7 +58,6 @@ describe("外したステップのボード上の扱い", () => {
           initiatorName="あおい"
           phase={{ kind: "step", phase: 1, step: 2 }}
           endsAt={Date.now() + 5000}
-          durationMs={5000}
           serverOffsetMs={0}
           stop={{ kind: "hold", onStop: vi.fn() }}
         />,
@@ -150,7 +149,6 @@ describe("並べ替えたルームのボード上の扱い（ADR 0045）", () =>
           initiatorName="あおい"
           phase={{ kind: "step", phase: 1, step: 2 }}
           endsAt={Date.now() + 5000}
-          durationMs={5000}
           serverOffsetMs={0}
           stop={{ kind: "hold", onStop: vi.fn() }}
         />,

@@ -3981,7 +3981,6 @@ describe("RoomBoardView", () => {
       trigger: "member" as const,
       initiatorUserId: "22222222-2222-4222-8222-222222222222",
       endsAt: Date.now() + 5000,
-      durationMs: 5000,
     };
     const members = [
       { userId: ME, name: "わたし", color: "yellow" as const },
@@ -4050,7 +4049,6 @@ describe("RoomBoardView", () => {
         ...notice,
         trigger: "timer" as const,
         initiatorUserId: null,
-        durationMs: 10_000,
       };
       const { props, rerender } = setup({
         phase: buildPhaseStep(1),

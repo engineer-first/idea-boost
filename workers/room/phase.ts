@@ -30,7 +30,6 @@ import {
 import { PHASE_NUMBERS, type StepKind } from "../../contracts/room-flow";
 import {
   ADVANCE_NOTICE_MS,
-  ADVANCE_NOTICE_TIMEOUT_MS,
   type AdvanceNotice,
   type AdvanceNoticeEndReason,
   type ClientMessage,
@@ -816,16 +815,15 @@ async function startAdvanceNotice(
   trigger: AdvanceNotice["trigger"],
   initiatorUserId: string | null,
 ): Promise<void> {
-  const durationMs =
-    trigger === "timer" ? ADVANCE_NOTICE_TIMEOUT_MS : ADVANCE_NOTICE_MS;
+  // 予告の長さは、きっかけ・ステップ・移動先によらず ADVANCE_NOTICE_MS の 1 つだけ。
   const now = Date.now();
   const notice: AdvanceNotice = {
     noticeId: crypto.randomUUID(),
     phaseRevision: getPhaseRevision(ctx.sql),
     trigger,
     initiatorUserId,
-    endsAt: now + durationMs,
-    durationMs,
+    endsAt: now + ADVANCE_NOTICE_MS,
+    durationMs: ADVANCE_NOTICE_MS,
   };
   saveAdvanceNotice(ctx.sql, notice);
   await syncRoomAlarm(ctx.storage, ctx.sql);

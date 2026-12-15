@@ -354,9 +354,12 @@ export const TimerStateSchema = z.discriminatedUnion("status", [
 export type TimerState = z.infer<typeof TimerStateSchema>;
 
 // 次のステップへ進む前に全員へ出す予告。残り時間と取り消しの真実は RoomDO が持つ。
+// 予告の長さはここだけで決める。きっかけ（押した・投票がそろった・時間切れ）、ステップ、
+// 移動先（同じフェーズ・次のフェーズ）、流れの並びによって変えない。RoomDO は終了時刻を、
+// 画面は帯の輪の減り方を、どちらもこの定数から出す。
 export const ADVANCE_NOTICE_MS = 5_000;
-// 時間切れの予告は「＋1分」を選ぶ時間を取るため長くする。
-export const ADVANCE_NOTICE_TIMEOUT_MS = 10_000;
+// 文言で「5秒の予告」と言うときの秒数。文に数字を直接書かず、ここから差し込む。
+export const ADVANCE_NOTICE_SECONDS = ADVANCE_NOTICE_MS / 1000;
 
 export const AdvanceNoticeSchema = z.object({
   noticeId: z.guid(),
@@ -367,7 +370,9 @@ export const AdvanceNoticeSchema = z.object({
   // 押した人。member のときだけ入る。止めた人は配らない。
   initiatorUserId: z.guid().nullable(),
   endsAt: TimerMillisecondsSchema,
-  durationMs: TimerMillisecondsSchema,
+  // 予告ごとの長さは持たない（長さは ADVANCE_NOTICE_MS）。この欄は、開いたままの古い画面が
+  // 受信を検証できるように RoomDO が同じ定数を入れて配るだけで、今の画面は読まない。
+  durationMs: TimerMillisecondsSchema.optional(),
 });
 export type AdvanceNotice = z.infer<typeof AdvanceNoticeSchema>;
 

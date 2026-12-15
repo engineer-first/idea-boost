@@ -20,7 +20,6 @@ function bandProps(
     initiatorName: "あおい",
     phase: { kind: "step", phase: 1, step: 1 } as const,
     endsAt: NOW + 5000,
-    durationMs: 5000,
     serverOffsetMs: 0,
     stop: { kind: "hold" as const, onStop: vi.fn() },
     ...overrides,
@@ -127,6 +126,29 @@ describe("AdvanceNoticeBand", () => {
     });
     expect(screen.getByTestId("advance-notice-seconds")).toHaveTextContent("0");
   });
+
+  // 輪の減り方は、予告ごとの長さを受け取らず、どの予告でも同じ 5 秒（ADVANCE_NOTICE_MS）で出す。
+  it.each(["member", "self", "votes", "timer"] as const)(
+    "%s の予告の輪は、5 秒を満杯として残り時間の分だけ残す",
+    (cause) => {
+      setup({ cause });
+      const ratio = () =>
+        Number(
+          screen
+            .getByTestId("advance-notice-seconds")
+            .parentElement?.style.getPropertyValue("--left-ratio"),
+        );
+      expect(ratio()).toBe(1);
+      act(() => {
+        vi.advanceTimersByTime(2600);
+      });
+      expect(ratio()).toBeCloseTo(0.48, 1);
+      act(() => {
+        vi.advanceTimersByTime(2600);
+      });
+      expect(ratio()).toBe(0);
+    },
+  );
 
   it("残り秒は読み上げの対象にしない", () => {
     setup();

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
+import { ADVANCE_NOTICE_MS } from "@/contracts/room-protocol";
 import { AdvanceNoticeBand } from "./advance-notice-band";
 
 // 残り時間が減っていく様子を見られるよう、開いた時刻から数える。
@@ -12,7 +13,6 @@ const meta = {
     initiatorName: "あおい",
     phase: { kind: "step", phase: 1, step: 1 },
     endsAt: 0,
-    durationMs: 5000,
     serverOffsetMs: 0,
     stop: { kind: "hold", onStop: fn() },
   },
@@ -20,7 +20,7 @@ const meta = {
     <div style={{ paddingBlock: 120 }}>
       <AdvanceNoticeBand
         {...args}
-        endsAt={args.endsAt || Date.now() + args.durationMs}
+        endsAt={args.endsAt || Date.now() + ADVANCE_NOTICE_MS}
       />
     </div>
   ),
@@ -65,17 +65,15 @@ export const SoloVoting: Story = {
     cause: "self",
     initiatorName: undefined,
     phase: { kind: "step", phase: 1, step: 4 },
-    durationMs: 600_000,
     soloVoting: true,
   },
 };
 
-// 時間切れ。10秒数え、「＋1分」で1回だけ延ばせる。
+// 時間切れ。ほかの予告と同じ長さを数え、「＋1分」で1回だけ延ばせる。
 export const TimeUp: Story = {
   args: {
     cause: "timer",
     initiatorName: undefined,
-    durationMs: 10_000,
     stop: { kind: "extend", onStop: fn() },
   },
 };
@@ -85,7 +83,6 @@ export const TimeUpAfterExtension: Story = {
   args: {
     cause: "timer",
     initiatorName: undefined,
-    durationMs: 10_000,
     stop: null,
   },
 };

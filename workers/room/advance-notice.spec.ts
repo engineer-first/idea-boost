@@ -1,10 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { RoomPhase } from "../../contracts/phase";
-import {
-  ADVANCE_NOTICE_MS,
-  ADVANCE_NOTICE_TIMEOUT_MS,
-} from "../../contracts/room-protocol";
+import { ADVANCE_NOTICE_MS } from "../../contracts/room-protocol";
 import {
   connectRoomAs,
   createRoomAs,
@@ -720,7 +717,8 @@ describe("時間切れの予告", () => {
     });
   }
 
-  it("最初の時間切れで timer の10秒の予告を出し、時間が過ぎると次の工程へ進む", async () => {
+  // 予告の猶予は、きっかけ（押した・投票がそろった・時間切れ）によらず 5 秒にそろえる。
+  it("最初の時間切れで timer の5秒の予告を出し、時間が過ぎると次の工程へ進む", async () => {
     const roomId = await setup();
     const [a, b] = await connectBoth(roomId);
     try {
@@ -729,8 +727,9 @@ describe("時間切れの予告", () => {
       expect(started.notice).toMatchObject({
         trigger: "timer",
         initiatorUserId: null,
-        durationMs: ADVANCE_NOTICE_TIMEOUT_MS,
+        durationMs: 5_000,
       });
+      expect(started.notice?.endsAt).toBe(started.serverNow + 5_000);
       expect(await phaseOf(roomId)).toEqual(step(1, 1));
       await elapseAdvanceNoticeForTest(roomId);
       expect((await nextOfType(a, "phase:updated")).phase).toEqual(step(1, 2));
@@ -741,7 +740,7 @@ describe("時間切れの予告", () => {
   });
 
   it.each([1, 2, 3] as const)(
-    "%i-1 の時間切れは10秒の予告を出し、時間が過ぎると共有へ進む",
+    "%i-1 の時間切れは5秒の予告を出し、時間が過ぎると共有へ進む",
     async (phase) => {
       const roomId = await setup(step(phase, 1));
       const [a, b] = await connectBoth(roomId);
@@ -751,12 +750,52 @@ describe("時間切れの予告", () => {
         expect(started.notice).toMatchObject({
           trigger: "timer",
           initiatorUserId: null,
-          durationMs: 10_000,
+          durationMs: 5_000,
         });
         expect(await phaseOf(roomId)).toEqual(step(phase, 1));
         await elapseAdvanceNoticeForTest(roomId);
         expect((await nextOfType(b, "phase:updated")).phase).toEqual(
           step(phase, 2),
+        );
+      } finally {
+        a.close();
+        b.close();
+      }
+    },
+  );
+
+  // フェーズをまたぐ移動（1-5 → 2-1 など）。時間切れの後に採用がそろうと時間切れの予告が出る。
+  it.each([
+    [1, 5],
+    [2, 4],
+  ] as const)(
+    "%i-%i で時間切れの後に採用がそろうと、次のフェーズへの予告も5秒で出て、時間が過ぎると進む",
+    async (phase, decideStep) => {
+      const roomId = await setup(step(phase, decideStep));
+      const noteId = crypto.randomUUID();
+      await runInRoomDO(roomId, (_room, state) => {
+        state.storage.sql.exec(
+          "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'採用対象','shared','yellow',0,0,?,'now','now')",
+          noteId,
+          host.sub,
+          phase,
+        );
+      });
+      const [a, b] = await connectBoth(roomId);
+      try {
+        await expireTimer(roomId);
+        expect(await noticeRows(roomId)).toEqual([]);
+        a.ws.send(JSON.stringify({ type: "note:decide", noteId }));
+        const started = await nextOfType(b, "phase:notice");
+        expect(started.notice).toMatchObject({
+          trigger: "timer",
+          durationMs: 5_000,
+        });
+        expect(started.notice?.endsAt).toBe(started.serverNow + 5_000);
+        expect(await phaseOf(roomId)).toEqual(step(phase, decideStep));
+        await elapseAdvanceNoticeForTest(roomId);
+        expect((await nextOfType(b, "phase:updated")).phase).toEqual(
+          step((phase + 1) as 2 | 3, 1),
         );
       } finally {
         a.close();

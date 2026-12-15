@@ -116,6 +116,13 @@ describe("getFacilitationGuide", () => {
     },
   );
 
+  it("予告の長さは、押した時も時間切れも同じ 5 秒と案内する", () => {
+    const guide = getFacilitationGuide(buildPhaseStep(1));
+    expect(guide?.hostTimerGuide).toContain("全員に5秒の予告が出て");
+    expect(guide?.hostTimerGuide).toContain("時間になったときも同じ予告が出て");
+    expect(guide?.hostTimerGuide).not.toContain("10秒");
+  });
+
   it("個人ワークは自動開始と1回限りの延長を案内する", () => {
     const guide = getFacilitationGuide(buildPhaseStep(1));
     expect(guide?.hostTimerGuide).toContain("自動で始まります");
