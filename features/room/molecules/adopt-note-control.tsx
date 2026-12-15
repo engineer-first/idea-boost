@@ -102,14 +102,10 @@ export function AdoptNoteControl({
         >
           <MousePointerClick className="size-5" />
         </span>
-        <div className="flex-1">
-          <p className="whitespace-nowrap text-sm font-bold">
-            {t("modeTitle")}
-          </p>
-          <p className="whitespace-nowrap text-xs text-muted-foreground">
-            {t("clickToSelect", { target: targetLabel })}
-          </p>
-        </div>
+        {/* 押し方の文言は添えない（候補に重ねると出る、はんこのカーソルで分かる）。 */}
+        <p className="flex-1 whitespace-nowrap text-sm font-bold">
+          {t("modeTitle")}
+        </p>
         {selectingActions}
         <Button
           type="button"

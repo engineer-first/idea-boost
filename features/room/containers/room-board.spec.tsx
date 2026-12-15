@@ -333,7 +333,6 @@ function connectWithSnapshot(
     groups?: PersistentGroup[];
     decision?: Decision | null;
     outcomePublished?: boolean;
-    adoptionFocusNoteId?: string | null;
     ideaMapSizeLevel?: number;
     ideaMapSizeInitialized?: boolean;
     ideaMapDragging?: boolean;
@@ -410,7 +409,6 @@ function connectWithSnapshot(
 
       decision: options?.decision ?? null,
       outcomePublished: options?.outcomePublished ?? false,
-      adoptionFocusNoteId: options?.adoptionFocusNoteId ?? null,
       carryovers: options?.carryovers ?? [],
       completedVoterIds: [],
       progress: options?.progress,
@@ -1587,7 +1585,6 @@ describe("サーバーメッセージ → 画面反映", () => {
 
         decision: null,
         outcomePublished: false,
-        adoptionFocusNoteId: null,
         carryovers: [],
         completedVoterIds: [],
         timer: { status: "idle" },
@@ -2877,7 +2874,8 @@ describe("サーバーメッセージ → 画面反映", () => {
     ).toBeVisible();
   });
 
-  it("結果ステップの候補 hover・leave を adoption-focus:update として即時送信する", () => {
+  // 「決定する」モードは各自の画面だけが持つ。ほかの参加者へ届くのは決定そのものだけ。
+  it("決定するモードで候補に乗せても、ほかの参加者へ何も送らない", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5),
     });
@@ -2885,39 +2883,81 @@ describe("サーバーメッセージ → 画面反映", () => {
     const target = screen.getByRole("button", {
       name: "採用する付箋: 最初の付箋",
     });
+    const sentBefore = socket.sent.length;
 
     fireEvent.pointerEnter(target);
-    expect(socket.sent).toContain(
-      JSON.stringify({ type: "adoption-focus:update", noteId: NOTE_ID }),
-    );
     fireEvent.pointerLeave(target);
-    expect(socket.sent).toContain(
-      JSON.stringify({ type: "adoption-focus:update", noteId: null }),
-    );
+    fireEvent.focus(target);
+    fireEvent.blur(target);
+    fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
+
+    expect(socket.sent.slice(sentBefore)).toEqual([]);
   });
 
-  it("参加者はサーバーから受けた採用フォーカスだけを点線表示する", () => {
+  it("普通のモードに切り替えた人は、ほかの人が決定して取り消しても普通のモードのまま、決定は画面に出る", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5),
     });
+    fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
+    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
 
+    act(() =>
+      socket.simulateServerMessage({
+        type: "decision:updated",
+        decision: { phase: 1, noteId: NOTE_ID, decidedBy: OTHER_USER_ID },
+      }),
+    );
+    expect(screen.getByTestId("note-card")).toHaveAttribute(
+      "data-decided",
+      "true",
+    );
+    act(() =>
+      socket.simulateServerMessage({
+        type: "decision:updated",
+        decision: null,
+      }),
+    );
+
+    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "決定する付箋を選ぶ" }),
+    ).toBeInTheDocument();
+  });
+
+  it("決定するモードのままの人は、ほかの人が決定して取り消すと、決定するモードで選び直せる", () => {
+    const { socket } = connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(5),
+    });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "decision:updated",
+        decision: { phase: 1, noteId: NOTE_ID, decidedBy: OTHER_USER_ID },
+      }),
+    );
+    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
+    act(() =>
+      socket.simulateServerMessage({
+        type: "decision:updated",
+        decision: null,
+      }),
+    );
+    expect(screen.getByText("決定するモード")).toBeInTheDocument();
+  });
+
+  it("ほかの参加者から注目の知らせが届いても、付箋に何も出さない", () => {
+    const { socket } = connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(5),
+    });
+    // 入れ替えの途中の RoomDO が配ることがある。
     act(() =>
       socket.simulateServerMessage({
         type: "adoption-focus:updated",
         noteId: NOTE_ID,
       }),
     );
-    expect(screen.getByTestId("note-card")).toHaveAttribute(
+    expect(screen.getByTestId("note-card")).not.toHaveAttribute(
       "data-adoption-focused",
-      "true",
-    );
-    expect(
-      screen
-        .getByTestId("note-card")
-        .querySelector('[data-slot="sticky-note-paper"]'),
-    ).toHaveInlineStyle({ outline: "3px dashed var(--ib-color-state-focus)" });
-    expect(socket.sent).not.toContain(
-      JSON.stringify({ type: "adoption-focus:update", noteId: NOTE_ID }),
     );
   });
 
@@ -5105,7 +5145,6 @@ describe("Step 2-1（問いの個人執筆）", () => {
         sharing: null,
         decision: null,
         outcomePublished: false,
-        adoptionFocusNoteId: null,
         carryovers: [buildCarryover({ content: "宿題を後回しにしてしまう" })],
         completedVoterIds: [],
         timer: {
@@ -5200,7 +5239,6 @@ describe("Step 2-1（問いの個人執筆）", () => {
         sharing: null,
         decision: null,
         outcomePublished: false,
-        adoptionFocusNoteId: null,
         carryovers: [
           buildCarryover({ phase: 1, content: "宿題を後回しにしてしまう" }),
           buildCarryover({

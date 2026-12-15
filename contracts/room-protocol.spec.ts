@@ -603,24 +603,17 @@ describe("ServerMessageSchema", () => {
     ).toEqual({ type: "decision:updated", decision: null });
   });
 
-  it("adoption-focus:updated は共有中の候補IDと解除の null を受け入れる", () => {
-    const noteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  // 「決定する」モードは各自の画面だけが持つ。モードで見ている候補は配らない。
+  it("adoption-focus:updated は配る形に含めない", () => {
     expect(
-      ServerMessageSchema.parse({
+      ServerMessageSchema.safeParse({
         type: "adoption-focus:updated",
-        noteId,
-      }),
-    ).toEqual({ type: "adoption-focus:updated", noteId });
-    expect(
-      ServerMessageSchema.parse({
-        type: "adoption-focus:updated",
-        noteId: null,
-      }),
-    ).toEqual({ type: "adoption-focus:updated", noteId: null });
+        noteId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      }).success,
+    ).toBe(false);
   });
 
-  it("snapshot は再接続用の一時的な採用フォーカスを受け入れる", () => {
-    const noteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  it("snapshot は決定するモードで見ている候補を載せない", () => {
     expect(
       ServerMessageSchema.parse({
         type: "snapshot",
@@ -629,13 +622,13 @@ describe("ServerMessageSchema", () => {
         phase: STEP_1_5,
 
         decision: null,
-        adoptionFocusNoteId: noteId,
+        adoptionFocusNoteId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         carryovers: [],
         completedVoterIds: [],
         timer: { status: "idle" },
         serverNow: 1_700_000_000_000,
       }),
-    ).toMatchObject({ adoptionFocusNoteId: noteId });
+    ).not.toHaveProperty("adoptionFocusNoteId");
   });
 
   it("member_joined を受け入れる", () => {
@@ -1343,6 +1336,7 @@ describe("ClientMessageSchema", () => {
     ).toBe(false);
   });
 
+  // 開いたままの古い画面が送ることがあるので、形だけ受けて RoomDO が捨てる。
   it("adoption-focus:update は UUID または null だけを受け入れ、認可情報を除去する", () => {
     const noteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     expect(

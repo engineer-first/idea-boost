@@ -345,7 +345,6 @@ export type RoomBoardViewProps = {
   entryLock?: RoomEntryLockControls;
   decision: Decision | null;
   outcomePublished: boolean;
-  adoptionFocusNoteId?: string | null;
   isPresenterViewOwner?: boolean;
   isPresenterViewFollowedByOthers?: boolean;
   presenterViewName?: string | null;
@@ -518,7 +517,6 @@ export type RoomBoardViewProps = {
   onNoteDecide: (noteId: string) => void;
   onDecisionClear?: () => void;
   onPublishOutcome: () => void;
-  onAdoptionFocusChange?: (noteId: string | null) => void;
   onRestartWriting?: () => void;
   onRevote?: () => void;
   // 退出。
@@ -599,7 +597,6 @@ export function RoomBoardView({
   entryLock,
   decision,
   outcomePublished,
-  adoptionFocusNoteId = null,
   connectionStatus,
   failureNotice,
   draggingNoteId,
@@ -699,7 +696,6 @@ export function RoomBoardView({
   onDecisionClear,
   onPublishOutcome,
   onNoteBringToFront,
-  onAdoptionFocusChange: notifyAdoptionFocusChange,
   onRestartWriting = () => undefined,
   onRevote = () => undefined,
   onLeave,
@@ -844,8 +840,12 @@ export function RoomBoardView({
       press.owner.releasePointerCapture(press.pointerId);
     return true;
   }, []);
-  // 決定するモードかは、下の adoptResetKey でステップごとに決め直す。
-  const [isAdoptDismissed, setIsAdoptDismissed] = useState(decision !== null);
+  // 決定のステップで自分が選んでいるモード。「決定する」モードは各自の画面だけが持ち、
+  // RoomDO にも載せない。ほかの人が切り替え・決定・取り消しをしても、自分が選んだモードは変えない。
+  // deciding は、自分が付箋を押してから決定が届くまでの間（モードの外に見せ、もう 1 枚を押させない）。
+  const [adoptChoice, setAdoptChoice] = useState<
+    "decide" | "normal" | "deciding"
+  >("decide");
   const [expandPrivateNotesRequest, setExpandPrivateNotesRequest] = useState(0);
   const privateNoteAddRef = useRef<((content?: string) => void) | null>(null);
   // 2-1の問いの型・3-1の考えるヒントの書き出しは、＋で足すときと同じ経路で
@@ -863,9 +863,6 @@ export function RoomBoardView({
     useState(false);
   const voteStickerDragRef = useRef<VoteStickerDrag | null>(null);
   const cancelledCanvasKeyClicksRef = useRef(new Set<HTMLElement>());
-  const sharedAdoptionFocusRef = useRef<string | null>(null);
-  const adoptionFocusCallbackRef = useRef(notifyAdoptionFocusChange);
-  const suppressAdoptionFocusClearRef = useRef(false);
   // フリーボードの投票モード。FigJam の投票のように、いつでも入って抜けられる（人ごとの切り替え）。
   const [freeVoteMode, setFreeVoteMode] = useState(false);
   // フリーボードの決定するモード。投票と同じく、右上の「タイマー・投票・決定」からいつでも入って抜ける。
@@ -1023,20 +1020,24 @@ export function RoomBoardView({
   // ステップに入ってから下でモードを選ぶのが手間）。途中から入った人・再読み込みした人も同じ。
   // スマホ縦は候補を押すとシートで読んでから決める。それより広い幅は、はんこのカーソル
   // （room-board-canvas）で示し、マウスは 1 回のクリック、タブレットは 2 回目のタップで決める。
-  // 人がキャンセル・Escape で抜けたら、同じステップのうちは戻さない。
-  // ステップが変わるか確定が取り消されたらモードに入り、確定したらモードの外へ出す。
+  // モードは人ごと（2026-12-15 のオーナーの指摘）。人がキャンセル・Escape で普通のモードへ抜けたら、
+  // 同じステップのうちは、ほかの人が決定しても取り消しても戻さない（本人は下の入口から戻せる）。
+  // ステップが変わったら決定するモードに入り直す。決定がある間は決められないので、誰の画面もモードの外になる。
   const decidedNoteId = decision?.noteId ?? null;
-  const adoptResetKey = `${phaseKey}:${decidedNoteId}`;
-  const [previousAdoptResetKey, setPreviousAdoptResetKey] =
-    useState(adoptResetKey);
-  if (previousAdoptResetKey !== adoptResetKey) {
-    setPreviousAdoptResetKey(adoptResetKey);
-    setIsAdoptDismissed(decidedNoteId !== null);
-    // 決まったら決定するモードを抜け、普通の板に戻す。
+  const [adoptSeen, setAdoptSeen] = useState({ phaseKey, decidedNoteId });
+  if (
+    adoptSeen.phaseKey !== phaseKey ||
+    adoptSeen.decidedNoteId !== decidedNoteId
+  ) {
+    setAdoptSeen({ phaseKey, decidedNoteId });
+    // 自分が押した決定が届いたら、選んでいたモード（決定する）に戻しておく。取り消されたら、そのまま選び直せる。
+    if (adoptSeen.phaseKey !== phaseKey || adoptChoice === "deciding")
+      setAdoptChoice("decide");
+    // フリーボードは、決まったら決定するモードを抜け、普通の板に戻す。
     if (decidedNoteId !== null) setFreeDecideMode(false);
   }
   const isAdoptMode =
-    (phase.kind === "free" ? freeDecideMode : !isAdoptDismissed) &&
+    (phase.kind === "free" ? freeDecideMode : adoptChoice === "decide") &&
     phasePermissions.canDecide &&
     !boardInteractionBlocked &&
     connectionStatus === "open" &&
@@ -1055,17 +1056,13 @@ export function RoomBoardView({
           (note) => note.id === decideSheetNoteId && !note.excluded,
         ) ?? null)
       : null;
-  const isDecideSheetOpenRef = useRef(false);
-  isDecideSheetOpenRef.current = decideSheetNote !== null;
   // 採用モードを抜けた・幅が広がった・候補が除外されたなどでシートが出せなくなったら、
-  // 開いていた候補も、ほかの参加者へ見せている注目も外す。
+  // 開いていた候補を外す。
   const decideSheetLost =
     decideSheetNoteId !== null && decideSheetNote === null;
   useEffect(() => {
-    if (!decideSheetLost) return;
-    setDecideSheetNoteId(null);
-    handleAdoptionFocusChange(null);
-  });
+    if (decideSheetLost) setDecideSheetNoteId(null);
+  }, [decideSheetLost]);
 
   // スマホ縦で共有の付箋を 1 枚タップで選ぶと、下のシートにその付箋でできる操作を出す（C1）。
   // 盤面の倍率では小さくて書きにくいので、「直す」はキーボードの上の大きなカードで直す。
@@ -1319,26 +1316,6 @@ export function RoomBoardView({
   ]);
 
   useEffect(() => {
-    adoptionFocusCallbackRef.current = notifyAdoptionFocusChange;
-    if (isAdoptMode || sharedAdoptionFocusRef.current === null) return;
-    sharedAdoptionFocusRef.current = null;
-    if (suppressAdoptionFocusClearRef.current) {
-      suppressAdoptionFocusClearRef.current = false;
-      return;
-    }
-    notifyAdoptionFocusChange?.(null);
-  }, [isAdoptMode, notifyAdoptionFocusChange]);
-
-  useEffect(
-    () => () => {
-      if (sharedAdoptionFocusRef.current !== null) {
-        adoptionFocusCallbackRef.current?.(null);
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
     interactions.onToolChange?.(interactionTool);
     interactions.onGestureBlockedChange?.(
       selection.hasGesture() ||
@@ -1462,7 +1439,7 @@ export function RoomBoardView({
           return;
         }
         if (isAdoptMode) {
-          setIsAdoptDismissed(true);
+          setAdoptChoice("normal");
           event.preventDefault();
           return;
         }
@@ -1658,6 +1635,15 @@ export function RoomBoardView({
     decidedOutcome !== null && members.length === 1
       ? { ...decidedOutcome, solo: true as const }
       : decidedOutcome;
+  // 自分で確定を取り消した人は、普通のモードを選んでいても決定するモードに入り、そのまま選び直せる。
+  // ほかの参加者の画面のモードは変えない。
+  const clearDecision =
+    onDecisionClear && !outcomePublished
+      ? () => {
+          setAdoptChoice("decide");
+          onDecisionClear();
+        }
+      : undefined;
   const decisionContent =
     decision === null
       ? null
@@ -1680,10 +1666,10 @@ export function RoomBoardView({
       onRevote={onRevote}
       onStartSelection={() => {
         setSelectedNoteId(null);
-        setIsAdoptDismissed(false);
+        setAdoptChoice("decide");
       }}
-      onCancelSelection={() => setIsAdoptDismissed(true)}
-      onClearDecision={outcomePublished ? undefined : onDecisionClear}
+      onCancelSelection={() => setAdoptChoice("normal")}
+      onClearDecision={clearDecision}
     />
   ) : null;
 
@@ -1798,22 +1784,18 @@ export function RoomBoardView({
       return;
     if (isPhoneBoard) {
       setDecideSheetNoteId(noteId);
-      // シートで読んでいる間も、ほかの参加者にはどの候補を見ているかを示す。
-      handleAdoptionFocusChange(noteId);
       return;
     }
     decideNote(noteId);
   }
 
   function decideNote(noteId: string) {
-    handleAdoptionFocusChange(null);
-    setIsAdoptDismissed(true);
+    setAdoptChoice("deciding");
     onNoteDecide(noteId);
   }
 
   function closeDecideSheet() {
     setDecideSheetNoteId(null);
-    handleAdoptionFocusChange(null);
   }
 
   function handleDecideFromSheet(noteId: string) {
@@ -1826,19 +1808,6 @@ export function RoomBoardView({
     )
       return;
     decideNote(noteId);
-  }
-
-  // シートを開くとフォーカスが候補から外れ、盤面は注目を外そうとする。シートで読んでいる
-  // 間は、ほかの参加者へ見せる注目をシートの候補のまま保つ。
-  function handleCanvasAdoptionFocusChange(noteId: string | null): void {
-    if (isDecideSheetOpenRef.current) return;
-    handleAdoptionFocusChange(noteId);
-  }
-
-  function handleAdoptionFocusChange(noteId: string | null): void {
-    if (sharedAdoptionFocusRef.current === noteId) return;
-    sharedAdoptionFocusRef.current = noteId;
-    notifyAdoptionFocusChange?.(noteId);
   }
 
   function noteElementAt(clientX: number, clientY: number): HTMLElement | null {
@@ -3484,7 +3453,7 @@ export function RoomBoardView({
                             (note) => note.content.trim() !== "",
                           ),
                         onToggle: toggleFreeDecide,
-                        onClear: outcomePublished ? undefined : onDecisionClear,
+                        onClear: clearDecision,
                       }
                     : undefined
                 }
@@ -3527,10 +3496,9 @@ export function RoomBoardView({
                   phase={phase}
                   permissions={permissions}
                   decision={decision}
-                  onDecisionClear={
-                    outcomePublished ? undefined : onDecisionClear
-                  }
-                  adoptionFocusNoteId={adoptionFocusNoteId}
+                  onDecisionClear={clearDecision}
+                  // スマホ縦のシートで読んでいる候補は、フォーカスがシートへ移っても盤面で枠を示す。
+                  adoptionFocusNoteId={decideSheetNote?.id ?? null}
                   privateNotes={toolbarNotes}
                   isAdditionalWriting={isAdditionalWriting}
                   exampleNotes={exampleNotes}
@@ -3744,7 +3712,6 @@ export function RoomBoardView({
                   onNoteVoteStickerRemove={onNoteVoteStickerRemove}
                   onNoteVoteStickerDragStart={handleVoteStickerDragStart}
                   isAdoptMode={isAdoptMode}
-                  onAdoptionFocusChange={handleCanvasAdoptionFocusChange}
                   onAdoptNote={handleAdoptNote}
                   onGroupCreate={onGroupCreate}
                   onGroupUpdateName={onGroupUpdateName}

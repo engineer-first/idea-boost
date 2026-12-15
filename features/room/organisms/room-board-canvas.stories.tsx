@@ -155,8 +155,6 @@ const meta = {
     onNoteVoteStickerRemove: fn(),
     onNoteVoteStickerDragStart: fn(),
     isAdoptMode: false,
-    adoptionFocusNoteId: null,
-    onAdoptionFocusChange: fn(),
     onAdoptNote: fn(),
     onGroupCreate: fn(),
     onGroupUpdateName: fn(),
@@ -580,20 +578,17 @@ export const Decided: Story = {
   },
 };
 
-function TwoClientAdoptionFocusPreview({
+// 「決定する」モードは人ごと。左の人が決定するモードで候補を見ていても、
+// 普通のモードの右の人の画面には何も出ない（届くのは決定そのものだけ）。
+function TwoClientDecideModePreview({
   args,
 }: {
   args: RoomBoardCanvasStoryProps;
 }) {
-  const [adoptionFocusNoteId, setAdoptionFocusNoteId] = useState<string | null>(
-    null,
-  );
   const client = (isSelecting: boolean) => (
     <RoomBoardCanvas
       {...args}
       isAdoptMode={isSelecting}
-      adoptionFocusNoteId={adoptionFocusNoteId}
-      onAdoptionFocusChange={setAdoptionFocusNoteId}
       boardScrollerRef={createRef<HTMLDivElement>()}
       ideaMapPlaneRef={createRef<HTMLDivElement>()}
       privateToolbarRef={createRef<HTMLDivElement>()}
@@ -620,13 +615,13 @@ function TwoClientAdoptionFocusPreview({
   );
 }
 
-export const TwoClientSharedAdoptionFocus: Story = {
+export const TwoClientDecideMode: Story = {
   args: {
     phase: STEP_1_5,
     permissions: getBoardPermissions(STEP_1_5),
     notes: [buildNote({ id: "note-1", content: "共有中の候補", x: 40, y: 80 })],
   },
-  render: (args) => <TwoClientAdoptionFocusPreview args={args} />,
+  render: (args) => <TwoClientDecideModePreview args={args} />,
 };
 
 function TwoClientAdoptionReselectionPreview({
@@ -635,19 +630,11 @@ function TwoClientAdoptionReselectionPreview({
   args: RoomBoardCanvasStoryProps;
 }) {
   const [isAdoptMode, setIsAdoptMode] = useState(true);
-  const [adoptionFocusNoteId, setAdoptionFocusNoteId] = useState<string | null>(
-    null,
-  );
   const client = (isSelecting: boolean) => (
     <RoomBoardCanvas
       {...args}
       isAdoptMode={isSelecting && isAdoptMode}
-      adoptionFocusNoteId={adoptionFocusNoteId}
-      onAdoptionFocusChange={setAdoptionFocusNoteId}
-      onAdoptNote={() => {
-        setAdoptionFocusNoteId(null);
-        setIsAdoptMode(false);
-      }}
+      onAdoptNote={() => setIsAdoptMode(false)}
       boardScrollerRef={createRef<HTMLDivElement>()}
       ideaMapPlaneRef={createRef<HTMLDivElement>()}
       privateToolbarRef={createRef<HTMLDivElement>()}
@@ -699,7 +686,7 @@ export const TwoClientAdoptionReselection: Story = {
 
 const STEP_3_5 = buildPhaseStep(5, 3);
 
-export const TwoClientSharedIdeaAdoptionFocus: Story = {
+export const TwoClientIdeaDecideMode: Story = {
   args: {
     phase: STEP_3_5,
     permissions: getBoardPermissions(STEP_3_5),
@@ -709,7 +696,7 @@ export const TwoClientSharedIdeaAdoptionFocus: Story = {
       buildNote({ id: "note-1", content: "共有中のアイデア", x: 50, y: 50 }),
     ],
   },
-  render: (args) => <TwoClientAdoptionFocusPreview args={args} />,
+  render: (args) => <TwoClientDecideModePreview args={args} />,
 };
 
 // Step1-1: 個人で付箋を書く

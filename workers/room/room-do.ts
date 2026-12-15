@@ -2383,7 +2383,6 @@ export class RoomDO extends DurableObject {
       movePreviewSequence: _sequence,
       hasCursor: _cursor,
       activeDrag: _drag,
-      adoptionFocusNoteId: _focus,
       followingPresenterUserId: _followingPresenterUserId,
       ...identity
     } = previousAttachment;
@@ -2418,12 +2417,6 @@ export class RoomDO extends DurableObject {
         previousAttachment.activeDrag.dragId,
       );
 
-    if (previousAttachment.adoptionFocusNoteId) {
-      this.broadcaster.broadcastToAll({
-        type: "adoption-focus:updated",
-        noteId: this.broadcaster.currentAdoptionFocusNoteId(),
-      });
-    }
     const progressConnectionsChanged = syncProgressConnectedUsers(
       this.sql,
       this.broadcaster,
@@ -3135,7 +3128,6 @@ export class RoomDO extends DurableObject {
         this.sql
           .exec("SELECT outcome_published FROM room_state WHERE id = 1")
           .one().outcome_published === 1,
-      adoptionFocusNoteId: this.broadcaster.currentAdoptionFocusNoteId(),
       carryovers:
         phase.kind === "step" ? getCarryovers(this.sql, phase.phase) : [],
       completedVoterIds:

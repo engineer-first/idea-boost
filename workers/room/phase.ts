@@ -1077,12 +1077,6 @@ async function commitAdvance(
   });
   if (!committed) return false;
   ctx.broadcaster.retireAllActiveDrags();
-  if (ctx.broadcaster.retireAllAdoptionFocus()) {
-    ctx.broadcaster.broadcastToAll({
-      type: "adoption-focus:updated",
-      noteId: null,
-    });
-  }
   // 投票ステップでは note:updated の count を秘匿しているため、結果ステップ
   // へ遷移した接続中の参加者にも完全な投票集計を届け直す。フェーズ境界を
   // 越えるときも、持ち越し（carryovers）を含む最新 snapshot を再送してから
@@ -1376,7 +1370,6 @@ async function restartPhase(
     return;
   }
   ctx.broadcaster.retireAllActiveDrags();
-  ctx.broadcaster.retireAllAdoptionFocus();
   // 共有の交代待機中はtimerがidleでも開始予約がある。
   await syncRoomAlarm(ctx.storage, ctx.sql);
   ctx.refreshSnapshots();

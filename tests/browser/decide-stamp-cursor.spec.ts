@@ -38,7 +38,9 @@ it.each(sizes([1280, 720]))(
       await page.mouse.move(box.x + 50, box.y + 40);
       // 外枠は位置だけを持つ大きさ 0 の箱なので、はんこの本体が見えるのを待つ。
       await stamp.locator(".decide-stamp-cursor-mark").waitFor();
-      expect(await stamp.textContent()).toContain("クリックで決定");
+      // はんこの横に押し方のヒント（「クリックで決定」など）は出さない。
+      expect(await stamp.textContent()).toBe("決定");
+      expect(await page.getByText("押してください").count()).toBe(0);
       expect(
         await target.evaluate((element) => getComputedStyle(element).cursor),
       ).toBe("none");
@@ -81,7 +83,7 @@ it.each(sizes([820, 1180]))(
       await page.touchscreen.tap(box.x + 60, box.y + 50);
       const stamp = page.getByTestId("decide-stamp-cursor");
       await stamp.locator(".decide-stamp-cursor-mark").waitFor();
-      expect(await stamp.textContent()).toContain("もう一度タップで決定");
+      expect(await stamp.textContent()).toBe("決定");
       expect(
         await page.getByText("決定するモード", { exact: true }).count(),
       ).toBe(1);

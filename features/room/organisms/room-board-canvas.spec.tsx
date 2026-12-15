@@ -73,8 +73,6 @@ function setup(
     onNoteVoteStickerRemove: vi.fn(),
     onNoteVoteStickerDragStart: vi.fn(),
     isAdoptMode: false,
-    adoptionFocusNoteId: null,
-    onAdoptionFocusChange: vi.fn(),
     onAdoptNote: vi.fn(),
     onGroupCreate: vi.fn(),
     onGroupUpdateName: vi.fn(),
@@ -630,7 +628,11 @@ describe("RoomBoardCanvas", () => {
     fireEvent.pointerEnter(targetA, { pointerType: "mouse" });
     expect(
       within(cardOf("note-1")).getByTestId("decide-stamp-cursor"),
-    ).toHaveTextContent("クリックで決定");
+    ).toHaveAttribute("data-kind", "pointer");
+    // はんこの横に押し方のヒント（「クリックで決定」など）は出さない。
+    expect(
+      within(cardOf("note-1")).getByTestId("decide-stamp-cursor").textContent,
+    ).toBe("決定");
     expect(targetA).toHaveClass("cursor-none");
     expect(
       within(cardOf("note-2")).queryByTestId("decide-stamp-cursor"),
@@ -641,12 +643,15 @@ describe("RoomBoardCanvas", () => {
     fireEvent.focus(targetB);
     expect(
       within(cardOf("note-2")).getByTestId("decide-stamp-cursor"),
-    ).toHaveTextContent("Enter で決定");
+    ).toHaveAttribute("data-kind", "keyboard");
+    expect(
+      within(cardOf("note-2")).getByTestId("decide-stamp-cursor").textContent,
+    ).toBe("決定");
     fireEvent.blur(targetB);
     expect(screen.queryByTestId("decide-stamp-cursor")).not.toBeInTheDocument();
   });
 
-  it("マウスで押してフォーカスが入っても、キーボードの案内に変えない", () => {
+  it("マウスで押してフォーカスが入っても、キーボードのはんこに変えない", () => {
     setup({
       phase: buildPhaseStep(5),
       isAdoptMode: true,
@@ -662,8 +667,9 @@ describe("RoomBoardCanvas", () => {
       isPrimary: true,
     });
     fireEvent.focus(target);
-    expect(screen.getByTestId("decide-stamp-cursor")).toHaveTextContent(
-      "クリックで決定",
+    expect(screen.getByTestId("decide-stamp-cursor")).toHaveAttribute(
+      "data-kind",
+      "pointer",
     );
   });
 
@@ -696,9 +702,11 @@ describe("RoomBoardCanvas", () => {
 
     tap(targetA);
     expect(onAdoptNote).not.toHaveBeenCalled();
-    expect(screen.getByTestId("decide-stamp-cursor")).toHaveTextContent(
-      "もう一度タップで決定",
+    expect(screen.getByTestId("decide-stamp-cursor")).toHaveAttribute(
+      "data-kind",
+      "touch",
     );
+    expect(screen.getByTestId("decide-stamp-cursor").textContent).toBe("決定");
     tap(targetB);
     expect(onAdoptNote).not.toHaveBeenCalled();
     tap(targetB);
@@ -734,7 +742,7 @@ describe("RoomBoardCanvas", () => {
       tap(candidate("候補A"));
       fireEvent.blur(candidate("候補A"));
       fireEvent.pointerEnter(candidate("候補B"), { pointerType: "mouse" });
-      expect(stampOn("note-2")).toHaveTextContent("クリックで決定");
+      expect(stampOn("note-2")).toHaveAttribute("data-kind", "pointer");
       expect(stampOn("note-1")).toBeNull();
     });
 
@@ -755,7 +763,7 @@ describe("RoomBoardCanvas", () => {
         />,
       );
       fireEvent.pointerEnter(candidate("候補B"), { pointerType: "mouse" });
-      expect(stampOn("note-2")).toHaveTextContent("クリックで決定");
+      expect(stampOn("note-2")).toHaveAttribute("data-kind", "pointer");
       fireEvent.pointerLeave(candidate("候補B"), { pointerType: "mouse" });
 
       rerender(<RoomBoardCanvas {...props} />);
@@ -763,7 +771,7 @@ describe("RoomBoardCanvas", () => {
       expect(onAdoptNote).not.toHaveBeenCalled();
     });
 
-    it("指で押してドラッグ・取り消しになった後に Tab で入ると、Enter の案内を出す", () => {
+    it("指で押してドラッグ・取り消しになった後に Tab で入ると、キーボードのはんこを出す", () => {
       setup({ phase: buildPhaseStep(5), isAdoptMode: true, notes: twoNotes() });
       const target = candidate("候補A");
       fireEvent.pointerDown(target, {
@@ -773,7 +781,7 @@ describe("RoomBoardCanvas", () => {
       });
       fireEvent.pointerCancel(target, { pointerType: "touch" });
       fireEvent.focus(target);
-      expect(stampOn("note-1")).toHaveTextContent("Enter で決定");
+      expect(stampOn("note-1")).toHaveAttribute("data-kind", "keyboard");
     });
   });
 
@@ -941,32 +949,40 @@ describe("RoomBoardCanvas", () => {
   it.each([
     ["通常キャンバス", buildPhaseStep(5)],
     ["アイデアマップ", buildPhaseStep(5, 3)],
-  ] as const)("%s の候補 hover・focus・離脱を即時通知する", (_label, phase) => {
-    const onAdoptionFocusChange = vi.fn();
-    setup({
-      phase,
-      permissions: getBoardPermissions(phase),
+  ] as const)(
+    "%s の候補に乗せる・フォーカスする間だけ、自分の画面にはんこのカーソルを示す",
+    (_label, phase) => {
+      setup({
+        phase,
+        permissions: getBoardPermissions(phase),
 
-      isAdoptMode: true,
-      notes: [
-        buildNote({ id: "note-1", content: "候補", visibility: "shared" }),
-      ],
-      onAdoptionFocusChange,
-    });
-    const target = screen.getByRole("button", { name: /採用する.+: 候補/ });
+        isAdoptMode: true,
+        notes: [
+          buildNote({ id: "note-1", content: "候補", visibility: "shared" }),
+        ],
+      });
+      const target = screen.getByRole("button", { name: /採用する.+: 候補/ });
+      const stamp = () => screen.queryByTestId("decide-stamp-cursor");
 
-    fireEvent.pointerEnter(target);
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
-    fireEvent.pointerLeave(target);
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
-    fireEvent.focus(target);
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
-    fireEvent.blur(target);
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
-  });
+      const card = screen.getByTestId("note-card");
 
-  it("確定を取り消して選び直すと、前回のfocusではなく現在hover中の候補を通知する", () => {
-    const onAdoptionFocusChange = vi.fn();
+      // 見ている候補の枠も、ほかの参加者から届く知らせではなく、自分の操作だけで出す。
+      fireEvent.pointerEnter(target);
+      expect(stamp()).toBeInTheDocument();
+      expect(card).toHaveAttribute("data-adoption-focused", "true");
+      fireEvent.pointerLeave(target);
+      expect(stamp()).not.toBeInTheDocument();
+      expect(card).not.toHaveAttribute("data-adoption-focused");
+      fireEvent.focus(target);
+      expect(stamp()).toBeInTheDocument();
+      expect(card).toHaveAttribute("data-adoption-focused", "true");
+      fireEvent.blur(target);
+      expect(stamp()).not.toBeInTheDocument();
+      expect(card).not.toHaveAttribute("data-adoption-focused");
+    },
+  );
+
+  it("決定するモードを抜けて入り直すと、前の候補のはんこを残さず、いま乗せている候補に示す", () => {
     const notes = [
       buildNote({ id: "note-1", content: "前回の候補", visibility: "shared" }),
       buildNote({ id: "note-2", content: "今回の候補", visibility: "shared" }),
@@ -976,13 +992,16 @@ describe("RoomBoardCanvas", () => {
 
       isAdoptMode: true,
       notes,
-      onAdoptionFocusChange,
     });
+    const stampOn = (id: string) =>
+      within(screen.getByTestId(`board-note-${id}`)).queryByTestId(
+        "decide-stamp-cursor",
+      );
 
     fireEvent.focus(
       screen.getByRole("button", { name: "採用する付箋: 前回の候補" }),
     );
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
+    expect(stampOn("note-1")).toHaveAttribute("data-kind", "keyboard");
 
     rerender(<RoomBoardCanvas {...props} isAdoptMode={false} />);
     rerender(<RoomBoardCanvas {...props} isAdoptMode />);
@@ -990,27 +1009,47 @@ describe("RoomBoardCanvas", () => {
       screen.getByRole("button", { name: "採用する付箋: 今回の候補" }),
     );
 
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-2");
+    expect(stampOn("note-1")).toBeNull();
+    expect(stampOn("note-2")).toHaveAttribute("data-kind", "pointer");
+    expect(
+      screen
+        .getByTestId("board-note-note-1")
+        .querySelector("[data-adoption-focused]"),
+    ).toBeNull();
   });
 
-  it("採用フォーカスを全参加者へ描画する", () => {
-    const note = buildNote({ id: "note-1", visibility: "shared" });
+  it("乗せている候補がほかの人に除外されて戻されても、乗せていない付箋に枠とはんこを出し直さない", () => {
+    const notes = [
+      buildNote({ id: "note-1", content: "候補A", visibility: "shared" }),
+      buildNote({ id: "note-2", content: "候補B", visibility: "shared" }),
+    ];
     const { props, rerender } = setup({
       phase: buildPhaseStep(5),
 
-      notes: [note],
-      adoptionFocusNoteId: "note-1",
+      isAdoptMode: true,
+      notes,
     });
-    expect(screen.getByTestId("note-card")).toHaveAttribute(
-      "data-adoption-focused",
-      "true",
-    );
+    const frame = () => screen.getByTestId("board-note-note-1");
 
-    rerender(<RoomBoardCanvas {...props} adoptionFocusNoteId="note-1" />);
-    expect(screen.getByTestId("note-card")).toHaveAttribute(
-      "data-adoption-focused",
-      "true",
+    fireEvent.pointerEnter(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+      { pointerType: "mouse" },
     );
+    expect(frame().querySelector("[data-adoption-focused]")).not.toBeNull();
+
+    // 当たり判定ごと消えるので、leave は届かない。
+    rerender(
+      <RoomBoardCanvas
+        {...props}
+        notes={[{ ...notes[0], excluded: true }, notes[1]]}
+      />,
+    );
+    rerender(<RoomBoardCanvas {...props} notes={notes} />);
+
+    expect(frame().querySelector("[data-adoption-focused]")).toBeNull();
+    expect(
+      within(frame()).queryByTestId("decide-stamp-cursor"),
+    ).not.toBeInTheDocument();
   });
 
   it("非ホストにも確定済み付箋の緑枠とはんこを示す", () => {

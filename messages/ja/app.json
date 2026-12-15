@@ -549,7 +549,6 @@
     "confirmed": "{target}を1件確定済み",
     "undo": "確定を取り消す",
     "modeTitle": "決定するモード",
-    "clickToSelect": "決める{target}を押してください",
     "cancel": "選択をキャンセル",
     "cancelLabel": "キャンセル",
     "chooseNote": "決定する{target}を選ぶ",
@@ -576,10 +575,7 @@
     "body": "付箋の本文",
     "excludedNote": "除外済みの付箋",
     "note": "付箋",
-    "voteOnNote": "付箋（{sticker}を貼る）",
-    "decideHintClick": "クリックで決定",
-    "decideHintKeyboard": "Enter で決定",
-    "decideHintTap": "もう一度タップで決定"
+    "voteOnNote": "付箋（{sticker}を貼る）"
   },
   "boardVote": {
     "palette": "投票パレット",

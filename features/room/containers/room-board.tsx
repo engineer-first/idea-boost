@@ -1211,13 +1211,6 @@ export function RoomBoard({
     send({ type: "decision:clear", noteId: roomState.decision.noteId });
   }, [roomState.decision, roomState.outcomePublished, send]);
 
-  const handleAdoptionFocusChange = useCallback(
-    (noteId: string | null) => {
-      send({ type: "adoption-focus:update", noteId });
-    },
-    [send],
-  );
-
   const handleLoopPhase = useCallback(
     (type: "phase:restart-writing" | "phase:revote") => {
       if (memberRemoval.isPending() || isNextPhasePending) return;
@@ -2969,7 +2962,6 @@ export function RoomBoard({
         memberRemoval={memberRemoval}
         decision={roomState.decision}
         outcomePublished={roomState.outcomePublished}
-        adoptionFocusNoteId={roomState.adoptionFocusNoteId}
         connectionStatus={connectionStatus}
         failureNotice={failureNotice}
         draggingNoteId={notes.frontNoteId}
@@ -3091,7 +3083,6 @@ export function RoomBoard({
         onNoteDecide={handleNoteDecide}
         onDecisionClear={handleDecisionClear}
         onPublishOutcome={() => send({ type: "outcome:publish" })}
-        onAdoptionFocusChange={handleAdoptionFocusChange}
         onRestartWriting={() => handleLoopPhase("phase:restart-writing")}
         onRevote={() => handleLoopPhase("phase:revote")}
         onLeave={leaveAgain}

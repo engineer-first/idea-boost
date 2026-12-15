@@ -113,7 +113,6 @@ it("無操作の旧タブを配信から除外し、有効な新タブと確定�
       ...expired.deserializeAttachment(),
       sessionExpiresAt: 1,
       hasCursor: true,
-      adoptionFocusNoteId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
       moveConnectionId: "old-connection",
       activeMoveOperationId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
       activeDrag: {
@@ -138,7 +137,6 @@ it("無操作の旧タブを配信から除外し、有効な新タブと確定�
     expect(expired.readyState).not.toBe(WebSocket.OPEN);
     expect(valid.readyState).toBe(WebSocket.OPEN);
     expect(expired.deserializeAttachment().hasCursor).toBeUndefined();
-    expect(expired.deserializeAttachment().adoptionFocusNoteId).toBeUndefined();
     await instance.webSocketClose(
       expired,
       4002,

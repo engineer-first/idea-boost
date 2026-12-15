@@ -436,8 +436,8 @@ export type RoomBoardCanvasProps = {
     event: ReactPointerEvent<HTMLButtonElement>,
   ) => void;
   isAdoptMode: boolean;
+  /** スマホ縦のシートで読んでいる候補。フォーカスがシートへ移っても、盤面で枠を示す。 */
   adoptionFocusNoteId?: string | null;
-  onAdoptionFocusChange?: (noteId: string | null) => void;
   onAdoptNote: (noteId: string) => void;
   onGroupCreate?: (name: string, noteIds: string[]) => void;
   onGroupUpdateName?: (groupId: string, name: string) => void;
@@ -643,7 +643,6 @@ export function RoomBoardCanvas({
   isFollowingPresenterView = false,
   isAdoptMode,
   adoptionFocusNoteId = null,
-  onAdoptionFocusChange = () => undefined,
   onAdoptNote,
   onGroupCreate,
   onGroupUpdateName,
@@ -1856,6 +1855,11 @@ export function RoomBoardCanvas({
     null,
   );
   const adoptionKeyboardNoteIdRef = useRef<string | null>(null);
+  // 自分が決定するモードで見ている候補（フォーカスを乗せている候補を優先）。枠は自分の画面だけに示し、
+  // ほかの参加者へは送らない（「決定する」モードは各自の画面だけが持つ）。
+  const [ownAdoptionFocusNoteId, setOwnAdoptionFocusNoteId] = useState<
+    string | null
+  >(null);
   // 自分が今クリック（Enter）すれば決定できる付箋。キーボードの選択をポインターより優先する。
   const [adoptionKeyboardFocusNoteId, setAdoptionKeyboardFocusNoteId] =
     useState<string | null>(null);
@@ -1889,6 +1893,25 @@ export function RoomBoardCanvas({
     if (touchArmedNoteId !== null && !isTouchArmedValid)
       setTouchArmedNoteId(null);
   }, [touchArmedNoteId, isTouchArmedValid]);
+  // マウスで乗せていた候補が除外されると、当たり判定ごと消えて leave が届かない。戻されたときに
+  // 乗せていない付箋へ枠とはんこが出直さないよう、候補でなくなったら乗せている状態を捨てる。
+  const isAdoptionHoverValid =
+    adoptionHoverNoteId !== null &&
+    notes.some(
+      (note) =>
+        note.id === adoptionHoverNoteId &&
+        note.visibility === "shared" &&
+        !note.excluded,
+    );
+  useEffect(() => {
+    if (adoptionHoverNoteId === null || isAdoptionHoverValid) return;
+    if (adoptionPointerNoteIdRef.current === adoptionHoverNoteId)
+      adoptionPointerNoteIdRef.current = null;
+    setAdoptionHoverNoteId(null);
+    setOwnAdoptionFocusNoteId(
+      adoptionKeyboardNoteIdRef.current ?? adoptionPointerNoteIdRef.current,
+    );
+  }, [adoptionHoverNoteId, isAdoptionHoverValid]);
   const adoptionPointerTypeRef = useRef<string | null>(null);
   // マウス・指で押した候補。押したことで入るフォーカスを、キーボードの操作と見分ける。
   const adoptionPressNoteIdRef = useRef<string | null>(null);
@@ -1987,11 +2010,12 @@ export function RoomBoardCanvas({
     adoptionPressNoteIdRef.current = null;
     setAdoptionHoverNoteId(null);
     setAdoptionKeyboardFocusNoteId(null);
+    setOwnAdoptionFocusNoteId(null);
     setTouchArmedNoteId(null);
   }, [isAdoptMode]);
 
-  function publishAdoptionFocus(): void {
-    onAdoptionFocusChange(
+  function syncOwnAdoptionFocus(): void {
+    setOwnAdoptionFocusNoteId(
       adoptionKeyboardNoteIdRef.current ?? adoptionPointerNoteIdRef.current,
     );
   }
@@ -2008,7 +2032,7 @@ export function RoomBoardCanvas({
       setTouchArmedNoteId(null);
       moveDecideCursor(noteId, event);
     }
-    publishAdoptionFocus();
+    syncOwnAdoptionFocus();
   }
 
   // はんこのカーソルの位置を、付箋の左上からの px で枠に書く。マウスの動きごとに
@@ -2045,7 +2069,7 @@ export function RoomBoardCanvas({
       adoptionPointerNoteIdRef.current = null;
     }
     setAdoptionHoverNoteId((current) => (current === noteId ? null : current));
-    publishAdoptionFocus();
+    syncOwnAdoptionFocus();
   }
 
   function handleAdoptionFocus(noteId: string, target: HTMLElement): void {
@@ -2055,7 +2079,7 @@ export function RoomBoardCanvas({
       clearDecideCursor(target);
       setAdoptionKeyboardFocusNoteId(noteId);
     }
-    publishAdoptionFocus();
+    syncOwnAdoptionFocus();
   }
 
   function handleAdoptionBlur(noteId: string): void {
@@ -2067,7 +2091,7 @@ export function RoomBoardCanvas({
     setAdoptionKeyboardFocusNoteId((current) =>
       current === noteId ? null : current,
     );
-    publishAdoptionFocus();
+    syncOwnAdoptionFocus();
   }
 
   const adoptionDragRef = useRef<{
@@ -2351,8 +2375,10 @@ export function RoomBoardCanvas({
         voteBadgePlacement={voteBadgePlacements?.get(note.id)?.placement}
         voteBadgeLayer={voteBadgeHosts.get(note.id)}
         onClearDecision={handler("onClearDecision", onDecisionClear)}
+        // 当たり判定が消えると leave / blur が届かないので、押せる間だけに絞る。
         isAdoptionFocused={
-          adoptionFocusNoteId === note.id && decision?.noteId !== note.id
+          isAdoptTarget &&
+          (adoptionFocusNoteId ?? ownAdoptionFocusNoteId) === note.id
         }
         isAdoptionTargetHovered={adoptionHoverNoteId === note.id}
         // 当たり判定が消えると leave / blur が届かないので、押せる間だけに絞る。

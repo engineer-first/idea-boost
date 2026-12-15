@@ -278,7 +278,7 @@ export function StickyNote({
         {decideHint !== null && !isDecided ? (
           // 当たり判定は付箋全体なので、これは押せることの手がかりだけを担う。
           // 読み上げは当たり判定の名前に任せる。位置は盤面が --decide-cursor-x/y で渡す
-          // （渡さなければ付箋の中央）。
+          // （渡さなければ付箋の中央）。押し方の文言（「クリックで決定」など）は添えない。
           <span
             aria-hidden="true"
             data-testid="decide-stamp-cursor"
@@ -286,15 +286,6 @@ export function StickyNote({
             className="decide-stamp-cursor"
           >
             <span className="decide-stamp-cursor-mark">{t("decision")}</span>
-            <span className="decide-stamp-cursor-caption">
-              {t(
-                decideHint === "keyboard"
-                  ? "decideHintKeyboard"
-                  : decideHint === "touch"
-                    ? "decideHintTap"
-                    : "decideHintClick",
-              )}
-            </span>
           </span>
         ) : null}
       </div>

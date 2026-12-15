@@ -20,7 +20,7 @@ describe("AdoptNoteControl", () => {
     expect(onStartSelection).toHaveBeenCalledTimes(1);
   });
 
-  it("選択中は対象クリックと Escape を案内し、キャンセルで終了する", () => {
+  it("選択中はモードの名前だけを示し（押し方のヒントは出さない）、キャンセルで終了する", () => {
     const onCancelSelection = vi.fn();
     render(
       <AdoptNoteControl
@@ -33,9 +33,9 @@ describe("AdoptNoteControl", () => {
       />,
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "決定するモード決める問いを押してください",
-    );
+    // ボタンの文字（キャンセル）を除くと、出すのはモードの名前だけ。
+    expect(screen.getByText("決定するモード")).toBeInTheDocument();
+    expect(screen.getByRole("status")).not.toHaveTextContent("押してください");
     expect(screen.getByRole("status")).not.toHaveTextContent("Escape");
     fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
     expect(onCancelSelection).toHaveBeenCalledTimes(1);
