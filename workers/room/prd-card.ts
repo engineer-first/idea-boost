@@ -1,6 +1,10 @@
 // 続きのキャンバスの PRD の札（ADR 0052）。中身は元の成果の PRD で、ここは位置と幅だけを持つ。
 // 置ける・動かせる・幅を変えられるのは、続きのルームのフリーボードの在籍者だけ。1 つの盤面に 1 枚。
-import type { PrdCard } from "../../contracts/canvas-continuation";
+import {
+  PRD_CARD_MAX_WIDTH,
+  PRD_CARD_MIN_WIDTH,
+  type PrdCard,
+} from "../../contracts/canvas-continuation";
 import { isContinuationRoom } from "./canvas-continuation";
 import { isRoomClosed } from "./completed-rooms";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
@@ -10,24 +14,40 @@ import { getPhase } from "./phase";
 
 export function readPrdCard(sql: SqlStorage): PrdCard | null {
   const row = sql
-    .exec<{ x: number; y: number; width: number | null }>(
-      "SELECT x, y, width FROM continuation_prd_card WHERE id = 1",
+    .exec<{ x: number; y: number }>(
+      "SELECT x, y FROM continuation_prd_card WHERE id = 1",
     )
     .toArray()[0];
-  if (!row) return null;
-  // 幅を変えていない札は幅を付けない（幅を知らない前の版の画面でも読める形のまま）。
-  return row.width === null
-    ? { x: row.x, y: row.y }
-    : { x: row.x, y: row.y, width: row.width };
+  return row ? { x: row.x, y: row.y } : null;
 }
 
-/** snapshot に入れる札。続きのルームのフリーボードでなければ undefined。 */
-export function prdCardForSnapshot(
-  sql: SqlStorage,
-): PrdCard | null | undefined {
-  if (!isContinuationRoom(sql) || getPhase(sql).kind !== "free")
-    return undefined;
-  return readPrdCard(sql);
+/** 角を引いて変えた幅。変えていない札・札が無いときは undefined。 */
+function readPrdCardWidth(sql: SqlStorage): number | undefined {
+  const width = sql
+    .exec<{ width: number | null }>(
+      "SELECT width FROM continuation_prd_card WHERE id = 1",
+    )
+    .toArray()[0]?.width;
+  // 範囲の外の値は配らない（受け取る画面が入室時の状態ごと読めなくなる）。
+  return typeof width === "number" &&
+    width >= PRD_CARD_MIN_WIDTH &&
+    width <= PRD_CARD_MAX_WIDTH
+    ? width
+    : undefined;
+}
+
+/**
+ * snapshot に入れる札と幅。続きのルームのフリーボードでなければ何も入れない。
+ * 幅は札とは別の項目にする（幅を知らない前の版の画面が、札の位置を今までどおり読める）。
+ */
+export function prdCardForSnapshot(sql: SqlStorage): {
+  prdCard?: PrdCard | null;
+  prdCardWidth?: number;
+} {
+  if (!isContinuationRoom(sql) || getPhase(sql).kind !== "free") return {};
+  const prdCard = readPrdCard(sql);
+  const prdCardWidth = prdCard ? readPrdCardWidth(sql) : undefined;
+  return prdCardWidth === undefined ? { prdCard } : { prdCard, prdCardWidth };
 }
 
 function canEdit(ctx: HandlerCtx): boolean {
@@ -80,8 +100,8 @@ export const prdCardHandlers: MessageHandlers<
       message.y,
       Date.now(),
     );
-    const moved = readPrdCard(ctx.sql);
-    if (moved) broadcast(ctx, moved);
+    // 幅は変えない（画面は持っている幅を保つ）。
+    broadcast(ctx, { x: message.x, y: message.y });
   },
   "prd-card:resize": (ctx, message) => {
     if (!canEdit(ctx) || !readPrdCard(ctx.sql)) {
@@ -95,6 +115,12 @@ export const prdCardHandlers: MessageHandlers<
       message.width,
       Date.now(),
     );
-    broadcast(ctx, { x: message.x, y: message.y, width: message.width });
+    const card = { x: message.x, y: message.y };
+    ctx.broadcaster.broadcastGroup(
+      { type: "prd-card:resized", card, width: message.width },
+      (viewerId) => isMember(ctx.sql, viewerId),
+    );
+    // 幅を知らない前の版の画面は上の知らせを読み飛ばすので、位置は今までの形でも配る。
+    broadcast(ctx, card);
   },
 };

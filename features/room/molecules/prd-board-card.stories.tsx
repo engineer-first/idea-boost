@@ -66,7 +66,7 @@ export const NotResizable: Story = {
   args: { onResize: undefined },
 };
 
-/** 倍率が小さく節の初めだけ出す形でも、いま一緒に書いている人の名札を出す。 */
+/** 横・全画面で開いていて節の一覧を出している間も、いま一緒に書いている人の名札を出す。 */
 export const WithPeers: Story = {
   name: "一緒に書いている人",
   args: { peers: [{ clientId: 2, name: "メンバーB", colorId: "green" }] },

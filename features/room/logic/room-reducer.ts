@@ -44,6 +44,7 @@ import type {
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
+import type { SizedPrdCard } from "./prd-card-size";
 
 export type Member = ProtocolMember;
 // 接続中の参加者と、その一覧の更新番号。完了の表明は廃止したので（ADR 0037）、
@@ -234,14 +235,25 @@ export function applyContinuationServerMessage(
   return state;
 }
 
-// 続きのキャンバスの PRD の札の位置（ADR 0052）。真実は RoomDO にある。
+// 続きのキャンバスの PRD の札の位置と幅（ADR 0052・0067）。真実は RoomDO にある。
+// 幅は札とは別の項目で届く。位置だけの知らせ（置いた・動かした）では、持っている幅を保つ。
 export function applyPrdCardServerMessage(
-  state: PrdCard | null,
+  state: SizedPrdCard | null,
   message: ServerMessage,
-): PrdCard | null {
-  if (message.type === "snapshot") return message.prdCard ?? null;
-  if (message.type === "prd-card:updated") return message.card;
+): SizedPrdCard | null {
+  if (message.type === "snapshot")
+    return message.prdCard
+      ? sizedPrdCard(message.prdCard, message.prdCardWidth)
+      : null;
+  if (message.type === "prd-card:updated")
+    return sizedPrdCard(message.card, state?.width);
+  if (message.type === "prd-card:resized")
+    return sizedPrdCard(message.card, message.width);
   return state;
+}
+
+function sizedPrdCard(card: PrdCard, width: number | undefined): SizedPrdCard {
+  return width === undefined ? card : { ...card, width };
 }
 
 // 続きのキャンバスの AI と PRD のカードの盤面の位置（ADR 0059）。真実は RoomDO にある。
@@ -524,6 +536,7 @@ export function applyMemberServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
     case "ai-requests:updated":
@@ -642,6 +655,7 @@ export function applyVotingCompletionServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
     case "ai-requests:updated":
@@ -764,6 +778,7 @@ export function applyDecisionServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
     case "ai-requests:updated":
@@ -900,6 +915,7 @@ export function applyPhaseServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
     case "ai-requests:updated":

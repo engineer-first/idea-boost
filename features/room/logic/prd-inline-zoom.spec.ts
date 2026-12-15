@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PRD_CARD_MIN_WIDTH } from "@/contracts/canvas-continuation";
+import { DEFAULT_CANVAS_ZOOM } from "./canvas-camera";
 import { PRD_INLINE_MIN_ZOOM, prdInlineReadable } from "./prd-inline-zoom";
 
 describe("prdInlineReadable", () => {
@@ -14,8 +16,9 @@ describe("prdInlineReadable", () => {
     expect(prdInlineReadable(0.3, 720)).toBe(false);
   });
 
-  it("小さくした札は、盤面を 100% で見ていればその場で書ける", () => {
-    expect(prdInlineReadable(1, 280)).toBe(true);
-    expect(prdInlineReadable(0.8, 280)).toBe(false);
+  it("いちばん小さくした札も、盤面を表示の 100%（開いたときの倍率）で見ていればその場で書ける", () => {
+    expect(prdInlineReadable(DEFAULT_CANVAS_ZOOM, PRD_CARD_MIN_WIDTH)).toBe(
+      true,
+    );
   });
 });

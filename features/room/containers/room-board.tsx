@@ -32,7 +32,6 @@ import {
   type OutcomeItemPosition,
   PRD_CARD_HEIGHT,
   PRD_CARD_WIDTH,
-  type PrdCard,
 } from "@/contracts/canvas-continuation";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
@@ -95,6 +94,7 @@ import {
   type PrdCardRect,
   prdCardRect,
   prdCardRevealRect,
+  type SizedPrdCard,
 } from "../logic/prd-card-size";
 import { prdInlineReadable } from "../logic/prd-inline-zoom";
 import { roomStepKindOf } from "../logic/room-analytics";
@@ -253,7 +253,7 @@ const PENDING_BRANCH_MOVE_MS = 3_000;
 const PRD_CARD_KEY = "prd";
 const graphPositionKey = (position: { cardId: string }) => position.cardId;
 const outcomePositionKey = (position: { item: string }) => position.item;
-const samePrdCard = (a: PrdCard, b: PrdCard) =>
+const samePrdCard = (a: SizedPrdCard, b: SizedPrdCard) =>
   a.x === b.x && a.y === b.y && a.width === b.width;
 const makeGraphPosition = (cardId: string, point: { x: number; y: number }) =>
   ({ cardId, ...point }) as GraphCardPosition;
@@ -1358,7 +1358,7 @@ export function RoomBoard({
   // 盤面の札を引きずって離したら、届くまで動かした位置・変えた幅で描く（離した直後に元へ戻って見えない）。
   const boardPrdCards = useMemo(
     () =>
-      new Map<string, PrdCard>(
+      new Map<string, SizedPrdCard>(
         roomState.prdCard ? [[PRD_CARD_KEY, roomState.prdCard]] : [],
       ),
     [roomState.prdCard],

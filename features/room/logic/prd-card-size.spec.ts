@@ -30,6 +30,20 @@ describe("resizePrdCard", () => {
     expect(resizePrdCard(rect, "se", 0, 450).width).toBe(540);
   });
 
+  it("横か縦のどちらかだけ内へ引いても、引いた向きに合わせて小さくする", () => {
+    const large = { x: 100, y: 200, width: 720, height: 1800 };
+    expect(resizePrdCard(large, "se", -180, 0).width).toBe(540);
+    expect(resizePrdCard(large, "se", 0, -450).width).toBe(540);
+    // 手のぶれで逆の向きへ少し動いても、大きく引いたほうに合わせる。
+    expect(resizePrdCard(large, "se", -180, 3).width).toBe(540);
+  });
+
+  it("高さをまだ測れていない札は、横に引いた量だけで決める", () => {
+    const unmeasured = { x: 0, y: 0, width: 720, height: 0 };
+    expect(resizePrdCard(unmeasured, "se", -180, 40).width).toBe(540);
+    expect(resizePrdCard(unmeasured, "se", 180, -40).width).toBe(900);
+  });
+
   it("左上の角を外へ引くと、右下を止めたまま大きくする", () => {
     expect(resizePrdCard(rect, "nw", -360, -900)).toEqual({
       x: -260,
@@ -50,12 +64,14 @@ describe("resizePrdCard", () => {
     });
   });
 
-  it("内へ引いても下限の幅より小さくせず、外へ引いても上限の幅より大きくしない", () => {
-    const small = resizePrdCard(rect, "nw", 340, 850);
+  it("内へ引いても下限の幅（変える前の幅）より小さくせず、外へ引いても上限の幅より大きくしない", () => {
+    const large = { x: 100, y: 200, width: 720, height: 1800 };
+    const small = resizePrdCard(large, "nw", 700, 1750);
     expect(small.width).toBe(PRD_CARD_MIN_WIDTH);
+    expect(small.width).toBe(PRD_CARD_WIDTH);
     // 止めた右下の角は動かない。
-    expect(small.x + small.width).toBe(460);
-    expect(small.y + small.height).toBeCloseTo(1100);
+    expect(small.x + small.width).toBe(820);
+    expect(small.y + small.height).toBeCloseTo(2000);
     expect(resizePrdCard(rect, "se", 9000, 9000).width).toBe(
       PRD_CARD_MAX_WIDTH,
     );

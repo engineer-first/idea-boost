@@ -77,7 +77,7 @@ export type PrdBoardCardProps = {
   selected?: boolean;
   /** 渡すと見出しで札を選べる。add は Shift・⌘ で足すか、keyboard はキーボードで押したか。 */
   onSelect?: (add: boolean, keyboard: boolean) => void;
-  /** いま一緒に書いている人。札で書けない大きさ（節の初めだけ出す形）のときに名札で出す。 */
+  /** いま一緒に書いている人。横・全画面で開いていて節の一覧を出している間に、名札で出す。 */
   peers?: readonly PrdPeer[];
 };
 
@@ -85,6 +85,7 @@ export type PrdBoardCardProps = {
 const DRAG_THRESHOLD = 4;
 // 角のつまみ（画面の px）。当たり判定は角の外へ広げ、札の中のボタンに被せない。
 const CORNER_HIT_SIZE = 24;
+// 札の内側へ入れる量。盤面を小さく見ているときも、上の帯の余白（札の中の 8px）より内へは入れない。
 const CORNER_HIT_INSIDE = 8;
 const CORNER_DOT_SIZE = 12;
 // 矢印キーで変える幅（板の座標）。
@@ -159,6 +160,8 @@ export function PrdBoardCard({
   }
 
   function startDrag(event: PointerEvent<HTMLElement>) {
+    // 帯を押し直したら、前の引きずりの続きではない。
+    draggedRef.current = false;
     if (event.button !== 0 && event.pointerType === "mouse") return;
     // 開き方のボタンは押すだけにする。
     if (
@@ -202,7 +205,7 @@ export function PrdBoardCard({
     });
   }
 
-  const onWindowMove = useEffectEvent((event: globalThis.PointerEvent) => {
+  function trackPointer(event: globalThis.PointerEvent) {
     const zoomNow = getZoom() || 1;
     const moving = dragRef.current;
     if (moving && moving.pointerId === event.pointerId) {
@@ -227,9 +230,17 @@ export function PrdBoardCard({
           (event.clientY - resizing.startY) / zoomNow,
         ),
       });
+  }
+  const onWindowMove = useEffectEvent((event: globalThis.PointerEvent) => {
+    // ほかのアプリへ移っている間などに離したことを取りこぼしたら、つかんだままにしない。
+    if (event.pointerType === "mouse" && event.buttons === 0) {
+      cancelGesture();
+      return;
+    }
+    trackPointer(event);
   });
   const onWindowUp = useEffectEvent((event: globalThis.PointerEvent) => {
-    onWindowMove(event);
+    trackPointer(event);
     const moved = dragRef.current;
     if (moved && moved.pointerId === event.pointerId) {
       setDragState(null);
@@ -255,6 +266,18 @@ export function PrdBoardCard({
     }
   });
   const cancelGesture = useEffectEvent(() => {
+    // 引きずってからやめたときは、この後に離して出る click（見出しの「PRD」を選ぶ）も捨てる。
+    if (dragRef.current?.moved) {
+      draggedRef.current = true;
+      window.addEventListener(
+        "pointerup",
+        () =>
+          setTimeout(() => {
+            draggedRef.current = false;
+          }, 0),
+        { once: true },
+      );
+    }
     if (dragRef.current) setDragState(null);
     if (sizingRef.current) setSizingState(null);
   });
@@ -275,11 +298,13 @@ export function PrdBoardCard({
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", cancel);
     window.addEventListener("keydown", key, true);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", cancel);
       window.removeEventListener("keydown", key, true);
     };
   }, [gesturing]);
@@ -351,8 +376,9 @@ export function PrdBoardCard({
       data-board-pick={onSelect ? PRD_PICK_KEY : undefined}
       data-selected={selected ? "true" : undefined}
       data-resizing={sizing ? "true" : undefined}
-      // 札の中でも、ピンチ・Ctrl+ホイールは盤面を拡大する（use-canvas-camera）。
+      // 札の中でも、ピンチ・Ctrl+ホイールは盤面を拡大し、ただのホイールは盤面を動かす（use-canvas-camera）。
       data-board-zoom-through=""
+      data-board-wheel-through=""
       className={cn(
         "group/prd absolute flex origin-top-left flex-col rounded-lg border border-border bg-background text-foreground",
         selected && graphCardSelectedClass,
@@ -414,15 +440,15 @@ export function PrdBoardCard({
         </div>
       </div>
       {children ? (
-        readOnly ? (
-          // biome-ignore lint/a11y/noStaticElementInteractions: 同じ操作をするボタンが見出しの横にある
-          // biome-ignore lint/a11y/useKeyWithClickEvents: 同じ操作をするボタンが見出しの横にある
-          <div className="cursor-pointer px-4 py-3" onClick={openFromBody}>
-            <div inert>{children}</div>
-          </div>
-        ) : (
-          <div className="px-4 py-3">{children}</div>
-        )
+        // 読むだけのときも書けるときも同じ形で出す（行き来しても文書を作り直さず、高さも変わらない）。
+        // biome-ignore lint/a11y/noStaticElementInteractions: 同じ操作をするボタンが見出しの横にある
+        // biome-ignore lint/a11y/useKeyWithClickEvents: 同じ操作をするボタンが見出しの横にある
+        <div
+          className={cn("px-4 py-3", readOnly && "cursor-pointer")}
+          onClick={readOnly ? openFromBody : undefined}
+        >
+          <div inert={readOnly}>{children}</div>
+        </div>
       ) : (
         // 横・全画面で開いている間は、節の名前と書いた文を出す。押すと書ける開き方へ移る。
         // biome-ignore lint/a11y/noStaticElementInteractions: 同じ操作をするボタンが見出しの横にある
@@ -509,7 +535,7 @@ export function PrdBoardCard({
 
 function cornerHitStyle(corner: PrdCardCorner, unit: number): CSSProperties {
   const size = CORNER_HIT_SIZE * unit;
-  const outside = -(CORNER_HIT_SIZE - CORNER_HIT_INSIDE) * unit;
+  const outside = -(size - cornerInside(unit));
   return {
     width: size,
     height: size,
@@ -521,9 +547,14 @@ function cornerHitStyle(corner: PrdCardCorner, unit: number): CSSProperties {
   };
 }
 
+// 当たり判定が札の内側へ入る量（札の中の px）。
+function cornerInside(unit: number): number {
+  return CORNER_HIT_INSIDE * Math.min(unit, 1);
+}
+
 // つまみの丸は、札の角の真上に置く。
 function cornerDotStyle(corner: PrdCardCorner, unit: number): CSSProperties {
-  const fromOutside = (CORNER_HIT_SIZE - CORNER_HIT_INSIDE) * unit;
+  const fromOutside = CORNER_HIT_SIZE * unit - cornerInside(unit);
   const radius = (CORNER_DOT_SIZE / 2) * unit;
   return {
     width: radius * 2,

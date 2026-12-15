@@ -556,24 +556,51 @@ describe("成果からキャンバスで続ける", () => {
     second.ws.send(
       JSON.stringify({ type: "prd-card:resize", x: 40, y: 80, width: 720 }),
     );
-    for (const socket of [first, second])
-      expect(await nextOf(socket, "prd-card:updated")).toEqual({
-        type: "prd-card:updated",
-        card: { x: 40, y: 80, width: 720 },
+    for (const socket of [first, second]) {
+      // 幅は札とは別の知らせで配り、続けて今までの形で位置を配る（幅を知らない前の版の画面は位置だけ受け取る）。
+      expect(await nextOf(socket, "prd-card:resized")).toEqual({
+        type: "prd-card:resized",
+        card: { x: 40, y: 80 },
+        width: 720,
       });
+      expect(await socket.next()).toEqual({
+        type: "prd-card:updated",
+        card: { x: 40, y: 80 },
+      });
+    }
     first.ws.send(JSON.stringify({ type: "prd-card:move", x: 300, y: 400 }));
     expect(await nextOf(second, "prd-card:updated")).toEqual({
       type: "prd-card:updated",
-      card: { x: 300, y: 400, width: 720 },
+      card: { x: 300, y: 400 },
     });
     first.close();
     second.close();
     const again = await connectRoomAs(guest, roomId);
-    expect(((await again.next()) as Record<string, unknown>).prdCard).toEqual({
-      x: 300,
-      y: 400,
-      width: 720,
+    expect(await again.next()).toMatchObject({
+      prdCard: { x: 300, y: 400 },
+      prdCardWidth: 720,
     });
+    again.close();
+  });
+
+  it("幅を変えていない PRD の札は、入室時の状態に幅を入れない（今までと同じ形で届く）", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    const socket = await connectRoomAs(host, roomId);
+    await socket.next();
+    socket.ws.send(JSON.stringify({ type: "prd-card:place", x: 100, y: 200 }));
+    let placed = (await socket.next()) as { type: string };
+    while (placed.type !== "prd-card:updated")
+      placed = (await socket.next()) as { type: string };
+    expect(placed).toEqual({
+      type: "prd-card:updated",
+      card: { x: 100, y: 200 },
+    });
+    socket.close();
+    const again = await connectRoomAs(host, roomId);
+    const snapshot = (await again.next()) as Record<string, unknown>;
+    expect(snapshot.prdCard).toEqual({ x: 100, y: 200 });
+    expect(snapshot).not.toHaveProperty("prdCardWidth");
     again.close();
   });
 

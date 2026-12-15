@@ -352,7 +352,8 @@ function connectWithSnapshot(
     stitchPrompt?: StitchPromptState;
     outcomeBreakSeen?: boolean;
     outcomeHistory?: ReactNode;
-    prdCard?: { x: number; y: number; width?: number };
+    prdCard?: { x: number; y: number };
+    prdCardWidth?: number;
     aiRequests?: AiRequestsState;
     flowSteps?: FlowStepItem[];
   },
@@ -388,6 +389,9 @@ function connectWithSnapshot(
         ? {}
         : { outcomeBreakSeen: options.outcomeBreakSeen }),
       ...(options?.prdCard ? { prdCard: options.prdCard } : {}),
+      ...(options?.prdCardWidth !== undefined
+        ? { prdCardWidth: options.prdCardWidth }
+        : {}),
       ...(options?.aiRequests ? { aiRequests: options.aiRequests } : {}),
       ...(options?.roomName !== undefined
         ? { roomName: options.roomName }
@@ -1873,7 +1877,8 @@ describe("サーバーメッセージ → 画面反映", () => {
       phase: { kind: "free" },
       boardMode: "free",
       continuation: buildRoomContinuation(),
-      prdCard: { x: 40, y: 80, width: 720 },
+      prdCard: { x: 40, y: 80 },
+      prdCardWidth: 720,
     });
     const card = screen.getByRole("region", { name: "PRD" });
     expect(card).toHaveInlineStyle({ transform: "scale(2)" });
@@ -1895,10 +1900,19 @@ describe("サーバーメッセージ → 画面反映", () => {
       transform: `scale(${PRD_CARD_MAX_WIDTH / PRD_CARD_WIDTH})`,
     };
     expect(card).toHaveInlineStyle(shown);
+    // 幅の知らせと、続けて届く位置だけの知らせ（前の版の画面向け）のどちらの後も、同じ大きさで出す。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:resized",
+        card: { x: 40, y: 80 },
+        width: PRD_CARD_MAX_WIDTH,
+      }),
+    );
+    expect(card).toHaveInlineStyle(shown);
     act(() =>
       socket.simulateServerMessage({
         type: "prd-card:updated",
-        card: { x: 40, y: 80, width: PRD_CARD_MAX_WIDTH },
+        card: { x: 40, y: 80 },
       }),
     );
     expect(card).toHaveInlineStyle(shown);
@@ -9021,7 +9035,8 @@ describe("フリーボード", () => {
         phase: { kind: "free" },
         boardMode: "free",
         continuation: buildRoomContinuation(),
-        prdCard: { x: 40, y: 80, width: 720 },
+        prdCard: { x: 40, y: 80 },
+        prdCardWidth: 720,
       });
       const card = screen.getByRole("region", { name: "PRD" });
       // 幅は PC と同じに出す。

@@ -11,12 +11,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type * as Y from "yjs";
-import type { PrdCard } from "@/contracts/canvas-continuation";
 import { PRD_SECTION_KEYS, type PrdSectionKey } from "@/contracts/outcome-prd";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import type { PrdBoardMaterials } from "@/contracts/prd-board-materials";
 import { claudeStartUrl } from "../logic/claude-start-url";
 import { prdBoardMaterialsText } from "../logic/prd-board-materials";
+import type { SizedPrdCard } from "../logic/prd-card-size";
 import type { PrdCaret } from "../logic/prd-caret";
 import { useOutcomePrd } from "../logic/use-outcome-prd";
 import type { ConnectPrdDoc } from "../logic/use-prd-doc";
@@ -32,7 +32,7 @@ import { PrdCardDialog } from "../organisms/prd-card-dialog";
 export type ContinuationPrdProps = {
   /** 元の成果。札の中身はこの成果の PRD（ADR 0052）。 */
   originRoomId: string;
-  card: PrdCard;
+  card: SizedPrdCard;
   /** いまの開き方。盤面の札・横・全画面のどれも同じ文書を開く。 */
   view: PrdView;
   onViewChange: (view: PrdView) => void;

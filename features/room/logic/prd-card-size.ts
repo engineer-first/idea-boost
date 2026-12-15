@@ -9,6 +9,9 @@ import {
 // 続きのキャンバスの PRD の札の大きさ。幅は人が角を引いて決め、高さは中身が決める。
 // 文書はいつも PRD_CARD_WIDTH で組み、幅の比で文字ごと拡大する（折り返しは幅を変えても変わらない）。
 
+/** 画面が持つ札。位置と、角を引いて変えた幅（変えていなければ無い）。境界では位置と幅を別の項目で受け取る。 */
+export type SizedPrdCard = PrdCard & { width?: number };
+
 export type PrdCardRect = {
   x: number;
   y: number;
@@ -34,7 +37,7 @@ export function clampPrdCardWidth(width: number): number {
  * まだ測っていなければ、見込みの高さを使う。
  */
 export function prdCardRect(
-  card: PrdCard,
+  card: SizedPrdCard,
   contentHeight: number | null,
 ): PrdCardRect {
   const scale = prdCardScale(card.width);
@@ -73,7 +76,7 @@ export function prdCardRevealRect(
 
 /**
  * 角を引いた量（板の座標）から、新しい枠を決める。向かいの角を止め、縦横の比を保つ。
- * 横と縦で引いた量が違うときは、大きくなるほうに合わせる（横だけ・縦だけ外へ引いても大きくなる）。
+ * 横と縦で引いた量が違うときは、大きく引いたほうに合わせる（横だけ・縦だけ引いても、外なら大きく内なら小さくなる）。
  */
 export function resizePrdCard(
   rect: PrdCardRect,
@@ -84,9 +87,12 @@ export function resizePrdCard(
   const west = corner.endsWith("w");
   const north = corner.startsWith("n");
   const byWidth = (rect.width + (west ? -dx : dx)) / rect.width;
+  // 高さをまだ測れていない札は、横に引いた量だけで決める。
   const byHeight =
-    rect.height > 0 ? (rect.height + (north ? -dy : dy)) / rect.height : 0;
-  const width = clampPrdCardWidth(rect.width * Math.max(byWidth, byHeight));
+    rect.height > 0 ? (rect.height + (north ? -dy : dy)) / rect.height : 1;
+  const ratio =
+    Math.abs(byWidth - 1) >= Math.abs(byHeight - 1) ? byWidth : byHeight;
+  const width = clampPrdCardWidth(rect.width * ratio);
   const height = (rect.height * width) / rect.width;
   return {
     x: west ? rect.x + rect.width - width : rect.x,

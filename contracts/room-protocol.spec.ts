@@ -2243,21 +2243,61 @@ describe("続きのキャンバスの PRD の札の幅", () => {
       expect(parseClientMessage(JSON.stringify(message))).toBeNull();
   });
 
-  it("札の知らせは、幅を変えていない札（幅なし）も変えた札（幅あり）も受け付ける", () => {
-    for (const card of [
-      { x: 1, y: 2 },
-      { x: 1, y: 2, width: 720 },
-    ])
-      expect(
-        parseServerMessage(JSON.stringify({ type: "prd-card:updated", card })),
-      ).toEqual({ type: "prd-card:updated", card });
+  it("札の位置の知らせは今までの形のままで、札の中に幅を入れた形は弾く（幅を知らない前の版の画面が読める形を保つ）", () => {
+    expect(
+      parseServerMessage(
+        JSON.stringify({ type: "prd-card:updated", card: { x: 1, y: 2 } }),
+      ),
+    ).toEqual({ type: "prd-card:updated", card: { x: 1, y: 2 } });
     expect(
       parseServerMessage(
         JSON.stringify({
           type: "prd-card:updated",
-          card: { x: 1, y: 2, width: PRD_CARD_MAX_WIDTH + 1 },
+          card: { x: 1, y: 2, width: 720 },
         }),
       ),
     ).toBeNull();
+  });
+
+  it("幅の知らせは位置と幅を別の項目で持ち、範囲外の幅・幅の無い形は弾く", () => {
+    const resized = {
+      type: "prd-card:resized",
+      card: { x: 1, y: 2 },
+      width: 720,
+    };
+    expect(parseServerMessage(JSON.stringify(resized))).toEqual(resized);
+    for (const message of [
+      { ...resized, width: PRD_CARD_MIN_WIDTH - 1 },
+      { ...resized, width: PRD_CARD_MAX_WIDTH + 1 },
+      { type: "prd-card:resized", card: { x: 1, y: 2 } },
+      { type: "prd-card:resized", card: { x: 1, y: 2, width: 720 } },
+    ])
+      expect(parseServerMessage(JSON.stringify(message))).toBeNull();
+  });
+
+  it("入室時の状態は、札の幅を札とは別の項目で持つ。札の中に幅を入れた形は弾く", () => {
+    const snapshot = {
+      type: "snapshot",
+      notes: [],
+      members: [],
+      phase: { kind: "free" },
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: 1_700_000_000_000,
+      prdCard: { x: 1, y: 2 },
+    };
+    expect(
+      ServerMessageSchema.parse({ ...snapshot, prdCardWidth: 720 }),
+    ).toMatchObject({ prdCard: { x: 1, y: 2 }, prdCardWidth: 720 });
+    expect(ServerMessageSchema.parse(snapshot)).not.toHaveProperty(
+      "prdCardWidth",
+    );
+    for (const broken of [
+      { ...snapshot, prdCard: { x: 1, y: 2, width: 720 } },
+      { ...snapshot, prdCardWidth: PRD_CARD_MAX_WIDTH + 1 },
+    ])
+      expect(ServerMessageSchema.safeParse(broken).success).toBe(false);
   });
 });

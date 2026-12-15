@@ -3078,7 +3078,7 @@ export class RoomDO extends DurableObject {
       leftBranches:
         phase.kind === "free" ? listLeftBranches(this.sql, userId) : undefined,
       continuation: readContinuation(this.sql) ?? undefined,
-      prdCard: prdCardForSnapshot(this.sql),
+      ...prdCardForSnapshot(this.sql),
       graphPositions: graphPositionsForSnapshot(this.sql),
       outcomeItemPositions: outcomeItemPositionsForSnapshot(this.sql),
       recipeConsult: this.recipeConsult.state(),

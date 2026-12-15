@@ -58,6 +58,7 @@ import {
   OutcomeItemPositionSchema,
   OutcomeItemPositionsSchema,
   PrdCardSchema,
+  PrdCardWidthSchema,
   RoomContinuationSchema,
 } from "./canvas-continuation";
 import { DemoNoteSetIdSchema } from "./demo-notes";
@@ -709,7 +710,7 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("prd-card:resize"),
     x: PrdCardSchema.shape.x,
     y: PrdCardSchema.shape.y,
-    width: PrdCardSchema.shape.width.unwrap(),
+    width: PrdCardWidthSchema,
   }),
   // 続きのキャンバスの AI と PRD のカードを盤面で動かす。元の成果のカードの位置は変えない。
   z.strictObject({
@@ -1384,10 +1385,17 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     presentationId: z.guid(),
     entries: z.array(FreeInvestmentEntrySchema).max(100),
   }),
-  // 続きのキャンバスの PRD の札の位置と幅（ADR 0052）。
+  // 続きのキャンバスの PRD の札の位置（ADR 0052）。幅は入れない（前の版の画面が読める形のまま）。
   z.strictObject({
     type: z.literal("prd-card:updated"),
     card: PrdCardSchema,
+  }),
+  // PRD の札の幅を変えた（ADR 0067）。位置と幅を一度に運ぶ。幅を知らない前の版の画面は読み飛ばし、
+  // 続けて送る prd-card:updated で位置だけ受け取る。
+  z.strictObject({
+    type: z.literal("prd-card:resized"),
+    card: PrdCardSchema,
+    width: PrdCardWidthSchema,
   }),
   // 続きのキャンバスの AI と PRD のカードの盤面の位置。在籍者全員に送る。
   z.strictObject({
@@ -1454,6 +1462,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
       .optional(),
     /** 続きのキャンバスの PRD の札（ADR 0052）。続きのルームのフリーボードだけ。まだ置いていなければ null。 */
     prdCard: PrdCardSchema.nullable().optional(),
+    /** 角を引いて変えた PRD の札の幅（ADR 0067）。欠落は変えていない札か、旧サーバー。 */
+    prdCardWidth: PrdCardWidthSchema.optional(),
     /** 続きのキャンバスで動かした AI と PRD のカードの位置。続きのルームのフリーボードだけ。 */
     graphPositions: GraphCardPositionsSchema.optional(),
     /** 続きのキャンバスで動かしたまとめマップと次に試すことの札の位置。続きのルームのフリーボードだけ。 */

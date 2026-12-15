@@ -120,6 +120,88 @@ describe("PrdBoardCard", () => {
     expect(card).toHaveInlineStyle({ transform: "scale(1)" });
   });
 
+  it("マウスのボタンを離したことを取りこぼしても、押していない動きが来たらつかんだままにしない", () => {
+    const { props, handle } = setup();
+    const mouse = { pointerId: 1, pointerType: "mouse" };
+    fireEvent.pointerDown(handle, { ...mouse, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(handle, {
+      ...mouse,
+      buttons: 1,
+      clientX: 110,
+      clientY: 50,
+    });
+    // ほかのアプリへ移っている間に離した後の動き。
+    fireEvent.pointerMove(handle, {
+      ...mouse,
+      buttons: 0,
+      clientX: 210,
+      clientY: 90,
+    });
+    fireEvent.pointerUp(handle, { ...mouse, clientX: 210, clientY: 90 });
+    expect(props.onMove).not.toHaveBeenCalled();
+  });
+
+  it("引いている間に窓がほかへ移ったら、動かす・大きさを変えるのをやめる", () => {
+    const onResize = vi.fn();
+    const { props, card, handle } = setup({ onResize, getZoom: () => 1 });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 110, clientY: 50 });
+    fireEvent.blur(window);
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 110, clientY: 50 });
+    expect(props.onMove).not.toHaveBeenCalled();
+    const corner = card.querySelector<HTMLElement>(
+      '[data-prd-card-corner="se"]',
+    );
+    if (!corner) throw new Error("角が無い");
+    fireEvent.pointerDown(corner, { pointerId: 2, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(corner, { pointerId: 2, clientX: 360, clientY: 0 });
+    fireEvent.blur(window);
+    fireEvent.pointerUp(corner, { pointerId: 2, clientX: 360, clientY: 0 });
+    expect(onResize).not.toHaveBeenCalled();
+  });
+
+  it("見出しの「PRD」から引きずって Escape でやめた後に離しても、札を選ばない", () => {
+    const onSelect = vi.fn();
+    const { props } = setup({ onSelect });
+    const title = screen.getByRole("button", { name: "PRD を選ぶ" });
+    fireEvent.pointerDown(title, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(title, { pointerId: 1, clientX: 30, clientY: 10 });
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.pointerUp(title, { pointerId: 1, clientX: 30, clientY: 10 });
+    fireEvent.click(title, { detail: 1 });
+    expect(props.onMove).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+    // 次に押したときは選ぶ。
+    fireEvent.pointerDown(title, { pointerId: 2, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(title, { pointerId: 2, clientX: 10, clientY: 10 });
+    fireEvent.click(title, { detail: 1 });
+    expect(onSelect).toHaveBeenCalledWith(false, false);
+  });
+
+  it("角の当たりは画面の上で同じ大きさに保ち、盤面を小さく見ていても帯の余白より内側へ入れない", () => {
+    const small = setup({ onResize: vi.fn(), zoom: 0.25 });
+    // 画面の 24px は札の中の 96px。内側へは帯の余白（8px）まで。
+    expect(
+      small.card.querySelector('[data-prd-card-corner="ne"]'),
+    ).toHaveInlineStyle({
+      width: "96px",
+      height: "96px",
+      right: "-88px",
+      top: "-88px",
+    });
+    cleanup();
+    const large = setup({ onResize: vi.fn(), zoom: 2 });
+    // 大きく見ているときは、画面の 8px（札の中の 4px）だけ内側へ入れる。
+    expect(
+      large.card.querySelector('[data-prd-card-corner="ne"]'),
+    ).toHaveInlineStyle({
+      width: "12px",
+      height: "12px",
+      right: "-8px",
+      top: "-8px",
+    });
+  });
+
   it("右下の角は矢印キーでも幅を変えられる", () => {
     const onResize = vi.fn();
     setup({ onResize, width: 720 });
@@ -283,6 +365,32 @@ describe("PrdBoardCard", () => {
     expect(sheet.closest("[inert]")).toBeNull();
     fireEvent.click(sheet);
     expect(props.onViewChange).not.toHaveBeenCalled();
+  });
+
+  it("読むだけと書けるを行き来しても、文書を作り直さない（書いている所と高さを保つ）", () => {
+    const props = {
+      x: 0,
+      y: 0,
+      sections: [],
+      getZoom: () => 1,
+      onMove: vi.fn(),
+      onViewChange: vi.fn(),
+    } satisfies PrdBoardCardProps;
+    const sheet = <textarea aria-label="本文" />;
+    const { rerender } = render(
+      <PrdBoardCard {...props}>{sheet}</PrdBoardCard>,
+    );
+    const before = screen.getByLabelText("本文");
+    rerender(
+      <PrdBoardCard {...props} readOnly>
+        {sheet}
+      </PrdBoardCard>,
+    );
+    expect(screen.getByLabelText("本文")).toBe(before);
+    expect(before.closest("[inert]")).not.toBeNull();
+    rerender(<PrdBoardCard {...props}>{sheet}</PrdBoardCard>);
+    expect(screen.getByLabelText("本文")).toBe(before);
+    expect(before.closest("[inert]")).toBeNull();
   });
 
   it("横・全画面で開いて節の一覧に変わっても、その場で書いていたときの高さより縮めない", () => {

@@ -178,6 +178,7 @@ export class RoomBroadcaster {
           | "image:placed"
           | "image:deleted"
           | "prd-card:updated"
+          | "prd-card:resized"
           | "graph-card:moved"
           | "outcome-item:moved"
           | "branch:added"
