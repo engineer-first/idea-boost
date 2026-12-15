@@ -355,7 +355,12 @@ try {
     () => page.goto(withTag("/?view=lp")).then(() => {}),
     async () => {
       await page.waitForLoadState("load");
-      await page.getByRole("link", { name: "無料で始める" }).first().waitFor();
+      // ログイン済みの LP は、入口の代わりにホームへのリンクを出す。
+      await page
+        .getByRole("link", { name: "無料で始める" })
+        .or(page.getByRole("link", { name: "ホーム", exact: true }))
+        .first()
+        .waitFor();
     },
   );
   const loggedIn = await page
