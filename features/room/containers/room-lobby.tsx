@@ -353,15 +353,18 @@ export function RoomLobby({
     axisLabels: RecipeConsultCard["axisLabels"],
   ) => {
     if (skippedSteps.disabled || stepMinutes.disabled) return;
-    // 問いのグループ化を持つ見本は、それを足した並びも送る。
-    applyRoomRecipe(roomRecipeSetupOf(getRoomRecipe(recipeId)), {
-      skippedSteps: skippedSteps.skippedSteps,
-      arranged: roomArranged,
-      stepMinutes: stepMinutes.stepMinutes,
-      replaceSkippedSteps: replaceSkips,
-      changeStepMinutes: stepMinutes.change,
-      flowSteps: { value: flowSteps.flowSteps, arrange: arrangeSteps },
-    });
+    // 問いのグループ化を持つ見本は、それを足した並びも送る（今の始めるフェーズの並びにする）。
+    applyRoomRecipe(
+      roomRecipeSetupOf(getRoomRecipe(recipeId), startPhase.startPhase),
+      {
+        skippedSteps: skippedSteps.skippedSteps,
+        arranged: roomArranged,
+        stepMinutes: stepMinutes.stepMinutes,
+        replaceSkippedSteps: replaceSkips,
+        changeStepMinutes: stepMinutes.change,
+        flowSteps: { value: flowSteps.flowSteps, arrange: arrangeSteps },
+      },
+    );
     if (axisLabels && !ideaMapSettings.disabled)
       ideaMapSettings.change({
         ...ideaMapSettings.ideaMapSettings,
@@ -557,12 +560,23 @@ export function RoomLobby({
         ...startPhase,
         // 始めるフェーズを送ると RoomDO は並べ替えをやめる。課題のグループ化を外していない流れは、
         // 続けて問いのグループ化を持つ並びを送る（並びを配らない旧サーバーには送らない）。
+        // 並べ替えたルーム（問いのグループ化を持つ見本も）で外したステップは、並びとして送っていて
+        // 外したステップには入っていない。RoomDO は外したステップから並びを作り直すので、今の並びから
+        // 外したステップを取り直し、違えば始めるフェーズの後に送る。
         change: (next) => {
+          const skipped = roomArranged
+            ? skippedStepsOf(
+                shownFlowSteps ?? [],
+                startPhase.startPhase,
+                skippedSteps.skippedSteps,
+              )
+            : skippedSteps.skippedSteps;
           changeStartPhase(next);
-          const steps = flowStepsAfterStartPhaseChange(
-            skippedSteps.skippedSteps,
-            next,
-          );
+          const sameSkips =
+            skipped.length === skippedSteps.skippedSteps.length &&
+            skipped.every((key) => skippedSteps.skippedSteps.includes(key));
+          if (!sameSkips) replaceSkips(skipped);
+          const steps = flowStepsAfterStartPhaseChange(skipped, next);
           if (steps && flowSteps.flowSteps) arrangeSteps(steps);
         },
       }}

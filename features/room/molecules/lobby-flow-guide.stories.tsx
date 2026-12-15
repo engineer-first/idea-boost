@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
-import { defaultFlowSteps, type FlowSteps } from "@/contracts/flow-steps";
+import {
+  defaultFlowSteps,
+  type FlowSteps,
+  recommendedFlowSteps,
+} from "@/contracts/flow-steps";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
@@ -160,8 +164,9 @@ function ArrangeableSteps(
   props: LobbyFlowGuideProps & { initialSteps?: FlowSteps },
 ) {
   const { initialSteps, ...rest } = props;
+  // 既定は、新しく作るルームの開始待ちと同じおすすめの並び（問いのグループ化を持つ）。
   const [steps, setSteps] = useState<FlowSteps>(
-    initialSteps ?? defaultFlowSteps([], 1),
+    initialSteps ?? recommendedFlowSteps(1),
   );
   const skipped = skippedStepsOf(steps, 1, []);
   return (

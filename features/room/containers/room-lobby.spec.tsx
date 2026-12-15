@@ -1595,6 +1595,26 @@ describe("開始待ちで進め方を選ぶ", () => {
     expect(screen.getByText("3フェーズ・約84分")).toBeVisible();
   });
 
+  it("問いのグループ化を持つ並びから外したステップは、アイデアだけ出すに変えても戻さず、外したステップとして送る", () => {
+    const steps = recommendedFlowSteps(1).filter(
+      (step) => step.id !== "3-3" && step.id !== "1-3",
+    );
+    const { socket, sentOf } = openWithStartPhase("flow", 1, {
+      flowSteps: steps,
+      skippedSteps: [],
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "アイデアだけ出す" }));
+    // RoomDO は始めるフェーズを受けると、外したステップから並びを作り直すので、その後に外したステップを送る。
+    const sent = socket.sent.map((data) => JSON.parse(data).type);
+    expect(sent.indexOf("room:start-phase")).toBeLessThan(
+      sent.indexOf("room:skipped-steps"),
+    );
+    expect(sentOf("room:skipped-steps")).toEqual([
+      expect.objectContaining({ skippedSteps: ["1-3", "3-3"] }),
+    ]);
+    expect(sentOf("room:flow-steps")).toEqual([]);
+  });
+
   it("課題のグループ化を外した流れは、課題からアイデアまでに戻しても並びを送らない", () => {
     const { sentOf } = openWithStartPhase("flow", 3, {
       flowSteps: defaultFlowSteps([], 3),
