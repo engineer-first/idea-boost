@@ -13,7 +13,7 @@ const stories = [
   "room-roomboardlayout--phase-1-step-3-demo",
   "room-roomboardview--guide-phase-1-step-4",
   "room-roomboardview--guide-phase-2-step-3",
-  // 結果ステップの「もう一度投票する」「キャンセル」は、下中央の操作でいちばん幅が広い。
+  // 結果ステップは、下中央に通常・決定・除外のモードの台が出る。
   "room-roomboardview--guide-phase-2-step-4",
   "room-roomboardview--idea-map-workspace",
   "room-roomboardlayout--sharing-complete",

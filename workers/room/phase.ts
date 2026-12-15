@@ -44,7 +44,9 @@ import {
   getAdvanceNotice,
   holdVotesNotice,
   isVotesNoticeHeld,
+  listRunoffCandidateIds,
   saveAdvanceNotice,
+  saveRunoffNotice,
 } from "./advance-notice";
 import { shareAiNotesOnStepEntry } from "./ai-seats";
 import { syncRoomAlarm } from "./alarms";
@@ -76,6 +78,7 @@ import {
   hasCandidateNotes,
   listAutomaticExclusionCandidates,
   type NoteRow,
+  setNoteExcluded,
 } from "./notes";
 import {
   captureRollbackCheckpoint,
@@ -384,6 +387,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "outcome:publish":
     case "phase:restart-writing":
     case "phase:revote":
+    case "phase:runoff":
     case "sharing:start":
     case "sharing:advance":
     case "timer:start":
@@ -821,6 +825,7 @@ async function startAdvanceNotice(
   ctx: Pick<HandlerCtx, "sql" | "storage" | "broadcaster">,
   trigger: AdvanceNotice["trigger"],
   initiatorUserId: string | null,
+  runoffCandidateIds?: readonly string[],
 ): Promise<void> {
   // 予告の長さは、きっかけ・ステップ・移動先によらず ADVANCE_NOTICE_MS の 1 つだけ。
   const now = Date.now();
@@ -831,8 +836,13 @@ async function startAdvanceNotice(
     initiatorUserId,
     endsAt: now + ADVANCE_NOTICE_MS,
     durationMs: ADVANCE_NOTICE_MS,
+    ...(runoffCandidateIds ? { runoff: true as const } : {}),
   };
-  saveAdvanceNotice(ctx.sql, notice);
+  if (runoffCandidateIds)
+    ctx.storage.transactionSync(() =>
+      saveRunoffNotice(ctx.sql, notice, runoffCandidateIds),
+    );
+  else saveAdvanceNotice(ctx.sql, notice);
   await syncRoomAlarm(ctx.storage, ctx.sql);
   ctx.broadcaster.broadcastToAll({
     type: "phase:notice",
@@ -871,6 +881,10 @@ export async function reconcileAdvanceNotice(
   const votingSettled = isVotingSettled(ctx, phase);
   const notice = getAdvanceNotice(ctx.sql);
   if (notice) {
+    // 決選投票の予告は、次のステップへ進む条件ではなく決選投票を始められる条件で見る。
+    const noticeBlocked = notice.runoff
+      ? getRunoffBlock(ctx, phase, listRunoffCandidateIds(ctx.sql)) !== null
+      : blocked;
     // 全員が切断した予告は、知らせる相手がいないので理由を配らずに消す。
     if (connected.length === 0 || isRoomClosed(ctx.sql))
       await cancelAdvanceNotice(ctx);
@@ -882,7 +896,7 @@ export async function reconcileAdvanceNotice(
       !isMember(ctx.sql, notice.initiatorUserId)
     )
       await cancelAdvanceNotice(ctx, "withdrawn");
-    else if (blocked || (notice.trigger !== "member" && !votingSettled))
+    else if (noticeBlocked || (notice.trigger !== "member" && !votingSettled))
       await cancelAdvanceNotice(ctx, "unmet");
     else return false;
   }
@@ -928,16 +942,23 @@ export async function completeDueAdvanceNotice(
     await cancelAdvanceNotice(ctx);
     return false;
   }
+  const runoffCandidateIds = notice.runoff
+    ? listRunoffCandidateIds(ctx.sql)
+    : null;
   if (
     notice.phaseRevision !== getPhaseRevision(ctx.sql) ||
-    getAdvanceBlock(ctx, phase) !== null ||
+    (runoffCandidateIds
+      ? getRunoffBlock(ctx, phase, runoffCandidateIds)
+      : getAdvanceBlock(ctx, phase)) !== null ||
     // 自動で出した予告は、投票がそろっていなければ進めない（人が押した予告は進める）。
     (notice.trigger !== "member" && !isVotingSettled(ctx, phase))
   ) {
     await cancelAdvanceNotice(ctx, "unmet");
     return false;
   }
-  const committed = await commitAdvance(ctx, phase, notice.phaseRevision);
+  const committed = runoffCandidateIds
+    ? await commitRunoff(ctx, phase, notice.phaseRevision, runoffCandidateIds)
+    : await commitAdvance(ctx, phase, notice.phaseRevision);
   // 確定できなかった予告を残すと alarm が繰り返されるので、必ず消す。
   if (!committed) await cancelAdvanceNotice(ctx, "unmet");
   return committed;
@@ -1203,6 +1224,7 @@ export const phaseHandlers: MessageHandlers<
   | "phase:ready"
   | "phase:restart-writing"
   | "phase:revote"
+  | "phase:runoff"
 > = {
   // ロビー → Step 1-1（ボード開始）。在籍メンバーが開始できる。
   start_phase: (ctx, _message) => {
@@ -1316,7 +1338,158 @@ export const phaseHandlers: MessageHandlers<
   },
   "phase:restart-writing": (ctx, message) => restartPhase(ctx, message, false),
   "phase:revote": (ctx, message) => restartPhase(ctx, message, true),
+
+  // 決選投票。選んだ付箋だけで投票し直す前に、次のステップへ進むときと同じ予告を出す。
+  // 予告の時間が過ぎたら completeDueAdvanceNotice が commitRunoff で確定する。
+  "phase:runoff": async (ctx, message) => {
+    const current = getPhase(ctx.sql);
+    if (
+      !matchesExpectedPhase(ctx, message) ||
+      getAdvanceNotice(ctx.sql) !== null ||
+      getRunoffBlock(ctx, current, message.candidateNoteIds) !== null
+    ) {
+      replyForbidden(ctx);
+      return;
+    }
+    if (ctx.authorizeMutation?.() === false) {
+      ctx.broadcaster.authorize(ctx.ws);
+      return;
+    }
+    // 予告を見る人がいない（接続中が0人の）ときは、次のステップへ進むときと同じく予告なしで確定する。
+    if (listConnectedMemberIds(ctx.sql, ctx.broadcaster).length === 0) {
+      await commitRunoff(ctx, current, message.expectedRevision, [
+        ...message.candidateNoteIds,
+      ]);
+      return;
+    }
+    await startAdvanceNotice(ctx, "member", ctx.userId, [
+      ...message.candidateNoteIds,
+    ]);
+  },
 };
+
+// 決選投票を始められない理由。null なら始められる。決定のステップで、まだ決まっておらず、
+// 戻る投票があり、選んだ付箋がどれもこのフェーズの共有した付箋で 2 枚以上あるときだけ始められる。
+function getRunoffBlock(
+  ctx: AdvanceScope,
+  current: RoomPhase,
+  candidateNoteIds: readonly string[],
+): { message: string } | null {
+  const forbidden = { message: "この操作を行う権限がありません。" };
+  if (
+    current.kind !== "step" ||
+    !isResultStep(current) ||
+    isRoomClosed(ctx.sql) ||
+    getDecision(ctx.sql, current.phase) ||
+    isVotingSkipped(ctx.sql, current.phase) ||
+    runoffTargetPhase(ctx.sql, current) === null
+  )
+    return forbidden;
+  const ids = [...new Set(candidateNoteIds)];
+  if (ids.length < 2) return forbidden;
+  const found = ids.filter(
+    (id) =>
+      ctx.sql
+        .exec(
+          "SELECT 1 FROM notes WHERE id = ?1 AND phase = ?2 AND visibility = 'shared'",
+          id,
+          current.phase,
+        )
+        .toArray().length > 0,
+  );
+  return found.length === ids.length ? null : forbidden;
+}
+
+// 決選投票で戻る投票のステップ。並べ替えたルームは、同じフェーズで今より前のいちばん近い投票へ戻る。
+function runoffTargetPhase(
+  sql: SqlStorage,
+  current: Extract<RoomPhase, { kind: "step" }>,
+): RoomPhase | null {
+  if (hasArrangedFlowSteps(sql))
+    return previousFlowPhaseOfKind(current, getFlowSteps(sql), "vote");
+  return { ...current, step: VOTING_STEP_BY_PHASE[current.phase] };
+}
+
+// 決選投票を確定する。前の回の票の数を残し、選んだ付箋だけを候補にして（選ばなかった付箋は除外、
+// 選んだ除外済みの付箋は戻す）、票を空にして投票へ戻る。工程の更新と同じトランザクションで行う。
+async function commitRunoff(
+  ctx: HandlerCtx,
+  current: RoomPhase,
+  expectedRevision: number,
+  candidateNoteIds: readonly string[],
+): Promise<boolean> {
+  if (current.kind !== "step") return false;
+  const next = runoffTargetPhase(ctx.sql, current);
+  if (next === null) return false;
+  const candidates = new Set(candidateNoteIds);
+  const committed = ctx.storage.transactionSync(() => {
+    if (
+      getPhaseRevision(ctx.sql) !== expectedRevision ||
+      encodePhase(getPhase(ctx.sql)) !== encodePhase(current) ||
+      getRunoffBlock(ctx, current, candidateNoteIds) !== null ||
+      ctx.authorizeMutation?.() === false
+    )
+      return false;
+    clearRollbackHistory(ctx.sql);
+    recordProgressTransition(ctx.sql, current, next, "revote");
+    keepPreviousVotes(ctx.sql, current.phase);
+    const updatedAt = new Date().toISOString();
+    for (const row of ctx.sql
+      .exec(
+        "SELECT id, excluded FROM notes WHERE phase = ?1 AND visibility = 'shared'",
+        current.phase,
+      )
+      .toArray()) {
+      const id = String(row.id);
+      const shouldExclude = !candidates.has(id);
+      if ((Number(row.excluded) === 1) !== shouldExclude)
+        setNoteExcluded(ctx.sql, id, shouldExclude, updatedAt);
+    }
+    clearPhaseVotes(ctx.sql, current.phase);
+    savePhase(ctx.sql, next);
+    ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
+    resetSharingForPhase(ctx.sql, next);
+    resetTimerState(ctx.sql);
+    return true;
+  });
+  if (!committed) return false;
+  ctx.broadcaster.retireAllActiveDrags();
+  await syncRoomAlarm(ctx.storage, ctx.sql);
+  ctx.refreshSnapshots();
+  ctx.broadcaster.broadcastToAll({
+    type: "phase:updated",
+    groupRevision: Number(
+      ctx.sql.exec("SELECT group_revision FROM room_state WHERE id=1").one()
+        .group_revision,
+    ),
+    mapRevision: Number(
+      ctx.sql.exec("SELECT map_revision FROM room_state WHERE id=1").one()
+        .map_revision,
+    ),
+    phase: next,
+    phaseRevision: getPhaseRevision(ctx.sql),
+    rollbackTarget: getRollbackTarget(ctx.sql),
+  });
+  return true;
+}
+
+// 票が入った付箋の、いまの回の票の数を「前の回」として残す。票の無い付箋は、
+// それより前に票が入った回の数をそのまま持つ（決選投票で外れた付箋の結果も消さない）。
+function keepPreviousVotes(sql: SqlStorage, phase: number): void {
+  sql.exec(
+    `INSERT INTO note_previous_votes (note_id, subjective, objective)
+     SELECT v.note_id,
+       SUM(CASE WHEN v.kind = 'subjective' THEN 1 ELSE 0 END),
+       SUM(CASE WHEN v.kind = 'objective' THEN 1 ELSE 0 END)
+     FROM note_vote_stickers v
+     JOIN notes n ON n.id = v.note_id
+     WHERE n.phase = ?1 AND n.visibility = 'shared'
+     GROUP BY v.note_id
+     ON CONFLICT(note_id) DO UPDATE SET
+       subjective = excluded.subjective, objective = excluded.objective`,
+    phase,
+  );
+}
 
 // 両ループも通常の前進と同じ権威状態・競合チェックで確定する。
 async function restartPhase(

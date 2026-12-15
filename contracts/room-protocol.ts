@@ -129,6 +129,8 @@ export type DotVoteKind = z.infer<typeof DotVoteKindSchema>;
 export const OptimisticOperationIdSchema = z.guid();
 /** 本流の整理で、人の手で 1 度にグループにする・解く付箋の上限。 */
 export const GROUP_ARRANGE_NOTES_MAX = 200;
+/** 決選投票で一度に選べる付箋の上限。 */
+export const RUNOFF_CANDIDATES_MAX = 200;
 export const VoteOperationIdSchema = OptimisticOperationIdSchema;
 export const BulkExclusionOperationIdSchema = z.guid();
 export type BulkExclusionOperationId = z.infer<
@@ -264,6 +266,13 @@ export const NoteSchema = z.object({
   // 投票中は受信者本人のシールだけ、結果ステップでは全シールを返す。
   // 票数を使う従来の結果UIは dotVotes を引き続き読む。
   dotVoteStickers: z.array(DotVoteStickerSchema).default([]),
+  // 決選投票の前の回の票の数。決選投票をしても前の結果を消さずに見せる。
+  previousVotes: z
+    .object({
+      subjective: z.int().min(0),
+      objective: z.int().min(0),
+    })
+    .optional(),
   // 参加者がつないだ AI の席（ADR 0055）が書いた付箋。人が書き直しても残る。誰の AI かは含めない。
   aiAuthored: z.literal(true).optional(),
   // 中身をもう直せない付箋。票と決定が指す本文を変えないため、RoomDO が射影で付ける。
@@ -374,6 +383,8 @@ export const AdvanceNoticeSchema = z.object({
   // 予告ごとの長さは持たない（長さは ADVANCE_NOTICE_MS）。この欄は、開いたままの古い画面が
   // 受信を検証できるように RoomDO が同じ定数を入れて配るだけで、今の画面は読まない。
   durationMs: TimerMillisecondsSchema.optional(),
+  // 決選投票へ戻る予告。次のステップへ進む予告と同じ帯と「まって！」で止められる。
+  runoff: z.literal(true).optional(),
 });
 export type AdvanceNotice = z.infer<typeof AdvanceNoticeSchema>;
 
@@ -1162,6 +1173,17 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     expectedHostRevision: z.int().nonnegative().optional(),
     expectedPhase: RoomPhaseSchema,
     expectedRevision: z.int().nonnegative(),
+  }),
+  // 決選投票。選んだ付箋だけで投票し直す。予告の帯を経てから投票へ戻り、前の票は消さずに残す。
+  z.strictObject({
+    type: z.literal("phase:runoff"),
+    expectedPhase: RoomPhaseSchema,
+    expectedRevision: z.int().nonnegative(),
+    candidateNoteIds: z
+      .array(z.guid())
+      .min(2)
+      .max(RUNOFF_CANDIDATES_MAX)
+      .refine((ids) => new Set(ids).size === ids.length),
   }),
   z.strictObject({
     type: z.literal("idea-map:resize"),

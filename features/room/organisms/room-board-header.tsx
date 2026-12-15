@@ -109,6 +109,7 @@ import {
 } from "../molecules/phase-step-trail";
 import { PullToAdvance } from "../molecules/pull-to-advance";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
+import { RunoffStartButton } from "../molecules/runoff-start-button";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
 import { SharingPresenter } from "../molecules/sharing-presenter";
 import { useBoardStartPhase } from "../molecules/skipped-steps-context";
@@ -144,6 +145,11 @@ export type RoomBoardHeaderProps = {
   onRollbackPhase?: () => void;
   /** 渡したとき、戻れる間は広い画面のステップバーの終えた「個人」から個人に戻って書き足せる。 */
   onRestartWriting?: () => void;
+  /**
+   * 渡したとき、決定のステップで「次のステップへ」の隣に決選投票を置く。押すと決選投票に使う付箋を選ぶ。
+   * 下の台（通常・決定・除外）と競り合わないよう、台には置かない（2026-12-15 のオーナーの指摘）。
+   */
+  runoff?: { disabled: boolean; onStart: () => void };
   sharing?: SharingState | null;
   hasNoUnsharedNotes?: boolean;
   onSharingStart?: (durationMs: number) => void;
@@ -248,6 +254,7 @@ export function RoomBoardHeader({
   rollbackTarget = null,
   onRollbackPhase,
   onRestartWriting,
+  runoff,
   sharing = null,
   hasNoUnsharedNotes = false,
   onSharingStart,
@@ -649,6 +656,16 @@ export function RoomBoardHeader({
           onConfirm: onRestartWriting,
         }
       : undefined;
+  // 決選投票の入口。広い画面は上中央の帯の矢印の左、狭い画面は右上の操作欄に置く。
+  const runoffButton = (appearance: "band" | "label") =>
+    runoff && phase.kind === "step" ? (
+      <RunoffStartButton
+        phaseNumber={phase.phase}
+        appearance={appearance}
+        disabled={runoff.disabled}
+        onStart={runoff.onStart}
+      />
+    ) : null;
   const nextStepButton = (appearance: "label" | "arrow") => (
     <NextStepButton
       key={`${phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby"}:${phaseRevision}:${isDisconnected}`}
@@ -1009,6 +1026,9 @@ export function RoomBoardHeader({
                       : undefined
                   }
                 />
+                {showsNextStep || showsFinalCompletion
+                  ? runoffButton("band")
+                  : null}
                 {showsNextStep
                   ? nextStepButton("arrow")
                   : showsFinalCompletion
@@ -1298,11 +1318,18 @@ export function RoomBoardHeader({
                 {t("startFirstPresenter")}
               </Button>
             ) : null}
-            {showsFinalCompletion && (!isWideBoard || phase.kind === "free")
-              ? finalCompletionControl("label")
-              : showsNextStep && !isWideBoard && !isPhoneBoard
-                ? nextStepButton("label")
-                : null}
+            {showsFinalCompletion && (!isWideBoard || phase.kind === "free") ? (
+              <>
+                {runoffButton("label")}
+                {finalCompletionControl("label")}
+              </>
+            ) : showsNextStep && !isWideBoard ? (
+              // スマホ縦は下端のつまみで進むので、決選投票だけをここに置く。
+              <>
+                {runoffButton("label")}
+                {isPhoneBoard ? null : nextStepButton("label")}
+              </>
+            ) : null}
 
             {/* フリーボードの発表の今の人と順番（ADR 0048）。発表していないときは何も出ない。 */}
             {phase.kind === "free" ? freePresentationStatus : null}

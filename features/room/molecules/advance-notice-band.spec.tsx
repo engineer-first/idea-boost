@@ -222,3 +222,25 @@ describe("フリーボードからの予告", () => {
     expect(props.stop?.onStop).toHaveBeenCalledOnce();
   });
 });
+
+describe("決選投票の予告", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("行き先を決選投票として示し、次のステップの名前と説明は出さない。止めるのは「まって！」", () => {
+    const props = setup({
+      phase: { kind: "step", phase: 1, step: 5 },
+      runoff: true,
+    });
+    const band = screen.getByRole("status");
+    expect(band).toHaveTextContent("決選投票");
+    expect(band).not.toHaveTextContent("2-1");
+    fireEvent.click(screen.getByRole("button", { name: "まって！" }));
+    expect(props.stop?.onStop).toHaveBeenCalledOnce();
+  });
+});

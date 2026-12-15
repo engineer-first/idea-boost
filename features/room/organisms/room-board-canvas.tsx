@@ -206,6 +206,10 @@ import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
+import {
+  ExcludeStampTarget,
+  RunoffPickTarget,
+} from "../molecules/note-stamp-target";
 import { PenSurface } from "../molecules/pen-surface";
 import { PenToolOptions } from "../molecules/pen-tool-options";
 import { RemoteCursor } from "../molecules/remote-cursor";
@@ -435,6 +439,14 @@ export type RoomBoardCanvasProps = {
     event: ReactPointerEvent<HTMLButtonElement>,
   ) => void;
   isAdoptMode: boolean;
+  // 「除外」のはんこを手に取っている間。付箋を押すと除外し、除外した付箋は戻す。
+  excludeMode?: boolean;
+  // 決選投票に使う付箋を選んでいる間だけ入る。
+  runoffPicks?: {
+    picked: ReadonlySet<string>;
+    disabled: boolean;
+    onToggle: (noteId: string) => void;
+  } | null;
   /** スマホ縦のシートで読んでいる候補。フォーカスがシートへ移っても、盤面で枠を示す。 */
   adoptionFocusNoteId?: string | null;
   onAdoptNote: (noteId: string) => void;
@@ -641,6 +653,8 @@ export function RoomBoardCanvas({
   onNoteVoteStickerDragStart,
   isFollowingPresenterView = false,
   isAdoptMode,
+  excludeMode = false,
+  runoffPicks = null,
   adoptionFocusNoteId = null,
   onAdoptNote,
   onGroupCreate,
@@ -743,6 +757,7 @@ export function RoomBoardCanvas({
     [isFreeBoard, exportBoardAs],
   );
   const canvasMessages = useTranslations("app.boardCanvas");
+  const stickyMessages = useTranslations("app.boardStickyNote");
   const flowSteps = useBoardFlowSteps();
   const mapSizeMessages = useTranslations("app.boardMapSize");
   const adoptionMessages = useTranslations("app.boardAdopt");
@@ -2382,6 +2397,8 @@ export function RoomBoardCanvas({
         canMoveNote={!boardInteractionBlocked && permissions.canMoveNote}
         canExcludeNote={
           !boardInteractionBlocked &&
+          !excludeMode &&
+          runoffPicks === null &&
           !isMultiSelected &&
           interactionTool === "select" &&
           permissions.canExcludeNote &&
@@ -2389,6 +2406,8 @@ export function RoomBoardCanvas({
         }
         canRestoreNote={
           !boardInteractionBlocked &&
+          !excludeMode &&
+          runoffPicks === null &&
           !isMultiSelected &&
           interactionTool === "select" &&
           permissions.canRestoreNote &&
@@ -2557,6 +2576,19 @@ export function RoomBoardCanvas({
       note.visibility === "shared" &&
       !note.excluded &&
       decision === null;
+    // 除外のはんこ・決選投票の付箋選びは、決定のステップの共有の付箋に重ねる。
+    const isResultSharedNote =
+      isResultStep(phase) && note.visibility === "shared";
+    const isExcludeTarget =
+      excludeMode &&
+      isResultSharedNote &&
+      !boardInteractionBlocked &&
+      !isDisconnected &&
+      interactionTool === "select" &&
+      decision === null &&
+      (note.excluded ? permissions.canRestoreNote : permissions.canExcludeNote);
+    const isRunoffPickTarget = runoffPicks !== null && isResultSharedNote;
+    const noteLabel = note.content || canvasMessages("noContent");
     const isRemoteDrag = !isDisconnected && peerDraggingNoteIds.has(note.id);
     const isTemporarilyFront = draggingNoteId === note.id || isRemoteDrag;
     // 他者の移動は約40msごとに届く。カーソルと同じ補間で位置をつなぎ、
@@ -2584,6 +2616,8 @@ export function RoomBoardCanvas({
       branchGrowAvailable &&
       note.visibility === "shared" &&
       !isAdoptTarget &&
+      !isExcludeTarget &&
+      !isRunoffPickTarget &&
       branchDraft === null;
     return (
       <Fragment key={note.id}>
@@ -2635,6 +2669,28 @@ export function RoomBoardCanvas({
                 />
               ))
             : null}
+          {isExcludeTarget ? (
+            <ExcludeStampTarget
+              restore={note.excluded}
+              label={stickyMessages(
+                note.excluded ? "restoreActionFor" : "excludeActionFor",
+                { content: noteLabel },
+              )}
+              stamp={stickyMessages(note.excluded ? "restore" : "exclude")}
+              disabled={pendingCandidateNoteIds.includes(note.id)}
+              onPress={() =>
+                note.excluded ? onNoteRestore(note.id) : onNoteExclude(note.id)
+              }
+            />
+          ) : null}
+          {isRunoffPickTarget ? (
+            <RunoffPickTarget
+              picked={runoffPicks.picked.has(note.id)}
+              label={noteLabel}
+              disabled={runoffPicks.disabled}
+              onToggle={() => runoffPicks.onToggle(note.id)}
+            />
+          ) : null}
           {isAdoptTarget ? (
             <button
               type="button"

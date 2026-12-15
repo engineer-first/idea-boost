@@ -1620,6 +1620,35 @@ export function NoteCard({
       ];
     },
   );
+  // 決選投票の前の投票の票。消さずに、今の票の手前へ灰色の小さな札で残す。
+  const previousVoteItems =
+    note.previousVotes &&
+    (vote.displayMode === "result" || vote.displayMode === "voting")
+      ? (["subjective", "objective"] as const).flatMap((kind) => {
+          const count = note.previousVotes?.[kind] ?? 0;
+          if (count <= 0) return [];
+          return [
+            <DotVoteSticker
+              key={kind}
+              kind={kind}
+              count={count}
+              state="result"
+              phase={vote.phase}
+              jitterSeed={`${note.id}:previous`}
+            />,
+          ];
+        })
+      : [];
+  if (previousVoteItems.length > 0)
+    voteBadgeItems.unshift(
+      <fieldset
+        key="previous"
+        aria-label={t("previousVotes")}
+        className="m-0 flex min-w-0 origin-right scale-75 items-center gap-1 border-0 p-0 opacity-80 grayscale"
+      >
+        {previousVoteItems}
+      </fieldset>,
+    );
   const voteBadge =
     voteBadgeItems.length > 0 ? (
       <div

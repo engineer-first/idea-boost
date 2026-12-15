@@ -499,6 +499,7 @@
     "whoTimer": "Time is up",
     "nextLead": "Next",
     "nextStep": "{number} {name}",
+    "runoffStep": "Runoff vote",
     "secondsLeft": "{seconds} seconds left",
     "hold": "Wait!",
     "extend": "+1 min",
@@ -575,7 +576,8 @@
     "body": "Sticky note content",
     "excludedNote": "Excluded sticky note",
     "note": "Sticky note",
-    "voteOnNote": "Sticky note (place {sticker})"
+    "voteOnNote": "Sticky note (place {sticker})",
+    "previousVotes": "Previous vote"
   },
   "boardVote": {
     "palette": "Voting palette",
@@ -1777,11 +1779,15 @@
     "redoDescription": "Redo the note move you just undid."
   },
   "boardPhaseLoop": {
-    "revote": "Vote again",
-    "confirmTitle": "Vote again on {count} candidates?",
-    "notesRemain": "Your notes will not be deleted.",
-    "cancel": "Cancel",
-    "confirm": "Clear previous votes and start again",
+    "runoff": "Runoff vote",
+    "runoffGuide": "Choose the notes for the runoff vote",
+    "runoffCount": "{count} notes",
+    "runoffCancel": "Cancel",
+    "runoffStart": "Start",
+    "modes": "Mode",
+    "modeNormal": "Normal",
+    "modeDecide": "Decide",
+    "modeExclude": "Exclude",
     "noCandidates": "There are no candidates. Open a dimmed note's menu and choose “Restore candidate.”"
   },
   "boardTimerSound": {

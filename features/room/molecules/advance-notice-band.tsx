@@ -44,6 +44,8 @@ export type AdvanceNoticeBandProps = {
   serverOffsetMs: number;
   // 止める操作。延長を使った後の時間切れでは null（止められない）。
   stop: AdvanceNoticeStop | null;
+  // 決選投票へ戻る予告。行き先は次のステップではなく決選投票にする。
+  runoff?: boolean;
   // 接続中が 1 人の投票のステップ。1 票でそろったとみなすので、いまの目安も 1 票にする。
   soloVoting?: boolean;
 };
@@ -68,6 +70,7 @@ export function AdvanceNoticeBand({
   serverOffsetMs,
   stop,
   soloVoting = false,
+  runoff = false,
 }: AdvanceNoticeBandProps) {
   const t = useTranslations("app.boardAdvanceNotice");
   const stepNames = useTranslations("app.boardLocation");
@@ -134,7 +137,12 @@ export function AdvanceNoticeBand({
       </div>
       <div className={styles.text}>
         <p className={styles.who}>{who}</p>
-        {next ? (
+        {runoff ? (
+          <>
+            <p className={styles.lead}>{t("nextLead")}</p>
+            <p className={styles.step}>{t("runoffStep")}</p>
+          </>
+        ) : next ? (
           <>
             <p className={styles.lead}>{t("nextLead")}</p>
             <p className={styles.step}>

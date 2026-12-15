@@ -31,13 +31,40 @@ export function getAdvanceNotice(sql: SqlStorage): AdvanceNotice | null {
     endsAt: row.ends_at,
     // 予告ごとの長さは保存から読まない。古い画面へ配る欄にも同じ定数を入れる。
     durationMs: ADVANCE_NOTICE_MS,
+    ...(listRunoffCandidateIds(sql).length > 0
+      ? { runoff: true as const }
+      : {}),
   };
+}
+
+// 決選投票の予告で選ばれた付箋。予告が出ている間だけ持つ。
+export function listRunoffCandidateIds(sql: SqlStorage): string[] {
+  return sql
+    .exec("SELECT note_id FROM runoff_candidates ORDER BY note_id")
+    .toArray()
+    .map((row) => String(row.note_id));
+}
+
+// 決選投票の予告を保存する。予告の行と選んだ付箋を同じトランザクションで書く。
+export function saveRunoffNotice(
+  sql: SqlStorage,
+  notice: AdvanceNotice,
+  candidateNoteIds: readonly string[],
+): void {
+  saveAdvanceNotice(sql, notice);
+  for (const noteId of candidateNoteIds)
+    sql.exec(
+      "INSERT INTO runoff_candidates (note_id) VALUES (?1) ON CONFLICT(note_id) DO NOTHING",
+      noteId,
+    );
 }
 
 export function saveAdvanceNotice(
   sql: SqlStorage,
   notice: AdvanceNotice,
 ): void {
+  // 前の予告の選んだ付箋を持ち越さない。
+  sql.exec("DELETE FROM runoff_candidates");
   // duration_ms は予告ごとに長さを持っていた頃の列。NOT NULL なので定数を入れるが、読まない。
   sql.exec(
     `INSERT INTO advance_notice (id, notice_id, phase_revision, cause, initiator_user_id, ends_at, duration_ms)
@@ -56,6 +83,7 @@ export function saveAdvanceNotice(
 }
 
 export function clearAdvanceNotice(sql: SqlStorage): boolean {
+  sql.exec("DELETE FROM runoff_candidates");
   return sql.exec("DELETE FROM advance_notice").rowsWritten > 0;
 }
 

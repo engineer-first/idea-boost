@@ -19,6 +19,7 @@ import {
   NoteSchema,
   parseClientMessage,
   parseServerMessage,
+  RUNOFF_CANDIDATES_MAX,
   ServerMessageSchema,
   TimerStateSchema,
 } from "./room-protocol";
@@ -1620,6 +1621,96 @@ describe("反復の進行要求", () => {
       }
     },
   );
+});
+
+describe("決選投票の要求", () => {
+  const ids = [
+    "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  ];
+  const valid = {
+    type: "phase:runoff",
+    expectedPhase: STEP_1_2,
+    expectedRevision: 7,
+    candidateNoteIds: ids,
+  };
+
+  it("期待ステップ・revision・2 枚以上の候補を運ぶ", () => {
+    expect(ClientMessageSchema.parse(valid)).toEqual(valid);
+  });
+
+  it.each([
+    { candidateNoteIds: [] },
+    { candidateNoteIds: [ids[0]] },
+    { candidateNoteIds: [ids[0], ids[0]] },
+    { candidateNoteIds: [ids[0], "not-a-guid"] },
+    {
+      candidateNoteIds: Array.from(
+        { length: RUNOFF_CANDIDATES_MAX + 1 },
+        (_, index) =>
+          `aaaaaaaa-aaaa-4aaa-8aaa-${String(index).padStart(12, "0")}`,
+      ),
+    },
+    { candidateNoteIds: undefined },
+    { expectedRevision: undefined },
+    { expectedPhase: undefined },
+  ])("候補の数・形が合わない要求は通さない: %j", (override) => {
+    expect(
+      ClientMessageSchema.safeParse({ ...valid, ...override }).success,
+    ).toBe(false);
+  });
+
+  it.each([{ userId: USER_B }, { authorId: USER_B }, { roomId: USER_B }])(
+    "押した人や部屋はクライアントから指定できない: %j",
+    (extra) => {
+      expect(
+        ClientMessageSchema.safeParse({ ...valid, ...extra }).success,
+      ).toBe(false);
+    },
+  );
+
+  it("予告は決選投票の印を運べ、ほかの値は受け付けない", () => {
+    const notice = {
+      noticeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      phaseRevision: 3,
+      trigger: "member",
+      initiatorUserId: USER_A,
+      endsAt: 5000,
+      durationMs: 5000,
+      runoff: true,
+    };
+    expect(
+      ServerMessageSchema.parse({ type: "phase:notice", notice, serverNow: 0 }),
+    ).toEqual({ type: "phase:notice", notice, serverNow: 0 });
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "phase:notice",
+        notice: { ...notice, runoff: "yes" },
+        serverNow: 0,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("付箋は前の回の票の数を持てる", () => {
+    const note = buildNote({
+      id: ids[0],
+      authorId: USER_A,
+      previousVotes: { subjective: 2, objective: 3 },
+    });
+    expect(NoteSchema.parse(note).previousVotes).toEqual({
+      subjective: 2,
+      objective: 3,
+    });
+    expect(
+      NoteSchema.safeParse({
+        ...note,
+        previousVotes: { subjective: -1, objective: 0 },
+      }).success,
+    ).toBe(false);
+    expect(
+      NoteSchema.parse({ ...note, previousVotes: undefined }).previousVotes,
+    ).toBeUndefined();
+  });
 });
 
 describe("共有進行の境界", () => {

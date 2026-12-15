@@ -99,3 +99,15 @@ export const LongCopy: Story = {
 export const StopUnavailable: Story = {
   args: { stop: { kind: "hold", onStop: fn(), disabled: true } },
 };
+
+// 決選投票へ戻る予告。行き先は次のステップではなく決選投票で、止めるのは同じ「まって！」。
+export const Runoff: Story = {
+  args: { phase: { kind: "step", phase: 1, step: 5 }, runoff: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("status")).toHaveTextContent("決選投票");
+    await expect(
+      canvas.getByRole("button", { name: "まって！" }),
+    ).toBeEnabled();
+  },
+};

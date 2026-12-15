@@ -583,3 +583,19 @@ export const WithAiConnectPhone: Story = {
   ...WithAiConnect,
   parameters: { viewport: { defaultViewport: "mobile1" } },
 };
+
+// 決まる前の決定のステップ。丸い矢印の左に決選投票の入口を置く。
+export const VoteResultWithRunoff: Story = {
+  args: {
+    ...VoteResultAwaitingDecision.args,
+    runoff: { disabled: false, onStart: fn() },
+  },
+};
+
+// 最後の決定のステップ（3-5）。完了の左に決選投票の入口を置く。
+export const IdeaResultWithRunoff: Story = {
+  args: {
+    ...IdeaResultAwaitingDecision.args,
+    runoff: { disabled: false, onStart: fn() },
+  },
+};

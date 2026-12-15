@@ -7,8 +7,8 @@ import { AdvanceNoticeBand } from "./advance-notice-band";
 import { BoardFlowSteps } from "./board-flow-steps";
 import { BoardLocation } from "./board-location";
 import { DecideNoteSheet } from "./decide-note-sheet";
-import { PhaseLoopControls } from "./phase-loop-controls";
 import { PhaseStepTrail } from "./phase-step-trail";
+import { RunoffStartButton } from "./runoff-start-button";
 import { SkippedStepsProvider } from "./skipped-steps-context";
 import { StepGuideIllustration } from "./step-guide-illustration";
 
@@ -71,24 +71,35 @@ describe("外したステップのボード上の扱い", () => {
     expect(band).not.toHaveTextContent("似た付箋を寄せて");
   });
 
-  it("投票を外したフェーズの決定では、もう一度投票する操作を出さない", () => {
+  it("投票を外したフェーズの決定では、決選投票の入口を出さない", () => {
     render(
       withSkipped(
-        <PhaseLoopControls
-          phase={buildPhaseStep(5)}
-          isSelecting={false}
-          decisionContent={null}
-          candidateCount={2}
+        <RunoffStartButton
+          phaseNumber={1}
+          appearance="band"
           disabled={false}
-          onRevote={vi.fn()}
-          onStartSelection={vi.fn()}
-          onCancelSelection={vi.fn()}
+          onStart={vi.fn()}
         />,
       ),
     );
     expect(
-      screen.queryByRole("button", { name: "もう一度投票する" }),
+      screen.queryByRole("button", { name: "決選投票" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("投票を残したフェーズの決定では、決選投票の入口を出す", () => {
+    render(
+      withSkipped(
+        <RunoffStartButton
+          phaseNumber={1}
+          appearance="band"
+          disabled={false}
+          onStart={vi.fn()}
+        />,
+        [],
+      ),
+    );
+    expect(screen.getByRole("button", { name: "決選投票" })).toBeEnabled();
   });
 
   it("スマホの決定のシートでも、投票を外したフェーズでは票の数を出さない", () => {

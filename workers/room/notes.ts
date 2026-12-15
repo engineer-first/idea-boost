@@ -578,6 +578,8 @@ type NoteExtras = {
   moveVersions: Map<string, { position: number; visibility: number }>;
   exclusions: Map<string, string>;
   stickers: Map<string, VoteStickerRow[]>;
+  // 決選投票の前の回の票の数（note_previous_votes）。
+  previousVotes: Map<string, { subjective: number; objective: number }>;
   // 参加者がつないだ AI の席（ADR 0055）。付箋と票の「AI が書いた」印に使う。
   aiSeatIds: Set<string>;
   // 中身をもう直せないかの判定に使う、評価の始まりと決めた付箋。
@@ -616,11 +618,26 @@ function loadNoteExtras(sql: SqlStorage, noteId?: string): NoteExtras {
     if (list) list.push(sticker);
     else stickers.set(sticker.note_id, [sticker]);
   }
+  const previousVotes = new Map<
+    string,
+    { subjective: number; objective: number }
+  >();
+  for (const row of sql
+    .exec(
+      `SELECT note_id, subjective, objective FROM note_previous_votes${where}`,
+      ...bindings,
+    )
+    .toArray())
+    previousVotes.set(String(row.note_id), {
+      subjective: Number(row.subjective),
+      objective: Number(row.objective),
+    });
   return {
     phase: getPhase(sql),
     moveVersions,
     exclusions,
     stickers,
+    previousVotes,
     aiSeatIds: listAiSeatIds(sql),
     contentLock: loadContentLockContext(sql),
   };
@@ -676,6 +693,7 @@ function projectNote(
         y,
         ...(extras.aiSeatIds.has(user_id) ? { ai: true as const } : {}),
       })),
+    ...previousVotesOf(extras.previousVotes.get(row.id)),
     ...(extras.aiSeatIds.has(row.author_id)
       ? { aiAuthored: true as const }
       : {}),
@@ -683,6 +701,14 @@ function projectNote(
       ? { contentLocked: true as const }
       : {}),
   };
+}
+
+// 前の回に票が入った付箋だけに、その数を付ける。
+function previousVotesOf(
+  counts: { subjective: number; objective: number } | undefined,
+): Pick<ProtocolNote, "previousVotes"> {
+  if (!counts || counts.subjective + counts.objective === 0) return {};
+  return { previousVotes: counts };
 }
 
 export function broadcastNoteInserted(
