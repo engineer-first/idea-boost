@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   AutoGroupButton,
@@ -149,16 +149,58 @@ describe("AutoGroupButton", () => {
     expect(trigger()).toHaveAccessibleDescription(/もう一度試します/);
   });
 
-  it("AI を使う環境では、入力が AI の学習に使われないことを添え、AI を使わない環境では添えない", () => {
+  // 常設せず、初めて見たときに数秒だけ吹き出しで出す。2 回目からは指したときだけ出す。
+  it("AI の学習に使われないことは、初めて見たときに数秒だけ吹き出しで出し、常には置かない", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+      window.localStorage.clear();
+    });
+    window.localStorage.clear();
     const { unmount } = render(<AutoGroupButton {...base} />);
-    expect(screen.getByText("AI の学習に使われません")).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "AI の学習に使われません",
+    );
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("AI の学習に使われません"),
+    ).not.toBeInTheDocument();
     unmount();
+
+    // 2 回目は吹き出しを出さない。
+    render(<AutoGroupButton {...base} />);
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("AI の学習に使われません"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("読み上げでは、ボタンの説明に AI の学習に使われないことを含める", () => {
+    render(<AutoGroupButton {...base} />);
+    expect(trigger()).toHaveAccessibleDescription(/AI の学習に使われません/);
+  });
+
+  it("AI を使わない環境では、AI の学習に使われないことを添えない", () => {
+    onTestFinished(() => window.localStorage.clear());
+    window.localStorage.clear();
     render(
       <AutoGroupButton {...base} status="unavailable" reason="disabled" />,
     );
     expect(
-      screen.queryByText("AI の学習に使われません"),
+      screen.queryByText(/AI の学習に使われません/),
     ).not.toBeInTheDocument();
+    expect(trigger()).not.toHaveAccessibleDescription(
+      /AI の学習に使われません/,
+    );
   });
 });
 

@@ -117,7 +117,10 @@ import {
   type StepGuideController,
   StepOneOnboardingSlide,
 } from "../molecules/step-one-onboarding-slide";
-import { TimerSoundControl } from "../molecules/timer-sound-control";
+import {
+  TimerSoundControl,
+  TimerSoundVolume,
+} from "../molecules/timer-sound-control";
 import styles from "./room-board-header.module.css";
 import { RoomTimer } from "./room-timer";
 import { RoomTimerGauge } from "./room-timer-gauge";
@@ -1480,6 +1483,13 @@ export function RoomBoardHeader({
                     {t("timerSound")}
                     <TimerSoundControl {...timerSoundControls} />
                   </div>
+                  {/* 音が鳴る間だけ、大きさを選べる。 */}
+                  {timerSoundControls.enabled ? (
+                    <TimerSoundVolume
+                      volume={timerSoundControls.volume}
+                      onVolumeChange={timerSoundControls.onVolumeChange}
+                    />
+                  ) : null}
                   {/* 成果公開後のルームには参加できないため招待を出さない。 */}
                   {!outcomePublished && inviteAvailable ? (
                     <Popover>
