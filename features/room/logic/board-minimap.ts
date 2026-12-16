@@ -182,6 +182,8 @@ export function cameraViewRect(
 export const MINIMAP_LABEL_HEIGHT = 16;
 /** 名前の代わりに出す印の大きさ（地図の px）。 */
 export const MINIMAP_LABEL_ICON_SIZE = 12;
+/** 印と名前を並べるときの間（地図の px）。 */
+export const MINIMAP_LABEL_GAP = 2;
 /** 区画のボタンの枠と内側の余白の合計（片側、地図の px）。 */
 const MINIMAP_AREA_INSET = 3;
 
@@ -193,16 +195,23 @@ export function minimapLabelWidth(name: string): number {
 }
 
 /**
- * 区画の名前を、区画の中に収まる形で出す。名前が入れば文字、入らなければ印、印も入らなければ出さない
+ * 区画の名前を、区画の中に収まる形で出す。印と名前が並んで入れば両方、名前だけ入れば文字、
+ * 入らなければ印、印も入らなければ出さない
  * （読み上げの名前はボタンに残る）。名前を区画の外へはみ出させず、隣の区画と重ねない。
  * box は地図の px での区画の大きさ。
  */
 export function minimapLabelFit(
   name: string,
   box: { width: number; height: number },
-): "text" | "icon" | "none" {
+): "both" | "text" | "icon" | "none" {
   const width = box.width - MINIMAP_AREA_INSET * 2;
   const height = box.height - MINIMAP_AREA_INSET * 2;
+  if (
+    height >= MINIMAP_LABEL_HEIGHT &&
+    width >=
+      MINIMAP_LABEL_ICON_SIZE + MINIMAP_LABEL_GAP + minimapLabelWidth(name)
+  )
+    return "both";
   if (height >= MINIMAP_LABEL_HEIGHT && width >= minimapLabelWidth(name))
     return "text";
   if (height >= MINIMAP_LABEL_ICON_SIZE && width >= MINIMAP_LABEL_ICON_SIZE)

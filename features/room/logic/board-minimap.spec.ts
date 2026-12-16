@@ -176,8 +176,12 @@ describe("cameraViewRect", () => {
 });
 
 describe("minimapLabelFit", () => {
+  it("印と名前が両方入る区画では、印と名前を並べて出す", () => {
+    expect(minimapLabelFit("PRD", { width: 80, height: 40 })).toBe("both");
+  });
+
   it("名前が区画の中に収まるときだけ文字で出す", () => {
-    expect(minimapLabelFit("PRD", { width: 60, height: 40 })).toBe("text");
+    expect(minimapLabelFit("PRD", { width: 46, height: 40 })).toBe("text");
     expect(minimapLabelFit("モックアップ", { width: 45, height: 30 })).toBe(
       "icon",
     );
