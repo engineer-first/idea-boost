@@ -100,6 +100,8 @@ export type FreeBoardSessionControlProps = {
   decide?: FreeBoardDecideProps;
   grouping?: FreeBoardGroupingProps;
   presentation?: FreeBoardPresentationProps;
+  /** 外（キャラが差し出す道具）から欄を開く頼み。key が変わるたびに、その道具の節を先頭にして開く。 */
+  openRequest?: { tool: FreeBoardTool; key: number } | null;
   now?: () => number;
 };
 
@@ -141,6 +143,7 @@ export function FreeBoardSessionControl({
   decide,
   grouping,
   presentation,
+  openRequest,
   now: getNow = systemNow,
 }: FreeBoardSessionControlProps) {
   const t = useTranslations("app.freeBoardSession");
@@ -152,6 +155,12 @@ export function FreeBoardSessionControl({
     if (!next) setOpenTool(null);
   };
   const groupRef = useRef<HTMLFieldSetElement>(null);
+  const requestKey = openRequest?.key;
+  const requestTool = openRequest?.tool;
+  useEffect(() => {
+    if (requestKey === undefined || requestTool === undefined) return;
+    setOpenTool(requestTool);
+  }, [requestKey, requestTool]);
   // 閉じた後にキーボードのフォーカスを戻す絵。
   const closingTool = useRef<FreeBoardTool | null>(null);
   if (openTool !== null) closingTool.current = openTool;

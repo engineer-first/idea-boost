@@ -97,6 +97,10 @@ import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { FreeBoardRoomContext } from "../logic/free-board-room-context";
 import {
+  type FreeBoardToolOffer,
+  useFreeBoardToolOffer,
+} from "../logic/free-board-tool-offer";
+import {
   findGroupMovePosition,
   getGroupMoveTargets,
 } from "../logic/group-move";
@@ -145,7 +149,14 @@ import {
   DemoNotesButton,
   type DemoNotesButtonProps,
 } from "../molecules/demo-notes-button";
-import type { FreeBoardPresentationProps } from "../molecules/free-board-session-control";
+import type {
+  FreeBoardPresentationProps,
+  FreeBoardTool,
+} from "../molecules/free-board-session-control";
+import {
+  FreeBoardToolOfferActions,
+  useFreeBoardToolOfferMessage,
+} from "../molecules/free-board-tool-offer-actions";
 import { IdeaMapCardDeck } from "../molecules/idea-map-card-deck";
 import { IdeaMapSettingsProvider } from "../molecules/idea-map-settings-context";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
@@ -1741,6 +1752,53 @@ export function RoomBoardView({
     // フリーボードから投票へ進むのは、書いた付箋があるときだけ（RoomDO と同じ）。
     (phase.kind === "free" &&
       !candidateNotes.some((note) => note.content.trim() !== ""));
+  // フリーボードで、キャラが盤面の様子に合う「次の道具」を 1 つ差し出す。押すとその道具が開く。
+  // スマホ縦はキャラの段を作らないので差し出さない。
+  const freeNoteCount =
+    phase.kind === "free"
+      ? candidateNotes.filter((note) => note.content.trim() !== "").length
+      : 0;
+  const freeToolOffer = useFreeBoardToolOffer({
+    active:
+      phase.kind === "free" &&
+      !isDisconnected &&
+      !isPhoneBoard &&
+      !outcomePublished,
+    noteCount: freeNoteCount,
+    busy:
+      isFreeVoting ||
+      isAdoptMode ||
+      decision !== null ||
+      Boolean(freePresentation?.presenting),
+    timerIdle: timer.status !== "running" && timer.status !== "paused",
+  });
+  // キャラが話していない間だけ、差し出す一言をキャラの吹き出しに出す。
+  // 吹き出しはキャラのものをそのまま使い、右上の操作を避ける配置と読み上げの枠を共にする。
+  const freeToolOfferMessage = useFreeBoardToolOfferMessage(
+    characterHint.message === null ? freeToolOffer.offer : null,
+    freeNoteCount,
+  );
+  const characterMessage = characterHint.message ?? freeToolOfferMessage;
+  const [freeToolRequest, setFreeToolRequest] = useState<{
+    tool: FreeBoardTool;
+    key: number;
+  } | null>(null);
+  const takeFreeToolOffer = (offer: FreeBoardToolOffer) => {
+    freeToolOffer.close();
+    if (offer === "write") {
+      // 書く欄は盤面の下の部品の中にあるので、画面から探して書き始められるようにする。
+      document
+        .querySelector<HTMLTextAreaElement>(
+          '[data-testid="free-board-composer"] textarea',
+        )
+        ?.focus();
+      return;
+    }
+    setFreeToolRequest((current) => ({
+      tool: offer,
+      key: (current?.key ?? 0) + 1,
+    }));
+  };
   // 完了できるか。並べ替えたルームは流れの最後のステップで、アイデアの決定が無くても完了できる。
   const completion = boardCompletionOf({
     phase,
@@ -2764,7 +2822,7 @@ export function RoomBoardView({
       // 「個人に戻って書き足す」などの操作名を隠さない。操作群の位置は動かさない。
       // 個人で書く工程も同じにする。吹き出しは書き込み欄より上に収まり、欄の位置は動かさない。
       const characterBounds =
-        window.innerWidth >= 640 && characterHint.message
+        window.innerWidth >= 640 && characterMessage
           ? settledRectOf(root.querySelector<HTMLElement>(characterSelector))
           : undefined;
       const characterBubble = characterBounds
@@ -2922,7 +2980,7 @@ export function RoomBoardView({
             ? getSettledRect(guide)
             : undefined;
         const bubble =
-          guideBounds && characterHint.message
+          guideBounds && characterMessage
             ? root.querySelector<HTMLElement>(characterBubbleSelector)
             : null;
         // 登場時の拡大率にかかわらず、吹き出しのレイアウト上の下端まで空ける。
@@ -2985,7 +3043,7 @@ export function RoomBoardView({
           }
           if (!isDesktop) {
             const guide = visibleBounds(characterSelector);
-            const bubble = characterHint.message
+            const bubble = characterMessage
               ? root.querySelector<HTMLElement>(characterBubbleSelector)
               : null;
             // 登場時の拡大率にかかわらず、吹き出しのレイアウト上の下端まで空ける。
@@ -3097,7 +3155,7 @@ export function RoomBoardView({
     phase,
     isIdeaMapWorkspaceStep,
     hmwHintNudge.hasBeenShown,
-    characterHint.message,
+    characterMessage,
     // 中央のステップの部品は広い画面でだけ出るので、幅が切り替わったら測り直す。
     isWideBoard,
     // 発表者の帯は共有の開始と順番の交代で出入り・幅が変わるので、測り直す。
@@ -3626,6 +3684,7 @@ export function RoomBoardView({
                   phase.kind === "free" ? freePresentation : undefined
                 }
                 freePresentationStatus={freePresentationStatus}
+                freeToolRequest={freeToolRequest}
                 freeGrouping={
                   phase.kind === "free" && boardFeatures
                     ? {
@@ -3841,8 +3900,20 @@ export function RoomBoardView({
                   liveCamera={liveCamera}
                   character={
                     // スマホ縦では吹き出しの段を作らず、上段のヒントのボタンからシートで出す。
+                    // フリーボードでキャラが話していない間は、次の道具を差し出す。
                     isPhoneBoard ? null : (
-                      <BoardCharacter message={characterHint.message} />
+                      <BoardCharacter
+                        message={characterMessage}
+                        actions={
+                          freeToolOfferMessage && freeToolOffer.offer ? (
+                            <FreeBoardToolOfferActions
+                              offer={freeToolOffer.offer}
+                              onTake={takeFreeToolOffer}
+                              onClose={freeToolOffer.close}
+                            />
+                          ) : undefined
+                        }
+                      />
                     )
                   }
                   displayZoom={interactions.displayZoom}

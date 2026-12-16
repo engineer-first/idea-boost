@@ -103,6 +103,34 @@ describe("FreeBoardSessionControl", () => {
     ).toHaveFocus();
   });
 
+  it("外から道具を開くよう頼まれると、その道具の節を先頭にして欄を開く", () => {
+    const props: FreeBoardSessionControlProps = {
+      timer: { status: "idle" },
+      serverOffsetMs: 0,
+      disabled: false,
+      now: () => NOW,
+      voting: false,
+      onStart: vi.fn(),
+      onPause: vi.fn(),
+      onResume: vi.fn(),
+      onExtend: vi.fn(),
+      onReset: vi.fn(),
+      onVoteToggle: vi.fn(),
+    };
+    const { rerender } = render(<FreeBoardSessionControl {...props} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(
+      <FreeBoardSessionControl
+        {...props}
+        openRequest={{ tool: "vote", key: 1 }}
+      />,
+    );
+    const panel = screen.getByRole("dialog", { name: "タイマー・投票・決定" });
+    expect(within(panel).getAllByRole("region")[0]).toHaveAccessibleName(
+      "投票",
+    );
+  });
+
   it("開いた道具の絵をもう一度押すと閉じる", () => {
     const { open } = setup();
     open("投票");

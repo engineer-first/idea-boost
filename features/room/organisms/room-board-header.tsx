@@ -96,6 +96,7 @@ import {
   type FreeBoardGroupingProps,
   type FreeBoardPresentationProps,
   FreeBoardSessionControl,
+  type FreeBoardSessionControlProps,
 } from "../molecules/free-board-session-control";
 import {
   NextStepButton,
@@ -233,6 +234,8 @@ export type RoomBoardHeaderProps = {
   freeGrouping?: FreeBoardGroupingProps;
   /** フリーボードの発表（ADR 0048）。右上の欄から始め、やめる。 */
   freePresentation?: FreeBoardPresentationProps;
+  /** キャラが差し出した道具から、右上の欄をその道具の節で開く頼み。 */
+  freeToolRequest?: FreeBoardSessionControlProps["openRequest"];
   /** 発表中・発表の後に出す、今の発表者と順番の欄。 */
   freePresentationStatus?: ReactNode;
 };
@@ -307,6 +310,7 @@ export function RoomBoardHeader({
   freeDecide,
   freeGrouping,
   freePresentation,
+  freeToolRequest,
   freePresentationStatus,
 }: RoomBoardHeaderProps) {
   const memberColorChipIdPrefix = useId();
@@ -1353,6 +1357,7 @@ export function RoomBoardHeader({
                 decide={freeDecide}
                 grouping={freeGrouping}
                 presentation={freePresentation}
+                openRequest={freeToolRequest}
               />
             ) : null}
             {/* 自分の AI をつなぐ入口。進行（予告の帯・タイマー）の邪魔をしないよう、操作欄の中の小さなボタンにする。 */}

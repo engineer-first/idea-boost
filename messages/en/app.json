@@ -2649,5 +2649,14 @@
   },
   "character": {
     "name": "Hirame"
+  },
+  "freeBoardOffer": {
+    "write": "Start by writing what comes to mind on a note.",
+    "writeAction": "Write a note",
+    "vote": "{count} ideas so far. Ready to pick one?",
+    "voteAction": "Vote",
+    "timer": "Set a timer and come up with a few more?",
+    "timerAction": "Timer",
+    "close": "Close"
   }
 }
