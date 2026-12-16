@@ -187,10 +187,14 @@ export const MINIMAP_LABEL_GAP = 2;
 /** 区画のボタンの枠と内側の余白の合計（片側、地図の px）。 */
 const MINIMAP_AREA_INSET = 3;
 
-/** 地図の区画の名前の幅を、文字から見積もる（地図の px、text-xs）。 */
+/**
+ * 地図の区画の名前の幅を、文字から見積もる（地図の px、text-xs の太字）。
+ * 英字の大文字は 1 文字 8px を超えるので、切れないよう半角は広めに見る。
+ */
 export function minimapLabelWidth(name: string): number {
   let width = 8;
-  for (const char of name) width += (char.codePointAt(0) ?? 0) < 0x100 ? 7 : 12;
+  for (const char of name)
+    width += (char.codePointAt(0) ?? 0) < 0x100 ? 8.5 : 12;
   return width;
 }
 

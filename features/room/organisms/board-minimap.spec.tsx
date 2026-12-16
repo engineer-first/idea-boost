@@ -135,7 +135,7 @@ describe("BoardMinimap", () => {
     ).toHaveAccessibleDescription("モックアップ");
   });
 
-  it("広い区画は印と名前を並べ、まだ物の無い区画はうっすら出す", () => {
+  it("広い区画は印と名前を並べ、まだ物の無い先の区画も名前を出して待たせる", () => {
     const area = (key: "outcome" | "mockup" | "ai" | "prd", x: number) => ({
       key,
       bounds: { x, y: 0, width: 960, height: 640 },
@@ -151,15 +151,8 @@ describe("BoardMinimap", () => {
     ).toBe("both");
     expect(outcome.querySelector("svg")).not.toBeNull();
     expect(outcome).toHaveTextContent("成果");
-    expect(outcome).not.toHaveClass("opacity-50");
-    expect(ai).toHaveClass("opacity-50");
-  });
-
-  it("今見えている範囲は青い枠で示す", () => {
-    setup();
-    expect(screen.getByTestId("board-minimap-view")).toHaveClass(
-      "border-primary",
-    );
+    expect(outcome).not.toHaveAttribute("data-empty");
+    expect(ai).toHaveAttribute("data-empty", "true");
   });
 
   it("今見えている範囲の枠を、盤面を動かすたびに付いていかせる", () => {

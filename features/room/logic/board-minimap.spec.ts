@@ -194,6 +194,11 @@ describe("minimapLabelFit", () => {
 });
 
 describe("minimapLabelWidth", () => {
+  it("英字の名前も、太字の実際の幅（PRD で約 24px と札の余白）より狭く見積もらない", () => {
+    expect(minimapLabelWidth("PRD")).toBeGreaterThanOrEqual(33);
+    expect(minimapLabelWidth("Outcome")).toBeGreaterThanOrEqual(61);
+  });
+
   it("全角は半角より広く見積もる", () => {
     expect(minimapLabelWidth("モックアップ")).toBeGreaterThan(
       minimapLabelWidth("PRD"),
