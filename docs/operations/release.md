@@ -80,7 +80,7 @@ gate（品質ゲート・便の前のbrowser）で止まり `deploy-api` がど�
 `deploy-api` 以降（migration・API・App・health）で落ちたDeployは本番を変えた可能性があるので、次の3つがそろったときだけ `ready` に戻ります（statusの `fixedAfterProduction` に、そのrunと直したPRが残ります）。
 
 1. 失敗したrunのcommitの後に、developへ入った（候補に含まれる）PRがある。
-2. そのPRの本文が、失敗したrunのURL（`…/actions/runs/<run ID>`）を名指ししている。直すPRを出すときは本文にrunのURLを書きます。
+2. そのPRの本文に、失敗したrunのURL（`https://github.com/engineer-first/idea-boost/actions/runs/<run ID>`）が書いてある。直すPRを出すときは本文にrunのURLを書き、直さないPR（調査・記録・判定の変更など）には書きません。トークンの権限など本番の外で直したときも、その旨と run のURLを書いたPRを入れれば通ります。
 3. 候補（developの先頭）のcommitで、developへのpushのCIが最後まで成功している。実行中・赤・未実行では戻りません。
 
 次の便はmigration・API・Appを候補のcommitで全部出し直すので、片方だけ反映して混ざった版も揃います。出し直しがまた落ちれば新しいrunになり、それを名指しするPRが入るまで止まります。失敗したcommitのまま、またはrunを名指ししないPRだけでは `deployment-failed` のままです。

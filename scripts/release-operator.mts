@@ -13,6 +13,7 @@ import {
   inspectDeployment,
   metadataOf,
   nextReleaseTag,
+  REPOSITORY,
   ReleasePlan,
   releases,
 } from "./release-history.mts";
@@ -174,7 +175,7 @@ async function mergedPulls(
 }
 /**
  * 本番を変えた可能性がある失敗を直した PR。失敗の commit の後に develop へ入り、
- * 本文でその run（`/actions/runs/<id>`）を名指ししたものだけを数える。
+ * 本文でこのリポジトリのその run の URL（`github.com/<repo>/actions/runs/<id>`）を書いたものだけを数える。
  * 候補が失敗の commit を含まない（diverged など）ときは、直しが入ったと見なさない。
  */
 async function fixesOf(
@@ -185,7 +186,9 @@ async function fixesOf(
   if (!run.head_sha || run.head_sha === candidate) return [];
   const comparison = await compareCommits(run.head_sha, candidate, api);
   if (comparison.status !== "ahead") return [];
-  const mention = new RegExp(`/actions/runs/${run.id}(?![0-9])`);
+  const mention = new RegExp(
+    `github\\.com/${REPOSITORY}/actions/runs/${run.id}(?![0-9])`,
+  );
   return (await mergedPulls(comparison.commits, api))
     .filter((pr) => pr.body !== null && mention.test(pr.body))
     .map((pr) => pr.number);
@@ -357,7 +360,11 @@ export async function inspectRelease(
         a.updated_at.localeCompare(b.updated_at),
       )[0],
     };
-  if (failed) return { ...snapshot, status: "deployment-failed", run: failed };
+  if (failed) {
+    // 止める理由は failed だけ。通した失敗を並べると、止まっているのに直ったように読める。
+    const { fixedAfterProduction: _, ...rest } = snapshot;
+    return { ...rest, status: "deployment-failed", run: failed };
+  }
   if (candidate === snapshot.previousCommit)
     return { ...snapshot, status: "current" };
   snapshot.savedPlan = await savedPromotion(candidate, promotions, api);

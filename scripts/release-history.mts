@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 
-const REPOSITORY = "engineer-first/idea-boost";
+export const REPOSITORY = "engineer-first/idea-boost";
 const REPOSITORY_URL = `https://github.com/${REPOSITORY}`;
 // 記録導入前に確認できた直近の成功した Deploy。全過去版の復元はしない。
 export const BASELINE_COMMIT = "24fc6570bcf80ad641e8160a15aa23d6e31e6439";
