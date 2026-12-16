@@ -275,6 +275,7 @@ export const AvatarChanging: Story = {
 export const HostFour: Story = {
   name: "円卓風・4人",
   args: {
+    onInviteAi: fn(),
     members: buildLobbyMembers(4, ME),
     roomName: buildRoomNameControls({ name: "チームのアイデア会議" }),
     displayName: {
@@ -294,6 +295,7 @@ export const HostFour: Story = {
 export const HostTwenty: Story = {
   name: "最大20人",
   args: {
+    onInviteAi: fn(),
     ...HostFour.args,
     members: buildLobbyMembers(20, ME),
   },

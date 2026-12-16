@@ -149,6 +149,27 @@ describe("RoomLobbyView", () => {
     expect(within(members).getAllByText("AI")).toHaveLength(2);
   });
 
+  it.each([
+    [4, 0, 0, false],
+    [3, 0, 0, true],
+    [2, 2, 2, false],
+    [1, 2, 2, true],
+    [20, 3, 0, false],
+  ])(
+    "人が %i 人・AI の席が %i 席なら、AI の席を %i 席並べ、空き席は %s（人の顔を小さくしないよう 4 席まで）",
+    (people, seats, shownSeats, invite) => {
+      renderView({
+        members: buildMembers(people, ME),
+        aiSeatCount: seats,
+        onInviteAi: vi.fn(),
+      });
+      expect(screen.queryAllByTestId("lobby-ai-seat")).toHaveLength(shownSeats);
+      expect(
+        screen.queryAllByRole("button", { name: "自分の AI を入れる" }),
+      ).toHaveLength(invite ? 1 : 0);
+    },
+  );
+
   it("名乗るときだけ、キャラが名前を言う", () => {
     const { unmount } = renderView({ introduceCharacter: true });
     expect(

@@ -19,7 +19,7 @@ import type { ServerMessage } from "@/contracts/room-protocol";
 import { getRoomRecipe, type RoomRecipeId } from "@/contracts/room-recipes";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StartPhase } from "@/contracts/start-phase";
-import { useAiConnect } from "@/features/ai-connect";
+import { useAiConnect, useAiConnectRefreshOn } from "@/features/ai-connect";
 import type { DisplayNameResult } from "@/features/auth";
 // スタート画面（ロビー）のコンテナ。関心ごとの hook を束ねて view に渡す。
 //   - WebSocket 接続と切断時の遷移: use-room-connection
@@ -523,6 +523,10 @@ export function RoomLobby({
   useToasterPosition("top-center");
   // 自分の AI を入れる空き席。AI をつなげない画面（入口の無いログイン状態）では出さない。
   const aiConnect = useAiConnect();
+  // 自分の AI がルームに入った・外れたら、開いている「自分の AI をつなぐ」の表示を今に合わせる（盤面と同じ）。
+  useAiConnectRefreshOn(
+    roomState.aiSeats.map(({ seatId }) => seatId).join(","),
+  );
   const introduceCharacter = useCharacterIntroduction();
 
   return (

@@ -29,6 +29,20 @@ export type LobbyMembersProps = {
   onInviteAi?: () => void;
 };
 
+// AI の席と空き席を並べるのは、人と合わせて 4 席（人の顔を大きく出す並び）に収まる間だけ。
+// 1 人でも 1 人＋AI でも始められると見せるための席なので、人が多いルームでは並びを変えない。
+export const LOBBY_SEATS_WITH_AI_MAX = 4;
+
+export function lobbyExtraSeats(
+  memberCount: number,
+  aiSeatCount: number,
+  canInvite: boolean,
+): { aiSeats: number; invite: boolean } {
+  const room = Math.max(0, LOBBY_SEATS_WITH_AI_MAX - memberCount);
+  const aiSeats = Math.min(aiSeatCount, room);
+  return { aiSeats, invite: canInvite && aiSeats < room };
+}
+
 // PC では待機領域の幅からも上限を決め、列に収まらない大きさにしない。
 const AVATAR_SIZE =
   "min(var(--lobby-avatar-size), var(--lobby-avatar-fit, var(--lobby-avatar-size)))";
@@ -52,7 +66,12 @@ export function LobbyMembers({
     key: string,
   ) => string;
   // 並べる席の数。AI の席と空き席も、人と同じ大きさの 1 席として数える。
-  const seatCount = members.length + aiSeatCount + (onInviteAi ? 1 : 0);
+  const extra = lobbyExtraSeats(
+    members.length,
+    aiSeatCount,
+    onInviteAi !== undefined,
+  );
+  const seatCount = members.length + extra.aiSeats + (extra.invite ? 1 : 0);
   const density =
     seatCount <= 4 ? "spacious" : seatCount <= 10 ? "medium" : "compact";
   const size = density === "spacious" ? 192 : density === "medium" ? 112 : 96;
@@ -193,7 +212,7 @@ export function LobbyMembers({
             </div>
           );
         })}
-        {Array.from({ length: aiSeatCount }, (_, index) => (
+        {Array.from({ length: extra.aiSeats }, (_, index) => (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: AI の席は名前も持ち主も配らないので、並びの位置で区別する
             key={index}
@@ -210,7 +229,7 @@ export function LobbyMembers({
             <span className={styles.name}>{t("aiSeat")}</span>
           </div>
         ))}
-        {onInviteAi ? (
+        {extra.invite ? (
           <div className={styles.member}>
             <button
               type="button"

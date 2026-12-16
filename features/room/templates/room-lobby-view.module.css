@@ -199,12 +199,11 @@
   line-height: 20px;
   color: var(--ib-color-muted);
 }
-/* 名乗るキャラは、参加メンバーの並びの左下に置き、吹き出しを右へ伸ばす。 */
+/* 名乗るキャラは、参加メンバーの並びの下に自分の場所を取って置き、吹き出しを右へ伸ばす。
+   並びに重ねると、低い画面で名前を隠すため。 */
 .character {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  z-index: 1;
+  align-self: flex-start;
+  padding-left: 8px;
 }
 
 .inviteShelf {
