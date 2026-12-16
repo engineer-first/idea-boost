@@ -9,6 +9,16 @@ import {
 // 続きのキャンバスの PRD の札の大きさ。幅は人が角を引いて決め、高さは中身が決める。
 // 文書はいつも PRD_CARD_WIDTH で組み、幅の比で文字ごと拡大する（折り返しは幅を変えても変わらない）。
 
+/**
+ * 幅を変えていない札を出す幅。置いた直後に盤面の 100% で文字が読める大きさにするため、
+ * 文書を組む幅（PRD_CARD_WIDTH）の 1.4 倍で出す。人は角を引いて下限（PRD_CARD_MIN_WIDTH）まで小さくできる。
+ */
+export const PRD_CARD_DEFAULT_WIDTH = PRD_CARD_WIDTH * 1.4;
+
+/** 測る前の高さの見込み（置き場所を探す・避けるときに使う）。幅を変えていない札の大きさ。 */
+export const PRD_CARD_DEFAULT_HEIGHT =
+  (PRD_CARD_HEIGHT * PRD_CARD_DEFAULT_WIDTH) / PRD_CARD_WIDTH;
+
 /** 画面が持つ札。位置と、角を引いて変えた幅（変えていなければ無い）。境界では位置と幅を別の項目で受け取る。 */
 export type SizedPrdCard = PrdCard & { width?: number };
 
@@ -25,7 +35,7 @@ export const PRD_CARD_CORNERS = ["nw", "ne", "sw", "se"] as const;
 
 /** 札の拡大率（決まった幅に対する今の幅の比）。 */
 export function prdCardScale(width: number | undefined): number {
-  return (width ?? PRD_CARD_WIDTH) / PRD_CARD_WIDTH;
+  return (width ?? PRD_CARD_DEFAULT_WIDTH) / PRD_CARD_WIDTH;
 }
 
 export function clampPrdCardWidth(width: number): number {
@@ -44,7 +54,7 @@ export function prdCardRect(
   return {
     x: card.x,
     y: card.y,
-    width: card.width ?? PRD_CARD_WIDTH,
+    width: card.width ?? PRD_CARD_DEFAULT_WIDTH,
     height: (contentHeight ?? PRD_CARD_HEIGHT) * scale,
   };
 }

@@ -26,6 +26,12 @@ function setup(overrides: Partial<PrdBoardCardProps> = {}) {
 }
 
 describe("PrdBoardCard", () => {
+  // 置いた直後の 100% で文字が読めるよう、幅を変えていない札は 1.4 倍で出す（メンバーの指摘、12/15）。
+  it("幅を変えていない札は、文書を 1.4 倍にして出す", () => {
+    const { card } = setup();
+    expect(card).toHaveInlineStyle({ transform: "scale(1.4)" });
+  });
+
   it("上の帯のどこを引きずっても、拡大率で割った量だけ動かして送る。左上のつまみは出さない", () => {
     const { props, handle } = setup();
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 10, clientY: 10 });
@@ -65,7 +71,8 @@ describe("PrdBoardCard", () => {
 
   it("角を引きずって離すと、向かいの角を止めた左上の位置と幅を送る", () => {
     const onResize = vi.fn();
-    const { card } = setup({ onResize, getZoom: () => 1 });
+    // 決まった幅（いちばん小さい 360）の札から引く。
+    const { card } = setup({ onResize, getZoom: () => 1, width: 360 });
     Object.defineProperty(card, "offsetHeight", { value: 900 });
     const corner = (name: string) => {
       const found = card.querySelector<HTMLElement>(
@@ -107,7 +114,7 @@ describe("PrdBoardCard", () => {
 
   it("角を引いている間に Escape を押すと、幅を変えずにやめる", () => {
     const onResize = vi.fn();
-    const { card } = setup({ onResize, getZoom: () => 1 });
+    const { card } = setup({ onResize, getZoom: () => 1, width: 360 });
     const corner = card.querySelector<HTMLElement>(
       '[data-prd-card-corner="se"]',
     );
@@ -222,7 +229,7 @@ describe("PrdBoardCard", () => {
   });
 
   it("角の当たりは画面の上で同じ大きさに保ち、盤面を小さく見ていても帯の余白より内側へ入れない", () => {
-    const small = setup({ onResize: vi.fn(), zoom: 0.25 });
+    const small = setup({ onResize: vi.fn(), zoom: 0.25, width: 360 });
     // 画面の 24px は札の中の 96px。内側へは帯の余白（8px）まで。
     expect(
       small.card.querySelector('[data-prd-card-corner="ne"]'),
@@ -233,7 +240,7 @@ describe("PrdBoardCard", () => {
       top: "-88px",
     });
     cleanup();
-    const large = setup({ onResize: vi.fn(), zoom: 2 });
+    const large = setup({ onResize: vi.fn(), zoom: 2, width: 360 });
     // 大きく見ているときは、画面の 8px（札の中の 4px）だけ内側へ入れる。
     expect(
       large.card.querySelector('[data-prd-card-corner="ne"]'),

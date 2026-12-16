@@ -2043,7 +2043,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
-  it("成果の物の下に「成果」の台紙を敷き、そばの次の道の札から保存・共有・PRD へ進める。使い始めた道の札は出さない", async () => {
+  it("成果の物の下に「成果」の台紙を敷き、そばの次の道の札から保存・共有・PRD へ進める。使い始めた後も札は 3 つとも残す", async () => {
     const continuation = buildRoomContinuation();
     vi.stubGlobal(
       "fetch",
@@ -2100,10 +2100,16 @@ describe("サーバーメッセージ → 画面反映", () => {
         card: { x: 4000, y: 0 },
       }),
     );
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "PRD を作る" })).toBeNull(),
-    );
-    expect(screen.getByRole("button", { name: "持って帰る" })).toBeVisible();
+    await screen.findByRole("region", { name: "PRD" });
+    for (const name of ["持って帰る", "モックアップを考える", "PRD を作る"])
+      expect(screen.getByRole("button", { name })).toBeVisible();
+    // 置いた後に押しても、PRD の札をもう 1 枚置かない（置いた札へ寄る）。
+    fireEvent.click(screen.getByRole("button", { name: "PRD を作る" }));
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string })
+        .filter((message) => message.type === "prd-card:place"),
+    ).toHaveLength(1);
     vi.unstubAllGlobals();
   });
 

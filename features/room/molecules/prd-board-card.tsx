@@ -25,6 +25,7 @@ import { PRD_PICK_KEY } from "../logic/board-ask";
 import {
   clampPrdCardWidth,
   PRD_CARD_CORNERS,
+  PRD_CARD_DEFAULT_WIDTH,
   type PrdCardCorner,
   type PrdCardRect,
   prdCardScale,
@@ -145,7 +146,7 @@ export function PrdBoardCard({
   const sizingRef = useRef<Sizing | null>(null);
   // 引きずって離した直後の click（見出しの「PRD」を選ぶ）は、動かした続きなので捨てる。
   const draggedRef = useRef(false);
-  const currentWidth = width ?? PRD_CARD_WIDTH;
+  const currentWidth = width ?? PRD_CARD_DEFAULT_WIDTH;
   // その場で書く文書を出していたときの高さ。横・全画面で開いて節の一覧に変わっても、これより縮めない
   // （開き方を変えるたびに、札の大きさと地図の区画が変わらない）。
   const [sheetHeight, setSheetHeight] = useState<number | null>(null);

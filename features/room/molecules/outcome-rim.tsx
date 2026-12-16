@@ -140,7 +140,7 @@ export const NEXT_PATH_ICONS: Record<NextPathKey, LucideIcon> = {
 };
 
 export type NextPathTagsProps = {
-  /** 出す札と置き場所（板の座標）。使い始めた道の札は呼ぶ側が外す。 */
+  /** 出す札と置き場所（板の座標）。 */
   tags: readonly NextPathTag[];
   disabled?: boolean;
   onSelect: (key: NextPathKey) => void;

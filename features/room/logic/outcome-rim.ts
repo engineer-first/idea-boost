@@ -29,24 +29,55 @@ export function outcomeRimBounds(
   };
 }
 
+function overlaps(a: CanvasBounds, b: CanvasBounds): boolean {
+  return (
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height
+  );
+}
+
 /**
- * 台紙の右に並べる札。使い始めた道（区画に物がある）の札は出さず、地図の区画に任せる。
- * 持って帰るは区画を持たないので、いつも出す。
+ * 台紙のそばに並べる札。使い始めた道の札も消さず、3 つとも残す（もう 1 つ画面を考える・PRD へ戻る入口）。
+ * ふだんは台紙の右に縦に並べ、右に画面などの物が置かれていたら左へ、左右ともふさがっていたら下に横に並べる。
+ * 札が物の下に隠れて押せなくならないようにする。
  */
 export function nextPathTags(
   rim: CanvasBounds,
-  started: { mockup: boolean; prd: boolean },
+  obstacles: readonly CanvasBounds[] = [],
 ): NextPathTag[] {
-  const keys = NEXT_PATH_KEYS.filter((key) => key === "take" || !started[key]);
-  return keys.map((key, index) => ({
+  const step = (index: number) => index * (NEXT_PATH_HEIGHT + NEXT_PATH_GAP);
+  const column = (x: number) =>
+    NEXT_PATH_KEYS.map((key, index) => ({
+      key,
+      bounds: {
+        x,
+        y: rim.y + step(index),
+        width: NEXT_PATH_WIDTH,
+        height: NEXT_PATH_HEIGHT,
+      },
+    }));
+  const row = NEXT_PATH_KEYS.map((key, index) => ({
     key,
     bounds: {
-      x: rim.x + rim.width + NEXT_PATH_OFFSET,
-      y: rim.y + index * (NEXT_PATH_HEIGHT + NEXT_PATH_GAP),
+      x: rim.x + index * (NEXT_PATH_WIDTH + NEXT_PATH_GAP),
+      y: rim.y + rim.height + NEXT_PATH_OFFSET,
       width: NEXT_PATH_WIDTH,
       height: NEXT_PATH_HEIGHT,
     },
   }));
+  const candidates = [
+    column(rim.x + rim.width + NEXT_PATH_OFFSET),
+    column(rim.x - NEXT_PATH_OFFSET - NEXT_PATH_WIDTH),
+  ];
+  return (
+    candidates.find((tags) =>
+      tags.every(
+        (tag) => !obstacles.some((obstacle) => overlaps(tag.bounds, obstacle)),
+      ),
+    ) ?? row
+  );
 }
 
 // 札の列と区画がこれより近ければ、隣どうしとみなす（板の座標）。
