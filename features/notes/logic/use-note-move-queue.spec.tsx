@@ -332,11 +332,12 @@ describe("保存待ち中の連続移動", () => {
 function peerMoved(
   x: number,
   positionRevision: number,
+  id = N,
 ): Extract<ServerMessage, { type: "notes:moved" }> {
   return {
     type: "notes:moved",
     operationId: "99999999-9999-4999-8999-999999999999",
-    notes: [buildNote({ id: N, x, y: 100, positionRevision })],
+    notes: [buildNote({ id, x, y: 100, positionRevision })],
     groups: [],
     groupRevision: 0,
   };
@@ -446,7 +447,15 @@ describe("相手が動かし終えた直後の同じ付箋の移動", () => {
     expect(h.result.current.movePending).toBe(false);
     expect(h.result.current.moveFeedback).not.toBeNull();
   });
-  it("保存待ちの後ろの複数枚の移動は、相手の確定で版が進んだら捨て、遅れた成功でも再開しない", () => {
+});
+describe("選んだ複数枚の移動と相手の確定", () => {
+  // 画面に出る位置。
+  const shown = (h: ReturnType<typeof setup>, id: string) =>
+    applyMovePreviewPositions(
+      h.result.current.notes,
+      h.result.current.movePreviews.get(),
+    ).find((n) => n.id === id)?.x;
+  it("保存待ちの後ろの複数枚の移動は、相手の確定で版が進んでも捨てず、最新の版で順に保存する", () => {
     const h = setup();
     h.start();
     h.end(150);
@@ -454,20 +463,173 @@ describe("相手が動かし終えた直後の同じ付箋の移動", () => {
     h.end(430, M);
     h.apply(peerMoved(300, 2));
     h.accept(0, 100, 150);
-    expect(sent(h, "note:move:start")).toHaveLength(1);
-    expect(h.result.current.moveFeedback).not.toBeNull();
+    expect(sent(h, "note:move:start").at(-1)).toMatchObject({
+      operationId: ids[1],
+      targets: [
+        { noteId: N, positionRevision: 2 },
+        { noteId: M, positionRevision: 0 },
+      ],
+    });
+    expect(sent(h, "note:move:commit").at(-1)).toMatchObject({
+      operationId: ids[1],
+      delta: { x: 30, y: 0 },
+    });
+    expect(h.result.current.moveFeedback).toBeNull();
   });
-  it("複数枚の移動は、相手の確定で版が進んだら取り消して知らせる", () => {
+  it("掴んでいる途中に相手が1枚を動かし終えても、戻さず最新の版で掴み直し、その付箋も同じだけ動かす", () => {
     const h = setup();
     act(() => h.result.current.startNoteDrag(N, [N, M]));
     act(() => h.result.current.moveNote(N, 220, 100));
-    h.apply(peerMoved(300, 1));
-    expect(h.x()).toBe(300);
+    h.apply(peerMoved(500, 1, M));
+    expect(h.result.current.draggingNoteId).toBe(N);
+    expect(h.result.current.moveFeedback).toBeNull();
+    expect(shown(h, N)).toBe(220);
+    expect(shown(h, M)).toBe(620);
+    expect(sent(h, "note:move:cancel")).toMatchObject([
+      { operationId: ids[0] },
+    ]);
+    expect(sent(h, "note:move:start").at(-1)).toMatchObject({
+      operationId: ids[1],
+      targets: [
+        { noteId: N, positionRevision: 0 },
+        { noteId: M, positionRevision: 1 },
+      ],
+    });
+    h.end(240);
+    expect(sent(h, "note:move:commit").at(-1)).toMatchObject({
+      operationId: ids[1],
+      delta: { x: 140, y: 0 },
+    });
+  });
+  it("古い版で断られたら、掴んだ付箋は離した位置のまま、最新の版で送り直す", () => {
+    const h = setup();
+    act(() => h.result.current.startNoteDrag(N, [N, M]));
+    h.end(220);
+    h.apply(peerMoved(500, 1, M));
+    h.apply({
+      type: "note:move:result",
+      operationId: ids[0],
+      status: "rejected",
+      reason: "ほかの人の操作と重なり、付箋を動かせませんでした",
+    });
+    expect(h.result.current.moveFeedback).toBeNull();
+    expect(shown(h, N)).toBe(220);
+    expect(shown(h, M)).toBe(620);
+    expect(sent(h, "note:move:start").at(-1)).toMatchObject({
+      operationId: ids[1],
+      targets: [
+        { noteId: N, positionRevision: 0 },
+        { noteId: M, positionRevision: 1 },
+      ],
+    });
+    expect(sent(h, "note:move:commit").at(-1)).toMatchObject({
+      operationId: ids[1],
+      delta: { x: 120, y: 0 },
+    });
+  });
+  it("相手が掴んでいる付箋の版が進んでいなければ、断られても相手の確定を待って送り直す", () => {
+    const h = setup();
+    act(() => h.result.current.startNoteDrag(N, [N, M]));
+    h.end(220);
+    h.apply({
+      type: "note:move:result",
+      operationId: ids[0],
+      status: "rejected",
+    });
+    expect(h.result.current.moveFeedback).toBeNull();
+    expect(sent(h, "note:move:start")).toHaveLength(1);
+    h.apply(peerMoved(500, 1, M));
+    expect(sent(h, "note:move:start").at(-1)).toMatchObject({
+      targets: [
+        { noteId: N, positionRevision: 0 },
+        { noteId: M, positionRevision: 1 },
+      ],
+    });
+    expect(sent(h, "note:move:commit").at(-1)).toMatchObject({
+      delta: { x: 120, y: 0 },
+    });
+  });
+  it("相手が付箋を掴んだままなら、断られても回数を使い切らずに待ち、相手が離したら送り直す", () => {
+    const h = setup();
+    h.apply({
+      type: "notes:move-preview",
+      operationId: "88888888-8888-4888-8888-888888888888",
+      userId: "99999999-9999-4999-8999-999999999990",
+      phaseRevision: 0,
+      sequence: 1,
+      leaseMs: 15_000,
+      positions: [
+        {
+          noteId: M,
+          x: 450,
+          y: 100,
+          positionRevision: 0,
+          visibilityRevision: 0,
+        },
+      ],
+    });
+    act(() => h.result.current.startNoteDrag(N, [N, M]));
+    h.end(220);
+    h.apply({
+      type: "note:move:result",
+      operationId: ids[0],
+      status: "rejected",
+    });
+    // 掴まれている間は、2秒ごとの照会でも送り直さない。
+    act(() => vi.advanceTimersByTime(8_000));
+    expect(sent(h, "note:move:start")).toHaveLength(1);
+    expect(h.result.current.moveFeedback).toBeNull();
+    expect(shown(h, N)).toBe(220);
+    h.apply(peerMoved(500, 1, M));
+    expect(sent(h, "note:move:start").at(-1)).toMatchObject({
+      targets: [
+        { noteId: N, positionRevision: 0 },
+        { noteId: M, positionRevision: 1 },
+      ],
+    });
+    expect(sent(h, "note:move:commit").at(-1)).toMatchObject({
+      delta: { x: 120, y: 0 },
+    });
+  });
+  it("掴んでいない1枚が消されたら、残りだけを動かす", () => {
+    const h = setup();
+    act(() => h.result.current.startNoteDrag(N, [N, M]));
+    act(() => h.result.current.moveNote(N, 220, 100));
+    h.apply({ type: "note:deleted", noteId: M });
+    expect(h.result.current.draggingNoteId).toBe(N);
+    expect(h.result.current.moveFeedback).toBeNull();
+    expect(sent(h, "note:move:start").at(-1)).toMatchObject({
+      targets: [{ noteId: N, positionRevision: 0 }],
+    });
+  });
+  it("掴んでいる付箋が消されたら、移動をやめて短く知らせる", () => {
+    const h = setup();
+    act(() => h.result.current.startNoteDrag(N, [N, M]));
+    act(() => h.result.current.moveNote(N, 220, 100));
+    h.apply({ type: "note:deleted", noteId: N });
     expect(h.result.current.draggingNoteId).toBeNull();
+    expect(h.result.current.moveFeedback).toMatchObject({
+      message: "ほかの人の操作と重なり、付箋を動かせませんでした",
+    });
+  });
+  it("送り直しても断られ続けたら、元の位置へ戻して知らせる", () => {
+    const h = setup();
+    act(() => h.result.current.startNoteDrag(N, [N, M]));
+    h.end(220);
+    for (const index of [0, 1, 2]) {
+      h.apply({
+        type: "note:move:result",
+        operationId: ids[index],
+        status: "rejected",
+      });
+      act(() => vi.advanceTimersByTime(2_000));
+    }
+    expect(shown(h, N)).toBe(100);
+    expect(shown(h, M)).toBe(400);
+    expect(h.result.current.movePending).toBe(false);
     expect(h.result.current.moveFeedback).not.toBeNull();
   });
 });
-
 describe("別の付箋の競合", () => {
   it("並んだ移動の1件が成立しなくなっても、離し終えた別の移動と掴んでいる移動は捨てない", () => {
     const h = setup();
@@ -514,11 +676,12 @@ describe("別の付箋の競合", () => {
     const h = setup();
     h.start();
     h.end(150);
-    act(() => h.result.current.startNoteDrag(M, [M, N]));
-    h.end(430, M);
+    // 掴んだ付箋が消されて、成り立たなくなる複数枚の移動。
+    act(() => h.result.current.startNoteDrag(N, [M, N]));
+    h.end(430);
     act(() => h.result.current.startNoteDrag(M));
     h.end(500, M);
-    h.apply(peerMoved(300, 1));
+    h.apply({ type: "note:deleted", noteId: N });
     expect(h.result.current.notes.find((n) => n.id === M)?.x).toBe(500);
     expect(h.result.current.moveFeedback).not.toBeNull();
     h.accept(0, 100, 150);

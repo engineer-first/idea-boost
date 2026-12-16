@@ -266,5 +266,17 @@ export function usePeerNoteMoves(
     awaitingConfirmedSince.current = null;
     publish();
   }, [notes, excludedNoteIds, publish]);
-  return { previews: store, applyMessage, clear };
+  // ほかの人がこの付箋のどれかを掴んでいる途中か（期限の切れていない途中位置が届いている）。
+  const holds = useCallback(
+    (noteIds: readonly string[]) =>
+      [...previews.current.values()].some(
+        (preview) =>
+          preview.expiresAt > performance.now() &&
+          preview.positions.some((position) =>
+            noteIds.includes(position.noteId),
+          ),
+      ),
+    [],
+  );
+  return { previews: store, applyMessage, clear, holds };
 }

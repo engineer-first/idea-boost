@@ -115,33 +115,61 @@ function advanceVersions(
   }));
 }
 
-// 1枚の移動は、相手の確定で版が進んでも本人が離す位置を保ったまま最新の版へ載せ替える。
-// 複数枚は相対位置が崩れるため載せ替えない。
+// 相手の確定で版が進んでも、移動を最新の版へ載せ替えて送り直す（何度も断られたら諦める）。
 const MOVE_RETRY_LIMIT = 2;
-function rebase(operation: Operation, latest: ProtocolNote): Operation {
-  const [note] = operation.before;
-  return {
-    ...operation,
-    before: [latest],
-    delta: {
-      x: note.x + operation.delta.x - latest.x,
-      y: note.y + operation.delta.y - latest.y,
-    },
-  };
+// 付箋の最新の姿。undefined は知らせが無い（手元の姿のまま）、null は消えた。
+type LatestOf = (id: string) => ProtocolNote | null | undefined;
+// 届いている付箋の一覧から最新の姿を引く。一覧に無い付箋は消えた。
+function latestIn(notes: readonly ProtocolNote[]): LatestOf {
+  return (id) => notes.find((note) => note.id === id) ?? null;
 }
-function rebaseable(
-  operation: Operation,
-  latest: ProtocolNote | undefined,
-): latest is ProtocolNote {
-  const [note] = operation.before;
+// 送り直しても動かせなかったときの知らせ。
+export const MOVE_CONFLICT_MESSAGE =
+  "ほかの人の操作と重なり、付箋を動かせませんでした";
+// 最新の版で使えるか。消えた・非公開になった・共有し直された付箋は使えない。
+function usable(note: ProtocolNote, latest: ProtocolNote | null): boolean {
   return (
-    operation.before.length === 1 &&
-    !operation.waitingShare &&
-    latest !== undefined &&
-    latest.id === note.id &&
+    latest !== null &&
     latest.visibility === "shared" &&
     (latest.visibilityRevision ?? 0) === (note.visibilityRevision ?? 0)
   );
+}
+// 最新の版へ載せ替えた移動。載せ替えられなければ null。
+// 掴んだ付箋は離した位置を保ち、選んで一緒に動かした付箋は同じだけ動かす。相手が動かした付箋は
+// 相手の位置から同じだけ動き、相手の移動も本人の移動も捨てない。掴んだ付箋以外が消された・
+// 非公開になったら、残りだけを動かす。掴んだ付箋が使えなければ載せ替えない。
+function rebase(operation: Operation, latestOf: LatestOf): Operation | null {
+  if (operation.waitingShare) return null;
+  const anchor =
+    operation.before.find((note) => note.id === operation.anchorId) ??
+    operation.before[0];
+  const before: ProtocolNote[] = [];
+  for (const note of operation.before) {
+    const latest = latestOf(note.id);
+    if (latest === undefined) before.push(note);
+    else if (usable(note, latest) && latest) before.push(latest);
+    else if (note.id === anchor.id) return null;
+  }
+  const moved = before.find((note) => note.id === anchor.id) ?? anchor;
+  return {
+    ...operation,
+    before,
+    delta: {
+      x: anchor.x + operation.delta.x - moved.x,
+      y: anchor.y + operation.delta.y - moved.y,
+    },
+  };
+}
+// 最新の版と食い違う付箋を含むか。
+function stale(operation: Operation, latestOf: LatestOf): boolean {
+  return operation.before.some((note) => {
+    const latest = latestOf(note.id);
+    return (
+      latest !== undefined &&
+      (!usable(note, latest) ||
+        (latest?.positionRevision ?? 0) !== (note.positionRevision ?? 0))
+    );
+  });
 }
 
 export type MoveFeedback = { operationId: string; message: string };
@@ -352,16 +380,15 @@ export function useNoteMove({
   retryRef.current = () => {
     const [head, ...rest] = operationsRef.current;
     if (!head?.blocked) return;
-    const latest = getNotes().find((note) => note.id === head.before[0]?.id);
-    if (rebaseable(head, latest)) {
-      restart([rebase(head, latest), ...rest], false);
+    // ほかの人が掴んでいる間は送り直さない（断られて回数を使い切らない）。離せば確定か終わりが届く。
+    if (peerMoves.holds(head.before.map((note) => note.id))) return;
+    const rebased = rebase(head, latestIn(getNotes()));
+    if (rebased) {
+      restart([rebased, ...rest], false);
       return;
     }
     publish([], true);
-    setFeedback({
-      operationId: head.id,
-      message: "移動を確認できませんでした。もう一度操作してください。",
-    });
+    setFeedback({ operationId: head.id, message: MOVE_CONFLICT_MESSAGE });
   };
   // ステップが進む（工程の版・タイマーの通知）ときに外した、離し終えた未送信の移動。
   // 進んだ通知（phase:updated）が離したときの工程の次の版なら、列へ戻して送る（#1442）。
@@ -887,17 +914,24 @@ export function useNoteMove({
         const next = queue.flatMap((operation, index): Operation[] => {
           const tainted = operation.before.some((note) => bases.has(note.id));
           if (!conflicting(operation, index) && !tainted) return [operation];
-          const [note] = operation.before;
-          const base =
-            (bases.has(note.id) ? bases.get(note.id) : latestNote(note.id)) ??
-            undefined;
-          if (rebaseable(operation, base)) {
-            bases.set(note.id, {
-              ...base,
-              x: note.x + operation.delta.x,
-              y: note.y + operation.delta.y,
-            });
-            return [rebase(operation, base)];
+          const rebased = rebase(operation, (id) =>
+            bases.has(id) ? bases.get(id) : latestNote(id),
+          );
+          if (rebased) {
+            for (const note of operation.before) {
+              const base = rebased.before.find((item) => item.id === note.id);
+              bases.set(
+                note.id,
+                base
+                  ? {
+                      ...base,
+                      x: base.x + rebased.delta.x,
+                      y: base.y + rebased.delta.y,
+                    }
+                  : null,
+              );
+            }
+            return [rebased];
           }
           dropped ??= operation;
           for (const target of operation.before)
@@ -924,7 +958,7 @@ export function useNoteMove({
         if (dropped)
           setFeedback({
             operationId: dropped.id,
-            message: "移動対象が変更されました。もう一度操作してください。",
+            message: MOVE_CONFLICT_MESSAGE,
           });
       }
       const current = operationsRef.current[0];
@@ -990,27 +1024,22 @@ export function useNoteMove({
         if (rest[0]) launch(rest[0]);
         return;
       }
-      const latest = getNotes().find(
-        (note) => note.id === current.before[0]?.id,
-      );
+      const latestOf = latestIn(getNotes());
       const retries = (current.retries ?? 0) + 1;
-      if (
-        message.status === "rejected" &&
-        retries <= MOVE_RETRY_LIMIT &&
-        rebaseable(current, latest)
-      ) {
-        const stale = (operation: Operation) =>
-          operation.before[0]?.id === latest.id &&
-          (operation.before[0]?.positionRevision ?? 0) !==
-            (latest.positionRevision ?? 0) &&
-          rebaseable(operation, latest);
+      const rebased =
+        message.status === "rejected" && retries <= MOVE_RETRY_LIMIT
+          ? rebase(current, latestOf)
+          : null;
+      if (rebased) {
         const rest = operationsRef.current
           .slice(1)
-          .map((operation) =>
-            stale(operation) ? rebase(operation, latest) : operation,
+          .map(
+            (operation) =>
+              (stale(operation, latestOf) && rebase(operation, latestOf)) ||
+              operation,
           );
-        if (stale(current))
-          restart([{ ...rebase(current, latest), retries }, ...rest], false);
+        if (stale(current, latestOf))
+          restart([{ ...rebased, retries }, ...rest], false);
         // 相手が掴んでいる間は、相手の確定か2秒後の照会で送り直す。
         // 断られたidへ先に送ったpreview・commitのunknownと取り違えないよう、新しいidで待つ。
         else
