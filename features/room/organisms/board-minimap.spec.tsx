@@ -125,13 +125,34 @@ describe("BoardMinimap", () => {
         .querySelector("[data-area-label]")
         ?.getAttribute("data-area-label");
     expect(label("成果へ移る")).toBe("text");
-    expect(label("AIへ移る")).toBe("text");
+    // 「AI」は印と並べても入る。
+    expect(label("AIへ移る")).toBe("both");
     expect(label("PRDへ移る")).toBe("text");
     // 「モックアップ」は区画の幅に入らないので印にし、指すと名前が出る。
     expect(label("モックアップへ移る")).toBe("icon");
     expect(
       screen.getByRole("button", { name: "モックアップへ移る" }),
     ).toHaveAccessibleDescription("モックアップ");
+  });
+
+  it("広い区画は印と名前を並べ、まだ物の無い先の区画も名前を出して待たせる", () => {
+    const area = (key: "outcome" | "mockup" | "ai" | "prd", x: number) => ({
+      key,
+      bounds: { x, y: 0, width: 960, height: 640 },
+      empty: key !== "outcome",
+    });
+    setup({ areas: [area("outcome", 0), area("ai", 1120)], items: [] });
+    const outcome = screen.getByRole("button", { name: "成果へ移る" });
+    const ai = screen.getByRole("button", { name: "AIへ移る" });
+    expect(
+      outcome
+        .querySelector("[data-area-label]")
+        ?.getAttribute("data-area-label"),
+    ).toBe("both");
+    expect(outcome.querySelector("svg")).not.toBeNull();
+    expect(outcome).toHaveTextContent("成果");
+    expect(outcome).not.toHaveAttribute("data-empty");
+    expect(ai).toHaveAttribute("data-empty", "true");
   });
 
   it("今見えている範囲の枠を、盤面を動かすたびに付いていかせる", () => {

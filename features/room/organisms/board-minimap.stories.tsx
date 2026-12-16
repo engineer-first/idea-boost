@@ -72,3 +72,18 @@ export const SmallAreas: Story = {
     items: [{ x: 9000, y: 6000, width: 200, height: 150 }],
   },
 };
+
+/** 成果にだけ物があるとき。先の区画（モックアップ・AI・PRD）は点線と薄い文字でうっすら待たせる。 */
+export const UpcomingAreas: Story = {
+  name: "先の区画はうっすら",
+  args: {
+    areas: boardAreas({
+      outcome: [{ x: 0, y: 0, width: 960, height: 640 }],
+      mockup: [],
+      ai: [],
+      prd: [],
+    }),
+    items: [],
+    camera: { x: 0, y: 0, zoom: 0.75 },
+  },
+};

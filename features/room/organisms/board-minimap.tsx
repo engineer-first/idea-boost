@@ -22,6 +22,7 @@ import {
   type BoardArea,
   boundsToMinimap,
   cameraViewRect,
+  MINIMAP_LABEL_GAP,
   MINIMAP_LABEL_ICON_SIZE,
   minimapFrame,
   minimapLabelFit,
@@ -37,7 +38,7 @@ import { type LiveCamera, useLiveCamera } from "../logic/live-camera";
 import { CanvasZoomBar } from "../molecules/canvas-zoom-controls";
 
 export type BoardMinimapProps = {
-  /** 名前を出して移れる区画。中に物がある区画だけを渡す。 */
+  /** 名前を出して移れる区画。まだ物の無い先の区画（empty）も渡す。 */
   areas: readonly BoardArea[];
   /** 区画に入らない物（ふきだし・画面）。地図に薄く描くだけ。 */
   items: readonly CanvasBounds[];
@@ -64,7 +65,7 @@ const MAP_HEIGHT = 140;
 const DRAG_THRESHOLD = 3;
 // 区画のボタンの最小の大きさ（画面の px）。小さな区画でも押せるようにする。
 const AREA_MIN_SIZE = 24;
-// 名前が区画に入らないときに出す印。
+// 区画の印。広い区画では名前と並べ、狭い区画では名前の代わりに出す。
 const AREA_ICONS: Record<BoardArea["key"], LucideIcon> = {
   outcome: Flag,
   mockup: MonitorSmartphone,
@@ -293,20 +294,24 @@ export function BoardMinimap({
                 return (
                   <Hint
                     key={area.key}
-                    label={box.label === "text" ? undefined : name}
+                    label={
+                      box.label === "text" || box.label === "both"
+                        ? undefined
+                        : name
+                    }
                   >
+                    {/* 名前を印にした区画は、指したときに名前を出す。 */}
                     <button
                       type="button"
                       aria-label={t("goTo", { area: name })}
-                      // 名前を印にした区画は、指したときに名前を出す。
                       disabled={disabled}
                       data-empty={area.empty ? "true" : undefined}
                       className={cn(
                         "absolute flex items-start justify-start overflow-hidden rounded-md border p-0.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60",
-                        // 物の無い区画は点線で待たせる。
+                        // 物の無い先の区画は、点線と薄い文字でうっすら待たせる（文字は 4.5:1 を保つ）。
                         area.empty
-                          ? "border-dashed border-line-strong bg-transparent"
-                          : "border-line-strong bg-background/70",
+                          ? "border-dashed border-line-strong bg-transparent text-muted-foreground"
+                          : "border-line-strong bg-background/70 text-foreground",
                       )}
                       style={{
                         left: box.left,
@@ -316,10 +321,26 @@ export function BoardMinimap({
                       }}
                       onClick={() => onAreaSelect(area)}
                     >
-                      {box.label === "text" ? (
+                      {box.label === "both" ? (
+                        <span
+                          data-area-label="both"
+                          className="flex max-w-full items-center rounded-note bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap"
+                          style={{ gap: MINIMAP_LABEL_GAP }}
+                        >
+                          <AreaIcon
+                            aria-hidden="true"
+                            className="shrink-0"
+                            style={{
+                              width: MINIMAP_LABEL_ICON_SIZE,
+                              height: MINIMAP_LABEL_ICON_SIZE,
+                            }}
+                          />
+                          <span className="truncate">{name}</span>
+                        </span>
+                      ) : box.label === "text" ? (
                         <span
                           data-area-label="text"
-                          className="max-w-full truncate rounded-note bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap text-foreground"
+                          className="max-w-full truncate rounded-note bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap"
                         >
                           {name}
                         </span>
@@ -327,7 +348,7 @@ export function BoardMinimap({
                         <AreaIcon
                           data-area-label="icon"
                           aria-hidden="true"
-                          className="shrink-0 text-foreground"
+                          className="shrink-0"
                           style={{
                             width: MINIMAP_LABEL_ICON_SIZE,
                             height: MINIMAP_LABEL_ICON_SIZE,
@@ -342,7 +363,7 @@ export function BoardMinimap({
               ref={viewRef}
               aria-hidden="true"
               data-testid="board-minimap-view"
-              className="pointer-events-none absolute top-0 left-0 rounded-md border-2 border-foreground"
+              className="pointer-events-none absolute top-0 left-0 rounded-md border-2 border-primary"
             />
           </div>
         ) : null}
