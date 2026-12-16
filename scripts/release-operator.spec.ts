@@ -571,3 +571,114 @@ describe("gate で止まった Deploy と次の便", () => {
     ).toBe("deployment-failed");
   });
 });
+
+// deploy-api まで進んで落ちた Deploy（本番を変えた可能性がある失敗）と、その後に develop へ入った直し。
+const failedHead = "c".repeat(40);
+const fixCommit = "d".repeat(40);
+function productionFailureServer({
+  fixBody = "失敗した公開 https://github.com/o/r/actions/runs/88 を直す",
+  ci = { status: "completed", conclusion: "success" } as {
+    status: string;
+    conclusion: string | null;
+  } | null,
+  compareStatus = "ahead",
+  headSha = failedHead,
+  laterFailure = false,
+}: {
+  fixBody?: string | null;
+  ci?: { status: string; conclusion: string | null } | null;
+  compareStatus?: string;
+  headSha?: string;
+  laterFailure?: boolean;
+} = {}) {
+  const gate = gateFailureServer(headSha, "failure");
+  const later = {
+    id: 99,
+    run_attempt: 1,
+    status: "completed",
+    updated_at: "2026-09-28T03:00:00Z",
+    head_sha: "e".repeat(40),
+    path: ".github/workflows/deploy.yml",
+    event: "push",
+    head_branch: "release",
+  };
+  return vi.fn<GitHubApi>(async (method, path, data) => {
+    if (
+      laterFailure &&
+      path.startsWith("/actions/workflows/deploy.yml/runs?")
+    ) {
+      const { workflow_runs } = (await gate(method, path, data)) as {
+        workflow_runs: unknown[];
+      };
+      return { workflow_runs: [later, ...workflow_runs] };
+    }
+    if (path === "/actions/runs/99/attempts/1") return later;
+    if (path.startsWith("/actions/workflows/ci.yml/runs?"))
+      return {
+        workflow_runs: ci
+          ? [
+              {
+                id: 500,
+                run_attempt: 1,
+                updated_at: "2026-09-28T02:00:00Z",
+                head_sha: sha,
+                ...ci,
+              },
+            ]
+          : [],
+      };
+    if (path.startsWith(`/compare/${headSha}...${sha}`))
+      return {
+        status: compareStatus,
+        total_commits: 1,
+        commits: [
+          { sha: fixCommit, commit: { message: "経路を設定から外す" } },
+        ],
+        files: [],
+      };
+    if (path.startsWith(`/commits/${fixCommit}/pulls`))
+      return [
+        {
+          number: 2212,
+          title: "経路を設定から外す",
+          body: fixBody,
+          merged_at: "2026-09-27T04:00:00Z",
+          base: { ref: "develop" },
+        },
+      ];
+    return gate(method, path, data);
+  });
+}
+describe("本番を変えた失敗の後に直しが入った Deploy と次の便", () => {
+  it("失敗の run を名指しした PR が失敗の後に develop へ入り、候補の CI が緑なら、次の便を止めない", async () => {
+    const result = await inspectRelease(productionFailureServer());
+    expect(result.status).toBe("ready");
+    expect(result.fixedAfterProduction).toEqual([
+      expect.objectContaining({
+        run: expect.objectContaining({ id: 88 }),
+        prs: [2212],
+      }),
+    ]);
+  });
+  it.each([
+    ["候補の CI が赤", { ci: { status: "completed", conclusion: "failure" } }],
+    ["候補の CI が実行中", { ci: { status: "in_progress", conclusion: null } }],
+    ["候補の CI が無い", { ci: null }],
+    [
+      "直しの PR が失敗の run を名指ししない",
+      { fixBody: "経路を設定から外す" },
+    ],
+    ["直しの PR の本文が空", { fixBody: null }],
+    [
+      "番号が前方一致するだけの別の run",
+      { fixBody: "https://github.com/o/r/actions/runs/889 を直す" },
+    ],
+    ["候補が失敗の commit を含まない", { compareStatus: "diverged" }],
+    ["失敗の commit のまま develop が進んでいない", { headSha: sha }],
+    ["直しを出した後の便も本番を変えて落ちた", { laterFailure: true }],
+  ])("%s なら止める", async (_, options) => {
+    expect(
+      (await inspectRelease(productionFailureServer(options))).status,
+    ).toBe("deployment-failed");
+  });
+});
