@@ -10,10 +10,7 @@ import {
 } from "@/contracts/board-branch";
 
 export type BranchNavigationKey =
-  | "ArrowUp"
-  | "ArrowDown"
-  | "ArrowLeft"
-  | "ArrowRight";
+  "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
 
 type BranchNote = {
   id: string;

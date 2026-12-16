@@ -2,10 +2,7 @@
 // 入力欄はこれだけを読み、マイクの部品（use-voice-input など）は使える時にだけ遅れて読み込む。
 
 type Availability =
-  | "available"
-  | "downloadable"
-  | "downloading"
-  | "unavailable";
+  "available" | "downloadable" | "downloading" | "unavailable";
 type RecognitionOptions = { langs: string[]; processLocally: boolean };
 
 type SpeechAlternative = { transcript: string };

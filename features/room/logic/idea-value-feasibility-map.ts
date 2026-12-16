@@ -92,14 +92,7 @@ export function getIdeaMapWorldLayout(sizeLevel: number): IdeaMapWorldLayout {
 
 // マップ面の端と角のつまみ。n・s・e・w は上・下・右・左。
 export type IdeaMapResizeHandle =
-  | "n"
-  | "s"
-  | "e"
-  | "w"
-  | "ne"
-  | "nw"
-  | "se"
-  | "sw";
+  "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
 /**
  * つまみを引いた位置（マップ面の中心を原点にしたボード上の px）から、

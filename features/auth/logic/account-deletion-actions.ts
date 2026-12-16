@@ -10,8 +10,7 @@ import { getCurrentUser } from "@/lib/session/current-user";
 
 // reason は、日本語で届く error を訳さずに画面が言い分けるための種類。
 export type AccountDeletionResult =
-  | { ok: true }
-  | { ok: false; error: string; reason?: "principal-changed" };
+  { ok: true } | { ok: false; error: string; reason?: "principal-changed" };
 
 const RETRY =
   "削除を完了できませんでした。接続を確認して、もう一度お試しください。";

@@ -101,8 +101,7 @@ export type RoomPhase = z.infer<typeof RoomPhaseSchema>;
 export type RoomStepPhase = Extract<RoomPhase, { kind: "step" }>;
 
 type RoomPhaseLabelTarget =
-  | RoomPhase
-  | { kind: "step"; phase: number; step: number };
+  RoomPhase | { kind: "step"; phase: number; step: number };
 
 export function getRoomPhaseLabel(phase: RoomPhaseLabelTarget): string {
   if (phase.kind === "lobby") return "開始待ち";

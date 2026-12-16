@@ -19,11 +19,7 @@ const DEFAULT_LANG = "ja-JP";
 export const VOICE_INPUT_MAX_MS = 60_000;
 
 export type VoiceInputStatus =
-  | "unsupported"
-  | "checking"
-  | "idle"
-  | "preparing"
-  | "listening";
+  "unsupported" | "checking" | "idle" | "preparing" | "listening";
 export type VoiceInputError = "denied" | "failed";
 
 /** 失敗を数える。理由は種類だけ（ブラウザが返す error の値は決まった英字の種類名）で、声も文字も送らない。 */

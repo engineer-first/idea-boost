@@ -95,8 +95,7 @@ export function zoomAtScreenPoint(
  * 全体表示のように位置も変えるときはカメラそのものを目指す。
  */
 export type CanvasCameraGoal =
-  | { zoom: number; anchor: CanvasPoint }
-  | { camera: CanvasCamera };
+  { zoom: number; anchor: CanvasPoint } | { camera: CanvasCamera };
 
 // 倍率の差（対数）と位置の差がこれより小さくなったら、目標に着いたとみなす。
 const GOAL_ZOOM_EPSILON = 0.004;
