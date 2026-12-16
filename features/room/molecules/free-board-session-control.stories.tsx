@@ -39,7 +39,7 @@ export const IdleOpen: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: /タイマー・投票・決定/,
+        name: /^タイマー/,
       }),
     );
     await expect(
@@ -60,7 +60,7 @@ export const RunningOpen: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: /タイマー・投票・決定/,
+        name: /^タイマー/,
       }),
     );
   },
@@ -100,7 +100,7 @@ export const DecideOpen: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: /タイマー・投票・決定/,
+        name: /^タイマー/,
       }),
     );
     await expect(
@@ -135,7 +135,7 @@ export const DecidedOpen: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: /タイマー・投票・決定/,
+        name: /^タイマー/,
       }),
     );
     await expect(
@@ -152,7 +152,7 @@ export const PresentOpen: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: /タイマー・投票・決定/,
+        name: /^タイマー/,
       }),
     );
     await expect(
@@ -190,7 +190,7 @@ export const InvestingOpen: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: /タイマー・投票・決定/,
+        name: /^タイマー/,
       }),
     );
     await expect(
@@ -213,7 +213,7 @@ export const GroupingOffOpen: Story = {
   play: async ({ args, canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: /タイマー・投票・決定/,
+        name: /^タイマー/,
       }),
     );
     await userEvent.click(
@@ -239,7 +239,7 @@ export const GroupingLockedOpen: Story = {
   play: async ({ args, canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: /タイマー・投票・決定/,
+        name: /^タイマー/,
       }),
     );
     await userEvent.click(
