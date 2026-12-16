@@ -1268,6 +1268,142 @@ const scenarios: Scenario[] = [
     },
   },
   {
+    id: "multi-after-peer-moved",
+    description:
+      "2枚を選んで動かす直前に、相手がそのうちの1枚を動かし終える（選んだまとまりの移動）",
+    checkpoint: "1-3",
+    async run(actor, peer, record) {
+      const ids = await draggableNotes(actor);
+      const peerIds = new Set(await draggableNotes(peer));
+      const shared = ids.filter((id) => peerIds.has(id));
+      if (shared.length < 2) return;
+      for (let i = 0; i < 10; i++) {
+        const anchor = shared[i % shared.length];
+        const other = shared[(i + 1) % shared.length];
+        const anchorBox = await box(actor, anchor);
+        const otherBox = await box(actor, other);
+        if (!anchorBox || !otherBox) continue;
+        // 掴む付箋を押して選び、Shift を押しながらもう1枚を足す。
+        await actor.page.mouse.click(
+          anchorBox.x + anchorBox.width * 0.4,
+          anchorBox.y + anchorBox.height * 0.4,
+        );
+        await actor.page.keyboard.down("Shift");
+        await actor.page.mouse.click(
+          otherBox.x + otherBox.width * 0.4,
+          otherBox.y + otherBox.height * 0.4,
+        );
+        await actor.page.keyboard.up("Shift");
+        await wait(150);
+        // 相手が動かせなかった回は、この場面にならないので数えない。
+        const peerDrag = await dragNote(peer, other, {
+          dx: 24,
+          dy: 16,
+          steps: 3,
+        });
+        if (!peerDrag) {
+          await actor.page.keyboard.press("Escape");
+          continue;
+        }
+        // 相手の確定が本人へ届く前後（遅延の0〜2倍）で掴む。
+        await wait((latencyMs * 2 * (i % 5)) / 4);
+        const origin = await world(actor, anchor);
+        const since = Date.now();
+        const drag = await dragNote(actor, anchor, offsets[i % 4]);
+        await settle([actor, peer], since);
+        await actor.page.keyboard.press("Escape");
+        if (!drag || !origin) continue;
+        // 掴んだ付箋は離した位置へ。相手が動かした付箋は、相手の位置から同じだけ動く。
+        const delta = {
+          x: drag.expected.x - origin.x,
+          y: drag.expected.y - origin.y,
+        };
+        record(
+          await judge(
+            "multi-after-peer-moved",
+            actor,
+            peer,
+            anchor,
+            since,
+            drag.expected,
+          ),
+        );
+        record(
+          await judge("multi-after-peer-moved", actor, peer, other, since, {
+            x: peerDrag.expected.x + delta.x,
+            y: peerDrag.expected.y + delta.y,
+          }),
+        );
+      }
+    },
+  },
+  {
+    id: "multi-while-peer-holds",
+    description:
+      "相手が1枚を掴んだまま、その付箋を含む2枚を選んで動かし、相手が後から離す",
+    checkpoint: "1-3",
+    async run(actor, peer, record) {
+      const ids = await draggableNotes(actor);
+      const peerIds = new Set(await draggableNotes(peer));
+      const shared = ids.filter((id) => peerIds.has(id));
+      if (shared.length < 2) return;
+      for (let i = 0; i < 6; i++) {
+        const anchor = shared[i % shared.length];
+        const other = shared[(i + 1) % shared.length];
+        const anchorBox = await box(actor, anchor);
+        const otherBox = await box(actor, other);
+        if (!anchorBox || !otherBox) continue;
+        await actor.page.mouse.click(
+          anchorBox.x + anchorBox.width * 0.4,
+          anchorBox.y + anchorBox.height * 0.4,
+        );
+        await actor.page.keyboard.down("Shift");
+        await actor.page.mouse.click(
+          otherBox.x + otherBox.width * 0.4,
+          otherBox.y + otherBox.height * 0.4,
+        );
+        await actor.page.keyboard.up("Shift");
+        await wait(150);
+        const origin = await world(actor, anchor);
+        // 相手は掴んで少し動かし、本人が離した後もしばらく（送り直しの2回分より長く）持ったままにする。
+        const peerDrag = dragNote(peer, other, {
+          dx: 24,
+          dy: 16,
+          steps: 3,
+          holdMs: 6_000,
+        });
+        await wait(500);
+        const since = Date.now();
+        const drag = await dragNote(actor, anchor, offsets[i % 4]);
+        const held = await peerDrag;
+        await settle([actor, peer], since);
+        await wait(2_500);
+        await actor.page.keyboard.press("Escape");
+        if (!drag || !held || !origin) continue;
+        const delta = {
+          x: drag.expected.x - origin.x,
+          y: drag.expected.y - origin.y,
+        };
+        record(
+          await judge(
+            "multi-while-peer-holds",
+            actor,
+            peer,
+            anchor,
+            since,
+            drag.expected,
+          ),
+        );
+        record(
+          await judge("multi-while-peer-holds", actor, peer, other, since, {
+            x: held.expected.x + delta.x,
+            y: held.expected.y + delta.y,
+          }),
+        );
+      }
+    },
+  },
+  {
     id: "same-note-contention",
     description: "2人が同時に同じ付箋を掴む（どちらか一方は必ず負ける）",
     checkpoint: "1-3",

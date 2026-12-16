@@ -469,11 +469,29 @@ function groupMatches(
   );
 }
 
+// 断った理由を、利用者に分かる短い言葉にする。画面は相手との重なりなら最新の版で送り直し、
+// 送り直しても動かせなかったときだけこの文を出す。
+function rejectReason(kind: MoveFailureKind): string {
+  switch (kind) {
+    case "note-unavailable":
+    case "note-revision":
+    case "note-dragging":
+    case "note-locked":
+    case "lock-lost":
+      return "ほかの人の操作と重なり、付箋を動かせませんでした";
+    case "phase-revision":
+    case "map-revision":
+    case "coordinate-space":
+      return "ステップが変わったため、付箋を動かせませんでした";
+    default:
+      return "付箋を動かせませんでした";
+  }
+}
 function reject(
   ctx: HandlerCtx,
   operationId: string,
   failure: MoveFailure,
-  reason = "移動対象の権限・位置・分類が変更されています。もう一度操作してください。",
+  reason = rejectReason(failure.kind),
   existing = false,
 ): void {
   logMoveFailure(failure);
