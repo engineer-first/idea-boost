@@ -133,13 +133,14 @@ export function BoardContext({
         narrowOnly={locationOnNarrowOnly}
         restartWriting={restartWriting}
       />
-      {/* テーマを付けていないルームでは「テーマ未設定」を出さない（2026-12-03 オーナーの指摘）。 */}
+      {/* テーマを付けていないルームでは「テーマ未設定」を出さない（2026-12-03 オーナーの指摘）。
+          2 行になるときは文節で折り、行の長さをそろえる（末尾の数文字だけが次の行に落ちないように）。 */}
       {roomName !== undefined && (roomName !== null || roomNameLoading) ? (
         <p
           data-testid="board-room-theme"
           title={roomName ?? undefined}
           aria-busy={roomNameLoading || undefined}
-          className="board-hud pointer-events-auto mt-2 line-clamp-2 w-fit max-w-full min-w-0 break-words rounded-xl border border-border bg-background px-3 py-1 text-sm shadow-tool max-[639px]:hidden"
+          className="board-hud pointer-events-auto mt-2 line-clamp-2 w-fit max-w-full min-w-0 break-words text-balance [word-break:auto-phrase] rounded-xl border border-border bg-background px-3 py-1 text-sm shadow-tool max-[639px]:hidden"
         >
           {roomNameLoading || roomName === null ? (
             "\u00a0"

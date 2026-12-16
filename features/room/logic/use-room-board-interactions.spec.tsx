@@ -523,7 +523,12 @@ describe("useRoomBoardInteractions cursor input", () => {
       } as unknown as PointerEvent<HTMLDivElement>);
     });
 
-    expect(onCursorMove).toHaveBeenCalledWith({ x: 70, y: 72 }, null);
+    // 拡大で倍率が変わっても、表示中のカメラから逆算した盤面の座標を送る（盤面の左上は 10, 20）。
+    const { x, y, zoom } = result.current.camera;
+    expect(zoom).not.toBe(1);
+    const [sent] = onCursorMove.mock.lastCall ?? [];
+    expect(sent?.x).toBeCloseTo((60 - 10 - x) / zoom, 6);
+    expect(sent?.y).toBeCloseTo((60 - 20 - y) / zoom, 6);
   });
 
   it("2軸マップでは左下を原点にした百分率へ変換する", () => {

@@ -151,6 +151,27 @@ describe("AdvanceNoticeBand", () => {
     },
   );
 
+  // 輪は数字の更新（0.2 秒ごと）を待たず、描画のたびに少しずつ減らす（かくかくさせない）。
+  it("輪は数字の更新の間も、描画ごとに滑らかに減る", () => {
+    setup({ endsAt: NOW + 5000 });
+    const ratio = () =>
+      Number(
+        screen
+          .getByTestId("advance-notice-seconds")
+          .parentElement?.style.getPropertyValue("--left-ratio"),
+      );
+    const seen: number[] = [];
+    for (let frame = 0; frame < 10; frame += 1) {
+      act(() => {
+        vi.advanceTimersByTime(16);
+      });
+      seen.push(ratio());
+    }
+    // 160ms の間に、輪は何度も違う値を通る。
+    expect(new Set(seen).size).toBeGreaterThan(5);
+    expect(seen.at(-1)).toBeCloseTo(1 - 160 / 5000, 2);
+  });
+
   it("残り秒は読み上げの対象にしない", () => {
     setup();
     expect(screen.getByTestId("advance-notice-seconds")).toHaveAttribute(
