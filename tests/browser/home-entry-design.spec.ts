@@ -114,6 +114,10 @@ test("作成ボタンは押した瞬間に反応し、離した場所で取消�
       name: "新しいルームを作成",
       exact: true,
     });
+    // 日本語の字形が無い環境（CI）では、字形が届くと見出しの行数が変わってボタンが下へ動き、
+    // 押した点が外れる。読み込みを終えてから測って押す。
+    await button.waitFor({ state: "visible" });
+    await page.evaluate(() => document.fonts.ready);
     const before = await button.boundingBox();
     if (!before) throw new Error("作成ボタンが見つかりません。");
     const ratio = await button.evaluate((element) => {
@@ -138,8 +142,7 @@ test("作成ボタンは押した瞬間に反応し、離した場所で取消�
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     });
     expect(ratio).toBeGreaterThanOrEqual(4.5);
-    // 測った後に字形の読み込みなどで位置がずれても、押す直前のボタンの中心に合わせる。
-    // ほかの要素が上に重なっていれば、hover がその要素を名指しして失敗する。
+    // 押す直前のボタンの中心に合わせる。ほかの要素が上に重なっていれば、hover がその要素を名指しして失敗する。
     await button.hover();
     await page.mouse.down();
     const pressed = await button.boundingBox();
@@ -160,6 +163,8 @@ test("作成ボタンは押した瞬間に反応し、離した場所で取消�
       name: "新しいルームを作成",
       exact: true,
     });
+    await reducedButton.waitFor({ state: "visible" });
+    await reduced.evaluate(() => document.fonts.ready);
     const staticBounds = await reducedButton.boundingBox();
     if (!staticBounds) throw new Error("作成ボタンが見つかりません。");
     await reducedButton.hover();

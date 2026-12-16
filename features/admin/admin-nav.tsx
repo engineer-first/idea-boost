@@ -4,12 +4,7 @@ import Link from "next/link";
 import { type ReactElement, useEffect, useRef } from "react";
 
 export type AdminSection =
-  | "overview"
-  | "outcomes"
-  | "feedback"
-  | "access"
-  | "audit"
-  | "deletions";
+  "overview" | "outcomes" | "feedback" | "access" | "audit" | "deletions";
 
 const ITEMS: Array<{ key: AdminSection; href: string; label: string }> = [
   { key: "overview", href: "/admin", label: "概要" },

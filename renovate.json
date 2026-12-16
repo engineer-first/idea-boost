@@ -123,11 +123,6 @@
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["assemblyscript"],
       "automerge": true
-    },
-    {
-      "description": "Biomeの2.6.11以降を止める。更新のPR（#2236）が必須チェックに2回落ちたため（1回目は2.6.11の整形との差でlint、2回目はBiomeと関係のないホームの作成ボタンのテストの揺れ）。外す条件は #2237（揺れを直し、2.6.11の整形を入れる）。package.json の版も2.6.10に固定し、週1回のlockfileメンテナンスが先に上げないようにする。外すときは範囲に戻す",
-      "matchPackageNames": ["@biomejs/biome"],
-      "allowedVersions": "<2.6.11"
     }
   ]
 }

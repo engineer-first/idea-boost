@@ -20,10 +20,7 @@ import {
 } from "../logic/vote-badge";
 
 export type DotVoteStickerState =
-  | "preview"
-  | "pending"
-  | "confirmed"
-  | "result";
+  "preview" | "pending" | "confirmed" | "result";
 
 type DotVoteStickerProps = {
   kind: DotVoteKind;

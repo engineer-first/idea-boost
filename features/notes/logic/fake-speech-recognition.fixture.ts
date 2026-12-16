@@ -2,10 +2,7 @@
 // available() / install() の返り値と、認識の開始・結果・終了を外から起こせる。
 
 type Availability =
-  | "available"
-  | "downloadable"
-  | "downloading"
-  | "unavailable";
+  "available" | "downloadable" | "downloading" | "unavailable";
 type Options = { langs: string[]; processLocally: boolean };
 
 export type FakeSpeechRecognition = {

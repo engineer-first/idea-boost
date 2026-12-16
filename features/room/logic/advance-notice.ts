@@ -9,8 +9,7 @@ import type { AdvanceNotice } from "@/contracts/room-protocol";
 
 // 予告を出せる工程。流れのステップと、投票・決定へ進むフリーボード。
 export type AdvanceFromPhase =
-  | RoomStepPhase
-  | Extract<RoomPhase, { kind: "free" }>;
+  RoomStepPhase | Extract<RoomPhase, { kind: "free" }>;
 
 // 「次のステップへ」で進む先。RoomDO と同じく、ボードに並べるステップ（外したステップは
 // 並ばず、並べ替えたルームはその順、ADR 0045）の次の位置。最終ステップの次は無い

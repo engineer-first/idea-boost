@@ -31,11 +31,7 @@ export type ConnectPrdDoc = (doc: Y.Doc) => PrdDocConnection;
  * - closed: サーバーが閉じた。読み込み直すまで書けない
  */
 export type PrdDocStatus =
-  | "connecting"
-  | "synced"
-  | "offline"
-  | "unreachable"
-  | "closed";
+  "connecting" | "synced" | "offline" | "unreachable" | "closed";
 /** 最初の同期をこれだけ待っても終わらなければ、つながらないと知らせる。 */
 export const PRD_DOC_UNREACHABLE_MS = 12_000;
 /**
