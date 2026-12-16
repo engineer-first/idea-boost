@@ -1,5 +1,6 @@
 "use client";
 
+import { Star } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type CSSProperties, type ReactNode, type Ref, useId } from "react";
 import {
@@ -18,6 +19,14 @@ const MAP_GRID_STYLE = {
     "linear-gradient(to right, color-mix(in oklab, var(--ib-color-muted) 18%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklab, var(--ib-color-muted) 18%, transparent) 1px, transparent 1px)",
   backgroundSize: "10% 10%",
 } satisfies CSSProperties;
+
+// 右上（価値が高く、実現しやすい）ほど濃く塗り、読まなくても狙い目の向きが分かるようにする。
+const MAP_AIM_STYLE = {
+  backgroundImage:
+    "linear-gradient(to top right, transparent 40%, color-mix(in oklab, var(--ib-color-primary) 24%, transparent))",
+} satisfies CSSProperties;
+const MAP_AIM_STAR_SIZE = 32;
+const MAP_AIM_STAR_INSET = 16;
 
 const AXIS_ARROW_PATH = "M -6 -6 L 0 0 L -6 6";
 const AXIS_COLORS = {
@@ -264,6 +273,22 @@ export function IdeaValueFeasibilityMap({
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[inherit] border border-border"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit]"
+          data-testid="idea-value-feasibility-map-aim"
+          style={MAP_AIM_STYLE}
+        />
+        <Star
+          aria-hidden="true"
+          className="pointer-events-none absolute fill-current text-primary"
+          style={{
+            top: MAP_AIM_STAR_INSET,
+            right: MAP_AIM_STAR_INSET,
+            width: MAP_AIM_STAR_SIZE,
+            height: MAP_AIM_STAR_SIZE,
+          }}
         />
         {settings.background === "grid" ? (
           <div
