@@ -243,6 +243,63 @@ button.peer:hover {
   }
 }
 
+/* AI の席。付箋と参加者一覧の AI の印（水色の丸とひし形）を、人の顔と同じ大きさにする。 */
+.aiSeat {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ib-color-ai-seat-soft);
+  color: var(--ib-color-ai-seat);
+}
+.aiSeatMark {
+  width: 22%;
+  height: 22%;
+  rotate: 45deg;
+  background: var(--ib-color-ai-seat);
+}
+/* まだ誰の AI も座っていない空き席。枠線は足さず、薄い面と＋で空いていることを示す。 */
+.aiSeat[data-empty="true"] {
+  background: color-mix(
+    in oklab,
+    var(--ib-color-ai-seat-soft) 60%,
+    transparent
+  );
+  transition: background-color 120ms ease-out;
+}
+.aiSeatPlus {
+  width: 30%;
+  height: 30%;
+}
+.aiInvite {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+.aiInvite .name {
+  color: var(--ib-color-ai-seat);
+}
+.aiInvite:not(:disabled):hover .aiSeat {
+  background: var(--ib-color-ai-seat-soft);
+}
+.aiInvite:focus-visible {
+  outline: 2px solid var(--ib-color-primary);
+  outline-offset: 5px;
+}
+.aiInvite:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
 @keyframes appear {
   from {
     opacity: 0;

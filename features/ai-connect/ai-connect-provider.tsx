@@ -20,9 +20,9 @@ import {
   type AiConnectDialogState,
 } from "./ai-connect-dialog";
 
-/** どの画面の入口から開いたか（計測の値）。return はログインから戻って開き直した。 */
+/** どの画面の入口から開いたか（計測の値）。lobby は開始待ちの空き席。return はログインから戻って開き直した。 */
 export type AiConnectEntry =
-  "home" | "board" | "free-board" | "outcome" | "page" | "return";
+  "home" | "lobby" | "board" | "free-board" | "outcome" | "page" | "return";
 
 /**
  * 続きのキャンバスにいる間、「自分の AI をつなぐ」に待ち受けを始める 1 行を出す（ADR 0057）。

@@ -68,6 +68,15 @@ export const HostSolo: Story = {
   args: { members: buildMembers(1, ME) },
 };
 
+export const HostSoloWithAiInvite: Story = {
+  name: "操作中の参加者・1 人・AI の空き席とキャラの名乗り",
+  args: {
+    members: buildMembers(1, ME),
+    onInviteAi: fn(),
+    introduceCharacter: true,
+  },
+};
+
 export const HostSix: Story = {
   name: "操作中の参加者・6 人",
   args: { members: buildMembers(6, ME) },
@@ -266,6 +275,7 @@ export const AvatarChanging: Story = {
 export const HostFour: Story = {
   name: "円卓風・4人",
   args: {
+    onInviteAi: fn(),
     members: buildLobbyMembers(4, ME),
     roomName: buildRoomNameControls({ name: "チームのアイデア会議" }),
     displayName: {
@@ -285,6 +295,7 @@ export const HostFour: Story = {
 export const HostTwenty: Story = {
   name: "最大20人",
   args: {
+    onInviteAi: fn(),
     ...HostFour.args,
     members: buildLobbyMembers(20, ME),
   },

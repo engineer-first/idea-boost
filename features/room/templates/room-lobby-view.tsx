@@ -30,6 +30,7 @@ import type { RoomNameControls } from "../logic/use-room-name";
 import type { SkippedStepsControls } from "../logic/use-skipped-steps";
 import type { StartPhaseControls } from "../logic/use-start-phase";
 import type { StepMinutesControls } from "../logic/use-step-minutes";
+import { BoardCharacter } from "../molecules/board-character";
 import { BoardFailureNotice } from "../molecules/board-failure-notice";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { LobbyFlowGuide } from "../molecules/lobby-flow-guide";
@@ -90,6 +91,12 @@ export type RoomLobbyViewProps = {
   // 見える中身（全体の流れ・進み方の説明・選択肢）を描かない。既定は決まっている。
   settingsLoaded?: boolean;
   // 開始待ちの「AI に相談」。AI を使えない環境やサーバーでは state が null で欄を出さない。
+  // 自分の AI を入れる空き席を押したとき（自分の AI をつなぐ画面を開く）。渡さない画面では空き席を出さない。
+  onInviteAi?: () => void;
+  // ルームに入った AI の席の数（ADR 0055）。参加メンバーの並びに AI として出す。
+  aiSeatCount?: number;
+  // キャラ（ひらめ）がこの端末で初めて名乗るとき。開始待ちのこの 1 回だけ名前を言う。
+  introduceCharacter?: boolean;
   recipeConsult?: RecipeConsultControls & {
     apply: (
       recipeId: RoomRecipeId,
@@ -128,9 +135,13 @@ export function RoomLobbyView({
   boardMode,
   startPhase,
   noteStyle,
+  onInviteAi,
+  aiSeatCount = 0,
+  introduceCharacter = false,
 }: RoomLobbyViewProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobby");
+  const tCharacter = useTranslations("app.character");
   const isRemovingMember = memberRemoval?.pending ?? false;
   const isDisconnected = connectionStatus !== "open";
   const isConnectionStopped =
@@ -269,32 +280,38 @@ export function RoomLobbyView({
                 ) : null}
               </div>
             </div>
-            {members.length === 0 ? (
-              <p className={styles.empty}>{t("waiting")}</p>
-            ) : (
-              <LobbyMembers
-                members={members}
-                currentUserId={currentUserId}
-                connectedUserIds={connectedUserIds}
-                avatarChange={isLobby(phase) ? avatarChange : undefined}
-                avatarDescriptionId={avatarDescriptionId}
-                disabled={disabled}
-                nameDisabled={displayName?.disabled || displayName?.pending}
-                onEditSelf={displayName?.request}
-                onSelectMember={
-                  memberRemoval
-                    ? (userId) => {
-                        memberTriggerRef.current =
-                          document.activeElement instanceof HTMLElement
-                            ? document.activeElement
-                            : null;
-                        memberRemoval.request(userId);
-                      }
-                    : undefined
-                }
-              />
-            )}
+            <LobbyMembers
+              members={members}
+              aiSeatCount={aiSeatCount}
+              onInviteAi={onInviteAi}
+              currentUserId={currentUserId}
+              connectedUserIds={connectedUserIds}
+              avatarChange={isLobby(phase) ? avatarChange : undefined}
+              avatarDescriptionId={avatarDescriptionId}
+              disabled={disabled}
+              nameDisabled={displayName?.disabled || displayName?.pending}
+              onEditSelf={displayName?.request}
+              onSelectMember={
+                memberRemoval
+                  ? (userId) => {
+                      memberTriggerRef.current =
+                        document.activeElement instanceof HTMLElement
+                          ? document.activeElement
+                          : null;
+                      memberRemoval.request(userId);
+                    }
+                  : undefined
+              }
+            />
           </div>
+          {/* キャラは、この端末で初めての開始待ちで 1 回だけ名乗る。 */}
+          {introduceCharacter ? (
+            <div className={styles.character}>
+              <BoardCharacter
+                message={t("characterIntro", { name: tCharacter("name") })}
+              />
+            </div>
+          ) : null}
         </section>
 
         <section

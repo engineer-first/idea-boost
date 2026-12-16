@@ -215,10 +215,9 @@
     "roomFallback": "ルーム待機室",
     "unsetTheme": "テーマ未設定",
     "editTheme": "テーマを変更",
-    "readyHeadingFirst": "メンバーが揃ったら、",
+    "readyHeadingFirst": "準備ができたら、",
     "readyHeadingSecond": "はじめよう。",
     "memberHeading": "参加メンバー",
-    "waiting": "メンバーの参加を待っています。",
     "inviteHeadingFirst": "メンバーを",
     "inviteHeadingSecond": "招待",
     "inviteCode": "招待コード",
@@ -229,7 +228,8 @@
     "privacyLink": "保存とプライバシーについて（別タブ）",
     "leaving": "退出中…",
     "leave": "退出する",
-    "memberCount": "{count}人"
+    "memberCount": "{count}人",
+    "characterIntro": "ぼくは{name}。進め方を案内するね。"
   },
   "connection": {
     "disconnected": "接続が切れました",
@@ -1821,7 +1821,9 @@
     "avatarConnectionLost": "接続が切れました。再接続後にアイコンを確認してください。",
     "avatarSendFailed": "送信できませんでした。接続を確認して、もう一度お試しください。",
     "avatarResultUnknown": "結果を確認できませんでした。現在のアイコンを確認して、もう一度お試しください。",
-    "avatarGenericError": "アイコンを変更できませんでした。もう一度お試しください。"
+    "avatarGenericError": "アイコンを変更できませんでした。もう一度お試しください。",
+    "inviteAi": "自分の AI を入れる",
+    "aiSeat": "AI"
   },
   "roomEntryPreview": {
     "participantCount": "参加者 {count}人",
@@ -2410,5 +2412,8 @@
     "decided": "決定",
     "board": "盤面を見る",
     "started": "進めています"
+  },
+  "character": {
+    "name": "ひらめ"
   }
 }

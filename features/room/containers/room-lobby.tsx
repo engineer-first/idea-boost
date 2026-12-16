@@ -19,6 +19,7 @@ import type { ServerMessage } from "@/contracts/room-protocol";
 import { getRoomRecipe, type RoomRecipeId } from "@/contracts/room-recipes";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StartPhase } from "@/contracts/start-phase";
+import { useAiConnect, useAiConnectRefreshOn } from "@/features/ai-connect";
 import type { DisplayNameResult } from "@/features/auth";
 // スタート画面（ロビー）のコンテナ。関心ごとの hook を束ねて view に渡す。
 //   - WebSocket 接続と切断時の遷移: use-room-connection
@@ -54,6 +55,7 @@ import type { Member } from "../logic/room-reducer";
 import { applyRoomSetup } from "../logic/room-setup";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardMode } from "../logic/use-board-mode";
+import { useCharacterIntroduction } from "../logic/use-character-introduction";
 import { useFlowSteps } from "../logic/use-flow-steps";
 import { useIdeaMapSettings } from "../logic/use-idea-map-settings";
 import { useLeaveRoom } from "../logic/use-leave-room";
@@ -519,9 +521,19 @@ export function RoomLobby({
   // 右下の「スタート」「退出する」を通知で隠さないよう、開始待ちの画面にいる間は上中央に出す。
   // 入室確認の背景に描く同じ画面（押せる操作が無い）では替えない。
   useToasterPosition("top-center");
+  // 自分の AI を入れる空き席。AI をつなげない画面（入口の無いログイン状態）では出さない。
+  const aiConnect = useAiConnect();
+  // 自分の AI がルームに入った・外れたら、開いている「自分の AI をつなぐ」の表示を今に合わせる（盤面と同じ）。
+  useAiConnectRefreshOn(
+    roomState.aiSeats.map(({ seatId }) => seatId).join(","),
+  );
+  const introduceCharacter = useCharacterIntroduction();
 
   return (
     <RoomLobbyView
+      aiSeatCount={roomState.aiSeats.length}
+      onInviteAi={aiConnect ? () => aiConnect.open("lobby") : undefined}
+      introduceCharacter={introduceCharacter}
       failureNotice={
         lobbyFailure
           ? { message: lobbyFailure, onDismiss: () => setLobbyFailure(null) }

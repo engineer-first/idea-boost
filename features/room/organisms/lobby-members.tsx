@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Repeat } from "lucide-react";
+import { Pencil, Plus, Repeat } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Spinner } from "@/components/ui/spinner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -23,7 +23,25 @@ export type LobbyMembersProps = {
   onSelectMember?: (userId: string) => void;
   avatarChange?: RoomAvatarControls;
   avatarDescriptionId?: string;
+  // ルームに入った AI の席の数（ADR 0055）。人の後ろに AI として並べる。
+  aiSeatCount?: number;
+  // 渡すと、最後に「自分の AI を入れる」空き席を置き、1 人でも 1 人＋AI でも始められると形で見せる。
+  onInviteAi?: () => void;
 };
+
+// AI の席と空き席を並べるのは、人と合わせて 4 席（人の顔を大きく出す並び）に収まる間だけ。
+// 1 人でも 1 人＋AI でも始められると見せるための席なので、人が多いルームでは並びを変えない。
+export const LOBBY_SEATS_WITH_AI_MAX = 4;
+
+export function lobbyExtraSeats(
+  memberCount: number,
+  aiSeatCount: number,
+  canInvite: boolean,
+): { aiSeats: number; invite: boolean } {
+  const room = Math.max(0, LOBBY_SEATS_WITH_AI_MAX - memberCount);
+  const aiSeats = Math.min(aiSeatCount, room);
+  return { aiSeats, invite: canInvite && aiSeats < room };
+}
 
 // PC では待機領域の幅からも上限を決め、列に収まらない大きさにしない。
 const AVATAR_SIZE =
@@ -39,18 +57,23 @@ export function LobbyMembers({
   onSelectMember,
   avatarChange,
   avatarDescriptionId,
+  aiSeatCount = 0,
+  onInviteAi,
 }: LobbyMembersProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyMembers");
   const memberMessages = useTranslations("app.boardMemberRemoval") as (
     key: string,
   ) => string;
+  // 並べる席の数。AI の席と空き席も、人と同じ大きさの 1 席として数える。
+  const extra = lobbyExtraSeats(
+    members.length,
+    aiSeatCount,
+    onInviteAi !== undefined,
+  );
+  const seatCount = members.length + extra.aiSeats + (extra.invite ? 1 : 0);
   const density =
-    members.length <= 4
-      ? "spacious"
-      : members.length <= 10
-        ? "medium"
-        : "compact";
+    seatCount <= 4 ? "spacious" : seatCount <= 10 ? "medium" : "compact";
   const size = density === "spacious" ? 192 : density === "medium" ? 112 : 96;
   return (
     <TooltipProvider>
@@ -58,7 +81,7 @@ export function LobbyMembers({
         aria-label={t("participants")}
         data-testid="room-members"
         data-density={density}
-        data-count={members.length}
+        data-count={seatCount}
         className={styles.members}
       >
         {members.map((member) => {
@@ -189,6 +212,44 @@ export function LobbyMembers({
             </div>
           );
         })}
+        {Array.from({ length: extra.aiSeats }, (_, index) => (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: AI の席は名前も持ち主も配らないので、並びの位置で区別する
+            key={index}
+            className={styles.member}
+            data-testid="lobby-ai-seat"
+          >
+            <span
+              aria-hidden="true"
+              className={styles.aiSeat}
+              style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}
+            >
+              <span className={styles.aiSeatMark} />
+            </span>
+            <span className={styles.name}>{t("aiSeat")}</span>
+          </div>
+        ))}
+        {extra.invite ? (
+          <div className={styles.member}>
+            <button
+              type="button"
+              className={styles.aiInvite}
+              disabled={disabled}
+              onClick={onInviteAi}
+              data-testid="lobby-invite-ai"
+            >
+              <span
+                aria-hidden="true"
+                className={styles.aiSeat}
+                data-empty="true"
+                style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}
+              >
+                <Plus className={styles.aiSeatPlus} />
+              </span>
+              <span className={styles.name}>{t("inviteAi")}</span>
+            </button>
+          </div>
+        ) : null}
       </fieldset>
     </TooltipProvider>
   );

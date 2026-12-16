@@ -496,7 +496,7 @@ test.each(
       name:
         story === "host-twenty"
           ? "参加メンバー"
-          : "メンバーが揃ったら、はじめよう。",
+          : "準備ができたら、はじめよう。",
       exact: true,
     });
     const backgrounds = await stage.evaluate((element) =>
