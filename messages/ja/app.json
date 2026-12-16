@@ -1564,7 +1564,8 @@
     "disabledTitle": "通知音: OFF（この端末のみ）",
     "label": "タイマー通知音",
     "errorLabel": "通知音の再生エラー",
-    "dismiss": "案内を閉じる"
+    "dismiss": "案内を閉じる",
+    "volume": "通知音の音量"
   },
   "boardReaction": {
     "label": "リアクション",

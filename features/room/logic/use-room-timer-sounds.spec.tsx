@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TimerState } from "@/contracts/room-protocol";
 import {
   ROOM_TIMER_SOUND_STORAGE_KEY,
+  ROOM_TIMER_SOUND_VOLUME_STORAGE_KEY,
   useRoomTimerSounds,
 } from "./use-room-timer-sounds";
 
@@ -13,6 +14,8 @@ type StartedTone = {
 };
 
 const startedTones: StartedTone[] = [];
+// 鳴らした音ごとの、いちばん大きい音量（エンベロープの山）。
+const peakGains: number[] = [];
 const audioContexts: FakeAudioContext[] = [];
 let nowMs = 1_720_000_000_000;
 let rejectResume = false;
@@ -43,10 +46,12 @@ class FakeAudioContext {
   }
 
   createGain(): GainNode {
+    const index = peakGains.push(0) - 1;
     const gain = {
       value: 0,
       setValueAtTime(value: number) {
         this.value = value;
+        peakGains[index] = Math.max(peakGains[index], value);
       },
       linearRampToValueAtTime(value: number) {
         this.value = value;
@@ -180,6 +185,7 @@ beforeEach(() => {
   rejectResume = false;
   resumeGate = null;
   startedTones.length = 0;
+  peakGains.length = 0;
   audioContexts.length = 0;
   localStorage.clear();
   // 既存の検証は、利用者が明示的に消音した状態から始める。
@@ -205,6 +211,42 @@ function deferResume(): () => void {
   });
   return release;
 }
+
+describe("useRoomTimerSounds の音量", () => {
+  it("既定の音量は今までと同じ大きさで鳴らす", async () => {
+    const { result } = setup({ status: "idle" });
+    expect(result.current.volume).toBe(0.5);
+    await act(async () => {
+      await result.current.onEnable();
+    });
+    expect(Math.max(...peakGains)).toBeCloseTo(0.04, 6);
+  });
+
+  it("音量を変えると、次の音からその大きさで鳴らし、この端末に保存する", async () => {
+    const { result, unmount } = setup({ status: "idle" });
+    await enableSounds(result);
+    peakGains.length = 0;
+    await act(async () => {
+      result.current.onVolumeChange(1);
+      await Promise.resolve();
+    });
+    expect(result.current.volume).toBe(1);
+    // 変えた大きさを、試しに短く鳴らして聞かせる。
+    expect(startedTones.length).toBeGreaterThan(0);
+    expect(Math.max(...peakGains)).toBeCloseTo(0.08, 6);
+    expect(localStorage.getItem(ROOM_TIMER_SOUND_VOLUME_STORAGE_KEY)).toBe("1");
+    unmount();
+
+    const next = setup({ status: "idle" });
+    expect(next.result.current.volume).toBe(1);
+  });
+
+  it("保存された音量が壊れていたら、既定の大きさに戻す", () => {
+    localStorage.setItem(ROOM_TIMER_SOUND_VOLUME_STORAGE_KEY, "abc");
+    const { result } = setup({ status: "idle" });
+    expect(result.current.volume).toBe(0.5);
+  });
+});
 
 describe("useRoomTimerSounds", () => {
   it.each([2_000, 2_001])(

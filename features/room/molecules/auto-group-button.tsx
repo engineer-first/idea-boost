@@ -1,8 +1,8 @@
 "use client";
 
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { LoaderCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -45,6 +45,40 @@ export type AutoGroupButtonProps = {
   side?: "top" | "right";
 };
 
+// 「AI の学習に使われません」を、初めて見たときに吹き出しで出しておく長さ。
+const NO_TRAINING_INTRO_MS = 4000;
+const NO_TRAINING_INTRO_STORAGE_KEY = "ai-no-training-intro-seen";
+
+// 初めてボタンを見たときだけ、数秒の間 true を返す。同じ端末では 2 回目から出さない。
+// 記録は本人の端末だけの便利さなので localStorage に置き、読めないときは出さない。
+function useNoTrainingIntro(enabled: boolean): {
+  visible: boolean;
+  dismiss: () => void;
+} {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    try {
+      if (window.localStorage.getItem(NO_TRAINING_INTRO_STORAGE_KEY) === "1")
+        return;
+      window.localStorage.setItem(NO_TRAINING_INTRO_STORAGE_KEY, "1");
+    } catch {
+      return;
+    }
+    setVisible(true);
+  }, [enabled]);
+  // 消す時計は出ている間だけ持つ。効果が付け直されても出たままにならない。
+  useEffect(() => {
+    if (!visible) return;
+    const timer = window.setTimeout(
+      () => setVisible(false),
+      NO_TRAINING_INTRO_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [visible]);
+  return { visible: enabled && visible, dismiss: () => setVisible(false) };
+}
+
 // カードの 1 グループに見本として出す付箋の枚数。
 const SAMPLE_COUNT = 2;
 
@@ -69,6 +103,7 @@ export function AutoGroupButton({
   side = "top",
 }: AutoGroupButtonProps) {
   const t = useTranslations("app.autoGrouping");
+  const noTraining = useTranslations("app.aiNoTraining");
   const descriptionId = useId();
   const titleId = useId();
   const styleName = useId();
@@ -81,6 +116,17 @@ export function AutoGroupButton({
       : unavailable
         ? t(reason === "limit" ? "limit" : "disabled")
         : t(status);
+  // AI を使わない環境では、AI に送らないので添えない。
+  const mentionsNoTraining = !(unavailable && reason === "disabled");
+  // 進行バーの形では常設せず、初めて見たときに数秒だけ吹き出しで出し、あとは指したときのヒントに含める。
+  const intro = useNoTrainingIntro(variant === "bar" && mentionsNoTraining);
+  const [hintOpen, setHintOpen] = useState(false);
+  const noTrainingLine = (
+    <span className="inline-flex items-center gap-1">
+      <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
+      {noTraining("short")}
+    </span>
+  );
   const groups = proposal?.groups ?? [];
   const canApply =
     connected &&
@@ -130,7 +176,25 @@ export function AutoGroupButton({
             </PopoverTrigger>
           </Hint>
         ) : (
-          <Hint label={description}>
+          <Hint
+            label={
+              intro.visible ? (
+                noTrainingLine
+              ) : mentionsNoTraining ? (
+                <span className="flex flex-col gap-1">
+                  {description}
+                  {noTrainingLine}
+                </span>
+              ) : (
+                description
+              )
+            }
+            open={intro.visible || hintOpen}
+            onOpenChange={(next) => {
+              setHintOpen(next);
+              if (!next) intro.dismiss();
+            }}
+          >
             {/* 押せない間も理由を出せるよう、ヒントは外側の枠で受ける。 */}
             <span className="inline-flex">
               <PopoverTrigger asChild>
@@ -262,11 +326,8 @@ export function AutoGroupButton({
       </Popover>
       <span id={descriptionId} className="sr-only">
         {description}
+        {mentionsNoTraining ? ` ${noTraining("short")}` : null}
       </span>
-      {/* AI を使わない環境では、AI に送らないので添えない。道具欄に置く形では添えない（カードの中に出す）。 */}
-      {(unavailable && reason === "disabled") || variant === "tool" ? null : (
-        <AiNoTrainingNote compact className="px-1 max-[639px]:justify-center" />
-      )}
     </>
   );
 }

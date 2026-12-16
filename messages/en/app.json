@@ -1798,7 +1798,8 @@
     "disabledTitle": "Timer sound: OFF (this device only)",
     "label": "Timer sound",
     "errorLabel": "Timer sound playback error",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "volume": "Notification volume"
   },
   "boardReaction": {
     "label": "Reactions",

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Volume2, VolumeX } from "lucide-react";
+import { CircleAlert, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ export function TimerSoundControl({
   playbackBlocked,
   onEnable,
   onMute,
-}: TimerSoundControls) {
+}: Omit<TimerSoundControls, "volume" | "onVolumeChange">) {
   const t = useTranslations("app.boardTimerSound");
   const errorId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -115,5 +115,31 @@ export function TimerSoundControl({
         </Button>
       </fieldset>
     </>
+  );
+}
+
+// 通知音の大きさ。この端末に保存し、動かすと選んだ大きさで短く鳴る（use-room-timer-sounds）。
+export function TimerSoundVolume({
+  volume,
+  onVolumeChange,
+}: Pick<TimerSoundControls, "volume" | "onVolumeChange">) {
+  const t = useTranslations("app.boardTimerSound");
+  const percent = Math.round(volume * 100);
+  return (
+    <div className="flex h-8 items-center gap-2 px-2 text-muted-foreground">
+      <Volume1 aria-hidden="true" className="size-4 shrink-0" />
+      <input
+        type="range"
+        aria-label={t("volume")}
+        aria-valuetext={`${percent}%`}
+        min={0}
+        max={100}
+        step={10}
+        value={percent}
+        className="h-6 min-w-0 flex-1 cursor-pointer accent-primary"
+        onChange={(event) => onVolumeChange(Number(event.target.value) / 100)}
+      />
+      <Volume2 aria-hidden="true" className="size-4 shrink-0" />
+    </div>
   );
 }

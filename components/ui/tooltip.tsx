@@ -76,6 +76,9 @@ type HintProps = Omit<
   side?: React.ComponentProps<typeof TooltipPrimitive.Content>["side"];
   align?: React.ComponentProps<typeof TooltipPrimitive.Content>["align"];
   contentClassName?: string;
+  // 開くかを親が決めるとき（初めてだけ数秒出す、など）。渡さなければ指す・移るで開く。
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 // フォーカスでヒントを出すのは、Tab・矢印キーで移ったときだけにする。
@@ -116,7 +119,17 @@ function trackInput() {
 // Dialog の Trigger などの asChild の中に置けるよう、受け取った props と ref はボタンへ渡す。
 const Hint = React.forwardRef<HTMLButtonElement, HintProps>(
   (
-    { label, children, side, align, contentClassName, onFocus, ...props },
+    {
+      label,
+      children,
+      side,
+      align,
+      contentClassName,
+      onFocus,
+      open,
+      onOpenChange,
+      ...props
+    },
     ref,
   ) => {
     const inside = React.useContext(InsideProvider);
@@ -133,7 +146,7 @@ const Hint = React.forwardRef<HTMLButtonElement, HintProps>(
         } as React.HTMLAttributes<HTMLElement>)
       : children;
     const hint = (
-      <Tooltip open={empty ? false : undefined}>
+      <Tooltip open={empty ? false : open} onOpenChange={onOpenChange}>
         <TooltipTrigger
           ref={ref}
           asChild

@@ -56,6 +56,16 @@
   transition: transform 240ms;
 }
 
+/* 出てきたときに、キャラが 2 回だけ小さく弾んで手招きし、入口の札も 1 回だけ跳ねる。
+   気づいてもらうためで、動き続けない（うるさくしない）。 */
+.character:not([data-engaged="true"]) .characterImage {
+  animation: character-greet 900ms ease-in-out 600ms 2;
+}
+
+.character:not([data-engaged="true"]) .teaser {
+  animation: teaser-hop 700ms cubic-bezier(0.22, 1, 0.36, 1) 1500ms 1;
+}
+
 .character[data-engaged="true"] .characterImage {
   animation: character-bob 3.6s ease-in-out infinite;
 }
@@ -422,6 +432,29 @@
   }
 }
 
+@keyframes character-greet {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  30% {
+    transform: translateY(-8px) rotate(-6deg);
+  }
+  60% {
+    transform: translateY(0) rotate(4deg);
+  }
+}
+
+@keyframes teaser-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-6px);
+  }
+}
+
 @keyframes halo-breathe {
   0%,
   100% {
@@ -615,6 +648,8 @@
   .character,
   .characterHalo,
   .characterImage,
+  .character:not([data-engaged="true"]) .characterImage,
+  .character:not([data-engaged="true"]) .teaser,
   .cloudEntrance,
   .cloud[data-stage="words"],
   .word,
