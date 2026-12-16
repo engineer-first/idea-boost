@@ -591,6 +591,76 @@ describe("成果から PRD を組み立てるグラフ", () => {
     });
   });
 
+  // 盤面の画面などを選んで頼んだカードは、つなぐ線をその物から出す（メンバーの指摘、12/15）。
+  describe("選んだ物から線を出す", () => {
+    it("選んだ盤面の物の鍵を anchors として持ち、全員に返す。中身は返さない", async () => {
+      const room = await complete();
+      const anchors = [
+        "image:6b7c0f4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+        "note:7c8d1e2f-3a4b-4c5d-8e6f-1a2b3c4d5e6f",
+        "decision:3",
+        "prd",
+        "outcome:map",
+      ];
+      const response = await request(room.roomId, host, {
+        action: "create",
+        kind: "prompt",
+        parents: [GRAPH_ROOT_ID],
+        instruction: "これもっとシンプルにしたい",
+        context: [{ kind: "image", text: "画面 1" }],
+        anchors,
+        x: 0,
+        y: 0,
+      });
+      expect(response.status).toBe(200);
+      const placed = ((await response.json()) as GraphResponse).cards.at(-1);
+      expect(placed?.anchors).toEqual(anchors);
+      // ほかの閲覧者にも、どこから線を出すかは返す（添えた物の中身は返さない）。
+      const seen = (await (
+        await request(room.roomId, guest)
+      ).json()) as GraphResponse;
+      expect(seen.cards.at(-1)?.anchors).toEqual(anchors);
+      expect(JSON.stringify(seen)).not.toContain("画面 1");
+      // 選ばずに置いたカードは anchors を持たない。
+      const plain = await create(room.roomId, { instruction: "選ばない" });
+      expect(plain.anchors).toBeUndefined();
+      room.socket.ws.close();
+    });
+
+    it("知らない形・多すぎる・重複した鍵は 400 で拒み、カードを置かない", async () => {
+      const room = await complete();
+      const base = {
+        action: "create",
+        kind: "prompt",
+        parents: [GRAPH_ROOT_ID],
+        instruction: "まとめて",
+        x: 0,
+        y: 0,
+      };
+      for (const anchors of [
+        ["graph:6b7c0f4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+        ["image:"],
+        ["decision:4"],
+        ["note:<script>"],
+        ["prd", "prd"],
+        Array.from(
+          { length: GRAPH_CONTEXT_ITEMS_MAX + 1 },
+          (_, index) =>
+            `note:00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+        ),
+        "prd",
+      ])
+        expect(
+          (await request(room.roomId, host, { ...base, anchors })).status,
+        ).toBe(400);
+      const graph = (await (
+        await request(room.roomId)
+      ).json()) as GraphResponse;
+      expect(graph.cards).toHaveLength(0);
+      room.socket.ws.close();
+    });
+  });
+
   describe("モックアップの画面", () => {
     // 1x1 の PNG。
     const png =

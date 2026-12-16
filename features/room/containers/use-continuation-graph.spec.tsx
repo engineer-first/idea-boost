@@ -229,6 +229,8 @@ function othersOf(
       { kind: "note", text: "夜も使いたい" },
       { kind: "prd", text: "" },
     ],
+    anchors: ["note:n1", "prd"],
+    anchorBox: () => null,
     obstacles: [],
     remove: vi.fn(),
     clear: vi.fn(),
@@ -259,6 +261,8 @@ it("付箋や PRD だけを選んでも頼む欄を出して札を並べ、根�
       { kind: "note", text: "夜も使いたい" },
       { kind: "prd", text: "" },
     ],
+    // 線を根でなく、選んだ物から出すための鍵。
+    anchors: ["note:n1", "prd"],
   });
   // 選んだ物の右端（2700）の右に置く。
   expect(onMove).toHaveBeenCalledWith(newId, 2780, 0);

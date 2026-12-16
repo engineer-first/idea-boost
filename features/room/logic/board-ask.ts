@@ -3,6 +3,8 @@ import {
   GRAPH_CONTEXT_TEXT_MAX,
   GRAPH_PARENTS_MAX,
   GRAPH_ROOT_ID,
+  type GraphAnchor,
+  GraphAnchorSchema,
   type GraphContextItem,
 } from "@/contracts/outcome-graph";
 import {
@@ -68,6 +70,13 @@ export function askParents(graphIds: readonly string[]): {
     parents: graphIds.slice(0, GRAPH_PARENTS_MAX),
     extra: graphIds.slice(GRAPH_PARENTS_MAX),
   };
+}
+
+/** 頼んだカードへの線を出す元。選んだ物の鍵のうち、カード以外で盤面に残る物を数の上限まで使う。 */
+export function askAnchors(keys: readonly BoardPickKey[]): GraphAnchor[] {
+  return keys
+    .filter((key) => GraphAnchorSchema.safeParse(key).success)
+    .slice(0, GRAPH_CONTEXT_ITEMS_MAX);
 }
 
 /** 添える物を、数と文の合計の上限に収める。はみ出す分は後ろの物から切り、切ったことを「…」で示す。 */
