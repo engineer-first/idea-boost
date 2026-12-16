@@ -198,6 +198,18 @@ describe("Renovateの更新方針 (#395)", () => {
     }
   });
 
+  it("Biomeは作成ボタンのテストの揺れを直すまで2.6.11以降を止め、lockfileのメンテナンスでも上がらないよう版を固定する (#2237)", () => {
+    for (const type of ["patch", "minor", "major"]) {
+      expect(
+        resolve(devDep("@biomejs/biome", type, "2.6.10")).allowedVersions,
+        type,
+      ).toBe("<2.6.11");
+    }
+    expect(resolve(devDep("vitest", "patch")).allowedVersions).toBeUndefined();
+    const { devDependencies } = JSON.parse(read("package.json"));
+    expect(devDependencies["@biomejs/biome"]).toBe("2.6.10");
+  });
+
   it("overridesの固定版はまとめPRに混ぜず、自動マージせずにエージェントがレビューする", () => {
     const override = resolve(dep("glob", "patch", "10.5.0", "overrides"));
     expect(override.groupName).toBeUndefined();
