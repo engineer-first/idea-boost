@@ -16,8 +16,7 @@ type RoomEntryPrincipal = Pick<VerifiedSession, "sub" | "exp">;
 
 export type RoomEntryStage = "lobby" | "board";
 export type ConsumeRoomEntryResult =
-  | { ok: true; admission?: string }
-  | { ok: false };
+  { ok: true; admission?: string } | { ok: false };
 export function hasRoomEntryTime(
   user: RoomEntryPrincipal | null,
   now = Math.floor(Date.now() / 1000),

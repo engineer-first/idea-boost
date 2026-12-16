@@ -10,8 +10,7 @@ import { apiFetch } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 export type DisplayNameResult =
-  | { ok: true; name: string | null }
-  | { ok: false; error: string };
+  { ok: true; name: string | null } | { ok: false; error: string };
 
 export async function loadDisplayName(
   expectedPrincipal: string,

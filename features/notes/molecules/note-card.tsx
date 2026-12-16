@@ -51,12 +51,7 @@ import { type DecideHintKind, StickyNote } from "./sticky-note";
 const BRANCH_KEY_SHORTCUTS = "Tab Enter ArrowUp ArrowDown ArrowLeft ArrowRight";
 
 export type NoteBranchKey =
-  | "child"
-  | "sibling"
-  | "ArrowUp"
-  | "ArrowDown"
-  | "ArrowLeft"
-  | "ArrowRight";
+  "child" | "sibling" | "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
 
 // 票の札の置き方。札はどの付箋でも右下に貼る。shift は、ほかの札やはんこを避けて下の辺に沿って
 // 左へずらす幅（px）、drop は左に空きが無いときに下へ送る幅（px）、raised は隣の付箋に掛かるので

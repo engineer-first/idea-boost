@@ -69,10 +69,7 @@ export const ACTIVE_PREVIEW_TIMER: TimerState = {
 type PreviewEvent = { data?: string; code?: number; reason?: string };
 export type RoomPreviewMode = "success" | "refused" | "reconnect" | "timeout";
 export type RoomPreviewServerEvent =
-  | "timer-tick"
-  | "recipient-left"
-  | "disconnect"
-  | "reconnect";
+  "timer-tick" | "recipient-left" | "disconnect" | "reconnect";
 export type RoomConnectionPreviewOptions = {
   connectionDelayMs?: number;
   phase?: RoomPhase;

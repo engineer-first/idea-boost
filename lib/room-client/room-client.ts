@@ -32,12 +32,7 @@ export type RoomSocketFactory = (url: string) => WebSocket;
 // - removed: ほかの参加者に外された（再接続しない・ホームへ）
 // close() によるクライアント主導の終了では通知しない。
 export type RoomConnectionStatus =
-  | "auth-required"
-  | "connecting"
-  | "open"
-  | "closed"
-  | "ended"
-  | "removed";
+  "auth-required" | "connecting" | "open" | "closed" | "ended" | "removed";
 
 export type RoomClientOptions = {
   url: string;

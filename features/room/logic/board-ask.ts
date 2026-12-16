@@ -18,13 +18,7 @@ import {
  */
 export type BoardPickKey = string;
 export type BoardPickKind =
-  | "note"
-  | "image"
-  | "graph"
-  | "prd"
-  | "outcomeMap"
-  | "nextSteps"
-  | "decision";
+  "note" | "image" | "graph" | "prd" | "outcomeMap" | "nextSteps" | "decision";
 
 export const PRD_PICK_KEY = "prd";
 export const OUTCOME_MAP_PICK_KEY = "outcome:map";

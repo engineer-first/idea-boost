@@ -38,8 +38,7 @@ export function findMember(
 }
 
 export type UpsertMemberResult =
-  | { ok: true }
-  | { ok: false; reason: "room-full" | "room-closed" };
+  { ok: true } | { ok: false; reason: "room-full" | "room-closed" };
 
 // 参加処理。name は表示用（メンバー一覧で使う）。
 // 冪等: 本人が設定した表示名は認証由来名で上書きしない。
