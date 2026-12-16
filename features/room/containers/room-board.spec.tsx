@@ -6894,6 +6894,34 @@ describe("フリーボード", () => {
     expect(screen.getByRole("button", { name: "成果をコピー" })).toBeEnabled();
   });
 
+  it("案が 8 枚出ると、キャラが投票を差し出し、押すと投票の節を先頭にして右上の欄を開く", () => {
+    vi.useFakeTimers();
+    try {
+      connectWithSnapshot(
+        Array.from({ length: 8 }, (_, index) =>
+          protocolNote({
+            id: `00000000-0000-4000-8000-00000000010${index}`,
+            content: `案${index + 1}`,
+          }),
+        ),
+        { phase: { kind: "free" }, timer: { status: "idle" } },
+      );
+      act(() => vi.advanceTimersByTime(2_000));
+      const offer = screen.getByTestId("free-board-tool-offer");
+      expect(offer).toHaveTextContent("案が8枚出たね。そろそろ1つ選ぶ？");
+      fireEvent.click(within(offer).getByRole("button", { name: "投票" }));
+      const panel = screen.getByRole("dialog", {
+        name: "タイマー・投票・決定",
+      });
+      expect(within(panel).getAllByRole("region")[0]).toHaveAccessibleName(
+        "投票",
+      );
+      expect(screen.queryByTestId("free-board-tool-offer")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("付箋が無いうちは、決定するモードに入れない", () => {
     connectWithSnapshot([], {
       phase: { kind: "free" },

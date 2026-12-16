@@ -2415,5 +2415,14 @@
   },
   "character": {
     "name": "ひらめ"
+  },
+  "freeBoardOffer": {
+    "write": "まずは思いついたことを付箋に書こう。",
+    "writeAction": "付箋を書く",
+    "vote": "案が{count}枚出たね。そろそろ1つ選ぶ？",
+    "voteAction": "投票",
+    "timer": "時間を決めて、もう少し出してみる？",
+    "timerAction": "タイマー",
+    "close": "閉じる"
   }
 }

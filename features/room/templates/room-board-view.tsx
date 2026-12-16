@@ -97,6 +97,10 @@ import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { FreeBoardRoomContext } from "../logic/free-board-room-context";
 import {
+  type FreeBoardToolOffer,
+  useFreeBoardToolOffer,
+} from "../logic/free-board-tool-offer";
+import {
   findGroupMovePosition,
   getGroupMoveTargets,
 } from "../logic/group-move";
@@ -145,7 +149,11 @@ import {
   DemoNotesButton,
   type DemoNotesButtonProps,
 } from "../molecules/demo-notes-button";
-import type { FreeBoardPresentationProps } from "../molecules/free-board-session-control";
+import type {
+  FreeBoardPresentationProps,
+  FreeBoardTool,
+} from "../molecules/free-board-session-control";
+import { FreeBoardToolOfferBubble } from "../molecules/free-board-tool-offer-bubble";
 import { IdeaMapCardDeck } from "../molecules/idea-map-card-deck";
 import { IdeaMapSettingsProvider } from "../molecules/idea-map-settings-context";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
@@ -1741,6 +1749,46 @@ export function RoomBoardView({
     // フリーボードから投票へ進むのは、書いた付箋があるときだけ（RoomDO と同じ）。
     (phase.kind === "free" &&
       !candidateNotes.some((note) => note.content.trim() !== ""));
+  // フリーボードで、キャラが盤面の様子に合う「次の道具」を 1 つ差し出す。押すとその道具が開く。
+  // スマホ縦はキャラの段を作らないので差し出さない。
+  const freeNoteCount =
+    phase.kind === "free"
+      ? candidateNotes.filter((note) => note.content.trim() !== "").length
+      : 0;
+  const freeToolOffer = useFreeBoardToolOffer({
+    active:
+      phase.kind === "free" &&
+      !isDisconnected &&
+      !isPhoneBoard &&
+      !outcomePublished,
+    noteCount: freeNoteCount,
+    busy:
+      isFreeVoting ||
+      isAdoptMode ||
+      decision !== null ||
+      Boolean(freePresentation?.presenting),
+    timerIdle: timer.status !== "running" && timer.status !== "paused",
+  });
+  const [freeToolRequest, setFreeToolRequest] = useState<{
+    tool: FreeBoardTool;
+    key: number;
+  } | null>(null);
+  const takeFreeToolOffer = (offer: FreeBoardToolOffer) => {
+    freeToolOffer.close();
+    if (offer === "write") {
+      // 書く欄は盤面の下の部品の中にあるので、画面から探して書き始められるようにする。
+      document
+        .querySelector<HTMLTextAreaElement>(
+          '[data-testid="free-board-composer"] textarea',
+        )
+        ?.focus();
+      return;
+    }
+    setFreeToolRequest((current) => ({
+      tool: offer,
+      key: (current?.key ?? 0) + 1,
+    }));
+  };
   // 完了できるか。並べ替えたルームは流れの最後のステップで、アイデアの決定が無くても完了できる。
   const completion = boardCompletionOf({
     phase,
@@ -3626,6 +3674,7 @@ export function RoomBoardView({
                   phase.kind === "free" ? freePresentation : undefined
                 }
                 freePresentationStatus={freePresentationStatus}
+                freeToolRequest={freeToolRequest}
                 freeGrouping={
                   phase.kind === "free" && boardFeatures
                     ? {
@@ -3841,7 +3890,16 @@ export function RoomBoardView({
                   liveCamera={liveCamera}
                   character={
                     // スマホ縦では吹き出しの段を作らず、上段のヒントのボタンからシートで出す。
-                    isPhoneBoard ? null : (
+                    // フリーボードでキャラが話していない間は、次の道具を差し出す。
+                    isPhoneBoard ? null : characterHint.message === null &&
+                      freeToolOffer.offer !== null ? (
+                      <FreeBoardToolOfferBubble
+                        offer={freeToolOffer.offer}
+                        noteCount={freeNoteCount}
+                        onTake={takeFreeToolOffer}
+                        onClose={freeToolOffer.close}
+                      />
+                    ) : (
                       <BoardCharacter message={characterHint.message} />
                     )
                   }
