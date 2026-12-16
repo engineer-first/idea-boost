@@ -191,7 +191,7 @@ replan が選び build が作る材料。上ほど優先する。[今の注力](
 - 毎日 7:40・12:40・17:40（JST、経緯は [ADR 0031](../adr/0031-loop-development.md)）。授業中の公開でルームの接続が切れる影響を避ける時刻にしている。臨時の公開もしてよい。
 - 入口は [リリース運用](../operations/release.md) の `release:operator`。説明（plan）は release skill の「内容の確認と編集」の基準で書き、`release --confirm` で公開する。ループからの公開は常時の公開意思として認められている（[ADR 0031](../adr/0031-loop-development.md)）。
 - 公開の成功は、新しい GitHub Release と本番 health の成功で確かめる。dispatch の受付だけで成功としない。
-- 止めるのは open な `P0`、develop の赤、Promote / Deploy の実行中、`deployment-failed`（調べて直すまで次の便を出さない）のときだけ。gate で止まり本番を変えなかった失敗は、develop に直しが入れば `ready` に戻る（[リリース運用](../operations/release.md#失敗時の判断)）。
+- 止めるのは open な `P0`、develop の赤、Promote / Deploy の実行中、`deployment-failed`（調べて直すまで次の便を出さない）のときだけ。gate で止まり本番を変えなかった失敗は、develop に直しが入れば `ready` に戻る。本番を変えた失敗は、その run の URL を本文に書いた直しの PR が入り、develop の先頭の CI が緑なら `ready` に戻る（[リリース運用](../operations/release.md#失敗時の判断)）。
 
 ## R3 の線引き
 

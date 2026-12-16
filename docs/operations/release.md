@@ -68,7 +68,7 @@ Orca automation の `ib release` が、毎日 7:40・12:40・17:40（JST）に `
 | - | - |
 | 読み取り・説明検査・品質ゲートで失敗 | エラーを直し、候補を再取得。本番の成功履歴は作りません。 |
 | Actionsが実行・待機中 | 同じ処理を起動せず、そのrunを待ちます。 |
-| migration / API / App / healthの途中失敗 | 一部反映済みの可能性があります。runの失敗ジョブと実状態を確認し、担当者が部分再試行か、下記[本番を前の版へ戻す](#本番を前の版へ戻す)かを判断します。自動ロールバックはしません。 |
+| migration / API / App / healthの途中失敗 | 一部反映済みの可能性があります。runの失敗ジョブと実状態を確認し、担当者が部分再試行か、下記[本番を前の版へ戻す](#本番を前の版へ戻す)かを判断します。コードや設定で直すときは、失敗したrunのURLを本文に書いたPRをdevelopへ入れると、次の便で出し直せます（下記）。自動ロールバックはしません。 |
 | Deploy・health成功、使うと壊れている | [本番を前の版へ戻す](#本番を前の版へ戻す)の判断に従い、原因のPRをdevelopでrevertして公開し直します。 |
 | Deploy・health成功、記録だけ失敗 | `/release` が `retry-record / cancel` を提示。`retry-record` で記録のみ回復します。識別番号は自動取得されます。 |
 | Promoteのrelease更新後、Deploy起動に失敗 | 先にstatusを再取得。待機中のDeployがなければ保存済み説明を保って再開できます。緊急時は下記Actions入口を利用します。 |
@@ -76,6 +76,14 @@ Orca automation の `ib release` が、毎日 7:40・12:40・17:40（JST）に `
 
 `deployment-failed` は本番4段階の成功が揃わない状態です。runのジョブで変更前の失敗か部分反映かを区別します。
 gate（品質ゲート・便の前のbrowser）で止まり `deploy-api` がどの試行でも動かなかったDeployは本番を変えていないので、その後developに直しが入れば `ready` に戻り、次の公開で出し直せます（statusの `stoppedBeforeProduction` に残ります）。同じcommitのままなら `deployment-failed` のままです。
+
+`deploy-api` 以降（migration・API・App・health）で落ちたDeployは本番を変えた可能性があるので、次の3つがそろったときだけ `ready` に戻ります（statusの `fixedAfterProduction` に、そのrunと直したPRが残ります）。
+
+1. 失敗したrunのcommitの後に、developへ入った（候補に含まれる）PRがある。
+2. そのPRの本文に、失敗したrunのURL（`https://github.com/engineer-first/idea-boost/actions/runs/<run ID>`）が書いてある。直すPRを出すときは本文にrunのURLを書き、直さないPR（調査・記録・判定の変更など）には書きません。トークンの権限など本番の外で直したときも、その旨と run のURLを書いたPRを入れれば通ります。
+3. 候補（developの先頭）のcommitで、developへのpushのCIが最後まで成功している。実行中・赤・未実行では戻りません。
+
+次の便はmigration・API・Appを候補のcommitで全部出し直すので、片方だけ反映して混ざった版も揃います。出し直しがまた落ちれば新しいrunになり、それを名指しするPRが入るまで止まります。失敗したcommitのまま、またはrunを名指ししないPRだけでは `deployment-failed` のままです。
 health成功済みの `retry-record` と混同しません。旧Deployに説明がない場合のみ、下記「初回導入・役割・訂正」のreceipt経路を使います。
 
 ## 本番を前の版へ戻す
