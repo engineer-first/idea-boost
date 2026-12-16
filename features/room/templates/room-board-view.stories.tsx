@@ -2647,7 +2647,10 @@ export const FreeBoardVoteMode: Story = {
   args: FreeBoardVoteResults.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "投票" }));
+    // スマホ縦は投票の絵を隠すので、どの幅でも出ているタイマーの絵から欄を開く。
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "タイマー" }),
+    );
     await userEvent.click(
       await within(document.body).findByRole("button", {
         name: "投票を始める",
