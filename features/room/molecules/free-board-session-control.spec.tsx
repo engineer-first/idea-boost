@@ -94,6 +94,15 @@ describe("FreeBoardSessionControl", () => {
     );
   });
 
+  it("キーボードで投票の絵から開くと、先頭の投票の節の「投票を始める」へ移る", () => {
+    const { panel } = setup();
+    fireEvent.keyDown(toolButton("投票"), { key: "Enter" });
+    fireEvent.click(toolButton("投票"));
+    expect(
+      within(panel()).getByRole("button", { name: "投票を始める" }),
+    ).toHaveFocus();
+  });
+
   it("開いた道具の絵をもう一度押すと閉じる", () => {
     const { open } = setup();
     open("投票");
