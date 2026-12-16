@@ -40,7 +40,10 @@ function isIndexed(metadata: Metadata): boolean {
 describe("検索に出す画面", () => {
   it("解説の一覧と解説ページも検索に出す", async () => {
     const index = await import("./guides/page");
-    expect(isIndexed(resolve(index.metadata))).toBe(true);
+    const metadata = await index.generateMetadata({
+      searchParams: Promise.resolve({}),
+    });
+    expect(isIndexed(resolve(metadata))).toBe(true);
   });
 
   it("利用規約を、画面名の title と正規 URL つきで検索に出す", async () => {

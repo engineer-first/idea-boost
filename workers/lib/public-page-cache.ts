@@ -19,7 +19,7 @@ const CACHE_STATUS_HEADER = "x-ideaboost-cache";
  * ここに載せるページ（と /guides の下のページ・レイアウト）は、セッションの Cookie と
  * Accept-Language のほかに、Cookie・searchParams・リクエストのヘッダーを読まないこと。
  * 読むと、キーに入らない違いが別の閲覧者に返る。
- * 例外：/ と /en はログイン中だけ ?view=lp を、/ はリンクカードの出し分けに ?utm_content を読む。
+ * 例外：/ と /en はログイン中だけ ?view=lp を、/ と /guides・/en/guides の下はリンクカードの出し分けに ?utm_content を読む。
  * クエリ付きの要求はキャッシュしないので混ざらない（この条件を緩めるときは見直す）。
  * / は A/B テストの変種（Worker が付けるヘッダー）も読むので、変種をキーに入れる。
  */

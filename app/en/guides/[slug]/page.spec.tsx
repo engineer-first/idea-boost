@@ -9,7 +9,10 @@ vi.mock("next/navigation", () => ({
 
 import EnglishGuidePage, { generateMetadata } from "./page";
 
-const params = (slug: string) => ({ params: Promise.resolve({ slug }) });
+const params = (slug: string) => ({
+  params: Promise.resolve({ slug }),
+  searchParams: Promise.resolve({}),
+});
 
 it("英語の解説は英語の本文と、日本語版を hreflang で示す metadata を返す", async () => {
   render(await EnglishGuidePage(params("brainstorming")));

@@ -1,6 +1,6 @@
 /**
  * SNS・チャットに URL を貼ったときのリンクカードの画像（public/brand/share/）。
- * どのページも既定（SHARE_IMAGE）を出し、トップ（/）だけは貼るリンクの `utm_content=og-<id>` で画像を選ぶ。
+ * どのページも既定（SHARE_IMAGE）を出し、トップ（/）と解説（/guides・/en/guides の一覧と各記事）は貼るリンクの `utm_content=og-<id>` で画像を選ぶ。
  * X などはカードを URL ごとに 1 回取って覚えるので、訪問者ごとではなく貼るリンクで分けて比べる。
  * 次のカードを比べるときは、public/brand/share/<id>.png を置き、SHARE_CARDS に 1 行足す（docs/operations/analytics.md）。
  * 相対パスは root layout の metadataBase で絶対 URL になる。

@@ -446,9 +446,9 @@ WHERE event = '$pageview'
 
 ## リンクカードの A/B
 
-X などに貼るトップのリンクで、カードの画像を比べる。カードは URL ごとに 1 回取られて覚えられるので、訪問者ごとではなく貼るリンクで分ける。
+X などに貼るリンク（トップ・`/guides` の一覧と各記事、`/en/guides` も）で、カードの画像を比べる。カードは URL ごとに 1 回取られて覚えられるので、訪問者ごとではなく貼るリンクで分ける。
 
-- 貼るリンク：`https://ideaboost.dev/?utm_source=x&utm_content=og-b`（`og-<id>` の `<id>` がカード）。パラメータなし・一覧にない値は既定のカード。正規 URL はパラメータなしのまま。
+- 貼るリンク：`https://ideaboost.dev/?utm_source=x&utm_content=og-b`（`og-<id>` の `<id>` がカード）。パラメータなし・一覧にない値は既定のカード。正規 URL はパラメータなしのまま。記事は `https://ideaboost.dev/guides/crazy-8s?utm_source=x&utm_content=og-d` のように、記事の URL に同じパラメータを付ける。
 - 足すとき：画像（1200×630）を `public/brand/share/<id>.png` に置き、`lib/share-image.ts` の `SHARE_CARDS` に 1 行足す。既定を替えるときは `DEFAULT_SHARE_CARD`。古い画像と行は、そのリンクが出回っている間は消さない。
 - 比べ方：`utm_content` は流入したページのイベントにしか付かないので、`og-*` で来た端末（`distinct_id`）ごとに、後の `cta_clicked`・`room_create_submitted` を数える（下の SQL）。
 
