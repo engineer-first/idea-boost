@@ -47,23 +47,31 @@ describe.skipIf(!includeMobile).each([
   [390, 844],
   [430, 932],
 ])("%i×%i", (width, height) => {
-  test("フリーボードで発表しているときも、上の操作は 1 行で画面に収まり、「次の人へ」を押せる", async () => {
-    await open(width, height, "phone-free-board-presenting");
-    const hud = await box("board-control-hud");
-    expect(hud.height).toBeLessThanOrEqual(60);
-    expect(hud.x + hud.width).toBeLessThanOrEqual(width);
-    const next = page.getByRole("button", { name: "次の人へ" });
-    const nextBox = await next.boundingBox();
-    if (!nextBox) throw new Error("「次の人へ」が表示されていません");
-    expect(nextBox.width).toBeGreaterThanOrEqual(40);
-    expect(nextBox.x + nextBox.width).toBeLessThanOrEqual(width);
-    const menu = await page
-      .getByRole("button", { name: "ルームメニューを開く" })
-      .boundingBox();
-    if (!menu) throw new Error("ルームメニューが表示されていません");
-    expect(menu.x + menu.width).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: `${output}/${width}-free-presentation.png` });
-  });
+  test.each([
+    "phone-free-board-presenting",
+    "phone-free-board-presenting-timer",
+  ])(
+    "フリーボードで発表しているときも（%s）、上の操作は 1 行で画面に収まり、「次の人へ」を押せる",
+    async (story) => {
+      await open(width, height, story);
+      const hud = await box("board-control-hud");
+      expect(hud.height).toBeLessThanOrEqual(60);
+      expect(hud.x + hud.width).toBeLessThanOrEqual(width);
+      const next = page.getByRole("button", { name: "次の人へ" });
+      const nextBox = await next.boundingBox();
+      if (!nextBox) throw new Error("「次の人へ」が表示されていません");
+      expect(nextBox.width).toBeGreaterThanOrEqual(40);
+      expect(nextBox.x + nextBox.width).toBeLessThanOrEqual(width);
+      const menu = await page
+        .getByRole("button", { name: "ルームメニューを開く" })
+        .boundingBox();
+      if (!menu) throw new Error("ルームメニューが表示されていません");
+      expect(menu.x + menu.width).toBeLessThanOrEqual(width);
+      await page.screenshot({
+        path: `${output}/${width}-${story}.png`,
+      });
+    },
+  );
 
   test("共有のステップで、上の操作は 1 行、先生は小さなボタンになり、タイマーは上端のゲージになって発表の案内に重ならない", async () => {
     await open(width, height, "idea-map-workspace");

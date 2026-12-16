@@ -2554,6 +2554,20 @@ export const PhoneFreeBoardPresenting: Story = {
   parameters: { viewport: { defaultViewport: "mobile1" } },
 };
 
+// スマホ縦で発表中にタイマーを計っているところ。右上は残り時間が付いても 1 行に収まる。
+export const PhoneFreeBoardPresentingTimer: Story = {
+  name: "フリーボード：発表中にタイマーを計っている（スマホ縦）",
+  args: {
+    ...FreeBoardPresenting.args,
+    timer: {
+      status: "running",
+      endsAt: Date.now() + 270_000,
+      durationMs: 300_000,
+    },
+  },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};
+
 // フリーボードで、送れなかった文章の案内（未反映の文章）が出ているところ。左の道具の列に重ねない。
 export const FreeBoardWithDraft: Story = {
   name: "フリーボード：未反映の文章",

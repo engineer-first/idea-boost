@@ -609,6 +609,9 @@ export function FreeBoardSessionControl({
                 variant="ghost"
                 className={cn(
                   "h-10 min-w-10 shrink-0 gap-1.5 px-2 text-sm tabular-nums",
+                  // スマホ縦は上の操作を 1 行に収めるため、タイマーの絵だけを出す（欄は同じで、投票・決定も中にある）。
+                  // 投票中・決定中の絵は、今の様子を示すので出したままにする。
+                  tool !== "timer" && !active && "max-[639px]:hidden",
                   openTool === tool && "bg-secondary",
                   active &&
                     "bg-primary-soft text-primary-strong hover:bg-primary-soft",
@@ -665,14 +668,13 @@ export function FreeBoardSessionControl({
             content?.focus({ preventScroll: true });
             return;
           }
-          // 先頭の節の主のボタン（タイマーなら「始める」）に合わせる。先頭の「1分」に枠が出て、選ばれているように見えないように。
+          // 先頭の節（押した道具）の主のボタン（タイマーなら「始める」）に合わせる。
+          // 先頭の「1分」に枠が出て、選ばれているように見えないように。
+          const section = content?.querySelector<HTMLElement>("section");
           const first =
-            content?.querySelector<HTMLElement>(
-              "section [data-primary]:not(:disabled)",
-            ) ??
-            content?.querySelector<HTMLElement>(
-              "section button:not(:disabled)",
-            );
+            section?.querySelector<HTMLElement>(
+              "[data-primary]:not(:disabled)",
+            ) ?? section?.querySelector<HTMLElement>("button:not(:disabled)");
           (first ?? content)?.focus({ preventScroll: true });
         }}
         onCloseAutoFocus={(event) => {
