@@ -2641,13 +2641,30 @@ export const FreeBoardVoteResults: Story = {
   },
 };
 
+/**
+ * 右上のまとまりから、投票・決定の節がある欄を開く。
+ * スマホ縦では投票・決定の絵を隠し、タイマーの絵から同じ欄を開く（#2250）。
+ */
+async function openFreeBoardTool(
+  canvasElement: HTMLElement,
+  tool: "vote" | "decide",
+) {
+  const canvas = within(canvasElement);
+  const button = await canvas.findByTestId(`free-board-tool-${tool}`);
+  await userEvent.click(
+    getComputedStyle(button).display === "none"
+      ? await canvas.findByTestId("free-board-tool-timer")
+      : button,
+  );
+}
+
 // 右上のまとまりの投票の絵から投票モードに入ったところ。書く欄の代わりに投票パレットが出る。
 export const FreeBoardVoteMode: Story = {
   name: "フリーボード：投票モード",
   args: FreeBoardVoteResults.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "投票" }));
+    await openFreeBoardTool(canvasElement, "vote");
     await userEvent.click(
       await within(document.body).findByRole("button", {
         name: "投票を始める",
@@ -2674,7 +2691,7 @@ export const FreeBoardDecideMode: Story = {
   args: FreeBoardVoteResults.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "決定" }));
+    await openFreeBoardTool(canvasElement, "decide");
     await userEvent.click(
       await within(document.body).findByRole("button", { name: "決定する" }),
     );
