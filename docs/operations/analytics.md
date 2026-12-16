@@ -212,7 +212,7 @@ ORDER BY requested DESC
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `ai_connect_opened` | 「自分の AI をつなぐ」のダイアログを開いた | `from`：`home`・`board`（本流の盤面）・`free-board`・`outcome`（成果画面）・`page`（そのほかの共通ヘッダーの画面）・`return`（ログインから戻って開き直した） |
+| `ai_connect_opened` | 「自分の AI をつなぐ」のダイアログを開いた | `from`：`home`・`lobby`（開始待ちの「自分の AI を入れる」空き席）・`board`（本流の盤面）・`free-board`・`outcome`（成果画面）・`page`（そのほかの共通ヘッダーの画面）・`return`（ログインから戻って開き直した） |
 | `ai_connect_tool_selected` | 道具のカードを押した | `tool`：`claude`・`claude-code`・`chatgpt`・`cursor`・`vscode`・`codex`・`other`、`action`：`install`（追加リンク）・`open`（コピーして追加の画面を開く）・`copy`（1 行のコピー） |
 | `ai_connect_copied` | コピーできた | `tool`（頼む文のときは無し）、`kind`：`url`・`command`・`json`・`prompt`、`place`：`card`・`manual`・`prompt` |
 | `ai_connect_connected` | ダイアログを開いている間に、つないだ AI が増えた（ほかのアプリから戻ったときに読み直して数える） | `count`：つないだ AI の数（9 で頭打ち。名前は送らない） |

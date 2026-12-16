@@ -26,6 +26,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Four: Story = {};
 export const Solo: Story = { args: { members: buildLobbyMembers(1, ME) } };
+// 1 人で開始待ち。自分の AI を入れる空き席が並ぶ。
+export const SoloWithAiInvite: Story = {
+  args: { members: buildLobbyMembers(1, ME), onInviteAi: fn() },
+};
+// 自分の AI が席に入った後。
+export const SoloWithAiSeat: Story = {
+  args: {
+    members: buildLobbyMembers(1, ME),
+    aiSeatCount: 1,
+    onInviteAi: fn(),
+  },
+};
 export const Ten: Story = { args: { members: buildLobbyMembers(10, ME) } };
 export const Twenty: Story = {
   args: {

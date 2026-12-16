@@ -68,6 +68,15 @@ export const HostSolo: Story = {
   args: { members: buildMembers(1, ME) },
 };
 
+export const HostSoloWithAiInvite: Story = {
+  name: "操作中の参加者・1 人・AI の空き席とキャラの名乗り",
+  args: {
+    members: buildMembers(1, ME),
+    onInviteAi: fn(),
+    introduceCharacter: true,
+  },
+};
+
 export const HostSix: Story = {
   name: "操作中の参加者・6 人",
   args: { members: buildMembers(6, ME) },

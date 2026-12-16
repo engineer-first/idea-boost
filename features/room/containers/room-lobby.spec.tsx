@@ -285,6 +285,27 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(screen.getAllByTestId("avatar")).toHaveLength(2);
   });
 
+  it("snapshot.aiSeats の AI の席を、参加メンバーの並びに AI として出す", () => {
+    const { socket } = renderStart();
+    act(() =>
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [{ userId: HOST_ID, name: "Host", color: "yellow" }],
+        aiSeats: [{ seatId: "33333333-3333-4333-8333-333333333333" }],
+        phase: buildLobbyPhase(),
+
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+      }),
+    );
+    expect(screen.getAllByTestId("lobby-ai-seat")).toHaveLength(1);
+  });
+
   it("member_joined でメンバーが追加される", () => {
     const { socket } = renderStart();
     act(() =>

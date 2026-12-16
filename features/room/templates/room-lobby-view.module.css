@@ -199,9 +199,12 @@
   line-height: 20px;
   color: var(--ib-color-muted);
 }
-.empty {
-  text-align: center;
-  color: var(--ib-color-muted);
+/* 名乗るキャラは、参加メンバーの並びの左下に置き、吹き出しを右へ伸ばす。 */
+.character {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 1;
 }
 
 .inviteShelf {

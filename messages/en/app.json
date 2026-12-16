@@ -215,10 +215,9 @@
     "roomFallback": "Room lobby",
     "unsetTheme": "No topic set",
     "editTheme": "Edit topic",
-    "readyHeadingFirst": "Once everyone is here,",
+    "readyHeadingFirst": "When you're ready,",
     "readyHeadingSecond": "let's get started.",
     "memberHeading": "Participants",
-    "waiting": "Waiting for participants to join.",
     "inviteHeadingFirst": "Invite",
     "inviteHeadingSecond": "your team",
     "inviteCode": "Invitation code",
@@ -229,7 +228,8 @@
     "privacyLink": "Storage and privacy (opens in a new tab)",
     "leaving": "Leaving…",
     "leave": "Leave room",
-    "memberCount": "{count, plural, one {# participant} other {# participants}}"
+    "memberCount": "{count, plural, one {# participant} other {# participants}}",
+    "characterIntro": "I'm {name}. I'll guide you through the steps."
   },
   "connection": {
     "disconnected": "Connection lost",
@@ -2055,7 +2055,9 @@
     "avatarConnectionLost": "Connection lost. Check the avatar again after reconnecting.",
     "avatarSendFailed": "Could not send the change. Check your connection and try again.",
     "avatarResultUnknown": "The result could not be confirmed. Check your current avatar and try again.",
-    "avatarGenericError": "Could not change the avatar. Please try again."
+    "avatarGenericError": "Could not change the avatar. Please try again.",
+    "inviteAi": "Add your AI",
+    "aiSeat": "AI"
   },
   "roomEntryPreview": {
     "participantCount": "{count, plural, one {# participant} other {# participants}}",
@@ -2644,5 +2646,8 @@
     "decided": "Decided",
     "board": "See the board",
     "started": "In progress"
+  },
+  "character": {
+    "name": "Hirame"
   }
 }
