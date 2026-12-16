@@ -157,3 +157,30 @@ describe.each(sizes([1280, 800], [1180, 820], [1024, 768], [768, 1024]))(
     );
   },
 );
+
+// フリーボードでキャラが次の道具を差し出す吹き出しも、右上の道具のまとまりを隠さない。
+// 隠すと、差し出した「タイマー」の絵に届かない。
+describe.each(sizes([1280, 800], [1024, 768], [820, 1180], [768, 1024]))(
+  "%i×%i",
+  (width, height) => {
+    test("フリーボードで次の道具を差し出す吹き出しが、右上の操作を隠さない", async () => {
+      await page.clock.install();
+      await page.setViewportSize({ width, height });
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardview--free-board&viewMode=story`,
+      );
+      await page.getByTestId("board-control-hud").waitFor();
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => document.fonts.ready);
+      // 付箋が増えないまま 2 分たつと、タイマーを差し出す。
+      await page.clock.fastForward(130_000);
+      const bubble = page.getByTestId("board-character-bubble");
+      await bubble.getByRole("button", { name: "タイマー" }).waitFor();
+      await page.clock.fastForward(1_000);
+      await page.waitForTimeout(300);
+      const bubbleBox = await box("board-character-bubble");
+      const controls = await box("board-control-hud");
+      expect(overlaps(bubbleBox, controls)).toBe(false);
+    });
+  },
+);

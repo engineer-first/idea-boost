@@ -153,7 +153,10 @@ import type {
   FreeBoardPresentationProps,
   FreeBoardTool,
 } from "../molecules/free-board-session-control";
-import { FreeBoardToolOfferBubble } from "../molecules/free-board-tool-offer-bubble";
+import {
+  FreeBoardToolOfferActions,
+  useFreeBoardToolOfferMessage,
+} from "../molecules/free-board-tool-offer-actions";
 import { IdeaMapCardDeck } from "../molecules/idea-map-card-deck";
 import { IdeaMapSettingsProvider } from "../molecules/idea-map-settings-context";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
@@ -1769,6 +1772,13 @@ export function RoomBoardView({
       Boolean(freePresentation?.presenting),
     timerIdle: timer.status !== "running" && timer.status !== "paused",
   });
+  // キャラが話していない間だけ、差し出す一言をキャラの吹き出しに出す。
+  // 吹き出しはキャラのものをそのまま使い、右上の操作を避ける配置と読み上げの枠を共にする。
+  const freeToolOfferMessage = useFreeBoardToolOfferMessage(
+    characterHint.message === null ? freeToolOffer.offer : null,
+    freeNoteCount,
+  );
+  const characterMessage = characterHint.message ?? freeToolOfferMessage;
   const [freeToolRequest, setFreeToolRequest] = useState<{
     tool: FreeBoardTool;
     key: number;
@@ -2812,7 +2822,7 @@ export function RoomBoardView({
       // 「個人に戻って書き足す」などの操作名を隠さない。操作群の位置は動かさない。
       // 個人で書く工程も同じにする。吹き出しは書き込み欄より上に収まり、欄の位置は動かさない。
       const characterBounds =
-        window.innerWidth >= 640 && characterHint.message
+        window.innerWidth >= 640 && characterMessage
           ? settledRectOf(root.querySelector<HTMLElement>(characterSelector))
           : undefined;
       const characterBubble = characterBounds
@@ -2970,7 +2980,7 @@ export function RoomBoardView({
             ? getSettledRect(guide)
             : undefined;
         const bubble =
-          guideBounds && characterHint.message
+          guideBounds && characterMessage
             ? root.querySelector<HTMLElement>(characterBubbleSelector)
             : null;
         // 登場時の拡大率にかかわらず、吹き出しのレイアウト上の下端まで空ける。
@@ -3033,7 +3043,7 @@ export function RoomBoardView({
           }
           if (!isDesktop) {
             const guide = visibleBounds(characterSelector);
-            const bubble = characterHint.message
+            const bubble = characterMessage
               ? root.querySelector<HTMLElement>(characterBubbleSelector)
               : null;
             // 登場時の拡大率にかかわらず、吹き出しのレイアウト上の下端まで空ける。
@@ -3145,7 +3155,7 @@ export function RoomBoardView({
     phase,
     isIdeaMapWorkspaceStep,
     hmwHintNudge.hasBeenShown,
-    characterHint.message,
+    characterMessage,
     // 中央のステップの部品は広い画面でだけ出るので、幅が切り替わったら測り直す。
     isWideBoard,
     // 発表者の帯は共有の開始と順番の交代で出入り・幅が変わるので、測り直す。
@@ -3891,16 +3901,19 @@ export function RoomBoardView({
                   character={
                     // スマホ縦では吹き出しの段を作らず、上段のヒントのボタンからシートで出す。
                     // フリーボードでキャラが話していない間は、次の道具を差し出す。
-                    isPhoneBoard ? null : characterHint.message === null &&
-                      freeToolOffer.offer !== null ? (
-                      <FreeBoardToolOfferBubble
-                        offer={freeToolOffer.offer}
-                        noteCount={freeNoteCount}
-                        onTake={takeFreeToolOffer}
-                        onClose={freeToolOffer.close}
+                    isPhoneBoard ? null : (
+                      <BoardCharacter
+                        message={characterMessage}
+                        actions={
+                          freeToolOfferMessage && freeToolOffer.offer ? (
+                            <FreeBoardToolOfferActions
+                              offer={freeToolOffer.offer}
+                              onTake={takeFreeToolOffer}
+                              onClose={freeToolOffer.close}
+                            />
+                          ) : undefined
+                        }
                       />
-                    ) : (
-                      <BoardCharacter message={characterHint.message} />
                     )
                   }
                   displayZoom={interactions.displayZoom}

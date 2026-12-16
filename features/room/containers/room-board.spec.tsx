@@ -6907,7 +6907,7 @@ describe("フリーボード", () => {
         { phase: { kind: "free" }, timer: { status: "idle" } },
       );
       act(() => vi.advanceTimersByTime(2_000));
-      const offer = screen.getByTestId("free-board-tool-offer");
+      const offer = screen.getByTestId("board-character-bubble");
       expect(offer).toHaveTextContent("案が8枚出たね。そろそろ1つ選ぶ？");
       fireEvent.click(within(offer).getByRole("button", { name: "投票" }));
       const panel = screen.getByRole("dialog", {
@@ -6916,7 +6916,7 @@ describe("フリーボード", () => {
       expect(within(panel).getAllByRole("region")[0]).toHaveAccessibleName(
         "投票",
       );
-      expect(screen.queryByTestId("free-board-tool-offer")).toBeNull();
+      expect(screen.queryByTestId("board-character-bubble")).toBeNull();
     } finally {
       vi.useRealTimers();
     }
