@@ -26,13 +26,16 @@ export type ContinuationStackCard = {
 };
 
 // 寸法は札の描き方（molecules/continuation-cards.tsx）と対で決める。変えるときは両方を直す。
-/** 軌跡の札。本文は付箋と同じ 16px で、1 行に入る字数を増やすために付箋より広くする。 */
-export const STACK_TRAIL_WIDTH = 300;
-const TRAIL_PADDING = 12;
-const TRAIL_LABEL_HEIGHT = 16;
+/**
+ * 軌跡の札。成果の台紙を開いたとき（表示の 100% は板の 0.75 倍）に読めるよう、本文は 20px で書き、
+ * 1 行に入る字数を保つために付箋より広くする。
+ */
+export const STACK_TRAIL_WIDTH = 360;
+const TRAIL_PADDING = 16;
+const TRAIL_LABEL_HEIGHT = 20;
 const TRAIL_LABEL_GAP = 4;
-const TRAIL_FONT_SIZE = 16;
-const TRAIL_LINE_HEIGHT = 22;
+const TRAIL_FONT_SIZE = 20;
+const TRAIL_LINE_HEIGHT = 28;
 // 本文の下に空けてから、手前の札を重ねる。
 const TRAIL_TEXT_CLEARANCE = 14;
 // 本文より下の、手前の札に隠れる紙の長さ。

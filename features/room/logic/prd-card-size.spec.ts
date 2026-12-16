@@ -6,6 +6,7 @@ import {
   PRD_CARD_WIDTH,
 } from "@/contracts/canvas-continuation";
 import {
+  PRD_CARD_DEFAULT_WIDTH,
   prdCardHeadRect,
   prdCardRect,
   prdCardRevealRect,
@@ -79,13 +80,13 @@ describe("resizePrdCard", () => {
 });
 
 describe("prdCardRect", () => {
-  it("幅を変えていない札は決まった幅、測る前の高さは見込みの高さにする", () => {
-    expect(prdCardRect({ x: 1, y: 2 }, null)).toEqual({
-      x: 1,
-      y: 2,
-      width: PRD_CARD_WIDTH,
-      height: PRD_CARD_HEIGHT,
-    });
+  // 置いた直後の 100% で文字が読める大きさにする（メンバーの指摘、12/15）。文書は決まった幅で組み、文字ごと拡大する。
+  it("幅を変えていない札は、決まった幅の 1.4 倍で出し、測る前の高さは見込みの高さをその比で伸ばす", () => {
+    expect(PRD_CARD_DEFAULT_WIDTH).toBe(PRD_CARD_WIDTH * 1.4);
+    expect(prdCardScale(undefined)).toBeCloseTo(1.4, 10);
+    const placed = prdCardRect({ x: 1, y: 2 }, null);
+    expect(placed.width).toBe(PRD_CARD_DEFAULT_WIDTH);
+    expect(placed.height).toBeCloseTo(PRD_CARD_HEIGHT * 1.4, 6);
   });
 
   it("高さは、測った中身の高さに幅の比を掛ける", () => {

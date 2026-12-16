@@ -21,21 +21,21 @@ export type ContinuationCardsProps = {
 const NOTHING_SELECTED: ReadonlySet<number> = new Set();
 
 // 余白と文字の大きさは、札の並べ方（logic/continuation-stack.ts）の見込みと対で決める。変えるときは両方を直す。
-// 主役（採用したアイデア）は見出しの大きさと太字、軌跡（課題・問い）は付箋と同じ本文の大きさ。
+// 主役（採用したアイデア）は見出しの大きさと太字、軌跡（課題・問い）は台紙を開いた倍率で読める本文の大きさ。
 // 色つきの地では muted の文字が 4.5:1 に届かないので、見出しも本文と同じ色にし、大きさで控えめにする。
 const BODY_CLASS = {
   // 下の余白は決定のはんこの置き場。本文が見込みより多く折り返しても、はんこが本文に掛からない。
   idea: "gap-2 p-6 pb-[100px]",
-  trail: "gap-1 p-3",
+  trail: "gap-1 p-4",
 } as const;
 const LABEL_CLASS = {
   idea: "text-sm font-semibold",
-  trail: "text-xs font-semibold",
+  trail: "text-sm leading-5 font-semibold",
 } as const;
 const TEXT_CLASS = {
   // 語の途中で折り返さず、最後の行を 1 文字だけにしない（auto-phrase 非対応の環境は pretty だけ効く）。
   idea: "text-3xl leading-[1.4] font-bold text-pretty [word-break:auto-phrase]",
-  trail: "text-base leading-snug",
+  trail: "text-[20px] leading-7",
 } as const;
 
 /**

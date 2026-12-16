@@ -30,8 +30,6 @@ import {
   type GraphCardPosition,
   type OutcomeItemKey,
   type OutcomeItemPosition,
-  PRD_CARD_HEIGHT,
-  PRD_CARD_WIDTH,
 } from "@/contracts/canvas-continuation";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
@@ -91,6 +89,8 @@ import {
 } from "../logic/outcome-rim";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import {
+  PRD_CARD_DEFAULT_HEIGHT,
+  PRD_CARD_DEFAULT_WIDTH,
   type PrdCardRect,
   prdCardRect,
   prdCardRevealRect,
@@ -1545,16 +1545,17 @@ export function RoomBoard({
     () => [...continuationGraph.areas.mockup, ...boardImages.images],
     [continuationGraph.areas.mockup, boardImages.images],
   );
-  // 台紙のそばの次の道の札。使い始めた道（区画に物がある）の札は外し、地図の区画に任せる。
+  // 台紙のそばの次の道の札。使い始めた後も 3 つとも残し、画面・PRD の札・AI の物に隠れない側へ並べる。
   const pathTags = useMemo(
     () =>
       outcomeRim
-        ? nextPathTags(outcomeRim, {
-            mockup: mockupRects.length > 0,
-            prd: prdCardBounds !== null,
-          })
+        ? nextPathTags(outcomeRim, [
+            ...mockupRects,
+            ...(prdCardBounds ? [prdCardBounds] : []),
+            ...graphObstacles,
+          ])
         : [],
-    [outcomeRim, mockupRects.length, prdCardBounds],
+    [outcomeRim, mockupRects, prdCardBounds, graphObstacles],
   );
   const outcomeSettled = continuationOutcome.settled;
   const outcomeInitialFit = useMemo(
@@ -1818,6 +1819,8 @@ export function RoomBoard({
       ...(prdCardBounds ? [prdCardBounds] : []),
       ...graphObstacles,
       ...outcomeItemRects,
+      // 次の道の札の上に、画面や PRD の札を置かない（札が隠れて押せなくなる）。
+      ...pathTags.map((tag) => tag.bounds),
     ],
     [
       notes.notes,
@@ -1826,6 +1829,7 @@ export function RoomBoard({
       prdCardBounds,
       graphObstacles,
       outcomeItemRects,
+      pathTags,
     ],
   );
   const placeBoardImageSources = useCallback(
@@ -1945,7 +1949,7 @@ export function RoomBoard({
     if (!area) return;
     // 画面を貼るときと同じく、見えている所で札・付箋・画面と重ならない所に置く。
     const [spot] = placeBoardImages(
-      [{ width: PRD_CARD_WIDTH, height: PRD_CARD_HEIGHT }],
+      [{ width: PRD_CARD_DEFAULT_WIDTH, height: PRD_CARD_DEFAULT_HEIGHT }],
       area,
       boardImageObstacles(),
     );
@@ -2108,7 +2112,7 @@ export function RoomBoard({
     if (isPhoneBoard) setPrdView("full");
     // 移る先の空いた PRD の区画に、付箋・画面と重ならないように置く（見えている所が動き終わるのを待たない）。
     const [spot] = placeBoardImages(
-      [{ width: PRD_CARD_WIDTH, height: PRD_CARD_HEIGHT }],
+      [{ width: PRD_CARD_DEFAULT_WIDTH, height: PRD_CARD_DEFAULT_HEIGHT }],
       area.bounds,
       boardImageObstacles(),
     );
