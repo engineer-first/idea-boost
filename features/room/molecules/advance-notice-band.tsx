@@ -1,13 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import {
-  type CSSProperties,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ADVANCE_NOTICE_MS } from "@/contracts/room-protocol";
 import {
   type AdvanceFromPhase,
@@ -51,6 +45,14 @@ export type AdvanceNoticeBandProps = {
 };
 
 const TICK_MS = 200;
+
+// 輪に残す割合。満杯はどの予告でも同じ長さ（ADVANCE_NOTICE_MS）。
+function leftRatioAt(endsAt: number, serverOffsetMs: number, now: number) {
+  return Math.min(
+    1,
+    Math.max(0, (endsAt - (now + serverOffsetMs)) / ADVANCE_NOTICE_MS),
+  );
+}
 
 // フォーカスが行き場を失っているか。押したボタンが押せなくなると、ブラウザは
 // フォーカスを body へ落とす。落とすのが次の描画まで遅れる間は、押せないボタンに残る。
@@ -96,10 +98,20 @@ export function AdvanceNoticeBand({
   // 外したステップは並ばず、並べ替えたルームはその順（ADR 0045）。
   const flowSteps = useBoardFlowSteps();
   const seconds = getAdvanceNoticeSecondsLeft(endsAt, serverOffsetMs, now);
-  const leftRatio = Math.min(
-    1,
-    Math.max(0, (endsAt - (now + serverOffsetMs)) / ADVANCE_NOTICE_MS),
-  );
+  // 輪は数字の更新（TICK_MS ごと）を待たず、描画のたびに減らす。かくかく減らさない。
+  const countRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const count = countRef.current;
+    if (!count) return;
+    let frame = 0;
+    const draw = () => {
+      const leftRatio = leftRatioAt(endsAt, serverOffsetMs, Date.now());
+      count.style.setProperty("--left-ratio", String(leftRatio));
+      if (leftRatio > 0) frame = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [endsAt, serverOffsetMs]);
   // 全員に同じ行き先を示す（ADR 0037）。外したステップは RoomDO と同じく飛ばす。
   const next = nextFlowStepOf(phase, flowSteps);
   const nextKind = next
@@ -128,10 +140,7 @@ export function AdvanceNoticeBand({
       className={styles.band}
       data-testid="advance-notice-band"
     >
-      <div
-        className={styles.count}
-        style={{ "--left-ratio": leftRatio } as CSSProperties}
-      >
+      <div ref={countRef} className={styles.count}>
         {/* 残り秒は毎秒読み上げない。出た時の文言だけを読む。 */}
         <span aria-hidden="true" data-testid="advance-notice-seconds">
           {seconds}

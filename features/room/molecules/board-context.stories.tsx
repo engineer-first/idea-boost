@@ -118,6 +118,10 @@ export const WithLongTheme: Story = {
     roomName: "通学路で自転車と歩行者がぶつかりそうになる問題をなくすには",
   },
 };
+// 続きのルームの「…の続き」。末尾の数文字だけが 2 行目に落ちず、文節で折れる。
+export const WithContinuationTheme: Story = {
+  args: { roomName: "新しいAI機能でアイデアを発散させまくろうの続き" },
+};
 export const WithoutTheme: Story = {
   args: { roomName: null },
 };

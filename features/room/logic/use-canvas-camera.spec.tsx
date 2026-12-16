@@ -7,6 +7,7 @@ import {
   fitCanvasCamera,
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
+  steppedCanvasZoom,
 } from "./canvas-camera";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
 import {
@@ -689,7 +690,9 @@ it("広さが変わったとき、全体表示のままなら合わせ直し、�
 
   act(() => result.current.zoomIn());
   await waitFor(() =>
-    expect(result.current.camera.zoom).toBeCloseTo(fitFor(3).zoom * 1.25),
+    expect(result.current.camera.zoom).toBeCloseTo(
+      steppedCanvasZoom(fitFor(3).zoom, "in"),
+    ),
   );
   const personalCamera = result.current.camera;
   rerender({ ideaMapSizeLevel: 5 });
@@ -1561,10 +1564,8 @@ describe("ボタン・キーの拡大縮小を滑らかにする", () => {
     act(() => {
       vi.advanceTimersByTime(500);
     });
-    expect(result.current.cameraRef.current.zoom).toBeCloseTo(
-      start * 1.25 * 1.25,
-      10,
-    );
+    // 100% → 125% → 150% と、きりのいい段を 2 つ進む。
+    expect(result.current.cameraRef.current.zoom).toBeCloseTo(start * 1.5, 10);
   });
 
   it("動きの途中でホイールを回したら、動きをやめてホイールに従う", () => {

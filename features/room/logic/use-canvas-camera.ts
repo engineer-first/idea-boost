@@ -28,11 +28,24 @@ import {
   getDefaultCanvasCamera,
   screenToWorld,
   stepCameraToward,
+  steppedCanvasZoom,
   zoomAtScreenPoint,
 } from "./canvas-camera";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
 import type { LiveCamera } from "./live-camera";
 import type { CanvasTool } from "./use-canvas-selection";
+
+// ＋／−・キーの拡大縮小は、表示の倍率（baseZoom が 100%）できりのいい段へ寄せる。
+function steppedZoom(
+  zoom: number,
+  direction: "in" | "out",
+  baseZoom: number,
+): number {
+  return clampCanvasZoom(
+    steppedCanvasZoom(zoom / baseZoom, direction) * baseZoom,
+    baseZoom,
+  );
+}
 
 type CanvasPan = {
   pointerId: number;
@@ -1370,7 +1383,11 @@ export function useCanvasCamera({
           else if (reset) zoomTo(baseZoom, undefined, { smooth: true });
           else
             zoomTo(
-              targetZoom() * (event.key === "-" ? 1 / 1.25 : 1.25),
+              steppedZoom(
+                targetZoom(),
+                event.key === "-" ? "out" : "in",
+                baseZoom,
+              ),
               undefined,
               { smooth: true },
             );
@@ -1617,11 +1634,11 @@ export function useCanvasCamera({
     setDisplayZoom: (zoom: number) => zoomTo(zoom * baseZoom),
     zoomTo,
     zoomIn: () =>
-      zoomTo(clampCanvasZoom(targetZoom() * 1.25, baseZoom), undefined, {
+      zoomTo(steppedZoom(targetZoom(), "in", baseZoom), undefined, {
         smooth: true,
       }),
     zoomOut: () =>
-      zoomTo(clampCanvasZoom(targetZoom() / 1.25, baseZoom), undefined, {
+      zoomTo(steppedZoom(targetZoom(), "out", baseZoom), undefined, {
         smooth: true,
       }),
     resetZoom: () => zoomTo(baseZoom, undefined, { smooth: true }),
