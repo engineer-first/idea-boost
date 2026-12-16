@@ -5,6 +5,7 @@ import {
   GRAPH_PARENTS_MAX,
 } from "@/contracts/outcome-graph";
 import {
+  askAnchors,
   askContext,
   askPanelAnchor,
   askParents,
@@ -53,6 +54,25 @@ describe("選んだ物から頼む", () => {
       extra: ids.slice(GRAPH_PARENTS_MAX),
     });
     expect(askParents([])).toEqual({ parents: ["outcome"], extra: [] });
+  });
+
+  it("線を出す元には、選んだ物のうち盤面に残る物の鍵だけを、数の上限まで使う", () => {
+    expect(
+      askAnchors([
+        "note:a",
+        "graph:g1",
+        "image:i-1",
+        "prd",
+        "outcome:map",
+        "decision:2",
+        "note:bad id",
+      ]),
+    ).toEqual(["note:a", "image:i-1", "prd", "outcome:map", "decision:2"]);
+    const many = Array.from(
+      { length: GRAPH_CONTEXT_ITEMS_MAX + 3 },
+      (_, i) => `note:n${i}`,
+    );
+    expect(askAnchors(many)).toHaveLength(GRAPH_CONTEXT_ITEMS_MAX);
   });
 
   it("添える文は合計の上限に収まるよう後ろの物から切り、数の上限を超えた物は入れない", () => {

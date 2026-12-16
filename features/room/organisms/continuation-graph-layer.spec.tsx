@@ -146,6 +146,44 @@ describe("ContinuationGraphLayer", () => {
     expect(props.onMove).not.toHaveBeenCalled();
   });
 
+  it("選んだ物から頼んだカードへの線は、根でなく選んだ物の右から出し、物が無くなっていれば根から出す", () => {
+    const graph = graphResponseFixture();
+    const child = graph.cards.find(
+      (card) => card.parents.length === 1 && card.parents[0] === "outcome",
+    );
+    if (!child) throw new Error("根の子がありません");
+    const anchored = {
+      ...graph,
+      cards: graph.cards.map((card) =>
+        card.id === child.id
+          ? { ...card, anchors: ["image:img-1", "note:gone"] }
+          : card,
+      ),
+    };
+    const box = { x: 100, y: 200, width: 300, height: 100 };
+    setup({
+      graph: anchored,
+      anchorBoxOf: (key) => (key === "image:img-1" ? box : null),
+    });
+    const starts = () =>
+      [...document.querySelectorAll("svg path")].map(
+        (path) => (path.getAttribute("d") ?? "").split(" C ")[0],
+      );
+    expect(starts()).toContain("M 400 250");
+    const rootStart = `M ${layout.root.x} ${layout.root.y}`;
+    const rootSideStart = `M ${layout.rootSide.x} ${layout.rootSide.y}`;
+    const fromRoot = starts().filter(
+      (start) => start === rootStart || start === rootSideStart,
+    );
+    document.body.innerHTML = "";
+    setup({ graph: anchored, anchorBoxOf: () => null });
+    const fallback = starts().filter(
+      (start) => start === rootStart || start === rootSideStart,
+    );
+    // 物が無くなっていれば、その線は根から出す。
+    expect(fallback.length).toBe(fromRoot.length + 1);
+  });
+
   it("選んだカードを押した状態で示す", () => {
     const { card } = setup({ selected: [ids.mvpThree] });
     expect(card(/#3/)).toHaveAttribute("aria-pressed", "true");

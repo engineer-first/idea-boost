@@ -8,6 +8,7 @@ import type {
 } from "@/contracts/canvas-continuation";
 import {
   GRAPH_ROOT_ID,
+  type GraphAnchor,
   type GraphContextItem,
   type GraphPlaceKind,
 } from "@/contracts/outcome-graph";
@@ -65,6 +66,10 @@ export type BoardAskOthers = {
   boxes: readonly Rect[];
   /** 頼むときに添える中身。 */
   context: () => GraphContextItem[];
+  /** 頼んだカードへの線を出す、選んだ物の鍵。 */
+  anchors: readonly GraphAnchor[];
+  /** 鍵の物の今の枠（板の座標）。消えた物は null。頼んだカードへの線をここから出す。 */
+  anchorBox: (key: GraphAnchor) => Rect | null;
   /** 頼んだカードを置くときに避ける物。 */
   obstacles: readonly Rect[];
   /** 札の × で外す。 */
@@ -297,7 +302,9 @@ export function useContinuationGraph({
       }),
       ...others.context(),
     ]);
-    const id = await state.place(kind, parents, instruction, context);
+    const id = await state.place(kind, parents, instruction, context, [
+      ...others.anchors,
+    ]);
     if (!id) return false;
     const spot = placeAskCard(
       [...graphBoxes, ...others.boxes],
@@ -353,6 +360,7 @@ export function useContinuationGraph({
             onSelect={pick}
             onMove={onMove}
             onDraggingChange={setDragging}
+            anchorBoxOf={others?.anchorBox}
             imageSrcOf={(cardId) =>
               `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
             }

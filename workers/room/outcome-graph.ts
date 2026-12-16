@@ -35,6 +35,7 @@ type Row = {
   summary: string | null;
   liked: string | null;
   has_image: number | null;
+  anchors_json: string | null;
 };
 type Viewer = NonNullable<ReturnType<CompletedRoomStorage["viewer"]>>;
 
@@ -51,7 +52,7 @@ export type GraphAnswerResult =
   | { kind: "missing" };
 
 const SELECT =
-  "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at,m.card_id AS mockup_id,m.summary,m.liked,(m.image IS NOT NULL) AS has_image FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id LEFT JOIN outcome_graph_mockups m ON m.card_id=c.id";
+  "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at,m.card_id AS mockup_id,m.summary,m.liked,(m.image IS NOT NULL) AS has_image,g.keys_json AS anchors_json FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id LEFT JOIN outcome_graph_mockups m ON m.card_id=c.id LEFT JOIN outcome_graph_anchors g ON g.card_id=c.id";
 
 export const GRAPH_FULL_ERROR = `カードは 1 つの成果に ${GRAPH_CARDS_MAX} 枚までです。`;
 
@@ -127,6 +128,9 @@ export class OutcomeGraphStorage {
       y: row.y,
       createdAt: row.created_at,
       mine: row.requested_by === userId,
+      ...(row.anchors_json !== null
+        ? { anchors: JSON.parse(row.anchors_json) as string[] }
+        : {}),
       ...(row.mockup_id !== null
         ? {
             mockup: {
@@ -208,6 +212,13 @@ export class OutcomeGraphStorage {
           "INSERT INTO outcome_graph_contexts(card_id,items_json) VALUES(?,?)",
           id,
           JSON.stringify(action.context),
+        );
+      // 選んだ盤面の物の鍵は、線を出すために全員に返す（中身は持たない）。
+      if (action.anchors && action.anchors.length > 0)
+        this.sql.exec(
+          "INSERT INTO outcome_graph_anchors(card_id,keys_json) VALUES(?,?)",
+          id,
+          JSON.stringify(action.anchors),
         );
     });
     return { kind: "ok", value: this.respond(viewer, userId) };
