@@ -114,6 +114,8 @@ export type NoteCardProps = {
   isAdoptionFocused?: boolean;
   /** 付箋に重なる採用の当たり判定へポインターが乗っている。除外ボタンを出す。 */
   isAdoptionTargetHovered?: boolean;
+  /** 持っているシールを今離せば票が入る付箋。紙を浮かせて、重なった付箋と見分ける。 */
+  isVoteTarget?: boolean;
   /** 自分が今押せば決定できる付箋に、はんこのカーソルを示す（出し方は DecideHintKind）。 */
   decideHint?: DecideHintKind | null;
   // WebSocket未接続時（connecting/closed）に親から渡す。true の間は選択・
@@ -408,6 +410,7 @@ export function NoteCard({
   onClearDecision,
   isAdoptionFocused = false,
   isAdoptionTargetHovered = false,
+  isVoteTarget = false,
   decideHint = null,
   disabled = false,
   canEditNote,
@@ -1681,7 +1684,7 @@ export function NoteCard({
       <StickyNote
         ref={noteRef}
         noteId={note.id}
-        isLifted={isOwnDrag}
+        isLifted={isOwnDrag || isVoteTarget}
         isSelected={isSelected}
         isDecided={isDecided}
         decisionPlacement={decisionPlacement}

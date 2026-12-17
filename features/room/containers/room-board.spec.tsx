@@ -1561,6 +1561,11 @@ function dropPaletteSticker(kind: "subjective" | "objective"): void {
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  // jsdom にない hit test。シールを持って動かすと盤面がカーソルの下の付箋を調べる。
+  Object.defineProperty(document, "elementFromPoint", {
+    configurable: true,
+    value: () => null,
+  });
 });
 
 afterEach(() => {
