@@ -149,15 +149,13 @@ describe("AutoGroupButton", () => {
     expect(trigger()).toHaveAccessibleDescription(/もう一度試します/);
   });
 
-  // 常設せず、初めて見たときに数秒だけ吹き出しで出す。2 回目からは指したときだけ出す。
-  it("AI の学習に使われないことは、初めて見たときに数秒だけ吹き出しで出し、常には置かない", () => {
+  // 常設せず、ボタンが現れるたびに数秒だけ吹き出しで出す。あとは指したときだけ出す。
+  it("AI の学習に使われないことは、ボタンが現れたときに数秒だけ吹き出しで出し、常には置かない", () => {
     vi.useFakeTimers();
     onTestFinished(() => {
       vi.useRealTimers();
-      window.localStorage.clear();
     });
-    window.localStorage.clear();
-    const { unmount } = render(<AutoGroupButton {...base} />);
+    render(<AutoGroupButton {...base} />);
     act(() => {
       vi.advanceTimersByTime(0);
     });
@@ -171,17 +169,46 @@ describe("AutoGroupButton", () => {
     expect(
       screen.queryByText("AI の学習に使われません"),
     ).not.toBeInTheDocument();
-    unmount();
+  });
 
-    // 2 回目は吹き出しを出さない。
+  it("ボタンが現れるたびに、吹き出しを出す", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const first = render(<AutoGroupButton {...base} />);
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    first.unmount();
+
+    // 次にボタンが出てきたときも出す。
     render(<AutoGroupButton {...base} />);
     act(() => {
       vi.advanceTimersByTime(0);
     });
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "AI の学習に使われません",
+    );
+  });
+
+  it("同じステップにいる間は、計算中から完了に変わっても吹き出しを出し直さない", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { rerender } = render(
+      <AutoGroupButton {...base} status="computing" />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("AI の学習に使われません"),
-    ).not.toBeInTheDocument();
+    rerender(<AutoGroupButton {...base} status="ready" />);
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
   it("読み上げでは、ボタンの説明に AI の学習に使われないことを含める", () => {
@@ -190,8 +217,6 @@ describe("AutoGroupButton", () => {
   });
 
   it("AI を使わない環境では、AI の学習に使われないことを添えない", () => {
-    onTestFinished(() => window.localStorage.clear());
-    window.localStorage.clear();
     render(
       <AutoGroupButton {...base} status="unavailable" reason="disabled" />,
     );

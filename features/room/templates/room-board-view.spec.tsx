@@ -509,6 +509,64 @@ describe("並べ替えたルームのボード（ADR 0045）", () => {
   });
 });
 
+describe("「AI の学習に使われません」の吹き出し", () => {
+  const noTrainingBubble = () =>
+    screen
+      .queryAllByRole("tooltip")
+      .find((tip) => tip.textContent?.includes("AI の学習に使われません"));
+
+  it("整理のステップが続いても、次のステップに入ったらもう一度出す", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    // 整理のステップを 2 つ続けた並び（1-3 の後ろに整理をもう 1 つ置く）。
+    const steps = defaultFlowSteps([], 1);
+    steps.splice(3, 0, { id: "xg", phase: 1, kind: "group" });
+    const autoGrouping = {
+      status: "ready",
+      reason: null,
+      pending: false,
+      connected: true,
+      open: false,
+      previewing: false,
+      proposal: null,
+      proposalError: null,
+      onPreview: vi.fn(),
+      onClose: vi.fn(),
+      onApply: vi.fn(),
+    } as const;
+    const first = {
+      kind: "step",
+      phase: 1,
+      step: 3,
+      stepKind: "group",
+      stepId: "1-3",
+    } as const;
+    const { rerender, props } = setup({
+      phase: first,
+      flowSteps: steps,
+      autoGrouping,
+    });
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(noTrainingBubble()).toBeDefined();
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(noTrainingBubble()).toBeUndefined();
+
+    rerender(
+      <TestBoardView {...props} phase={{ ...first, step: 4, stepId: "xg" }} />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(noTrainingBubble()).toBeDefined();
+  });
+});
+
 describe("共有ステップのマイ付箋の欄の案内", () => {
   const privateNote = buildNote({
     id: "private",
