@@ -343,9 +343,17 @@
   }
   .stage::before,
   .stage::after {
+    /* 飾りは顔の高さまでで消し、顔の下の名前と「あなた」に重ねない。
+       顔の列は待機領域の中央に来る。上へ 120px 伸ばしているので、待機領域の中央は 50% + 60px。 */
+    --lobby-decoration-fade: linear-gradient(
+      to bottom,
+      black 50%,
+      transparent calc(50% + 60px)
+    );
     top: -120px;
     width: clamp(160px, 18vw, 280px);
     opacity: 1;
+    mask-image: var(--lobby-decoration-fade);
   }
   /* 顔が多いと飾りが顔と名前に重なるので、PC では顔の色に任せて飾りを出さない。
      多人数（data-member-density="many"）は必ず compact なので、説明パネルを隠す単列表示でも出ない。 */
@@ -399,7 +407,10 @@
   .stage::before {
     left: 0;
     width: clamp(120px, 14vw, 220px);
-    mask-image: linear-gradient(to right, transparent, black 40%);
+    mask-image:
+      linear-gradient(to right, transparent, black 40%),
+      var(--lobby-decoration-fade);
+    mask-composite: intersect;
   }
   .inviteShelf {
     /* コード・リンクのコピーは中身の幅にし、スタートを右端へ寄せる。
