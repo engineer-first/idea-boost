@@ -119,7 +119,8 @@ export function StitchPromptPanel({
         </Button>
       </header>
 
-      <div className="relative min-h-40 flex-1 overflow-hidden rounded-lg border max-[639px]:min-h-28 border-transparent bg-muted focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+      {/* じっくり読んで書く欄なので、白い面に枠線を付けて文字をはっきり見せる。 */}
+      <div className="relative min-h-40 flex-1 overflow-hidden rounded-lg border max-[639px]:min-h-28 border-border bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
         <div
           ref={marks}
           aria-hidden="true"
