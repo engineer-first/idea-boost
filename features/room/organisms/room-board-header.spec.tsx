@@ -1286,6 +1286,33 @@ describe("RoomBoardHeader", () => {
     expect(wrapper.className).not.toMatch(/\btransition-opacity\b/);
   });
 
+  it("フェーズの変わり目の動きの間は考えるヒントの欄を隠し、引いた盤面の名前に重ねない", () => {
+    const { rerender } = render(
+      <RoomBoardHeader
+        {...setupProps({ phase: buildPhaseStep(3) })}
+        isPhaseTransitioning
+      >
+        <p>考えるヒント</p>
+      </RoomBoardHeader>,
+    );
+    const slot = screen.getByTestId("board-help-slot");
+    expect(slot).toHaveClass("opacity-0");
+    expect(slot).toContainElement(screen.getByText("考えるヒント"));
+
+    rerender(
+      <RoomBoardHeader
+        {...setupProps({ phase: buildPhaseStep(3) })}
+        isPhaseTransitioning={false}
+      >
+        <p>考えるヒント</p>
+      </RoomBoardHeader>,
+    );
+
+    expect(slot).not.toHaveClass("opacity-0");
+    // 動きは足さない。消すのも出すのもその場で行う。
+    expect(slot.className).not.toMatch(/\btransition-opacity\b/);
+  });
+
   it("折り畳んでもフェーズ名・番号が読め、概要から正式名を確認できる", () => {
     const { rerender } = render(
       <RoomBoardHeader

@@ -958,8 +958,9 @@ export function RoomBoardHeader({
           </div>
           {!isIdeaMapWorkspaceStep ||
           (children !== null && children !== undefined) ? (
+            // フェーズの変わり目の動きの間は、引いた盤面の名前（①課題など）に重ならないよう隠す。動きは足さない。
             <div
-              className="pointer-events-none flex min-h-0 w-full flex-1 max-[639px]:col-start-2 max-[639px]:row-start-2 max-[639px]:max-h-[140px] max-[639px]:has-[[data-open=true]]:min-h-[140px] max-[639px]:has-[[data-open=false]]:min-h-9"
+              className={`pointer-events-none flex min-h-0 w-full flex-1 max-[639px]:col-start-2 max-[639px]:row-start-2 max-[639px]:max-h-[140px] max-[639px]:has-[[data-open=true]]:min-h-[140px] max-[639px]:has-[[data-open=false]]:min-h-9 ${isPhaseTransitioning ? "opacity-0" : ""}`}
               data-testid="board-help-slot"
             >
               {children}
