@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useDialogReturnFocus } from "../logic/use-dialog-return-focus";
 
 export type OutcomeToolsDialogProps = {
   open: boolean;
@@ -28,6 +29,7 @@ export function OutcomeToolsDialog({
   children,
 }: OutcomeToolsDialogProps) {
   const t = useTranslations("app.roomOutcome");
+  const returnFocus = useDialogReturnFocus();
   const [host] = useState(() =>
     typeof document === "undefined" ? null : document.createElement("div"),
   );
@@ -39,6 +41,7 @@ export function OutcomeToolsDialog({
         <DialogContent
           aria-describedby={undefined}
           className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto"
+          {...returnFocus}
         >
           <DialogHeader>
             <DialogTitle className="text-lg font-bold">

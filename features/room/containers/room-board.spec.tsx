@@ -2235,6 +2235,45 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([
+    ["持って帰る", "成果を保存・共有する"],
+    ["成果を保存・共有する", "成果を保存・共有する"],
+    ["次の一歩と検証の道具", "次の一歩と検証の道具"],
+  ])(
+    "盤面の「%s」から開いた欄を Esc で閉じると、開いたボタンへフォーカスが戻る",
+    async (buttonName, dialogName) => {
+      const continuation = buildRoomContinuation();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) =>
+          String(input).endsWith(
+            `/api/completed-rooms/${continuation.originRoomId}`,
+          )
+            ? Response.json(
+                completedRoomFixture({ roomId: continuation.originRoomId }),
+              )
+            : new Response(null, { status: 404 }),
+        ),
+      );
+      connectWithSnapshot([], {
+        phase: { kind: "free" },
+        boardMode: "free",
+        continuation,
+      });
+      const button = await screen.findByRole("button", { name: buttonName });
+      button.focus();
+      fireEvent.click(button);
+      const dialog = await screen.findByRole("dialog", { name: dialogName });
+      await waitFor(() =>
+        expect(dialog.contains(document.activeElement)).toBe(true),
+      );
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(button).toHaveFocus());
+      vi.unstubAllGlobals();
+    },
+  );
+
   it("2 人目には始まった道に見本を添え、「持って帰る」で保存・共有の 1 枚へ移る", async () => {
     const continuation = buildRoomContinuation();
     vi.stubGlobal(
@@ -2276,6 +2315,11 @@ describe("サーバーメッセージ → 画面反映", () => {
     );
     await waitFor(() =>
       expect(exportDialog.contains(document.activeElement)).toBe(true),
+    );
+    // 開いたボタンは「一区切り！」ごと消えているので、盤面に残る同じ道の札へ戻す。
+    fireEvent.keyDown(exportDialog, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "持って帰る" })).toHaveFocus(),
     );
     vi.unstubAllGlobals();
   });
