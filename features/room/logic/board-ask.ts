@@ -242,11 +242,15 @@ type AskPanelOptions = Parameters<typeof askPanelAnchor>[2];
 /**
  * 頼む吹き出しを出す所（画面の px）。頼んだカードを置く所（選んだ物の右、上をそろえる）に出し、
  * 送るとその場に札が置かれるようにする。右に入らなければ、今までの欄の置き方（下・上）に戻す。
+ * この吹き出しから置いたカード（placed）が下に隠れるなら、カードのすぐ下、だめならカードの右へよける。
  */
 export function askBubbleAnchor(
   boxes: readonly Rect[],
   camera: Camera,
-  options: AskPanelOptions,
+  options: AskPanelOptions & {
+    /** この吹き出しから置いたカードの枠（板の座標）。 */
+    placed?: readonly Rect[];
+  },
 ): { left: number; top: number; placement: "right" | "above" | "below" } {
   const {
     panelHeight,
@@ -255,6 +259,7 @@ export function askBubbleAnchor(
     minTop = 0,
     maxRight = Number.POSITIVE_INFINITY,
     avoid = [],
+    placed = [],
   } = options;
   // 選んだ物が無い（空いた区画の点から頼む）ときは、点の所（カードを置く所）に出す。
   if (boxes.every((box) => box.height <= 0))
@@ -262,14 +267,60 @@ export function askBubbleAnchor(
   const spot = placeAskCard(boxes, []);
   const left = camera.x + spot.x * camera.zoom;
   const top = Math.max(PANEL_EDGE, minTop, camera.y + spot.y * camera.zoom);
-  const right = left + panelWidth;
-  const bottom = top + panelHeight;
-  const blocked = avoid.some(
-    (item) => item.left < right && left < item.right && item.top < bottom,
-  );
-  if (right <= maxRight && bottom <= viewportHeight && !blocked)
-    return { left, top, placement: "right" };
-  return askPanelAnchor(boxes, camera, options);
+  const cards = placed.map((box) => ({
+    left: camera.x + box.x * camera.zoom,
+    top: camera.y + box.y * camera.zoom,
+    right: camera.x + (box.x + box.width) * camera.zoom,
+    bottom: camera.y + (box.y + box.height) * camera.zoom,
+  }));
+  const coversCard = (x: number, y: number) =>
+    cards.some(
+      (card) =>
+        x < card.right &&
+        card.left < x + panelWidth &&
+        y < card.bottom &&
+        card.top < y + panelHeight,
+    );
+  const fits = (x: number, y: number) =>
+    x + panelWidth <= maxRight &&
+    y + panelHeight <= viewportHeight &&
+    !avoid.some(
+      (item) =>
+        item.left < x + panelWidth &&
+        x < item.right &&
+        item.top < y + panelHeight,
+    ) &&
+    !coversCard(x, y);
+  const spots = [{ left, top }];
+  if (coversCard(left, top)) {
+    for (const bottom of cards.map((card) => card.bottom).sort((a, b) => a - b))
+      if (bottom > top) spots.push({ left, top: bottom + PANEL_OFFSET });
+    // カードの右では、地図と画面の下の端にかからない高さまで上げる。
+    const beside = Math.max(...cards.map((card) => card.right)) + PANEL_OFFSET;
+    const limit = avoid.reduce(
+      (height, item) =>
+        item.left < beside + panelWidth && beside < item.right
+          ? Math.min(height, item.top)
+          : height,
+      viewportHeight,
+    );
+    spots.push({
+      left: beside,
+      top: Math.max(
+        PANEL_EDGE,
+        minTop,
+        Math.min(top, limit - panelHeight - PANEL_EDGE),
+      ),
+    });
+  }
+  const spotFound = spots.find((item) => fits(item.left, item.top));
+  if (spotFound) return { ...spotFound, placement: "right" };
+  const panel = askPanelAnchor(boxes, camera, options);
+  const panelTop =
+    panel.placement === "above" ? panel.top - panelHeight : panel.top;
+  return coversCard(panel.left, panelTop)
+    ? askPanelAnchor([...boxes, ...placed], camera, options)
+    : panel;
 }
 
 /**

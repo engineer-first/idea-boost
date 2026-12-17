@@ -25,11 +25,11 @@ import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { BoardBranchSide } from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
-import {
-  type ContinuationCard,
-  type GraphCardPosition,
-  type OutcomeItemKey,
-  type OutcomeItemPosition,
+import type {
+  ContinuationCard,
+  GraphCardPosition,
+  OutcomeItemKey,
+  OutcomeItemPosition,
 } from "@/contracts/canvas-continuation";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
@@ -2304,6 +2304,7 @@ export function RoomBoard({
           if (ask)
             return {
               boxes: ask.boxes,
+              placed: ask.placed,
               placement: "ask" as const,
               node: imageActions ? (
                 // 画面の操作を押しても、カードや札の選びを外さない。

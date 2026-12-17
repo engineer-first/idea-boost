@@ -352,6 +352,14 @@ export type BoardImagesSlot = {
       height: number;
       pick?: string;
     }[];
+    /** 頼む欄から置いたカードの枠（板の座標）。欄の下に隠さない。 */
+    placed?: readonly {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      pick?: string;
+    }[];
     node: ReactNode;
     /** 上に出すのに要る、画面の上端からの余白（画面の px）。背の高い欄だけ渡す。 */
     topClearance?: number;
@@ -3350,7 +3358,7 @@ export function RoomBoardCanvas({
                   const actions = boardImages.actions;
                   if (!actions) return null;
                   // 回答で背が伸びるカードは、描いた高さで測る（板の座標）。
-                  const boxes = actions.boxes.map((box) => {
+                  const measured = (box: (typeof actions.boxes)[number]) => {
                     if (!box.pick) return box;
                     const element =
                       boardCanvasRef.current?.querySelector<HTMLElement>(
@@ -3359,7 +3367,8 @@ export function RoomBoardCanvas({
                     return element && element.offsetHeight > 0
                       ? { ...box, height: element.offsetHeight }
                       : box;
-                  });
+                  };
+                  const boxes = actions.boxes.map(measured);
                   // 付箋の操作の列が出ていれば、同じ側に重ねない。
                   const noteActions =
                     onDuplicateNotes &&
@@ -3407,6 +3416,7 @@ export function RoomBoardCanvas({
                   const boardLeft = boardBox?.left ?? 0;
                   const boardTop = boardBox?.top ?? 0;
                   const anchor = askBubbleAnchor(boxes, liveCameraValue, {
+                    placed: actions.placed?.map(measured),
                     panelHeight: askPanelSize?.height ?? 0,
                     panelWidth: askPanelSize?.width ?? 0,
                     viewportHeight:
