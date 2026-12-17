@@ -64,7 +64,7 @@
           {
             "type": "command",
             "command": ".claude/hooks/verify-on-stop.sh",
-            "timeout": 300
+            "timeout": 120
           }
         ]
       }

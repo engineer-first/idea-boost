@@ -1,8 +1,8 @@
 name: Deploy
 
+# release への push では起動しない。直接 push で本番に出る道をふさぐ（docs/development/guardrails.md）。
+# Promote Release が release を進めたあと、この workflow を release で起動する。
 on:
-  push:
-    branches: [release]
   workflow_dispatch:
 
 permissions:
@@ -155,6 +155,8 @@ jobs:
   deploy-api:
     needs: [gate, browser]
     runs-on: ubuntu-latest
+    # cloudflare は release だけが使える environment
+    environment: cloudflare
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -190,6 +192,7 @@ jobs:
   deploy-app:
     needs: deploy-api
     runs-on: ubuntu-latest
+    environment: cloudflare
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -19,7 +19,12 @@ function createRepo() {
   return dir;
 }
 
-function runHook(dir: string, typecheck: string, stopHookActive = false) {
+function runHook(
+  dir: string,
+  typecheck: string,
+  stopHookActive = false,
+  extraEnv: Record<string, string> = {},
+) {
   return spawnSync("bash", [hookPath], {
     cwd: dir,
     encoding: "utf8",
@@ -31,6 +36,7 @@ function runHook(dir: string, typecheck: string, stopHookActive = false) {
       VERIFY_BOUNDARIES_CMD: "true",
       VERIFY_TYPECHECK_CMD: typecheck,
       VERIFY_RELATED_CMD: "true",
+      ...extraEnv,
     },
   });
 }
@@ -59,5 +65,16 @@ describe("verify-on-stop hook", () => {
     );
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("Typecheck failed");
+  });
+
+  it("Worker のテストは返答の終わりでは回さず、push と CI に任せる", () => {
+    // 2 分を超えうるため（docs/development/guardrails.md）
+    const result = runHook(createRepo(), "true", false, {
+      VERIFY_RELATED_CMD: "echo workers/room.spec.ts; true",
+      VERIFY_UNIT_CMD: "true",
+      VERIFY_WORKERS_CMD: 'echo "workers=$*"; exit 1',
+    });
+    expect(result.status).toBe(0);
+    expect(result.stderr).not.toContain("workers=");
   });
 });

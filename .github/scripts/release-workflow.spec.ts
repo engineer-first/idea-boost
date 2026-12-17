@@ -10,9 +10,11 @@ function workflow(name: string) {
 }
 
 describe("本番公開と履歴の接続", () => {
-  it("releaseへのpushとActions手動の入口を同じDeployへつなぐ", () => {
+  it("Deployの入口はActionsの起動だけにし、releaseへのpushでは本番に出さない", () => {
+    // releaseへ直接pushしても本番に出ない（docs/development/guardrails.md）。
+    // Promote ReleaseはGITHUB_TOKENでreleaseを進め、Deployを明示的に起動する。
     const deploy = workflow("deploy");
-    expect(deploy.on.push.branches).toEqual(["release"]);
+    expect(deploy.on).not.toHaveProperty("push");
     expect(deploy.on).toHaveProperty("workflow_dispatch");
     expect(deploy.on).not.toHaveProperty("release");
     expect(deploy.jobs.gate.if).toContain("refs/heads/release");
@@ -22,6 +24,24 @@ describe("本番公開と履歴の接続", () => {
     );
     expect(validation.run).toContain("release-automation.mts prepare");
     expect(deploy.jobs["deploy-api"].needs).toEqual(["gate", "browser"]);
+  });
+  it("Cloudflareの鍵を使うジョブは、releaseだけが使えるenvironmentで動かす", () => {
+    const deploy = workflow("deploy");
+    for (const [name, job] of Object.entries(deploy.jobs) as [
+      string,
+      { environment?: string; steps?: { env?: Record<string, string> }[] },
+    ][]) {
+      const usesCloudflare = (job.steps ?? []).some((step) =>
+        Object.values(step.env ?? {}).some((value) =>
+          String(value).includes("secrets.CLOUDFLARE_"),
+        ),
+      );
+      if (usesCloudflare)
+        expect({ name, env: job.environment }).toEqual({
+          name,
+          env: "cloudflare",
+        });
+    }
   });
   it("health成功後だけ書込権限のある記録ジョブを実行する", () => {
     const deploy = workflow("deploy");

@@ -40,12 +40,18 @@ type Commands = {
   workers?: string;
 };
 
-function run(dir: string, commands: Commands = {}, base?: string) {
+function run(
+  dir: string,
+  commands: Commands = {},
+  base?: string,
+  scope?: "stop",
+) {
   return spawnSync("bash", [scriptPath], {
     cwd: dir,
     encoding: "utf8",
     env: {
       ...process.env,
+      VERIFY_SCOPE: scope ?? "",
       VERIFY_LINT_CMD: commands.lint ?? "true",
       VERIFY_BOUNDARIES_CMD: commands.boundaries ?? "true",
       VERIFY_TYPECHECK_CMD: commands.typecheck ?? "true",
@@ -165,6 +171,38 @@ describe("verify-changes.sh", () => {
     const changed = run(dir, { typecheck: "echo typecheck-ran; exit 1" });
     expect(changed.status).toBe(2);
     expect(changed.stderr).toContain("typecheck-ran");
+  });
+
+  it("Stop の範囲では Worker のテストを回さない", () => {
+    const dir = createRepo();
+    write(dir, "lib/a.ts");
+    const result = run(
+      dir,
+      {
+        related: 'printf "%s\\n" lib/a.spec.ts workers/room.spec.ts',
+        workers: 'echo "workers=$*"; exit 1',
+      },
+      undefined,
+      "stop",
+    );
+    expect(result.status).toBe(0);
+    expect(result.stderr).not.toContain("workers=");
+  });
+
+  it("Stop の範囲で通った作業ツリーは、push で Worker のテストだけを回す", () => {
+    const dir = createRepo();
+    write(dir, "lib/a.ts");
+    const related = 'printf "%s\\n" lib/a.spec.ts workers/room.spec.ts';
+    expect(run(dir, { related }, undefined, "stop").status).toBe(0);
+
+    const push = run(dir, {
+      related,
+      typecheck: "echo typecheck-ran; exit 1",
+      workers: 'echo "workers=$*"; exit 1',
+    });
+    expect(push.status).toBe(2);
+    expect(push.stderr).not.toContain("typecheck-ran");
+    expect(push.stderr).toContain("workers=workers/room.spec.ts");
   });
 
   it("git の hooks から呼ばれても、テストが別のリポジトリの git を書き換えない", () => {

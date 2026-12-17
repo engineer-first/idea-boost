@@ -107,7 +107,8 @@ CI で落ちて往復する前に、手元で確実に止められて速い検�
 | - | - | - |
 | 編集のたび（Claude Code） | 整形、import の境界、守るファイルの書き換え・`--page` なしの Cookie とストレージの消去を止める | 0.1 秒 |
 | commit（`pre-commit`） | stage したファイルの Biome・ast-grep・remark・秘密の走査（gitleaks）、変えた場所の構成の検査（配置・ADR・migration・指示書の参照など） | 0.3 秒 |
-| 返答の終わり（Stop）・push（`pre-push`） | develop から分かれた後の変更に関係する lint・型・テスト（[verify-changes.sh](../../scripts/verify-changes.sh)） | 15 秒前後 |
+| 返答の終わり（Stop） | develop から分かれた後の変更に関係する lint・型・unit テスト（[verify-changes.sh](../../scripts/verify-changes.sh)） | 15 秒前後、`contracts/` の中心で 45 秒（2 分以内） |
+| push（`pre-push`） | 上に加えて関係する Worker のテスト（Stop で通った分は回し直さない） | Worker のテストの分だけ増える |
 
 - 関係するテストは import を逆にたどって選ぶ（[related-specs.mts](../../scripts/related-specs.mts)）。`vitest related` と違い、テストの共通の準備（`vitest.setup.ts`）から辿れるだけの変更で全件を回さない。近似なので、取りこぼしは CI の全件が拾う。
 - 通った作業ツリーは記録し、Stop の後の push や同じ状態での Stop では回し直さない。
