@@ -81,7 +81,7 @@ export function NextStepButton({
           <Button
             type="button"
             size="icon"
-            className={`size-10 rounded-full ${styles.arrow} ${stateClass}`}
+            className={`size-10 rounded-xl ${styles.arrow} ${stateClass}`}
             aria-label={name}
             {...shared}
           >

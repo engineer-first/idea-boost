@@ -16,6 +16,7 @@ import {
 import { NOTE_COLOR_NAMES } from "@/features/room-members";
 import * as facilitationGuide from "../logic/facilitation-guide";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
+import { STEP_BAR_FOLDED_STORAGE_KEY } from "../logic/use-step-bar-folded";
 import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
 import { StartPhaseProvider } from "../molecules/skipped-steps-context";
 import { RoomBoardHeader } from "./room-board-header";
@@ -2545,6 +2546,120 @@ describe("中央のステップの部品", () => {
         name: "完了して成果を表示",
       }),
     ).toBeNull();
+  });
+});
+
+// 盤面を広く使えるよう、中央の部品はたたんで上端のつまみだけにできる。たたんでも次へは押せる。
+describe("中央のステップの部品をたたむ", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.removeItem(STEP_BAR_FOLDED_STORAGE_KEY);
+  });
+
+  function fold() {
+    fireEvent.click(
+      within(screen.getByTestId("board-step-bar")).getByRole("button", {
+        name: "ステップの表示をたたむ",
+      }),
+    );
+  }
+
+  it("たたむとテーマとステップを隠して開くつまみだけを残し、次へは右上の操作欄に出す", () => {
+    setup({ roomName: "J05", phase: buildPhaseStep(3) });
+    fold();
+
+    const bar = screen.getByTestId("board-step-bar");
+    expect(within(bar).queryByTestId("phase-step-trail")).toBeNull();
+    expect(within(bar).queryByTestId("board-room-theme")).toBeNull();
+    expect(within(bar).getAllByRole("button")).toHaveLength(1);
+    expect(
+      within(bar).getByRole("button", { name: "ステップの表示を開く" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(
+      within(screen.getByTestId("board-control-hud")).getByRole("button", {
+        name: "次のステップへ",
+      }),
+    ).toBeEnabled();
+  });
+
+  it("3-5 の完了も、たたんだ間は右上の操作欄から押せる", () => {
+    setup({ phase: buildPhaseStep(5, 3), hasFinalDecision: true });
+    fold();
+
+    expect(
+      within(screen.getByTestId("board-control-hud")).getByRole("button", {
+        name: "完了して成果を表示",
+      }),
+    ).toBeEnabled();
+  });
+
+  it("たたむ・開くを押すと、入れ替わった先のボタンへフォーカスを移す", () => {
+    setup({ phase: buildPhaseStep(3) });
+    fold();
+    const bar = screen.getByTestId("board-step-bar");
+    const unfold = within(bar).getByRole("button", {
+      name: "ステップの表示を開く",
+    });
+    expect(unfold).toHaveFocus();
+
+    fireEvent.click(unfold);
+    expect(
+      within(bar).getByRole("button", { name: "ステップの表示をたたむ" }),
+    ).toHaveFocus();
+  });
+
+  it("たたんだ間に自動で開いた進め方を閉じると、開くつまみへ戻る", async () => {
+    localStorage.setItem(STEP_BAR_FOLDED_STORAGE_KEY, "true");
+    localStorage.removeItem(stepGuideSeenStorageKey(ME, "3-1"));
+    // 広い画面では左上の現在地カード（狭い画面だけの部品）は描かれず、ほかの部品は描かれる。
+    vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(
+      function (this: HTMLElement) {
+        const rendered = !this.closest('[data-narrow-only="true"]');
+        return (rendered ? [new DOMRect(0, 0, 10, 10)] : []) as never;
+      },
+    );
+    render(
+      <StartPhaseProvider startPhase={3}>
+        <RoomBoardHeader
+          {...setupProps({
+            phase: buildPhaseStep(1, 3),
+            progress: {
+              ...connectedProgress(buildMembers(2, ME)),
+              connectedUserIds: [ME],
+            },
+          })}
+        />
+      </StartPhaseProvider>,
+    );
+    const guide = await screen.findByRole("dialog", {
+      name: "テーマに答える解決策を、1枚に1つ書こう。",
+    });
+    fireEvent.keyDown(guide, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      screen.getByRole("button", { name: "ステップの表示を開く" }),
+    ).toHaveFocus();
+  });
+
+  it("たたんだことをこの端末に覚え、開き直すまでたたんだまま出す", () => {
+    setup({ phase: buildPhaseStep(3) });
+    fold();
+    cleanup();
+
+    setup({ phase: buildPhaseStep(4) });
+    const bar = screen.getByTestId("board-step-bar");
+    expect(within(bar).queryByTestId("phase-step-trail")).toBeNull();
+
+    fireEvent.click(
+      within(bar).getByRole("button", { name: "ステップの表示を開く" }),
+    );
+    expect(within(bar).getByTestId("phase-step-trail")).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("board-control-hud")).queryByRole("button", {
+        name: "次のステップへ",
+      }),
+    ).toBeNull();
+    expect(localStorage.getItem(STEP_BAR_FOLDED_STORAGE_KEY)).not.toBe("true");
   });
 });
 

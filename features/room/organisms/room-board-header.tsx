@@ -4,6 +4,8 @@
 
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   DoorOpen,
   Flag,
   Lock,
@@ -83,6 +85,7 @@ import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
 import { getStepTimerDurationMs } from "../logic/step-minutes";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
+import { useStepBarFolded } from "../logic/use-step-bar-folded";
 import {
   usePhoneBoard,
   useSharingAnnouncementVisible,
@@ -628,6 +631,24 @@ export function RoomBoardHeader({
     !progress.connectedUserIds.includes(presenter.userId);
   // 交代の瞬間だけでなく発表中ずっと出し、誰の番かをボードを見たまま分かるようにする。
   const isWideBoard = useWideBoard();
+  // 広い画面の上中央の部品は、たたんで盤面を広く使える。たたんだ間は次へを右上の操作欄へ移す。
+  const [stepBarFolded, setStepBarFolded] = useStepBarFolded();
+  const showsStepBar = isWideBoard && !stepBarFolded;
+  const stepBarFoldRef = useRef<HTMLButtonElement>(null);
+  // たたむ・開くを押したボタンは入れ替わって消えるので、入れ替わった先へフォーカスを移す。
+  const stepBarToggledRef = useRef(false);
+  useEffect(() => {
+    if (!stepBarToggledRef.current) return;
+    stepBarToggledRef.current = false;
+    (stepBarFolded
+      ? trailGuideTriggerRef.current
+      : stepBarFoldRef.current
+    )?.focus({ preventScroll: true });
+  }, [stepBarFolded]);
+  const toggleStepBar = (folded: boolean) => {
+    stepBarToggledRef.current = true;
+    setStepBarFolded(folded);
+  };
   const isPhoneBoard = usePhoneBoard();
   // スマホ縦では、先生の吹き出しと「進め方」を現在地の右の小さなボタンにまとめる（A1）。
   const usesPhoneHint = isPhoneBoard && phase.kind === "step";
@@ -991,59 +1012,86 @@ export function RoomBoardHeader({
             data-board-fit-edge="top"
             data-board-fit-occupy="true"
           >
-            <div className="board-hud pointer-events-auto flex flex-col items-stretch rounded-2xl border border-border bg-background shadow-tool">
-              {roomName !== undefined &&
-              (roomName !== null || !roomNameLoaded) ? (
-                <p
-                  data-testid="board-room-theme"
-                  title={roomName ?? undefined}
-                  aria-busy={!roomNameLoaded || undefined}
-                  className="max-w-[32rem] truncate border-b border-border/60 px-4 pt-1.5 pb-1 text-center text-sm font-bold"
-                >
-                  {!roomNameLoaded || roomName === null ? (
-                    "\u00a0"
-                  ) : (
-                    <>
-                      <span className="sr-only">
-                        {contextMessages("themeLabel")}
-                      </span>
-                      {roomName}
-                    </>
-                  )}
-                </p>
-              ) : null}
-              <div className="flex items-center gap-1 p-1">
-                <PhaseStepTrail
-                  embedded
-                  phase={phase}
-                  restartWriting={restartWriting}
-                  timeUp={
-                    timer.status === "ended" &&
-                    // 共有は発表者ごとの時間切れでは次へ進めない。一巡して終わったときだけ知らせる。
-                    (activeSharing === null ||
-                      activeSharing.status === "complete")
-                  }
-                  guideTriggerRef={trailGuideTriggerRef}
-                  onOpenGuide={
-                    !isDisconnected &&
-                    getStepGuideReferenceSlides(guidePhaseKey).length > 0
-                      ? () =>
-                          stepGuideRef.current?.open(
-                            trailGuideTriggerRef.current,
-                          )
-                      : undefined
-                  }
-                />
-                {showsNextStep || showsFinalCompletion
-                  ? runoffButton("band")
-                  : null}
-                {showsNextStep
-                  ? nextStepButton("arrow")
-                  : showsFinalCompletion
-                    ? finalCompletionControl("band")
+            {stepBarFolded ? (
+              // たたんだ間は、上端から下がる小さなつまみだけを残す（開く）。
+              // 帯の今のステップの代わりに、進め方を閉じたときの戻り先にもする。
+              <button
+                ref={trailGuideTriggerRef}
+                type="button"
+                aria-label={t("unfoldStepBar")}
+                aria-expanded={false}
+                className="board-hud pointer-events-auto -mt-3 flex h-6 w-16 items-center justify-center rounded-b-xl border border-t-0 border-border bg-background text-muted-foreground shadow-tool hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                data-testid="board-step-bar-unfold"
+                onClick={() => toggleStepBar(false)}
+              >
+                <ChevronDown aria-hidden="true" className="size-4" />
+              </button>
+            ) : (
+              <div className="board-hud pointer-events-auto flex flex-col items-stretch rounded-2xl border border-border bg-background shadow-tool">
+                {roomName !== undefined &&
+                (roomName !== null || !roomNameLoaded) ? (
+                  <p
+                    data-testid="board-room-theme"
+                    title={roomName ?? undefined}
+                    aria-busy={!roomNameLoaded || undefined}
+                    className="max-w-[32rem] truncate border-b border-border/60 px-4 pt-1.5 pb-1 text-center text-sm font-bold"
+                  >
+                    {!roomNameLoaded || roomName === null ? (
+                      "\u00a0"
+                    ) : (
+                      <>
+                        <span className="sr-only">
+                          {contextMessages("themeLabel")}
+                        </span>
+                        {roomName}
+                      </>
+                    )}
+                  </p>
+                ) : null}
+                <div className="flex items-end gap-3 px-2 pt-1">
+                  <PhaseStepTrail
+                    embedded
+                    phase={phase}
+                    restartWriting={restartWriting}
+                    timeUp={
+                      timer.status === "ended" &&
+                      // 共有は発表者ごとの時間切れでは次へ進めない。一巡して終わったときだけ知らせる。
+                      (activeSharing === null ||
+                        activeSharing.status === "complete")
+                    }
+                    guideTriggerRef={trailGuideTriggerRef}
+                    onOpenGuide={
+                      !isDisconnected &&
+                      getStepGuideReferenceSlides(guidePhaseKey).length > 0
+                        ? () =>
+                            stepGuideRef.current?.open(
+                              trailGuideTriggerRef.current,
+                            )
+                        : undefined
+                    }
+                  />
+                  {showsNextStep || showsFinalCompletion
+                    ? runoffButton("band")
                     : null}
+                  {showsNextStep
+                    ? nextStepButton("arrow")
+                    : showsFinalCompletion
+                      ? finalCompletionControl("band")
+                      : null}
+                </div>
+                <button
+                  ref={stepBarFoldRef}
+                  type="button"
+                  aria-label={t("foldStepBar")}
+                  aria-expanded={true}
+                  className="mx-auto flex h-4 w-10 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                  data-testid="board-step-bar-fold"
+                  onClick={() => toggleStepBar(true)}
+                >
+                  <ChevronUp aria-hidden="true" className="size-4" />
+                </button>
               </div>
-            </div>
+            )}
           </div>
         ) : null}
 
@@ -1326,12 +1374,13 @@ export function RoomBoardHeader({
                 {t("startFirstPresenter")}
               </Button>
             ) : null}
-            {showsFinalCompletion && (!isWideBoard || phase.kind === "free") ? (
+            {showsFinalCompletion &&
+            (!showsStepBar || phase.kind === "free") ? (
               <>
                 {runoffButton("label")}
                 {finalCompletionControl("label")}
               </>
-            ) : showsNextStep && !isWideBoard ? (
+            ) : showsNextStep && !showsStepBar ? (
               // スマホ縦は下端のつまみで進むので、決選投票だけをここに置く。
               <>
                 {runoffButton("label")}

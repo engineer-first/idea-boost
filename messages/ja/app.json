@@ -354,7 +354,9 @@
     "inviteCode": "招待コード",
     "feedback": "フィードバック",
     "backHome": "ホームへ戻る",
-    "renameMember": "{name}：表示名を変更"
+    "renameMember": "{name}：表示名を変更",
+    "foldStepBar": "ステップの表示をたたむ",
+    "unfoldStepBar": "ステップの表示を開く"
   },
   "boardLocation": {
     "currentLocation": "現在地",
