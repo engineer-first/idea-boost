@@ -96,19 +96,11 @@ describe("フリーボードの現在地", () => {
 });
 
 describe("アイデアから始めた部屋の現在地", () => {
-  it("進み具合はアイデアのフェーズのステップだけで数え、全体の流れにも課題・問いのフェーズを出さない", () => {
+  it("全体の流れに課題・問いのフェーズを出さない", () => {
     render(
       <StartPhaseProvider startPhase={3}>
         <BoardLocation phase={buildPhaseStep(1, 3)} />
       </StartPhaseProvider>,
-    );
-    expect(screen.getByTestId("board-progress-rail")).toHaveAttribute(
-      "aria-valuemax",
-      "5",
-    );
-    expect(screen.getByTestId("board-progress-rail")).toHaveAttribute(
-      "aria-valuenow",
-      "1",
     );
     fireEvent.click(screen.getByTestId("board-location-trigger"));
     expect(screen.queryByTestId("board-phase-1")).toBeNull();
@@ -118,9 +110,9 @@ describe("アイデアから始めた部屋の現在地", () => {
 });
 
 // ルームの状態が届く前は、外したステップ・並びが分からない。既定の並びから次のステップや
-// 進み具合を出すと、選んだのと違う進み方が一瞬見える（2026-12-12 オーナーの指摘）。
+// 次のステップを出すと、選んだのと違う進み方が一瞬見える（2026-12-12 オーナーの指摘）。
 describe("ステップの並びが届く前の現在地", () => {
-  it("フェーズだけを出し、ステップの名前・次のステップ・進み具合は描かない", () => {
+  it("フェーズだけを出し、ステップの名前・次のステップは描かない", () => {
     render(
       <SkippedStepsProvider skippedSteps={[]} known={false}>
         <BoardLocation phase={buildPhaseStep(1)} />
@@ -132,6 +124,5 @@ describe("ステップの並びが届く前の現在地", () => {
     expect(screen.getByTestId("board-location-step")).toHaveTextContent(
       /^\s*$/,
     );
-    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 });

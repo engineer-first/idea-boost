@@ -363,8 +363,6 @@
     "open": "open",
     "close": "close",
     "next": "Next: ",
-    "progressLabel": "Progress through all steps",
-    "progressText": "Step {current} of {total}: {step}",
     "flowAria": "Roadmap and steps",
     "phaseTabs": "Steps in the three phases",
     "phaseTabLabel": "Steps in {phase}",

@@ -7,7 +7,6 @@ import { Hint } from "@/components/ui/tooltip";
 import type { RoomPhase } from "@/contracts/phase";
 import { nextLabelKeyOf } from "../logic/advance-notice";
 import { PHASE_MARKERS } from "../logic/phase-labels";
-import { usePhoneBoard } from "../logic/use-wide-board";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./board-location.module.css";
 import { useCustomMapStepName } from "./idea-map-settings-context";
@@ -118,25 +117,15 @@ export function BoardLocation({
       : t("waiting");
   const phaseName =
     phase.kind === "step" ? translate(`phaseNames.${phase.phase}`) : title;
-  // 開始待ちで外したステップは、進み具合の数にも入れない。
-  // アイデアから始めた部屋は、通らない課題・問いのフェーズのステップも数えない。
-  // 並べ替えたルームは、その並びの順に数え、その位置の種類の名前で示す（ADR 0045）。
+  // 並べ替えたルームは、その位置の種類の名前で示す（ADR 0045）。
   const flowSteps = useBoardFlowSteps();
-  // 並びが届く前は、既定の並びから出したステップの名前・次・進み具合が違う進み方のことがある。
+  // 並びが届く前は、既定の並びから出したステップの名前・次が違う進み方のことがある。
   const flowKnown = useBoardFlowStepsKnown();
-  const currentPosition =
-    phase.kind === "step"
-      ? flowSteps.findIndex(
-          (item) => item.phase === phase.phase && item.step === phase.step,
-        ) + 1
-      : 0;
   const stepLabel =
     phase.kind === "step"
       ? translate(`stepNames.${stepNameKeyAt(flowSteps, phase)}`)
       : "";
   const customMapStepName = useCustomMapStepName();
-  // スマホ縦は上端をタイマーのゲージに使うので、進み具合の線は出さない。全体の流れは札を開いて見る。
-  const isPhoneBoard = usePhoneBoard();
   const fullStepLabel =
     phase.kind === "step"
       ? stepNameKeyAt(flowSteps, phase) === "3-3" && customMapStepName
@@ -264,32 +253,6 @@ export function BoardLocation({
             >
               <path d="M2 4h8L6 8z" fill="currentColor" />
             </svg>
-            {phase.kind === "step" && flowKnown && !isPhoneBoard ? (
-              <span
-                role="progressbar"
-                aria-label={t("progressLabel")}
-                aria-valuemin={0}
-                aria-valuemax={flowSteps.length}
-                aria-valuenow={currentPosition}
-                aria-valuetext={t("progressText", {
-                  total: flowSteps.length,
-                  current: currentPosition,
-                  step: fullStepLabel,
-                })}
-                className={styles.progressRail}
-                data-testid="board-progress-rail"
-              >
-                {flowSteps.map((item, index) => (
-                  <span
-                    key={`${item.phase}-${item.step}`}
-                    aria-hidden="true"
-                    data-phase-start={item.phase !== 1 && item.step === 1}
-                    data-reached={index < currentPosition}
-                    data-current={index + 1 === currentPosition}
-                  />
-                ))}
-              </span>
-            ) : null}
           </button>
           {/* 全体の流れを開いている間は幅だけ残して隠し、Tabで手順へ進める。 */}
           {action ? (

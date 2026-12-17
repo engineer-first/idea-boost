@@ -363,8 +363,6 @@
     "open": "開く",
     "close": "閉じる",
     "next": "次：",
-    "progressLabel": "全工程の現在地",
-    "progressText": "全{total}工程の{current}番目。{step}",
     "flowAria": "全体の流れと手順",
     "phaseTabs": "3つのフェーズの手順",
     "phaseTabLabel": "{phase}の手順",

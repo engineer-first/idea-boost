@@ -1109,9 +1109,6 @@ describe("RoomBoardHeader", () => {
       "①課題｜共有",
     );
     expect(screen.queryByText("2/5")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("progressbar", { name: "全工程の現在地" }),
-    ).toHaveAttribute("aria-valuenow", "2");
   });
 
   it("参加者の一覧の各行に、その人の付箋の色見本を色の名前つきで出す", () => {
@@ -1173,7 +1170,7 @@ describe("RoomBoardHeader", () => {
     [buildPhaseStep(2, 2), 2, "問い"],
     [buildPhaseStep(4, 3), 3, "アイデア"],
   ] as const)(
-    "開くと3フェーズの手順タブを確認でき、閉じた表示に進捗を残す",
+    "開くと3フェーズの手順タブを確認でき、閉じた表示に進み具合の線を出さない",
     (phase, currentPhaseNumber, currentPhaseLabel) => {
       setup({ phase });
 
@@ -1200,8 +1197,9 @@ describe("RoomBoardHeader", () => {
         currentPhaseLabel,
       );
 
-      const progressRail = screen.getByTestId("board-progress-rail");
-      expect(progressRail).toHaveAttribute("aria-valuemax", "14");
+      expect(
+        screen.queryByTestId("board-progress-rail"),
+      ).not.toBeInTheDocument();
       expect(screen.getByTestId("board-current-step")).toBeVisible();
     },
   );
@@ -1288,7 +1286,7 @@ describe("RoomBoardHeader", () => {
     expect(wrapper.className).not.toMatch(/\btransition-opacity\b/);
   });
 
-  it("折り畳んでもフェーズ名・番号・進捗が読め、概要から正式名を確認できる", () => {
+  it("折り畳んでもフェーズ名・番号が読め、概要から正式名を確認できる", () => {
     const { rerender } = render(
       <RoomBoardHeader
         {...setupProps({
@@ -1304,11 +1302,7 @@ describe("RoomBoardHeader", () => {
       within(context).queryByText("自分の課題（個人）"),
     ).not.toBeInTheDocument();
     expect(within(context).queryByText("1/5")).not.toBeInTheDocument();
-    const progress = within(context).getByRole("progressbar", {
-      name: "全工程の現在地",
-    });
-    expect(progress).toBeVisible();
-    expect(progress).toHaveAttribute("aria-valuenow", "1");
+    expect(within(context).queryByRole("progressbar")).not.toBeInTheDocument();
     expect(within(context).queryByText("Idea Boost")).not.toBeInTheDocument();
     expect(within(context).queryByText("フェーズ1")).not.toBeInTheDocument();
     rerender(
