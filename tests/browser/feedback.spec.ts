@@ -25,6 +25,12 @@ afterEach(async () => {
 afterAll(async () => {
   await browser?.close();
 });
+// 偽の時計は install の後も止めるまで進む。止める時刻に「今」を渡すと、
+// 先に進んだ時計より過去になって落ちることがあるので、十分に先の固定の時刻で止める。
+async function pauseClock(): Promise<void> {
+  await page.clock.install({ time: new Date("2030-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2030-01-01T00:01:00Z"));
+}
 test.each(["待つ", "外へ移動", "閉じる"])(
   "送信完了が遅れても%s操作のフォーカスを維持する",
   async (action) => {
@@ -39,8 +45,7 @@ test.each(["待つ", "外へ移動", "閉じる"])(
     await trigger.click();
     const panel = page.getByRole("dialog", { name: "フィードバック" });
     await panel.waitFor();
-    await page.clock.install();
-    await page.clock.pauseAt(new Date());
+    await pauseClock();
     await page.getByText("よかった", { exact: true }).click();
     await page.getByRole("button", { name: "送信", exact: true }).click();
     expect(
@@ -229,8 +234,7 @@ test("保存結果が先に出て500ms後に案内し、閉じる・再表示・
   await page.evaluate(() => sessionStorage.clear());
   await page.reload();
   await page.getByRole("heading", { name: "チームで決めた成果" }).waitFor();
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await pauseClock();
   await page.getByRole("button", { name: "テキストを保存" }).click();
   expect(await page.getByRole("status").textContent()).toContain(
     "ダウンロードを開始しました",
