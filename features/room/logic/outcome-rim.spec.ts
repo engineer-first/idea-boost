@@ -8,6 +8,7 @@ import {
   NEXT_PATH_WIDTH,
   nextPathTags,
   outcomeRimBounds,
+  phoneOutcomeFitBounds,
 } from "./outcome-rim";
 
 describe("outcomeRimBounds", () => {
@@ -94,5 +95,35 @@ describe("areaFitBounds", () => {
     expect(areaFitBounds(below, tags)).toEqual(below);
     const area = { x: 1200, y: 0, width: 900, height: 700 };
     expect(areaFitBounds(area, [])).toEqual(area);
+  });
+});
+
+describe("phoneOutcomeFitBounds", () => {
+  const decisions = [{ x: 0, y: 0, width: 480, height: 500 }];
+  const rim = outcomeRimBounds(decisions);
+  if (!rim) throw new Error("台紙がない");
+
+  it("決めた札の台紙に、右に並ぶ道の札の左端だけを足し、札全体までは広げない", () => {
+    const fit = phoneOutcomeFitBounds(decisions, nextPathTags(rim));
+    if (!fit) throw new Error("範囲がない");
+    const tagLeft = rim.x + rim.width + NEXT_PATH_OFFSET;
+    expect(fit.x).toBe(rim.x);
+    expect(fit.y).toBe(rim.y);
+    expect(fit.x + fit.width).toBeGreaterThan(tagLeft);
+    expect(fit.x + fit.width).toBeLessThan(tagLeft + NEXT_PATH_WIDTH / 2);
+  });
+
+  it("道の札が右に無い、または離れているときは、台紙だけにする", () => {
+    const away = nextPathTags({ ...rim, width: rim.width + 1000 });
+    const below = nextPathTags(rim, [
+      { x: -2000, y: -100, width: 5000, height: 400 },
+    ]);
+    expect(phoneOutcomeFitBounds(decisions, away)).toEqual(rim);
+    expect(phoneOutcomeFitBounds(decisions, below)).toEqual(rim);
+    expect(phoneOutcomeFitBounds(decisions, [])).toEqual(rim);
+  });
+
+  it("決めた札が無ければ null", () => {
+    expect(phoneOutcomeFitBounds([], nextPathTags(rim))).toBeNull();
   });
 });

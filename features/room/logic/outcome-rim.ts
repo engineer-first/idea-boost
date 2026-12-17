@@ -80,6 +80,31 @@ export function nextPathTags(
   );
 }
 
+// スマホ縦で開いた直後に、右に並ぶ道の札を覗かせる幅（板の座標）。札があると分かるだけ出す。
+const NEXT_PATH_PEEK = 40;
+
+/**
+ * スマホ縦で成果を開いた直後に、幅いっぱいに合わせる範囲。決めた札の台紙と、右隣の道の札の左端。
+ * 次に試すことの札まで入れると本文が読めない大きさになるので、決めた札だけを囲む（ほかは指で動かして見る）。
+ */
+export function phoneOutcomeFitBounds(
+  decisionRects: readonly CanvasBounds[],
+  tags: readonly NextPathTag[],
+): CanvasBounds | null {
+  const rim = outcomeRimBounds(decisionRects);
+  if (!rim) return null;
+  const right = rim.x + rim.width;
+  const beside = tags.some(
+    ({ bounds }) =>
+      bounds.x >= right &&
+      bounds.x - right <= NEXT_PATH_OFFSET &&
+      bounds.y < rim.y + rim.height,
+  );
+  return beside
+    ? { ...rim, width: rim.width + NEXT_PATH_OFFSET + NEXT_PATH_PEEK }
+    : rim;
+}
+
 // 札の列と区画がこれより近ければ、隣どうしとみなす（板の座標）。
 const TAG_NEIGHBOR_GAP = 400;
 

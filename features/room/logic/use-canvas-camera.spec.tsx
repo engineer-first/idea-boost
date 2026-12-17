@@ -1830,6 +1830,47 @@ it("開いた直後に成果へ合わせた後、まだ動かしていなけれ�
   }
 });
 
+it("幅に合わせる指定では、縦に長い範囲でも画面の幅いっぱいに出して上端から見せ、指定が外れたまま大きさが変われば全体を収め直す", async () => {
+  const resize = stubViewportResizeObserver();
+  try {
+    const viewport = document.createElement("div");
+    let size = { width: 390, height: 844 };
+    viewport.getBoundingClientRect = () =>
+      new DOMRect(0, 0, size.width, size.height);
+    const sheet = [{ x: 100, y: 200, width: 560, height: 3000 }];
+    const whole = [{ x: 100, y: 200, width: 900, height: 3000 }];
+    const { result, rerender } = renderHook(
+      ({ phone }: { phone: boolean }) =>
+        useCanvasCamera({
+          viewportRef: { current: viewport },
+          notes: [],
+          extraFitAreas: whole,
+          initialFitAreas: phone ? sheet : whole,
+          initialFitToWidth: phone,
+        }),
+      { initialProps: { phone: true } },
+    );
+    const { zoom } = result.current.cameraRef.current;
+    expect(560 * zoom).toBeGreaterThan(390 * 0.9);
+    expect(560 * zoom).toBeLessThanOrEqual(390);
+    const topLeft = result.current.worldPointFromClient(0, 0);
+    expect(topLeft?.x).toBeLessThanOrEqual(100);
+    expect(topLeft?.y).toBeLessThanOrEqual(200);
+    expect(topLeft?.y).toBeGreaterThan(150);
+
+    size = { width: 1280, height: 800 };
+    rerender({ phone: false });
+    act(() => resize());
+    await waitFor(() =>
+      expect(
+        result.current.worldPointFromClient(1280, 800)?.y,
+      ).toBeGreaterThanOrEqual(3200),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 describe("2本指のピンチの拡大縮小の効き", () => {
   function setup() {
     const viewport = document.createElement("div");
