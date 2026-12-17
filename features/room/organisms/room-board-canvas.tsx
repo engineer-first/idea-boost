@@ -90,7 +90,7 @@ import {
   useMovePreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { askPanelAnchor, sidePanelLeft } from "../logic/board-ask";
+import { askBubbleAnchor, sidePanelLeft } from "../logic/board-ask";
 import type { BoardExportFormat } from "../logic/board-export-plan";
 import {
   type BoardPermissions,
@@ -1205,7 +1205,7 @@ export function RoomBoardCanvas({
       const stackBox = stack.getBoundingClientRect();
       const { height, width } = stackBox;
       // 下の付箋を書く欄・ペンの道具の上までを、欄を置ける高さにする。
-      // 右下の地図は、欄の横の位置がカメラで変わるので、描くたびに askPanelAnchor で避ける。
+      // 右下の地図は、欄の横の位置がカメラで変わるので、描くたびに askBubbleAnchor で避ける。
       let availableHeight = board?.clientHeight ?? window.innerHeight;
       const boardTop = board?.getBoundingClientRect().top ?? 0;
       const hudBox = bottomHud?.getBoundingClientRect();
@@ -3398,7 +3398,7 @@ export function RoomBoardCanvas({
                   const sideLeft = sidePanel ? sidePanelLeft(sidePanel) : null;
                   const boardLeft = boardBox?.left ?? 0;
                   const boardTop = boardBox?.top ?? 0;
-                  const anchor = askPanelAnchor(boxes, liveCameraValue, {
+                  const anchor = askBubbleAnchor(boxes, liveCameraValue, {
                     panelHeight: askPanelSize?.height ?? 0,
                     panelWidth: askPanelSize?.width ?? 0,
                     viewportHeight:
@@ -3430,28 +3430,88 @@ export function RoomBoardCanvas({
                         ? noteActions.height
                         : 0,
                   });
+                  // AI に渡す物を紫の枠で光らせ、吹き出しへ紫の糸を引く（見た目だけ。読み上げは吹き出しの数と札で伝える）。
+                  const threadEnd =
+                    anchor.placement === "right"
+                      ? { x: anchor.left, y: anchor.top + 18 }
+                      : { x: anchor.left + 24, y: anchor.top };
+                  // 高さの無い枠（空いた区画の点から頼むとき）は、光らせる物が無いので描かない。
+                  const screenBoxes = boxes
+                    .filter((box) => box.height > 0)
+                    .map((box) => ({
+                      x: liveCameraValue.x + box.x * liveCameraValue.zoom,
+                      y: liveCameraValue.y + box.y * liveCameraValue.zoom,
+                      width: box.width * liveCameraValue.zoom,
+                      height: box.height * liveCameraValue.zoom,
+                    }));
                   return (
-                    <div
-                      ref={setAskPanelWrapper}
-                      className="pointer-events-none absolute inset-x-2 z-30 flex"
-                      data-placement={anchor.placement}
-                      data-testid="board-ask-anchor"
-                      style={{
-                        top: anchor.top,
-                        transform:
-                          anchor.placement === "above"
-                            ? "translateY(-100%)"
-                            : undefined,
-                      }}
-                    >
-                      <span
+                    <>
+                      <svg
                         aria-hidden="true"
+                        data-testid="board-ask-threads"
+                        className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"
+                      >
+                        {screenBoxes.map((box, index) => (
+                          <rect
+                            // biome-ignore lint/suspicious/noArrayIndexKey: 選んだ物の並びは描くたびに同じ順で渡る。
+                            key={`glow-${index}`}
+                            data-ask-glow=""
+                            x={box.x - 4}
+                            y={box.y - 4}
+                            width={box.width + 8}
+                            height={box.height + 8}
+                            rx={10}
+                            fill="none"
+                            stroke="var(--color-ai)"
+                            strokeWidth={2}
+                            style={{
+                              filter:
+                                "drop-shadow(0 0 6px color-mix(in oklab, var(--color-ai) 45%, transparent))",
+                            }}
+                          />
+                        ))}
+                        {screenBoxes.map((box, index) => {
+                          const from = {
+                            x: box.x + box.width + 4,
+                            y: box.y + Math.min(box.height / 2, 40),
+                          };
+                          const bend = Math.max(24, (threadEnd.x - from.x) / 2);
+                          return (
+                            <path
+                              // biome-ignore lint/suspicious/noArrayIndexKey: 選んだ物の並びは描くたびに同じ順で渡る。
+                              key={`thread-${index}`}
+                              data-ask-thread=""
+                              d={`M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${threadEnd.x - bend} ${threadEnd.y}, ${threadEnd.x} ${threadEnd.y}`}
+                              fill="none"
+                              stroke="var(--color-ai)"
+                              strokeWidth={1.5}
+                              strokeDasharray="4 4"
+                            />
+                          );
+                        })}
+                      </svg>
+                      <div
+                        ref={setAskPanelWrapper}
+                        className="pointer-events-none absolute inset-x-2 z-30 flex"
+                        data-placement={anchor.placement}
+                        data-testid="board-ask-anchor"
                         style={{
-                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
+                          top: anchor.top,
+                          transform:
+                            anchor.placement === "above"
+                              ? "translateY(-100%)"
+                              : undefined,
                         }}
-                      />
-                      {actions.node}
-                    </div>
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
+                          }}
+                        />
+                        {actions.node}
+                      </div>
+                    </>
                   );
                 }}
               </LiveCameraView>

@@ -39,6 +39,8 @@ import {
   type RoomBoardInteractions,
   useRoomBoardInteractions,
 } from "../logic/use-room-board-interactions";
+import { AskChips } from "../molecules/ask-chips";
+import { BoardAskBubble } from "../molecules/board-ask-bubble";
 import { SAMPLE_SCREEN_SHAPES } from "../molecules/board-shape.fixture";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
@@ -2436,6 +2438,55 @@ export const FreeBoardContinuationMapFresh: Story = {
 export const FreeBoardContinuationMap: Story = {
   name: "続きのキャンバスの地図",
   args: { ...FreeBoard.args, boardMap: CONTINUATION_MAP },
+};
+
+// 続きのキャンバスで付箋を 2 枚選び、横の吹き出しで AI に頼む。選んだ物は紫に光り、紫の糸で吹き出しへつながる。
+const ASK_NOTES = buildNotes(5).map((note) => ({
+  ...note,
+  visibility: "shared" as const,
+}));
+export const FreeBoardContinuationAsk: Story = {
+  name: "続きのキャンバスで選んで AI に頼む",
+  args: {
+    ...FreeBoardContinuationMap.args,
+    boardImages: {
+      layer: null,
+      tool: () => null,
+      actions: {
+        placement: "ask",
+        boxes: [ASK_NOTES[0], ASK_NOTES[4]].flatMap((note) =>
+          note
+            ? [{ x: note.x, y: note.y, ...boardNoteSize(note, "sticky") }]
+            : [],
+        ),
+        node: (
+          <div
+            data-graph-keep=""
+            data-board-ask=""
+            className="pointer-events-auto"
+          >
+            <BoardAskBubble
+              from="付箋 1・付箋 5 の先に書く"
+              count={2}
+              mode={{ kind: "compose" }}
+              onPlace={async () => true}
+              placing={false}
+              error={null}
+              chips={
+                <AskChips
+                  chips={[
+                    { key: "note:note-1", label: "付箋 1" },
+                    { key: "note:note-5", label: "付箋 5" },
+                  ]}
+                  onRemove={fn()}
+                />
+              }
+            />
+          </div>
+        ),
+      },
+    },
+  },
 };
 
 // 右の欄（PRD）を開いている間は、地図とふきだしの入力欄を欄の左に寄せる。

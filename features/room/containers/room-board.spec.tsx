@@ -2009,6 +2009,11 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(
       screen.getByRole("textbox", { name: "AI への指示" }),
     ).toBeInTheDocument();
+    // AI に渡すカードを紫の枠で光らせ、吹き出しへ紫の糸を引く（見た目だけの線）。
+    const threads = screen.getByTestId("board-ask-threads");
+    expect(threads).toHaveAttribute("aria-hidden", "true");
+    expect(threads.querySelectorAll("[data-ask-glow]")).toHaveLength(1);
+    expect(threads.querySelectorAll("[data-ask-thread]")).toHaveLength(1);
     vi.unstubAllGlobals();
   });
 

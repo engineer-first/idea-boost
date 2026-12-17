@@ -276,6 +276,16 @@ export function ContinuationGraphLayer({
                 onPointerUp={endDrag}
                 onPointerCancel={endDrag}
                 data-board-pick={`graph:${card.id}`}
+                onKeyDown={(event) => {
+                  // Shift + Enter・Space で、ほかの物と一緒に選ぶ（盤面の Shift + クリックと同じ）。
+                  if (
+                    event.shiftKey &&
+                    (event.key === "Enter" || event.key === " ")
+                  ) {
+                    event.preventDefault();
+                    onSelect(card.id, true, true);
+                  }
+                }}
                 onClick={(event) => {
                   if (suppressClick.current === card.id) {
                     suppressClick.current = null;

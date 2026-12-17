@@ -1007,7 +1007,12 @@
     "note": "付箋",
     "label": "AI に渡すもの",
     "remove": "{item} を外す",
-    "rest": "ほか {count} 件"
+    "rest": "ほか {count} 件",
+    "bubble": "AI に頼む",
+    "count": "{count} 枚",
+    "send": "AI に頼む",
+    "memo": "メモで置く",
+    "addHint": "ほかの札を Shift を押しながら選ぶと、一緒に渡せます。"
   },
   "prdCard": {
     "tool": "企画書",

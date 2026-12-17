@@ -1241,7 +1241,12 @@
     "note": "Note",
     "label": "What to give the AI",
     "remove": "Remove {item}",
-    "rest": "{count} more"
+    "rest": "{count} more",
+    "bubble": "Ask AI",
+    "count": "{count, plural, one {# item} other {# items}}",
+    "send": "Ask AI",
+    "memo": "Place as a memo",
+    "addHint": "Shift-click other items to hand them over together."
   },
   "prdCard": {
     "tool": "PRD",

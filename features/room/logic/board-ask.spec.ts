@@ -6,6 +6,7 @@ import {
 } from "@/contracts/outcome-graph";
 import {
   askAnchors,
+  askBubbleAnchor,
   askContext,
   askPanelAnchor,
   askParents,
@@ -105,6 +106,51 @@ describe("選んだ物から頼む", () => {
     ]);
     expect(blocked.x).toBe(660);
     expect(blocked.y).toBeGreaterThanOrEqual(50 + GRAPH_CARD_HEIGHT);
+  });
+
+  it("頼む吹き出しは、頼んだカードを置く所（選んだ物の右、上をそろえる）に出す", () => {
+    const camera = { x: 10, y: 20, zoom: 0.5 };
+    const boxes = [
+      { x: 100, y: 200, width: 280, height: 300 },
+      { x: 120, y: 600, width: 200, height: 100 },
+    ];
+    const card = placeAskCard(boxes, []);
+    expect(
+      askBubbleAnchor(boxes, camera, {
+        panelWidth: 320,
+        panelHeight: 200,
+        viewportHeight: 900,
+      }),
+    ).toEqual({
+      left: camera.x + card.x * camera.zoom,
+      top: camera.y + card.y * camera.zoom,
+      placement: "right",
+    });
+  });
+
+  it("選んだ物が無い（空いた区画の点から頼む）ときは、点の所に吹き出しを出す", () => {
+    const camera = { x: 0, y: 0, zoom: 1 };
+    const point = [{ x: 300, y: 100, width: 320, height: 0 }];
+    const options = { panelWidth: 320, panelHeight: 200, viewportHeight: 900 };
+    expect(askBubbleAnchor(point, camera, options)).toEqual(
+      askPanelAnchor(point, camera, options),
+    );
+  });
+
+  it("右に入らない頼む吹き出しは、今までの欄の置き方（下・上）に戻す", () => {
+    const camera = { x: 0, y: 0, zoom: 1 };
+    const boxes = [{ x: 100, y: 200, width: 280, height: 300 }];
+    const options = { panelWidth: 320, panelHeight: 200, viewportHeight: 900 };
+    expect(
+      askBubbleAnchor(boxes, camera, { ...options, maxRight: 600 }),
+    ).toEqual(askPanelAnchor(boxes, camera, { ...options, maxRight: 600 }));
+    // 右の地図にかかるときも戻す。
+    expect(
+      askBubbleAnchor(boxes, camera, {
+        ...options,
+        avoid: [{ left: 500, right: 800, top: 100 }],
+      }).placement,
+    ).not.toBe("right");
   });
 
   it("頼む欄は選んだ物の下に出し、下に入らず上に入るなら上に出す。付箋の操作の列の分を空ける", () => {
