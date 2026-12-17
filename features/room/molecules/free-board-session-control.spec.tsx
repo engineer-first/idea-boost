@@ -37,73 +37,53 @@ function setup(overrides: Partial<FreeBoardSessionControlProps> = {}) {
     ...overrides,
   };
   render(<FreeBoardSessionControl {...props} />);
-  const open = (tool: "タイマー" | "投票" | "決定" = "タイマー") =>
-    fireEvent.click(toolButton(tool));
+  const open = () => fireEvent.click(chip());
   const panel = () =>
     screen.getByRole("dialog", { name: "タイマー・投票・決定" });
   return { props, open, panel };
 }
 
-// 右上のまとまりの中の、絵だけのボタン。名前は読み上げとホバーのヒントで出す。
-function toolButton(tool: "タイマー" | "投票" | "決定") {
-  return within(
-    screen.getByRole("group", { name: "タイマー・投票・決定" }),
-  ).getByRole("button", { name: new RegExp(`^${tool}`) });
+// 右上の札。タイマー・投票・決定の入口は、この 1 つだけ。
+function chip() {
+  return screen.getByRole("button", { name: /^タイマー・投票・決定/ });
 }
 
+const DECIDE = {
+  deciding: false,
+  decisionContent: null,
+  canStart: true,
+  onToggle: () => {},
+};
+
 describe("FreeBoardSessionControl", () => {
-  it("タイマー・投票・決定は、1 つのまとまりの中の絵だけのボタン 3 つにする", () => {
-    setup({
-      decide: {
-        deciding: false,
-        decisionContent: null,
-        canStart: true,
-        onToggle: vi.fn(),
-      },
-    });
-    const group = screen.getByRole("group", { name: "タイマー・投票・決定" });
-    expect(
-      within(group)
-        .getAllByRole("button")
-        .map((button) => button.getAttribute("aria-label")),
-    ).toEqual(["タイマー", "投票", "決定"]);
-    expect(group).toHaveTextContent("");
+  it("右上は「タイマー・投票・決定」の札 1 つにし、閉じている間はタイマーの長さを出す", () => {
+    setup({ decide: DECIDE });
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(chip()).toHaveTextContent("05:00");
+    expect(chip()).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("どの絵を押しても同じ欄が開き、押した道具の節を先頭に出す", () => {
-    const { open, panel } = setup({
-      decide: {
-        deciding: false,
-        decisionContent: null,
-        canStart: true,
-        onToggle: vi.fn(),
-      },
-    });
-    open("投票");
+  it("欄の節は、どこから開いてもいつも同じ順に並ぶ", () => {
+    const { open, panel } = setup({ decide: DECIDE });
+    open();
     expect(
       within(panel())
         .getAllByRole("region")
         .map((section) => section.getAttribute("aria-label")),
-    ).toEqual(["投票", "タイマー", "決定"]);
-    expect(toolButton("投票")).toHaveAttribute("aria-expanded", "true");
-    expect(toolButton("タイマー")).toHaveAttribute("aria-expanded", "false");
-
-    fireEvent.click(toolButton("決定"));
-    expect(within(panel()).getAllByRole("region")[0]).toHaveAccessibleName(
-      "決定",
-    );
+    ).toEqual(["タイマー", "投票", "決定"]);
+    expect(chip()).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("キーボードで投票の絵から開くと、先頭の投票の節の「投票を始める」へ移る", () => {
+  it("キーボードで開くと、タイマーの「始める」へ移る", () => {
     const { panel } = setup();
-    fireEvent.keyDown(toolButton("投票"), { key: "Enter" });
-    fireEvent.click(toolButton("投票"));
+    fireEvent.keyDown(chip(), { key: "Enter" });
+    fireEvent.click(chip());
     expect(
-      within(panel()).getByRole("button", { name: "投票を始める" }),
+      within(panel()).getByRole("button", { name: "5分で始める" }),
     ).toHaveFocus();
   });
 
-  it("外から道具を開くよう頼まれると、その道具の節を先頭にして欄を開く", () => {
+  it("外から道具を開くよう頼まれると、欄を開く。節の順は変えない", () => {
     const props: FreeBoardSessionControlProps = {
       timer: { status: "idle" },
       serverOffsetMs: 0,
@@ -127,14 +107,14 @@ describe("FreeBoardSessionControl", () => {
     );
     const panel = screen.getByRole("dialog", { name: "タイマー・投票・決定" });
     expect(within(panel).getAllByRole("region")[0]).toHaveAccessibleName(
-      "投票",
+      "タイマー",
     );
   });
 
-  it("開いた道具の絵をもう一度押すと閉じる", () => {
+  it("開いた札をもう一度押すと閉じる", () => {
     const { open } = setup();
-    open("投票");
-    open("投票");
+    open();
+    open();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -184,7 +164,7 @@ describe("FreeBoardSessionControl", () => {
       durationMs: 300_000,
     };
     const { props, open, panel } = setup({ timer });
-    expect(toolButton("タイマー")).toHaveTextContent("04:30");
+    expect(chip()).toHaveTextContent("04:30");
     open();
     fireEvent.click(within(panel()).getByRole("button", { name: "+1 分" }));
     expect(props.onExtend).toHaveBeenCalledTimes(1);
@@ -194,35 +174,27 @@ describe("FreeBoardSessionControl", () => {
     expect(props.onReset).toHaveBeenCalledTimes(1);
   });
 
-  it("閉じたボタンと欄の残り時間に、流れのタイマーと同じ時計を出す。止めている間は時計が一時停止の形になる", () => {
-    const { open, panel } = setup({
+  it("止めている間は、札に一時停止の形と止めた残り時間が出て、読み上げにも一時停止中と出る", () => {
+    setup({
       timer: { status: "paused", remainingMs: 150_000, durationMs: 300_000 },
     });
-    const trigger = toolButton("タイマー");
-    const chipClock = within(trigger).getByTestId("free-board-session-clock");
-    expect(chipClock).toHaveAttribute("data-status", "paused");
-    expect(
-      within(trigger).getByTestId("free-board-session-clock-hand"),
-    ).toHaveStyle({ transform: "rotate(180deg)" });
-    open();
-    expect(
-      within(panel()).getByTestId("free-board-session-panel-clock"),
-    ).toHaveAttribute("data-status", "paused");
+    expect(chip()).toHaveAttribute("data-status", "paused");
+    expect(chip()).toHaveTextContent("02:30");
+    expect(chip()).toHaveAccessibleName(
+      "タイマー・投票・決定、02:30、一時停止中",
+    );
   });
 
-  it("時間切れの後は、時計も時間切れの形になる", () => {
+  it("時間切れの後は、札も時間切れの形になる", () => {
     setup({ timer: { status: "ended", durationMs: 300_000 } });
-    expect(screen.getByTestId("free-board-session-clock")).toHaveAttribute(
-      "data-status",
-      "ended",
-    );
+    expect(chip()).toHaveAttribute("data-status", "ended");
   });
 
   it("マウスで開いたときは、欄の中のボタンに選ばれた枠を出さない（キーボードで開いたときだけ最初のボタンへ移る）", () => {
     const { open, panel } = setup({
       timer: { status: "running", endsAt: NOW + 270_000, durationMs: 300_000 },
     });
-    fireEvent.pointerDown(toolButton("タイマー"));
+    fireEvent.pointerDown(chip());
     open();
     expect(
       within(panel()).getByRole("button", { name: "+1 分" }),
@@ -256,7 +228,7 @@ describe("FreeBoardSessionControl", () => {
     const { props, open, panel } = setup({
       timer: { status: "ended", durationMs: 300_000 },
     });
-    expect(toolButton("タイマー")).toHaveTextContent("時間切れ");
+    expect(chip()).toHaveTextContent("時間切れ");
     open();
     fireEvent.click(
       within(panel()).getByRole("button", { name: "5分で始める" }),
@@ -275,8 +247,8 @@ describe("FreeBoardSessionControl", () => {
 
   it("投票中は、閉じていても投票中と分かり、「投票を終える」で抜ける", () => {
     const { props, open, panel } = setup({ voting: true });
-    expect(toolButton("投票")).toHaveAccessibleName("投票、投票中");
-    open("投票");
+    expect(chip()).toHaveAccessibleName("タイマー・投票・決定、投票中");
+    open();
     fireEvent.click(
       within(panel()).getByRole("button", { name: "投票を終える" }),
     );
@@ -350,8 +322,8 @@ describe("FreeBoardSessionControl", () => {
     it("決定するモードの間は、閉じたボタンに「決定中」が出て、欄から抜けられる", () => {
       const props = decide({ deciding: true });
       const { open, panel } = setup({ decide: props });
-      expect(toolButton("決定")).toHaveAccessibleName("決定、決定中");
-      open("決定");
+      expect(chip()).toHaveAccessibleName("タイマー・投票・決定、決定中");
+      open();
       fireEvent.click(
         within(panel()).getByRole("button", { name: "決定をやめる" }),
       );

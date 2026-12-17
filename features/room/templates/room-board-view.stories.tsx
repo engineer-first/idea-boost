@@ -2734,23 +2734,20 @@ export const FreeBoardVoteResults: Story = {
 };
 
 /**
- * 右上のまとまりから、投票・決定の節がある欄を開く。
- * スマホ縦では投票・決定の絵を隠し、タイマーの絵から同じ欄を開く（#2250）。
+ * 右上の「タイマー・投票・決定」の札から、投票・決定の節がある欄を開く。
+ * 札は 1 つなので、どの道具でも同じ札を押す。
  */
 async function openFreeBoardTool(
   canvasElement: HTMLElement,
-  tool: "vote" | "decide",
+  _tool: "vote" | "decide",
 ) {
   const canvas = within(canvasElement);
-  const button = await canvas.findByTestId(`free-board-tool-${tool}`);
   await userEvent.click(
-    getComputedStyle(button).display === "none"
-      ? await canvas.findByTestId("free-board-tool-timer")
-      : button,
+    await canvas.findByTestId("free-board-session-trigger"),
   );
 }
 
-// 右上のまとまりの投票の絵から投票モードに入ったところ。書く欄の代わりに投票パレットが出る。
+// 右上の札から投票モードに入ったところ。書く欄の代わりに投票パレットが出る。
 export const FreeBoardVoteMode: Story = {
   name: "フリーボード：投票モード",
   args: FreeBoardVoteResults.args,
