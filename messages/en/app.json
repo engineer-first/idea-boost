@@ -354,7 +354,9 @@
     "inviteCode": "Invitation code",
     "feedback": "Feedback",
     "backHome": "Back to home",
-    "renameMember": "Change {name}'s display name"
+    "renameMember": "Change {name}'s display name",
+    "foldStepBar": "Collapse the steps",
+    "unfoldStepBar": "Show the steps"
   },
   "boardLocation": {
     "currentLocation": "Current step",

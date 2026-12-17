@@ -3,9 +3,43 @@ import { describe, expect, it, vi } from "vitest";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { PhaseStepTrail } from "./phase-step-trail";
-import { SkippedStepsProvider } from "./skipped-steps-context";
+import {
+  SkippedStepsProvider,
+  StartPhaseProvider,
+} from "./skipped-steps-context";
 
 describe("PhaseStepTrail", () => {
+  it("上の段に通るフェーズを順に並べ、下の段では今のステップだけ名前を見せる", () => {
+    render(<PhaseStepTrail phase={buildPhaseStep(3, 2)} />);
+
+    expect(screen.getByTestId("phase-step-trail-phase")).toHaveTextContent(
+      /課題.*問い.*アイデア/,
+    );
+    const steps = within(
+      screen.getByRole("list", { name: "②問いのステップ" }),
+    ).getAllByRole("listitem");
+    const current = steps.find(
+      (step) => step.getAttribute("aria-current") === "step",
+    );
+    expect(current).toHaveTextContent("投票");
+    // ほかのステップは絵だけで見せ、名前は読み上げにだけ渡す。
+    for (const step of steps.filter((step) => step !== current)) {
+      expect(within(step).getByText(/.+/)).toHaveClass("sr-only");
+    }
+  });
+
+  it("アイデアから始めた部屋では、通らないフェーズを並べない", () => {
+    render(
+      <StartPhaseProvider startPhase={3}>
+        <PhaseStepTrail phase={buildPhaseStep(1, 3)} />
+      </StartPhaseProvider>,
+    );
+
+    const phases = screen.getByTestId("phase-step-trail-phase");
+    expect(phases).toHaveTextContent("アイデア");
+    expect(phases).not.toHaveTextContent(/課題|問い/);
+  });
+
   it("時間切れの間は、今のステップから次のステップへの矢印を出す", () => {
     render(<PhaseStepTrail phase={buildPhaseStep(1, 2)} timeUp />);
 
@@ -242,7 +276,7 @@ describe("ステップの並びが届く前", () => {
       ).queryAllByRole("listitem"),
     ).toEqual([]);
     expect(screen.getByTestId("phase-step-trail-phase")).toHaveTextContent(
-      "①課題",
+      "課題",
     );
   });
 });

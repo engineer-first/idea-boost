@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, ChevronRight, CornerUpLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type Ref, useState } from "react";
+import { Fragment, type Ref, useState } from "react";
 import {
   Popover,
   PopoverContent,
@@ -11,15 +11,17 @@ import {
 import { Hint } from "@/components/ui/tooltip";
 import { stepNameKeyOf } from "@/contracts/flow-steps";
 import { type RoomStepPhase, VOTING_STEP_BY_PHASE } from "@/contracts/phase";
+import { listFlowPhases } from "@/contracts/room-flow";
 import { nextLabelKeyOf } from "../logic/advance-notice";
 import { useFreeBoardRoom } from "../logic/free-board-room-context";
-import { PHASE_MARKERS } from "../logic/phase-labels";
+import { getPhaseProgressState, PHASE_MARKERS } from "../logic/phase-labels";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./phase-step-trail.module.css";
 import { RestartWritingConfirmDialog } from "./restart-writing-confirm-dialog";
 import {
   useBoardFlowSteps,
   useBoardFlowStepsKnown,
+  useBoardStartPhase,
 } from "./skipped-steps-context";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
@@ -48,7 +50,9 @@ export type PhaseStepTrailRestartWriting = {
 type StepState = "done" | "current" | "upcoming";
 
 // 今のフェーズのステップの並びと現在地を、開く操作なしに常に見せる帯。
-// フェーズ名から全フェーズの流れを、今のステップからそのステップの進め方を開く。
+// 上の段に通るフェーズ（課題 → 問い → アイデア）、下の段に今のフェーズのステップの絵を並べる。
+// 絵だけでは何をするか伝わらないので、今のステップは名前つきの札にする。ほかのステップの名前は、
+// 上の段（フェーズ）を押して開く全体の流れで読める。今のステップからそのステップの進め方を開く。
 // ステップは開始待ちの「全体の流れ」と同じ絵と色で、やることの種類を示す。
 export function PhaseStepTrail({
   phase,
@@ -72,6 +76,10 @@ export function PhaseStepTrail({
   const flowKnown = useBoardFlowStepsKnown();
   // フリーボードから進んだ部屋は、書き出し・共有・2軸評価を通っていないので、投票と決定だけを並べる。
   const freeBoardRoom = useFreeBoardRoom();
+  // アイデアから始めた部屋は、通らない課題・問いのフェーズを並べない。
+  // フリーボードから進んだ部屋は 3 つのフェーズを通っていないので、今のフェーズだけを出す。
+  const startPhase = useBoardStartPhase();
+  const phases = freeBoardRoom ? [phase.phase] : listFlowPhases(startPhase);
   const phaseName = `${PHASE_MARKERS[phase.phase]}${translate(`phaseNames.${phase.phase}`)}`;
   return (
     <div
@@ -89,7 +97,26 @@ export function PhaseStepTrail({
             className={styles.phase}
             data-testid="phase-step-trail-phase"
           >
-            {phaseName}
+            {phases.map((number, index) => {
+              const state = getPhaseProgressState(phase, number);
+              return (
+                <Fragment key={number}>
+                  {index > 0 ? (
+                    <span aria-hidden="true" className={styles.phaseLink} />
+                  ) : null}
+                  <span className={styles.phaseItem} data-state={state}>
+                    <span aria-hidden="true" className={styles.phaseNumber}>
+                      {state === "completed" ? (
+                        <Check aria-hidden="true" strokeWidth={3.5} />
+                      ) : (
+                        number
+                      )}
+                    </span>
+                    {translate(`phaseNames.${number}`)}
+                  </span>
+                </Fragment>
+              );
+            })}
             <ChevronDown aria-hidden="true" className={styles.disclosure} />
           </button>
         </PopoverTrigger>
@@ -127,26 +154,32 @@ export function PhaseStepTrail({
                   ? "current"
                   : "upcoming";
             const Icon = STEP_KIND_ICONS[kind];
+            // 今のステップだけ名前を見せ、ほかは絵で示して名前は読み上げにだけ渡す。
+            const label =
+              state === "current" ? (
+                <span className={styles.name}>{name}</span>
+              ) : (
+                <span className="sr-only">{name}</span>
+              );
             const content = (
               <>
+                <span aria-hidden="true" className={styles.mark}>
+                  <Icon aria-hidden="true" strokeWidth={2} />
+                </span>
                 {state === "done" ? (
                   <span
                     role="img"
                     aria-label={t("completed")}
-                    className={styles.mark}
+                    className={styles.badge}
                   >
-                    <Check aria-hidden="true" strokeWidth={3} />
+                    <Check aria-hidden="true" strokeWidth={3.5} />
                   </span>
-                ) : (
-                  <span aria-hidden="true" className={styles.mark}>
-                    <Icon aria-hidden="true" strokeWidth={2.25} />
-                  </span>
-                )}
-                {name}
+                ) : null}
+                {label}
               </>
             );
             // 共有を終えて戻れる間は、終えた「個人」の完了の印を戻る矢印に替えて押せるようにする。
-            // 帯の幅を変えないよう、印の場所と名前はそのままにし、操作名はホバーのヒントで出す。
+            // 帯の幅を変えないよう、絵の大きさはそのままにし、操作名はホバーのヒントで出す。
             if (state === "done" && kind === "write" && restartWriting) {
               return (
                 <li
@@ -172,9 +205,15 @@ export function PhaseStepTrail({
                           data-testid="phase-step-trail-restart"
                         >
                           <span aria-hidden="true" className={styles.mark}>
-                            <CornerUpLeft aria-hidden="true" strokeWidth={3} />
+                            <Icon aria-hidden="true" strokeWidth={2} />
                           </span>
-                          {name}
+                          <span aria-hidden="true" className={styles.badge}>
+                            <CornerUpLeft
+                              aria-hidden="true"
+                              strokeWidth={3.5}
+                            />
+                          </span>
+                          <span className="sr-only">{name}</span>
                         </button>
                       </Hint>
                     )}
