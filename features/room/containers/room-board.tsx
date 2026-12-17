@@ -3136,6 +3136,12 @@ export function RoomBoard({
           nextSteps={continuationOutcome.steps}
           open={exportOpen}
           onOpenChange={setExportOpen}
+          // 「一区切り！」の 1 枚から開くとそのボタンは消えているので、盤面の同じ札へ戻す。
+          returnFocusTo={() =>
+            boardScrollerRef.current?.querySelector<HTMLElement>(
+              '[data-next-path="take"]',
+            ) ?? null
+          }
         />
       ) : null}
       {/* 元の成果を読めた（見られる人だった）ときだけ。中身の読み書きの可否はサーバーが元の成果で確かめる。 */}
