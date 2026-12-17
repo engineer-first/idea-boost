@@ -81,6 +81,8 @@ type UseCanvasCameraArgs = {
   extraFitAreas?: readonly CanvasFitArea[];
   // 入った直後だけ合わせる範囲（成果の区画など）。null の間は合わせずに待つ。省けば付箋と extraFitAreas に合わせる。
   initialFitAreas?: readonly CanvasFitArea[] | null;
+  // initialFitAreas を、全体ではなく画面の幅いっぱいに合わせる（スマホ縦の成果）。縦に入りきらなければ上端から見せる。
+  initialFitToWidth?: boolean;
   // ユーザーがキャンバスを手動で移動し始めたときに通知する。
   onManualPanStart?: () => void;
   // ユーザー自身によるズーム変更後の倍率を通知する。
@@ -214,6 +216,45 @@ function notesBounds(notes: Note[], extra: readonly CanvasFitArea[] = []) {
   };
 }
 
+// 幅いっぱいに合わせるときに、画面の端との間に残す余白（画面の px）。
+const WIDTH_FIT_PADDING = 8;
+
+/** 入った直後のカメラ。toWidth なら幅を優先し、縦は入る分だけを上端から見せる。 */
+function initialFitCamera(
+  notes: Note[],
+  areas: readonly CanvasFitArea[],
+  toWidth: boolean,
+  size: CanvasViewport,
+  insets: CanvasFitInsets | undefined,
+  baseZoom: number,
+): CanvasCamera | null {
+  const padded = notesBounds(notes, areas);
+  if (!padded) return null;
+  if (!toWidth)
+    return fitCanvasCamera(padded, size, undefined, insets, baseZoom, baseZoom);
+  const margin = WIDTH_FIT_PADDING * 2;
+  const width = padded.width - CANVAS_FIT_PADDING * 2;
+  const height = padded.height - CANVAS_FIT_PADDING * 2;
+  const freeWidth =
+    size.width - (insets?.left ?? 0) - (insets?.right ?? 0) - margin;
+  const freeHeight =
+    size.height - (insets?.top ?? 0) - (insets?.bottom ?? 0) - margin;
+  const zoom = Math.min(freeWidth / width, baseZoom);
+  return fitCanvasCamera(
+    {
+      x: padded.x + CANVAS_FIT_PADDING,
+      y: padded.y + CANVAS_FIT_PADDING,
+      width,
+      height: Math.min(height, freeHeight / zoom),
+    },
+    size,
+    WIDTH_FIT_PADDING,
+    insets,
+    baseZoom,
+    baseZoom,
+  );
+}
+
 // 2軸マップの全体表示で、軸の外側に残す余白。周りの操作欄は insets で避ける。
 export const IDEA_MAP_FIT_PADDING = 24;
 // パン・ズームが止まったとみなすまでの時間。止まったら camera（React の状態）をそろえる。
@@ -248,6 +289,7 @@ export function useCanvasCamera({
   notes,
   extraFitAreas = NO_FIT_AREAS,
   initialFitAreas,
+  initialFitToWidth = false,
   temporaryView = false,
   panOnBackground = false,
   selectedNoteIds,
@@ -301,12 +343,14 @@ export function useCanvasCamera({
   onZoomChangeRef.current = onZoomChange;
   const hasDefaultedRef = useRef(false);
   const hasFitRef = useRef(false);
-  // 入った直後に決めた範囲へ合わせたカメラと、そのときの大きさ・範囲。まだ動かしていない間だけ合わせ直す。
+  // 入った直後に決めた範囲へ合わせたカメラと、そのときの大きさ。まだ動かしていない間だけ合わせ直す。
   const initialFitRef = useRef<{
     camera: CanvasCamera;
     size: CanvasViewport;
-    bounds: CanvasBounds;
   } | null>(null);
+  // 合わせ直すときは、今の幅での範囲と合わせ方を使う（スマホ縦と広い画面で違う）。
+  const initialFitTargetRef = useRef({ initialFitAreas, initialFitToWidth });
+  initialFitTargetRef.current = { initialFitAreas, initialFitToWidth };
   const hasFitIdeaMapRef = useRef(false);
   // 最後に2軸マップへ合わせたカメラ。今のカメラと同じなら、まだ自分で動かしていない。
   const ideaMapFitCameraRef = useRef<CanvasCamera | null>(null);
@@ -1496,24 +1540,19 @@ export function useCanvasCamera({
       (firstNotes.length > 0 || firstAreas.length > 0) &&
       !hasFitRef.current
     ) {
-      const bounds = notesBounds(firstNotes, firstAreas);
-      if (bounds) {
-        const next = fitCanvasCamera(
-          bounds,
-          size,
-          undefined,
-          getFitInsetsRef.current?.(element),
-          baseZoom,
-          baseZoom,
-        );
-        if (next) {
-          setCameraImmediately(next);
-          hasFitRef.current = true;
-          // 入った直後に決めた範囲（成果）へ合わせたときは、大きさが変わったら合わせ直せるよう覚える。
-          initialFitRef.current = initialFitAreas
-            ? { camera: next, size, bounds }
-            : null;
-        }
+      const next = initialFitCamera(
+        firstNotes,
+        firstAreas,
+        initialFitToWidth && initialFitAreas !== undefined,
+        size,
+        getFitInsetsRef.current?.(element),
+        baseZoom,
+      );
+      if (next) {
+        setCameraImmediately(next);
+        hasFitRef.current = true;
+        // 入った直後に決めた範囲（成果）へ合わせたときは、大きさが変わったら合わせ直せるよう覚える。
+        initialFitRef.current = initialFitAreas ? { camera: next, size } : null;
       }
     } else if (
       firstNotes.length === 0 &&
@@ -1531,12 +1570,13 @@ export function useCanvasCamera({
     notes,
     extraFitAreas,
     initialFitAreas,
+    initialFitToWidth,
     setCameraImmediately,
     viewportRef,
   ]);
 
   // 入った直後に成果へ合わせた後、窓を狭める・端末を回すなどで表示領域の大きさが変わったら、
-  // まだ自分で動かしていない場合に限り、同じ範囲へ合わせ直す（狭い幅でも台紙と札を収める）。
+  // まだ自分で動かしていない場合に限り、その幅での範囲へ合わせ直す。
   useEffect(() => {
     if (
       temporaryView ||
@@ -1560,17 +1600,18 @@ export function useCanvasCamera({
       )
         return;
       const size = viewportSize(element);
-      if (!size) return;
-      const next = fitCanvasCamera(
-        fitted.bounds,
+      const target = initialFitTargetRef.current;
+      if (!size || !target.initialFitAreas) return;
+      const next = initialFitCamera(
+        NO_NOTES,
+        target.initialFitAreas,
+        target.initialFitToWidth,
         size,
-        undefined,
         getFitInsetsRef.current?.(element),
-        baseZoom,
         baseZoom,
       );
       if (!next) return;
-      initialFitRef.current = { ...fitted, camera: next, size };
+      initialFitRef.current = { camera: next, size };
       setCameraImmediately(next);
     };
     const scheduleRefit = () => {

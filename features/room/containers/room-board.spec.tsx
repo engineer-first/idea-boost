@@ -58,8 +58,12 @@ import {
   openRoomSocketEarly,
 } from "@/lib/room-client/room-client";
 import { roomWebSocketUrl } from "@/lib/room-client/ws-url";
+import { outcomeItemRects } from "../logic/continuation-outcome-layout";
+import { continuationStackBounds } from "../logic/continuation-stack";
+import { nextPathTags, outcomeRimBounds } from "../logic/outcome-rim";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
+import { PHONE_BOARD_QUERY } from "../logic/use-wide-board";
 
 const noteCommitProbe = vi.hoisted(() => ({
   enabled: false,
@@ -2492,6 +2496,75 @@ describe("サーバーメッセージ → 画面反映", () => {
     ).toBeVisible();
     vi.unstubAllGlobals();
   });
+
+  it.each([
+    { width: 390, height: 844, shown: "決めた札を幅いっぱいに出す" },
+    { width: 1280, height: 800, shown: "次に試すことと道の札まで全体を収める" },
+  ])(
+    "成果を開いた直後、幅 $width のとき、$shown",
+    async ({ width, height }) => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query === PHONE_BOARD_QUERY && width < 640,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      const continuation = buildRoomContinuation();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.endsWith(`/api/completed-rooms/${continuation.originRoomId}`))
+            return Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            );
+          if (url.includes("/follow-through"))
+            return Response.json(followThroughResponseFixture());
+          return new Response(null, { status: 404 });
+        }),
+      );
+      onTestFinished(() => {
+        window.matchMedia = original;
+        vi.unstubAllGlobals();
+      });
+      connectWithSnapshot([], {
+        phase: { kind: "free" },
+        boardMode: "free",
+        continuation,
+        outcomeBreakSeen: true,
+      });
+      screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+        new DOMRect(0, 0, width, height);
+      const canvas = screen.getByTestId("board-canvas");
+      const cards = continuationStackBounds(continuation);
+      const steps = outcomeItemRects(continuation, [], ["nextSteps"]).get(
+        "nextSteps",
+      );
+      if (!cards || !steps) throw new Error("成果の札がない");
+      await screen.findByTestId("outcome-rim");
+      const camera = () => {
+        const [x = 0, , , zoom = 0] = (
+          canvas.style.transform.match(/-?[\d.]+(?=px|\))/g) ?? []
+        ).map(Number);
+        return { x, zoom };
+      };
+      // 合わせる前は等倍。
+      await waitFor(() => expect(camera().zoom).toBeLessThan(1));
+      const { x, zoom } = camera();
+      // 決めた札は、どの幅でも左右が画面に入る。
+      expect(cards.x * zoom + x).toBeGreaterThanOrEqual(0);
+      expect((cards.x + cards.width) * zoom + x).toBeLessThanOrEqual(width);
+      if (width < 640) expect(cards.width * zoom).toBeGreaterThan(width * 0.6);
+      else {
+        const rim = outcomeRimBounds([cards, steps]);
+        const tag = rim && nextPathTags(rim)[0]?.bounds;
+        if (!tag) throw new Error("道の札がない");
+        expect(steps.x * zoom + x).toBeGreaterThanOrEqual(0);
+        expect((tag.x + tag.width) * zoom + x).toBeLessThanOrEqual(width);
+      }
+    },
+  );
 
   it("ほかの成果の印では、次の一歩と検証の道具を開かない", async () => {
     const continuation = buildRoomContinuation();

@@ -86,6 +86,7 @@ import {
   type NextPathKey,
   nextPathTags,
   outcomeRimBounds,
+  phoneOutcomeFitBounds,
 } from "../logic/outcome-rim";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import {
@@ -1564,25 +1565,27 @@ export function RoomBoard({
     [outcomeRim, mockupRects, prdCardBounds, graphObstacles],
   );
   const outcomeSettled = continuationOutcome.settled;
-  const outcomeInitialFit = useMemo(
-    () =>
-      continuationOrigin === null
-        ? undefined
-        : outcomeSettled
-          ? [
-              ...continuationAreas,
-              ...outcomeItemRects,
-              ...pathTags.map((tag) => tag.bounds),
-            ]
-          : null,
-    [
-      continuationOrigin,
-      outcomeSettled,
-      continuationAreas,
-      outcomeItemRects,
-      pathTags,
-    ],
-  );
+  const outcomeInitialFit = useMemo(() => {
+    if (continuationOrigin === null) return undefined;
+    if (!outcomeSettled) return null;
+    const phoneFit = isPhoneBoard
+      ? phoneOutcomeFitBounds(continuationAreas, pathTags)
+      : null;
+    return phoneFit
+      ? [phoneFit]
+      : [
+          ...continuationAreas,
+          ...outcomeItemRects,
+          ...pathTags.map((tag) => tag.bounds),
+        ];
+  }, [
+    continuationOrigin,
+    outcomeSettled,
+    continuationAreas,
+    outcomeItemRects,
+    pathTags,
+    isPhoneBoard,
+  ]);
   // 並べる部屋で掴んだ付箋を離したとき。子の付箋は置いた位置を保存せず（並びの場所へ戻る）、
   // 盤面が見せていた並べ替え・つなぎ直しを送る。別の付箋へつなぐ根も、つないだ先の並びに入るので保存しない。
   const mindMapDropContextRef = useRef({
@@ -1702,7 +1705,9 @@ export function RoomBoard({
     // 成果から続けたルームは、入った直後に引き継いだ札が見えるように合わせる。
     extraFitAreas: boardFitAreas,
     // 入った直後は成果の区画（決めた札・まとめマップ・次に試すこと）だけを収める（一区切り）。
+    // スマホ縦では全体を収めると読めないので、決めた札の台紙を幅いっぱいに出す。
     initialFitAreas: outcomeInitialFit,
+    initialFitToWidth: isPhoneBoard,
     isDecided: roomState.decision !== null,
     privateNotes: boardPrivateNotes,
     currentUserId,
