@@ -256,6 +256,9 @@ export function askBubbleAnchor(
     maxRight = Number.POSITIVE_INFINITY,
     avoid = [],
   } = options;
+  // 選んだ物が無い（空いた区画の点から頼む）ときは、点の所（カードを置く所）に出す。
+  if (boxes.every((box) => box.height <= 0))
+    return askPanelAnchor(boxes, camera, options);
   const spot = placeAskCard(boxes, []);
   const left = camera.x + spot.x * camera.zoom;
   const top = Math.max(PANEL_EDGE, minTop, camera.y + spot.y * camera.zoom);

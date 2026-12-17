@@ -128,6 +128,15 @@ describe("選んだ物から頼む", () => {
     });
   });
 
+  it("選んだ物が無い（空いた区画の点から頼む）ときは、点の所に吹き出しを出す", () => {
+    const camera = { x: 0, y: 0, zoom: 1 };
+    const point = [{ x: 300, y: 100, width: 320, height: 0 }];
+    const options = { panelWidth: 320, panelHeight: 200, viewportHeight: 900 };
+    expect(askBubbleAnchor(point, camera, options)).toEqual(
+      askPanelAnchor(point, camera, options),
+    );
+  });
+
   it("右に入らない頼む吹き出しは、今までの欄の置き方（下・上）に戻す", () => {
     const camera = { x: 0, y: 0, zoom: 1 };
     const boxes = [{ x: 100, y: 200, width: 280, height: 300 }];

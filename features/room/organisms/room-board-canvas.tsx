@@ -3435,12 +3435,15 @@ export function RoomBoardCanvas({
                     anchor.placement === "right"
                       ? { x: anchor.left, y: anchor.top + 18 }
                       : { x: anchor.left + 24, y: anchor.top };
-                  const screenBoxes = boxes.map((box) => ({
-                    x: liveCameraValue.x + box.x * liveCameraValue.zoom,
-                    y: liveCameraValue.y + box.y * liveCameraValue.zoom,
-                    width: box.width * liveCameraValue.zoom,
-                    height: box.height * liveCameraValue.zoom,
-                  }));
+                  // 高さの無い枠（空いた区画の点から頼むとき）は、光らせる物が無いので描かない。
+                  const screenBoxes = boxes
+                    .filter((box) => box.height > 0)
+                    .map((box) => ({
+                      x: liveCameraValue.x + box.x * liveCameraValue.zoom,
+                      y: liveCameraValue.y + box.y * liveCameraValue.zoom,
+                      width: box.width * liveCameraValue.zoom,
+                      height: box.height * liveCameraValue.zoom,
+                    }));
                   return (
                     <>
                       <svg
