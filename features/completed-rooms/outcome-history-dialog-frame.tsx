@@ -2,6 +2,7 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useDialogReturnFocus } from "@/features/room";
 
 export type OutcomeHistoryDialogFrameProps = {
   open: boolean;
@@ -19,10 +20,14 @@ export function OutcomeHistoryDialogFrame({
   children,
 }: OutcomeHistoryDialogFrameProps) {
   const t = useTranslations("app.completedRoomDetail");
+  const returnFocus = useDialogReturnFocus();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {open ? (
-        <DialogContent className="inset-0 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none border-0 p-3 [scrollbar-gutter:stable]">
+        <DialogContent
+          className="inset-0 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none border-0 p-3 [scrollbar-gutter:stable]"
+          {...returnFocus}
+        >
           <DialogTitle className="sr-only">{t("historyToggle")}</DialogTitle>
           {children}
         </DialogContent>
