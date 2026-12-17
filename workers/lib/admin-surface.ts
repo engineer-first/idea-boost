@@ -12,9 +12,13 @@ export function isAdminPagePath(pathname: string): boolean {
   );
 }
 
-/** 管理の API。意見は、参加者が送る口（/api/rooms/:id/feedback）を含めず、一覧だけ。 */
+/**
+ * 管理の API。意見は、参加者が送る口（/api/rooms/:id/feedback）を含めず、一覧だけ。
+ * 本人の表示名は、共通のヘッダー（app/layout.tsx）が描画のたびに読むので、読むだけ通す。
+ */
 export function isAdminApiPath(pathname: string, method: string): boolean {
-  if (pathname === "/api/feedback") return method === "GET";
+  if (pathname === "/api/feedback" || pathname === "/api/me/display-name")
+    return method === "GET";
   return (
     pathname.startsWith("/api/admin/") ||
     pathname === "/api/shared-outcomes" ||

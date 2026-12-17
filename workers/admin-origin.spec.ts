@@ -71,7 +71,8 @@ describe("api-worker の管理用の入口（AdminApi）", () => {
     for (const [method, path] of [
       ["GET", "/api/rooms/lookup"],
       ["POST", "/api/feedback"],
-      ["GET", "/api/me/display-name"],
+      ["PUT", "/api/me/display-name"],
+      ["GET", "/api/me/ai-connections"],
     ] as const) {
       const response = await handleAdminApi(
         new Request(`https://api-worker.internal${path}`, {
@@ -82,6 +83,16 @@ describe("api-worker の管理用の入口（AdminApi）", () => {
       );
       expect(response.status, `${method} ${path}`).toBe(404);
     }
+  });
+
+  it("共通のヘッダーが読む本人の表示名は通す", async () => {
+    const response = await handleAdminApi(
+      new Request("https://api-worker.internal/api/me/display-name", {
+        headers: { Cookie: await sessionCookie(ADMIN_SECRET) },
+      }),
+      adminEnv,
+    );
+    expect(response.status).toBe(200);
   });
 
   it("管理の秘密が無い環境では開けない", async () => {
@@ -185,9 +196,40 @@ describe("管理の Worker の入口（admitOperator）", () => {
     );
     const post = (await admit("/api/rooms", {
       method: "POST",
-      headers: asOperator,
+      headers: { ...asOperator, Origin: "https://admin.ideaboost.test" },
     })) as Response;
     expect(post.status).toBe(404);
+  });
+
+  it("別のオリジンから来た書き込みは止める", async () => {
+    const body = JSON.stringify({ email: "attacker@test.invalid" });
+    for (const headers of [
+      { Origin: "https://ideaboost.test" },
+      { Origin: "https://evil.test", "Sec-Fetch-Site": "cross-site" },
+      { "Sec-Fetch-Site": "same-site" },
+      {},
+    ] as Record<string, string>[]) {
+      const result = await admit("/api/admin/access", {
+        method: "POST",
+        headers: { ...asOperator, "Content-Type": "text/plain", ...headers },
+        body,
+      });
+      expect(result, JSON.stringify(headers)).toBeInstanceOf(Response);
+      expect((result as Response).status).toBe(403);
+    }
+    const sameOrigin = await admit("/api/admin/access", {
+      method: "POST",
+      headers: { ...asOperator, Origin: "https://admin.ideaboost.test" },
+      body,
+    });
+    expect(sameOrigin).toBeInstanceOf(Request);
+  });
+
+  it("管理の口でない API は送り返さずに止める", async () => {
+    const result = (await admit("/api/me/ai-connections", {
+      headers: asOperator,
+    })) as Response;
+    expect(result.status).toBe(404);
   });
 
   it("管理の画面・API・Next の資源は通す", async () => {
@@ -196,11 +238,21 @@ describe("管理の Worker の入口（admitOperator）", () => {
       ["GET", "/shared-outcomes"],
       ["GET", "/feedback"],
       ["GET", "/api/admin/overview"],
-      ["DELETE", "/api/admin/rooms/abc/data"],
+      ["GET", "/api/me/display-name"],
       ["GET", "/api/shared-outcomes/abc"],
       ["GET", "/_next/data/x.json"],
     ] as const) {
       const result = await admit(path, { method, headers: asOperator });
+      expect(result, `${method} ${path}`).toBeInstanceOf(Request);
+    }
+    for (const [method, path] of [
+      ["DELETE", "/api/admin/rooms/abc/data"],
+      ["POST", "/admin/access"],
+    ] as const) {
+      const result = await admit(path, {
+        method,
+        headers: { ...asOperator, Origin: "https://admin.ideaboost.test" },
+      });
       expect(result, `${method} ${path}`).toBeInstanceOf(Request);
     }
   });

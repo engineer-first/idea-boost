@@ -9,7 +9,7 @@
 | - | - | - |
 | 管理の Worker `idea-flow-admin` | [wrangler.admin.jsonc](../../wrangler.admin.jsonc)、[入口](../../workers/admin-app-worker.ts) | admin.ideaboost.dev で管理の画面と API だけを返す。公開と同じ Next.js のビルド |
 | 管理の口の範囲 | [admin-surface.ts](../../workers/lib/admin-surface.ts) | どの画面・API を管理の口とするかの正本 |
-| 入口の確認 | [admin-gate.ts](../../workers/lib/admin-gate.ts) | Access の JWT を確かめ、メールを Google アカウントに引き当て、要求の中だけのセッションを作る |
+| 入口の確認 | [admin-gate.ts](../../workers/lib/admin-gate.ts) | Access の JWT を確かめ、メールを Google アカウントに引き当て、要求の中だけのセッションを作る。書き込みは同じオリジンから来たものだけ通す |
 | api-worker の管理用の入口 `AdminApi` | [api-worker.ts](../../workers/api-worker.ts) | service binding の名前付きの入口。管理の API だけを通す |
 | Access アプリ「Idea Boost Admin」 | Cloudflare の Zero Trust（ideaboost アカウント） | admin.ideaboost.dev の手前。ポリシーは「Cloudflare アカウントのメンバー」。ログインは Google と Cloudflare |
 | 管理の秘密 | `idea-flow-admin` の `SESSION_SECRET` と `idea-flow-api` の `ADMIN_SESSION_SECRET`（同じ値） | 管理のセッションの署名。公開の `SESSION_SECRET` とは別の値 |
@@ -56,5 +56,5 @@ unset S
 ## 戻す
 
 - 管理の口を止める：Cloudflare の Workers & Pages で `idea-flow-admin` の Domains から admin.ideaboost.dev を外す（Worker を消してもよい）。公開の Worker は変わらない。
-- Access を外す：Zero Trust の Access controls > Applications で「Idea Boost Admin」を消す。管理の Worker は JWT を確かめられず 403 を返すので、Access を外しても開かない。
+- Access を外す：Zero Trust の Access controls > Applications で「Idea Boost Admin」を消す。管理の Worker は JWT を確かめられず 403 を返すので、Access を外しても管理の画面と API は開かない（ビルドした JS などの静的な資源は Worker を通らずに返る）。
 - api-worker の `AdminApi` は、`ADMIN_SESSION_SECRET` を消すと 503 を返す（`npx wrangler secret delete ADMIN_SESSION_SECRET --name idea-flow-api`）。

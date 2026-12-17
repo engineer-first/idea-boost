@@ -94,6 +94,15 @@ export async function admitOperator(
   if (!email) return deny(403, "Cloudflare Access の認証が必要です。");
 
   const url = new URL(request.url);
+  // Access の Cookie は同じサイト（ideaboost.dev）や別のサイトからの要求にも付きうる。
+  // 書き込みは、管理の画面そのものから来たものだけを通す（CSRF）。
+  if (!["GET", "HEAD"].includes(request.method)) {
+    const origin = request.headers.get("Origin");
+    const sameOrigin = origin
+      ? origin === url.origin
+      : request.headers.get("Sec-Fetch-Site") === "same-origin";
+    if (!sameOrigin) return deny(403, "別の画面からの操作は受け付けません。");
+  }
   if (url.pathname === "/")
     return Response.redirect(new URL("/admin", url).toString(), 302);
   const allowed =
@@ -101,8 +110,12 @@ export async function admitOperator(
     isAdminApiPath(url.pathname, request.method) ||
     url.pathname.startsWith("/_next/");
   if (!allowed) {
-    // 管理の口でない画面（ルーム・トップなど）は公開の側で開く。
-    if (env.PUBLIC_ORIGIN && ["GET", "HEAD"].includes(request.method))
+    // 管理の口でない画面（ルーム・トップなど）は公開の側で開く。API は送り返さない。
+    if (
+      env.PUBLIC_ORIGIN &&
+      ["GET", "HEAD"].includes(request.method) &&
+      !url.pathname.startsWith("/api/")
+    )
       return Response.redirect(
         `${env.PUBLIC_ORIGIN}${url.pathname}${url.search}`,
         302,
@@ -111,9 +124,9 @@ export async function admitOperator(
   }
 
   const user = await env.DB.prepare(
-    "SELECT id, email, name FROM users WHERE lower(email) = lower(?) AND google_sub IS NOT NULL",
+    "SELECT id, email, name FROM users WHERE lower(email) = lower(?) AND google_sub IS NOT NULL ORDER BY email = ? DESC, created_at, id LIMIT 1",
   )
-    .bind(email)
+    .bind(email, email)
     .first<{ id: string; email: string; name: string | null }>();
   if (!user)
     return deny(
