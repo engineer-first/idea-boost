@@ -67,7 +67,12 @@ assemblyscriptの注：`readme-runtime.json` のビルドコマンドの版だ�
 2. **直してマージする。** 同じブランチで設定・コード・テストを直す。関係する部品のPRは1つにまとめてよい。テストが落ちたら、上流の不具合か、こちらのテストの前提かを切り分ける（jsdom 31 #1076 はこちらの前提だった）。検査を緩めて通さない。まとめPRは1つの部品の失敗で全体が止まるので、必要な修正をそのブランチへ足すか、developで先に直す
 3. **止める。** 上流の修正や他の移行が先に要る、本番のデータ・認証・課金などCIとPreviewで確かめられない経路を壊す、のどちらかで今は入れられない場合。developから別のPRで、`renovate.json` にその更新だけを止めるルール（`enabled: false` か `allowedVersions`）を足し、`description` に理由と戻す条件を書いてマージする。戻す条件はIssueに書く（下の「止めたルールを外す」）。元のPRには、止めるルールのPRへのリンクをコメントする（次の周回が同じPRを重ねて止めないため）。ルールを外せば、Renovateは次の実行で同じ更新のPRを作り直す
 
-止めたPRは、Renovateが次の実行で閉じる。Renovate以外がpushしていなければ題名に「- autoclosed」を付けて閉じ、pushしていれば閉じずに「- abandoned」を付ける。build が題名に「- abandoned」のあるPRを拾ったら、閉じてブランチを消す。それ以外のPRは手で閉じない。Renovateは閉じたPRの題名を覚えて、同じ更新（メジャーならその系列すべて）を二度と出さないため。
+止めたPRは、Renovateが次の実行で閉じる。Renovate以外がpushしていなければ題名に「- autoclosed」を付けて閉じ、pushしていれば閉じずに「- abandoned」を付ける。build が拾ったPRが次のどちらかなら、閉じてブランチを消す。
+
+- 題名に「- abandoned」がある
+- PRが上げる版が、別のPRですべてdevelopに入っている（`package.json` とlockfileの版で確かめる）。同じブランチ（`renovate/patch-updates` など）に入る次の更新があるあいだ、Renovateは「- abandoned」を付けず、Renovate以外がpushしたブランチも更新しない。待つと、そのまとめの更新が全部止まる（#2236）
+
+それ以外のPRは手で閉じない。Renovateは閉じたPRの題名を覚えて、同じ更新（メジャーならその系列すべて）を二度と出さないため。
 
 #### 止めたルールを外す
 
