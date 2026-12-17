@@ -292,6 +292,12 @@ export const HostFour: Story = {
   },
 };
 
+// 左端の顔が背景の飾りに最も近づく並び。名前・「あなた」が飾りに重ならないことを見る。
+export const HostThreeWithAiInvite: Story = {
+  name: "操作中の参加者・3 人・AI の空き席",
+  args: { ...HostFour.args, members: buildLobbyMembers(3, ME) },
+};
+
 export const HostTwenty: Story = {
   name: "最大20人",
   args: {
