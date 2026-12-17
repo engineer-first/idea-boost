@@ -5930,6 +5930,116 @@ describe("キャンバス入力の統合", () => {
   });
 });
 
+describe("シールを持っている間に、票が入る付箋を見せる", () => {
+  // 重なった付箋のうち、カーソルの下で票を受ける付箋（hit test の結果）を前に出して浮かせる。
+  function pointAtNote(noteId: string) {
+    const card = screen
+      .getAllByTestId("note-card")
+      .find((element) => element.dataset.noteId === noteId);
+    if (!card) throw new Error(`note-card ${noteId} が無い`);
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: vi.fn(() => card),
+    });
+  }
+  const frontZIndex = (noteId: string) =>
+    screen.getByTestId(`board-note-${noteId}`).style.zIndex;
+
+  it("選んだシールをマウスで付箋に合わせると、その付箋だけを前に出して票の入る先として示す", () => {
+    setup({ phase: buildPhaseStep(4), notes: buildNotes(2) });
+    fireEvent.click(
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
+      { detail: 1, clientX: 320, clientY: 24 },
+    );
+    pointAtNote("note-2");
+
+    fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+
+    expect(frontZIndex("note-2")).toBe("2147483647");
+    expect(frontZIndex("note-1")).not.toBe("2147483647");
+  });
+
+  it("シールを付箋の外へ動かすか持つのをやめると、前に出した付箋を元の重なり順へ戻す", () => {
+    setup({ phase: buildPhaseStep(4), notes: buildNotes(2) });
+    const sticker = screen.getByRole("button", {
+      name: "客観 いいねシール 残り3票",
+    });
+    fireEvent.click(sticker, { detail: 1, clientX: 320, clientY: 24 });
+    const root = screen.getByTestId("room-board-view-root");
+    pointAtNote("note-2");
+    fireEvent.pointerMove(root, {
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+    expect(frontZIndex("note-2")).toBe("2147483647");
+
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: vi.fn(() => null),
+    });
+    fireEvent.pointerMove(root, {
+      pointerType: "mouse",
+      clientX: 900,
+      clientY: 600,
+    });
+    expect(frontZIndex("note-2")).not.toBe("2147483647");
+
+    pointAtNote("note-2");
+    fireEvent.pointerMove(root, {
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+    fireEvent.click(sticker, { detail: 1, clientX: 320, clientY: 24 });
+    expect(sticker).toHaveAttribute("aria-pressed", "false");
+    expect(frontZIndex("note-2")).not.toBe("2147483647");
+  });
+
+  it("パレットからシールを引いている間も、離せば票が入る付箋を前に出す", () => {
+    setup({ phase: buildPhaseStep(4), notes: buildNotes(2) });
+    pointAtNote("note-1");
+
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
+      { pointerId: 9, clientX: 320, clientY: 24 },
+    );
+    fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
+      buttons: 1,
+      pointerId: 9,
+      clientX: 150,
+      clientY: 175,
+    });
+
+    expect(frontZIndex("note-1")).toBe("2147483647");
+    expect(frontZIndex("note-2")).not.toBe("2147483647");
+  });
+
+  it("候補外の付箋は、シールを合わせても前に出さない", () => {
+    setup({
+      phase: buildPhaseStep(4),
+      notes: [buildNote({ id: "note-1", excluded: true })],
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
+      { detail: 1, clientX: 320, clientY: 24 },
+    );
+    pointAtNote("note-1");
+
+    fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+
+    expect(frontZIndex("note-1")).not.toBe("2147483647");
+  });
+});
+
 describe("投票pointer所有と取消", () => {
   it("貼ったシールdragをEscapeで取消し、同じup/clickを配送しても元票を取り消さない", () => {
     const stickerId = "33333333-3333-4333-8333-333333333333";

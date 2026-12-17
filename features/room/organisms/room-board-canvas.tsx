@@ -414,6 +414,8 @@ export type RoomBoardCanvasProps = {
   presenterViewColor?: NoteColor | null;
   voteRemaining: DotVoteRemaining;
   selectedVoteKind: DotVoteKind | null;
+  /** 持っているシールを今離せば票が入る付箋。重なった付箋より前に出して浮かせる。 */
+  voteTargetNoteId?: string | null;
   pendingVoteOperations: ReadonlyArray<{
     noteId: string;
     kind: DotVoteKind;
@@ -668,6 +670,7 @@ export function RoomBoardCanvas({
   isPresenterViewFollowedByOthers = false,
   presenterViewName = null,
   presenterViewColor = null,
+  voteTargetNoteId = null,
   onCanvasPointerDown,
   onCanvasPointerMove,
   onCanvasPointerEnd,
@@ -2470,6 +2473,7 @@ export function RoomBoardCanvas({
           (adoptionFocusNoteId ?? ownAdoptionFocusNoteId) === note.id
         }
         isAdoptionTargetHovered={adoptionHoverNoteId === note.id}
+        isVoteTarget={voteTargetNoteId === note.id}
         // 当たり判定が消えると leave / blur が届かないので、押せる間だけに絞る。
         decideHint={
           isAdoptTarget && decideHint?.noteId === note.id
@@ -2644,7 +2648,10 @@ export function RoomBoardCanvas({
       runoffPicks !== null && isResultSharedNote && !commentToolActive;
     const noteLabel = note.content || canvasMessages("noContent");
     const isRemoteDrag = !isDisconnected && peerDraggingNoteIds.has(note.id);
-    const isTemporarilyFront = draggingNoteId === note.id || isRemoteDrag;
+    const isTemporarilyFront =
+      draggingNoteId === note.id ||
+      isRemoteDrag ||
+      voteTargetNoteId === note.id;
     // 他者の移動は約40msごとに届く。カーソルと同じ補間で位置をつなぎ、
     // 自分が掴んでいる付箋（複数選択を含む）はポインターから遅らせない。
     const ownDragAnchorId = draggingNoteId ?? localDraggingNoteId;

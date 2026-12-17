@@ -908,6 +908,8 @@ export function RoomBoardView({
   );
   const [voteStampPointer, setVoteStampPointer] =
     useState<VoteStampPointer | null>(null);
+  // シールを持つ・引く間に、カーソルの下で票を受ける付箋（貼るときと同じ hit test）。
+  const [voteHoverNoteId, setVoteHoverNoteId] = useState<string | null>(null);
   // 付箋のコメント（ADR 0070）。書く・共有のステップ以外で、道具の列から書くモードに入って付箋を押す。
   // 開いている付箋は 1 枚だけ。write は書くために開いた（欄にフォーカスを入れる）。
   const commentsEnabled = canCommentAt(phase);
@@ -1721,6 +1723,18 @@ export function RoomBoardView({
         ),
     ),
   };
+  // 票が入る付箋は、シールを引いている間か、選んだシールがマウスに付いている間だけ見せる。
+  const voteTargetNoteId =
+    isVoting &&
+    !isDisconnected &&
+    !boardInteractionBlocked &&
+    (voteStickerDrag !== null
+      ? voteStickerDrag.didDrag
+      : selectedVoteKind !== null &&
+        voteRemaining[selectedVoteKind] > 0 &&
+        voteStampPointer !== null)
+      ? voteHoverNoteId
+      : null;
   const selectedVoteRemaining =
     selectedVoteKind === null ? null : voteRemaining[selectedVoteKind];
 
@@ -2097,6 +2111,12 @@ export function RoomBoardView({
     );
   }
 
+  function voteTargetAt(clientX: number, clientY: number): string | null {
+    const note = noteElementAt(clientX, clientY);
+    if (!note || isExcludedVoteTarget(note)) return null;
+    return note.dataset.noteId ?? null;
+  }
+
   function votePaletteElementAt(
     clientX: number,
     clientY: number,
@@ -2271,9 +2291,11 @@ export function RoomBoardView({
         clientX: event.clientX,
         clientY: event.clientY,
       });
+      setVoteHoverNoteId(voteTargetAt(event.clientX, event.clientY));
     }
     const current = voteStickerDragRef.current;
     if (current?.pointerId === event.pointerId) {
+      setVoteHoverNoteId(voteTargetAt(event.clientX, event.clientY));
       const didDrag =
         current.didDrag ||
         Math.hypot(
@@ -4045,6 +4067,7 @@ export function RoomBoardView({
                   }
                   presenterViewName={presenterViewName}
                   presenterViewColor={presenterViewColor}
+                  voteTargetNoteId={voteTargetNoteId}
                   presenterView={presenterView}
                   onPresenterViewChange={onPresenterViewChange}
                   onManualPanStart={onManualPanStart}
