@@ -79,6 +79,16 @@ export function createOutcomeMockupHandlers() {
               : card,
           ),
         };
+      } else if (action.action === "edit") {
+        // AI の回答は残し、人の直しを添える（実物と同じ形）。
+        next = {
+          ...current,
+          cards: current.cards.map((card) =>
+            card.id === action.cardId && card.answer
+              ? { ...card, answer: { ...card.answer, edited: action.body } }
+              : card,
+          ),
+        };
       }
       rooms.set(String(params.id), next);
       return HttpResponse.json(next);

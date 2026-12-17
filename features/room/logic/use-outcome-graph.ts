@@ -32,6 +32,8 @@ export type OutcomeGraphState = {
     anchors?: GraphAnchor[],
   ) => Promise<string | null>;
   move: (cardId: string, x: number, y: number) => void;
+  /** AI の回答を人が直す。AI の回答は消さずに残る。直せたら true。 */
+  edit: (cardId: string, body: string) => Promise<boolean>;
 };
 
 /**
@@ -165,6 +167,12 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
     [send, load],
   );
 
+  const edit = useCallback(
+    async (cardId: string, body: string) =>
+      (await send({ action: "edit", cardId, body })) !== null,
+    [send],
+  );
+
   return {
     graph,
     loadFailed,
@@ -176,5 +184,6 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
     },
     place,
     move,
+    edit,
   };
 }

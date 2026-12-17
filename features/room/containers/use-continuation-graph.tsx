@@ -290,7 +290,10 @@ export function useContinuationGraph({
           ? [
               {
                 kind: "card" as const,
-                text: [card.instruction, card.answer?.body ?? ""]
+                text: [
+                  card.instruction,
+                  card.answer?.edited ?? card.answer?.body ?? "",
+                ]
                   .filter((line) => line !== "")
                   .join("\n"),
               },
@@ -363,9 +366,17 @@ export function useContinuationGraph({
             }
           />
           <GraphAnswerDialog
+            // カードが変わったら、直しかけの文を持ち越さない。
+            key={readable?.card.id ?? "none"}
             readable={readable}
             open={reading}
             onOpenChange={setReading}
+            // AI の回答は人が直せる（AI の回答は消さずに残る）。
+            onEdit={
+              readable?.card.kind === "prompt" && !disabled
+                ? (body) => state.edit(readable.card.id, body)
+                : undefined
+            }
           />
         </>
       ),
