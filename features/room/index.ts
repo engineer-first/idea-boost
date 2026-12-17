@@ -31,6 +31,7 @@ export {
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
 export { roomSetupOf } from "./logic/room-setup";
 export { loadSavedRoomFlows } from "./logic/saved-room-flow-actions";
+export { useDialogReturnFocus } from "./logic/use-dialog-return-focus";
 export { useOutcomeMapAlternatives } from "./logic/use-outcome-map-alternatives";
 export type { OutcomeMapAlternativesState } from "./molecules/outcome-map";
 export { RoomOutcomeView } from "./molecules/room-outcome-view";

@@ -384,7 +384,7 @@ it("読むだけの成果には、決めた 3 件・まとめマップ・持っ�
   );
 });
 
-it("検討の経緯は全面に重ねて開き、閉じると読むだけの成果へ戻る", async () => {
+it("検討の経緯は全面に重ねて開き、閉じると読むだけの成果へ戻って、開いたボタンにフォーカスを戻す", async () => {
   const room = completedRoomFixture();
   vi.stubGlobal(
     "fetch",
@@ -399,9 +399,11 @@ it("検討の経緯は全面に重ねて開き、閉じると読むだけの成�
     }),
   );
   render(<CompletedOutcome roomId={room.roomId} />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "検討の経緯を見る" }),
-  );
+  const opener = await screen.findByRole("button", {
+    name: "検討の経緯を見る",
+  });
+  opener.focus();
+  fireEvent.click(opener);
   const dialog = await screen.findByRole("dialog", {
     name: "検討の経緯を見る",
   });
@@ -415,4 +417,5 @@ it("検討の経緯は全面に重ねて開き、閉じると読むだけの成�
     ).toBeNull(),
   );
   expect(screen.getByRole("button", { name: "成果をコピー" })).toBeVisible();
+  await waitFor(() => expect(opener).toHaveFocus());
 });
