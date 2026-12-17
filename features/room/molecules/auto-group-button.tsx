@@ -50,6 +50,7 @@ const NO_TRAINING_INTRO_MS = 4000;
 
 // ボタンが現れるたびに（部品が付いたときに）、数秒の間 true を返す。
 // 同じステップにいる間の状態の変化（計算中 → 完了など）では出し直さない。
+// enabled は出すかどうかだけを決め、時計は付いたときから数える（あとから添えられても、付いてから数秒の間だけ出す）。
 function useNoTrainingIntro(enabled: boolean): {
   visible: boolean;
   dismiss: () => void;
