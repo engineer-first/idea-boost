@@ -190,6 +190,25 @@ describe("FreeBoardSessionControl", () => {
     expect(chip()).toHaveAttribute("data-status", "ended");
   });
 
+  it("キーボードで開いた後に欄の外の書く欄を押すと、欄は閉じ、フォーカスを札へ引き戻さない", async () => {
+    const outside = document.createElement("textarea");
+    document.body.append(outside);
+    try {
+      setup();
+      fireEvent.keyDown(chip(), { key: "Enter" });
+      fireEvent.click(chip());
+      fireEvent.pointerDown(outside);
+      fireEvent.mouseDown(outside);
+      outside.focus();
+      fireEvent.click(outside);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(outside).toHaveFocus();
+    } finally {
+      outside.remove();
+    }
+  });
+
   it("マウスで開いたときは、欄の中のボタンに選ばれた枠を出さない（キーボードで開いたときだけ最初のボタンへ移る）", () => {
     const { open, panel } = setup({
       timer: { status: "running", endsAt: NOW + 270_000, durationMs: 300_000 },

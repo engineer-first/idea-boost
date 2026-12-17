@@ -23,6 +23,7 @@ import {
   Fragment,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -160,10 +161,10 @@ export function FreeBoardSessionControl({
   // 欄は札でなく、札を載せた右上の帯（.board-hud）の右端にそろえる。帯の途中からぶら下がって見えないように。
   // 帯の外（stories など）では札そのものにそろえる。
   const anchorRef = useRef<HTMLElement | null>(null);
-  const setTrigger = (node: HTMLButtonElement | null) => {
+  const setTrigger = useCallback((node: HTMLButtonElement | null) => {
     triggerRef.current = node;
     anchorRef.current = node?.closest<HTMLElement>(".board-hud") ?? node;
-  };
+  }, []);
   const requestKey = openRequest?.key;
   useEffect(() => {
     if (requestKey === undefined) return;
@@ -172,6 +173,8 @@ export function FreeBoardSessionControl({
   // 最後の操作がマウス・指か。マウスで開け閉めしたときは、中のボタンや元のボタンへ
   // フォーカスを移さない。移すと、キーボードを使っていないのに選ばれた枠が出る。
   const pointerRef = useRef(false);
+  // 欄の外を押して閉じたか。そのときはフォーカスを札へ引き戻さない。
+  const interactedOutsideRef = useRef(false);
   const [durationMs, setDurationMs] = useState(DEFAULT_DURATION_MS);
   const [investOn, setInvestOn] = useState(false);
   const [investBudget, setInvestBudget] = useState<FreeInvestmentBudget>(
@@ -606,8 +609,12 @@ export function FreeBoardSessionControl({
           if (
             event.target instanceof Node &&
             triggerRef.current?.contains(event.target)
-          )
+          ) {
             event.preventDefault();
+            return;
+          }
+          // 欄の外を押して閉じたときは、押した所（書く欄など）にフォーカスを残す。
+          interactedOutsideRef.current = true;
         }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
@@ -627,7 +634,9 @@ export function FreeBoardSessionControl({
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           // キーボードで閉じたときだけ札へ戻す。マウスのときは枠を出さない。
-          if (!pointerRef.current) triggerRef.current?.focus();
+          const outside = interactedOutsideRef.current;
+          interactedOutsideRef.current = false;
+          if (!pointerRef.current && !outside) triggerRef.current?.focus();
         }}
       >
         <h2 id={titleId} className="sr-only">

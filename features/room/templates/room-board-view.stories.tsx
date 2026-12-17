@@ -2737,10 +2737,7 @@ export const FreeBoardVoteResults: Story = {
  * 右上の「タイマー・投票・決定」の札から、投票・決定の節がある欄を開く。
  * 札は 1 つなので、どの道具でも同じ札を押す。
  */
-async function openFreeBoardTool(
-  canvasElement: HTMLElement,
-  _tool: "vote" | "decide",
-) {
+async function openFreeBoardTool(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(
     await canvas.findByTestId("free-board-session-trigger"),
@@ -2753,7 +2750,7 @@ export const FreeBoardVoteMode: Story = {
   args: FreeBoardVoteResults.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await openFreeBoardTool(canvasElement, "vote");
+    await openFreeBoardTool(canvasElement);
     await userEvent.click(
       await within(document.body).findByRole("button", {
         name: "投票を始める",
@@ -2780,7 +2777,7 @@ export const FreeBoardDecideMode: Story = {
   args: FreeBoardVoteResults.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await openFreeBoardTool(canvasElement, "decide");
+    await openFreeBoardTool(canvasElement);
     await userEvent.click(
       await within(document.body).findByRole("button", { name: "決定する" }),
     );
