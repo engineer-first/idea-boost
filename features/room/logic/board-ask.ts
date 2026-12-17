@@ -237,6 +237,38 @@ export function askPanelAnchor(
   };
 }
 
+type AskPanelOptions = Parameters<typeof askPanelAnchor>[2];
+
+/**
+ * 頼む吹き出しを出す所（画面の px）。頼んだカードを置く所（選んだ物の右、上をそろえる）に出し、
+ * 送るとその場に札が置かれるようにする。右に入らなければ、今までの欄の置き方（下・上）に戻す。
+ */
+export function askBubbleAnchor(
+  boxes: readonly Rect[],
+  camera: Camera,
+  options: AskPanelOptions,
+): { left: number; top: number; placement: "right" | "above" | "below" } {
+  const {
+    panelHeight,
+    panelWidth = 0,
+    viewportHeight,
+    minTop = 0,
+    maxRight = Number.POSITIVE_INFINITY,
+    avoid = [],
+  } = options;
+  const spot = placeAskCard(boxes, []);
+  const left = camera.x + spot.x * camera.zoom;
+  const top = Math.max(PANEL_EDGE, minTop, camera.y + spot.y * camera.zoom);
+  const right = left + panelWidth;
+  const bottom = top + panelHeight;
+  const blocked = avoid.some(
+    (item) => item.left < right && left < item.right && item.top < bottom,
+  );
+  if (right <= maxRight && bottom <= viewportHeight && !blocked)
+    return { left, top, placement: "right" };
+  return askPanelAnchor(boxes, camera, options);
+}
+
 /**
  * 右の欄の左端（画面の px）。data-board-side-panel の外の箱は高さを持たないので、
  * 中で場所を取っている要素（幅と高さのある物）のいちばん左を測る。無ければ null。

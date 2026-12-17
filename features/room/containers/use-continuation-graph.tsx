@@ -31,8 +31,8 @@ import {
 import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
 import { type AskChip, AskChips } from "../molecules/ask-chips";
+import { BoardAskBubble } from "../molecules/board-ask-bubble";
 import { GraphAnswerDialog } from "../molecules/graph-answer-dialog";
-import { GraphComposer } from "../molecules/graph-composer";
 import { ContinuationGraphLayer } from "../organisms/continuation-graph-layer";
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -119,7 +119,6 @@ export function useContinuationGraph({
   const cards = graph?.cards ?? NO_CARDS;
   const { selected, setSelected, onSelect, byId, numberOf, path, only } =
     useGraphSelection(cards, []);
-  const [merging, setMerging] = useState(false);
   const [reading, setReading] = useState(false);
   const [dragging, setDragging] = useState(false);
   // キーボードでカードを選んだら、頼む欄の入力欄へ移る。
@@ -175,13 +174,11 @@ export function useContinuationGraph({
         return;
       if (event.shiftKey || event.metaKey || event.ctrlKey) return;
       setSelected([]);
-      setMerging(false);
       setRootAsk(null);
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || reading) return;
       setSelected([]);
-      setMerging(false);
       setRootAsk(null);
       clearOthers?.();
     }
@@ -193,8 +190,9 @@ export function useContinuationGraph({
     };
   }, [asking, reading, setSelected, clearOthers]);
 
+  // 合流は盤面で Shift・⌘ を押しながら選ぶ（キーボードでは Shift + Enter）。
   function pick(id: string, add: boolean, keyboard: boolean) {
-    const additive = add || merging;
+    const additive = add;
     // キーボードで、選んでいるカードをもう一度押したときは、選びを変えずに頼む欄へ移る。
     const again = keyboard && !additive && selected.includes(id);
     if (!again) {
@@ -281,7 +279,6 @@ export function useContinuationGraph({
         onMove(id, spot.x, spot.y);
       }
       setSelected([id]);
-      setMerging(false);
       return true;
     }
     // ほかの物も選んでいるときは、カードを親にし（入りきらない分と、ほかの物は添える）、選んだ物の右に置く。
@@ -385,9 +382,9 @@ export function useContinuationGraph({
               <div
                 data-graph-keep=""
                 data-board-ask=""
-                className="pointer-events-auto w-[min(32rem,calc(100vw-1rem))] shrink-0"
+                className="pointer-events-auto max-w-[calc(100vw-1rem)] shrink-0"
               >
-                <GraphComposer
+                <BoardAskBubble
                   key={
                     askingRoot
                       ? "root"
@@ -398,17 +395,14 @@ export function useContinuationGraph({
                   from={
                     askingRoot
                       ? t("from", { cards: t("root") })
-                      : mode.kind === "compose"
-                        ? t("from", {
-                            cards: [
-                              ...selected.map(labelOf),
-                              ...(others?.chips ?? []).map(
-                                (chip) => chip.label,
-                              ),
-                            ].join("・"),
-                          })
-                        : selected.map(labelOf).join("・")
+                      : t("from", {
+                          cards: [
+                            ...selected.map(labelOf),
+                            ...(others?.chips ?? []).map((chip) => chip.label),
+                          ].join("・"),
+                        })
                   }
+                  count={askingRoot ? 1 : selected.length + othersCount}
                   chips={
                     askingRoot ? (
                       <AskChips
@@ -438,8 +432,6 @@ export function useContinuationGraph({
                     ) : undefined
                   }
                   mode={askingRoot ? { kind: "compose" } : mode}
-                  merging={merging}
-                  onToggleMerge={() => setMerging((current) => !current)}
                   onPlace={onPlace}
                   placing={state.placing}
                   error={state.error === "place" ? t("placeError") : null}

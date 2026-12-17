@@ -135,7 +135,7 @@ it("選んだカードの先に頼むと、元の成果のグラフに置き、�
   fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
     target: { value: "画面の数を減らすと？" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
   await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
   const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
   if (!post) throw new Error("置いていません");
@@ -250,7 +250,7 @@ it("付箋や PRD だけを選んでも頼む欄を出して札を並べ、根�
   fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
     target: { value: "まとめて画面の流れに" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
   await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
   const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
   if (!post) throw new Error("置いていません");
@@ -290,7 +290,7 @@ it("カードとほかの物を一緒に選ぶと、カードを親にしてほ�
   fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
     target: { value: "比べて" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
   await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
   const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
   if (!post) throw new Error("置いていません");
@@ -339,7 +339,7 @@ it("元の成果に AI のカードがまだ無くても、付箋や PRD を選�
   expect(
     await screen.findByRole("list", { name: "AI に渡すもの" }),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: "置く" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "AI に頼む" })).toBeVisible();
 });
 
 it("選んでいるカードをキーボードで押し直しても、ほかの物の選びは外さない", async () => {
@@ -379,7 +379,7 @@ it("空いた AI の区画から頼むと、決めた内容の先に頼み、そ
   const field = screen.getByRole("textbox", { name: "AI への指示" });
   expect(field).toHaveFocus();
   fireEvent.change(field, { target: { value: "最初の画面を考えて" } });
-  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
   await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
   const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
   if (!post) throw new Error("置いていません");
@@ -397,7 +397,7 @@ describe("頼む欄の計測（渡した文は送らない）", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
       target: { value: "画面の数を減らすと？" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "置く" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_placed", {
       from: "card",
       count: "1",
@@ -424,7 +424,7 @@ describe("頼む欄の計測（渡した文は送らない）", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
       target: { value: "比べて" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "置く" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_placed", {
       from: "picks",
       count: "2-4",
@@ -445,11 +445,25 @@ describe("頼む欄の計測（渡した文は送らない）", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
       target: { value: "最初の画面を考えて" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "置く" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
     await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_placed", {
       from: "root",
       kind: "prompt",
     });
   });
+});
+
+it("選ぶと「AI に頼む」吹き出しを出し、合流のボタンは置かない。キーボードでも Shift で選び足せる", async () => {
+  setup();
+  const first = await screen.findByRole("button", { name: /3 画面で作ると/ });
+  fireEvent.click(first);
+  const bubble = screen.getByRole("region", { name: "AI に頼む" });
+  expect(bubble).toHaveTextContent("1 枚");
+  expect(screen.queryByRole("button", { name: /合流/ })).toBeNull();
+  // Shift + Enter で、ほかのカードも選びに足す。
+  const second = screen.getByRole("button", { name: /2 案を比べて/ });
+  fireEvent.keyDown(second, { key: "Enter", shiftKey: true });
+  expect(first).toHaveAttribute("aria-pressed", "true");
+  expect(second).toHaveAttribute("aria-pressed", "true");
 });
