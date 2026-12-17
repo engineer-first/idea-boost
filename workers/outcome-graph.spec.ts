@@ -3,6 +3,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
+  CARD_ANSWER_MAX,
   CARD_CONTEXT_MAX,
   CARD_INSTRUCTION_MAX,
   GRAPH_BODY_MAX,
@@ -223,6 +224,81 @@ describe("成果から PRD を組み立てるグラフ", () => {
       ),
     ).toBeNull();
     room.socket.ws.close();
+  });
+
+  describe("AI の回答を人が直す", () => {
+    it("閲覧者は誰でも AI の回答を直せ、AI の回答は消さずに残し、AI に渡す経路は直した文にする", async () => {
+      const room = await complete();
+      const card = await create(room.roomId, { instruction: "画面を 3 つ" });
+      await answer(room.roomId, card.id, "一覧・詳細・チャット");
+      const edited = await request(room.roomId, guest, {
+        action: "edit",
+        cardId: card.id,
+        body: "一覧・詳細・予約",
+      });
+      expect(edited.status).toBe(200);
+      const graph = (await edited.json()) as GraphResponse;
+      expect(graph.cards.find((item) => item.id === card.id)?.answer).toEqual(
+        expect.objectContaining({
+          body: "一覧・詳細・チャット",
+          edited: "一覧・詳細・予約",
+        }),
+      );
+      const next = await create(room.roomId, {
+        parents: [card.id],
+        instruction: "続き",
+      });
+      const context = await runInRoomDO(room.roomId, (instance) =>
+        instance.getGraphCardContext(host.sub, next.id),
+      );
+      expect(context?.path.at(-1)).toMatchObject({
+        id: card.id,
+        answer: "一覧・詳細・予約",
+      });
+      // もう一度直すと、直した文だけを差し替える。
+      await request(room.roomId, host, {
+        action: "edit",
+        cardId: card.id,
+        body: "一覧と予約",
+      });
+      const again = (await (
+        await request(room.roomId, guest)
+      ).json()) as GraphResponse;
+      expect(again.cards.find((item) => item.id === card.id)?.answer).toEqual(
+        expect.objectContaining({
+          body: "一覧・詳細・チャット",
+          edited: "一覧と予約",
+        }),
+      );
+      room.socket.ws.close();
+    });
+
+    it("回答の無いカード・文脈のカード・知らないカードは直せず、閲覧者でない人と長すぎる文と空の文は拒む", async () => {
+      const room = await complete();
+      const card = await create(room.roomId, { instruction: "まだ答えが無い" });
+      const note = await create(room.roomId, {
+        kind: "note",
+        instruction: "文脈",
+      });
+      const edit = (cardId: string, body = "直す", user: TestUser = host) =>
+        request(room.roomId, user, { action: "edit", cardId, body });
+      expect((await edit(card.id)).status).toBe(400);
+      expect((await edit(note.id)).status).toBe(400);
+      expect((await edit(crypto.randomUUID())).status).toBe(404);
+      await answer(room.roomId, card.id, "答え");
+      expect((await edit(card.id, "直す", outsider)).status).toBe(404);
+      expect((await edit(card.id, "")).status).toBe(400);
+      expect(
+        (await edit(card.id, "あ".repeat(CARD_ANSWER_MAX + 1))).status,
+      ).toBe(400);
+      const graph = (await (
+        await request(room.roomId)
+      ).json()) as GraphResponse;
+      expect(
+        graph.cards.find((item) => item.id === card.id)?.answer?.edited,
+      ).toBeUndefined();
+      room.socket.ws.close();
+    });
   });
 
   it("閲覧者でない人は、実在するカードでも動かせず、経路も読めず、答えられない", async () => {

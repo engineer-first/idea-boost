@@ -81,6 +81,8 @@ export const GraphAnswerSchema = z.object({
   answeredAt: z.number(),
   /** 自分の AI が答えたか。ほかの人の ID は返さない。 */
   mine: z.boolean(),
+  /** 人が直した回答。AI の回答（body）は消さずに残し、画面と AI に渡す経路ではこちらを使う。 */
+  edited: z.string().max(CARD_ANSWER_MAX).optional(),
 });
 /** モックアップの画面のカードだけが持つ中身。画像そのものは別の場所で読む（グラフを軽く保つ）。 */
 export const GraphMockupSchema = z.object({
@@ -185,11 +187,18 @@ export const GraphLikedSchema = z.strictObject({
   cardId: GraphCardIdSchema,
   liked: z.string().trim().max(GRAPH_MOCKUP_LIKED_MAX),
 });
+/** AI の回答を人が直す。閲覧者の誰でも直せ、AI の回答は消さない。 */
+export const GraphEditSchema = z.strictObject({
+  action: z.literal("edit"),
+  cardId: GraphCardIdSchema,
+  body: z.string().trim().min(1).max(CARD_ANSWER_MAX),
+});
 export const GraphActionSchema = z.discriminatedUnion("action", [
   GraphCreateCardSchema,
   GraphMoveCardSchema,
   GraphCreateMockupSchema,
   GraphLikedSchema,
+  GraphEditSchema,
 ]);
 
 /** AI に渡す経路の 1 歩。根から選んだカードの手前まで、共有の祖先は 1 回だけ並ぶ。 */

@@ -163,3 +163,31 @@ it("選んだ物から線を出すために、選んだ物の鍵を添えて送�
   expect(bodies[0]).toMatchObject({ anchors: ["image:img-1"] });
   expect(bodies[1]).not.toHaveProperty("anchors");
 });
+
+it("AI の回答を人が直すと、直した文を送り、直せたかを返す", async () => {
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+    init?.method === "POST" && JSON.parse(init.body as string).body === "失敗"
+      ? Response.json({ error: "x" }, { status: 400 })
+      : Response.json(graphResponseFixture()),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const { result } = renderHook(() => useOutcomeGraph("room"));
+  await waitFor(() => expect(result.current.graph).not.toBeNull());
+  let ok: boolean | null = null;
+  await act(async () => {
+    ok = await result.current.edit(ids.mvpThree, "直した文");
+  });
+  expect(ok).toBe(true);
+  await act(async () => {
+    ok = await result.current.edit(ids.mvpThree, "失敗");
+  });
+  expect(ok).toBe(false);
+  const bodies = fetch.mock.calls
+    .filter(([, init]) => init?.method === "POST")
+    .map(([, init]) => JSON.parse(init?.body as string));
+  expect(bodies[0]).toEqual({
+    action: "edit",
+    cardId: ids.mvpThree,
+    body: "直した文",
+  });
+});

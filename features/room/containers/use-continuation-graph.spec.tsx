@@ -467,3 +467,27 @@ it("選ぶと「AI に頼む」吹き出しを出し、合流のボタンは置�
   expect(first).toHaveAttribute("aria-pressed", "true");
   expect(second).toHaveAttribute("aria-pressed", "true");
 });
+
+it("回答の入ったカードは、全文を読む画面で人が直せ、直した文を元の成果へ送る", async () => {
+  const { fetch } = setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: /3 画面で作ると/ }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "全文を読む" }));
+  fireEvent.click(await screen.findByRole("button", { name: "直す" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "回答を直す" }), {
+    target: { value: "一覧・予約・チャット" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  await vi.waitFor(() =>
+    expect(
+      fetch.mock.calls
+        .filter(([, init]) => init?.method === "POST")
+        .map((call) => bodyOf(call)),
+    ).toContainEqual({
+      action: "edit",
+      cardId: ids.mvpThree,
+      body: "一覧・予約・チャット",
+    }),
+  );
+});

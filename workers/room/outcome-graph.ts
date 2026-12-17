@@ -24,6 +24,8 @@ type Row = {
   instruction: string;
   requested_by: string;
   answer: string | null;
+  /** 人が直した回答。行が無ければ null。 */
+  edited: string | null;
   answer_model: string | null;
   answered_by: string | null;
   answered_at: number | null;
@@ -52,7 +54,7 @@ export type GraphAnswerResult =
   | { kind: "missing" };
 
 const SELECT =
-  "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at,m.card_id AS mockup_id,m.summary,m.liked,(m.image IS NOT NULL) AS has_image,g.keys_json AS anchors_json FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id LEFT JOIN outcome_graph_mockups m ON m.card_id=c.id LEFT JOIN outcome_graph_anchors g ON g.card_id=c.id";
+  "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,e.body AS edited,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at,m.card_id AS mockup_id,m.summary,m.liked,(m.image IS NOT NULL) AS has_image,g.keys_json AS anchors_json FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id LEFT JOIN outcome_graph_answer_edits e ON e.card_id=c.id LEFT JOIN outcome_graph_mockups m ON m.card_id=c.id LEFT JOIN outcome_graph_anchors g ON g.card_id=c.id";
 
 export const GRAPH_FULL_ERROR = `カードは 1 つの成果に ${GRAPH_CARDS_MAX} 枚までです。`;
 
@@ -90,7 +92,7 @@ function parentsOf(row: Row): string[] {
 
 /**
  * 完了ルームの、PRD を組み立てるグラフ。RoomDO の SQLite だけに置き、D1 へは写さない。
- * 回答の入ったカードは書き換えず、カードは消さない。成果の期限で CompletedRoomStorage.expire が表ごと消す。
+ * 回答の入ったカードは書き換えず（人の直しは別の表に持つ）、カードは消さない。成果の期限で CompletedRoomStorage.expire が表ごと消す。
  */
 export class OutcomeGraphStorage {
   constructor(
@@ -122,6 +124,7 @@ export class OutcomeGraphStorage {
               model: row.answer_model,
               answeredAt: row.answered_at,
               mine: row.answered_by === userId,
+              ...(row.edited !== null ? { edited: row.edited } : {}),
             }
           : null,
       x: row.x,
@@ -179,6 +182,23 @@ export class OutcomeGraphStorage {
         "UPDATE outcome_graph_mockups SET liked=? WHERE card_id=?",
         action.liked,
         action.cardId,
+      );
+      return { kind: "ok", value: this.respond(viewer, userId) };
+    }
+    if (action.action === "edit") {
+      const row = this.row(action.cardId);
+      if (!row) return { kind: "missing" };
+      if (row.answer === null || kindOf(row) !== "prompt")
+        return {
+          kind: "invalid",
+          error: "直せるのは、回答の入った AI のカードだけです。",
+        };
+      // AI の回答は書き換えず、人の直しを別の表に持つ。もう一度直すと差し替える。
+      this.sql.exec(
+        "INSERT INTO outcome_graph_answer_edits(card_id,body,edited_at) VALUES(?,?,?) ON CONFLICT(card_id) DO UPDATE SET body=excluded.body,edited_at=excluded.edited_at",
+        action.cardId,
+        action.body,
+        Date.now(),
       );
       return { kind: "ok", value: this.respond(viewer, userId) };
     }
@@ -364,7 +384,8 @@ export class OutcomeGraphStorage {
         id: row.id,
         kind: kindOf(row),
         instruction: instructionOf(row),
-        answer: row.answer,
+        // 人が直した回答があれば、AI にはそちらを渡す。
+        answer: row.edited ?? row.answer,
       }));
     const sizeOf = (step: GraphPathStep) =>
       step.instruction.length + (step.answer?.length ?? 0);
@@ -383,7 +404,7 @@ export class OutcomeGraphStorage {
       card: {
         id: target.id,
         instruction: instructionOf(target),
-        answer: target.answer,
+        answer: target.edited ?? target.answer,
         merged: parentsOf(target).length > 1,
         ...(context ? { context } : {}),
       },
