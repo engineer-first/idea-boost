@@ -3,6 +3,7 @@
 # git の pre-push（.githooks/pre-push）が共有する。
 # 対象は develop から分かれた後の変更（commit 済みと未 commit の両方）。
 # 通った作業ツリーの tree を記録し、同じ状態では 2 回目を回さない（Stop の後の push など）。
+# VERIFY_SCOPE=stop（Stop から）は 2 分に収めるため Worker のテストを回さない。push で残りだけ回す。
 # 失敗したら 2 で終わり、先頭の数十行だけを標準エラーに出す。
 set -uo pipefail
 
@@ -16,6 +17,8 @@ unset $(git rev-parse --local-env-vars)
 # 失敗したときに返す行数の上限。長いログを読み込ませない。
 MAX_LINES=80
 STAMP="$(git rev-parse --git-path ib-verified-tree)"
+STOP_STAMP="$(git rev-parse --git-path ib-verified-tree-stop)"
+SCOPE="${VERIFY_SCOPE:-}"
 
 # 基点: 指定が無ければ origin/develop との分岐点。無ければ HEAD（未 commit の変更だけ）。
 BASE="${VERIFY_BASE:-}"
@@ -38,6 +41,12 @@ worktree_tree() {
 TREE=$(worktree_tree)
 if [[ -n "$TREE" && -f "$STAMP" && "$(cat "$STAMP")" == "$TREE" ]]; then
   exit 0
+fi
+# Stop の範囲が通った tree なら、push では残り（Worker のテスト）だけを回す
+STOP_DONE=false
+if [[ -n "$TREE" && -f "$STOP_STAMP" && "$(cat "$STOP_STAMP")" == "$TREE" ]]; then
+  [[ "$SCOPE" == "stop" ]] && exit 0
+  STOP_DONE=true
 fi
 
 # 基点からの変更（削除は除く）と未追跡のファイル。日本語・空白を含む名前もそのまま扱う。
@@ -102,13 +111,13 @@ run_step() {
   fi
 }
 
-if [[ ${#LINT_FILES[@]} -gt 0 ]]; then
+if [[ "$STOP_DONE" == false && ${#LINT_FILES[@]} -gt 0 ]]; then
   run_step "Lint" "$LINT_CMD" "${LINT_FILES[@]}"
 fi
-if [[ ${#TS_FILES[@]} -gt 0 ]]; then
+if [[ "$STOP_DONE" == false && ${#TS_FILES[@]} -gt 0 ]]; then
   run_step "Boundaries" "$BOUNDARIES_CMD" "${TS_FILES[@]}"
 fi
-if [[ ${#TS_FILES[@]} -gt 0 || -n "$DELETED_TS" ]]; then
+if [[ "$STOP_DONE" == false && (${#TS_FILES[@]} -gt 0 || -n "$DELETED_TS") ]]; then
   run_step "Typecheck" "$TYPECHECK_CMD"
 fi
 
@@ -134,8 +143,12 @@ if [[ ${#CHANGED[@]} -gt 0 ]]; then
   done <<<"$RELATED"
 fi
 
-if [[ ${#UNIT_SPECS[@]} -gt 0 ]]; then
+if [[ "$STOP_DONE" == false && ${#UNIT_SPECS[@]} -gt 0 ]]; then
   run_step "Tests" "$UNIT_CMD" "${UNIT_SPECS[@]}"
+fi
+if [[ "$SCOPE" == "stop" ]]; then
+  [[ -n "$TREE" ]] && printf '%s\n' "$TREE" >"$STOP_STAMP"
+  exit 0
 fi
 if [[ ${#WORKERS_SPECS[@]} -gt 0 ]]; then
   run_step "Worker tests" "$WORKERS_CMD" "${WORKERS_SPECS[@]}"

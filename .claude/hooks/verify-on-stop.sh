@@ -13,4 +13,5 @@ PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(pwd)}"
 cd "$PROJECT_DIR" || exit 0
 [[ -f scripts/verify-changes.sh ]] || exit 0
 
-bash scripts/verify-changes.sh
+# 2 分に収める範囲だけ回す（Worker のテストは push と CI。docs/development/guardrails.md）
+VERIFY_SCOPE=stop bash scripts/verify-changes.sh

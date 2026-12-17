@@ -32,7 +32,7 @@
 | Issue・チームの仕事を進めたい | [Issue運用](team/issues.md)、[Issue記述ルール](team/issue-writing.md)、[ホワイトボード](team/whiteboard.md) |
 | エージェントのループで開発を進めたい | [ループ開発](loop/README.md)、[完成台帳](loop/completion.json) |
 | PRのレビューの手段を知りたい | [PRのレビュー](team/code-review.md) |
-| 指示・skill・hookを保守したい | [エージェント指示の保守](development/agent-maintenance.md) |
+| 指示・skill・hookを保守したい | [エージェント指示の保守](development/agent-maintenance.md)、[柵の台帳](development/guardrails.md) |
 | 開発サーバーの期限と常駐を選びたい | [開発サーバーの起動と停止](development/dev-server-lifecycle.md) |
 | 図や操作デモで理解したい | [公開HTMLの目次](site/index.html) / [GitHub Pages](https://engineer-first.github.io/idea-boost/) |
 | 当時の検討を辿りたい | [過去資料](archive/README.md) |

@@ -1,0 +1,74 @@
+# 柵の台帳
+
+AI と人の作業を機械で止める仕組み（柵）を、1 つ 1 行で並べる。
+柵を足す・変える・外すときは、この台帳の行も同じ PR で書き換える（CI の `Check guardrail ledger` が見る）。
+背景の書けない柵は足さない。背景が消えた柵は、外してよい条件を見て外す。
+
+- 何を止めるか：柵が通さないもの。
+- 背景：その柵を作った出来事。PR・ADR・commit から拾い、分からなければ「不明」。
+- 外してよい条件：この条件になったら外すか緩めてよい。
+
+## Claude Code の hooks（`.claude/settings.json`）
+
+| 柵 | 何を止めるか | 背景 | 外してよい条件 |
+| - | - | - | - |
+| [protect-agent-guardrails.sh](../../.claude/hooks/protect-agent-guardrails.sh)（編集の前） | `CLAUDE.md` の直接編集、`.env*` の編集、`.env.tpl` への値の行、tsconfig の `strict` 外し、Biome の無効化、`package.json` の `lint`・`typecheck`・`test` の削除や空 | 2026-07-02 導入（commit に理由なし。検査を通すために設定を緩めるのを止める目的と読める）。`.env` は 2026-07-03、`.env.tpl` は 1Password から環境ファイルを作るようにしたとき（#1423） | 検査の設定や秘密のファイルを AI が触らない別の仕組みができたとき |
+| [guard-git-bypass.sh](../../.claude/hooks/guard-git-bypass.sh)（Bash の前） | `--no-verify`・`git commit -n`・`core.hooksPath` の書き換え | git の hooks を入れたとき、迂回されると手元の検査が意味を失うため（#2031） | git の hooks をやめたとき |
+| [guard-browser-profile.sh](../../.claude/hooks/guard-browser-profile.sh)（Bash の前） | `--page` なしの `orca cookie delete`・`orca storage … clear` | Orca 内蔵ブラウザの Default プロファイルにオーナーがほかのサイトでログインしている。指示書 8 か所の文だけでは止まらないため（#2153） | Orca の既定が使い捨てのプロファイルになったとき |
+| [check-boundaries.sh](../../.claude/hooks/check-boundaries.sh)（編集の後） | import の境界（ast-grep）を破る編集 | `workers/` の直接 import を禁じたとき（2026-07-07、[ADR 0002](../adr/0002-feature-boundaries.md)） | 境界の決まりをやめたとき |
+| [format-on-edit.sh](../../.claude/hooks/format-on-edit.sh)（編集の後） | 整形されていないファイル（止めずに直す） | 2026-07-02 導入（理由の記録なし）。整形の差分で CI が落ちる往復を減らす | Biome の整形を CI だけに任せるとき |
+| [sync-room-do-migrations.sh](../../.claude/hooks/sync-room-do-migrations.sh)（編集の後） | RoomDO migration の `.sql` と生成物のずれ（止めずに作り直す） | RoomDO migration をタイムスタンプ付きの `.sql` と自動生成にしたとき（2026-07-09） | 生成をやめたとき |
+| [verify-on-stop.sh](../../.claude/hooks/verify-on-stop.sh)（返答の終わり） | 変更に関係する lint・境界・型・unit テストが落ちたままの終了（2 で返して直させる）。Worker のテストは回さない。timeout 120 秒 | 「終わる前にテストする」を文で頼んでも守られないため（2026-07-03）。全件で 43 秒かかり絞った（#1472）。2026-12-17、`contracts/` の中心を変えると 81 秒かかっていたので、Worker のテストを push と CI に回し 45 秒にした（Claude Code のベストプラクティスの「2 分以内」） | CI の結果を待つ方が速くなったとき |
+| [install-git-hooks.sh](../../.claude/hooks/install-git-hooks.sh)（起動時） | git の hooks が入っていない worktree | Orca の新しい worktree で hooks が効かず、lint の落ちが CI まで届いていた（#2031） | git の hooks をやめたとき |
+
+## git の hooks（`.githooks/`）
+
+| 柵 | 何を止めるか | 背景 | 外してよい条件 |
+| - | - | - | - |
+| [pre-commit](../../.githooks/pre-commit) | stage したファイルの Biome・ast-grep・remark・秘密（gitleaks）・構成の検査（配置・ADR・migration・指示書の参照） | lint の落ちが CI まで届いていた（2 日で 2 本、#2031）。秘密の走査が無かった（#2153） | 同じ検査を CI が数秒で返すようになったとき |
+| [pre-push](../../.githooks/pre-push) | 送る commit の変更に関係する lint・型・unit・Worker のテスト（[verify-changes.sh](../../scripts/verify-changes.sh)） | 途中で commit した変更が手元で一度も検査されずに push されていた（#2031） | 同上 |
+
+## CI（`ci.yml` ほか）
+
+| 柵 | 何を止めるか | 背景 | 外してよい条件 |
+| - | - | - | - |
+| 必須チェック `lint`・`test`・`build`・`smoke` | 落ちた PR のマージ（develop の ruleset が求める） | リリース時の致命的な不具合を止める基準（[ADR 0030](../adr/0030-ci-release-fatal-bug-bar.md)）。ループが CI を待たず auto-merge するため（[ADR 0036](../adr/0036-loop-auto-merge-parallel-ci.md)） | 外さない（緩めるのはオーナーの判断） |
+| `Scan commits for secrets (gitleaks)` | commit に入った秘密の値 | 公開リポジトリで、秘密を書かない決まりが文だけだった（#2153） | 外さない |
+| `Check tests were not removed` | テストの正味の減少、`skip`・`todo` への書き換え（`Tests-removed: <理由>` で通す） | 落ちるテストを消して通すことを止める仕組みが無かった（#2153） | 外さない |
+| `Check guardrail ledger` | 柵を変えたのにこの台帳を変えていない PR（`Guardrail-ledger: <理由>` で通す。workflow の action の版の差し替えだけは見ない） | 背景のない柵が足され続けて無駄にきつくなるのを防ぐ（2026-12-17、オーナーの方針） | 柵の数が少なくなり、台帳を見なくても把握できるとき |
+| `Check agent skills and instruction docs`（`check:agent-harness`） | 共有スキルの配布のずれ、指示書が指す script・パス・リンクの不在、`AGENTS.md` より先に読まれる `.hermes.md`・`AGENTS.override.md` | 共有スキルの正本とリンクを手で確かめていた（#712）。消えたファイルを指す指示書があった（#2153） | 指示書の仕組みを変えたとき |
+| `Check ADR structure and index` | 形の崩れた ADR、索引の漏れ | ADR を採用根拠・判断・代償を追える形にそろえた（#914） | ADR をやめたとき |
+| `Check import boundaries (ast-grep)`（`rules/ast-grep/`） | 境界を破る import | [ADR 0002](../adr/0002-feature-boundaries.md)（2026-07-07） | 境界の決まりをやめたとき |
+| `Check feature directory layout` | 配置の決まり（フラットか 5 箱）を外れた feature | 配置規約を機械で確かめるため（2026-07-13） | 配置の決まりをやめたとき |
+| `Check generated design tokens`・`Lint DESIGN.md` | DESIGN.md と違う色・文字 | 色トークンをそろえた（#902、[ADR 0027](../adr/0027-color-tokens-and-lint.md)） | DESIGN.md をやめたとき |
+| `Check D1 migration numbers` | D1 migration の番号の重複 | 並行するブランチで同じ番号を使っても git が衝突せず、レビューで見落とされる（2026-07-09） | D1 をやめたとき |
+| `Check merged RoomDO migrations are immutable` | マージ済みの RoomDO migration の書き換え | 適用済みの migration を変えるとルームが開けなくなる（2026-07-12） | 外さない |
+| `Check dependency graph`（`npm ls`） | 推移依存の optional peer の不整合 | `npm ci` だけでは見つからなかった（ci.yml のコメント） | npm が `ci` で止めるようになったとき |
+| `layout`（PR）・`browser`（便の前） | 画面の配置・到達性の崩れ | [ADR 0053](../adr/0053-layout-check-on-ui-prs.md)、[ADR 0050](../adr/0050-browser-before-release-train.md) | ADR を改めたとき |
+| Deploy の `gate` | 品質ゲートを通らない版の本番公開 | PR と同じ検査を公開する版で回す（ADR 0030） | 外さない |
+
+## GitHub の設定
+
+2026-12-17 に `gh api` で読んだ内容。変えたときはここも直す。
+
+| 柵 | 何を止めるか | 背景 | 外してよい条件 |
+| - | - | - | - |
+| develop の ruleset | PR を通らない変更、必須チェック 4 つの失敗、削除、force push。承認 0 人、最新への追従は求めない、Repository admin は PR のマージでだけ bypass | チームが PR で変更を追う。ループが admin で動き承認を待たない（[ADR 0031](../adr/0031-loop-development.md)・[0036](../adr/0036-loop-auto-merge-parallel-ci.md)・[0038](../adr/0038-loop-does-not-wait-for-owner-approval.md)） | 外さない |
+| release の ruleset | 削除、force push、必須チェック 4 つが通っていない commit への更新。bypass なし（admin も） | 2026-12-17、release が無保護で、admin で動くループや人が直接 push すれば本番に出せた。Promote Release は `GITHUB_TOKEN` で CI の通った develop の先頭へ fast-forward するので通る（GitHub Actions は bypass に入れられないため、PR 必須ではなく必須チェックで守る） | 外さない |
+| Deploy を push で起動しない | release への push だけで本番に出ること | 同上。Promote Release は Deploy を明示的に起動している（`GITHUB_TOKEN` の push では起動しないため） | 外さない |
+| `cloudflare` environment | release 以外のブランチで動く Deploy のジョブ（`deploy-api`・`deploy-app`） | 同上。Deploy は手動でも起動でき、別のブランチの workflow で本番に出せた | 外さない |
+| main の ruleset | main への PR なしの変更（承認 1 人） | 不明。main ブランチは今は無い | main を使わないと決めたとき |
+| `github-pages` environment | 決めたブランチ以外からの Pages の公開 | 不明（deploy-pages.yml の既定） | Pages をやめたとき |
+| org（engineer-first）の ruleset | 未確認 | AI のトークンに org の管理の権限が無く読めない | — |
+
+### 残る穴
+
+- `CLOUDFLARE_API_TOKEN` はリポジトリの secret で、PR のブランチの workflow からも読める。`cloudflare` environment の secret に移し、リポジトリの secret を消すまで、environment の制限は鍵を守らない。移すには、本番のデプロイに要る権限で鍵を作り直す必要がある。
+
+## 指示書から外した決まりと、代わりに守る柵
+
+| 外した文 | 代わりの柵 |
+| - | - |
+| `.hermes.md`・`AGENTS.override.md` を足さない | `check:agent-harness` |
+| 変更範囲の lint・型・テストは Stop と pre-push が回す | `verify-on-stop.sh`・`pre-push` |
+| `contracts/` と RoomDO の境界を保つ（import の部分） | `check-boundaries.sh`・ast-grep |

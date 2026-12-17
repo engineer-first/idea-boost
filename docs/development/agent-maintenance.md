@@ -24,11 +24,14 @@ ClaudeのSessionStart hook（[mise-env.sh](../../.claude/hooks/mise-env.sh)）�
 ディレクトリごとの `mise.toml` を読まないため（[依存関係の保守](dependencies.md#nodejsとnpm)）。
 ClaudeのStop hook（[verify-on-stop.sh](../../.claude/hooks/verify-on-stop.sh)）とgitの `pre-push` は、
 同じ [verify-changes.sh](../../scripts/verify-changes.sh) で、developから分かれた後の変更に関係するlint・型・テストを回す。
+Stopは2分に収めるためWorkerのテストを回さず、`pre-push` が残りを回す。
 `pre-commit` はstageしたファイルのlintと構成の検査だけを回す。回す中身と時間の目安は[テスト方針](testing.md#手元の-hooks-で止める)。
 失敗時は型エラーの行か失敗したテストだけを最大80行返し、長いログを読み込ませない。全件の保証はCIで行う。
 
 個人のAIエージェントの履歴、認証情報、ユーザースキル、実行中の引き継ぎ文書は配布物に含めない。
 履歴から採用した判断と検証結果だけを保守記録へ残す。
+
+hook・CIの検査・GitHubの保護など機械で止める柵は、背景と外してよい条件を[柵の台帳](guardrails.md)に書く。
 
 ADRを書く・レビューする際の規約は[ADR運用](../adr/README.md)を正本とする。指示・skillへ複製せず、`npm run check:adr`で構造・索引・相対リンクを検査する。
 

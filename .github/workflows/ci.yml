@@ -89,6 +89,14 @@ jobs:
           [ -n "$BASE" ] || { echo "PR ではないので飛ばす"; exit 0; }
           node --no-warnings scripts/check-test-count.mts "$BASE"
 
+      # 柵を変えた PR は、柵の台帳（docs/development/guardrails.md）にも背景を書く。
+      - name: Check guardrail ledger
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [ -n "$BASE" ] || { echo "PR ではないので飛ばす"; exit 0; }
+          node --no-warnings scripts/check-guardrail-ledger.mts "$BASE"
+
       - name: Type check
         run: npm run typecheck
 
