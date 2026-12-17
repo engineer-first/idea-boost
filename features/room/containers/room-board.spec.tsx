@@ -514,7 +514,9 @@ it("発表ごとの投資：投資つきの発表が始まると投票モード�
     members: presenterFollowMembers,
   });
   const session = () =>
-    fireEvent.click(screen.getByRole("button", { name: "投票" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
   session();
   fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
   expect(screen.getByTestId("vote-palette-hud")).toBeInTheDocument();
@@ -6877,7 +6879,9 @@ describe("フリーボード", () => {
     });
     // 工程を前提にした「次にすること」は置かない。
     expect(screen.queryByRole("button", { name: "次にすること" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "決定" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "決定する" }));
     expect(screen.getByText("決定するモード")).toBeInTheDocument();
     // 決定するモードの間は、書く欄の代わりに決める案内が出る。
@@ -6924,7 +6928,9 @@ describe("フリーボード", () => {
       decision: { phase: 3, noteId: NOTE_ID, decidedBy: USER_ID },
     });
     const open = () =>
-      fireEvent.click(screen.getByRole("button", { name: "決定" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+      );
     open();
     fireEvent.click(screen.getByRole("button", { name: "決定を取り消す" }));
     expectSent(socket, { type: "decision:clear", noteId: NOTE_ID });
@@ -6995,7 +7001,7 @@ describe("フリーボード", () => {
     expect(screen.getByRole("button", { name: "成果をコピー" })).toBeEnabled();
   });
 
-  it("案が 8 枚出ると、キャラが投票を差し出し、押すと投票の節を先頭にして右上の欄を開く", () => {
+  it("案が 8 枚出ると、キャラが投票を差し出し、押すと右上の欄を開く", () => {
     vi.useFakeTimers();
     try {
       connectWithSnapshot(
@@ -7014,9 +7020,9 @@ describe("フリーボード", () => {
       const panel = screen.getByRole("dialog", {
         name: "タイマー・投票・決定",
       });
-      expect(within(panel).getAllByRole("region")[0]).toHaveAccessibleName(
-        "投票",
-      );
+      expect(
+        within(panel).getByRole("button", { name: "投票を始める" }),
+      ).toBeEnabled();
       expect(screen.queryByTestId("board-character-bubble")).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -7076,7 +7082,9 @@ describe("フリーボード", () => {
       phase: { kind: "free" },
       timer: { status: "idle" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "決定" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     expect(screen.getByRole("button", { name: "決定する" })).toBeDisabled();
   });
 
@@ -7093,12 +7101,14 @@ describe("フリーボード", () => {
     ).toBeNull();
     expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
     const session = () =>
-      fireEvent.click(screen.getByRole("button", { name: "投票" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+      );
 
     session();
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(
-      screen.getByRole("button", { name: "投票、投票中" }),
+      screen.getByRole("button", { name: "タイマー・投票・決定、投票中" }),
     ).toBeInTheDocument();
     const palette = within(screen.getByTestId("vote-palette-hud")).getByRole(
       "region",
@@ -7126,7 +7136,9 @@ describe("フリーボード", () => {
       expect.objectContaining({ noteId: NOTE_ID, kind: "objective" }),
     ]);
 
-    fireEvent.click(screen.getByRole("button", { name: "投票、投票中" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "タイマー・投票・決定、投票中" }),
+    );
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
         name: "投票を終える",
@@ -7141,7 +7153,9 @@ describe("フリーボード", () => {
       phase: { kind: "free" },
       timer: { status: "idle" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "投票" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
 
     expect(
@@ -7150,7 +7164,7 @@ describe("フリーボード", () => {
       }),
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: "投票、投票中" }),
+      screen.getByRole("button", { name: "タイマー・投票・決定、投票中" }),
     ).toBeInTheDocument();
   });
 
@@ -7161,7 +7175,9 @@ describe("フリーボード", () => {
     });
     const controls = within(screen.getByTestId("canvas-zoom-controls"));
     fireEvent.click(controls.getByRole("button", { name: /ペン/ }));
-    fireEvent.click(screen.getByRole("button", { name: "投票" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(screen.getByTestId("vote-palette-hud")).toBeInTheDocument();
     fireEvent.click(controls.getByRole("button", { name: /ペン/ }));
@@ -7178,7 +7194,9 @@ describe("フリーボード", () => {
     });
     const controls = within(screen.getByTestId("canvas-zoom-controls"));
     fireEvent.click(controls.getByRole("button", { name: /ペン/ }));
-    fireEvent.click(screen.getByRole("button", { name: "タイマー" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
     document.body.append(dialog);
@@ -7604,7 +7622,9 @@ describe("フリーボード", () => {
 
     it("投票モードの間は、選んだ付箋の Tab・Enter で書きかけを出さない", () => {
       free();
-      fireEvent.click(screen.getByRole("button", { name: "投票" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+      );
       fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
       pressNote(0);
       expect(screen.getAllByTestId("note-card")[0]).toHaveAttribute(
@@ -9103,7 +9123,9 @@ describe("フリーボード", () => {
       ],
     });
     expect(screen.getByRole("button", { name: "まとめ" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "投票" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(screen.queryByRole("button", { name: "まとめ" })).toBeNull();
     expect(screen.getByTestId("group-name-display")).toHaveTextContent(
@@ -9162,7 +9184,9 @@ describe("フリーボード", () => {
     expect(screen.queryByRole("button", { name: "グループにする" })).toBeNull();
     expect(screen.queryByRole("button", { name: "グループを解く" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "タイマー" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "グループ分けを始める" }),
     );
@@ -9206,7 +9230,9 @@ describe("フリーボード", () => {
         .map((raw) => JSON.parse(raw))
         .filter((message) => message.type === "room:board-features");
     expect(screen.getByRole("button", { name: "まとめ" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "タイマー" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "このグループで確定する" }),
     );
@@ -9240,7 +9266,9 @@ describe("フリーボード", () => {
         .filter((message) => message.type === "group:delete"),
     ).toEqual([]);
 
-    fireEvent.click(screen.getByRole("button", { name: "タイマー" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "変更を再開する" }));
     expect(sent().at(-1)).toEqual(
       expect.objectContaining({

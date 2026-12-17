@@ -1475,7 +1475,7 @@ describe("RoomBoardHeader", () => {
     );
   });
 
-  it("フリーボードでは、右上の「タイマー・投票・決定」を 1 つのまとまりにまとめ、自動では始めない", () => {
+  it("フリーボードでは、右上の「タイマー・投票・決定」を札 1 つにまとめ、自動では始めない", () => {
     const members = buildMembers(2, ME);
     const props = setup({
       phase: { kind: "free" },
@@ -1487,7 +1487,7 @@ describe("RoomBoardHeader", () => {
 
     expect(screen.queryByTestId("timer-floating")).toBeNull();
     expect(
-      screen.getByRole("group", { name: "タイマー・投票・決定" }),
+      screen.getByRole("button", { name: "タイマー・投票・決定" }),
     ).toBeVisible();
     expect(props.onTimerStart).not.toHaveBeenCalled();
   });
@@ -1499,10 +1499,14 @@ describe("RoomBoardHeader", () => {
       onTimerReset: vi.fn(),
       onFreeVoteToggle: vi.fn(),
     });
-    fireEvent.click(screen.getByRole("button", { name: /^タイマー/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "5分で始める" }));
     expect(props.onTimerStart).toHaveBeenLastCalledWith(5 * 60_000);
-    fireEvent.click(screen.getByRole("button", { name: "投票" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(props.onFreeVoteToggle).toHaveBeenCalledTimes(1);
 
@@ -1511,7 +1515,9 @@ describe("RoomBoardHeader", () => {
       phase: { kind: "free" },
       timer: { status: "ended", durationMs: 60_000, extensionUsed: true },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^タイマー/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "3分" }));
     fireEvent.click(screen.getByRole("button", { name: "3分で始める" }));
     expect(ended.onTimerStart).toHaveBeenCalledWith(3 * 60_000);
