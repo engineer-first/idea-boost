@@ -57,13 +57,14 @@ AI と人の作業を機械で止める仕組み（柵）を、1 つ 1 行で並
 | release の ruleset | 削除、force push、必須チェック 4 つが通っていない commit への更新。bypass なし（admin も） | 2026-12-17、release が無保護で、admin で動くループや人が直接 push すれば本番に出せた。Promote Release は `GITHUB_TOKEN` で CI の通った develop の先頭へ fast-forward するので通る（GitHub Actions は bypass に入れられないため、PR 必須ではなく必須チェックで守る） | 外さない |
 | Deploy を push で起動しない | release への push だけで本番に出ること | 同上。Promote Release は Deploy を明示的に起動している（`GITHUB_TOKEN` の push では起動しないため） | 外さない |
 | `cloudflare` environment | release 以外のブランチで動く Deploy のジョブ（`deploy-api`・`deploy-app`） | 同上。Deploy は手動でも起動でき、別のブランチの workflow で本番に出せた | 外さない |
-| main の ruleset | main への PR なしの変更（承認 1 人） | 不明。main ブランチは今は無い | main を使わないと決めたとき |
+| main の ruleset | main への PR なしの変更（承認 1 人） | 背景不明。main ブランチは今は無いが、誰かが main を作れば保護が効くので残す | main を使わないと決めたとき |
 | `github-pages` environment | 決めたブランチ以外からの Pages の公開 | 不明（deploy-pages.yml の既定） | Pages をやめたとき |
-| org（engineer-first）の ruleset | 未確認 | AI のトークンに org の管理の権限が無く読めない | — |
+| org（engineer-first）の ruleset | 無い。org は Free プランで org の ruleset を使えない（API が `Upgrade to GitHub Team` で 403、2026-12-17） | — | — |
 
 ### 残る穴
 
 - `CLOUDFLARE_API_TOKEN` はリポジトリの secret で、PR のブランチの workflow からも読める。`cloudflare` environment の secret に移し、リポジトリの secret を消すまで、environment の制限は鍵を守らない。移すには、本番のデプロイに要る権限で鍵を作り直す必要がある。
+- org のメンバーの既定の権限は全リポジトリで admin（`default_repository_permission: admin`、2026-12-17、背景不明）。admin は ruleset を書き換えられ、develop の PR のマージで bypass できる。
 
 ## 指示書から外した決まりと、代わりに守る柵
 
