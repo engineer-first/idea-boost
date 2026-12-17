@@ -1813,7 +1813,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     });
     screen.getByTestId("board-scroller").getBoundingClientRect = () =>
       new DOMRect(0, 0, 1280, 800);
-    fireEvent.click(screen.getByRole("button", { name: "PRD" }));
+    fireEvent.click(screen.getByRole("button", { name: "企画書" }));
     const places = () =>
       socket.sent
         .map((raw) => JSON.parse(raw) as { type: string })
@@ -1825,8 +1825,8 @@ describe("サーバーメッセージ → 画面反映", () => {
         card: { x: 0, y: 0 },
       }),
     );
-    expect(screen.getByRole("region", { name: "PRD" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "PRD" }));
+    expect(screen.getByRole("region", { name: "企画書" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "企画書" }));
     expect(places()).toHaveLength(1);
     vi.unstubAllGlobals();
   });
@@ -1848,11 +1848,11 @@ describe("サーバーメッセージ → 画面反映", () => {
         card: { x: 0, y: 0 },
       }),
     );
-    const card = screen.getByRole("region", { name: "PRD" });
+    const card = screen.getByRole("region", { name: "企画書" });
     fireEvent.click(
       within(card).getByRole("button", { name: "横に並べて開く" }),
     );
-    const side = screen.getByRole("complementary", { name: "PRD" });
+    const side = screen.getByRole("complementary", { name: "企画書" });
     // 手のひらツールのままでも、横の欄で押した操作は盤面のパンに取られない。
     fireEvent.click(screen.getByRole("button", { name: "手のひらツール" }));
     expect(
@@ -1863,7 +1863,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     ).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "依頼文の雛形" }));
     expect(
-      screen.queryByRole("complementary", { name: "PRD" }),
+      screen.queryByRole("complementary", { name: "企画書" }),
     ).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });
@@ -1880,7 +1880,7 @@ describe("サーバーメッセージ → 画面反映", () => {
       prdCard: { x: 40, y: 80 },
       prdCardWidth: 720,
     });
-    const card = screen.getByRole("region", { name: "PRD" });
+    const card = screen.getByRole("region", { name: "企画書" });
     expect(card).toHaveInlineStyle({ transform: "scale(2)" });
     const corner = card.querySelector<HTMLElement>(
       '[data-prd-card-corner="se"]',
@@ -1952,11 +1952,14 @@ describe("サーバーメッセージ → 画面反映", () => {
 
     await waitFor(() => expect(percent()).toBeLessThan(50));
     fireEvent.click(
-      within(screen.getByRole("region", { name: "PRD" })).getByRole("button", {
-        name: "横に並べて開く",
-      }),
+      within(screen.getByRole("region", { name: "企画書" })).getByRole(
+        "button",
+        {
+          name: "横に並べて開く",
+        },
+      ),
     );
-    const side = screen.getByRole("complementary", { name: "PRD" });
+    const side = screen.getByRole("complementary", { name: "企画書" });
     fireEvent.click(within(side).getByRole("button", { name: "盤面で開く" }));
     await waitFor(() => expect(percent()).toBeGreaterThanOrEqual(75));
     vi.unstubAllGlobals();
@@ -1976,7 +1979,7 @@ describe("サーバーメッセージ → 画面反映", () => {
       continuation,
     });
     const cards = await screen.findByRole("list", {
-      name: "AI と PRD のカード",
+      name: "AI と企画書のカード",
     });
     expect(fetch).toHaveBeenCalledWith(
       `/api/completed-rooms/${continuation.originRoomId}/graph`,
@@ -2022,7 +2025,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     screen.getByTestId("board-scroller").getBoundingClientRect = () =>
       new DOMRect(0, 0, 1280, 800);
     const map = await screen.findByRole("region", { name: "盤面の地図" });
-    const prd = within(map).getByRole("button", { name: "PRDへ移る" });
+    const prd = within(map).getByRole("button", { name: "企画書へ移る" });
     expect(prd).toHaveAttribute("data-empty", "true");
     expect(
       within(map).getByRole("button", { name: "成果へ移る" }),
@@ -2031,7 +2034,9 @@ describe("サーバーメッセージ → 画面反映", () => {
     fireEvent.click(prd);
     const start = await screen.findByTestId("board-area-start");
     expect(within(start).getAllByRole("button")).toHaveLength(1);
-    fireEvent.click(within(start).getByRole("button", { name: "PRD を開く" }));
+    fireEvent.click(
+      within(start).getByRole("button", { name: "企画書を開く" }),
+    );
     expect(
       socket.sent
         .map((raw) => JSON.parse(raw) as { type: string })
@@ -2064,7 +2069,7 @@ describe("サーバーメッセージ → 画面反映", () => {
       new DOMRect(0, 0, 1280, 800);
     const rim = await screen.findByTestId("outcome-rim");
     expect(rim).toHaveTextContent("成果");
-    for (const name of ["持って帰る", "モックアップを考える", "PRD を作る"])
+    for (const name of ["持って帰る", "画面案を考える", "企画書を作る"])
       expect(screen.getByRole("button", { name })).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "持って帰る" }));
@@ -2086,7 +2091,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    fireEvent.click(screen.getByRole("button", { name: "PRD を作る" }));
+    fireEvent.click(screen.getByRole("button", { name: "企画書を作る" }));
     expect(
       socket.sent
         .map((raw) => JSON.parse(raw) as { type: string })
@@ -2098,11 +2103,11 @@ describe("サーバーメッセージ → 画面反映", () => {
         card: { x: 4000, y: 0 },
       }),
     );
-    await screen.findByRole("region", { name: "PRD" });
-    for (const name of ["持って帰る", "モックアップを考える", "PRD を作る"])
+    await screen.findByRole("region", { name: "企画書" });
+    for (const name of ["持って帰る", "画面案を考える", "企画書を作る"])
       expect(screen.getByRole("button", { name })).toBeVisible();
     // 置いた後に押しても、PRD の札をもう 1 枚置かない（置いた札へ寄る）。
-    fireEvent.click(screen.getByRole("button", { name: "PRD を作る" }));
+    fireEvent.click(screen.getByRole("button", { name: "企画書を作る" }));
     expect(
       socket.sent
         .map((raw) => JSON.parse(raw) as { type: string })
@@ -2139,11 +2144,11 @@ describe("サーバーメッセージ → 画面反映", () => {
       fireEvent.click(zoomIn);
       await act(async () => new Promise((done) => setTimeout(done, 50)));
     }
-    fireEvent.click(screen.getByRole("button", { name: "PRD を作る" }));
+    fireEvent.click(screen.getByRole("button", { name: "企画書を作る" }));
     const [placed] = socket.sent
       .map((raw) => JSON.parse(raw) as { type: string; x: number; y: number })
       .filter((message) => message.type === "prd-card:place");
-    if (!placed) throw new Error("PRD の札を置く要求が無い");
+    if (!placed) throw new Error("企画書の札を置く要求が無い");
     act(() =>
       socket.simulateServerMessage({
         type: "prd-card:updated",
@@ -2209,7 +2214,9 @@ describe("サーバーメッセージ → 画面反映", () => {
         seen: true,
       }),
     );
-    fireEvent.click(within(dialog).getByRole("button", { name: "PRD を作る" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "企画書を作る" }),
+    );
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull(),
     );
@@ -2247,12 +2254,12 @@ describe("サーバーメッセージ → 画面反映", () => {
     const dialog = await screen.findByRole("dialog", { name: "一区切り！" });
     expect(
       within(dialog)
-        .getByRole("button", { name: /PRD を開く/ })
+        .getByRole("button", { name: /企画書を開く/ })
         .querySelector("[data-path-thumb]"),
     ).not.toBeNull();
     expect(
       within(dialog)
-        .getByRole("button", { name: "モックアップを考える" })
+        .getByRole("button", { name: "画面案を考える" })
         .querySelector("[data-path-thumb]"),
     ).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "持って帰る" }));
@@ -2641,7 +2648,7 @@ describe("サーバーメッセージ → 画面反映", () => {
 
   it("続きのキャンバスでないフリーボードには「PRD」を出さない", () => {
     connectWithSnapshot([], { phase: { kind: "free" }, boardMode: "free" });
-    expect(screen.queryByRole("button", { name: "PRD" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "企画書" })).toBeNull();
   });
 
   it("snapshotの2軸マップを描画し、広さ変更をRoomDOへ送る", () => {
@@ -9127,7 +9134,7 @@ describe("フリーボード", () => {
         prdCard: { x: 40, y: 80 },
         prdCardWidth: 720,
       });
-      const card = screen.getByRole("region", { name: "PRD" });
+      const card = screen.getByRole("region", { name: "企画書" });
       // 幅は PC と同じに出す。
       expect(card).toHaveInlineStyle({ transform: "scale(2)" });
       expect(card.querySelector("[data-prd-card-corner]")).toBeNull();

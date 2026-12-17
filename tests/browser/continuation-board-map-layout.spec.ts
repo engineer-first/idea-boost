@@ -127,7 +127,7 @@ test("画面の絵を出すカードも、カードの高さに収まる", async
     `${origin}/iframe.html?id=room-continuationgraphlayer--mockups&viewMode=story`,
   );
   const cards = page
-    .getByRole("list", { name: "AI と PRD のカード" })
+    .getByRole("list", { name: "AI と企画書のカード" })
     .getByRole("button");
   await cards.first().waitFor();
   expect(await page.locator("ul img").count()).toBe(1);

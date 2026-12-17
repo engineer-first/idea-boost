@@ -51,7 +51,7 @@ export const Solo: Story = {
 export const Sections: Story = {
   args: {
     mockup: (
-      <section aria-label="モックアップを作る" style={{ marginTop: "2rem" }}>
+      <section aria-label="画面案を作る" style={{ marginTop: "2rem" }}>
         <h2 className="text-lg font-bold">モックアップを作る</h2>
         <p>画面のたたき台を作って、ここへ戻します。</p>
       </section>
@@ -74,7 +74,7 @@ export const ArrivedAtMockup: Story = {
   args: { ...Sections.args },
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "モックアップ" }),
+      within(canvasElement).getByRole("button", { name: "画面案" }),
     );
   },
 };

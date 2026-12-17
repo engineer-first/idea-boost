@@ -19,7 +19,7 @@ function setup(overrides: Partial<PrdBoardCardProps> = {}) {
     ...overrides,
   } satisfies PrdBoardCardProps;
   render(<PrdBoardCard {...props} />);
-  const card = screen.getByRole("region", { name: "PRD" });
+  const card = screen.getByRole("region", { name: "企画書" });
   const bar = card.querySelector<HTMLElement>("[data-prd-card-bar]");
   if (!bar) throw new Error("上の帯が無い");
   return { props, card, handle: bar };
@@ -39,14 +39,14 @@ describe("PrdBoardCard", () => {
     fireEvent.pointerUp(handle, { pointerId: 1, clientX: 110, clientY: 50 });
     expect(props.onMove).toHaveBeenCalledWith(150, 220);
     expect(
-      screen.queryByRole("button", { name: "PRD の札を動かす" }),
+      screen.queryByRole("button", { name: "企画書の札を動かす" }),
     ).toBeNull();
   });
 
   it("見出しの「PRD」の上から引きずっても動かし、離したときに札を選ばない", () => {
     const onSelect = vi.fn();
     const { props } = setup({ onSelect });
-    const title = screen.getByRole("button", { name: "PRD を選ぶ" });
+    const title = screen.getByRole("button", { name: "企画書を選ぶ" });
     fireEvent.pointerDown(title, { pointerId: 1, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(title, { pointerId: 1, clientX: 110, clientY: 50 });
     fireEvent.pointerUp(title, { pointerId: 1, clientX: 110, clientY: 50 });
@@ -200,7 +200,7 @@ describe("PrdBoardCard", () => {
   it("引きずりを離さないままやめた後でも、キーボードでは見出しのボタンをすぐ押せる", () => {
     const onSelect = vi.fn();
     const { props } = setup({ onSelect });
-    const title = screen.getByRole("button", { name: "PRD を選ぶ" });
+    const title = screen.getByRole("button", { name: "企画書を選ぶ" });
     fireEvent.pointerDown(title, { pointerId: 1, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(title, { pointerId: 1, clientX: 110, clientY: 50 });
     // ほかのアプリへ移って離したので、離したことはこの画面に届かない。
@@ -213,7 +213,7 @@ describe("PrdBoardCard", () => {
   it("見出しの「PRD」から引きずって Escape でやめた後に離しても、札を選ばない", () => {
     const onSelect = vi.fn();
     const { props } = setup({ onSelect });
-    const title = screen.getByRole("button", { name: "PRD を選ぶ" });
+    const title = screen.getByRole("button", { name: "企画書を選ぶ" });
     fireEvent.pointerDown(title, { pointerId: 1, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(title, { pointerId: 1, clientX: 30, clientY: 10 });
     fireEvent.keyDown(window, { key: "Escape" });
@@ -255,7 +255,7 @@ describe("PrdBoardCard", () => {
   it("右下の角は矢印キーでも幅を変えられる", () => {
     const onResize = vi.fn();
     setup({ onResize, width: 720 });
-    const slider = screen.getByRole("slider", { name: "PRD の札の大きさ" });
+    const slider = screen.getByRole("slider", { name: "企画書の札の大きさ" });
     expect(slider).toHaveAttribute("aria-valuenow", "720");
     fireEvent.keyDown(slider, { key: "ArrowRight" });
     expect(onResize).toHaveBeenLastCalledWith(100, 200, 760);
@@ -335,10 +335,10 @@ describe("PrdBoardCard", () => {
   it("見出しの「PRD」を押すと札を選び（Shift で足す）、選んだ札に印と範囲選択で拾う鍵を付ける", () => {
     const onSelect = vi.fn();
     setup({ onSelect, selected: true });
-    const card = screen.getByRole("region", { name: "PRD" });
+    const card = screen.getByRole("region", { name: "企画書" });
     expect(card).toHaveAttribute("data-board-pick", "prd");
     expect(card).toHaveAttribute("data-selected", "true");
-    const select = screen.getByRole("button", { name: "PRD を選ぶ" });
+    const select = screen.getByRole("button", { name: "企画書を選ぶ" });
     expect(select).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(select, { detail: 1, shiftKey: true });
     expect(onSelect).toHaveBeenLastCalledWith(true, false);
@@ -348,8 +348,8 @@ describe("PrdBoardCard", () => {
 
   it("選べないときは見出しをただの文字にする", () => {
     setup();
-    expect(screen.queryByRole("button", { name: "PRD を選ぶ" })).toBeNull();
-    expect(screen.getByRole("region", { name: "PRD" })).not.toHaveAttribute(
+    expect(screen.queryByRole("button", { name: "企画書を選ぶ" })).toBeNull();
+    expect(screen.getByRole("region", { name: "企画書" })).not.toHaveAttribute(
       "data-board-pick",
     );
   });
@@ -492,7 +492,7 @@ describe("PrdBoardCard", () => {
         <p>文書の中身</p>
       </PrdBoardCard>,
     );
-    const card = screen.getByRole("region", { name: "PRD" });
+    const card = screen.getByRole("region", { name: "企画書" });
     Object.defineProperty(card, "offsetHeight", { value: 900 });
     act(() => notify());
     expect(card).toHaveInlineStyle({ minHeight: "" });

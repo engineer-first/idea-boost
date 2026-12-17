@@ -144,7 +144,7 @@ export const GraphContextSchema = z
   )
   // PRD は読むときに今の全文へ差し替えるので、1 枚のカードに 1 つまで。
   .refine((items) => items.filter((item) => item.kind === "prd").length <= 1, {
-    message: "PRD は 1 つまで添えられます。",
+    message: "企画書は 1 つまで添えられます。",
   });
 
 /** 画面から人が書く操作。回答は各自の AI（MCP）だけが書く。 */

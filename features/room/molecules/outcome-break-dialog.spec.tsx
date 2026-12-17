@@ -23,7 +23,7 @@ it("「一区切り！」と決まったアイデア、次の道 3 つと「盤�
   render(<OutcomeBreakDialog {...base} open />);
   const dialog = screen.getByRole("dialog", { name: "一区切り！" });
   expect(within(dialog).getByText("駅までの屋根マップ")).toBeVisible();
-  for (const name of ["持って帰る", "モックアップを考える", "PRD を作る"])
+  for (const name of ["持って帰る", "画面案を考える", "企画書を作る"])
     expect(within(dialog).getByRole("button", { name })).toBeVisible();
   expect(
     within(dialog).getByRole("button", { name: "盤面を見る" }),
@@ -34,7 +34,7 @@ it("道をキーボードで選ぶと、その道を知らせる", async () => {
   const user = userEvent.setup();
   const onSelect = vi.fn();
   render(<OutcomeBreakDialog {...base} open onSelect={onSelect} />);
-  screen.getByRole("button", { name: "PRD を作る" }).focus();
+  screen.getByRole("button", { name: "企画書を作る" }).focus();
   await user.keyboard("{Enter}");
   expect(onSelect).toHaveBeenCalledWith("prd");
 });
@@ -60,19 +60,17 @@ it("ほかの人が始めた道には小さな見本を添える", () => {
       started={{ mockup: true, prd: false }}
     />,
   );
-  const mockup = screen.getByRole("button", { name: /モックアップを考える/ });
+  const mockup = screen.getByRole("button", { name: /画面案を考える/ });
   expect(mockup.querySelector("[data-path-thumb]")).not.toBeNull();
-  const prd = screen.getByRole("button", { name: "PRD を作る" });
+  const prd = screen.getByRole("button", { name: "企画書を作る" });
   expect(prd.querySelector("[data-path-thumb]")).toBeNull();
 });
 
 it("つながっていない間は、持って帰る以外の道を押せない", () => {
   render(<OutcomeBreakDialog {...base} open disabled />);
   expect(screen.getByRole("button", { name: "持って帰る" })).toBeEnabled();
-  expect(
-    screen.getByRole("button", { name: "モックアップを考える" }),
-  ).toBeDisabled();
-  expect(screen.getByRole("button", { name: "PRD を作る" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "画面案を考える" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "企画書を作る" })).toBeDisabled();
 });
 
 it("PRD ができた後は、PRD の道を盤面の地図と同じ「PRD を開く」と呼ぶ", () => {
@@ -83,8 +81,8 @@ it("PRD ができた後は、PRD の道を盤面の地図と同じ「PRD を開�
       started={{ mockup: false, prd: true }}
     />,
   );
-  expect(screen.getByRole("button", { name: /PRD を開く/ })).toBeVisible();
-  expect(screen.queryByRole("button", { name: /PRD を作る/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /企画書を開く/ })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /企画書を作る/ })).toBeNull();
 });
 
 describe("一区切りの札の計測", () => {

@@ -38,7 +38,7 @@ export const Many: Story = {
       { key: "note:a", label: "授業の合間の 30 分で終わる…" },
       { key: "note:b", label: "夜も使いたい" },
       { key: "image:c", label: "画面 1" },
-      { key: "prd", label: "PRD" },
+      { key: "prd", label: "企画書" },
       { key: "outcome:map", label: "まとめマップ" },
       { key: "outcome:nextSteps", label: "次に試すこと" },
       { key: "graph:d", label: "#4" },

@@ -324,7 +324,7 @@ export function BoardMinimap({
                       {box.label === "both" ? (
                         <span
                           data-area-label="both"
-                          className="flex max-w-full items-center rounded-note bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap"
+                          className="flex max-w-full items-center rounded-note bg-background px-0.5 text-xs leading-4 font-semibold whitespace-nowrap"
                           style={{ gap: MINIMAP_LABEL_GAP }}
                         >
                           <AreaIcon
@@ -340,7 +340,7 @@ export function BoardMinimap({
                       ) : box.label === "text" ? (
                         <span
                           data-area-label="text"
-                          className="max-w-full truncate rounded-note bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap"
+                          className="max-w-full truncate rounded-note bg-background px-0.5 text-xs leading-4 font-semibold whitespace-nowrap"
                         >
                           {name}
                         </span>

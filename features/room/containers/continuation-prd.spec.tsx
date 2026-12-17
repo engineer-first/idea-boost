@@ -100,7 +100,7 @@ function renderCard(
 it("盤面の札で見ているだけのときは、ほかの人に PRD を開いている人として出さない。横・全画面で開くと出る", async () => {
   stubPrdApi(prdResponseFixture());
   const { fake, rerender } = renderCard();
-  await screen.findByRole("region", { name: "PRD" });
+  await screen.findByRole("region", { name: "企画書" });
   expect(fake.reading()).toBe(false);
   rerender(
     <ContinuationPrd
@@ -123,7 +123,7 @@ it("盤面の札で見ているだけのときは、ほかの人に PRD を開�
 it("盤面の札に節の名前と書いた文字の初めを出し、ほかの人が書くとその場で変わる", async () => {
   stubPrdApi(prdResponseFixture());
   const { fake } = renderCard();
-  const card = await screen.findByRole("region", { name: "PRD" });
+  const card = await screen.findByRole("region", { name: "企画書" });
   act(() => fake.text("users").insert(0, "通勤する人"));
   expect(await within(card).findByText("通勤する人")).toBeVisible();
   expect(within(card).getByText("画面と流れ")).toBeVisible();
@@ -143,7 +143,7 @@ it("まだ誰も書いていない課題・解決策にだけ、決めた課題�
 it("人や AI がすでに書いた節には、決めた内容を入れない", async () => {
   const posts = stubPrdApi(prdResponseFixture());
   renderCard();
-  await screen.findByRole("region", { name: "PRD" });
+  await screen.findByRole("region", { name: "企画書" });
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
@@ -253,7 +253,7 @@ it("自分の AI が節に答えたら、だれが書いたかを読み直して
     answered: 0,
   };
   const { rerender, fake } = renderCard({ ai });
-  await screen.findByRole("region", { name: "PRD" });
+  await screen.findByRole("region", { name: "企画書" });
   const gets = () =>
     vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method !== "POST")
       .length;
@@ -280,7 +280,7 @@ it("自分の AI が節に答えたら、だれが書いたかを読み直して
 it("盤面の札の上で、その場で節を読んで書ける", async () => {
   stubPrdApi(prdResponseFixture());
   renderCard();
-  const card = await screen.findByRole("region", { name: "PRD" });
+  const card = await screen.findByRole("region", { name: "企画書" });
   const problem = await within(card).findByRole("group", { name: "課題" });
   expect(within(problem).getByRole("textbox")).toBeVisible();
 });
@@ -288,7 +288,7 @@ it("盤面の札の上で、その場で節を読んで書ける", async () => {
 it("札を書けない大きさのときは、札では同じ文書を触れない形で出して読むだけにし、横・全画面へ移れる", async () => {
   stubPrdApi(prdResponseFixture());
   const { onViewChange } = renderCard({ inlineEditable: false });
-  const card = await screen.findByRole("region", { name: "PRD" });
+  const card = await screen.findByRole("region", { name: "企画書" });
   const section = await within(card).findByRole("group", {
     name: "画面と流れ",
   });
@@ -307,13 +307,13 @@ it("横に並べて開くと札は読むだけになり、横の欄で書ける�
   const host = document.createElement("div");
   document.body.append(host);
   const { onViewChange } = renderCard({ view: "side", sideHost: host });
-  const side = await screen.findByRole("complementary", { name: "PRD" });
+  const side = await screen.findByRole("complementary", { name: "企画書" });
   expect(
     within(await within(side).findByRole("group", { name: "課題" })).getByRole(
       "textbox",
     ),
   ).toBeVisible();
-  const card = screen.getByRole("region", { name: "PRD" });
+  const card = screen.getByRole("region", { name: "企画書" });
   expect(within(card).queryByRole("textbox")).toBeNull();
   fireEvent.click(within(side).getByRole("button", { name: "全画面で開く" }));
   expect(onViewChange).toHaveBeenLastCalledWith("full");
@@ -325,7 +325,7 @@ it("横に並べて開くと札は読むだけになり、横の欄で書ける�
 it("全画面から、横・盤面へ 1 回で移れる", async () => {
   stubPrdApi(prdResponseFixture());
   const { onViewChange } = renderCard({ view: "full" });
-  const dialog = await screen.findByRole("dialog", { name: "PRD" });
+  const dialog = await screen.findByRole("dialog", { name: "企画書" });
   await within(dialog).findByRole("group", { name: "課題" });
   fireEvent.click(
     within(dialog).getByRole("button", { name: "横に並べて開く" }),
@@ -340,7 +340,7 @@ it("全画面を開いたボタンから開いて閉じると、そのボタン�
   const { fake, onViewChange, rerender } = renderCard({
     inlineEditable: false,
   });
-  const card = await screen.findByRole("region", { name: "PRD" });
+  const card = await screen.findByRole("region", { name: "企画書" });
   await within(card).findByText("画面と流れ");
   const opener = within(card).getByRole("button", { name: "全画面で開く" });
   act(() => opener.focus());
@@ -360,7 +360,7 @@ it("全画面を開いたボタンから開いて閉じると、そのボタン�
     />
   );
   rerender(withView("full"));
-  const dialog = await screen.findByRole("dialog", { name: "PRD" });
+  const dialog = await screen.findByRole("dialog", { name: "企画書" });
   await within(dialog).findByRole("group", { name: "課題" });
   await vi.waitFor(() =>
     expect(dialog.contains(document.activeElement)).toBe(true),
@@ -369,7 +369,7 @@ it("全画面を開いたボタンから開いて閉じると、そのボタン�
   expect(onViewChange).toHaveBeenLastCalledWith("board");
   rerender(withView("board"));
   await vi.waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "PRD" })).toBeNull(),
+    expect(screen.queryByRole("dialog", { name: "企画書" })).toBeNull(),
   );
   // Radix は閉じた後の戻し先を次の周回で決める。
   await vi.waitFor(() => expect(opener).toHaveFocus());
@@ -390,7 +390,7 @@ it("開き方を変えても、打っていた節とカーソルの位置を保�
   const host = document.createElement("div");
   document.body.append(host);
   const { fake, rerender } = renderCard({ view: "side", sideHost: host });
-  const side = await screen.findByRole("complementary", { name: "PRD" });
+  const side = await screen.findByRole("complementary", { name: "企画書" });
   const users = await within(side).findByRole("group", { name: "使う人" });
   act(() => fake.text("users").insert(0, "通勤する人"));
   const editor = users.querySelector(".cm-editor");
@@ -416,7 +416,7 @@ it("開き方を変えても、打っていた節とカーソルの位置を保�
       connect={fake.connect}
     />,
   );
-  const dialog = await screen.findByRole("dialog", { name: "PRD" });
+  const dialog = await screen.findByRole("dialog", { name: "企画書" });
   const again = within(dialog).getByRole("group", { name: "使う人" });
   const next = again.querySelector(".cm-editor");
   if (!(next instanceof HTMLElement)) throw new Error("入力欄がありません");
@@ -434,7 +434,7 @@ it("成果の PRD を読み込めないと、札に読み込めないことを�
   renderCard({ inlineEditable: false });
   expect(
     await screen.findByText(
-      "PRD を読み込めませんでした。全画面で開くと読み込み直せます。",
+      "企画書を読み込めませんでした。全画面で開くと読み込み直せます。",
     ),
   ).toBeVisible();
 });
@@ -443,7 +443,7 @@ it("開き方を変えていなければ、札の文書が作り直されても�
   stubTextMeasure();
   stubPrdApi(prdResponseFixture());
   const { rerender, fake } = renderCard();
-  const card = await screen.findByRole("region", { name: "PRD" });
+  const card = await screen.findByRole("region", { name: "企画書" });
   const users = await within(card).findByRole("group", { name: "使う人" });
   const editor = users.querySelector(".cm-editor");
   if (!(editor instanceof HTMLElement)) throw new Error("入力欄がありません");
@@ -479,7 +479,7 @@ it("盤面が読むだけの大きさのときに札へ戻したなら、後で�
   const host = document.createElement("div");
   document.body.append(host);
   const { fake, rerender } = renderCard({ view: "side", sideHost: host });
-  const side = await screen.findByRole("complementary", { name: "PRD" });
+  const side = await screen.findByRole("complementary", { name: "企画書" });
   const users = await within(side).findByRole("group", { name: "使う人" });
   const editor = users.querySelector(".cm-editor");
   if (!(editor instanceof HTMLElement)) throw new Error("入力欄がありません");
@@ -504,7 +504,7 @@ it("盤面が読むだけの大きさのときに札へ戻したなら、後で�
   rerender(<ContinuationPrd {...props} inlineEditable={false} />);
   act(() => (document.activeElement as HTMLElement | null)?.blur());
   rerender(<ContinuationPrd {...props} inlineEditable />);
-  const card = screen.getByRole("region", { name: "PRD" });
+  const card = screen.getByRole("region", { name: "企画書" });
   await within(card).findByRole("group", { name: "使う人" });
   expect(card.querySelector(".cm-editor.cm-focused")).toBeNull();
   host.remove();

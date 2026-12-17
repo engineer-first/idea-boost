@@ -479,7 +479,7 @@ function renderWithSections() {
     <RoomOutcomeView
       outcome={{ issue: "課題", hmw: "問い", idea: "案" }}
       connected
-      mockup={<section aria-label="モックアップの区画">モック</section>}
+      mockup={<section aria-label="画面案の区画">モック</section>}
       followThrough={<section aria-label="次の一歩">次の一歩</section>}
       reflection={<section aria-label="AI の区画">AI</section>}
     />,
@@ -506,10 +506,10 @@ function follows(before: HTMLElement, after: HTMLElement) {
 it("上から アイデア → モックアップ の段に並べ、道しるべも同じ順にする", () => {
   renderWithSections();
   const [idea] = screen.getAllByText("案");
-  const mockup = screen.getByLabelText("モックアップの区画");
+  const mockup = screen.getByLabelText("画面案の区画");
   expect(follows(idea, mockup)).toBe(true);
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  const names = ["アイデア", "モックアップ"];
+  const names = ["アイデア", "画面案"];
   const buttons = within(nav).getAllByRole("button");
   expect(buttons).toHaveLength(names.length);
   for (const [index, name] of names.entries())
@@ -524,7 +524,7 @@ it("次の一歩と AI の道具は、段の下の折りたたみに入れる（
   expect(tools).toContainElement(screen.getByLabelText("次の一歩"));
   expect(tools).toContainElement(screen.getByLabelText("AI の区画"));
   expect(
-    follows(screen.getByLabelText("モックアップの区画"), tools as HTMLElement),
+    follows(screen.getByLabelText("画面案の区画"), tools as HTMLElement),
   ).toBe(true);
   (tools as HTMLDetailsElement).open = true;
   fireEvent(tools as HTMLElement, new Event("toggle"));
@@ -541,9 +541,9 @@ it("道しるべを押すと、その段へなめらかに動き、着いた段�
   Element.prototype.scrollIntoView = scrollIntoView;
   renderWithSections();
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  fireEvent.click(within(nav).getByRole("button", { name: "モックアップ" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "画面案" }));
   const target = scrollIntoView.mock.contexts[0] as HTMLElement;
-  expect(target).toContainElement(screen.getByLabelText("モックアップの区画"));
+  expect(target).toContainElement(screen.getByLabelText("画面案の区画"));
   expect(scrollIntoView).toHaveBeenCalledWith({
     behavior: "smooth",
     block: "start",
@@ -558,13 +558,13 @@ it("動きを減らす設定では、道しるべを押しても動きなしで�
   Element.prototype.scrollIntoView = scrollIntoView;
   renderWithSections();
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  fireEvent.click(within(nav).getByRole("button", { name: "モックアップ" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "画面案" }));
   expect(scrollIntoView).toHaveBeenCalledWith({
     behavior: "auto",
     block: "start",
   });
   expect(scrollIntoView.mock.contexts[0]).toContainElement(
-    screen.getByLabelText("モックアップの区画"),
+    screen.getByLabelText("画面案の区画"),
   );
 });
 
@@ -583,7 +583,7 @@ it("スクロールで見えている段を、道しるべの現在地にする"
   );
   renderWithSections();
   const nav = screen.getByRole("navigation", { name: "成果の進め方" });
-  const mockup = screen.getByLabelText("モックアップの区画")
+  const mockup = screen.getByLabelText("画面案の区画")
     .parentElement as HTMLElement;
   act(() =>
     report(
@@ -597,9 +597,10 @@ it("スクロールで見えている段を、道しるべの現在地にする"
       {} as IntersectionObserver,
     ),
   );
-  expect(
-    within(nav).getByRole("button", { name: "モックアップ" }),
-  ).toHaveAttribute("aria-current", "step");
+  expect(within(nav).getByRole("button", { name: "画面案" })).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
   expect(
     within(nav).getByRole("button", { name: "アイデア" }),
   ).not.toHaveAttribute("aria-current");

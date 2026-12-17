@@ -75,14 +75,14 @@ export const Placing: Story = { args: { placing: true } };
 /** 続きのキャンバスで、付箋・画面・札をまとめて選んだとき。選んだ物を札で並べ、1 つずつ外せる。 */
 export const WithChips: Story = {
   args: {
-    from: "#2・夜も使いたい・PRD の先に書く",
+    from: "#2・夜も使いたい・企画書の先に書く",
     chips: (
       <AskChips
         chips={[
           { key: "graph:a", label: "#2" },
           { key: "note:b", label: "夜も使いたい" },
           { key: "image:c", label: "画面 1" },
-          { key: "prd", label: "PRD" },
+          { key: "prd", label: "企画書" },
           { key: "outcome:map", label: "まとめマップ" },
           { key: "outcome:nextSteps", label: "次に試すこと" },
         ]}

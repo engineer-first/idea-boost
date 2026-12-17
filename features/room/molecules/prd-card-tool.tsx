@@ -1,6 +1,5 @@
 "use client";
 
-import { ScrollText } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
@@ -14,7 +13,7 @@ export type PrdCardToolProps = {
   onPress: () => void;
 };
 
-/** 続きのキャンバスの道具の列の「PRD」。 */
+/** 続きのキャンバスの道具の列の「企画書」。印は短い名前の文字の札にする（絵だけでは何か分かりにくい）。 */
 export function PrdCardTool({
   buttonClassName,
   side,
@@ -33,7 +32,12 @@ export function PrdCardTool({
         disabled={disabled}
         onClick={onPress}
       >
-        <ScrollText aria-hidden="true" />
+        <span
+          aria-hidden="true"
+          className="rounded-[4px] border-[1.5px] border-current px-0.5 text-[10px] leading-[14px] font-bold"
+        >
+          {t("toolMark")}
+        </span>
       </Button>
     </Hint>
   );
