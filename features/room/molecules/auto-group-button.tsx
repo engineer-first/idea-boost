@@ -45,28 +45,20 @@ export type AutoGroupButtonProps = {
   side?: "top" | "right";
 };
 
-// 「AI の学習に使われません」を、初めて見たときに吹き出しで出しておく長さ。
+// 「AI の学習に使われません」を、ボタンが現れたときに吹き出しで出しておく長さ。
 const NO_TRAINING_INTRO_MS = 4000;
-const NO_TRAINING_INTRO_STORAGE_KEY = "ai-no-training-intro-seen";
 
-// 初めてボタンを見たときだけ、数秒の間 true を返す。同じ端末では 2 回目から出さない。
-// 記録は本人の端末だけの便利さなので localStorage に置き、読めないときは出さない。
+// ボタンが現れるたびに（部品が付いたときに）、数秒の間 true を返す。
+// 同じステップにいる間の状態の変化（計算中 → 完了など）では出し直さない。
 function useNoTrainingIntro(enabled: boolean): {
   visible: boolean;
   dismiss: () => void;
 } {
   const [visible, setVisible] = useState(false);
+  // サーバーの描画では出さず、画面に付いてから出す。
   useEffect(() => {
-    if (!enabled) return;
-    try {
-      if (window.localStorage.getItem(NO_TRAINING_INTRO_STORAGE_KEY) === "1")
-        return;
-      window.localStorage.setItem(NO_TRAINING_INTRO_STORAGE_KEY, "1");
-    } catch {
-      return;
-    }
     setVisible(true);
-  }, [enabled]);
+  }, []);
   // 消す時計は出ている間だけ持つ。効果が付け直されても出たままにならない。
   useEffect(() => {
     if (!visible) return;
@@ -118,7 +110,7 @@ export function AutoGroupButton({
         : t(status);
   // AI を使わない環境では、AI に送らないので添えない。
   const mentionsNoTraining = !(unavailable && reason === "disabled");
-  // 進行バーの形では常設せず、初めて見たときに数秒だけ吹き出しで出し、あとは指したときのヒントに含める。
+  // 進行バーの形では常設せず、ボタンが現れたときに数秒だけ吹き出しで出し、あとは指したときのヒントに含める。
   const intro = useNoTrainingIntro(variant === "bar" && mentionsNoTraining);
   const [hintOpen, setHintOpen] = useState(false);
   const noTrainingLine = (

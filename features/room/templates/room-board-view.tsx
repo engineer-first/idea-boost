@@ -1952,7 +1952,9 @@ export function RoomBoardView({
     !isIdeaMapWorkspaceStep &&
     phase.kind !== "free" &&
     !groupingLocked ? (
+      // ステップが変わったら付け直し、「AI の学習に使われません」の吹き出しをまた出す。
       <AutoGroupButton
+        key={phaseKey}
         {...autoGrouping}
         connected={
           autoGrouping.connected && !isDisconnected && !boardInteractionBlocked
