@@ -2304,6 +2304,7 @@ export function RoomBoard({
           if (ask)
             return {
               boxes: ask.boxes,
+              placed: ask.placed,
               placement: "ask" as const,
               node: imageActions ? (
                 // 画面の操作を押しても、カードや札の選びを外さない。
@@ -2328,6 +2329,7 @@ export function RoomBoard({
               width: image.width,
               height: image.height + BOARD_IMAGE_LABEL_SPACE,
             })),
+            placed: [],
             node: imageActions,
           };
         })(),

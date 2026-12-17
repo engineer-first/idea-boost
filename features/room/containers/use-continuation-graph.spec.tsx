@@ -31,6 +31,9 @@ function ContinuationGraph(props: ContinuationGraphOptions) {
     <>
       {graph.layer}
       {graph.actions?.node}
+      <output data-testid="ask-placed">
+        {graph.actions?.placed.map((box) => box.pick).join(",")}
+      </output>
       <button
         type="button"
         onClick={() => graph.askFromRoot({ x: 3000, y: 0 })}
@@ -275,6 +278,27 @@ it("付箋や PRD だけを選んでも頼む欄を出して札を並べ、根�
     await screen.findByRole("link", { name: /自分の Claude で実行/ }),
   ).toHaveAttribute("href", expect.stringContaining(encodeURIComponent(newId)));
 });
+
+it.each([
+  ["AI に頼む", "AI に頼む"],
+  ["メモ", "メモで置く"],
+])(
+  "ほかの物を選んだまま%sで置いたカードを、吹き出しがよける相手として渡す",
+  async (_, button) => {
+    setup({ others: othersOf() });
+    fireEvent.change(
+      await screen.findByRole("textbox", { name: "AI への指示" }),
+      { target: { value: "まとめて画面の流れに" } },
+    );
+    expect(screen.getByTestId("ask-placed")).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("ask-placed")).toHaveTextContent(
+        `graph:${newId}`,
+      ),
+    );
+  },
+);
 
 it("カードとほかの物を一緒に選ぶと、カードを親にしてほかの物を添え、札の × で 1 つずつ外す", async () => {
   const others = othersOf();

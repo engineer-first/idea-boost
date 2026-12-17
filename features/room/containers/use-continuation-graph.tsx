@@ -87,7 +87,12 @@ export type ContinuationGraph = {
    * 選んだ物のそばに出す、先に頼む欄。選んでいなければ null。
    * カードの枠には pick（data-board-pick）を付け、盤面が描いた高さで測り直す（回答で背が伸びるため）。
    */
-  actions: { boxes: (Rect & { pick?: string })[]; node: ReactNode } | null;
+  actions: {
+    boxes: (Rect & { pick?: string })[];
+    /** この欄から置いたカードの枠。欄の下に隠さない。 */
+    placed: (Rect & { pick: string })[];
+    node: ReactNode;
+  } | null;
   /** 画面や PRD の札を置くときに避ける、カードの枠。 */
   obstacles: Rect[];
   /** 右下の地図の区画。成果に足した画面のカードと、それ以外（AI と PRD）のカードの枠。 */
@@ -125,6 +130,8 @@ export function useContinuationGraph({
   const [focusKey, setFocusKey] = useState(0);
   // ほかの物と一緒に頼んだときは選んだままにし、置いたカードを実行する入口を出す。
   const [placedId, setPlacedId] = useState<string | null>(null);
+  // ほかの物を選んだまま置いたカード。欄を閉じるまで（選び直しても）欄の下に隠さない。
+  const [placedHere, setPlacedHere] = useState<readonly string[]>([]);
   // 決めた内容の先に頼むときの、欄を出す点（地図の空いた AI の区画から）。何かを選んだらやめる。
   const [rootAsk, setRootAsk] = useState<{ x: number; y: number } | null>(null);
   const othersCount = others?.chips.length ?? 0;
@@ -166,6 +173,7 @@ export function useContinuationGraph({
   const asking = selecting || othersCount > 0 || askingRoot;
   const clearOthers = others?.clear;
   if (!asking && placedId !== null) setPlacedId(null);
+  if (!asking && placedHere.length > 0) setPlacedHere([]);
   useEffect(() => {
     if (!asking) return;
     function onPointerDown(event: PointerEvent) {
@@ -229,19 +237,21 @@ export function useContinuationGraph({
     };
   }, [cards, placed]);
 
-  const graphBoxes = selected.flatMap((id) => {
-    const point = placed.get(id);
-    return point
-      ? [
-          {
-            ...point,
-            width: GRAPH_CARD_WIDTH,
-            height: GRAPH_CARD_HEIGHT,
-            pick: `graph:${id}`,
-          },
-        ]
-      : [];
-  });
+  const boxesOf = (ids: readonly string[]) =>
+    ids.flatMap((id) => {
+      const point = placed.get(id);
+      return point
+        ? [
+            {
+              ...point,
+              width: GRAPH_CARD_WIDTH,
+              height: GRAPH_CARD_HEIGHT,
+              pick: `graph:${id}`,
+            },
+          ]
+        : [];
+    });
+  const graphBoxes = boxesOf(selected);
 
   async function onPlace(kind: GraphPlaceKind, instruction: string) {
     // 押したことと、どこから頼んだか・選んだ数の帯だけを数える。渡した文と選んだ物の中身は送らない。
@@ -312,6 +322,7 @@ export function useContinuationGraph({
     );
     onMove(id, spot.x, spot.y);
     setPlacedId(kind === "prompt" ? id : null);
+    setPlacedHere((current) => [...current, id]);
     return true;
   }
 
@@ -388,6 +399,7 @@ export function useContinuationGraph({
               askingRoot && rootAsk
                 ? [{ ...rootAsk, width: GRAPH_CARD_WIDTH, height: 0 }]
                 : [...graphBoxes, ...(others?.boxes ?? [])],
+            placed: boxesOf(placedHere),
             node: (
               // 狭い幅では欄を縮めず、カードの左に合わせる余白のほうを縮める。
               <div

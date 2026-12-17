@@ -44,3 +44,33 @@ describe.each([
     }
   });
 });
+
+test("選んだまま続けて置いたカードに、「AI に頼む」吹き出しが重ならない", async () => {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: "reduce",
+  });
+  page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto(
+    `${origin}/iframe.html?id=room-roomboardview--free-board-continuation-ask-placed&viewMode=story`,
+  );
+  await page.evaluate(() => document.fonts.ready);
+  const cards = page.getByTestId("ask-placed-card");
+  await cards.first().waitFor();
+  expect(await cards.count()).toBe(2);
+  const bubble = page.getByTestId("board-ask-bubble");
+  for (const card of await cards.all())
+    await expect
+      .poll(async () => {
+        const frame = await boxOf(bubble);
+        const box = await boxOf(card);
+        return (
+          frame.x < box.x + box.width &&
+          box.x < frame.x + frame.width &&
+          frame.y < box.y + box.height &&
+          box.y < frame.y + frame.height
+        );
+      })
+      .toBe(false);
+});

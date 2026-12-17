@@ -153,6 +153,88 @@ describe("選んだ物から頼む", () => {
     ).not.toBe("right");
   });
 
+  describe("吹き出しから置いたカードがあるとき", () => {
+    const camera = { x: 0, y: 0, zoom: 1 };
+    const boxes = [{ x: 100, y: 200, width: 280, height: 200 }];
+    const spot = placeAskCard(boxes, []);
+    const first = { ...spot, width: GRAPH_CARD_WIDTH, height: 60 };
+    const second = { ...first, y: first.y + GRAPH_CARD_HEIGHT + 40 };
+    const panel = { panelWidth: 320, panelHeight: 200 };
+    const options = { ...panel, viewportHeight: 900, maxRight: 1280 };
+    const covers = (
+      anchor: { left: number; top: number; placement: string },
+      card: typeof first,
+    ) => {
+      const top =
+        anchor.placement === "above"
+          ? anchor.top - panel.panelHeight
+          : anchor.top;
+      return (
+        anchor.left < card.x + card.width &&
+        card.x < anchor.left + panel.panelWidth &&
+        top < card.y + card.height &&
+        card.y < top + panel.panelHeight
+      );
+    };
+
+    it("置いたカードのすぐ下へよける", () => {
+      expect(
+        askBubbleAnchor(boxes, camera, { ...options, placed: [first] }),
+      ).toEqual({
+        left: first.x,
+        top: first.y + first.height + 8,
+        placement: "right",
+      });
+    });
+
+    it("2 枚続けて置いて間に入らなければ、どちらにもかからない所へよける", () => {
+      const anchor = askBubbleAnchor(boxes, camera, {
+        ...options,
+        viewportHeight: 700,
+        placed: [first, second],
+      });
+      expect(anchor.placement).toBe("right");
+      expect(anchor.left).toBe(first.x + first.width + 8);
+      expect(covers(anchor, first)).toBe(false);
+      expect(covers(anchor, second)).toBe(false);
+    });
+
+    it("よけた先が右下の地図にかかるなら、地図の上に収める", () => {
+      const anchor = askBubbleAnchor(boxes, camera, {
+        ...options,
+        viewportHeight: 700,
+        placed: [first, second],
+        avoid: [{ left: 1000, right: 1280, top: 380 }],
+      });
+      expect(anchor.top + panel.panelHeight).toBeLessThanOrEqual(380);
+      expect(covers(anchor, first)).toBe(false);
+    });
+
+    it("右に入らず選んだ物の下に出すときも、置いたカードにかからない", () => {
+      const below = {
+        x: 120,
+        y: 420,
+        width: GRAPH_CARD_WIDTH,
+        height: 60,
+      };
+      const anchor = askBubbleAnchor(boxes, camera, {
+        ...options,
+        maxRight: 600,
+        placed: [below],
+      });
+      expect(covers(anchor, below)).toBe(false);
+    });
+
+    it("置いたカードを離れた所へ動かしたら、選んだ物の右に出す", () => {
+      expect(
+        askBubbleAnchor(boxes, camera, {
+          ...options,
+          placed: [{ ...first, x: 5000 }],
+        }),
+      ).toEqual(askBubbleAnchor(boxes, camera, options));
+    });
+  });
+
   it("頼む欄は選んだ物の下に出し、下に入らず上に入るなら上に出す。付箋の操作の列の分を空ける", () => {
     const camera = { x: 0, y: 0, zoom: 1 };
     const boxes = [{ x: 100, y: 200, width: 280, height: 300 }];
