@@ -29,6 +29,7 @@ vi.mock("@/lib/session/room-entry", () => ({
   issueRoomEntry: vi.fn().mockResolvedValue("admission"),
 }));
 vi.mock("@/features/room-lifecycle", async () => ({
+  OpeningBoardView: () => null,
   readParticipationRecovery: (
     await import("@/features/room-lifecycle/logic/participation-recovery")
   ).readParticipationRecovery,

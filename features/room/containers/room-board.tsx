@@ -215,6 +215,11 @@ export type RoomBoardProps = {
   // テストでボード操作を単体検証するときは案内モーダルを無効化する。
   /** 続きのキャンバスから開く、元の成果の検討の経緯の窓（成果の機能の部品をページが渡す）。 */
   outcomeHistory?: ReactNode;
+  /**
+   * 成果を残してから、移る先の成果の盤面が開くまでかぶせる待ちの画面（成果の機能の部品をページが渡す）。
+   * 移る途中で、盤面とも成果の盤面とも違う形の画面を見せない。
+   */
+  outcomeOpening?: ReactNode;
 };
 
 // 枝を伸ばせなかった文を帯に出す形にする（長い文は 80 字で切る）。
@@ -273,6 +278,7 @@ export function RoomBoard({
   webSocketFactory,
   saveDisplayNameAction,
   outcomeHistory,
+  outcomeOpening,
 }: RoomBoardProps) {
   const feedback = useFeedback(roomId, submitFeedback);
   const router = useRouter();
@@ -3190,6 +3196,7 @@ export function RoomBoard({
           {outcomeHistory}
         </OutcomeHistoryRequestProvider>
       ) : null}
+      {roomState.outcomePublished ? outcomeOpening : null}
     </RoomSharingReactions>
   );
 }

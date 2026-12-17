@@ -19,6 +19,7 @@ import {
 } from "@/features/room";
 import {
   GuestIdentityUnavailable,
+  OpeningBoardView,
   ParticipationSwitch,
   RoomAdmissionGate,
   readParticipationRecovery,
@@ -159,6 +160,7 @@ export default async function RoomPage({
             signOutAction={signOut}
             aiFeatures={settings.aiFeatures}
             outcomeHistory={<OutcomeHistoryOverlay />}
+            outcomeOpening={<OpeningBoardView />}
           />
         </VoiceInputSettingProvider>
       </div>

@@ -298,6 +298,7 @@ function renderBoard(
     signOutAction?: () => Promise<void>;
     aiFeatures?: boolean;
     outcomeHistory?: ReactNode;
+    outcomeOpening?: ReactNode;
   } = {},
 ) {
   FakeWebSocket.instances = [];
@@ -319,6 +320,7 @@ function renderBoard(
       signOutAction={options.signOutAction}
       aiFeatures={options.aiFeatures}
       outcomeHistory={options.outcomeHistory}
+      outcomeOpening={options.outcomeOpening}
     />,
   );
   const socket = FakeWebSocket.instances.at(-1);
@@ -356,6 +358,7 @@ function connectWithSnapshot(
     stitchPrompt?: StitchPromptState;
     outcomeBreakSeen?: boolean;
     outcomeHistory?: ReactNode;
+    outcomeOpening?: ReactNode;
     prdCard?: { x: number; y: number };
     prdCardWidth?: number;
     aiRequests?: AiRequestsState;
@@ -366,6 +369,7 @@ function connectWithSnapshot(
   const { view, socket } = renderBoard({
     aiFeatures: options?.aiFeatures,
     outcomeHistory: options?.outcomeHistory,
+    outcomeOpening: options?.outcomeOpening,
   });
 
   // snapshotを受け取る前に、テスト用のDOM状態を設定する。
@@ -6474,6 +6478,42 @@ describe("ルームメニューの本人情報操作", () => {
     fireEvent.click(within(menu).getByRole("button", { name: "ログアウト" }));
     await waitFor(() => expect(signOutAction).toHaveBeenCalledOnce());
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("成果を残して成果の盤面へ移るとき", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({}, { status: 404 })),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const finished = (outcomePublished: boolean) =>
+    connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(5, 3),
+      timer: { status: "ended", durationMs: 600_000 },
+      decision: { phase: 3, noteId: NOTE_ID, decidedBy: USER_ID },
+      carryovers: [
+        buildCarryover({ phase: 1, content: "課題" }),
+        buildCarryover({ phase: 2, content: "問い" }),
+      ],
+      outcomePublished,
+      outcomeOpening: <div data-testid="outcome-opening" />,
+    });
+
+  it("成果を残したら、移る先の盤面が開くまで、ページから渡された待ちの画面をかぶせる", async () => {
+    finished(true);
+    expect(await screen.findByTestId("outcome-opening")).toBeInTheDocument();
+    expect(navigationMocks.replace).toHaveBeenCalledWith(
+      `/completed-rooms/${ROOM_ID}`,
+    );
+  });
+
+  it("成果を残す前は、待ちの画面を出さない", () => {
+    finished(false);
+    expect(screen.queryByTestId("outcome-opening")).not.toBeInTheDocument();
   });
 });
 

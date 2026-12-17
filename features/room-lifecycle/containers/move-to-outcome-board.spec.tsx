@@ -28,7 +28,7 @@ it("押すと、今のルームから移って成果の盤面（続きのルー�
   expect(screen.queryByRole("heading")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "盤面を開く" }));
   await waitFor(() =>
-    expect(mocks.push).toHaveBeenCalledWith(`/rooms/${roomId}/start`),
+    expect(mocks.push).toHaveBeenCalledWith(`/rooms/${roomId}`),
   );
   expect(mocks.continueOnCanvas).toHaveBeenCalledExactlyOnceWith(origin, actor);
 });
@@ -52,7 +52,7 @@ it("ほかの人が用意している間は待ってからもう一度頼み、�
     );
     await vi.advanceTimersByTimeAsync(2_000);
     await waitFor(() =>
-      expect(mocks.push).toHaveBeenCalledWith(`/rooms/${roomId}/start`),
+      expect(mocks.push).toHaveBeenCalledWith(`/rooms/${roomId}`),
     );
     expect(mocks.continueOnCanvas).toHaveBeenCalledTimes(2);
   } finally {
