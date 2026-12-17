@@ -36,7 +36,9 @@ async function start(options: string[] = [], body?: string) {
     output += String(data);
   });
   const exited = once(child, "exit");
-  return { child, directory, exited, output: () => output };
+  // exit は出力を読み切る前に届くことがある。出力を確かめるときは close を待つ。
+  const closed = once(child, "close");
+  return { child, directory, exited, closed, output: () => output };
 }
 
 async function pids(directory: string): Promise<number[]> {
@@ -89,7 +91,7 @@ describe.skipIf(process.platform === "win32")("期限付き開発サーバー", 
     const otherPids = await pids(other.directory);
     const run = await start(["--ttl-ms", "300"]);
     const ids = await pids(run.directory);
-    expect(await run.exited).toEqual([0, null]);
+    expect(await run.closed).toEqual([0, null]);
     await expectGone(ids);
     expect(otherPids.map(alive)).toEqual([true, true]);
     expect(run.output()).toContain("期限");
@@ -155,7 +157,7 @@ describe.skipIf(process.platform === "win32")("期限付き開発サーバー", 
     "不正な期限 %s では起動しない",
     async (ttl) => {
       const run = await start(["--ttl-ms", ttl]);
-      expect(await run.exited).toEqual([1, null]);
+      expect(await run.closed).toEqual([1, null]);
       expect(run.output()).toContain("期限");
     },
   );
