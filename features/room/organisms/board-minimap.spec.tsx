@@ -102,7 +102,7 @@ describe("BoardMinimap", () => {
     expect(props.onAreaSelect).toHaveBeenCalledWith(empty);
   });
 
-  it("狭い区画では、名前を区画の外にはみ出させず印にする", () => {
+  it("狭い区画でも、名前は区画の外にはみ出させない形で出す", () => {
     const area = (key: "outcome" | "mockup" | "ai" | "prd", x: number) => ({
       key,
       bounds: { x, y: 0, width: 960, height: 640 },
@@ -125,12 +125,9 @@ describe("BoardMinimap", () => {
     expect(label("成果へ移る")).toBe("text");
     // 「AI」は印と並べても入る。
     expect(label("AIへ移る")).toBe("both");
-    // 「企画書」「画面案」は区画の幅に入らないので印にし、指すと名前が出る。
-    expect(label("企画書へ移る")).toBe("icon");
-    expect(label("画面案へ移る")).toBe("icon");
-    expect(
-      screen.getByRole("button", { name: "画面案へ移る" }),
-    ).toHaveAccessibleDescription("画面案");
+    // 3 文字の「企画書」「画面案」は、印を並べる幅は無くても名前は出す。
+    expect(label("企画書へ移る")).toBe("text");
+    expect(label("画面案へ移る")).toBe("text");
   });
 
   it("広い区画は印と名前を並べ、まだ物の無い先の区画も名前を出して待たせる", () => {

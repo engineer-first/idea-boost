@@ -192,7 +192,8 @@ const MINIMAP_AREA_INSET = 3;
  * 英字の大文字は 1 文字 8px を超えるので、切れないよう半角は広めに見る。
  */
 export function minimapLabelWidth(name: string): number {
-  let width = 8;
+  // 名前の札の左右の余白（px-0.5）。
+  let width = 4;
   for (const char of name)
     width += (char.codePointAt(0) ?? 0) < 0x100 ? 8.5 : 12;
   return width;
