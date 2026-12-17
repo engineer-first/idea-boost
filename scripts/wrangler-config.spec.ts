@@ -52,3 +52,29 @@ it("api-worker の設定は /api の経路を持たず、アプリの Worker は
     },
   ]);
 });
+
+// 管理の Worker は Access を置いた admin.ideaboost.dev だけで受け、ほかの入口を開けない（ADR 0071）。
+it("管理の Worker は admin.ideaboost.dev だけで受け、api-worker の管理用の入口だけを呼ぶ", () => {
+  const admin = unstable_readConfig({
+    config: fileURLToPath(new URL("../wrangler.admin.jsonc", import.meta.url)),
+  });
+  expect(admin.account_id).toBe("b50fc9e60dea7830912d07e616822266");
+  expect(admin.workers_dev).toBe(false);
+  expect(admin.preview_urls).toBe(false);
+  expect(admin.routes).toEqual([
+    {
+      pattern: "admin.ideaboost.dev",
+      zone_name: "ideaboost.dev",
+      custom_domain: true,
+    },
+  ]);
+  expect(admin.services).toEqual([
+    { binding: "API_WORKER", service: "idea-flow-api", entrypoint: "AdminApi" },
+  ]);
+  expect(admin.vars).not.toHaveProperty("SESSION_SECRET");
+  expect(admin.vars).toMatchObject({
+    ACCESS_TEAM_DOMAIN: expect.stringMatching(
+      /^https:\/\/.+\.cloudflareaccess\.com$/,
+    ),
+  });
+});

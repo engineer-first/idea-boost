@@ -113,6 +113,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0068](0068-prd-card-size-width-by-person-height-by-content.md) | 盤面の PRD の札は幅だけを覚え、高さは中身で決め、文字ごと拡大する |
 | [0069](0069-advance-without-waiting-for-votes.md) | 投票の完了を待たず、誰でも次のステップへ進められるようにする |
 | [0070](0070-anonymous-note-comments.md) | 付箋のコメントは RoomDO に持ち、書き手を配らずに付箋に載せて届ける |
+| [0071](0071-admin-origin-behind-access.md) | 管理の画面と API は、公開とは別のオリジン・別の Worker に置き、手前に Cloudflare Access を置く |
 
 ## 検証
 
