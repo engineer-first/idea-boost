@@ -148,19 +148,6 @@ export function BoardAskBubble({
               <PencilLine aria-hidden="true" />
               {t("memo")}
             </Button>
-            {placedRunUrl ? (
-              <Button asChild variant="secondary" size="sm">
-                <a
-                  href={placedRunUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => onRun?.("placed")}
-                >
-                  {tg("run")}
-                  <ExternalLink aria-hidden="true" />
-                </a>
-              </Button>
-            ) : null}
             <Button
               type="submit"
               size="icon-sm"
@@ -172,6 +159,20 @@ export function BoardAskBubble({
               <ArrowUp aria-hidden="true" />
             </Button>
           </div>
+          {/* 文言が長いので「メモで置く」・送信とは段を分け、送信を枠の外へ押し出さない。 */}
+          {placedRunUrl ? (
+            <Button asChild variant="secondary" size="sm">
+              <a
+                href={placedRunUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onRun?.("placed")}
+              >
+                {tg("run")}
+                <ExternalLink aria-hidden="true" />
+              </a>
+            </Button>
+          ) : null}
         </form>
       ) : mode.kind === "run" ? (
         <div className="space-y-2">
