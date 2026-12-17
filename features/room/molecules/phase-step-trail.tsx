@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Fragment, type Ref, useState } from "react";
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
@@ -82,186 +83,191 @@ export function PhaseStepTrail({
   const phases = freeBoardRoom ? [phase.phase] : listFlowPhases(startPhase);
   const phaseName = `${PHASE_MARKERS[phase.phase]}${translate(`phaseNames.${phase.phase}`)}`;
   return (
-    <div
-      className={`${styles.trail} ${embedded ? styles.embedded : ""} board-hud`}
-      data-testid="phase-step-trail"
+    <Popover
+      open={flowOpen}
+      onOpenChange={(open) => setFlow({ stepKey, open })}
     >
-      <Popover
-        open={flowOpen}
-        onOpenChange={(open) => setFlow({ stepKey, open })}
-      >
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            aria-label={t("trailOpenFlow", { phase: phaseName })}
-            className={styles.phase}
-            data-testid="phase-step-trail-phase"
-          >
-            {phases.map((number, index) => {
-              const state = getPhaseProgressState(phase, number);
-              return (
-                <Fragment key={number}>
-                  {index > 0 ? (
-                    <span aria-hidden="true" className={styles.phaseLink} />
-                  ) : null}
-                  <span className={styles.phaseItem} data-state={state}>
-                    <span aria-hidden="true" className={styles.phaseNumber}>
-                      {state === "completed" ? (
-                        <Check aria-hidden="true" strokeWidth={3.5} />
-                      ) : (
-                        number
-                      )}
-                    </span>
-                    {translate(`phaseNames.${number}`)}
-                  </span>
-                </Fragment>
-              );
-            })}
-            <ChevronDown aria-hidden="true" className={styles.disclosure} />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="center"
-          // 狭い幅でステップバーが隠れたら、浮いた中身も出さない。
-          hideWhenDetached
-          className={styles.flow}
+      {/* 全体の流れは帯ごとの下に開き、ステップの絵を覆わない。 */}
+      <PopoverAnchor asChild>
+        <div
+          className={`${styles.trail} ${embedded ? styles.embedded : ""} board-hud`}
+          data-testid="phase-step-trail"
         >
-          <section aria-label={t("flowAria")} className={styles.flowBody}>
-            <BoardFlowSteps phase={phase} />
-          </section>
-        </PopoverContent>
-      </Popover>
-      <ol
-        aria-label={t("trailSteps", { phase: phaseName })}
-        className={styles.steps}
-      >
-        {/* 開始待ちで外したステップは並べない。 */}
-        {flowSteps
-          .filter(
-            (item) =>
-              flowKnown &&
-              item.phase === phase.phase &&
-              (!freeBoardRoom || item.step >= VOTING_STEP_BY_PHASE[3]),
-          )
-          .map(({ step, kind, key }) => {
-            const name = translate(
-              `stepNames.${stepNameKeyOf({ phase: phase.phase, step, kind, key })}`,
-            );
-            const state: StepState =
-              step < phase.step
-                ? "done"
-                : step === phase.step
-                  ? "current"
-                  : "upcoming";
-            const Icon = STEP_KIND_ICONS[kind];
-            // 今のステップだけ名前を見せ、ほかは絵で示して名前は読み上げにだけ渡す。
-            const label =
-              state === "current" ? (
-                <span className={styles.name}>{name}</span>
-              ) : (
-                <span className="sr-only">{name}</span>
-              );
-            const content = (
-              <>
-                <span aria-hidden="true" className={styles.mark}>
-                  <Icon aria-hidden="true" strokeWidth={2} />
-                </span>
-                {state === "done" ? (
-                  <span
-                    role="img"
-                    aria-label={t("completed")}
-                    className={styles.badge}
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={t("trailOpenFlow", { phase: phaseName })}
+              className={styles.phase}
+              data-testid="phase-step-trail-phase"
+            >
+              {phases.map((number, index) => {
+                const state = getPhaseProgressState(phase, number);
+                return (
+                  <Fragment key={number}>
+                    {index > 0 ? (
+                      <span aria-hidden="true" className={styles.phaseLink} />
+                    ) : null}
+                    <span className={styles.phaseItem} data-state={state}>
+                      <span aria-hidden="true" className={styles.phaseNumber}>
+                        {state === "completed" ? (
+                          <Check aria-hidden="true" strokeWidth={3.5} />
+                        ) : (
+                          number
+                        )}
+                      </span>
+                      {translate(`phaseNames.${number}`)}
+                    </span>
+                  </Fragment>
+                );
+              })}
+              <ChevronDown aria-hidden="true" className={styles.disclosure} />
+            </button>
+          </PopoverTrigger>
+          <ol
+            aria-label={t("trailSteps", { phase: phaseName })}
+            className={styles.steps}
+          >
+            {/* 開始待ちで外したステップは並べない。 */}
+            {flowSteps
+              .filter(
+                (item) =>
+                  flowKnown &&
+                  item.phase === phase.phase &&
+                  (!freeBoardRoom || item.step >= VOTING_STEP_BY_PHASE[3]),
+              )
+              .map(({ step, kind, key }) => {
+                const name = translate(
+                  `stepNames.${stepNameKeyOf({ phase: phase.phase, step, kind, key })}`,
+                );
+                const state: StepState =
+                  step < phase.step
+                    ? "done"
+                    : step === phase.step
+                      ? "current"
+                      : "upcoming";
+                const Icon = STEP_KIND_ICONS[kind];
+                // 今のステップだけ名前を見せ、ほかは絵で示して名前は読み上げにだけ渡す。
+                const label =
+                  state === "current" ? (
+                    <span className={styles.name}>{name}</span>
+                  ) : (
+                    <span className="sr-only">{name}</span>
+                  );
+                const content = (
+                  <>
+                    <span aria-hidden="true" className={styles.mark}>
+                      <Icon aria-hidden="true" strokeWidth={2} />
+                    </span>
+                    {state === "done" ? (
+                      <span
+                        role="img"
+                        aria-label={t("completed")}
+                        className={styles.badge}
+                      >
+                        <Check aria-hidden="true" strokeWidth={3.5} />
+                      </span>
+                    ) : null}
+                    {label}
+                  </>
+                );
+                // 共有を終えて戻れる間は、終えた「個人」の完了の印を戻る矢印に替えて押せるようにする。
+                // 帯の幅を変えないよう、絵の大きさはそのままにし、操作名はホバーのヒントで出す。
+                if (state === "done" && kind === "write" && restartWriting) {
+                  return (
+                    <li
+                      key={key}
+                      data-state={state}
+                      data-kind={kind}
+                      className={styles.step}
+                    >
+                      <RestartWritingConfirmDialog
+                        key={restartWriting.resetKey}
+                        phaseNumber={phase.phase}
+                        disabled={restartWriting.disabled}
+                        pending={restartWriting.pending}
+                        onConfirm={restartWriting.onConfirm}
+                        renderTrigger={({ label, disabled, busy }) => (
+                          <Hint label={label}>
+                            <button
+                              type="button"
+                              aria-label={label}
+                              disabled={disabled}
+                              aria-busy={busy || undefined}
+                              className={styles.restartButton}
+                              data-testid="phase-step-trail-restart"
+                            >
+                              <span aria-hidden="true" className={styles.mark}>
+                                <Icon aria-hidden="true" strokeWidth={2} />
+                              </span>
+                              <span aria-hidden="true" className={styles.badge}>
+                                <CornerUpLeft
+                                  aria-hidden="true"
+                                  strokeWidth={3.5}
+                                />
+                              </span>
+                              <span className="sr-only">{name}</span>
+                            </button>
+                          </Hint>
+                        )}
+                      />
+                    </li>
+                  );
+                }
+                return (
+                  <li
+                    key={key}
+                    aria-current={state === "current" ? "step" : undefined}
+                    data-state={state}
+                    data-kind={kind}
+                    className={styles.step}
                   >
-                    <Check aria-hidden="true" strokeWidth={3.5} />
-                  </span>
-                ) : null}
-                {label}
-              </>
-            );
-            // 共有を終えて戻れる間は、終えた「個人」の完了の印を戻る矢印に替えて押せるようにする。
-            // 帯の幅を変えないよう、絵の大きさはそのままにし、操作名はホバーのヒントで出す。
-            if (state === "done" && kind === "write" && restartWriting) {
-              return (
-                <li
-                  key={key}
-                  data-state={state}
-                  data-kind={kind}
-                  className={styles.step}
-                >
-                  <RestartWritingConfirmDialog
-                    key={restartWriting.resetKey}
-                    phaseNumber={phase.phase}
-                    disabled={restartWriting.disabled}
-                    pending={restartWriting.pending}
-                    onConfirm={restartWriting.onConfirm}
-                    renderTrigger={({ label, disabled, busy }) => (
-                      <Hint label={label}>
+                    {state === "current" && onOpenGuide ? (
+                      <Hint label={t("guideTitle")}>
                         <button
+                          ref={guideTriggerRef}
                           type="button"
-                          aria-label={label}
-                          disabled={disabled}
-                          aria-busy={busy || undefined}
-                          className={styles.restartButton}
-                          data-testid="phase-step-trail-restart"
+                          aria-label={t("openGuide", { step: name })}
+                          className={styles.stepButton}
+                          data-testid="phase-step-trail-guide"
+                          onClick={onOpenGuide}
                         >
-                          <span aria-hidden="true" className={styles.mark}>
-                            <Icon aria-hidden="true" strokeWidth={2} />
-                          </span>
-                          <span aria-hidden="true" className={styles.badge}>
-                            <CornerUpLeft
-                              aria-hidden="true"
-                              strokeWidth={3.5}
-                            />
-                          </span>
-                          <span className="sr-only">{name}</span>
+                          {content}
                         </button>
                       </Hint>
+                    ) : (
+                      content
                     )}
-                  />
-                </li>
-              );
-            }
-            return (
-              <li
-                key={key}
-                aria-current={state === "current" ? "step" : undefined}
-                data-state={state}
-                data-kind={kind}
-                className={styles.step}
-              >
-                {state === "current" && onOpenGuide ? (
-                  <Hint label={t("guideTitle")}>
-                    <button
-                      ref={guideTriggerRef}
-                      type="button"
-                      aria-label={t("openGuide", { step: name })}
-                      className={styles.stepButton}
-                      data-testid="phase-step-trail-guide"
-                      onClick={onOpenGuide}
-                    >
-                      {content}
-                    </button>
-                  </Hint>
-                ) : (
-                  content
-                )}
-                {state === "current" && timeUp ? (
-                  <span
-                    role="img"
-                    aria-label={t("nextAvailable", {
-                      step: translate(
-                        `nextLabels.${nextLabelKeyOf(phase, flowSteps)}`,
-                      ),
-                    })}
-                    className={styles.nextArrow}
-                  >
-                    <ChevronRight aria-hidden="true" strokeWidth={3} />
-                  </span>
-                ) : null}
-              </li>
-            );
-          })}
-      </ol>
-    </div>
+                    {state === "current" && timeUp ? (
+                      <span
+                        role="img"
+                        aria-label={t("nextAvailable", {
+                          step: translate(
+                            `nextLabels.${nextLabelKeyOf(phase, flowSteps)}`,
+                          ),
+                        })}
+                        className={styles.nextArrow}
+                      >
+                        <ChevronRight aria-hidden="true" strokeWidth={3} />
+                      </span>
+                    ) : null}
+                  </li>
+                );
+              })}
+          </ol>
+        </div>
+      </PopoverAnchor>
+      <PopoverContent
+        align="center"
+        // 中央の部品の中では、帯の下のたたむつまみも覆わない。
+        sideOffset={embedded ? 24 : 8}
+        // 狭い幅でステップバーが隠れたら、浮いた中身も出さない。
+        hideWhenDetached
+        className={styles.flow}
+      >
+        <section aria-label={t("flowAria")} className={styles.flowBody}>
+          <BoardFlowSteps phase={phase} />
+        </section>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -602,7 +602,7 @@ test.each(sizes([1280, 800], [768, 1024], [390, 844]))(
     expect(await colors()).toEqual({
       background: "rgb(255, 255, 255)",
       border: primary,
-      borderWidth: "1px",
+      borderWidth: width >= 900 ? "2px" : "1px",
       color: primary,
       icon: primary,
     });
