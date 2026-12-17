@@ -104,6 +104,8 @@ describe.skipIf(!includeMobile).each([
     await sheet.waitFor();
     const body = sheet.getByTestId("board-reference-hmw-content");
     expect((await body.locator("p").textContent())?.length).toBe(2000);
+    // 送った後に Web フォントが届くと字面が数 px 動き、ブラウザが位置を合わせて末尾から戻すので、先に待つ。
+    await page.evaluate(() => document.fonts.ready);
     // キーボードでも本文に入って最後まで送れる。
     await body.focus();
     await page.keyboard.press("End");
