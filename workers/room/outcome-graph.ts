@@ -72,7 +72,7 @@ function kindOf(row: Row) {
 function instructionOf(row: Row): string {
   if (row.mockup_id === null) return row.instruction;
   return [
-    `モックアップの画面「${row.instruction}」`,
+    `画面案（モックアップ）の画面「${row.instruction}」`,
     row.summary ? `画面の要約: ${row.summary}` : null,
     row.liked ? `良かったところ: ${row.liked}` : null,
   ]
@@ -173,7 +173,7 @@ export class OutcomeGraphStorage {
       if (row.mockup_id === null)
         return {
           kind: "invalid",
-          error: "良かったところはモックアップの画面にだけ書けます。",
+          error: "良かったところは画面案の画面にだけ書けます。",
         };
       this.sql.exec(
         "UPDATE outcome_graph_mockups SET liked=? WHERE card_id=?",

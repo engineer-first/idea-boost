@@ -113,7 +113,7 @@ function setup(
 
 it("元の成果のカードを盤面に出し、元の成果の API だけで読む", async () => {
   const { fetch } = setup();
-  const list = await screen.findByRole("list", { name: "AI と PRD のカード" });
+  const list = await screen.findByRole("list", { name: "AI と企画書のカード" });
   expect(within(list).getAllByRole("listitem")).toHaveLength(5);
   expect(fetch.mock.calls[0]?.[0]).toBe(`/api/completed-rooms/${origin}/graph`);
   expect(screen.getByTestId("graph-areas")).toHaveTextContent("mockup:0 ai:5");
@@ -121,7 +121,7 @@ it("元の成果のカードを盤面に出し、元の成果の API だけで�
 
 it("右下の地図では、成果に足した画面のカードを AI のカードと別の区画にする", async () => {
   setup({ graph: mockupGraphResponseFixture() });
-  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  await screen.findByRole("list", { name: "AI と企画書のカード" });
   expect(screen.getByTestId("graph-areas")).toHaveTextContent("mockup:2 ai:0");
 });
 
@@ -201,7 +201,9 @@ it("元の成果を読めないときは、盤面に何も出さない", async (
     />,
   );
   await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
-  expect(screen.queryByRole("list", { name: "AI と PRD のカード" })).toBeNull();
+  expect(
+    screen.queryByRole("list", { name: "AI と企画書のカード" }),
+  ).toBeNull();
 });
 
 it("ゲストが自分の回答待ちの指示を選んでも、自分の Claude で実行する入口は出さない", async () => {
@@ -219,7 +221,7 @@ function othersOf(
   return {
     chips: [
       { key: "note:n1", label: "夜も使いたい" },
-      { key: "prd", label: "PRD" },
+      { key: "prd", label: "企画書" },
     ],
     boxes: [
       { x: 2000, y: 100, width: 200, height: 160 },
@@ -242,7 +244,7 @@ function othersOf(
 it("付箋や PRD だけを選んでも頼む欄を出して札を並べ、根から頼んで添えた物を送り、選んだ物の右に置く", async () => {
   const others = othersOf();
   const { fetch, onMove } = setup({ others });
-  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  await screen.findByRole("list", { name: "AI と企画書のカード" });
   const chips = screen.getByRole("list", { name: "AI に渡すもの" });
   expect(within(chips).getAllByRole("listitem")).toHaveLength(2);
   fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
@@ -283,7 +285,7 @@ it("カードとほかの物を一緒に選ぶと、カードを親にしてほ�
   );
   const chips = screen.getByRole("list", { name: "AI に渡すもの" });
   expect(within(chips).getAllByRole("listitem")).toHaveLength(3);
-  fireEvent.click(screen.getByRole("button", { name: "PRD を外す" }));
+  fireEvent.click(screen.getByRole("button", { name: "企画書 を外す" }));
   expect(others.remove).toHaveBeenCalledWith("prd");
   fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
     target: { value: "比べて" },
@@ -326,7 +328,7 @@ it("カードを Shift なしで押すとほかの物の選びを外すよう知
 it("ほかの物を選んでいる間に Escape を押すと、まとめて選ぶのをやめる", async () => {
   const others = othersOf();
   setup({ others });
-  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  await screen.findByRole("list", { name: "AI と企画書のカード" });
   fireEvent.keyDown(document, { key: "Escape" });
   expect(others.clear).toHaveBeenCalled();
 });
@@ -370,7 +372,7 @@ it("一度キーボードで選んだ後も、マウスで選び直したとき�
 
 it("空いた AI の区画から頼むと、決めた内容の先に頼み、その区画に置く", async () => {
   const { fetch, onMove } = setup({ others: othersOf({ chips: [] }) });
-  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  await screen.findByRole("list", { name: "AI と企画書のカード" });
   fireEvent.click(screen.getByRole("button", { name: "空いた区画から頼む" }));
   const chips = screen.getByRole("list", { name: "AI に渡すもの" });
   expect(within(chips).getByText("決めた内容")).toBeVisible();
@@ -438,7 +440,7 @@ describe("頼む欄の計測（渡した文は送らない）", () => {
 
   it("空いた区画から決めた内容の先に置いたら from: root を送る", async () => {
     const { onMove } = setup({ others: othersOf({ chips: [] }) });
-    await screen.findByRole("list", { name: "AI と PRD のカード" });
+    await screen.findByRole("list", { name: "AI と企画書のカード" });
     fireEvent.click(screen.getByRole("button", { name: "空いた区画から頼む" }));
     fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
       target: { value: "最初の画面を考えて" },

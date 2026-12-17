@@ -1245,6 +1245,7 @@
   },
   "prdCard": {
     "tool": "PRD",
+    "toolMark": "PRD",
     "toolHint": "Place or show the PRD card",
     "title": "PRD",
     "closeSide": "Close side panel",

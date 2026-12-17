@@ -45,7 +45,7 @@ function setup(overrides: Partial<ContinuationGraphLayerProps> = {}) {
     ...overrides,
   } satisfies ContinuationGraphLayerProps;
   render(<ContinuationGraphLayer {...props} />);
-  const list = screen.getByRole("list", { name: "AI と PRD のカード" });
+  const list = screen.getByRole("list", { name: "AI と企画書のカード" });
   return {
     props,
     list,

@@ -44,7 +44,7 @@ describe("useBoardAsk", () => {
     if (!others) throw new Error("選んだ物がありません");
     expect(others.chips.map((chip) => chip.label)).toEqual([
       "夜でも使いたい",
-      "PRD",
+      "企画書",
       "次に試すこと",
     ]);
     expect(others.boxes).toHaveLength(3);
@@ -151,7 +151,10 @@ describe("useBoardAsk", () => {
     act(() => hook.result.current.decision.onSelect(3, true, false));
     const others = hook.result.current.others;
     if (!others) throw new Error("選んだ物がありません");
-    expect(others.chips.map((chip) => chip.label)).toEqual(["PRD", "アイデア"]);
+    expect(others.chips.map((chip) => chip.label)).toEqual([
+      "企画書",
+      "アイデア",
+    ]);
     expect(others.boxes).toHaveLength(2);
     expect(others.context()).toEqual([
       { kind: "prd", text: "" },

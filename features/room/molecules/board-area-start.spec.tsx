@@ -14,7 +14,7 @@ it("空いた区画の真ん中に最初にすることのボタンを出し、�
   );
   const region = screen.getByTestId("board-area-start");
   expect(region).toHaveStyle({ left: "100px", top: "200px", width: "960px" });
-  fireEvent.click(screen.getByRole("button", { name: "PRD を開く" }));
+  fireEvent.click(screen.getByRole("button", { name: "企画書を開く" }));
   expect(onStart).toHaveBeenCalledTimes(1);
 });
 

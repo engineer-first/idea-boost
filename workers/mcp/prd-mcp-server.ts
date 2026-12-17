@@ -27,7 +27,7 @@ import { ROOM_INSTRUCTIONS, ROOM_TOOLS, runRoomTool } from "./room-mcp-tools";
  */
 const SERVER_INFO = { name: "idea-boost", version: "1.0.0" };
 const INSTRUCTIONS =
-  "Idea Boost のルームで決めたアイデアから、PRD の下書きを書くための道具です。list_my_rooms で成果を選び、get_prd_context で決めた内容と今の下書きを読み、節ごとに save_prd_draft で保存してください。人が書いた節を書き換える前に、本人に確かめてください。" +
+  "Idea Boost のルームで決めたアイデアから、企画書（PRD）の下書きを書くための道具です。list_my_rooms で成果を選び、get_prd_context で決めた内容と今の下書きを読み、節ごとに save_prd_draft で保存してください。人が書いた節を書き換える前に、本人に確かめてください。" +
   "グラフのカードを頼まれたら、get_card_context で決めた内容と経路（祖先のカードの指示と回答）を読み、カードの指示に答えて submit_card_answer で入れてください。回答は後から書き換えられません。" +
   "利用者に「待ち受けて」と頼まれたら、wait_for_my_requests を呼び続け、依頼が来たら答えて answer_my_request で入れ、すぐにまた wait_for_my_requests を呼んでください。" +
   ROOM_INSTRUCTIONS;
@@ -86,7 +86,7 @@ const TOOLS = [
   },
   {
     name: "get_prd_context",
-    title: "成果と PRD の下書きを読む",
+    title: "成果と企画書の下書きを読む",
     description:
       "完了ルームで決めた内容（outcome）と、PRD の下書きの各節（本文・revision・書き手）を返します。outcome は決めた項目だけを持ち（課題 issue・問い question は決めた部屋だけ。アイデア idea は必ずある）、フリーボードから決めた部屋は、決めたときの板の付箋 boardNotes を添えます。成果から続きのキャンバスを開いていれば、盤面に貼った画面（番号 number・コードの要約 summary）と締め切った投資の合計（発表の順番 order・その画面の番号 screens・額 amount）を board に添えます。名前は入りません。",
     schema: GetPrdContextInputSchema,
@@ -94,7 +94,7 @@ const TOOLS = [
   },
   {
     name: "save_prd_draft",
-    title: "PRD の節を保存する",
+    title: "企画書の節を保存する",
     description:
       "PRD の下書きの 1 つの節を保存します。revision は get_prd_context で読んだその節の値です。ほかの人が先に書いていれば保存せず、最新を返します。前の版は消えません。",
     schema: SavePrdDraftInputSchema,

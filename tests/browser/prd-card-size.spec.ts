@@ -26,7 +26,7 @@ async function open(story: string): Promise<Locator> {
   page.setDefaultTimeout(5000);
   await page.goto(`${origin}/iframe.html?id=${story}&viewMode=story`);
   await page.evaluate(() => document.fonts.ready);
-  const card = page.getByRole("region", { name: "PRD" });
+  const card = page.getByRole("region", { name: "企画書" });
   await card.waitFor();
   return card;
 }
@@ -102,7 +102,7 @@ test("右上の角をマウスで外へ引くと、引いている間に札が�
 test("盤面を小さく見ていても、角のつまみは上の帯のボタンと見出しに被らない", async () => {
   const card = await open("room-prdboardcard--zoomed-out");
   const controls = [
-    card.getByRole("button", { name: "PRD を選ぶ" }),
+    card.getByRole("button", { name: "企画書を選ぶ" }),
     card.getByRole("button", { name: "横に並べて開く" }),
     card.getByRole("button", { name: "全画面で開く" }),
   ];

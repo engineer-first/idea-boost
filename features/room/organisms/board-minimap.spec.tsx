@@ -65,10 +65,8 @@ describe("BoardMinimap", () => {
     const { props } = setup();
     expect(screen.getByRole("button", { name: "成果へ移る" })).toBeVisible();
     expect(screen.getByRole("button", { name: "AIへ移る" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "PRDへ移る" })).toBeVisible();
-    expect(
-      screen.queryByRole("button", { name: "モックアップへ移る" }),
-    ).toBeNull();
+    expect(screen.getByRole("button", { name: "企画書へ移る" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "画面案へ移る" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "AIへ移る" }));
     expect(props.onAreaSelect).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -94,7 +92,7 @@ describe("BoardMinimap", () => {
         empty,
       ],
     });
-    const button = screen.getByRole("button", { name: "モックアップへ移る" });
+    const button = screen.getByRole("button", { name: "画面案へ移る" });
     expect(button).toHaveAttribute("data-empty", "true");
     expect(button).toHaveClass("border-dashed");
     expect(
@@ -127,12 +125,12 @@ describe("BoardMinimap", () => {
     expect(label("成果へ移る")).toBe("text");
     // 「AI」は印と並べても入る。
     expect(label("AIへ移る")).toBe("both");
-    expect(label("PRDへ移る")).toBe("text");
-    // 「モックアップ」は区画の幅に入らないので印にし、指すと名前が出る。
-    expect(label("モックアップへ移る")).toBe("icon");
+    // 「企画書」「画面案」は区画の幅に入らないので印にし、指すと名前が出る。
+    expect(label("企画書へ移る")).toBe("icon");
+    expect(label("画面案へ移る")).toBe("icon");
     expect(
-      screen.getByRole("button", { name: "モックアップへ移る" }),
-    ).toHaveAccessibleDescription("モックアップ");
+      screen.getByRole("button", { name: "画面案へ移る" }),
+    ).toHaveAccessibleDescription("画面案");
   });
 
   it("広い区画は印と名前を並べ、まだ物の無い先の区画も名前を出して待たせる", () => {

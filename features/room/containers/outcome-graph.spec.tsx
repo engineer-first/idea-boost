@@ -230,7 +230,7 @@ it("成果の PRD にすでに書いた節と AI が書いた版を、PRD の欄
     destroy: () => {},
   });
   render(<OutcomeGraph roomId="room" signedIn connectPrd={connectPrd} />);
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "PRD" }));
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "企画書" }));
   const ai = prd.sections.find((section) => section.author === "ai");
   if (!ai) throw new Error("AI の節がありません");
   const solution = await screen.findByRole("group", { name: "解決策" });

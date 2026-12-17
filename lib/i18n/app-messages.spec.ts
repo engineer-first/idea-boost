@@ -67,3 +67,14 @@ it.each([
     );
   },
 );
+
+// 画面の言葉は「画面案」「企画書」にそろえる（2026-12-17 のオーナーの決定）。AI に渡す頼む文だけは、
+// AI が分かるよう「企画書（PRD）」と併記してよい。
+it("日本語の画面の文言に「モックアップ」「PRD」を戻さない", () => {
+  const offending = Object.entries(leaves(ja)).filter(
+    ([, message]) =>
+      message.includes("モックアップ") ||
+      message.replaceAll("企画書（PRD）", "").includes("PRD"),
+  );
+  expect(offending).toEqual([]);
+});

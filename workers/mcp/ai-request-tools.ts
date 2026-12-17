@@ -40,7 +40,7 @@ const HOW_TO_ANSWER: Record<TakenAiRequest["kind"], string> = {
   "stitch-prompt":
     "依頼文の雛形（Stitch などに画面を作らせる依頼文）を、message の頼みに沿って整え、answer_my_request に draft（全文）と reply（何を変えたか 1〜2 文）を入れてください。draft はそのまま欄に入り、本人が直します。",
   "prd-section":
-    "PRD のこの節を、今の本文を活かして続けて（空なら書き起こして）、answer_my_request に body（節の新しい全文）・revision（受け取った値）・reply（何を書いたか 1〜2 文）を入れてください。人が書いた文は消さずに活かしてください。",
+    "企画書（PRD）のこの節を、今の本文を活かして続けて（空なら書き起こして）、answer_my_request に body（節の新しい全文）・revision（受け取った値）・reply（何を書いたか 1〜2 文）を入れてください。人が書いた文は消さずに活かしてください。",
 };
 // RoomDO へ聞き直す区切り。待ち受け中とみなす長さ（60 秒）より短くする。
 const SLICE_MS = 25_000;
