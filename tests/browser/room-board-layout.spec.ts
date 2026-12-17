@@ -861,14 +861,10 @@ test.each([1024, 768])(
 );
 
 test.each([1280, 1024, 768])(
-  "幅 %i でも進捗バーと参加者の省略表示を残す",
+  "幅 %i でも参加者の省略表示を残す",
   async (width) => {
     await page.setViewportSize({ width, height: 720 });
     await openStory("room-roomboardlayout--phase-3-step-1");
-    // 進捗の線は左上の現在地カードの中にあり、カードはステップバーの出ない狭い幅だけに出す。
-    const progress = page.getByTestId("board-progress-rail");
-    await progress.waitFor({ state: "attached" });
-    expect(await progress.isVisible()).toBe(width < 900);
     const members = page.getByRole("button", {
       name: "参加者 12人",
       exact: true,
@@ -915,9 +911,7 @@ test.each([1280, 768])(
       width < 900,
     );
     expect(await page.getByTestId("board-current-step").count()).toBe(0);
-    expect(await page.getByTestId("board-progress-rail").isVisible()).toBe(
-      width < 900,
-    );
+    expect(await page.getByTestId("board-progress-rail").count()).toBe(0);
 
     const issueTrigger = page.getByRole("button", { name: "決定した課題" });
     await issueTrigger.click();

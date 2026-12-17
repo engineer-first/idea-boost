@@ -37,13 +37,6 @@ describe("外したステップのボード上の扱い", () => {
     expect(list).not.toHaveTextContent("グループ化");
   });
 
-  it("進み具合の数から外したステップを除く", () => {
-    render(withSkipped(<BoardLocation phase={buildPhaseStep(5)} />));
-    const rail = screen.getByTestId("board-progress-rail");
-    expect(rail).toHaveAttribute("aria-valuemax", "12");
-    expect(rail).toHaveAttribute("aria-valuenow", "3");
-  });
-
   it("現在地の「次:」は外したステップを飛ばした行き先を示す", () => {
     render(withSkipped(<BoardLocation phase={buildPhaseStep(2)} />));
     expect(screen.getByText(/^次/).parentElement).toHaveTextContent("決定");
