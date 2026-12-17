@@ -24,12 +24,14 @@ import {
 } from "@/contracts/room-protocol.fixture";
 import { useFeedback } from "@/features/feedback";
 import { NoteDraftRecovery } from "@/features/notes";
+import { placeAskCard } from "../logic/board-ask";
 import { boardAreas } from "../logic/board-minimap";
 import {
   applyMindMapLayout,
   boardNoteSize,
   layoutMindMap,
 } from "../logic/mind-map-layout";
+import { GRAPH_CARD_WIDTH, GRAPH_STEP_Y } from "../logic/outcome-graph-layout";
 import type { PhaseProgressState } from "../logic/room-reducer";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
@@ -2445,6 +2447,9 @@ const ASK_NOTES = buildNotes(5).map((note) => ({
   ...note,
   visibility: "shared" as const,
 }));
+const ASK_BOXES = [ASK_NOTES[0], ASK_NOTES[4]].flatMap((note) =>
+  note ? [{ x: note.x, y: note.y, ...boardNoteSize(note, "sticky") }] : [],
+);
 export const FreeBoardContinuationAsk: Story = {
   name: "続きのキャンバスで選んで AI に頼む",
   args: {
@@ -2454,11 +2459,8 @@ export const FreeBoardContinuationAsk: Story = {
       tool: () => null,
       actions: {
         placement: "ask",
-        boxes: [ASK_NOTES[0], ASK_NOTES[4]].flatMap((note) =>
-          note
-            ? [{ x: note.x, y: note.y, ...boardNoteSize(note, "sticky") }]
-            : [],
-        ),
+        boxes: ASK_BOXES,
+        placed: [],
         node: (
           <div
             data-graph-keep=""
@@ -2485,6 +2487,45 @@ export const FreeBoardContinuationAsk: Story = {
           </div>
         ),
       },
+    },
+  },
+};
+
+// 選んだまま 2 枚続けて置いた直後。吹き出しは、置いたカードを隠さない所へよける。
+const ASK_SPOT = placeAskCard(ASK_BOXES, []);
+const ASK_PLACED = [0, 1].map((index) => ({
+  x: ASK_SPOT.x,
+  y: ASK_SPOT.y + index * GRAPH_STEP_Y,
+  width: GRAPH_CARD_WIDTH,
+  height: 80,
+}));
+export const FreeBoardContinuationAskPlaced: Story = {
+  name: "続きのキャンバスで選んだまま 2 枚置いた直後",
+  args: {
+    ...FreeBoardContinuationAsk.args,
+    boardImages: {
+      tool: () => null,
+      layer: ASK_PLACED.map((box, index) => (
+        <div
+          key={box.y}
+          data-testid="ask-placed-card"
+          className="absolute rounded-lg bg-card p-3 text-sm text-card-foreground shadow-tool"
+          style={{
+            left: box.x,
+            top: box.y,
+            width: box.width,
+            height: box.height,
+          }}
+        >
+          {`置いたカード ${index + 1}`}
+        </div>
+      )),
+      actions: FreeBoardContinuationAsk.args?.boardImages?.actions
+        ? {
+            ...FreeBoardContinuationAsk.args.boardImages.actions,
+            placed: ASK_PLACED,
+          }
+        : null,
     },
   },
 };

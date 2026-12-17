@@ -130,7 +130,7 @@ export function useContinuationGraph({
   const [focusKey, setFocusKey] = useState(0);
   // ほかの物と一緒に頼んだときは選んだままにし、置いたカードを実行する入口を出す。
   const [placedId, setPlacedId] = useState<string | null>(null);
-  // ほかの物を選んだまま置いたカード。選びが続く間、欄の下に隠さない。
+  // ほかの物を選んだまま置いたカード。欄を閉じるまで（選び直しても）欄の下に隠さない。
   const [placedHere, setPlacedHere] = useState<readonly string[]>([]);
   // 決めた内容の先に頼むときの、欄を出す点（地図の空いた AI の区画から）。何かを選んだらやめる。
   const [rootAsk, setRootAsk] = useState<{ x: number; y: number } | null>(null);

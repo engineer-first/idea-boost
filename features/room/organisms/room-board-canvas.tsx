@@ -352,8 +352,8 @@ export type BoardImagesSlot = {
       height: number;
       pick?: string;
     }[];
-    /** 頼む欄から置いたカードの枠（板の座標）。欄の下に隠さない。 */
-    placed?: readonly {
+    /** 頼む欄から置いたカードの枠（板の座標）。欄の下に隠さない。頼む欄でなければ空。 */
+    placed: readonly {
       x: number;
       y: number;
       width: number;
@@ -3416,7 +3416,7 @@ export function RoomBoardCanvas({
                   const boardLeft = boardBox?.left ?? 0;
                   const boardTop = boardBox?.top ?? 0;
                   const anchor = askBubbleAnchor(boxes, liveCameraValue, {
-                    placed: actions.placed?.map(measured),
+                    placed: actions.placed.map(measured),
                     panelHeight: askPanelSize?.height ?? 0,
                     panelWidth: askPanelSize?.width ?? 0,
                     viewportHeight:

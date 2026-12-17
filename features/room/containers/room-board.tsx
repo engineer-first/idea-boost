@@ -25,11 +25,11 @@ import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { BoardBranchSide } from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
-import type {
-  ContinuationCard,
-  GraphCardPosition,
-  OutcomeItemKey,
-  OutcomeItemPosition,
+import {
+  type ContinuationCard,
+  type GraphCardPosition,
+  type OutcomeItemKey,
+  type OutcomeItemPosition,
 } from "@/contracts/canvas-continuation";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
@@ -2329,6 +2329,7 @@ export function RoomBoard({
               width: image.width,
               height: image.height + BOARD_IMAGE_LABEL_SPACE,
             })),
+            placed: [],
             node: imageActions,
           };
         })(),
