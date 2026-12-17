@@ -124,7 +124,7 @@
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitejs/plugin-react": "^6.1.2",
     "@vitest/coverage-v8": "^5.0.5",
-    "chromatic": "^18.13.0",
+    "chromatic": "^19.0.0",
     "diff": "^9.0.0",
     "esbuild": "0.28.2",
     "jsdom": "^31.0.1",
