@@ -6978,6 +6978,54 @@ describe("フリーボード", () => {
     }
   });
 
+  it.each([
+    { label: "付箋が無い", count: 0 },
+    { label: "案が 8 枚ある", count: 8 },
+  ])(
+    "成果から続けたルームでは、$labelときも、キャラが次の道具を差し出さない",
+    ({ count }) => {
+      vi.useFakeTimers();
+      try {
+        connectWithSnapshot(
+          Array.from({ length: count }, (_, index) =>
+            protocolNote({
+              id: `00000000-0000-4000-8000-00000000010${index}`,
+              content: `案${index + 1}`,
+            }),
+          ),
+          {
+            phase: { kind: "free" },
+            timer: { status: "idle" },
+            continuation: buildRoomContinuation(),
+          },
+        );
+        act(() => vi.advanceTimersByTime(2_000));
+        expect(screen.queryByTestId("board-character-bubble")).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("フリーボードに付箋が無いと、キャラが付箋を書くことを差し出す", () => {
+    vi.useFakeTimers();
+    try {
+      connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      act(() => vi.advanceTimersByTime(2_000));
+      expect(
+        within(screen.getByTestId("board-character-bubble")).getByRole(
+          "button",
+          { name: "付箋を書く" },
+        ),
+      ).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("付箋が無いうちは、決定するモードに入れない", () => {
     connectWithSnapshot([], {
       phase: { kind: "free" },

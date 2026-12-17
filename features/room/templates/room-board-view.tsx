@@ -1754,6 +1754,7 @@ export function RoomBoardView({
       !candidateNotes.some((note) => note.content.trim() !== ""));
   // フリーボードで、キャラが盤面の様子に合う「次の道具」を 1 つ差し出す。押すとその道具が開く。
   // スマホ縦はキャラの段を作らないので差し出さない。
+  // 成果から続けたルーム（ADR 0044）はもう決め終えているので差し出さない。
   const freeNoteCount =
     phase.kind === "free"
       ? candidateNotes.filter((note) => note.content.trim() !== "").length
@@ -1763,7 +1764,8 @@ export function RoomBoardView({
       phase.kind === "free" &&
       !isDisconnected &&
       !isPhoneBoard &&
-      !outcomePublished,
+      !outcomePublished &&
+      !continuation,
     noteCount: freeNoteCount,
     busy:
       isFreeVoting ||
