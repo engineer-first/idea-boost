@@ -634,6 +634,21 @@ export function RoomBoardHeader({
   // 広い画面の上中央の部品は、たたんで盤面を広く使える。たたんだ間は次へを右上の操作欄へ移す。
   const [stepBarFolded, setStepBarFolded] = useStepBarFolded();
   const showsStepBar = isWideBoard && !stepBarFolded;
+  const stepBarFoldRef = useRef<HTMLButtonElement>(null);
+  // たたむ・開くを押したボタンは入れ替わって消えるので、入れ替わった先へフォーカスを移す。
+  const stepBarToggledRef = useRef(false);
+  useEffect(() => {
+    if (!stepBarToggledRef.current) return;
+    stepBarToggledRef.current = false;
+    (stepBarFolded
+      ? trailGuideTriggerRef.current
+      : stepBarFoldRef.current
+    )?.focus({ preventScroll: true });
+  }, [stepBarFolded]);
+  const toggleStepBar = (folded: boolean) => {
+    stepBarToggledRef.current = true;
+    setStepBarFolded(folded);
+  };
   const isPhoneBoard = usePhoneBoard();
   // スマホ縦では、先生の吹き出しと「進め方」を現在地の右の小さなボタンにまとめる（A1）。
   const usesPhoneHint = isPhoneBoard && phase.kind === "step";
@@ -999,13 +1014,15 @@ export function RoomBoardHeader({
           >
             {stepBarFolded ? (
               // たたんだ間は、上端から下がる小さなつまみだけを残す（開く）。
+              // 帯の今のステップの代わりに、進め方を閉じたときの戻り先にもする。
               <button
+                ref={trailGuideTriggerRef}
                 type="button"
                 aria-label={t("unfoldStepBar")}
                 aria-expanded={false}
                 className="board-hud pointer-events-auto -mt-3 flex h-6 w-16 items-center justify-center rounded-b-xl border border-t-0 border-border bg-background text-muted-foreground shadow-tool hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
                 data-testid="board-step-bar-unfold"
-                onClick={() => setStepBarFolded(false)}
+                onClick={() => toggleStepBar(false)}
               >
                 <ChevronDown aria-hidden="true" className="size-4" />
               </button>
@@ -1063,12 +1080,13 @@ export function RoomBoardHeader({
                       : null}
                 </div>
                 <button
+                  ref={stepBarFoldRef}
                   type="button"
                   aria-label={t("foldStepBar")}
                   aria-expanded={true}
                   className="mx-auto flex h-4 w-10 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
                   data-testid="board-step-bar-fold"
-                  onClick={() => setStepBarFolded(true)}
+                  onClick={() => toggleStepBar(true)}
                 >
                   <ChevronUp aria-hidden="true" className="size-4" />
                 </button>

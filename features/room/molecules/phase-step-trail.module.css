@@ -30,7 +30,6 @@
   padding: 0 6px 0 4px;
   border-radius: var(--ib-rounded-full);
   font-size: 12px;
-  font-weight: 600;
   color: var(--muted-foreground);
   cursor: pointer;
 }
@@ -51,12 +50,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: var(--ib-rounded-full);
   background: var(--ib-color-surface-muted);
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 12px;
+  font-weight: 700;
   line-height: 1;
 }
 .phaseNumber > svg {
@@ -116,7 +115,8 @@
   border: 2px solid transparent;
   border-radius: var(--ib-rounded-lg);
   background: var(--ib-color-surface-muted);
-  color: var(--ib-color-line-strong);
+  /* 絵がやることの種類を伝えるので、淡い面の上でも 3:1 を超える濃さにする。 */
+  color: var(--muted-foreground);
   font-size: 14px;
   line-height: 1;
 }
@@ -199,7 +199,8 @@
   gap: 6px;
   height: 100%;
   padding-inline: 8px 12px;
-  border-radius: 10px;
+  /* 札の 2px の枠の内側に合わせる。 */
+  border-radius: calc(var(--ib-rounded-lg) - 2px);
   font: inherit;
   color: inherit;
   cursor: pointer;

@@ -2552,6 +2552,7 @@ describe("中央のステップの部品", () => {
 // 盤面を広く使えるよう、中央の部品はたたんで上端のつまみだけにできる。たたんでも次へは押せる。
 describe("中央のステップの部品をたたむ", () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.removeItem(STEP_BAR_FOLDED_STORAGE_KEY);
   });
 
@@ -2590,6 +2591,54 @@ describe("中央のステップの部品をたたむ", () => {
         name: "完了して成果を表示",
       }),
     ).toBeEnabled();
+  });
+
+  it("たたむ・開くを押すと、入れ替わった先のボタンへフォーカスを移す", () => {
+    setup({ phase: buildPhaseStep(3) });
+    fold();
+    const bar = screen.getByTestId("board-step-bar");
+    const unfold = within(bar).getByRole("button", {
+      name: "ステップの表示を開く",
+    });
+    expect(unfold).toHaveFocus();
+
+    fireEvent.click(unfold);
+    expect(
+      within(bar).getByRole("button", { name: "ステップの表示をたたむ" }),
+    ).toHaveFocus();
+  });
+
+  it("たたんだ間に自動で開いた進め方を閉じると、開くつまみへ戻る", async () => {
+    localStorage.setItem(STEP_BAR_FOLDED_STORAGE_KEY, "true");
+    localStorage.removeItem(stepGuideSeenStorageKey(ME, "3-1"));
+    // 広い画面では左上の現在地カード（狭い画面だけの部品）は描かれず、ほかの部品は描かれる。
+    vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(
+      function (this: HTMLElement) {
+        const rendered = !this.closest('[data-narrow-only="true"]');
+        return (rendered ? [new DOMRect(0, 0, 10, 10)] : []) as never;
+      },
+    );
+    render(
+      <StartPhaseProvider startPhase={3}>
+        <RoomBoardHeader
+          {...setupProps({
+            phase: buildPhaseStep(1, 3),
+            progress: {
+              ...connectedProgress(buildMembers(2, ME)),
+              connectedUserIds: [ME],
+            },
+          })}
+        />
+      </StartPhaseProvider>,
+    );
+    const guide = await screen.findByRole("dialog", {
+      name: "テーマに答える解決策を、1枚に1つ書こう。",
+    });
+    fireEvent.keyDown(guide, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      screen.getByRole("button", { name: "ステップの表示を開く" }),
+    ).toHaveFocus();
   });
 
   it("たたんだことをこの端末に覚え、開き直すまでたたんだまま出す", () => {

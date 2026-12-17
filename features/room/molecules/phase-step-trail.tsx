@@ -258,7 +258,7 @@ export function PhaseStepTrail({
       </PopoverAnchor>
       <PopoverContent
         align="center"
-        // 中央の部品の中では、帯の下のたたむつまみも覆わない。
+        // 中央の部品の中では、帯の下のたたむつまみ（高さ 16px）とその下の余白も覆わない。
         sideOffset={embedded ? 24 : 8}
         // 狭い幅でステップバーが隠れたら、浮いた中身も出さない。
         hideWhenDetached
