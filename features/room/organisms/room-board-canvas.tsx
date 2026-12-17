@@ -2981,19 +2981,20 @@ export function RoomBoardCanvas({
       <div
         className={`relative h-full min-h-80 ${isAdditionalWritingStep ? styles.additionalWritingCanvas : ""}`}
         data-testid="board-frame"
-        style={{
-          outline:
-            showPresenterViewFrame && presenterFrameColor
-              ? `7px solid ${presenterFrameColor}`
-              : undefined,
-          outlineOffset:
-            showPresenterViewFrame && presenterFrameColor ? "-7px" : undefined,
-          borderRadius:
-            showPresenterViewFrame && presenterFrameColor
-              ? "var(--ib-rounded-lg)"
-              : undefined,
-        }}
       >
+        {showPresenterViewFrame && presenterFrameColor ? (
+          // 視点を共有している間の外枠。外側の角は画面の端に合わせて四角くし、
+          // 内側だけをパネルと同じ角丸にする（外側を丸めると四隅に後ろの白が見える）。
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-[41] overflow-hidden"
+          >
+            <div
+              className="absolute inset-[7px] rounded-lg"
+              style={{ boxShadow: `0 0 0 16px ${presenterFrameColor}` }}
+            />
+          </div>
+        ) : null}
         {isPersonalNoteEntryPhase ? (
           <div
             aria-hidden="true"
