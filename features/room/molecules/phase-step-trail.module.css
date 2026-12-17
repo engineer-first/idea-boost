@@ -114,27 +114,19 @@
   width: 13px;
   height: 13px;
 }
-/* 色は今のステップにだけ使う。済みは緑のチェック、先は灰色にして、今の場所を一目で分ける。 */
 .step[data-state="done"] {
-  color: var(--muted-foreground);
+  color: var(--foreground);
 }
 .step[data-state="done"] .mark {
   background: transparent;
   color: var(--ib-color-state-decided);
 }
 .step[data-state="current"] {
-  background: var(--ib-color-primary);
-  color: var(--primary-foreground);
+  background: var(--ib-color-primary-soft);
+  color: var(--ib-color-primary-strong);
   font-weight: 700;
 }
-.step[data-state="current"] .mark {
-  background: var(--ib-color-surface);
-}
 .step[data-state="upcoming"] {
-  color: var(--muted-foreground);
-}
-.step[data-state="upcoming"] .mark {
-  background: transparent;
   color: var(--muted-foreground);
 }
 /* 今のステップは押すと進め方が開く。li の塗りいっぱいを押せる範囲にする。 */
@@ -153,10 +145,14 @@
   cursor: pointer;
 }
 .stepButton:hover {
-  background: var(--ib-color-primary-strong);
+  background: color-mix(
+    in oklab,
+    var(--ib-color-primary-strong) 8%,
+    transparent
+  );
 }
-/* 共有を終えて戻れる間の「個人」。戻るのは補助の操作なので、次への矢印の主色とも
-   今のステップの青地（白い字）とも分け、白地に青の枠・文字・矢印で押せることを示す
+/* 共有を終えて戻れる間の「個人」。戻るのは補助の操作なので、次への矢印の主色の面（青地・白）とも
+   今のステップの水色（塗りの淡い色）とも分け、白地に青の枠・文字・矢印で押せることを示す
    （DESIGN.md の補助のボタン）。枠の 1px は余白から引き、幅と高さは完了の「個人」と同じにして帯をずらさない。 */
 .step:has(> .restartButton) {
   padding: 0;
@@ -188,14 +184,10 @@
   cursor: default;
 }
 .phase:focus-visible,
+.stepButton:focus-visible,
 .restartButton:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
-}
-/* 今のステップは青地なので、枠を外へ離して地の青と重ねない。 */
-.stepButton:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 .restartButton:enabled:hover {
   background: var(--ib-color-primary-soft);
