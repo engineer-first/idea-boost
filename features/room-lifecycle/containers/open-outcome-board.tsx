@@ -54,7 +54,9 @@ export function OpenOutcomeBoard({
           return;
         }
         const href = await entryDestination(
-          `/rooms/${result.roomId}/start`,
+          // 続きのルームは開始待ちを通らないので、盤面の入口へ直接移る（開始待ちなら盤面の入口が送り直す）。
+          // 開始待ちの入口を通ると、盤面へ送り直す間に上の帯つきの空のページが一瞬挟まる。
+          `/rooms/${result.roomId}`,
           result.roomId,
           result.entryToken,
         );

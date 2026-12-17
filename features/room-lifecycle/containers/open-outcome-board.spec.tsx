@@ -42,7 +42,7 @@ it("開いたら、別のルームにいなければ続きのキャンバスへ�
   setup();
   expect(screen.getByRole("status")).toBeInTheDocument();
   await waitFor(() =>
-    expect(mocks.replace).toHaveBeenCalledWith(`/rooms/${roomId}/start`),
+    expect(mocks.replace).toHaveBeenCalledWith(`/rooms/${roomId}`),
   );
   expect(mocks.continueOnCanvas).toHaveBeenCalledExactlyOnceWith(
     origin,
@@ -82,7 +82,7 @@ it("ほかの人が用意している間は待ってからもう一度頼む", a
     setup();
     await vi.advanceTimersByTimeAsync(2_000);
     await waitFor(() =>
-      expect(mocks.replace).toHaveBeenCalledWith(`/rooms/${roomId}/start`),
+      expect(mocks.replace).toHaveBeenCalledWith(`/rooms/${roomId}`),
     );
   } finally {
     vi.useRealTimers();
