@@ -7,7 +7,7 @@
 //         node scripts/browser-related.mts --paths --base <sha>   （CI 用。spec のパスだけを1行ずつ出す）
 // 選び方: 変更したファイルから import を逆にたどり、それを使う stories の id を開く spec と、
 // spec 自身・spec が import するファイルを選ぶ。Storybook の設定・全体の CSS・依存の変更は全部を回す。
-import { execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -120,6 +120,23 @@ function git(args: string[]): string[] {
     .filter(Boolean);
 }
 
+// `python3 -m http.server` の既定（HTTP/1.0）は応答のたびに接続を閉じ、広い範囲を回すと手元の Mac の
+// 一時ポートを使い切る（#2296）。接続を使い回す --protocol は Python 3.11 からで、macOS に付く 3.9 には無い。
+const SERVER = `
+import functools, sys
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+SimpleHTTPRequestHandler.protocol_version = "HTTP/1.1"
+handler = functools.partial(SimpleHTTPRequestHandler, directory=sys.argv[1])
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), handler).serve_forever()
+`;
+
+/** build した Storybook を 127.0.0.1 で配信する。止めるのは呼び出し側。 */
+export function serveStatic(directory: string, port: number): ChildProcess {
+  return spawn("python3", ["-c", SERVER, directory, `${port}`], {
+    stdio: "ignore",
+  });
+}
+
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const baseIndex = args.indexOf("--base");
@@ -153,19 +170,7 @@ async function main(): Promise<number> {
   if (args.includes("--list")) return 0;
 
   execFileSync("npm", ["run", "build-storybook"], { stdio: "inherit" });
-  const server = spawn(
-    "python3",
-    [
-      "-m",
-      "http.server",
-      "6006",
-      "--bind",
-      "127.0.0.1",
-      "--directory",
-      "storybook-static",
-    ],
-    { stdio: "ignore" },
-  );
+  const server = serveStatic("storybook-static", 6006);
   try {
     // 便の前と同じく、スマホ幅も含めて回す。
     const test = spawn(
