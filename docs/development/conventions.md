@@ -78,6 +78,7 @@
 - API 境界で `contracts/` の zod スキーマによる入力検証と認可を強制する。
   認証が必要な箇所は毎回 `getCurrentUser()` / `getSessionFromRequest()` を通し、Proxy に頼らない。
 - API レスポンスは型付けし、最小限にする。認可変更には次節も適用する。
+- 運営者だけが使う画面・API は [admin-surface.ts](../../workers/lib/admin-surface.ts) に足し、管理の Worker（admin.ideaboost.dev）から出す。公開の Worker から管理の API を呼ばない（[ADR 0071](../adr/0071-admin-origin-behind-access.md)、[管理の口](../operations/admin-origin.md)）。
 
 ## 共有状態と認可
 

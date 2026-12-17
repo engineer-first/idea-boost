@@ -33,6 +33,8 @@ npx wrangler whoami
 
 `/admin`（管理の概要）は権限に応じて見える数字が変わる。権限がない項目は値を返さない。
 
+管理の画面は <https://admin.ideaboost.dev> でも開ける（手前に Cloudflare Access。[管理の口](admin-origin.md)）。
+
 3権限は独立している。成果の閲覧者に意見の閲覧権限を自動付与しない。
 `/admin/access` では従来の `shared_outcomes:manage_access` を管理者資格として使い、成果・意見の閲覧権限をそれぞれ付与・取消できる。管理権限自体はGUIでは変更できない。
 
