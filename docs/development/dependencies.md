@@ -61,7 +61,7 @@ assemblyscriptの注：`readme-runtime.json` のビルドコマンドの版だ�
 
 依存更新PRには `dependencies` ラベルが付く。ループの build が拾うのは、**自動マージの対象外のPR**（1時間動かなければ）と、**自動マージを予約したが必須チェックが落ちたか競合したPR**（15分）。auto-mergeを待っているPRでは、precheckがループを起こさない。ただし必須チェックが全部終わったのに1時間マージされないPR（取り消された重複実行が必須チェックに残る等）と、チェックが終わらないまま1日動かないPRは拾う（`scripts/loop/precheck.mts` の `isStalledPr`、[build.md の止まっているPRを流すとき](../loop/prompts/build.md#止まっている-pr-を流すとき)）。人の指示は要らない。Renovateのマージはdevelopへのマージ通知（Discord）から外す。本番公開はループの列車（[列車の決まり](../loop/reference.md#列車の決まり)）が行う。
 
-拾ったPRは次のどれかで終える。開いたまま残さない。止めるかは rebase の前に決め、止めるならRenovateのブランチへpushしない。それ以外はRenovateのブランチへ直接pushしてよい。本文はRenovateが管理するので書き換えず、リスク段階・直した内容・検証結果をコメントに書く。その部品が止めたルールの `description` で外す条件に名指しされていれば、同じ周回で[止めたルールを外す](#止めたルールを外す)も確かめる。
+拾ったPRは、下の閉じる条件に当たれば閉じ、当たらなければ次のどれかで終える。開いたまま残さない。止めるかは rebase の前に決め、止めるならRenovateのブランチへpushしない。それ以外はRenovateのブランチへ直接pushしてよい。本文はRenovateが管理するので書き換えず、リスク段階・直した内容・検証結果をコメントに書く。その部品が止めたルールの `description` で外す条件に名指しされていれば、同じ周回で[止めたルールを外す](#止めたルールを外す)も確かめる。
 
 1. **確かめてマージする。** リリースノート・移行ガイドの破壊的変更を、このリポジトリでの使い方（`git grep` で探した利用箇所、workflowの入力値・イベント）と突き合わせ、必須チェックと変更範囲に応じた検証（[検証](#検証)）が成功してからauto-mergeを予約する。`workflow_run`・Pagesのworkflowはdefault branchの定義で動き、PRのCIでは確かめられない。マージ後の最初の実行で確認する
 2. **直してマージする。** 同じブランチで設定・コード・テストを直す。関係する部品のPRは1つにまとめてよい。テストが落ちたら、上流の不具合か、こちらのテストの前提かを切り分ける（jsdom 31 #1076 はこちらの前提だった）。検査を緩めて通さない。まとめPRは1つの部品の失敗で全体が止まるので、必要な修正をそのブランチへ足すか、developで先に直す
@@ -70,7 +70,7 @@ assemblyscriptの注：`readme-runtime.json` のビルドコマンドの版だ�
 止めたPRは、Renovateが次の実行で閉じる。Renovate以外がpushしていなければ題名に「- autoclosed」を付けて閉じ、pushしていれば閉じずに「- abandoned」を付ける。build が拾ったPRが次のどちらかなら、閉じてブランチを消す。
 
 - 題名に「- abandoned」がある
-- PRが上げる版が、別のPRですべてdevelopに入っている（`package.json` とlockfileの版で確かめる）。同じブランチ（`renovate/patch-updates` など）に入る次の更新があるあいだ、Renovateは「- abandoned」を付けず、Renovate以外がpushしたブランチも更新しない。待つと、そのまとめの更新が全部止まる（#2236）
+- PRが上げる版が、別のPRですべてdevelopに入っている（PRが変える版の指定を、`package.json`・lockfile・`mise.toml`・workflowなど書き場所ごとにすべて確かめる）。同じブランチ（`renovate/patch-updates` など）に入る次の更新があるあいだ、Renovateは「- abandoned」を付けず、Renovate以外がpushしたブランチも更新しない。待つと、そのまとめの更新が全部止まる（#2236）
 
 それ以外のPRは手で閉じない。Renovateは閉じたPRの題名を覚えて、同じ更新（メジャーならその系列すべて）を二度と出さないため。
 
