@@ -151,15 +151,19 @@ export type RoomSocket = {
 
 // 予告（phase:notice）は advance-notice.spec.ts で検証する。ほかのシナリオでは
 // 既定で予告を受信列に入れず、誰かが押した・投票がそろった予告は残り時間を待たずに
-// 時間が過ぎたことにする。時間切れの予告は勝手に進めない（時間切れ後の操作を
-// 検証するシナリオを進めてしまわないため）。予告を検証するときは
-// notices: "deliver" を渡す。
+// 時間が過ぎたことにする。時間切れと全員の発表が終わった予告は勝手に進めない
+// （時間切れ後・一巡後の操作を検証するシナリオを進めてしまわないため）。予告を
+// 検証するときは notices: "deliver" を渡す。
 export function settleAdvanceNoticeForTest(
   roomId: string,
   message: { type: string; notice?: { trigger?: string } | null },
 ): boolean {
   if (message.type !== "phase:notice") return false;
-  if (message.notice && message.notice.trigger !== "timer")
+  if (
+    message.notice &&
+    message.notice.trigger !== "timer" &&
+    message.notice.trigger !== "sharing"
+  )
     void elapseAdvanceNoticeForTest(roomId).catch(() => {});
   return true;
 }

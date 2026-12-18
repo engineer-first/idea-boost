@@ -15,7 +15,6 @@ const meta = {
       lastSeenAt: Date.now(),
     },
     isIdle: false,
-    labelOffset: 0,
   },
   decorators: [
     (Story) => (
@@ -51,26 +50,31 @@ export const IdleLowVisibility: Story = {
   },
 };
 
-export const LongNameAtSamePosition: Story = {
+// 名前の長さ・文字の種類が違っても、矢印の先から札までの距離は同じ。
+const NAME_SAMPLES = [
+  "あ",
+  "まめ",
+  "とても長い名前のさんかしゃ",
+  "Alexandria Montgomery-Fitzgerald",
+  "🍙おにぎり🍙",
+];
+
+export const NameLengths: Story = {
   render: (args) => (
     <>
-      <RemoteCursor
-        {...args}
-        cursor={{
-          ...args.cursor,
-          name: "A Participant With An Extremely Long Display Name",
-        }}
-      />
-      <RemoteCursor
-        {...args}
-        cursor={{
-          ...args.cursor,
-          userId: "33333333-3333-4333-8333-333333333333",
-          name: "Hanako Sato",
-          color: "blue",
-        }}
-        labelOffset={1}
-      />
+      {NAME_SAMPLES.map((name, index) => (
+        <RemoteCursor
+          key={name}
+          {...args}
+          cursor={{
+            ...args.cursor,
+            userId: `22222222-2222-4222-8222-22222222222${index}`,
+            name,
+            x: 40 + index * 200,
+            y: 60,
+          }}
+        />
+      ))}
     </>
   ),
 };

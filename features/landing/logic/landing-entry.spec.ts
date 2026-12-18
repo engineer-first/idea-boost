@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { getLandingEntry } from "./landing-entry";
+import { getLandingEntry, landingLinkPrefetch } from "./landing-entry";
 
 it.each([
   undefined,
@@ -72,4 +72,16 @@ it("未ログインでも招待の参加確認へ直接進み、ログイン導�
     showCodeEntry: false,
     loginHref: "/login?next=%2Finvite%2FABC123",
   });
+});
+
+it("ログインの画面へ進むボタンだけ、画面を丸ごと先読みする", () => {
+  expect(landingLinkPrefetch(getLandingEntry(false).href)).toBe(true);
+  expect(landingLinkPrefetch(getLandingEntry(true).loginHref)).toBe(true);
+  expect(landingLinkPrefetch(getLandingEntry(false, "/rooms/abc").href)).toBe(
+    true,
+  );
+  expect(landingLinkPrefetch(getLandingEntry(true).href)).toBeUndefined();
+  expect(
+    landingLinkPrefetch(getLandingEntry(false, "/invite/ABC123").href),
+  ).toBeUndefined();
 });

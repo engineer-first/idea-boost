@@ -72,3 +72,43 @@ rule:
       has:
         field: name
         regex: ^overlaps$
+---
+# ボタンの名前や説明をブラウザの title で出すと、出るまで 1 秒ほど待たされ、見た目も道具欄のヒントとそろわない。
+id: button-hint-through-shared-component
+language: tsx
+severity: error
+message: ボタンに title を書かない。名前や説明のヒントは Hint で出す
+note: |
+  `import { Hint } from "@/components/ui/tooltip"` で `<Hint label={…}><button …/></Hint>`。
+  見た目・出るまでの時間・キーボード・タッチの決まりは DESIGN.md の「ヒント」。
+rule:
+  kind: jsx_attribute
+  has:
+    kind: property_identifier
+    regex: ^title$
+  inside:
+    any:
+      - kind: jsx_opening_element
+      - kind: jsx_self_closing_element
+    has:
+      field: name
+      regex: ^(button|Button|[A-Za-z]*Trigger)$
+---
+# ヒントの組み立て（Tooltip・TooltipTrigger・TooltipContent）は Hint の 1 か所に置く。
+# 画面ごとに組むと、出る条件や見た目が少しずつずれる。
+id: tooltip-through-hint
+language: tsx
+severity: error
+ignores:
+  - components/ui/tooltip.tsx
+message: Tooltip・TooltipTrigger・TooltipContent を直接組まない。ヒントは Hint で出す
+note: |
+  `import { Hint } from "@/components/ui/tooltip"` で `<Hint label={…} side="right"><Button …/></Hint>`。
+  並んだボタンは TooltipProvider で包むと、隣へ移ったときに待たずに出る。
+rule:
+  any:
+    - kind: jsx_opening_element
+    - kind: jsx_self_closing_element
+  has:
+    field: name
+    regex: ^(Tooltip|TooltipTrigger|TooltipContent)$

@@ -63,7 +63,7 @@ it("文書がそろうまでは読み込み中にし、そろったら節を出�
   );
   const fake = connected({ synced: false });
   render(<OutcomePrd roomId="room" connect={fake.connect} />);
-  expect(await screen.findByText("PRD の下書きを読み込み中…")).toBeVisible();
+  expect(await screen.findByText("企画書の下書きを読み込み中…")).toBeVisible();
   expect(screen.queryByRole("group", { name: "課題" })).toBeNull();
   act(() => {
     fake.text("problem").insert(0, "仲間が見つからない");
@@ -80,7 +80,7 @@ it("文書がそろうまでは読み込み中にし、そろったら節を出�
   expect(within(users).getByRole("textbox")).toBeVisible();
   expect(within(users).queryByRole("button")).toBeNull();
   expect(screen.queryByText("誰の、どんな困りごとを解くか。")).toBeNull();
-  expect(screen.queryByRole("heading", { name: "PRD の下書き" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "企画書の下書き" })).toBeNull();
   expect(screen.queryByRole("button", { name: "保存する" })).toBeNull();
   act(() => fake.text("users").insert(0, "通勤する人"));
   expect(await within(users).findByText("通勤する人")).toBeVisible();
@@ -123,7 +123,11 @@ it("いま一緒に開いている人を、名前と付箋の色で出す", asyn
   act(() => {
     const awareness = fake.state.awareness;
     if (!awareness) throw new Error("つないでいません");
-    awareness.states.set(7, { user: { name: "Guest", colorId: "blue" } });
+    // 開いている人（reading）の状態。名前と色 ID はサーバーが付ける。
+    awareness.states.set(7, {
+      user: { name: "Guest", colorId: "blue" },
+      reading: true,
+    });
     awareness.meta.set(7, { clock: 1, lastUpdated: Date.now() });
     awareness.emit("change", [
       { added: [7], updated: [], removed: [] },
@@ -175,7 +179,7 @@ it("サーバーが閉じたら書けないことを知らせ、読み込み直�
     for (const listener of fake.state.closed) listener(4401);
   });
   const alert = await screen.findByRole("alert");
-  expect(alert).toHaveTextContent("この PRD に書けなくなりました");
+  expect(alert).toHaveTextContent("この企画書に書けなくなりました");
   fireEvent.click(screen.getByRole("button", { name: "読み込み直す" }));
   expect(reload).toHaveBeenCalled();
   // 届いていた本文は読めるまま残し、書けないようにする。
@@ -256,12 +260,12 @@ it("しばらくつながらなければ、つながらないことを知らせ�
     vi.stubGlobal("location", { ...window.location, reload });
     const fake = connected({ synced: false });
     render(<OutcomePrd roomId="room" connect={fake.connect} />);
-    await screen.findByText("PRD の下書きを読み込み中…");
+    await screen.findByText("企画書の下書きを読み込み中…");
     act(() => {
       vi.advanceTimersByTime(15_000);
     });
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("PRD の下書きにつながりません");
+    expect(alert).toHaveTextContent("企画書の下書きにつながりません");
     fireEvent.click(screen.getByRole("button", { name: "読み込み直す" }));
     expect(reload).toHaveBeenCalled();
     // 後からつながれば、そのまま書ける。
@@ -293,7 +297,7 @@ it("節の入力欄で「/」から決めた課題を入れる", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data)));
   const fake = connected({ synced: false });
   render(<OutcomePrd roomId="room" connect={fake.connect} />);
-  await screen.findByText("PRD の下書きを読み込み中…");
+  await screen.findByText("企画書の下書きを読み込み中…");
   act(() => {
     fake.text("problem").insert(0, data.sections[0].body);
     for (const listener of fake.state.sync) listener(true);

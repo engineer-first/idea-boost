@@ -20,7 +20,6 @@ function bandProps(
     initiatorName: "あおい",
     phase: { kind: "step", phase: 1, step: 1 } as const,
     endsAt: NOW + 5000,
-    durationMs: 5000,
     serverOffsetMs: 0,
     stop: { kind: "hold" as const, onStop: vi.fn() },
     ...overrides,
@@ -80,6 +79,7 @@ describe("AdvanceNoticeBand", () => {
   it.each([
     ["self", "あなたが進めます", "まって！", "hold"],
     ["votes", "全員の投票がそろいました", "まって！", "hold"],
+    ["sharing", "全員の発表が終わりました", "まって！", "hold"],
     ["timer", "時間になりました", "＋1分", "extend"],
   ] as const)(
     "きっかけが %s のときは「%s」と出し、止めるボタンは「%s」にする",
@@ -128,6 +128,50 @@ describe("AdvanceNoticeBand", () => {
     expect(screen.getByTestId("advance-notice-seconds")).toHaveTextContent("0");
   });
 
+  // 輪の減り方は、予告ごとの長さを受け取らず、どの予告でも同じ 5 秒（ADVANCE_NOTICE_MS）で出す。
+  it.each(["member", "self", "votes", "timer"] as const)(
+    "%s の予告の輪は、5 秒を満杯として残り時間の分だけ残す",
+    (cause) => {
+      setup({ cause });
+      const ratio = () =>
+        Number(
+          screen
+            .getByTestId("advance-notice-seconds")
+            .parentElement?.style.getPropertyValue("--left-ratio"),
+        );
+      expect(ratio()).toBe(1);
+      act(() => {
+        vi.advanceTimersByTime(2600);
+      });
+      expect(ratio()).toBeCloseTo(0.48, 1);
+      act(() => {
+        vi.advanceTimersByTime(2600);
+      });
+      expect(ratio()).toBe(0);
+    },
+  );
+
+  // 輪は数字の更新（0.2 秒ごと）を待たず、描画のたびに少しずつ減らす（かくかくさせない）。
+  it("輪は数字の更新の間も、描画ごとに滑らかに減る", () => {
+    setup({ endsAt: NOW + 5000 });
+    const ratio = () =>
+      Number(
+        screen
+          .getByTestId("advance-notice-seconds")
+          .parentElement?.style.getPropertyValue("--left-ratio"),
+      );
+    const seen: number[] = [];
+    for (let frame = 0; frame < 10; frame += 1) {
+      act(() => {
+        vi.advanceTimersByTime(16);
+      });
+      seen.push(ratio());
+    }
+    // 160ms の間に、輪は何度も違う値を通る。
+    expect(new Set(seen).size).toBeGreaterThan(5);
+    expect(seen.at(-1)).toBeCloseTo(1 - 160 / 5000, 2);
+  });
+
   it("残り秒は読み上げの対象にしない", () => {
     setup();
     expect(screen.getByTestId("advance-notice-seconds")).toHaveAttribute(
@@ -166,6 +210,7 @@ describe("AdvanceNoticeBand", () => {
   it.each([
     ["ほかの人が押した", "まって！", "member", "hold"],
     ["全員の投票がそろった", "まって！", "votes", "hold"],
+    ["全員の発表が終わった", "まって！", "sharing", "hold"],
     ["時間切れの", "＋1分", "timer", "extend"],
   ] as const)(
     "%s予告では、フォーカスが行き場を失っていても「%s」へ移さない",
@@ -196,6 +241,28 @@ describe("フリーボードからの予告", () => {
     expect(band).toHaveTextContent("3-5 決定");
     expect(band).toHaveTextContent("結果を見て、アイデアを1つ決める");
     expect(band).toHaveTextContent("いまは、話せる付箋が出ていれば大丈夫");
+    fireEvent.click(screen.getByRole("button", { name: "まって！" }));
+    expect(props.stop?.onStop).toHaveBeenCalledOnce();
+  });
+});
+
+describe("決選投票の予告", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("行き先を決選投票として示し、次のステップの名前と説明は出さない。止めるのは「まって！」", () => {
+    const props = setup({
+      phase: { kind: "step", phase: 1, step: 5 },
+      runoff: true,
+    });
+    const band = screen.getByRole("status");
+    expect(band).toHaveTextContent("決選投票");
+    expect(band).not.toHaveTextContent("2-1");
     fireEvent.click(screen.getByRole("button", { name: "まって！" }));
     expect(props.stop?.onStop).toHaveBeenCalledOnce();
   });

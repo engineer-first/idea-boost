@@ -8,6 +8,7 @@ import type { OutcomeItemKey } from "@/contracts/canvas-continuation";
 import type { GraphContextItem } from "@/contracts/outcome-graph";
 import type { Note } from "@/features/notes";
 import {
+  askAnchors,
   boardPickKind,
   type DecisionPickKey,
   decisionPickKey,
@@ -381,6 +382,21 @@ export function useBoardAsk(options: BoardAskOptions): BoardAsk {
     return {
       chips,
       boxes,
+      anchors: askAnchors(chips.map((chip) => chip.key)),
+      anchorBox: (key) => {
+        const parsed = boardPickKind(key);
+        if (!parsed) return null;
+        if (parsed.kind === "note") {
+          const note = sharedNotes.find((item) => item.id === parsed.id);
+          return note ? noteBox(note) : null;
+        }
+        if (parsed.kind === "image") {
+          const image = images.find((item) => item.id === parsed.id);
+          return image ? imageBox(image) : null;
+        }
+        const card = cardKeyOf(key);
+        return card ? cardBox(card) : null;
+      },
       context: (): GraphContextItem[] => {
         const { imageTexts, outcomeTexts } = latest.current;
         return [

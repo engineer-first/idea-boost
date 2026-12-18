@@ -10,15 +10,19 @@ const meta = {
   component: ContinuationCards,
   decorators: [
     (Story) => (
+      // 重ねた札はサーバーの列（fixture は x = 152, y = 300）の右上にそろえて左へ広がるので、枠の中へずらす。
       <div
         style={{
           position: "relative",
-          width: 420,
-          height: 900,
+          width: 580,
+          height: 660,
+          overflow: "hidden",
           background: "var(--ib-color-canvas)",
         }}
       >
-        <Story />
+        <div style={{ position: "absolute", left: 180, top: -260 }}>
+          <Story />
+        </div>
       </div>
     ),
   ],
@@ -30,8 +34,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 成果から続けたフリーボードの左に並ぶ、決定の札と戻る道。 */
+/** 成果から続けたフリーボードの左に重ねて置く、決定の札。採用したアイデアがいちばん手前で大きい。 */
 export const Default: Story = {};
+
+/** 課題・問いが長いと、その本文が隠れない所まで手前の札を下げる。アイデアが長いと札を伸ばす。 */
+export const LongTexts: Story = {
+  name: "長い文",
+  args: {
+    continuation: buildRoomContinuation({
+      cards: buildContinuationCards([
+        "サークルの新歓の準備がいつも直前になり、当日に足りない物が見つかって買いに走っている",
+        "どうすれば、前の日のうちに全員が自分の持ち物を確かめ終えられるだろうか",
+        "前日の夕方に、担当ごとの持ち物を写真つきで知らせて、確かめたら印を付けてもらう",
+      ]),
+    }),
+  },
+};
 
 /** アイデアから始めた成果は、アイデアの札 1 枚だけ。 */
 export const IdeaOnly: Story = {

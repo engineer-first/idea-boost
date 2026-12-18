@@ -513,6 +513,7 @@ export class CompletedRoomStorage {
         for (const table of [
           "notes",
           "board_strokes",
+          "board_shapes",
           "board_images",
           "board_image_counter",
           "board_branches",
@@ -522,6 +523,11 @@ export class CompletedRoomStorage {
           "decisions",
           "note_votes",
           "note_vote_stickers",
+          "note_previous_votes",
+          "runoff_candidates",
+          "note_comments",
+          // フリーボードで消した付箋の控え（本文・票・コメントを含む）。
+          "deleted_notes",
           "note_content_receipts",
           "note_content_versions",
           "note_content_history",
@@ -549,9 +555,11 @@ export class CompletedRoomStorage {
           "outcome_follow_through",
           "outcome_prd_versions",
           "outcome_prd_doc_updates",
+          "outcome_graph_answer_edits",
           "outcome_graph_answers",
           "outcome_graph_mockups",
           "outcome_graph_contexts",
+          "outcome_graph_anchors",
           "outcome_graph_cards",
           "auto_groupings",
           // 成果から続けたルームの受付と、続きのルームが持つ決定の写し（ADR 0044）。

@@ -13,7 +13,9 @@ import {
   listOrderedFlowSteps,
   nextFlowPhase,
   previousFlowPhaseOfKind,
+  QUESTION_GROUP_STEP,
   readFlowSteps,
+  recommendedFlowSteps,
   stepNameKeyOf,
   withStepKind,
 } from "./flow-steps";
@@ -381,5 +383,60 @@ describe("投票・2軸・決定を通った後の整理", () => {
     expect(isGroupingLockedStep(step(2, 2), steps)).toBe(false);
     expect(isGroupingLockedStep(step(2, 3), steps)).toBe(false);
     expect(isGroupingLockedStep({ kind: "free" }, steps)).toBe(false);
+  });
+});
+
+describe("おすすめの並び（問いのフェーズにもグループ化を持つ）", () => {
+  it("既定の並びの、問いの共有（2-2）のすぐ後ろにグループ化を足す", () => {
+    const steps = recommendedFlowSteps(1);
+    expect(FlowStepsSchema.safeParse(steps).success).toBe(true);
+    expect(steps.map((step) => step.id)).toEqual([
+      "1-1",
+      "1-2",
+      "1-3",
+      "1-4",
+      "1-5",
+      "2-1",
+      "2-2",
+      QUESTION_GROUP_STEP.id,
+      "2-3",
+      "2-4",
+      "3-1",
+      "3-2",
+      "3-3",
+      "3-4",
+      "3-5",
+    ]);
+    expect(steps[7]).toEqual({ id: "xgroup2", phase: 2, kind: "group" });
+  });
+
+  it("アイデアから始めると問いのフェーズを通らないので、既定の並びと同じ", () => {
+    expect(recommendedFlowSteps(3)).toEqual(defaultFlowSteps([], 3));
+  });
+
+  it("問いのグループ化は、課題のグループ化（1-3）の名前・案内・既定の時間を使う", () => {
+    const group = listOrderedFlowSteps(recommendedFlowSteps(1)).find(
+      (step) => step.id === QUESTION_GROUP_STEP.id,
+    );
+    expect(group).toMatchObject({ phase: 2, step: 3, positionKey: "2-3" });
+    expect(
+      stepNameKeyOf({ phase: 2, step: 3, kind: "group", key: "xgroup2" }),
+    ).toBe("1-3");
+  });
+
+  it("並びを持たない今のルーム・残した流れは、問いのグループ化の無い今の並びのまま読む", () => {
+    expect(
+      readFlowSteps({ skippedSteps: [], startPhase: 1 }).map((step) => step.id),
+    ).not.toContain(QUESTION_GROUP_STEP.id);
+    expect(
+      listOrderedFlowSteps(readFlowSteps({ skippedSteps: [], startPhase: 1 }))
+        .filter((step) => step.phase === 2)
+        .map((step) => [step.positionKey, step.kind]),
+    ).toEqual([
+      ["2-1", "write"],
+      ["2-2", "share"],
+      ["2-3", "vote"],
+      ["2-4", "decide"],
+    ]);
   });
 });

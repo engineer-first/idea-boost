@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import { boardEventBoundary } from "../logic/board-event-boundary";
 import { type PrdView, PrdViewSwitch } from "./prd-view-switch";
 
@@ -35,17 +36,18 @@ export function PrdSidePanel({
           {t("title")}
         </h2>
         <PrdViewSwitch current="side" onChange={onViewChange} />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="min-h-11 min-w-11"
-          aria-label={t("closeSide")}
-          title={t("closeSide")}
-          onClick={onClose}
-        >
-          <X aria-hidden="true" />
-        </Button>
+        <Hint label={t("closeSide")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="min-h-11 min-w-11"
+            aria-label={t("closeSide")}
+            onClick={onClose}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </Hint>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{children}</div>
     </aside>

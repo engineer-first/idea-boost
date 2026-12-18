@@ -1,8 +1,10 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
-  CONTINUATION_BACK_LINK_HEIGHT,
   CONTINUATION_ELSEWHERE_REASON,
+  CONTINUATION_HEADROOM_HEIGHT,
+  PRD_CARD_MAX_WIDTH,
+  PRD_CARD_MIN_WIDTH,
 } from "../contracts/canvas-continuation";
 import { FREE_BOARD_NOTE_LIMIT } from "../contracts/free-board-placement";
 import { GRAPH_CARDS_MAX } from "../contracts/outcome-graph";
@@ -134,6 +136,21 @@ describe("成果からキャンバスで続ける", () => {
         ],
       },
     });
+    // 管理の概要で別の利用として数えないよう、D1 の成果の行に元の成果を写す。
+    expect(
+      await env.DB.prepare(
+        "SELECT continuation_of FROM shared_outcomes WHERE room_id=?",
+      )
+        .bind(first)
+        .first(),
+    ).toEqual({ continuation_of: origin.roomId });
+    expect(
+      await env.DB.prepare(
+        "SELECT continuation_of FROM shared_outcomes WHERE room_id=?",
+      )
+        .bind(origin.roomId)
+        .first(),
+    ).toEqual({ continuation_of: null });
     // 元の成果は続きのルームを 1 つだけ覚える。
     await runInRoomDO(origin.roomId, (_instance, state) => {
       expect(
@@ -529,6 +546,159 @@ describe("成果からキャンバスで続ける", () => {
       y: 400,
     });
     again.close();
+  });
+
+  it("在籍者は PRD の札の幅を変えられ、全員と入り直した人に届く。その後に動かしても幅は残る", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const first = await connectRoomAs(host, roomId);
+    await first.next();
+    const second = await connectRoomAs(guest, roomId);
+    await second.next();
+    const nextOf = async (
+      socket: Awaited<ReturnType<typeof connectRoomAs>>,
+      type: string,
+    ) => {
+      let message = (await socket.next()) as { type: string };
+      while (message.type !== type && message.type !== "error")
+        message = (await socket.next()) as { type: string };
+      return message as Record<string, unknown>;
+    };
+    first.ws.send(JSON.stringify({ type: "prd-card:place", x: 100, y: 200 }));
+    for (const socket of [first, second])
+      await nextOf(socket, "prd-card:updated");
+    second.ws.send(
+      JSON.stringify({ type: "prd-card:resize", x: 40, y: 80, width: 720 }),
+    );
+    for (const socket of [first, second]) {
+      // 幅は札とは別の知らせで配り、続けて今までの形で位置を配る（幅を知らない前の版の画面は位置だけ受け取る）。
+      expect(await nextOf(socket, "prd-card:resized")).toEqual({
+        type: "prd-card:resized",
+        card: { x: 40, y: 80 },
+        width: 720,
+      });
+      expect(await socket.next()).toEqual({
+        type: "prd-card:updated",
+        card: { x: 40, y: 80 },
+      });
+    }
+    first.ws.send(JSON.stringify({ type: "prd-card:move", x: 300, y: 400 }));
+    expect(await nextOf(second, "prd-card:updated")).toEqual({
+      type: "prd-card:updated",
+      card: { x: 300, y: 400 },
+    });
+    first.close();
+    second.close();
+    const again = await connectRoomAs(guest, roomId);
+    expect(await again.next()).toMatchObject({
+      prdCard: { x: 300, y: 400 },
+      prdCardWidth: 720,
+    });
+    again.close();
+  });
+
+  it("幅を変えていない PRD の札は、入室時の状態に幅を入れない（今までと同じ形で届く）", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    const socket = await connectRoomAs(host, roomId);
+    await socket.next();
+    socket.ws.send(JSON.stringify({ type: "prd-card:place", x: 100, y: 200 }));
+    let placed = (await socket.next()) as { type: string };
+    while (placed.type !== "prd-card:updated")
+      placed = (await socket.next()) as { type: string };
+    expect(placed).toEqual({
+      type: "prd-card:updated",
+      card: { x: 100, y: 200 },
+    });
+    socket.close();
+    const again = await connectRoomAs(host, roomId);
+    const snapshot = (await again.next()) as Record<string, unknown>;
+    expect(snapshot.prdCard).toEqual({ x: 100, y: 200 });
+    expect(snapshot).not.toHaveProperty("prdCardWidth");
+    again.close();
+  });
+
+  it("札が無い・閉じた続きのルームでは PRD の札の幅を変えられず、下限より狭い・上限より広い幅は受け付けない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    const socket = await connectRoomAs(host, roomId);
+    await socket.next();
+    const nextReply = async () => {
+      let message = (await socket.next()) as { type: string };
+      while (message.type !== "error" && message.type !== "prd-card:updated")
+        message = (await socket.next()) as { type: string };
+      return message;
+    };
+    const resize = (width: number) =>
+      socket.ws.send(
+        JSON.stringify({ type: "prd-card:resize", x: 0, y: 0, width }),
+      );
+    resize(720);
+    expect(await nextReply()).toMatchObject({
+      type: "error",
+      code: "forbidden",
+    });
+    socket.ws.send(JSON.stringify({ type: "prd-card:place", x: 0, y: 0 }));
+    expect(await nextReply()).toMatchObject({ type: "prd-card:updated" });
+    for (const width of [PRD_CARD_MIN_WIDTH - 1, PRD_CARD_MAX_WIDTH + 1]) {
+      resize(width);
+      expect(await nextReply()).toMatchObject({ type: "error" });
+    }
+    await runInRoomDO(roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE room_creation_marker SET closed = 1 WHERE id = 1",
+      );
+    });
+    resize(720);
+    expect(await nextReply()).toMatchObject({
+      type: "error",
+      code: "forbidden",
+    });
+    socket.close();
+    await runInRoomDO(roomId, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT width FROM continuation_prd_card")
+          .toArray(),
+      ).toEqual([{ width: null }]);
+    });
+  });
+
+  it("在籍者でなくなった人は、つながったままでも PRD の札の幅を変えられない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const mine = await connectRoomAs(host, roomId);
+    await mine.next();
+    mine.ws.send(JSON.stringify({ type: "prd-card:place", x: 0, y: 0 }));
+    let placed = (await mine.next()) as { type: string };
+    while (placed.type !== "prd-card:updated")
+      placed = (await mine.next()) as { type: string };
+    const theirs = await connectRoomAs(guest, roomId);
+    await theirs.next();
+    await runInRoomDO(roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "DELETE FROM members WHERE user_id = ?",
+        guest.sub,
+      );
+    });
+    theirs.ws.send(
+      JSON.stringify({ type: "prd-card:resize", x: 0, y: 0, width: 720 }),
+    );
+    let message = (await theirs.next()) as { type: string };
+    while (message.type !== "error" && message.type !== "prd-card:updated")
+      message = (await theirs.next()) as { type: string };
+    expect(message).toMatchObject({ type: "error", code: "forbidden" });
+    mine.close();
+    theirs.close();
+    await runInRoomDO(roomId, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT width FROM continuation_prd_card")
+          .toArray(),
+      ).toEqual([{ width: null }]);
+    });
   });
 
   it("一区切りの案内を見たことは人ごとに覚え、入り直しても本人にだけ出さない", async () => {
@@ -1040,7 +1210,45 @@ describe("成果からキャンバスで続ける", () => {
     });
   });
 
-  it("抜けた人の、一区切りの案内を見た印は、抜けたときに消す（後で退会しても届かないため）", async () => {
+  it("一区切りの案内を見た印は、別のルームに入って抜けた扱いになっても残り、盤面に戻っても出さない", async () => {
+    const origin = await complete();
+    const roomId = await readyRoomId(await continueAs(host, origin.roomId));
+    await readyRoomId(await continueAs(guest, origin.roomId));
+    const first = await connectRoomAs(guest, roomId);
+    await first.next();
+    first.ws.send(JSON.stringify({ type: "outcome-break:seen" }));
+    expect(await first.next()).toMatchObject({ type: "outcome-break:updated" });
+    first.close();
+    // 別のルームに入ると、盤面からは抜けた扱いになる。
+    const other = await createRoomAs(outsider);
+    expect(
+      await accountStub(env, guest.sub).prepare(
+        guest.sub,
+        { kind: "join", code: other.inviteCode },
+        true,
+        crypto.randomUUID(),
+      ),
+    ).toMatchObject({ kind: "ready" });
+    expect(
+      await runInRoomDO(other.roomId, (instance) =>
+        instance.isMember(guest.sub),
+      ),
+    ).toBe(true);
+    expect(
+      await runInRoomDO(roomId, (instance) => instance.isMember(guest.sub)),
+    ).toBe(false);
+    // 読むだけの表示の「盤面を開く」で戻る。
+    expect(await readyRoomId(await continueAs(guest, origin.roomId))).toBe(
+      roomId,
+    );
+    const back = await connectRoomAs(guest, roomId);
+    expect(
+      ((await back.next()) as Record<string, unknown>).outcomeBreakSeen,
+    ).toBe(true);
+    back.close();
+  });
+
+  it("盤面を抜けた後に退会しても、元の成果から盤面へ届けて、一区切りの印と入れる人の写しを消す", async () => {
     const origin = await complete();
     const roomId = await readyRoomId(await continueAs(host, origin.roomId));
     await readyRoomId(await continueAs(guest, origin.roomId));
@@ -1051,11 +1259,25 @@ describe("成果からキャンバスで続ける", () => {
         host.sub,
       );
       await instance.leave(guest.sub);
+    });
+    // 抜けた後の退会は、元の成果のルームにだけ届く。
+    await runInRoomDO(origin.roomId, (instance) =>
+      instance.forgetAccount(guest.sub),
+    );
+    await runInRoomDO(roomId, (_instance, state) => {
       expect(
         state.storage.sql
           .exec("SELECT user_id FROM outcome_break_seen")
           .toArray(),
       ).toEqual([{ user_id: host.sub }]);
+      expect(
+        state.storage.sql
+          .exec(
+            "SELECT 1 FROM room_continuation_viewers WHERE user_id=?",
+            guest.sub,
+          )
+          .toArray(),
+      ).toEqual([]);
     });
   });
 
@@ -1145,7 +1367,7 @@ describe("成果からキャンバスで続ける", () => {
     expect(reply.type).toBe("note:inserted");
   });
 
-  it("付箋の置き場所を探すときは、札の上の「成果の画面へ」の帯も避ける", async () => {
+  it("付箋の置き場所を探すときは、札の上の札の上に空けた帯も避ける", async () => {
     const origin = await complete();
     const roomId = await readyRoomId(await continueAs(host, origin.roomId));
     await runInRoomDO(roomId, (_instance, state) => {
@@ -1160,8 +1382,8 @@ describe("成果からキャンバスで続ける", () => {
       )[0];
       expect(footprints).toContainEqual({
         x: first.x,
-        y: first.y - CONTINUATION_BACK_LINK_HEIGHT,
-        height: CONTINUATION_BACK_LINK_HEIGHT,
+        y: first.y - CONTINUATION_HEADROOM_HEIGHT,
+        height: CONTINUATION_HEADROOM_HEIGHT,
       });
     });
   });

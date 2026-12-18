@@ -48,6 +48,29 @@ export function clampCanvasZoom(zoom: number, baseZoom = 1): number {
   );
 }
 
+// ＋／−で止まる表示の倍率（百分率）。どれも 5 の倍数で、隣とおよそ 1.25 倍離す。
+const CANVAS_ZOOM_STEPS_PERCENT = [
+  5, 10, 15, 20, 25, 30, 40, 50, 65, 80, 100, 125, 150, 200, 250, 300, 400,
+] as const;
+
+/**
+ * 表示の倍率（1 が 100%）から、＋／−で次に止まるきりのいい倍率を返す。
+ * 段の比較は表示と同じく丸めた百分率で行い、表示が同じ数字の段は飛ばす。
+ */
+export function steppedCanvasZoom(
+  displayZoom: number,
+  direction: "in" | "out",
+): number {
+  const percent = Math.round(displayZoom * 100);
+  const step =
+    direction === "in"
+      ? CANVAS_ZOOM_STEPS_PERCENT.find((value) => value > percent)
+      : CANVAS_ZOOM_STEPS_PERCENT.findLast((value) => value < percent);
+  if (step === undefined)
+    return direction === "in" ? MAX_CANVAS_ZOOM : MIN_CANVAS_ZOOM;
+  return step / 100;
+}
+
 export function clampCanvasCoordinate(value: number): number {
   return Math.min(
     Math.max(value, -CANVAS_COORDINATE_LIMIT),
@@ -95,8 +118,7 @@ export function zoomAtScreenPoint(
  * 全体表示のように位置も変えるときはカメラそのものを目指す。
  */
 export type CanvasCameraGoal =
-  | { zoom: number; anchor: CanvasPoint }
-  | { camera: CanvasCamera };
+  { zoom: number; anchor: CanvasPoint } | { camera: CanvasCamera };
 
 // 倍率の差（対数）と位置の差がこれより小さくなったら、目標に着いたとみなす。
 const GOAL_ZOOM_EPSILON = 0.004;

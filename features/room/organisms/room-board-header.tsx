@@ -4,6 +4,8 @@
 
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   DoorOpen,
   Flag,
   Lock,
@@ -40,7 +42,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Hint, TooltipProvider } from "@/components/ui/tooltip";
 import { defaultStepKeyOf } from "@/contracts/flow-steps";
 import {
   isIdeaMappingStep,
@@ -83,6 +85,7 @@ import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
 import { getStepTimerDurationMs } from "../logic/step-minutes";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
+import { useStepBarFolded } from "../logic/use-step-bar-folded";
 import {
   usePhoneBoard,
   useSharingAnnouncementVisible,
@@ -96,6 +99,7 @@ import {
   type FreeBoardGroupingProps,
   type FreeBoardPresentationProps,
   FreeBoardSessionControl,
+  type FreeBoardSessionControlProps,
 } from "../molecules/free-board-session-control";
 import {
   NextStepButton,
@@ -109,6 +113,7 @@ import {
 } from "../molecules/phase-step-trail";
 import { PullToAdvance } from "../molecules/pull-to-advance";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
+import { RunoffStartButton } from "../molecules/runoff-start-button";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
 import { SharingPresenter } from "../molecules/sharing-presenter";
 import { useBoardStartPhase } from "../molecules/skipped-steps-context";
@@ -116,7 +121,10 @@ import {
   type StepGuideController,
   StepOneOnboardingSlide,
 } from "../molecules/step-one-onboarding-slide";
-import { TimerSoundControl } from "../molecules/timer-sound-control";
+import {
+  TimerSoundControl,
+  TimerSoundVolume,
+} from "../molecules/timer-sound-control";
 import styles from "./room-board-header.module.css";
 import { RoomTimer } from "./room-timer";
 import { RoomTimerGauge } from "./room-timer-gauge";
@@ -144,6 +152,11 @@ export type RoomBoardHeaderProps = {
   onRollbackPhase?: () => void;
   /** 渡したとき、戻れる間は広い画面のステップバーの終えた「個人」から個人に戻って書き足せる。 */
   onRestartWriting?: () => void;
+  /**
+   * 渡したとき、決定のステップで「次のステップへ」の隣に決選投票を置く。押すと決選投票に使う付箋を選ぶ。
+   * 下の台（通常・決定・除外）と競り合わないよう、台には置かない（2026-12-15 のオーナーの指摘）。
+   */
+  runoff?: { disabled: boolean; onStart: () => void };
   sharing?: SharingState | null;
   hasNoUnsharedNotes?: boolean;
   onSharingStart?: (durationMs: number) => void;
@@ -157,6 +170,11 @@ export type RoomBoardHeaderProps = {
   isDisconnected: boolean;
   /** フェーズの変わり目の動きの間。ステップガイドは動きが終わってから開く。 */
   isPhaseTransitioning?: boolean;
+  /**
+   * 今のステップのガイドが済んだ（閉じた、または見たことがあって開かなかった）ときに、ステップの鍵を返す。
+   * ガイドが全面を覆う間に出すと隠れる知らせを、閉じてから出すのに使う。
+   */
+  onStepGuideSettled?: (phaseKey: string) => void;
   connectionStatus: RoomScreenConnectionStatus;
   // 本人が直す必要のある失敗。接続の案内と同じ所に、閉じるか状態が届き直すまで出す。
   failureNotice?: {
@@ -170,7 +188,7 @@ export type RoomBoardHeaderProps = {
   aiSeatCount?: number;
   currentUserId: string;
   completedVoterIds?: ReadonlyArray<string>;
-  // 自分がこの投票で 1 票でも入れたか。接続中が自分 1 人なら、それで次へ進める（ADR 0037）。
+  // 自分がこの投票で 1 票でも入れたか。接続中が自分 1 人なら、それで投票がそろったとみなす（ADR 0037）。
   hasCastVote?: boolean;
   progress?: PhaseProgressState;
   // 進行中の予告があるか。予告の間は「次のステップへ」をもう一度押せない。
@@ -219,6 +237,8 @@ export type RoomBoardHeaderProps = {
   freeGrouping?: FreeBoardGroupingProps;
   /** フリーボードの発表（ADR 0048）。右上の欄から始め、やめる。 */
   freePresentation?: FreeBoardPresentationProps;
+  /** キャラが差し出した道具から、右上の欄をその道具の節で開く頼み。 */
+  freeToolRequest?: FreeBoardSessionControlProps["openRequest"];
   /** 発表中・発表の後に出す、今の発表者と順番の欄。 */
   freePresentationStatus?: ReactNode;
 };
@@ -243,6 +263,7 @@ export function RoomBoardHeader({
   rollbackTarget = null,
   onRollbackPhase,
   onRestartWriting,
+  runoff,
   sharing = null,
   hasNoUnsharedNotes = false,
   onSharingStart,
@@ -253,6 +274,7 @@ export function RoomBoardHeader({
   stepMinutes = NO_STEP_MINUTES,
   isDisconnected,
   isPhaseTransitioning = false,
+  onStepGuideSettled,
   connectionStatus,
   failureNotice,
   members,
@@ -291,6 +313,7 @@ export function RoomBoardHeader({
   freeDecide,
   freeGrouping,
   freePresentation,
+  freeToolRequest,
   freePresentationStatus,
 }: RoomBoardHeaderProps) {
   const memberColorChipIdPrefix = useId();
@@ -430,8 +453,8 @@ export function RoomBoardHeader({
     progress.connectedUserIds.every((userId) =>
       completedVoterIds.includes(userId),
     );
-  const votingAllComplete =
-    !isCurrentVotingStep || (votingAlone && hasCastVote) || votesAllUsed;
+  // 投票がそろったか。「次のステップへ」はそろう前でも押せ（ADR 0069）、そろうと目を向ける。
+  const votingSettled = (votingAlone && hasCastVote) || votesAllUsed;
   const isManualProgressStep = phase.kind === "step";
   const sharingCompletionDisabled =
     activeSharing !== null &&
@@ -484,16 +507,15 @@ export function RoomBoardHeader({
     isDisconnected ||
     isNextPhasePending ||
     isNextPhaseBlocked ||
-    !votingAllComplete ||
     (activeSharing !== null && !canCompleteSharing) ||
     isRemovingMember ||
     (canCompleteSharing && isLeaving) ||
     advanceNoticeActive;
-  // いつでも押せるステップでは光らせない。条件（投票・採用・共有の一巡）がそろった
+  // いつでも押せるステップでは光らせない。投票がそろった・採用が決まった・共有が一巡した
   // ステップと、自分が予告を止めた後だけ目を向ける。
   const nextStepEmphasized =
     nextEmphasized ||
-    isCurrentVotingStep ||
+    (isCurrentVotingStep && votingSettled) ||
     isResultStep(phase) ||
     canCompleteSharing;
   const timerSoundControls = useRoomTimerSounds({
@@ -584,10 +606,10 @@ export function RoomBoardHeader({
   const stepGuideRef = useRef<StepGuideController>(null);
   const trailGuideTriggerRef = useRef<HTMLButtonElement>(null);
   const phoneHintButtonRef = useRef<HTMLButtonElement>(null);
-  const handleInitialOnboardingReady = useCallback(
-    () => handleGuidePhaseReady(`${startPhase}-1`),
-    [handleGuidePhaseReady, startPhase],
-  );
+  const handleInitialOnboardingReady = useCallback(() => {
+    handleGuidePhaseReady(`${startPhase}-1`);
+    onStepGuideSettled?.(guidePhaseKey);
+  }, [handleGuidePhaseReady, startPhase, onStepGuideSettled, guidePhaseKey]);
   const isPhaseOnePrivateNoteEntry = isPhaseStep(phase, startPhase, 1);
   const isPhaseThreePrivateNoteEntry = isPhaseStep(phase, 3, 1);
   const isFinalStep = finalStep ?? isPhaseStep(phase, 3, 5);
@@ -609,6 +631,24 @@ export function RoomBoardHeader({
     !progress.connectedUserIds.includes(presenter.userId);
   // 交代の瞬間だけでなく発表中ずっと出し、誰の番かをボードを見たまま分かるようにする。
   const isWideBoard = useWideBoard();
+  // 広い画面の上中央の部品は、たたんで盤面を広く使える。たたんだ間は次へを右上の操作欄へ移す。
+  const [stepBarFolded, setStepBarFolded] = useStepBarFolded();
+  const showsStepBar = isWideBoard && !stepBarFolded;
+  const stepBarFoldRef = useRef<HTMLButtonElement>(null);
+  // たたむ・開くを押したボタンは入れ替わって消えるので、入れ替わった先へフォーカスを移す。
+  const stepBarToggledRef = useRef(false);
+  useEffect(() => {
+    if (!stepBarToggledRef.current) return;
+    stepBarToggledRef.current = false;
+    (stepBarFolded
+      ? trailGuideTriggerRef.current
+      : stepBarFoldRef.current
+    )?.focus({ preventScroll: true });
+  }, [stepBarFolded]);
+  const toggleStepBar = (folded: boolean) => {
+    stepBarToggledRef.current = true;
+    setStepBarFolded(folded);
+  };
   const isPhoneBoard = usePhoneBoard();
   // スマホ縦では、先生の吹き出しと「進め方」を現在地の右の小さなボタンにまとめる（A1）。
   const usesPhoneHint = isPhoneBoard && phase.kind === "step";
@@ -644,6 +684,16 @@ export function RoomBoardHeader({
           onConfirm: onRestartWriting,
         }
       : undefined;
+  // 決選投票の入口。広い画面は上中央の帯の矢印の左、狭い画面は右上の操作欄に置く。
+  const runoffButton = (appearance: "band" | "label") =>
+    runoff && phase.kind === "step" ? (
+      <RunoffStartButton
+        phaseNumber={phase.phase}
+        appearance={appearance}
+        disabled={runoff.disabled}
+        onStart={runoff.onStart}
+      />
+    ) : null;
   const nextStepButton = (appearance: "label" | "arrow") => (
     <NextStepButton
       key={`${phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby"}:${phaseRevision}:${isDisconnected}`}
@@ -805,25 +855,26 @@ export function RoomBoardHeader({
   // 右上の操作欄で発表者と順番の表示の隣に置く。
   const handOffInAnnouncement = useSharingAnnouncementVisible();
   const handOffButton = (
-    <Button
-      type="button"
-      variant="outline"
-      className={`text-sm h-10 w-[132px] max-[900px]:w-[116px] shrink-0 px-2 ${styles.handOffButton} ${handOffInAnnouncement ? "pointer-events-auto" : ""}`}
-      data-sharing-completion-cue={showSharingCompletionCue || undefined}
-      disabled={handOffDisabled}
-      data-unavailable={handOffDisabled || undefined}
-      title={isLastPresenter ? t("finishPresentation") : t("passToNext")}
-      onClick={() => {
-        if (showSharingCompletionCue)
-          setDismissedSharingTurnKey(sharingTurnKey);
-        onSharingAdvance?.("done");
-      }}
-    >
-      <span className={styles.completionMark} aria-hidden="true">
-        <Check className="size-3.5" strokeWidth={2.5} />
-      </span>
-      <span>{t("handOff")}</span>
-    </Button>
+    <Hint label={isLastPresenter ? t("finishPresentation") : t("passToNext")}>
+      <Button
+        type="button"
+        variant="outline"
+        className={`text-sm h-10 w-[132px] max-[900px]:w-[116px] shrink-0 px-2 ${styles.handOffButton} ${handOffInAnnouncement ? "pointer-events-auto" : ""}`}
+        data-sharing-completion-cue={showSharingCompletionCue || undefined}
+        disabled={handOffDisabled}
+        data-unavailable={handOffDisabled || undefined}
+        onClick={() => {
+          if (showSharingCompletionCue)
+            setDismissedSharingTurnKey(sharingTurnKey);
+          onSharingAdvance?.("done");
+        }}
+      >
+        <span className={styles.completionMark} aria-hidden="true">
+          <Check className="size-3.5" strokeWidth={2.5} />
+        </span>
+        <span>{t("handOff")}</span>
+      </Button>
+    </Hint>
   );
   // フリーボードでも出す。流れが無いので自動では始めず、押した人が長さを選んで始め、時間切れの後も始め直せる。
   const showsTimer =
@@ -878,14 +929,18 @@ export function RoomBoardHeader({
         className={`pointer-events-none absolute inset-x-3 top-3 ${phoneGaugeOffset} bottom-[7.5rem] z-40 max-[639px]:z-[41] has-[[data-location-open=true]]:z-[60] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-[900px]:grid-cols-[306px_minmax(0,1fr)] max-[639px]:grid-cols-1 max-[639px]:grid-rows-[auto_minmax(0,1fr)] max-[639px]:group-has-[[data-expanded=true]]/board:bottom-[calc(var(--board-private-dock-bottom,7.5rem)+var(--board-private-dock-height,20rem)+0.75rem)] max-[639px]:gap-2 ${isPhaseThreePrivateNoteEntry ? "min-[640px]:bottom-3" : ""} ${hasMoveHistory ? "max-[639px]:bottom-[var(--board-mobile-header-bottom)]" : isSharingStep(phase) ? "max-[639px]:bottom-[16rem]" : "max-[639px]:bottom-[11rem]"}`}
       >
         <div
-          className="pointer-events-none flex h-full w-full max-w-[360px] min-h-0 min-w-0 flex-col items-start gap-3 min-[900px]:pt-[var(--board-context-top,0px)] min-[900px]:max-[1200px]:max-w-[306px] max-[900px]:min-w-[306px] max-[639px]:relative max-[639px]:grid max-[639px]:grid-cols-[200px_minmax(0,1fr)] max-[639px]:grid-rows-[calc(var(--board-location-height,80px)+50px)_auto] max-[639px]:items-start max-[639px]:max-w-none max-[639px]:min-w-0 max-[639px]:h-auto max-[639px]:max-h-full max-[639px]:gap-2 max-[639px]:overflow-y-auto max-[639px]:has-[[data-location-open=true]]:overflow-visible max-[639px]:overscroll-contain max-[639px]:pointer-events-auto"
+          className={`pointer-events-none flex h-full w-full max-w-[360px] min-h-0 min-w-0 flex-col items-start gap-3 min-[900px]:pt-[var(--board-context-top,0px)] min-[900px]:max-[1200px]:max-w-[306px] max-[900px]:min-w-[306px] max-[639px]:relative max-[639px]:grid max-[639px]:grid-cols-[200px_minmax(0,1fr)] max-[639px]:grid-rows-[calc(var(--board-location-height,80px)+50px)_auto] max-[639px]:items-start max-[639px]:max-w-none max-[639px]:min-w-0 max-[639px]:h-auto max-[639px]:max-h-full max-[639px]:gap-2 max-[639px]:overflow-y-auto max-[639px]:has-[[data-location-open=true]]:overflow-visible max-[639px]:overscroll-contain ${
+            // フリーボードは現在地の札が無く、スマホ縦の欄は空のまま上端に残るため、盤面の操作を吸わせない。
+            phase.kind === "free" ? "" : "max-[639px]:pointer-events-auto"
+          }`}
           data-testid="board-context-column"
           data-board-fit-edge="top"
         >
           {/* フェーズの変わり目の動きの間は、運ばれてくる決定と重ならないよう隠し、着いたら現す。 */}
           <div
             data-phase-transitioning={isPhaseTransitioning || undefined}
-            className={`w-full min-w-0 shrink-0 transition-opacity duration-300 motion-reduce:transition-none max-[640px]:max-w-[306px] max-[639px]:col-start-1 max-[639px]:row-start-1 max-[639px]:row-span-2 max-[639px]:w-[min(306px,calc(100vw-24px))] ${isPhaseTransitioning ? "opacity-0" : ""}`}
+            // 動きの始めは静かに隠し、終わりは運んだ物（PhaseTransitionOverlay）と同じ瞬間に入れ替わるよう待たずに出す。
+            className={`w-full min-w-0 shrink-0 max-[640px]:max-w-[306px] max-[639px]:col-start-1 max-[639px]:row-start-1 max-[639px]:row-span-2 max-[639px]:w-[min(306px,calc(100vw-24px))] ${isPhaseTransitioning ? "opacity-0 transition-opacity duration-300 motion-reduce:transition-none" : ""}`}
           >
             <BoardContext
               initialDisclosureId={usesIdeaMapViewport ? null : undefined}
@@ -924,8 +979,9 @@ export function RoomBoardHeader({
           </div>
           {!isIdeaMapWorkspaceStep ||
           (children !== null && children !== undefined) ? (
+            // フェーズの変わり目の動きの間は、引いた盤面の名前（①課題など）に重ならないよう隠す。動きは足さない。
             <div
-              className="pointer-events-none flex min-h-0 w-full flex-1 max-[639px]:col-start-2 max-[639px]:row-start-2 max-[639px]:max-h-[140px] max-[639px]:has-[[data-open=true]]:min-h-[140px] max-[639px]:has-[[data-open=false]]:min-h-9"
+              className={`pointer-events-none flex min-h-0 w-full flex-1 max-[639px]:col-start-2 max-[639px]:row-start-2 max-[639px]:max-h-[140px] max-[639px]:has-[[data-open=true]]:min-h-[140px] max-[639px]:has-[[data-open=false]]:min-h-9 ${isPhaseTransitioning ? "opacity-0" : ""}`}
               data-testid="board-help-slot"
             >
               {children}
@@ -956,56 +1012,86 @@ export function RoomBoardHeader({
             data-board-fit-edge="top"
             data-board-fit-occupy="true"
           >
-            <div className="board-hud pointer-events-auto flex flex-col items-stretch rounded-2xl border border-border bg-background shadow-tool">
-              {roomName !== undefined &&
-              (roomName !== null || !roomNameLoaded) ? (
-                <p
-                  data-testid="board-room-theme"
-                  title={roomName ?? undefined}
-                  aria-busy={!roomNameLoaded || undefined}
-                  className="max-w-[32rem] truncate border-b border-border/60 px-4 pt-1.5 pb-1 text-center text-sm font-bold"
-                >
-                  {!roomNameLoaded || roomName === null ? (
-                    "\u00a0"
-                  ) : (
-                    <>
-                      <span className="sr-only">
-                        {contextMessages("themeLabel")}
-                      </span>
-                      {roomName}
-                    </>
-                  )}
-                </p>
-              ) : null}
-              <div className="flex items-center gap-1 p-1">
-                <PhaseStepTrail
-                  embedded
-                  phase={phase}
-                  restartWriting={restartWriting}
-                  timeUp={
-                    timer.status === "ended" &&
-                    // 共有は発表者ごとの時間切れでは次へ進めない。一巡して終わったときだけ知らせる。
-                    (activeSharing === null ||
-                      activeSharing.status === "complete")
-                  }
-                  guideTriggerRef={trailGuideTriggerRef}
-                  onOpenGuide={
-                    !isDisconnected &&
-                    getStepGuideReferenceSlides(guidePhaseKey).length > 0
-                      ? () =>
-                          stepGuideRef.current?.open(
-                            trailGuideTriggerRef.current,
-                          )
-                      : undefined
-                  }
-                />
-                {showsNextStep
-                  ? nextStepButton("arrow")
-                  : showsFinalCompletion
-                    ? finalCompletionControl("band")
+            {stepBarFolded ? (
+              // たたんだ間は、上端から下がる小さなつまみだけを残す（開く）。
+              // 帯の今のステップの代わりに、進め方を閉じたときの戻り先にもする。
+              <button
+                ref={trailGuideTriggerRef}
+                type="button"
+                aria-label={t("unfoldStepBar")}
+                aria-expanded={false}
+                className="board-hud pointer-events-auto -mt-3 flex h-6 w-16 items-center justify-center rounded-b-xl border border-t-0 border-border bg-background text-muted-foreground shadow-tool hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                data-testid="board-step-bar-unfold"
+                onClick={() => toggleStepBar(false)}
+              >
+                <ChevronDown aria-hidden="true" className="size-4" />
+              </button>
+            ) : (
+              <div className="board-hud pointer-events-auto flex flex-col items-stretch rounded-2xl border border-border bg-background shadow-tool">
+                {roomName !== undefined &&
+                (roomName !== null || !roomNameLoaded) ? (
+                  <p
+                    data-testid="board-room-theme"
+                    title={roomName ?? undefined}
+                    aria-busy={!roomNameLoaded || undefined}
+                    className="max-w-[32rem] truncate border-b border-border/60 px-4 pt-1.5 pb-1 text-center text-sm font-bold"
+                  >
+                    {!roomNameLoaded || roomName === null ? (
+                      "\u00a0"
+                    ) : (
+                      <>
+                        <span className="sr-only">
+                          {contextMessages("themeLabel")}
+                        </span>
+                        {roomName}
+                      </>
+                    )}
+                  </p>
+                ) : null}
+                <div className="flex items-end gap-3 px-2 pt-1">
+                  <PhaseStepTrail
+                    embedded
+                    phase={phase}
+                    restartWriting={restartWriting}
+                    timeUp={
+                      timer.status === "ended" &&
+                      // 共有は発表者ごとの時間切れでは次へ進めない。一巡して終わったときだけ知らせる。
+                      (activeSharing === null ||
+                        activeSharing.status === "complete")
+                    }
+                    guideTriggerRef={trailGuideTriggerRef}
+                    onOpenGuide={
+                      !isDisconnected &&
+                      getStepGuideReferenceSlides(guidePhaseKey).length > 0
+                        ? () =>
+                            stepGuideRef.current?.open(
+                              trailGuideTriggerRef.current,
+                            )
+                        : undefined
+                    }
+                  />
+                  {showsNextStep || showsFinalCompletion
+                    ? runoffButton("band")
                     : null}
+                  {showsNextStep
+                    ? nextStepButton("arrow")
+                    : showsFinalCompletion
+                      ? finalCompletionControl("band")
+                      : null}
+                </div>
+                <button
+                  ref={stepBarFoldRef}
+                  type="button"
+                  aria-label={t("foldStepBar")}
+                  aria-expanded={true}
+                  className="mx-auto flex h-4 w-10 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                  data-testid="board-step-bar-fold"
+                  onClick={() => toggleStepBar(true)}
+                >
+                  <ChevronUp aria-hidden="true" className="size-4" />
+                </button>
               </div>
-            </div>
+            )}
           </div>
         ) : null}
 
@@ -1067,97 +1153,98 @@ export function RoomBoardHeader({
             ) : (
               <Popover open={membersOpen} onOpenChange={setMembersOpen}>
                 <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="text-sm h-10 gap-2 px-2 max-[900px]:w-[52px] max-[900px]:gap-0 max-[900px]:px-0"
-                    aria-label={
-                      aiSeatCount > 0
-                        ? t("participantsCountWithAi", {
-                            count: members.length,
-                            ai: aiSeatCount,
-                          })
-                        : t("participantsCount", { count: members.length })
-                    }
-                    data-member-menu-origin
-                    title={t("openParticipants")}
-                  >
-                    <span
-                      className="flex items-center pl-2 max-[900px]:pl-0"
-                      aria-hidden="true"
+                  <Hint label={t("openParticipants")}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="text-sm h-10 gap-2 px-2 max-[900px]:w-[52px] max-[900px]:gap-0 max-[900px]:px-0"
+                      aria-label={
+                        aiSeatCount > 0
+                          ? t("participantsCountWithAi", {
+                              count: members.length,
+                              ai: aiSeatCount,
+                            })
+                          : t("participantsCount", { count: members.length })
+                      }
+                      data-member-menu-origin
                     >
-                      {hudMembers.slice(0, 10).map((member, index) => (
-                        <span
-                          key={member.userId}
-                          className={`relative ${
-                            index >= 3
-                              ? "hidden xl:inline-flex"
-                              : index >= 1
-                                ? "hidden lg:inline-flex"
-                                : "inline-flex"
-                          } ${index > 0 ? "-ml-2" : ""}`}
-                          style={{ zIndex: 10 - index }}
-                        >
-                          <MemberAvatar
-                            name={member.name}
-                            avatarId={member.avatarId}
-                            color={member.color}
-                            size={28}
-                            isMe={member.userId === currentUserId}
-                            isVotingComplete={completedMemberIds.includes(
-                              member.userId,
-                            )}
-                            completionLabel={completionLabel}
-                            isConnected={
-                              progress.progressRevision > 0
-                                ? progress.connectedUserIds.includes(
-                                    member.userId,
-                                  )
-                                : undefined
-                            }
-                          />
-                        </span>
-                      ))}
                       <span
-                        data-testid="member-overflow-indicator"
-                        className={`relative z-20 -ml-1 size-7 shrink-0 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold tabular-nums text-foreground ${
-                          members.length > 10
-                            ? "inline-flex"
-                            : members.length > 3
-                              ? "inline-flex xl:hidden"
-                              : members.length > 1
-                                ? "inline-flex lg:hidden"
-                                : "hidden"
-                        }`}
+                        className="flex items-center pl-2 max-[900px]:pl-0"
+                        aria-hidden="true"
                       >
-                        <span className="hidden xl:inline">
-                          +{Math.max(0, members.length - 10)}
-                        </span>
-                        <span className="hidden lg:inline xl:hidden">
-                          +{Math.max(0, members.length - 3)}
-                        </span>
-                        <span className="lg:hidden">
-                          +{Math.max(0, members.length - 1)}
-                        </span>
-                      </span>
-                      {aiSeatCount > 0 ? (
-                        <span
-                          data-testid="member-ai-seat-marks"
-                          className="ml-1 inline-flex items-center max-[900px]:hidden"
-                        >
-                          {Array.from({ length: aiSeatCount }, (_, index) => (
-                            <AiSeatMark
-                              // 席は名前を持たないので並びの位置で区別する。
-                              // biome-ignore lint/suspicious/noArrayIndexKey: 席の印は数だけを表す
-                              key={index}
+                        {hudMembers.slice(0, 10).map((member, index) => (
+                          <span
+                            key={member.userId}
+                            className={`relative ${
+                              index >= 3
+                                ? "hidden xl:inline-flex"
+                                : index >= 1
+                                  ? "hidden lg:inline-flex"
+                                  : "inline-flex"
+                            } ${index > 0 ? "-ml-2" : ""}`}
+                            style={{ zIndex: 10 - index }}
+                          >
+                            <MemberAvatar
+                              name={member.name}
+                              avatarId={member.avatarId}
+                              color={member.color}
                               size={28}
-                              className={index > 0 ? "-ml-2" : ""}
+                              isMe={member.userId === currentUserId}
+                              isVotingComplete={completedMemberIds.includes(
+                                member.userId,
+                              )}
+                              completionLabel={completionLabel}
+                              isConnected={
+                                progress.progressRevision > 0
+                                  ? progress.connectedUserIds.includes(
+                                      member.userId,
+                                    )
+                                  : undefined
+                              }
                             />
-                          ))}
+                          </span>
+                        ))}
+                        <span
+                          data-testid="member-overflow-indicator"
+                          className={`relative z-20 -ml-1 size-7 shrink-0 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold tabular-nums text-foreground ${
+                            members.length > 10
+                              ? "inline-flex"
+                              : members.length > 3
+                                ? "inline-flex xl:hidden"
+                                : members.length > 1
+                                  ? "inline-flex lg:hidden"
+                                  : "hidden"
+                          }`}
+                        >
+                          <span className="hidden xl:inline">
+                            +{Math.max(0, members.length - 10)}
+                          </span>
+                          <span className="hidden lg:inline xl:hidden">
+                            +{Math.max(0, members.length - 3)}
+                          </span>
+                          <span className="lg:hidden">
+                            +{Math.max(0, members.length - 1)}
+                          </span>
                         </span>
-                      ) : null}
-                    </span>
-                  </Button>
+                        {aiSeatCount > 0 ? (
+                          <span
+                            data-testid="member-ai-seat-marks"
+                            className="ml-1 inline-flex items-center max-[900px]:hidden"
+                          >
+                            {Array.from({ length: aiSeatCount }, (_, index) => (
+                              <AiSeatMark
+                                // 席は名前を持たないので並びの位置で区別する。
+                                // biome-ignore lint/suspicious/noArrayIndexKey: 席の印は数だけを表す
+                                key={index}
+                                size={28}
+                                className={index > 0 ? "-ml-2" : ""}
+                              />
+                            ))}
+                          </span>
+                        ) : null}
+                      </span>
+                    </Button>
+                  </Hint>
                 </PopoverTrigger>
                 <PopoverContent
                   className="w-72"
@@ -1287,15 +1374,23 @@ export function RoomBoardHeader({
                 {t("startFirstPresenter")}
               </Button>
             ) : null}
-            {showsFinalCompletion && (!isWideBoard || phase.kind === "free")
-              ? finalCompletionControl("label")
-              : showsNextStep && !isWideBoard && !isPhoneBoard
-                ? nextStepButton("label")
-                : null}
+            {showsFinalCompletion &&
+            (!showsStepBar || phase.kind === "free") ? (
+              <>
+                {runoffButton("label")}
+                {finalCompletionControl("label")}
+              </>
+            ) : showsNextStep && !showsStepBar ? (
+              // スマホ縦は下端のつまみで進むので、決選投票だけをここに置く。
+              <>
+                {runoffButton("label")}
+                {isPhoneBoard ? null : nextStepButton("label")}
+              </>
+            ) : null}
 
             {/* フリーボードの発表の今の人と順番（ADR 0048）。発表していないときは何も出ない。 */}
             {phase.kind === "free" ? freePresentationStatus : null}
-            {/* フリーボードのタイマー・投票・決定は、この 1 つのボタンから開く。どれも工程ではなく、いつでも入って抜ける。閉じても残り時間と投票中・決定中が出る。
+            {/* フリーボードのタイマー・投票・決定は、時刻を出した札 1 つにし、押すと帯の右端にそろえた欄が開く。どれも工程ではなく、いつでも入って抜ける。閉じても残り時間と投票中・決定中が出る。
                 showsTimer が偽になる共有の完了・成果の公開はフリーボードの間には起きないので、投票の入口が消えて抜けられなくなることはない。 */}
             {phase.kind === "free" && showsTimer ? (
               <FreeBoardSessionControl
@@ -1312,6 +1407,7 @@ export function RoomBoardHeader({
                 decide={freeDecide}
                 grouping={freeGrouping}
                 presentation={freePresentation}
+                openRequest={freeToolRequest}
               />
             ) : null}
             {/* 自分の AI をつなぐ入口。進行（予告の帯・タイマー）の邪魔をしないよう、操作欄の中の小さなボタンにする。 */}
@@ -1348,31 +1444,34 @@ export function RoomBoardHeader({
               >
                 <div className="mb-1">
                   {!outcomePublished && onRenameRoom ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="h-auto min-h-10 w-full items-center justify-between gap-2 px-2 py-2 text-left font-normal"
-                      // aria-label は付けない。付けると今のテーマ名が読み上げから消える。
-                      title={t("changeTheme")}
-                      disabled={isDisconnected || isLeaving || roomNameDisabled}
-                      onClick={() => {
-                        setRoomMenuOpen(false);
-                        onRenameRoom();
-                      }}
-                    >
-                      <span className="min-w-0 flex-1 break-all whitespace-normal text-base leading-6">
-                        <span className="text-muted-foreground">
-                          {t("theme")}
+                    <Hint label={t("changeTheme")}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-auto min-h-10 w-full items-center justify-between gap-2 px-2 py-2 text-left font-normal"
+                        // aria-label は付けない。付けると今のテーマ名が読み上げから消える。
+                        disabled={
+                          isDisconnected || isLeaving || roomNameDisabled
+                        }
+                        onClick={() => {
+                          setRoomMenuOpen(false);
+                          onRenameRoom();
+                        }}
+                      >
+                        <span className="min-w-0 flex-1 break-all whitespace-normal text-base leading-6">
+                          <span className="text-muted-foreground">
+                            {t("theme")}
+                          </span>
+                          <span className="font-medium">
+                            {roomName ?? t("unsetTheme")}
+                          </span>
                         </span>
-                        <span className="font-medium">
-                          {roomName ?? t("unsetTheme")}
-                        </span>
-                      </span>
-                      <Pencil
-                        className="size-3.5 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    </Button>
+                        <Pencil
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </Button>
+                    </Hint>
                   ) : (
                     <p className="min-w-0 break-all px-2 py-2 text-base leading-6">
                       <span className="text-muted-foreground">
@@ -1439,6 +1538,13 @@ export function RoomBoardHeader({
                     {t("timerSound")}
                     <TimerSoundControl {...timerSoundControls} />
                   </div>
+                  {/* 音が鳴る間だけ、大きさを選べる。 */}
+                  {timerSoundControls.enabled ? (
+                    <TimerSoundVolume
+                      volume={timerSoundControls.volume}
+                      onVolumeChange={timerSoundControls.onVolumeChange}
+                    />
+                  ) : null}
                   {/* 成果公開後のルームには参加できないため招待を出さない。 */}
                   {!outcomePublished && inviteAvailable ? (
                     <Popover>

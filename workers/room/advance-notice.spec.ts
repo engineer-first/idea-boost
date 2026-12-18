@@ -1,10 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { RoomPhase } from "../../contracts/phase";
-import {
-  ADVANCE_NOTICE_MS,
-  ADVANCE_NOTICE_TIMEOUT_MS,
-} from "../../contracts/room-protocol";
+import { ADVANCE_NOTICE_MS } from "../../contracts/room-protocol";
 import {
   connectRoomAs,
   createRoomAs,
@@ -422,7 +419,12 @@ describe("次のステップへ進む前の予告", () => {
       try {
         expect(await c.next()).toMatchObject({
           type: "snapshot",
-          advanceNotice: { noticeId: started.notice?.noticeId },
+          // 開いたままの古い画面は長さの欄を必須として検証するので、snapshot にも同じ定数を入れる。
+          advanceNotice: {
+            noticeId: started.notice?.noticeId,
+            endsAt: started.notice?.endsAt,
+            durationMs: ADVANCE_NOTICE_MS,
+          },
         });
       } finally {
         c.close();
@@ -568,14 +570,124 @@ describe("投票がそろった時の予告", () => {
     }
   });
 
-  it("票が残っている人がいる間の phase:next は拒否し、予告を出さない", async () => {
+  it("票が残っている人がいても phase:next で予告を出し、時間が過ぎると結果へ進む", async () => {
     const roomId = await setup(step(1, 4));
     await arrangeVotes(roomId, { [host.sub]: 0, [member.sub]: 1 });
     const [a, b] = await connectBoth(roomId);
     try {
       await sendNext(a, roomId);
+      expect((await nextOfType(b, "phase:notice")).notice).toMatchObject({
+        trigger: "member",
+        initiatorUserId: host.sub,
+        durationMs: ADVANCE_NOTICE_MS,
+      });
+      expect(await phaseOf(roomId)).toEqual(step(1, 4));
+      await elapseAdvanceNoticeForTest(roomId);
+      expect((await nextOfType(b, "phase:updated")).phase).toEqual(step(1, 5));
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
+  it("誰も票を入れていなくても phase:next で結果へ進み、0票の候補を候補外にしない", async () => {
+    const roomId = await setup(step(1, 4));
+    await runInRoomDO(roomId, (_room, state) => {
+      for (const content of ["候補1", "候補2"])
+        state.storage.sql.exec(
+          "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,?,'shared','yellow',0,0,1,'now','now')",
+          crypto.randomUUID(),
+          host.sub,
+          content,
+        );
+    });
+    const [a, b] = await connectBoth(roomId);
+    try {
+      await sendNext(b, roomId);
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
+        trigger: "member",
+        initiatorUserId: member.sub,
+      });
+      await elapseAdvanceNoticeForTest(roomId);
+      expect((await nextOfType(a, "phase:updated")).phase).toEqual(step(1, 5));
+      expect(
+        await runInRoomDO(roomId, (_room, state) =>
+          state.storage.sql
+            .exec("SELECT excluded FROM notes ORDER BY content")
+            .toArray(),
+        ),
+      ).toEqual([{ excluded: 0 }, { excluded: 0 }]);
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
+  it("一部の人だけが票を入れて進むと、票のある候補を残し、0票の候補を候補外にする", async () => {
+    const roomId = await setup(step(1, 4));
+    const votedNoteId = await arrangeVotes(roomId, { [host.sub]: 2 });
+    const zeroNoteId = crypto.randomUUID();
+    await runInRoomDO(roomId, (_room, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'票なし','shared','yellow',0,0,1,'now','now')",
+        zeroNoteId,
+        member.sub,
+      );
+    });
+    const [a, b] = await connectBoth(roomId);
+    try {
+      await sendNext(a, roomId);
+      await nextOfType(b, "phase:notice");
+      await elapseAdvanceNoticeForTest(roomId);
+      expect((await nextOfType(b, "phase:updated")).phase).toEqual(step(1, 5));
+      expect(
+        await runInRoomDO(roomId, (_room, state) =>
+          Object.fromEntries(
+            state.storage.sql
+              .exec("SELECT id, excluded FROM notes")
+              .toArray()
+              .map((row) => [String(row.id), Number(row.excluded)]),
+          ),
+        ),
+      ).toEqual({ [votedNoteId]: 0, [zeroNoteId]: 1 });
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
+  it("候補の付箋が無い投票では phase:next を拒否し、予告を出さない", async () => {
+    const roomId = await setup(step(1, 4));
+    const [a, b] = await connectBoth(roomId);
+    try {
+      await sendNext(a, roomId);
       expect(await nextOfType(a, "error")).toMatchObject({ code: "forbidden" });
       expect(await noticeRows(roomId)).toEqual([]);
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
+  it("押した人の予告は、予告の間に票を外しても取り消さない", async () => {
+    const roomId = await setup(step(1, 4));
+    const noteId = await arrangeVotes(roomId, {
+      [host.sub]: 0,
+      [member.sub]: 0,
+    });
+    const [a, b] = await connectBoth(roomId);
+    try {
+      await sendNext(a, roomId);
+      const started = await nextOfType(b, "phase:notice");
+      b.ws.send(
+        JSON.stringify({ type: "note:vote-remove", noteId, kind: "objective" }),
+      );
+      // 票を外した処理が終わった後の状態を、後続の応答で待ち合わせる。
+      b.ws.send(JSON.stringify({ type: "timer:pause" }));
+      await nextOfType(b, "error");
+      expect(await noticeRows(roomId)).toMatchObject([
+        { notice_id: started.notice?.noticeId },
+      ]);
     } finally {
       a.close();
       b.close();
@@ -720,7 +832,8 @@ describe("時間切れの予告", () => {
     });
   }
 
-  it("最初の時間切れで timer の10秒の予告を出し、時間が過ぎると次の工程へ進む", async () => {
+  // 予告の猶予は、きっかけ（押した・投票がそろった・時間切れ）によらず 5 秒にそろえる。
+  it("最初の時間切れで timer の5秒の予告を出し、時間が過ぎると次の工程へ進む", async () => {
     const roomId = await setup();
     const [a, b] = await connectBoth(roomId);
     try {
@@ -729,8 +842,9 @@ describe("時間切れの予告", () => {
       expect(started.notice).toMatchObject({
         trigger: "timer",
         initiatorUserId: null,
-        durationMs: ADVANCE_NOTICE_TIMEOUT_MS,
+        durationMs: 5_000,
       });
+      expect(started.notice?.endsAt).toBe(started.serverNow + 5_000);
       expect(await phaseOf(roomId)).toEqual(step(1, 1));
       await elapseAdvanceNoticeForTest(roomId);
       expect((await nextOfType(a, "phase:updated")).phase).toEqual(step(1, 2));
@@ -741,7 +855,7 @@ describe("時間切れの予告", () => {
   });
 
   it.each([1, 2, 3] as const)(
-    "%i-1 の時間切れは10秒の予告を出し、時間が過ぎると共有へ進む",
+    "%i-1 の時間切れは5秒の予告を出し、時間が過ぎると共有へ進む",
     async (phase) => {
       const roomId = await setup(step(phase, 1));
       const [a, b] = await connectBoth(roomId);
@@ -751,12 +865,52 @@ describe("時間切れの予告", () => {
         expect(started.notice).toMatchObject({
           trigger: "timer",
           initiatorUserId: null,
-          durationMs: 10_000,
+          durationMs: 5_000,
         });
         expect(await phaseOf(roomId)).toEqual(step(phase, 1));
         await elapseAdvanceNoticeForTest(roomId);
         expect((await nextOfType(b, "phase:updated")).phase).toEqual(
           step(phase, 2),
+        );
+      } finally {
+        a.close();
+        b.close();
+      }
+    },
+  );
+
+  // フェーズをまたぐ移動（1-5 → 2-1 など）。時間切れの後に採用がそろうと時間切れの予告が出る。
+  it.each([
+    [1, 5],
+    [2, 4],
+  ] as const)(
+    "%i-%i で時間切れの後に採用がそろうと、次のフェーズへの予告も5秒で出て、時間が過ぎると進む",
+    async (phase, decideStep) => {
+      const roomId = await setup(step(phase, decideStep));
+      const noteId = crypto.randomUUID();
+      await runInRoomDO(roomId, (_room, state) => {
+        state.storage.sql.exec(
+          "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'採用対象','shared','yellow',0,0,?,'now','now')",
+          noteId,
+          host.sub,
+          phase,
+        );
+      });
+      const [a, b] = await connectBoth(roomId);
+      try {
+        await expireTimer(roomId);
+        expect(await noticeRows(roomId)).toEqual([]);
+        a.ws.send(JSON.stringify({ type: "note:decide", noteId }));
+        const started = await nextOfType(b, "phase:notice");
+        expect(started.notice).toMatchObject({
+          trigger: "timer",
+          durationMs: 5_000,
+        });
+        expect(started.notice?.endsAt).toBe(started.serverNow + 5_000);
+        expect(await phaseOf(roomId)).toEqual(step(phase, decideStep));
+        await elapseAdvanceNoticeForTest(roomId);
+        expect((await nextOfType(b, "phase:updated")).phase).toEqual(
+          step((phase + 1) as 2 | 3, 1),
         );
       } finally {
         a.close();
@@ -855,6 +1009,32 @@ describe("時間切れの予告", () => {
         JSON.stringify({ type: "note:vote", noteId, kind: "objective" }),
       );
       expect((await nextOfType(a, "phase:notice")).notice).not.toBeNull();
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
+  it("投票の時間切れの予告は、予告の間に票を外すと unmet で取り消す", async () => {
+    const roomId = await setup(step(1, 4));
+    const noteId = await arrangeVotes(roomId, {
+      [host.sub]: 0,
+      [member.sub]: 0,
+    });
+    const [a, b] = await connectBoth(roomId);
+    try {
+      await expireTimer(roomId);
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
+        trigger: "timer",
+      });
+      b.ws.send(
+        JSON.stringify({ type: "note:vote-remove", noteId, kind: "objective" }),
+      );
+      expect(await nextOfType(a, "phase:notice")).toMatchObject({
+        notice: null,
+        reason: "unmet",
+      });
+      expect(await phaseOf(roomId)).toEqual(step(1, 4));
     } finally {
       a.close();
       b.close();
@@ -982,15 +1162,18 @@ describe("接続中が1人の投票（ADR 0037 の 1 人の例外）", () => {
     }
   });
 
-  it("まだ 1 票も入れていなければ phase:next を拒否する", async () => {
+  it("まだ 1 票も入れていなくても phase:next で予告を出し、時間が過ぎると結果へ進む", async () => {
     const roomId = await setup(step(1, 4));
     await arrangeCandidate(roomId);
     const a = await connectRoomAs(host, roomId, DELIVER);
     try {
       await a.next();
       await sendNext(a, roomId);
-      expect(await nextOfType(a, "error")).toMatchObject({ code: "forbidden" });
-      expect(await noticeRows(roomId)).toEqual([]);
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
+        trigger: "member",
+      });
+      await elapseAdvanceNoticeForTest(roomId);
+      expect((await nextOfType(a, "phase:updated")).phase).toEqual(step(1, 5));
     } finally {
       a.close();
     }
@@ -1058,13 +1241,18 @@ describe("接続中が1人の投票（ADR 0037 の 1 人の例外）", () => {
     }
   });
 
-  it("接続中が 2 人なら、1 票ずつでは今までどおり進めない", async () => {
+  it("接続中が 2 人で票が残っていれば、時間切れでは予告を出さず、phase:next で予告を出す", async () => {
     const roomId = await setup(step(1, 4));
     await arrangeOneVote(roomId);
     const [a, b] = await connectBoth(roomId);
     try {
+      await expireTimer(roomId);
+      expect(await noticeRows(roomId)).toEqual([]);
       await sendNext(a, roomId);
-      expect(await nextOfType(a, "error")).toMatchObject({ code: "forbidden" });
+      expect((await nextOfType(b, "phase:notice")).notice).toMatchObject({
+        trigger: "member",
+        initiatorUserId: host.sub,
+      });
     } finally {
       a.close();
       b.close();

@@ -13,6 +13,7 @@ import {
   defaultFlowSteps,
   type FlowSteps,
   isDefaultShaped,
+  recommendedFlowSteps,
 } from "@/contracts/flow-steps";
 import { ROOM_PHASE_STEP_LABELS } from "@/contracts/phase";
 import type { SkippableStepKey } from "@/contracts/skipped-steps";
@@ -766,7 +767,8 @@ describe("盤面の見本の行き来", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "通しで見る" }));
     act(() => vi.advanceTimersByTime(2600));
-    act(() => vi.advanceTimersByTime(3000));
+    // 見本の予告の帯は、ルームと同じ 5 秒で次の画面へ進む。
+    act(() => vi.advanceTimersByTime(5000));
     const stop = screen.getByRole("button", { name: "止める" });
     act(() => stop.focus());
     fireEvent.click(stop);
@@ -818,16 +820,18 @@ it("狭い幅で行をマウスで押してフォーカスが入っても、押�
 
 // 開始待ちの容れ物と同じく、プリセットの順に戻った並びは外したステップとして持つ。
 function Arrangeable({
+  initial = defaultFlowSteps([], 1),
   onArrange,
   onSkipToggle,
   remote,
 }: {
+  initial?: FlowSteps;
   onArrange?: (steps: FlowSteps) => void;
   onSkipToggle?: (key: SkippableStepKey) => void;
   // ほかの人がルームの並びを変えたことを、テストから起こす。
   remote?: { set?: (update: (current: FlowSteps) => FlowSteps) => void };
 }) {
-  const [steps, setSteps] = useState<FlowSteps>(defaultFlowSteps([], 1));
+  const [steps, setSteps] = useState<FlowSteps>(initial);
   if (remote) remote.set = setSteps;
   const skipped = defaultFlowSteps([], 1)
     .map((step) => step.id)
@@ -960,9 +964,9 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     expect(row(rows[2])).toHaveFocus();
   });
 
-  it("「おすすめの並びに戻す」は、並べ替えも外したステップも戻した既定の並びにし、戻した後は押せない", async () => {
+  it("「おすすめの並びに戻す」は、並べ替えも外したステップも戻したおすすめの並びにし、戻した後は押せない", async () => {
     const user = userEvent.setup();
-    render(<Arrangeable />);
+    render(<Arrangeable initial={recommendedFlowSteps(1)} />);
     const reset = screen.getByRole("button", { name: "おすすめの並びに戻す" });
     expect(reset).toBeDisabled();
     row("3-3").focus();
@@ -973,6 +977,16 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     expect(phaseRows(3)).toEqual(["3-1", "3-2", "3-3", "3-4", "3-5"]);
     expect(phaseRows(1)).toEqual(["1-1", "1-2", "1-3", "1-4", "1-5"]);
     expect(row("1-1")).toHaveFocus();
+    expect(reset).toBeDisabled();
+  });
+
+  it("問いのグループ化を持たない並びは、「おすすめの並びに戻す」で問いの共有と投票の間にグループ化が入る", async () => {
+    const user = userEvent.setup();
+    render(<Arrangeable />);
+    const reset = screen.getByRole("button", { name: "おすすめの並びに戻す" });
+    expect(phaseRows(2)).toEqual(["2-1", "2-2", "2-3", "2-4"]);
+    await user.click(reset);
+    expect(phaseRows(2)).toEqual(["2-1", "2-2", "xgroup2", "2-3", "2-4"]);
     expect(reset).toBeDisabled();
   });
 

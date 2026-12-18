@@ -1,4 +1,4 @@
-// 続きのキャンバスに出す、元の成果のまとめマップと次に試すことの札。
+// 続きのキャンバスに出す、元の成果の次に試すことの札と、つまみからコピーするまとめの文。
 // 中身は元の成果の REST で読み、盤面での位置だけを続きのルームへ送る。
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -6,7 +6,11 @@ import type {
   OutcomeItemPosition,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
-import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
+import type { CompletedSceneKind } from "@/contracts/completed-rooms";
+import {
+  completedRoomFixture,
+  completedSceneBoardFixture,
+} from "@/contracts/completed-rooms.fixture";
 import {
   emptyFollowThroughResponseFixture,
   followThroughResponseFixture,
@@ -74,12 +78,8 @@ function setup({
   return { fetch, onMove };
 }
 
-it("元の成果の REST から読んだまとめマップと次に試すことを、決めた札の左に置く", async () => {
+it("元の成果の REST から読んだ次に試すことを、重ねた決定の札の左に置き、まとめマップの札は盤面に出さない", async () => {
   const { fetch } = setup();
-  const map = await screen.findByRole("region", { name: "まとめマップ" });
-  expect(
-    within(map).getByText("空きコマに一緒に勉強する仲間が見つからない"),
-  ).toBeVisible();
   expect(
     await screen.findByRole("region", { name: "次に試すこと" }),
   ).toBeVisible();
@@ -91,21 +91,27 @@ it("元の成果の REST から読んだまとめマップと次に試すこと�
     `/api/completed-rooms/${origin}/follow-through`,
     expect.anything(),
   );
-  // 盤面のほかの物が避け、地図に描く範囲（2 枚）。
-  expect(screen.getByTestId("rects")).toHaveTextContent("2");
+  await vi.waitFor(() =>
+    expect(screen.getByTestId("settled")).toHaveTextContent("true"),
+  );
+  expect(screen.queryByRole("region", { name: "まとめマップ" })).toBeNull();
+  // 盤面のほかの物が避け、地図に描く範囲（次に試すことの 1 枚）。
+  expect(screen.getByTestId("rects")).toHaveTextContent("1");
 });
 
 it("動かした札は覚えた位置に置き、引きずって離した位置を続きのルームへ送る", async () => {
-  const { onMove } = setup({ positions: [{ item: "map", x: 40, y: -600 }] });
-  const map = await screen.findByRole("region", { name: "まとめマップ" });
-  expect(map).toHaveStyle({ left: "40px", top: "-600px" });
-  const handle = within(map).getByRole("button", {
-    name: "まとめマップを動かす",
+  const { onMove } = setup({
+    positions: [{ item: "nextSteps", x: 40, y: -600 }],
+  });
+  const card = await screen.findByRole("region", { name: "次に試すこと" });
+  expect(card).toHaveStyle({ left: "40px", top: "-600px" });
+  const handle = within(card).getByRole("button", {
+    name: "次に試すことを動かす",
   });
   fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0, clientY: 0 });
   fireEvent.pointerMove(handle, { pointerId: 1, clientX: 30, clientY: 10 });
   fireEvent.pointerUp(handle, { pointerId: 1, clientX: 30, clientY: 10 });
-  expect(onMove).toHaveBeenCalledWith("map", 70, -590);
+  expect(onMove).toHaveBeenCalledWith("nextSteps", 70, -590);
 });
 
 it.each([200, 500])(
@@ -119,17 +125,20 @@ it.each([200, 500])(
   },
 );
 
-it("次に試すことが無ければその札は出さない", async () => {
+it("次に試すことが無ければ、盤面に札を出さない", async () => {
   setup({ followThrough: emptyFollowThroughResponseFixture() });
-  await screen.findByRole("region", { name: "まとめマップ" });
+  await vi.waitFor(() =>
+    expect(screen.getByTestId("settled")).toHaveTextContent("true"),
+  );
   expect(screen.queryByRole("region", { name: "次に試すこと" })).toBeNull();
-  expect(screen.getByTestId("rects")).toHaveTextContent("1");
+  expect(screen.getByTestId("rects")).toHaveTextContent("0");
 });
 
-it("元の成果を読めないときは、まとめマップを出さない", async () => {
+it("元の成果を読めないときも、次に試すことの札は出す", async () => {
   setup({ roomStatus: 404 });
-  await screen.findByRole("region", { name: "次に試すこと" });
-  expect(screen.queryByRole("region", { name: "まとめマップ" })).toBeNull();
+  expect(
+    await screen.findByRole("region", { name: "次に試すこと" }),
+  ).toBeVisible();
 });
 
 it("ほかの物が動いただけでは、まだ動かしていない札の位置を変えない（物の数が変わったときだけ置き直す）", async () => {
@@ -139,7 +148,6 @@ it("ほかの物が動いただけでは、まだ動かしていない札の位�
       : Response.json(completedRoomFixture({ roomId: origin })),
   );
   vi.stubGlobal("fetch", fetch);
-  const blocking = [{ x: -700, y: 0, width: 200, height: 200 }];
   const props = {
     originRoomId: origin,
     continuation,
@@ -147,24 +155,36 @@ it("ほかの物が動いただけでは、まだ動かしていない札の位�
     getZoom: () => 1,
     onMove: vi.fn(),
   };
-  const { rerender } = render(
-    <ContinuationOutcome {...props} obstacles={blocking} />,
+  const { rerender } = render(<ContinuationOutcome {...props} />);
+  const free = (
+    await screen.findByRole("region", { name: "次に試すこと" })
+  ).getAttribute("style");
+  const left = Number.parseFloat(
+    screen.getByRole("region", { name: "次に試すこと" }).style.left,
   );
-  const map = await screen.findByRole("region", { name: "まとめマップ" });
-  const before = map.getAttribute("style");
-  expect(before).toContain("left: -1120px");
+  // 札の決まった位置をふさぐ物が増えると、左へずらして置き直す。
+  rerender(
+    <ContinuationOutcome
+      {...props}
+      obstacles={[{ x: left + 40, y: 0, width: 200, height: 200 }]}
+    />,
+  );
+  const shifted = screen
+    .getByRole("region", { name: "次に試すこと" })
+    .getAttribute("style");
+  expect(shifted).not.toBe(free);
+  // その物が遠くへ動いただけでは、置き直さない。
   rerender(
     <ContinuationOutcome
       {...props}
       obstacles={[{ x: 2000, y: 2000, width: 200, height: 200 }]}
     />,
   );
-  expect(screen.getByRole("region", { name: "まとめマップ" })).toHaveAttribute(
+  expect(screen.getByRole("region", { name: "次に試すこと" })).toHaveAttribute(
     "style",
-    before,
+    shifted,
   );
-  // 物が増えたときは置き直す。
-  rerender(<ContinuationOutcome {...props} obstacles={[]} />);
+  // 物が増えたときは置き直す（どれもふさいでいないので、決まった位置へ戻る）。
   rerender(
     <ContinuationOutcome
       {...props}
@@ -174,9 +194,46 @@ it("ほかの物が動いただけでは、まだ動かしていない札の位�
       ]}
     />,
   );
-  expect(
-    screen.getByRole("region", { name: "まとめマップ" }).getAttribute("style"),
-  ).toContain("left: -800px");
+  expect(screen.getByRole("region", { name: "次に試すこと" })).toHaveAttribute(
+    "style",
+    free,
+  );
+});
+
+it("まとめマップの札を描かなくても、ほかに出た案を読んで、コピーと AI に渡すまとめの文に入れる", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.endsWith("/follow-through"))
+        return Response.json(followThroughResponseFixture());
+      const scene = url.match(/\/scenes\/(.+)$/)?.[1];
+      if (scene) {
+        const kind = scene as CompletedSceneKind;
+        return Response.json({
+          scene: { kind, recordedAt: 1790683000000, status: "saved" },
+          board: completedSceneBoardFixture(kind),
+        });
+      }
+      return Response.json(completedRoomFixture({ roomId: origin }));
+    }),
+  );
+  render(
+    <Texts
+      originRoomId={origin}
+      continuation={continuation}
+      positions={[]}
+      getZoom={() => 1}
+      onMove={vi.fn()}
+    />,
+  );
+  // 決める場面の記録にある、決めなかった付箋。
+  await vi.waitFor(() =>
+    expect(screen.getByTestId("texts")).toHaveTextContent(
+      "声をかけるきっかけがない",
+    ),
+  );
+  const texts = JSON.parse(screen.getByTestId("texts").textContent ?? "{}");
+  expect(texts.map).toContain("空きコマに学び合う仲間と出会える勉強マッチ");
 });
 
 it("AI に渡す中身として、まとめマップと次に試すことを文にし、担当の名前は入れない", async () => {

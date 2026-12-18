@@ -101,59 +101,27 @@ test.each([
 );
 
 test.each(sizes([768, 1024], [390, 844]))(
-  "%i×%iで全14工程の棒・現在位置・表示幅ごとの高さを保つ（スマホ縦は棒の代わりに上端のタイマーのゲージ）",
+  "%i×%iで全14工程とも表示幅ごとの高さを保ち、進み具合の線を出さない",
   async (width, height) => {
     await page.setViewportSize({ width, height });
-    let position = 0;
     for (const [phase, count] of [
       [1, 5],
       [2, 4],
       [3, 5],
     ]) {
       for (let step = 1; step <= count; step++) {
-        position++;
         await open(`room-roomboardlayout--phase-${phase}-step-${step}`);
         const card = page.getByTestId("board-location-card");
         expect((await card.boundingBox())?.height).toBe(width >= 901 ? 56 : 44);
         const trigger = page.getByTestId("board-location-trigger");
+        // 左上の現在地カードの下段にあった全工程の進み具合の線は出さない（2026-12-17 オーナーの指摘）。
+        expect(await trigger.getByRole("progressbar").count()).toBe(0);
         if (width < 640) {
-          // スマホ縦は進み具合の線を出さず、画面の上端をタイマーのゲージに使う。
-          expect(await trigger.getByRole("progressbar").count()).toBe(0);
+          // スマホ縦は画面の上端をタイマーのゲージに使う。
           const gauge = await page.getByTestId("timer-gauge").boundingBox();
           expect(gauge?.y).toBe(0);
           expect(gauge?.width).toBe(width);
-          continue;
         }
-        const rail = trigger.getByRole("progressbar", {
-          name: "全工程の現在地",
-        });
-        expect(await rail.getAttribute("aria-valuenow")).toBe(String(position));
-        expect(await rail.getAttribute("aria-valuemax")).toBe("14");
-        const bars = rail.locator(":scope > span");
-        expect(await bars.count()).toBe(14);
-        expect(await bars.nth(position - 1).getAttribute("data-current")).toBe(
-          "true",
-        );
-        const boxes = await bars.evaluateAll((elements) =>
-          elements.map((element) => {
-            const r = element.getBoundingClientRect();
-            return { width: r.width, left: r.left, right: r.right };
-          }),
-        );
-        const widths = boxes.map((box) => box.width);
-        expect(Math.min(...widths)).toBeGreaterThan(0);
-        expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.1);
-        const cardBox = await card.boundingBox();
-        expect(boxes[0].left).toBeGreaterThanOrEqual(cardBox?.x ?? 0);
-        expect(boxes[13].right).toBeLessThanOrEqual(
-          (cardBox?.x ?? 0) + (cardBox?.width ?? 0),
-        );
-        const textBox = await trigger
-          .getByTestId("board-location-step")
-          .boundingBox();
-        expect((await rail.boundingBox())?.y).toBeGreaterThanOrEqual(
-          (textBox?.y ?? 0) + (textBox?.height ?? 0),
-        );
       }
     }
   },
@@ -277,11 +245,6 @@ test.each(sizes([768, 1024], [390, 844]))(
     expect(await trigger.getByTestId("board-location-step").textContent()).toBe(
       "2軸評価",
     );
-    // スマホ縦は進み具合の線を出さない（上端はタイマーのゲージ）。
-    if (width >= 640)
-      expect(
-        await trigger.getByRole("progressbar").getAttribute("aria-valuenow"),
-      ).toBe("12");
     await trigger.click();
     await trigger.click();
     expect(
@@ -360,9 +323,6 @@ test("キーボードで3フェーズを直接閲覧し、上の入口とEscape�
   expect(await trigger.getByTestId("board-location-step").textContent()).toBe(
     "個人",
   );
-  expect(
-    await trigger.getByRole("progressbar").getAttribute("aria-valuenow"),
-  ).toBe("6");
   await page.keyboard.press("Escape");
   expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(
     true,
@@ -564,14 +524,10 @@ test.each(sizes([768, 1024]))(
             ...(action?.children ?? []),
             element.children[1],
           ].map((child) => child.getBoundingClientRect());
-          const rail = element.querySelector('[role="progressbar"]');
-          const railRect = rail?.getBoundingClientRect();
           return {
             height: element
               .closest('[data-testid="board-location-card"]')
               ?.getBoundingClientRect().height,
-            railCount: rail?.children.length,
-            railTop: railRect?.top,
             // 隠した「次：」（display: none）は並びの比較から外す。
             rects: children
               .filter((r) => r.width > 0 || r.height > 0)
@@ -599,10 +555,6 @@ test.each(sizes([768, 1024]))(
             );
           }
         }
-        expect(measurements.railCount).toBe(14);
-        expect(measurements.railTop).toBeGreaterThanOrEqual(
-          Math.max(...measurements.rects.map((rect) => rect.bottom)),
-        );
         expect(measurements.overflow).toBe(false);
         for (let i = 1; i < measurements.rects.length; i++) {
           expect(measurements.rects[i].left).toBeGreaterThanOrEqual(
@@ -650,7 +602,7 @@ test.each(sizes([1280, 800], [768, 1024], [390, 844]))(
     expect(await colors()).toEqual({
       background: "rgb(255, 255, 255)",
       border: primary,
-      borderWidth: "1px",
+      borderWidth: width >= 900 ? "2px" : "1px",
       color: primary,
       icon: primary,
     });

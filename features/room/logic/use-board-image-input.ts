@@ -22,9 +22,12 @@ function hasFiles(data: DataTransfer | null): boolean {
 export type UseBoardImageInputOptions = {
   /** フリーボードで、つながっているときだけ true。 */
   enabled: boolean;
-  onSources: (sources: BoardImageSource[]) => void;
+  /** via は貼った（paste）か、落とした（drop）か。 */
+  onSources: (sources: BoardImageSource[], via: "paste" | "drop") => void;
   /** 受けられない形式のファイルがあったとき。 */
-  onRejected: () => void;
+  onRejected: (via: "drop") => void;
+  /** Figma 用のコピーを貼ったとき（ここでは描けない）。 */
+  onFigma?: () => void;
 };
 
 /**
@@ -35,9 +38,10 @@ export function useBoardImageInput({
   enabled,
   onSources,
   onRejected,
+  onFigma,
 }: UseBoardImageInputOptions): void {
-  const handlers = useRef({ onSources, onRejected });
-  handlers.current = { onSources, onRejected };
+  const handlers = useRef({ onSources, onRejected, onFigma });
+  handlers.current = { onSources, onRejected, onFigma };
 
   useEffect(() => {
     if (!enabled) return;
@@ -47,7 +51,8 @@ export function useBoardImageInput({
       const sources = boardImageSourcesFromClipboard(event.clipboardData);
       if (!sources) return;
       event.preventDefault();
-      handlers.current.onSources(sources);
+      if (sources === "figma") handlers.current.onFigma?.();
+      else handlers.current.onSources(sources, "paste");
     };
     const handleDragOver = (event: DragEvent) => {
       if (!hasFiles(event.dataTransfer)) return;
@@ -59,8 +64,8 @@ export function useBoardImageInput({
       event.preventDefault();
       const files = [...(event.dataTransfer?.files ?? [])];
       void boardImageSourcesFromFiles(files).then(({ sources, rejected }) => {
-        if (sources.length > 0) handlers.current.onSources(sources);
-        if (rejected) handlers.current.onRejected();
+        if (sources.length > 0) handlers.current.onSources(sources, "drop");
+        if (rejected) handlers.current.onRejected("drop");
       });
     };
     document.addEventListener("paste", handlePaste);

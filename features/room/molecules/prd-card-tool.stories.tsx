@@ -21,7 +21,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 押すと札を置く。もうあれば札へ移る。 */
-export const Default: Story = { name: "道具の列の PRD" };
+export const Default: Story = { name: "道具の列の企画書" };
 
 export const Disabled: Story = {
   name: "つながっていない",

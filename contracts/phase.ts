@@ -101,26 +101,24 @@ export type RoomPhase = z.infer<typeof RoomPhaseSchema>;
 export type RoomStepPhase = Extract<RoomPhase, { kind: "step" }>;
 
 type RoomPhaseLabelTarget =
-  | RoomPhase
-  | { kind: "step"; phase: number; step: number };
+  RoomPhase | { kind: "step"; phase: number; step: number };
 
 export function getRoomPhaseLabel(phase: RoomPhaseLabelTarget): string {
   if (phase.kind === "lobby") return "開始待ち";
   if (phase.kind === "free") return "フリーボード";
   const stepKind = "stepKind" in phase ? phase.stepKind : undefined;
-  const step =
-    stepKind !== undefined
-      ? defaultStepNumberOf({ ...phase, stepKind })
-      : phase.step;
   const labels = ROOM_PHASE_STEP_LABELS[
     phase.phase as keyof typeof ROOM_PHASE_STEP_LABELS
   ] as Record<number, string> | undefined;
-  if (step !== null)
-    return labels?.[step] ?? `フェーズ${phase.phase}・ステップ${phase.step}`;
-  // 既定に無い組み合わせ（問いのフェーズのグループ化など）は、種類の名前だけを出す。
-  return stepKind !== undefined
-    ? STEP_KIND_LABELS[stepKind]
-    : `フェーズ${phase.phase}・ステップ${phase.step}`;
+  const unknown = `フェーズ${phase.phase}・ステップ${phase.step}`;
+  if (stepKind === undefined) return labels?.[phase.step] ?? unknown;
+  // 種類を添えた進行状態（ルームの並び、ADR 0045）は、今の位置の番号と、そのステップの名前で出す。
+  // 既定に無い組み合わせ（問いのフェーズのグループ化など）は、種類の名前を使う。
+  const step = defaultStepNumberOf({ ...phase, stepKind });
+  const name =
+    (step === null ? undefined : labels?.[step])?.replace(/^\d+-\d+\s*/, "") ??
+    STEP_KIND_LABELS[stepKind];
+  return `${phase.phase}-${phase.step} ${name}`;
 }
 
 // 種類だけの名前（既定に無い組み合わせのステップに使う）。既定の名前の「1-3 」を除いたもの。

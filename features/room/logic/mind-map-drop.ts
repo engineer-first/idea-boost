@@ -1,9 +1,10 @@
 import {
   ancestorsOf,
   type BoardBranch,
+  type BoardBranchSide,
   descendantsOf,
 } from "@/contracts/board-branch";
-import { MIND_MAP_GAP_Y } from "./mind-map-layout";
+import { MIND_MAP_GAP_X, MIND_MAP_GAP_Y } from "./mind-map-layout";
 
 /** 盤面に描いている付箋の位置と大きさ（掴んでいる付箋は掴んだ位置）。 */
 type DropBox = {
@@ -22,6 +23,8 @@ export type MindMapDropIntent =
       childId: string;
       /** この兄弟の前へ入れる。null は最後。 */
       beforeChildId: string | null;
+      /** 根の反対側へ運んだときの、運んだ先の向き。同じ側のままなら無い。 */
+      side?: BoardBranchSide;
       /** 入る所に引く線（盤面の座標）。 */
       line: { x: number; y: number; width: number };
     }
@@ -29,9 +32,11 @@ export type MindMapDropIntent =
       kind: "connect";
       parentId: string;
       childId: string;
-      /** つなぐ先の付箋の右端から、掴んだ付箋の左端へ引く線。 */
+      /** つなぐ先の付箋の右端（左へ伸ばす付箋なら左端）から、掴んだ付箋へ引く線。 */
       from: { x: number; y: number };
       to: { x: number; y: number };
+      /** つなぐ先が左へ伸ばす付箋なら left。 */
+      side?: BoardBranchSide;
     };
 
 // 並んだ列からこれより横へ出すと、並べ替えではなく別の付箋へのつなぎ直しを探す。
@@ -57,11 +62,14 @@ export function mindMapDropIntent({
   slots,
   branches,
   draggedId,
+  left,
 }: {
   boxes: readonly DropBox[];
   slots: ReadonlyMap<string, { x: number; y: number }>;
   branches: readonly BoardBranch[];
   draggedId: string;
+  /** 根の左へ伸ばした枝の子。 */
+  left?: ReadonlySet<string>;
 }): MindMapDropIntent | null {
   const byId = new Map(boxes.map((box) => [box.id, box]));
   const dragged = byId.get(draggedId);
@@ -71,10 +79,69 @@ export function mindMapDropIntent({
   )?.parentId;
   const slot = slots.get(draggedId);
   const held = centerOf(dragged);
+  // 根のすぐ下の枝は、根の左右で別の並び。真ん中を根の真ん中の反対側へ運んだら、反対側の並びへ入れる。
+  const parentBox = parentId === undefined ? undefined : byId.get(parentId);
+  const rootChild =
+    parentBox !== undefined &&
+    !branches.some((branch) => branch.childId === parentId);
+  const sideOf = (id: string): BoardBranchSide =>
+    left?.has(id) ? "left" : "right";
+  const crossed: BoardBranchSide | null =
+    rootChild && parentBox
+      ? held.x < centerOf(parentBox).x
+        ? sideOf(draggedId) === "left"
+          ? null
+          : "left"
+        : sideOf(draggedId) === "right"
+          ? null
+          : "right"
+      : null;
+  if (crossed && parentBox && parentId !== undefined) {
+    const across = branches
+      .filter(
+        (branch) =>
+          branch.parentId === parentId &&
+          branch.childId !== draggedId &&
+          sideOf(branch.childId) === crossed,
+      )
+      .flatMap((branch) => {
+        const sibling = byId.get(branch.childId);
+        return sibling ? [sibling] : [];
+      });
+    // 反対側の列の近く（並べ替えと同じ幅）か、近くに付箋の無い所なら、反対側の並びへ入れる。
+    const columnX =
+      crossed === "left"
+        ? parentBox.x - MIND_MAP_GAP_X - dragged.width
+        : parentBox.x + parentBox.width + MIND_MAP_GAP_X;
+    const top = Math.min(parentBox.y, ...across.map((box) => box.y));
+    const bottom = Math.max(
+      parentBox.y + parentBox.height,
+      ...across.map((box) => box.y + box.height),
+    );
+    const inColumn =
+      Math.abs(dragged.x - columnX) <= MIND_MAP_COLUMN_SLACK &&
+      held.y >= top - MIND_MAP_COLUMN_SLACK &&
+      held.y <= bottom + MIND_MAP_COLUMN_SLACK;
+    const excludedHere = new Set([
+      draggedId,
+      parentId,
+      ...descendantsOf(branches, draggedId),
+    ]);
+    if (inColumn || !nearestBox(boxes, held, excludedHere))
+      return crossIntoColumn({
+        side: crossed,
+        parent: parentBox,
+        parentId,
+        draggedId,
+        dragged,
+        siblings: across,
+      });
+  }
 
   const siblingIds = branches
     .filter((branch) => branch.parentId === parentId)
-    .map((branch) => branch.childId);
+    .map((branch) => branch.childId)
+    .filter((id) => !rootChild || sideOf(id) === sideOf(draggedId));
   const siblings = siblingIds
     .filter((id) => id !== draggedId)
     .flatMap((id) => {
@@ -126,12 +193,86 @@ export function mindMapDropIntent({
   ]);
   const target = nearestBox(boxes, held, excluded);
   if (!target) return null;
+  // つないだ子が伸びる向き。根へつなぐなら、根の左端より左で離したときだけ左。
+  // ほかの付箋へなら、その付箋の枝の向き。
+  const targetIsRoot = !branches.some((branch) => branch.childId === target.id);
+  const side: BoardBranchSide = targetIsRoot
+    ? held.x < target.x
+      ? "left"
+      : "right"
+    : rootSideOf(branches, left, target.id);
   return {
     kind: "connect",
     parentId: target.id,
     childId: draggedId,
-    from: { x: target.x + target.width, y: target.y + target.height / 2 },
-    to: { x: dragged.x, y: held.y },
+    from: {
+      x: side === "left" ? target.x : target.x + target.width,
+      y: target.y + target.height / 2,
+    },
+    to: {
+      x: side === "left" ? dragged.x + dragged.width : dragged.x,
+      y: held.y,
+    },
+    ...(side === "left" ? { side } : {}),
+  };
+}
+
+/** 根のすぐ下の付箋までさかのぼって、その枝が根の左右のどちらにあるか。 */
+function rootSideOf(
+  branches: readonly BoardBranch[],
+  left: ReadonlySet<string> | undefined,
+  noteId: string,
+): BoardBranchSide {
+  const parentOf = new Map(branches.map((b) => [b.childId, b.parentId]));
+  let current = noteId;
+  const seen = new Set<string>();
+  while (!seen.has(current)) {
+    seen.add(current);
+    const parent = parentOf.get(current);
+    if (parent === undefined || !parentOf.has(parent)) break;
+    current = parent;
+  }
+  return left?.has(current) ? "left" : "right";
+}
+
+/** 根の反対側の並びの、掴んだ付箋の高さに入れる並べ替え。 */
+function crossIntoColumn({
+  side,
+  parent,
+  parentId,
+  draggedId,
+  dragged,
+  siblings,
+}: {
+  side: BoardBranchSide;
+  parent: DropBox;
+  parentId: string;
+  draggedId: string;
+  dragged: DropBox;
+  siblings: readonly DropBox[];
+}): MindMapDropIntent {
+  const held = centerOf(dragged);
+  const before = siblings.find((sibling) => centerOf(sibling).y > held.y);
+  const last = siblings.at(-1);
+  const width = Math.max(dragged.width, ...siblings.map((box) => box.width));
+  return {
+    kind: "reorder",
+    parentId,
+    childId: draggedId,
+    beforeChildId: before?.id ?? null,
+    side,
+    line: {
+      x:
+        side === "left"
+          ? parent.x - MIND_MAP_GAP_X - width
+          : parent.x + parent.width + MIND_MAP_GAP_X,
+      y: before
+        ? before.y - MIND_MAP_GAP_Y / 2
+        : last
+          ? last.y + last.height + MIND_MAP_GAP_Y / 2
+          : centerOf(parent).y,
+      width,
+    },
   };
 }
 

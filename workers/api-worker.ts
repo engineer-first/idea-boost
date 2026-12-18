@@ -2,6 +2,7 @@
 // すべてのエンドポイントはセッション（または署名済みログイン主張）を要求する。
 // Next 側は UI とセッション Cookie の発行だけを担い、データへは必ずここを通る。
 
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { z } from "zod";
 import {
   AccessEmailSchema,
@@ -22,6 +23,8 @@ import {
   RoomLookupResponseSchema,
 } from "../contracts/api";
 import {
+  BOARD_HTML_CONTENT_TYPE,
+  BOARD_HTML_CSP,
   BOARD_IMAGE_MAX_BYTES,
   BoardImageDraftSchema,
 } from "../contracts/board-image";
@@ -82,6 +85,7 @@ import {
   listFeedback,
 } from "./feedback";
 import { hasPermission, seedDevOwnerAccess } from "./lib/access";
+import { isAdminApiPath } from "./lib/admin-surface";
 import {
   ensureUser,
   findRoomByCode,
@@ -100,6 +104,7 @@ import {
   CreationExpired,
   CreationGone,
   CreationUpdateRequired,
+  creationRoomIdToPrepare,
   getCreationStatus,
   isCreationPublished,
 } from "./lib/room-creation";
@@ -149,6 +154,11 @@ export type ApiWorkerEnv = Env & {
   OAUTH_KV?: KVNamespace;
   /** MCP の資源 URL（例: https://ideaboost.dev/api/mcp）。未設定の環境では MCP を出さない。 */
   MCP_RESOURCE?: string;
+  /**
+   * 管理の Worker（admin.ideaboost.dev）が発行するセッションを確かめる秘密。公開の SESSION_SECRET とは別の値。
+   * 未設定の環境では管理用の入口（AdminApi）を開けない（ADR 0071）。
+   */
+  ADMIN_SESSION_SECRET?: string;
 };
 
 const SyncRequestSchema = z.object({ assertion: z.string().min(1) });
@@ -280,6 +290,25 @@ async function handleCreateRoom(
       },
       403,
     );
+  // 作るルームの RoomDO を先に起こし、名前の確認とテーブル作りを、下の D1 と
+  // AccountDO の処理（前のルームからの退出を含む）と並べて進める。失敗しても作成は続ける。
+  const warming = creationRoomIdToPrepare(session.sub, body.data.requestId)
+    .then((roomId) =>
+      roomId === null ? undefined : roomStub(env, roomId).prepareForCreation(),
+    )
+    .catch(() => {});
+  try {
+    return await createRoomFor(env, session, body.data);
+  } finally {
+    await warming;
+  }
+}
+
+async function createRoomFor(
+  env: ApiWorkerEnv,
+  session: VerifiedSession,
+  input: z.infer<typeof CreateRoomInputSchema>,
+): Promise<Response> {
   await ensureUser(env.DB, {
     id: session.sub,
     email: session.email,
@@ -288,7 +317,7 @@ async function handleCreateRoom(
   try {
     const result = await accountStub(env, session.sub).prepare(
       session.sub,
-      { kind: "create", input: body.data },
+      { kind: "create", input },
       true,
     );
     if (result.kind === "ready")
@@ -530,7 +559,11 @@ async function handleReadBoardImage(
     headers: {
       "Content-Type": image.type,
       "Cache-Control": "private, no-store",
-      "Content-Security-Policy": "default-src 'none'; sandbox",
+      // 画面の HTML は別の origin に隔てて描く（ADR 0066）。ほかはスクリプトを一切動かさない。
+      "Content-Security-Policy":
+        image.type === BOARD_HTML_CONTENT_TYPE
+          ? BOARD_HTML_CSP
+          : "default-src 'none'; sandbox",
       "X-Content-Type-Options": "nosniff",
     },
   });
@@ -1257,4 +1290,33 @@ export function createApiWorker(
   } satisfies ExportedHandler<ApiWorkerEnv>;
 }
 
-export default createApiWorker();
+const apiWorker = createApiWorker();
+export default apiWorker;
+
+/**
+ * 管理の Worker だけが service binding で呼ぶ入口（ADR 0071）。
+ * 名前付きの entrypoint はインターネットから届かない。管理の API だけを通し、
+ * セッションは管理の Worker が発行したもの（ADMIN_SESSION_SECRET で署名）だけを認める。
+ * 公開の SESSION_SECRET のセッションはここでは通らず、管理のセッションは公開の入口で通らない。
+ */
+export async function handleAdminApi(
+  request: Request,
+  env: ApiWorkerEnv,
+  ctx?: ExecutionContext,
+): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  if (!isAdminApiPath(pathname, request.method)) return error(404, "not found");
+  if (!env.ADMIN_SESSION_SECRET)
+    return error(503, "管理の認証設定が未完了です。");
+  return apiWorker.fetch(
+    request,
+    { ...env, SESSION_SECRET: env.ADMIN_SESSION_SECRET },
+    ctx,
+  );
+}
+
+export class AdminApi extends WorkerEntrypoint<ApiWorkerEnv> {
+  override fetch(request: Request): Promise<Response> {
+    return handleAdminApi(request, this.env, this.ctx);
+  }
+}

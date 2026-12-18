@@ -4,6 +4,8 @@ import {
   SAMPLE_BOARD_CODE_TEXTS,
   SAMPLE_BOARD_IMAGE_SRC,
   SAMPLE_BOARD_IMAGES,
+  SAMPLE_HTML_SCREEN,
+  SAMPLE_HTML_SCREEN_SRC,
 } from "./board-image.fixture";
 import { BoardImageViewer } from "./board-image-viewer";
 
@@ -23,7 +25,17 @@ export const Image: Story = {
   args: { image: photo, src: SAMPLE_BOARD_IMAGE_SRC[photo.id] ?? null },
 };
 
-// コードの画面は要約の文を大きく見る。
+// 画面の HTML（Stitch の Code to Clipboard・zip）は、そのまま描き、中をスクロールできる。
+export const Html: Story = {
+  name: "画面の HTML",
+  args: {
+    image: SAMPLE_HTML_SCREEN,
+    src: SAMPLE_HTML_SCREEN_SRC,
+    htmlWidth: 390,
+  },
+};
+
+// 前の版で貼った、要約の文だけのコードの画面。
 export const Code: Story = {
   name: "コードの画面",
   args: {

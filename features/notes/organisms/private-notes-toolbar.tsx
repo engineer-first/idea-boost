@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import toolMotion from "@/components/ui/tool-motion.module.css";
+import { Hint } from "@/components/ui/tooltip";
 import {
   getNoteHeight,
   NOTE_DEFAULT_FONT_SIZE,
@@ -1053,52 +1054,53 @@ export function PrivateNotesToolbar({
     >
       {isSheet ? (
         // つまみは引き出せる見た目の手がかりで、押すと少しだけ見せる・全部見せるを切り替える。
-        <button
-          type="button"
-          aria-expanded={displayedExpanded}
-          aria-controls={noteListId}
-          aria-label={t("sheetToggle")}
-          title={t("sheetToggle")}
-          // 縦に引く指をブラウザのスクロールにせず、つまみの操作として受ける。
-          className="flex h-6 w-full shrink-0 cursor-pointer touch-none items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          onPointerDown={(event) => {
-            if (!event.isPrimary || event.button !== 0) return;
-            sheetSwipeRef.current = {
-              pointerId: event.pointerId,
-              y: event.clientY,
-            };
-            event.currentTarget.setPointerCapture?.(event.pointerId);
-          }}
-          onPointerUp={(event) => {
-            const start = sheetSwipeRef.current;
-            sheetSwipeRef.current = null;
-            if (start?.pointerId !== event.pointerId) return;
-            const dy = event.clientY - start.y;
-            // 少し動いただけなら押したのと同じに扱う。それより動いたら向きで決め、click では切り替えない。
-            if (Math.abs(dy) <= SHEET_TAP_SLOP) return;
-            sheetSwipedAtRef.current = event.timeStamp;
-            if (dy <= -SHEET_SWIPE_DISTANCE) setIsSheetExpanded(true);
-            else if (dy >= SHEET_SWIPE_DISTANCE) setIsSheetExpanded(false);
-          }}
-          onPointerCancel={() => {
-            sheetSwipeRef.current = null;
-          }}
-          onClick={(event) => {
-            const swipedAt = sheetSwipedAtRef.current;
-            sheetSwipedAtRef.current = 0;
-            if (
-              swipedAt > 0 &&
-              event.timeStamp - swipedAt < SHEET_SWIPE_CLICK_WINDOW
-            )
-              return;
-            setIsSheetExpanded((expanded) => !expanded);
-          }}
-        >
-          <span
-            aria-hidden="true"
-            className="h-1 w-10 rounded-full bg-line-strong"
-          />
-        </button>
+        <Hint label={t("sheetToggle")}>
+          <button
+            type="button"
+            aria-expanded={displayedExpanded}
+            aria-controls={noteListId}
+            aria-label={t("sheetToggle")}
+            // 縦に引く指をブラウザのスクロールにせず、つまみの操作として受ける。
+            className="flex h-6 w-full shrink-0 cursor-pointer touch-none items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            onPointerDown={(event) => {
+              if (!event.isPrimary || event.button !== 0) return;
+              sheetSwipeRef.current = {
+                pointerId: event.pointerId,
+                y: event.clientY,
+              };
+              event.currentTarget.setPointerCapture?.(event.pointerId);
+            }}
+            onPointerUp={(event) => {
+              const start = sheetSwipeRef.current;
+              sheetSwipeRef.current = null;
+              if (start?.pointerId !== event.pointerId) return;
+              const dy = event.clientY - start.y;
+              // 少し動いただけなら押したのと同じに扱う。それより動いたら向きで決め、click では切り替えない。
+              if (Math.abs(dy) <= SHEET_TAP_SLOP) return;
+              sheetSwipedAtRef.current = event.timeStamp;
+              if (dy <= -SHEET_SWIPE_DISTANCE) setIsSheetExpanded(true);
+              else if (dy >= SHEET_SWIPE_DISTANCE) setIsSheetExpanded(false);
+            }}
+            onPointerCancel={() => {
+              sheetSwipeRef.current = null;
+            }}
+            onClick={(event) => {
+              const swipedAt = sheetSwipedAtRef.current;
+              sheetSwipedAtRef.current = 0;
+              if (
+                swipedAt > 0 &&
+                event.timeStamp - swipedAt < SHEET_SWIPE_CLICK_WINDOW
+              )
+                return;
+              setIsSheetExpanded((expanded) => !expanded);
+            }}
+          >
+            <span
+              aria-hidden="true"
+              className="h-1 w-10 rounded-full bg-line-strong"
+            />
+          </button>
+        </Hint>
       ) : null}
       <CardHeader
         data-testid="private-notes-header"

@@ -146,7 +146,7 @@ export const NarrowPrd: Story = {
   args: { wide: false },
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("tab", { name: "PRD" }),
+      within(canvasElement).getByRole("tab", { name: "企画書" }),
     );
   },
 };

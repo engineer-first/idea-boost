@@ -5,6 +5,7 @@ import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
+import { VOTE_BADGE_STAMP_SHIFT } from "@/features/dot-vote";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { NoteCard } from "./note-card";
 
@@ -330,14 +331,14 @@ describe("NoteCard", () => {
 
     const action = screen.getByRole("button", { name: /^除外する/ });
 
-    expect(action).toBeDisabled();
+    // disabled にするとキーボードのフォーカスが外れ、共通 Button の
+    // pointer-events-none でポインターがボードへ抜けるので、押せない印だけを付ける。
+    expect(action).not.toBeDisabled();
+    expect(action).toHaveAttribute("aria-disabled", "true");
     expect(action).toHaveAttribute("aria-busy", "true");
     expect(action).toHaveTextContent("除外");
     expect(action).not.toHaveTextContent("処理中");
-    // 共通 Button の押せない間の pointer-events-none だと、ポインターが
-    // ボードへ抜けて処理中に操作が消えるため、当たり判定は残す。
-    expect(action).toHaveClass("disabled:pointer-events-auto");
-    expect(action).toHaveClass("disabled:opacity-100");
+    expect(action).toHaveClass("pointer-events-auto", "opacity-100");
   });
 
   it("隠れている処理中の候補操作は、見えないままクリックを奪わない", () => {
@@ -961,7 +962,6 @@ describe("NoteCard", () => {
       });
       const badge = screen.getByTestId("note-vote-badge");
       expect(badge).toContainElement(sticker);
-      expect(badge).toHaveAttribute("data-corner", "bottom-right");
       expect(screen.getByRole("textbox")).not.toHaveClass("pb-12");
     });
 
@@ -1098,6 +1098,71 @@ describe("NoteCard", () => {
       expect(onVote).not.toHaveBeenCalled();
     });
 
+    it("決選投票の後は、前の投票の票を今の票の手前に灰色で残す", () => {
+      setup({
+        note: buildNote({
+          dotVotes: {
+            subjective: { count: 1, votedByMe: false, ownCount: 0 },
+            objective: { count: 0, votedByMe: false, ownCount: 0 },
+          },
+          previousVotes: { subjective: 3, objective: 2 },
+        }),
+        vote: {
+          phase: 3,
+          displayMode: "result",
+          selectedKind: null,
+          voteRemaining: { subjective: 0, objective: 0 },
+          canVote: false,
+          pendingOperations: [],
+          onVote: vi.fn(),
+          onVoteRemove: vi.fn(),
+        },
+      });
+
+      const badge = screen.getByTestId("note-vote-badge");
+      const previous = within(badge).getByRole("group", { name: "前の投票" });
+      expect(previous).toHaveClass("grayscale");
+      expect(
+        within(previous).getByRole("img", { name: "「イチオシ！」シール 3票" }),
+      ).toBeInTheDocument();
+      expect(
+        within(previous).getByRole("img", {
+          name: "「需要ありそう」シール 2票",
+        }),
+      ).toBeInTheDocument();
+      // 今の票は灰色の外に、いつもの札で出す。
+      const current = screen.getByRole("img", {
+        name: "「イチオシ！」シール 1票",
+      });
+      expect(previous).not.toContainElement(current);
+      expect(badge).toContainElement(current);
+    });
+
+    it("決選投票の前の票は、投票中も残す", () => {
+      setup({
+        note: buildNote({ previousVotes: { subjective: 0, objective: 4 } }),
+        vote: {
+          phase: 3,
+          displayMode: "voting",
+          selectedKind: null,
+          voteRemaining: { subjective: 1, objective: 1 },
+          canVote: true,
+          pendingOperations: [],
+          onVote: vi.fn(),
+          onVoteRemove: vi.fn(),
+        },
+      });
+      const previous = screen.getByRole("group", { name: "前の投票" });
+      expect(
+        within(previous).getByRole("img", {
+          name: "「需要ありそう」シール 4票",
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(previous).queryByRole("img", { name: /イチオシ/ }),
+      ).not.toBeInTheDocument();
+    });
+
     it("結果では右下の角の札にイチオシ！→需要ありそうの順で全票を数え、本文の下に余白を取らない", () => {
       setup({
         note: buildNote({
@@ -1126,7 +1191,6 @@ describe("NoteCard", () => {
       ).toBeInTheDocument();
       const badge = screen.getByTestId("note-vote-badge");
       const groups = screen.getAllByRole("img", { name: /シール \d+票/ });
-      expect(badge).toHaveAttribute("data-corner", "bottom-right");
       expect(badge).toContainElement(groups[0]);
       expect(screen.getByRole("textbox")).not.toHaveClass("pb-12");
       expect(groups[0]).toHaveAccessibleName("「イチオシ！」シール 3票");
@@ -1217,7 +1281,7 @@ describe("NoteCard", () => {
       });
     });
 
-    it("決定のはんこが右下に来るときは、票の札を左下に貼る", () => {
+    it("決定のはんこが右下に来るときも、票の札は右下のままにし、はんこの左へずらす", () => {
       setup({
         isDecided: true,
         decisionPlacement: {
@@ -1243,10 +1307,14 @@ describe("NoteCard", () => {
         },
       });
 
-      expect(screen.getByTestId("note-vote-badge")).toHaveAttribute(
-        "data-corner",
-        "bottom-left",
+      const badge = screen.getByTestId("note-vote-badge");
+      expect(badge).toHaveAttribute(
+        "data-shift",
+        String(VOTE_BADGE_STAMP_SHIFT),
       );
+      expect(badge).toHaveStyle({
+        transform: `translateX(-${VOTE_BADGE_STAMP_SHIFT}px)`,
+      });
     });
 
     it("前の層に描く除外した付箋の札も、付箋と同じく薄く灰色にする", () => {
@@ -1281,9 +1349,9 @@ describe("NoteCard", () => {
       layer.remove();
     });
 
-    it("盤面が選んだ角と、前に出して縁取る指定を札に反映する", () => {
+    it("盤面が決めた左へのずれ・下へ送る幅と、前に出して縁取る指定を、右下の札に反映する", () => {
       setup({
-        voteBadgePlacement: { corner: "top-left", raised: true },
+        voteBadgePlacement: { shift: 24, drop: 32, raised: true },
         note: buildNote({
           dotVotes: {
             subjective: { count: 2, votedByMe: false, ownCount: 0 },
@@ -1303,7 +1371,9 @@ describe("NoteCard", () => {
       });
 
       const badge = screen.getByTestId("note-vote-badge");
-      expect(badge).toHaveAttribute("data-corner", "top-left");
+      expect(badge).toHaveStyle({
+        transform: "translateX(-24px) translateY(32px)",
+      });
       expect(badge).toHaveAttribute("data-raised", "true");
     });
 
@@ -2522,10 +2592,237 @@ it("選択した付箋の候補操作はホバーとフォーカスが外れて�
     "opacity-100",
   );
 });
-it("候補ボタンを押した付箋を先に選択する", () => {
-  const { props } = setup({ canExcludeNote: true, onExclude: vi.fn() });
-  fireEvent.click(screen.getByRole("button", { name: /^除外する/ }));
-  expect(props.onSelect).toHaveBeenCalledWith(props.note.id);
+
+// 除外・戻すを受けて付箋と選択を持つ、盤面の代わり。
+function CandidateBoard({
+  initiallySelected = false,
+}: {
+  initiallySelected?: boolean;
+}) {
+  const [note, setNote] = useState(buildNote());
+  const [selected, setSelected] = useState(initiallySelected);
+  return (
+    <NoteCard
+      note={note}
+      isOwnDrag={false}
+      isSelected={selected}
+      canEditNote={false}
+      canDeleteNote={false}
+      canMoveNote
+      canExcludeNote={!note.excluded}
+      canRestoreNote={note.excluded}
+      onSelect={() => setSelected(true)}
+      onCandidateActionDismiss={() => setSelected(false)}
+      onDragStart={vi.fn()}
+      onContentChange={vi.fn()}
+      onDelete={vi.fn()}
+      onExclude={() => setNote((current) => ({ ...current, excluded: true }))}
+      onRestore={() => setNote((current) => ({ ...current, excluded: false }))}
+      vote={{
+        phase: 3,
+        displayMode: "hidden",
+        selectedKind: null,
+        voteRemaining: { subjective: 1, objective: 3 },
+        canVote: true,
+        pendingOperations: [],
+        onVote: vi.fn(),
+        onVoteRemove: vi.fn(),
+      }}
+    />
+  );
+}
+
+function getCandidateAction() {
+  return screen.getByRole("button", { name: /^除外(する|を戻す)/ });
+}
+
+// マウスで付箋からボタンへ移り、押す（ブラウザは押したボタンへフォーカスを移す）。
+function pressCandidateActionWithMouse(
+  point: { clientX?: number; clientY?: number } = {},
+) {
+  const surface = getNoteSurface();
+  fireEvent.pointerEnter(surface);
+  fireEvent.pointerLeave(surface);
+  const action = getCandidateAction();
+  fireEvent.pointerEnter(action);
+  act(() => action.focus());
+  fireEvent.click(action, { detail: 1, ...point });
+}
+
+describe("候補操作（除外・戻す）を隠す", () => {
+  it("マウスで除外を押したら、その付箋を選ばず、戻すのボタンを残さない", () => {
+    vi.useFakeTimers();
+    try {
+      render(<CandidateBoard />);
+      pressCandidateActionWithMouse();
+
+      expect(getCandidateAction()).toHaveAccessibleName(/^除外を戻す/);
+      expect(getCandidateAction()).toHaveClass("opacity-0");
+      expect(getCard()).not.toHaveAttribute("data-selected");
+      // 隠れたボタンにフォーカスを残さない。
+      expect(getCandidateAction()).not.toHaveFocus();
+
+      // ポインターがボタンのあった場所から離れても、出てこない。
+      fireEvent.pointerLeave(getCandidateAction());
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(getCandidateAction()).toHaveClass("opacity-0");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("マウスで戻すを押した後も、除外のボタンを残さない", () => {
+    render(<CandidateBoard />);
+    pressCandidateActionWithMouse();
+    pressCandidateActionWithMouse();
+
+    expect(getCandidateAction()).toHaveAccessibleName(/^除外する/);
+    expect(getCandidateAction()).toHaveClass("opacity-0");
+  });
+
+  it("選んでいた付箋で押したら、選択を外してボタンを隠す", () => {
+    render(<CandidateBoard initiallySelected />);
+    expect(getCandidateAction()).toHaveClass("opacity-100");
+
+    pressCandidateActionWithMouse();
+
+    expect(getCard()).not.toHaveAttribute("data-selected");
+    expect(getCandidateAction()).toHaveClass("opacity-0");
+  });
+
+  it("押した後に付箋へ乗り直すと出て、マウスが離れたら隠れる", () => {
+    vi.useFakeTimers();
+    try {
+      render(<CandidateBoard />);
+      pressCandidateActionWithMouse();
+      fireEvent.pointerLeave(getCandidateAction());
+
+      fireEvent.pointerEnter(getNoteSurface());
+      expect(getCandidateAction()).toHaveClass("opacity-100");
+
+      fireEvent.pointerLeave(getNoteSurface());
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(getCandidateAction()).toHaveClass("opacity-0");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("押したときポインターが付箋の上にあれば、乗り直すまで出さない", () => {
+    render(<CandidateBoard />);
+    vi.spyOn(getCard(), "getBoundingClientRect").mockReturnValue(
+      new DOMRect(100, 100, 200, 120),
+    );
+    pressCandidateActionWithMouse({ clientX: 150, clientY: 150 });
+
+    // ボタンが消えると、下にあった付箋へポインターが入った合図が届く。
+    fireEvent.pointerLeave(getCandidateAction());
+    fireEvent.pointerEnter(getNoteSurface());
+    expect(getCandidateAction()).toHaveClass("opacity-0");
+
+    fireEvent.pointerLeave(getNoteSurface());
+    fireEvent.pointerEnter(getNoteSurface());
+    expect(getCandidateAction()).toHaveClass("opacity-100");
+  });
+
+  it("キーボードで押したら、フォーカスをボタンに残して出したままにする", () => {
+    render(<CandidateBoard />);
+    act(() => getNoteSurface().focus());
+    fireEvent.keyDown(getNoteSurface(), { key: "Tab" });
+    expect(getCandidateAction()).toHaveFocus();
+
+    // Enter・Space で押したときの click は detail が 0。
+    fireEvent.click(getCandidateAction(), { detail: 0 });
+
+    expect(getCandidateAction()).toHaveAccessibleName(/^除外を戻す/);
+    expect(getCandidateAction()).toHaveFocus();
+    expect(getCandidateAction()).toHaveClass("opacity-100");
+    expect(getCard()).not.toHaveAttribute("data-selected");
+  });
+
+  it("処理中もボタンを disabled にせず、キーボードのフォーカスを失わせない", () => {
+    const onExclude = vi.fn();
+    setup({
+      canExcludeNote: true,
+      candidatePending: true,
+      isSelected: true,
+      onExclude,
+    });
+    const action = getCandidateAction();
+
+    expect(action).not.toBeDisabled();
+    expect(action).toHaveAttribute("aria-disabled", "true");
+    act(() => action.focus());
+    fireEvent.click(action, { detail: 0 });
+    expect(onExclude).not.toHaveBeenCalled();
+    expect(action).toHaveFocus();
+  });
+
+  it("ボタンの上の Esc で隠し、フォーカスを付箋へ戻す。Tab でまた出せる", () => {
+    render(<CandidateBoard />);
+    act(() => getNoteSurface().focus());
+    fireEvent.keyDown(getNoteSurface(), { key: "Tab" });
+    expect(getCandidateAction()).toHaveClass("opacity-100");
+
+    fireEvent.keyDown(getCandidateAction(), { key: "Escape" });
+
+    expect(getCandidateAction()).toHaveClass("opacity-0");
+    expect(getNoteSurface()).toHaveFocus();
+
+    fireEvent.keyDown(getNoteSurface(), { key: "Tab" });
+    expect(getCandidateAction()).toHaveFocus();
+    expect(getCandidateAction()).toHaveClass("opacity-100");
+  });
+
+  it("付箋の上の Esc でも隠す", () => {
+    render(<CandidateBoard />);
+    act(() => getNoteSurface().focus());
+    expect(getCandidateAction()).toHaveClass("opacity-100");
+
+    fireEvent.keyDown(getNoteSurface(), { key: "Escape" });
+
+    expect(getCandidateAction()).toHaveClass("opacity-0");
+    expect(getNoteSurface()).toHaveFocus();
+  });
+
+  it("タッチで出したボタンは、ほかを押すと隠れる", () => {
+    setup({ canExcludeNote: true });
+    const surface = getNoteSurface();
+    fireEvent.pointerDown(surface, { pointerId: 11, pointerType: "touch" });
+    fireEvent.pointerUp(surface, { pointerId: 11, pointerType: "touch" });
+    expect(getCandidateAction()).toHaveClass("opacity-100");
+
+    fireEvent.pointerDown(document.body, {
+      pointerId: 12,
+      pointerType: "touch",
+    });
+
+    expect(getCandidateAction()).toHaveClass("opacity-0");
+  });
+
+  it("タッチで押して操作を済ませたら隠れる", () => {
+    render(<CandidateBoard />);
+    const surface = getNoteSurface();
+    fireEvent.pointerDown(surface, { pointerId: 11, pointerType: "touch" });
+    fireEvent.pointerUp(surface, { pointerId: 11, pointerType: "touch" });
+    expect(getCandidateAction()).toHaveClass("opacity-100");
+
+    fireEvent.click(getCandidateAction(), { detail: 1 });
+
+    expect(getCandidateAction()).toHaveAccessibleName(/^除外を戻す/);
+    expect(getCandidateAction()).toHaveClass("opacity-0");
+  });
+
+  it("メニューからマウスで選んだ後も、ボタンを残さない", () => {
+    render(<CandidateBoard />);
+    fireEvent.contextMenu(getNoteSurface());
+    fireEvent.click(screen.getByRole("menuitem", { name: "除外する" }), {
+      detail: 1,
+    });
+
+    expect(getCandidateAction()).toHaveClass("opacity-0");
+    expect(getCard()).not.toHaveAttribute("data-selected");
+  });
 });
 
 describe("#522 focus・pointerの境界", () => {

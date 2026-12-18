@@ -72,7 +72,7 @@ export function AdoptNoteControl({
         {onClearDecision ? (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             className="h-10 shrink-0 px-3 text-sm"
             disabled={disabled}
             onClick={onClearDecision}
@@ -102,18 +102,14 @@ export function AdoptNoteControl({
         >
           <MousePointerClick className="size-5" />
         </span>
-        <div className="flex-1">
-          <p className="whitespace-nowrap text-sm font-bold">
-            {t("modeTitle")}
-          </p>
-          <p className="whitespace-nowrap text-xs text-muted-foreground">
-            {t("clickToSelect", { target: targetLabel })}
-          </p>
-        </div>
+        {/* 押し方の文言は添えない（候補に重ねると出る、はんこのカーソルで分かる）。 */}
+        <p className="flex-1 whitespace-nowrap text-sm font-bold">
+          {t("modeTitle")}
+        </p>
         {selectingActions}
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           className="h-11 px-3 text-sm"
           aria-label={t("cancel")}
           onClick={onCancelSelection}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { AppLocale } from "@/lib/i18n/locale";
-import { SHARE_IMAGE } from "@/lib/share-image";
+import { SHARE_IMAGE, type ShareImage } from "@/lib/share-image";
 import { GUIDE_INDEX, getGuide, getGuides } from "./guide-content";
 import type { Guide } from "./guide-types";
 import { landingUrl, OG_LOCALES, SITE_ORIGIN } from "./landing-metadata";
@@ -54,6 +54,7 @@ function indexedMetadata(
   url: string,
   type: "article" | "website",
   languages: Record<string, string> | undefined,
+  image: ShareImage,
 ): Metadata {
   const other: AppLocale = locale === "ja" ? "en" : "ja";
   return {
@@ -67,13 +68,13 @@ function indexedMetadata(
       locale: OG_LOCALES[locale],
       ...(languages ? { alternateLocale: [OG_LOCALES[other]] } : {}),
       type,
-      images: [SHARE_IMAGE],
+      images: [image],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [SHARE_IMAGE.url],
+      images: [image.url],
     },
     alternates: languages ? { canonical: url, languages } : { canonical: url },
     // 共通レイアウトの既定 noindex を上書きし、解説ページを検索に出す。
@@ -81,7 +82,12 @@ function indexedMetadata(
   };
 }
 
-export function getGuideMetadata(guide: Guide, locale: AppLocale): Metadata {
+/** `image` は貼るリンクの utm_content で選んだカード（shareImageFor）。省くと既定。 */
+export function getGuideMetadata(
+  guide: Guide,
+  locale: AppLocale,
+  image: ShareImage = SHARE_IMAGE,
+): Metadata {
   return indexedMetadata(
     locale,
     guide.title,
@@ -89,10 +95,14 @@ export function getGuideMetadata(guide: Guide, locale: AppLocale): Metadata {
     guideUrl(guide.slug, locale),
     "article",
     guideLanguageAlternates(guide.slug),
+    image,
   );
 }
 
-export function getGuideIndexMetadata(locale: AppLocale): Metadata {
+export function getGuideIndexMetadata(
+  locale: AppLocale,
+  image: ShareImage = SHARE_IMAGE,
+): Metadata {
   const index = GUIDE_INDEX[locale];
   return indexedMetadata(
     locale,
@@ -101,6 +111,7 @@ export function getGuideIndexMetadata(locale: AppLocale): Metadata {
     guideIndexUrl(locale),
     "website",
     guideLanguageAlternates(),
+    image,
   );
 }
 

@@ -1,19 +1,15 @@
 "use client";
 
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { LoaderCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint } from "@/components/ui/tooltip";
 import {
   type AutoGroupingRejectReason,
   type AutoGroupingStatus,
@@ -49,6 +45,33 @@ export type AutoGroupButtonProps = {
   side?: "top" | "right";
 };
 
+// 「AI の学習に使われません」を、ボタンが現れたときに吹き出しで出しておく長さ。
+const NO_TRAINING_INTRO_MS = 4000;
+
+// ボタンが現れるたびに（部品が付いたときに）、数秒の間 true を返す。
+// 同じステップにいる間の状態の変化（計算中 → 完了など）では出し直さない。
+// enabled は出すかどうかだけを決め、時計は付いたときから数える（あとから添えられても、付いてから数秒の間だけ出す）。
+function useNoTrainingIntro(enabled: boolean): {
+  visible: boolean;
+  dismiss: () => void;
+} {
+  const [visible, setVisible] = useState(false);
+  // サーバーの描画では出さず、画面に付いてから出す。
+  useEffect(() => {
+    setVisible(true);
+  }, []);
+  // 消す時計は出ている間だけ持つ。効果が付け直されても出たままにならない。
+  useEffect(() => {
+    if (!visible) return;
+    const timer = window.setTimeout(
+      () => setVisible(false),
+      NO_TRAINING_INTRO_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [visible]);
+  return { visible: enabled && visible, dismiss: () => setVisible(false) };
+}
+
 // カードの 1 グループに見本として出す付箋の枚数。
 const SAMPLE_COUNT = 2;
 
@@ -73,6 +96,7 @@ export function AutoGroupButton({
   side = "top",
 }: AutoGroupButtonProps) {
   const t = useTranslations("app.autoGrouping");
+  const noTraining = useTranslations("app.aiNoTraining");
   const descriptionId = useId();
   const titleId = useId();
   const styleName = useId();
@@ -85,6 +109,17 @@ export function AutoGroupButton({
       : unavailable
         ? t(reason === "limit" ? "limit" : "disabled")
         : t(status);
+  // AI を使わない環境では、AI に送らないので添えない。
+  const mentionsNoTraining = !(unavailable && reason === "disabled");
+  // 進行バーの形では常設せず、ボタンが現れたときに数秒だけ吹き出しで出し、あとは指したときのヒントに含める。
+  const intro = useNoTrainingIntro(variant === "bar" && mentionsNoTraining);
+  const [hintOpen, setHintOpen] = useState(false);
+  const noTrainingLine = (
+    <span className="inline-flex items-center gap-1">
+      <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
+      {noTraining("short")}
+    </span>
+  );
   const groups = proposal?.groups ?? [];
   const canApply =
     connected &&
@@ -109,16 +144,58 @@ export function AutoGroupButton({
         {variant === "tool" ? (
           // 道具欄のほかの道具と同じ形。AI の操作なのでアイコンを AI の色にし、名前はほかの道具と同じツールチップで出す
           // （DESIGN.md のボタン）。
-          <Tooltip>
-            <TooltipTrigger asChild>
+          <Hint label={t("label")} side={side}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant={open ? "secondary" : "ghost"}
+                size="icon-sm"
+                className={triggerClassName}
+                disabled={unavailable || !connected}
+                aria-label={t("label")}
+                aria-busy={busy}
+                aria-describedby={descriptionId}
+              >
+                {busy ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    data-testid="auto-group-spinner"
+                    className="text-ai motion-safe:animate-spin"
+                  />
+                ) : (
+                  <Sparkles aria-hidden="true" className="text-ai" />
+                )}
+              </Button>
+            </PopoverTrigger>
+          </Hint>
+        ) : (
+          <Hint
+            label={
+              intro.visible ? (
+                noTrainingLine
+              ) : mentionsNoTraining ? (
+                <span className="flex flex-col gap-1">
+                  {description}
+                  {noTrainingLine}
+                </span>
+              ) : (
+                description
+              )
+            }
+            open={intro.visible || hintOpen}
+            onOpenChange={(next) => {
+              setHintOpen(next);
+              if (!next) intro.dismiss();
+            }}
+          >
+            {/* 押せない間も理由を出せるよう、ヒントは外側の枠で受ける。 */}
+            <span className="inline-flex">
               <PopoverTrigger asChild>
+                {/* DESIGN.md の AI の操作（`ai`・`button-ai`） */}
                 <Button
                   type="button"
-                  variant={open ? "secondary" : "ghost"}
-                  size="icon-sm"
-                  className={triggerClassName}
+                  className="h-11 bg-linear-to-r from-ai to-primary px-4 text-sm font-bold text-primary-foreground hover:brightness-90 disabled:bg-none"
                   disabled={unavailable || !connected}
-                  aria-label={t("label")}
                   aria-busy={busy}
                   aria-describedby={descriptionId}
                 >
@@ -126,39 +203,16 @@ export function AutoGroupButton({
                     <LoaderCircle
                       aria-hidden="true"
                       data-testid="auto-group-spinner"
-                      className="text-ai motion-safe:animate-spin"
+                      className="motion-safe:animate-spin"
                     />
                   ) : (
-                    <Sparkles aria-hidden="true" className="text-ai" />
+                    <Sparkles aria-hidden="true" />
                   )}
+                  {t("label")}
                 </Button>
               </PopoverTrigger>
-            </TooltipTrigger>
-            <TooltipContent side={side}>{t("label")}</TooltipContent>
-          </Tooltip>
-        ) : (
-          <PopoverTrigger asChild>
-            {/* DESIGN.md の AI の操作（`ai`・`button-ai`） */}
-            <Button
-              type="button"
-              className="h-11 bg-linear-to-r from-ai to-primary px-4 text-sm font-bold text-primary-foreground hover:brightness-90 disabled:bg-none"
-              disabled={unavailable || !connected}
-              aria-busy={busy}
-              aria-describedby={descriptionId}
-              title={description}
-            >
-              {busy ? (
-                <LoaderCircle
-                  aria-hidden="true"
-                  data-testid="auto-group-spinner"
-                  className="motion-safe:animate-spin"
-                />
-              ) : (
-                <Sparkles aria-hidden="true" />
-              )}
-              {t("label")}
-            </Button>
-          </PopoverTrigger>
+            </span>
+          </Hint>
         )}
         <PopoverContent
           side={side}
@@ -265,11 +319,8 @@ export function AutoGroupButton({
       </Popover>
       <span id={descriptionId} className="sr-only">
         {description}
+        {mentionsNoTraining ? ` ${noTraining("short")}` : null}
       </span>
-      {/* AI を使わない環境では、AI に送らないので添えない。道具欄に置く形では添えない（カードの中に出す）。 */}
-      {(unavailable && reason === "disabled") || variant === "tool" ? null : (
-        <AiNoTrainingNote compact className="px-1 max-[639px]:justify-center" />
-      )}
     </>
   );
 }

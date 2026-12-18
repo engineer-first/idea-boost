@@ -31,13 +31,14 @@ const clamp = (value: number) =>
 /**
  * マインドマップの付箋の位置を、枝の形から決める。根（親のない付箋）は動かさず、子は親の右に
  * 上から枝の並びの順で積み、親がちょうど子の並びの真ん中に来るように置く。
+ * `left` にある根の子は根の左へ並べ、その子孫も左へ伸ばす（左右それぞれの並びの真ん中に根が来る）。
  * 置き場所は保存しない（板の上の位置は誰が見ても枝の形から同じに決まる）。返すのは動かす付箋だけ。
  * `last` の付箋（書きかけ）は、元の位置にかかわらず兄弟の最後に並べる。
  */
 export function layoutMindMap(
   boxes: readonly LayoutBox[],
   branches: readonly BoardBranch[],
-  { last }: { last?: string } = {},
+  { last, left }: { last?: string; left?: ReadonlySet<string> } = {},
 ): Map<string, { x: number; y: number }> {
   const byId = new Map(boxes.map((box) => [box.id, box]));
   const childrenOf = new Map<string, LayoutBox[]>();
@@ -62,47 +63,73 @@ export function layoutMindMap(
     const children = (childrenOf.get(box.id) ?? []).filter(
       (child) => !visiting.has(child.id),
     );
-    const total = children.reduce(
-      (sum, child, index) =>
-        sum + spanOf(child) + (index === 0 ? 0 : MIND_MAP_GAP_Y),
-      0,
-    );
     visiting.delete(box.id);
-    const span = Math.max(box.height, total);
+    const span = Math.max(box.height, columnSpan(children));
     spans.set(box.id, span);
     return span;
   };
-
-  const positions = new Map<string, { x: number; y: number }>();
-  const placed = new Set<string>();
-  const placeChildren = (parent: LayoutBox, x: number, centerY: number) => {
-    placed.add(parent.id);
-    const children = (childrenOf.get(parent.id) ?? []).filter(
-      (child) => !placed.has(child.id),
-    );
-    if (children.length === 0) return;
-    const childX = x + parent.width + MIND_MAP_GAP_X;
-    const total = children.reduce(
+  const columnSpan = (children: readonly LayoutBox[]) =>
+    children.reduce(
       (sum, child, index) =>
         sum + spanOf(child) + (index === 0 ? 0 : MIND_MAP_GAP_Y),
       0,
     );
-    let top = centerY - total / 2;
+
+  const positions = new Map<string, { x: number; y: number }>();
+  const placed = new Set<string>();
+  // 子の列を、親の右（toLeft なら左）に、親の真ん中の高さを真ん中にして積む。
+  const placeColumn = (
+    parent: LayoutBox,
+    x: number,
+    centerY: number,
+    column: readonly LayoutBox[],
+    toLeft: boolean,
+  ) => {
+    const children = column.filter((child) => !placed.has(child.id));
+    if (children.length === 0) return;
+    let top = centerY - columnSpan(children) / 2;
     for (const child of children) {
       if (placed.has(child.id)) continue;
       const span = spanOf(child);
       const childCenter = top + span / 2;
+      const childX = toLeft
+        ? x - MIND_MAP_GAP_X - child.width
+        : x + parent.width + MIND_MAP_GAP_X;
       positions.set(child.id, {
         x: clamp(childX),
         y: clamp(childCenter - child.height / 2),
       });
-      placeChildren(child, childX, childCenter);
+      placed.add(child.id);
+      placeColumn(
+        child,
+        childX,
+        childCenter,
+        childrenOf.get(child.id) ?? [],
+        toLeft,
+      );
       top += span + MIND_MAP_GAP_Y;
     }
   };
-  for (const box of boxes)
-    if (!hasParent.has(box.id) && childrenOf.has(box.id))
-      placeChildren(box, box.x, box.y + box.height / 2);
+  for (const box of boxes) {
+    if (hasParent.has(box.id) || !childrenOf.has(box.id)) continue;
+    placed.add(box.id);
+    const children = childrenOf.get(box.id) ?? [];
+    const center = box.y + box.height / 2;
+    placeColumn(
+      box,
+      box.x,
+      center,
+      children.filter((child) => !left?.has(child.id)),
+      false,
+    );
+    placeColumn(
+      box,
+      box.x,
+      center,
+      children.filter((child) => left?.has(child.id)),
+      true,
+    );
+  }
   return positions;
 }
 
@@ -176,7 +203,11 @@ export function useMindMapNotes<
 >(
   notes: T[],
   branches: readonly BoardBranch[],
-  { on, noteStyle }: { on: boolean; noteStyle: NoteStyle },
+  {
+    on,
+    noteStyle,
+    left,
+  }: { on: boolean; noteStyle: NoteStyle; left?: ReadonlySet<string> },
 ): T[] {
   return useMemo(() => {
     if (!on || branches.length === 0) return notes;
@@ -188,7 +219,8 @@ export function useMindMapNotes<
         ...boardNoteSize(note, noteStyle),
       })),
       branches,
+      { left },
     );
     return applyMindMapLayout(notes, positions);
-  }, [notes, branches, on, noteStyle]);
+  }, [notes, branches, on, noteStyle, left]);
 }

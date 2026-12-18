@@ -6,6 +6,12 @@
   "name": "idea-flow-api",
   "account_id": "b50fc9e60dea7830912d07e616822266",
   "triggers": { "crons": ["0 * * * *"] },
+  // ブラウザからの /api（WebSocket を含む）をこの Worker が直接受ける経路（ideaboost.dev/api/*）は、
+  // Cloudflare のゾーンに置く（ADR 0067、docs/operations/api-route.md）。ここに "routes" を書かない。
+  // 書くと、デプロイのたびにゾーンの経路を変える権限が要り、権限の無いデプロイが途中で止まる。
+  // 経路が無い間・無い入口では、アプリの Worker がサービスバインディングで転送する。
+  // workers.dev の入口はこれまでどおり開けておく（専用環境の写しでは false にする）。
+  "workers_dev": true,
   "main": "api-worker.ts",
   "dev": { "port": 8787 },
   "compatibility_date": "2026-06-01",

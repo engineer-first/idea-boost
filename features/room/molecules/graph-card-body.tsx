@@ -97,7 +97,7 @@ export function GraphCardBody({
           <span className="block rounded-lg bg-secondary px-2.5 py-2">
             <span className="sr-only">{t("answer")}</span>
             <span className="line-clamp-4 block whitespace-pre-line text-sm leading-6">
-              {card.answer.body}
+              {card.answer.edited ?? card.answer.body}
             </span>
           </span>
         ) : (

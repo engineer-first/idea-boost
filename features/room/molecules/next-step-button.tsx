@@ -4,12 +4,14 @@ import { ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type FocusEvent, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import styles from "./next-step-button.module.css";
 
 // 「次のステップへ」。工程固有の条件を満たしていれば、参加者の誰でもいつでも押せる
-// （ADR 0037）。押すと全員に予告が出るので、ここでは確認を挟まない。
+// （ADR 0037）。投票のステップは、票が残っている人がいても押せる（ADR 0069）。
+// 押すと全員に予告が出るので、ここでは確認を挟まない。
 
-// 押せない間の理由。工程の条件（投票・採用）を待つ間は文で出さず、押せない形だけで示す
+// 押せない間の理由。工程の条件（採用・共有の一巡）を待つ間は文で出さず、押せない形だけで示す
 // （2026-12-04 のオーナーの指摘）。通信が戻るのを待つ間だけ「再接続中…」と出す。
 export type NextStepWaiting = { kind: "connection" };
 
@@ -75,16 +77,17 @@ export function NextStepButton({
     const name = pendingLabel ?? messages("next");
     return (
       <span className={styles.group}>
-        <Button
-          type="button"
-          size="icon"
-          className={`size-10 rounded-full ${styles.arrow} ${stateClass}`}
-          aria-label={name}
-          title={name}
-          {...shared}
-        >
-          <ArrowRight aria-hidden="true" className="size-5" />
-        </Button>
+        <Hint label={name}>
+          <Button
+            type="button"
+            size="icon"
+            className={`size-10 rounded-xl ${styles.arrow} ${stateClass}`}
+            aria-label={name}
+            {...shared}
+          >
+            <ArrowRight aria-hidden="true" className="size-5" />
+          </Button>
+        </Hint>
       </span>
     );
   }

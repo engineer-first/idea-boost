@@ -35,6 +35,80 @@ const shown = (held: { id: string; x: number; y: number }) =>
   ].map((note) => (note.id === held.id ? { ...note, ...held } : note));
 
 describe("マインドマップで掴んだ付箋を離す先", () => {
+  describe("根の左右", () => {
+    // root の右に a・b、左に l がある。
+    const sideSlots = new Map([
+      ["a", { x: 272, y: -58 }],
+      ["b", { x: 272, y: 58 }],
+      ["l", { x: -272, y: 0 }],
+    ]);
+    const sideBranches = [
+      branch("root", "a"),
+      branch("root", "b"),
+      branch("root", "l"),
+    ];
+    const sideBoxes = (held: { id: string; x: number; y: number }) =>
+      [
+        box("root", 0, 0),
+        box("a", 272, -58),
+        box("b", 272, 58),
+        box("l", -272, 0),
+      ].map((note) => (note.id === held.id ? { ...note, ...held } : note));
+
+    it("根の右の枝を根の左へ運ぶと、左の並びへの並べ替えになり、向きを左にする", () => {
+      expect(
+        mindMapDropIntent({
+          boxes: sideBoxes({ id: "a", x: -300, y: 60 }),
+          slots: sideSlots,
+          branches: sideBranches,
+          left: new Set(["l"]),
+          draggedId: "a",
+        }),
+      ).toEqual({
+        kind: "reorder",
+        parentId: "root",
+        childId: "a",
+        beforeChildId: null,
+        side: "left",
+        line: {
+          x: -272,
+          y: 100 + MIND_MAP_GAP_Y / 2,
+          width: 200,
+        },
+      });
+    });
+
+    it("左の枝を根の右へ運ぶと、右の兄弟のあいだに入り、向きを右にする", () => {
+      expect(
+        mindMapDropIntent({
+          boxes: sideBoxes({ id: "l", x: 280, y: 20 }),
+          slots: sideSlots,
+          branches: sideBranches,
+          left: new Set(["l"]),
+          draggedId: "l",
+        }),
+      ).toMatchObject({
+        kind: "reorder",
+        parentId: "root",
+        childId: "l",
+        beforeChildId: "b",
+        side: "right",
+      });
+    });
+
+    it("左の並びの中で動かす並べ替えは、右の兄弟を目印にしない", () => {
+      expect(
+        mindMapDropIntent({
+          boxes: sideBoxes({ id: "l", x: -280, y: 40 }),
+          slots: sideSlots,
+          branches: sideBranches,
+          left: new Set(["l"]),
+          draggedId: "l",
+        }),
+      ).toBeNull();
+    });
+  });
+
   it("列の中で上下に動かすと、兄弟のあいだへの並べ替えになり、入る所に線を出す", () => {
     const intent = mindMapDropIntent({
       boxes: shown({ id: "c", x: 290, y: -160 }),

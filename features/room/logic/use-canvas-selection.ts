@@ -11,7 +11,12 @@ import {
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { Note } from "@/features/notes";
 
-export type CanvasTool = "select" | "hand" | "pen";
+export type CanvasTool = "select" | "hand" | "pen" | "text" | "shape";
+
+/** 盤面に描く・置く道具（ペン・文字・図形）。フリーボードで、ペンを使う設定のときだけ持てる。 */
+export function isDrawingTool(tool: CanvasTool): boolean {
+  return tool === "pen" || tool === "text" || tool === "shape";
+}
 export type CanvasSelectionOptions = {
   shiftKey?: boolean;
   bringToFront?: boolean;

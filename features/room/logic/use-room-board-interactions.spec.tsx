@@ -363,6 +363,36 @@ describe("useRoomBoardInteractions cursor input", () => {
     expect(result.current.camera).toEqual(camera);
   });
 
+  // 付箋のコメントを書いている間（ADR 0070）。名前つきのカーソルが付箋の上に出ると、誰が書いたかの手がかりになる。
+  it("カーソルを隠している間は、動かしても離しても位置を送らず、隠した時点でほかの人の盤面から消す", () => {
+    const { result, onCursorMove, onCursorLeave, viewport } = setup({
+      phase: buildPhaseStep(3, 3),
+    });
+    const plane = document.createElement("div");
+    plane.getBoundingClientRect = () => new DOMRect(100, 200, 400, 200);
+    result.current.ideaMapPlaneRef.current = plane;
+    const event = {
+      pointerId: 15,
+      clientX: 550,
+      clientY: 300,
+      pointerType: "mouse",
+      target: viewport,
+      currentTarget: viewport,
+    } as unknown as PointerEvent<HTMLDivElement>;
+    act(() => result.current.onPresencePointerMove(event));
+    expect(onCursorMove).toHaveBeenCalledTimes(1);
+
+    act(() => result.current.onCursorHiddenChange?.(true));
+    expect(onCursorLeave).toHaveBeenCalledTimes(1);
+    act(() => result.current.onPresencePointerMove(event));
+    act(() => result.current.onPointerEnd(event));
+    expect(onCursorMove).toHaveBeenCalledTimes(1);
+
+    act(() => result.current.onCursorHiddenChange?.(false));
+    act(() => result.current.onPresencePointerMove(event));
+    expect(onCursorMove).toHaveBeenCalledTimes(2);
+  });
+
   it("共有drag中も余白の実カーソル座標と操作対象を送る", () => {
     const { result, onCursorMove, viewport } = setup({
       phase: buildPhaseStep(3, 3),
@@ -493,7 +523,12 @@ describe("useRoomBoardInteractions cursor input", () => {
       } as unknown as PointerEvent<HTMLDivElement>);
     });
 
-    expect(onCursorMove).toHaveBeenCalledWith({ x: 70, y: 72 }, null);
+    // 拡大で倍率が変わっても、表示中のカメラから逆算した盤面の座標を送る（盤面の左上は 10, 20）。
+    const { x, y, zoom } = result.current.camera;
+    expect(zoom).not.toBe(1);
+    const [sent] = onCursorMove.mock.lastCall ?? [];
+    expect(sent?.x).toBeCloseTo((60 - 10 - x) / zoom, 6);
+    expect(sent?.y).toBeCloseTo((60 - 20 - y) / zoom, 6);
   });
 
   it("2軸マップでは左下を原点にした百分率へ変換する", () => {
@@ -1276,6 +1311,60 @@ describe("useRoomBoardInteractions cursor input", () => {
       expect.any(Number),
     );
     expect(result.current.isNoteDragging).toBe(false);
+  });
+
+  describe("共有ステップで、マイ付箋を出し切って欄が短い人が、欄の列の何も見えていない所で共有付箋を離す", () => {
+    // 欄の列（600〜900 × 0〜600）の上のほうに、見出しだけの短い欄（下端 112）がある。
+    // 付箋は (650,330) で離す。見えている欄には重ならない。
+    function dropBelowShortPanel(
+      sharing: SharingState,
+      { collapsed = false }: { collapsed?: boolean } = {},
+    ) {
+      const { result, onNoteDragEnd } = setup({
+        withSharedDrag: true,
+        sharing,
+      });
+      const dock = document.createElement("div");
+      dock.dataset.testid = "private-notes-dock";
+      dock.getBoundingClientRect = () => new DOMRect(600, 0, 300, 600);
+      const panel = document.createElement("div");
+      panel.dataset.expanded = String(!collapsed);
+      panel.getBoundingClientRect = () => new DOMRect(600, 0, 300, 112);
+      dock.append(panel);
+      result.current.privateToolbarRef.current = panel;
+      act(() => {
+        result.current.onNoteDragStart("shared-1", {
+          pointerId: 7,
+          clientX: 120,
+          clientY: 130,
+        } as unknown as PointerEvent<HTMLButtonElement>);
+        result.current.onPointerEnd({
+          pointerId: 7,
+          clientX: 650,
+          clientY: 330,
+          target: dock,
+        } as unknown as PointerEvent<HTMLDivElement>);
+      });
+      expect(onNoteDragEnd).toHaveBeenCalledOnce();
+      const [, x, y] = onNoteDragEnd.mock.calls[0];
+      return { x, y };
+    }
+    const othersTurn = buildSharingState({ status: "active", currentIndex: 1 });
+    const ownTurn = buildSharingState({ status: "active", currentIndex: 0 });
+
+    it("ほかの人の番のときは、離した位置に保存する", () => {
+      // 欄を閉じているとき（どこも避けない）と同じ位置。
+      expect(dropBelowShortPanel(othersTurn)).toEqual(
+        dropBelowShortPanel(othersTurn, { collapsed: true }),
+      );
+    });
+
+    it("自分が発表者の間は、聞き手の長い欄に隠れないよう、欄の列の手前に収める", () => {
+      const released = dropBelowShortPanel(othersTurn);
+      const saved = dropBelowShortPanel(ownTurn);
+      expect(saved.y).toBe(released.y);
+      expect(saved.x).toBeLessThan(released.x);
+    });
   });
 
   it("shared drag 中の pointercancel による presence leave は付箋操作とカーソルを同時に解除する", () => {

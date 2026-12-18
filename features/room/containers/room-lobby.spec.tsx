@@ -12,7 +12,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { defaultFlowSteps } from "@/contracts/flow-steps";
+import { defaultFlowSteps, recommendedFlowSteps } from "@/contracts/flow-steps";
 import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
 import { getRoomRecipe } from "@/contracts/room-recipes";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
@@ -50,6 +50,7 @@ import { Toaster } from "@/components/ui/sonner";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
 import type { ProtocolMember } from "@/contracts/room-protocol";
+import { discardEarlyRoomSockets } from "@/lib/room-client/room-client";
 import { RoomLobby } from "./room-lobby";
 
 const ROOM_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -146,6 +147,8 @@ function renderStart(
     initialPhase?: RoomPhase;
     boardHref?: string;
     entryAdmission?: string;
+    freshEntryForMs?: number;
+    freshEntryUntil?: number;
     saveDisplayNameAction?: import("./room-lobby").RoomLobbyProps["saveDisplayNameAction"];
   } = {},
 ) {
@@ -163,6 +166,8 @@ function renderStart(
       webSocketFactory={factory}
       boardHref={options.boardHref}
       entryAdmission={options.entryAdmission}
+      freshEntryForMs={options.freshEntryForMs}
+      freshEntryUntil={options.freshEntryUntil}
       saveDisplayNameAction={options.saveDisplayNameAction}
     />,
   );
@@ -189,6 +194,8 @@ function renderStart(
   return { view, socket };
 }
 
+// 盤面へ移るときに先に張った接続を、次のテストの開始待ちが引き継がないようにする。
+afterEach(() => discardEarlyRoomSockets());
 afterEach(() => {
   vi.restoreAllMocks();
   navigationMocks.replace.mockReset();
@@ -276,6 +283,27 @@ describe("サーバーメッセージ → 画面反映", () => {
       }),
     );
     expect(screen.getAllByTestId("avatar")).toHaveLength(2);
+  });
+
+  it("snapshot.aiSeats の AI の席を、参加メンバーの並びに AI として出す", () => {
+    const { socket } = renderStart();
+    act(() =>
+      socket.simulateServerMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [{ userId: HOST_ID, name: "Host", color: "yellow" }],
+        aiSeats: [{ seatId: "33333333-3333-4333-8333-333333333333" }],
+        phase: buildLobbyPhase(),
+
+        decision: null,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+      }),
+    );
+    expect(screen.getAllByTestId("lobby-ai-seat")).toHaveLength(1);
   });
 
   it("member_joined でメンバーが追加される", () => {
@@ -473,6 +501,106 @@ it.each(["rejected", "unavailable"])(
     );
   },
 );
+
+it("工程が進んだら、盤面へ移る前に盤面用の接続を張り始める", () => {
+  const { socket } = renderStart();
+  const before = FakeWebSocket.instances.length;
+  act(() =>
+    socket.simulateServerMessage({
+      type: "phase:updated",
+      phaseRevision: 1,
+      phase: buildPhaseStep(1),
+    }),
+  );
+  expect(FakeWebSocket.instances).toHaveLength(before + 1);
+  expect(FakeWebSocket.instances.at(-1)?.url).toBe(socket.url);
+  expect(navigationMocks.replace).toHaveBeenCalledWith(`/rooms/${ROOM_ID}`);
+});
+
+it("控えなしで盤面に入れる間は、認証引継ぎの往復を省いてすぐ盤面へ移る", () => {
+  const { socket } = renderStart({
+    entryAdmission: "signed-admission",
+    freshEntryForMs: 10 * 60 * 1000,
+  });
+  act(() =>
+    socket.simulateServerMessage({
+      type: "phase:updated",
+      phaseRevision: 1,
+      phase: buildPhaseStep(1),
+    }),
+  );
+  expect(navigationMocks.replace).toHaveBeenCalledWith(`/rooms/${ROOM_ID}`);
+  expect(bindEntry).not.toHaveBeenCalled();
+});
+
+it("開いてから控えなしで入れる時間が過ぎたら、認証を引き継いで盤面へ移る", async () => {
+  bindEntry.mockResolvedValueOnce("bound-entry");
+  const { socket } = renderStart({
+    entryAdmission: "signed-admission",
+    freshEntryForMs: 10 * 60 * 1000,
+  });
+  const opened = Date.now();
+  const clock = vi
+    .spyOn(Date, "now")
+    .mockImplementation(() => opened + 11 * 60 * 1000);
+  try {
+    act(() =>
+      socket.simulateServerMessage({
+        type: "phase:updated",
+        phaseRevision: 1,
+        phase: buildPhaseStep(1),
+      }),
+    );
+    await waitFor(() =>
+      expect(navigationMocks.replace).toHaveBeenCalledWith(
+        `/rooms/${ROOM_ID}?entry=bound-entry`,
+      ),
+    );
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("古い開始待ちを開き直しても、サーバーの期限を過ぎていれば認証を引き継ぐ", async () => {
+  bindEntry.mockResolvedValueOnce("bound-entry");
+  const { socket } = renderStart({
+    entryAdmission: "signed-admission",
+    freshEntryForMs: 10 * 60 * 1000,
+    freshEntryUntil: Date.now() - 1000,
+  });
+  act(() =>
+    socket.simulateServerMessage({
+      type: "phase:updated",
+      phaseRevision: 1,
+      phase: buildPhaseStep(1),
+    }),
+  );
+  await waitFor(() =>
+    expect(navigationMocks.replace).toHaveBeenCalledWith(
+      `/rooms/${ROOM_ID}?entry=bound-entry`,
+    ),
+  );
+});
+
+it("控えなしで入れる時間を過ぎていたら、認証を引き継いで盤面へ移る", async () => {
+  bindEntry.mockResolvedValueOnce("bound-entry");
+  const { socket } = renderStart({
+    entryAdmission: "signed-admission",
+    freshEntryForMs: 0,
+  });
+  act(() =>
+    socket.simulateServerMessage({
+      type: "phase:updated",
+      phaseRevision: 1,
+      phase: buildPhaseStep(1),
+    }),
+  );
+  await waitFor(() =>
+    expect(navigationMocks.replace).toHaveBeenCalledWith(
+      `/rooms/${ROOM_ID}?entry=bound-entry`,
+    ),
+  );
+});
 
 it("開始成功後は移動が完了するまで開始中を維持する", () => {
   const { socket } = renderStart();
@@ -883,7 +1011,7 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     ).toEqual(["1-1", "1-2", "1-4", "1-3", "1-5"]);
   });
 
-  it("おすすめの並びに戻すと、並びでなく外したステップとして送り、外したステップも戻す", async () => {
+  it("おすすめの並びに戻すと、外したステップも戻し、問いのグループ化を持つ並びを送る", async () => {
     const moved = defaultFlowSteps(["3-3"], 1);
     const index = moved.findIndex((step) => step.id === "1-3");
     [moved[index], moved[index + 1]] = [moved[index + 1], moved[index]];
@@ -893,22 +1021,16 @@ describe("ステップを並べ替える（ADR 0045）", () => {
     );
     expect(
       sent().filter((message) => message.type === "room:flow-steps"),
-    ).toEqual([]);
-    expect(
-      sent().filter((message) => message.type === "room:skipped-steps"),
-    ).toEqual([expect.objectContaining({ skippedSteps: [] })]);
+    ).toEqual([expect.objectContaining({ steps: recommendedFlowSteps(1) })]);
   });
 
-  it("外したステップとして送った後は、返事を待つ間もおすすめの並びで見せ、次の操作も古い並びを送らない", async () => {
+  it("動かした行を元の位置へ戻して既定の順になったら、外したステップとして送り、返事を待つ間もその並びで見せ、次の操作も古い並びを送らない", async () => {
     const moved = defaultFlowSteps([], 1);
-    for (const id of ["1-3", "3-3"]) {
-      const index = moved.findIndex((step) => step.id === id);
-      [moved[index], moved[index + 1]] = [moved[index + 1], moved[index]];
-    }
+    const index = moved.findIndex((step) => step.id === "1-3");
+    [moved[index], moved[index + 1]] = [moved[index + 1], moved[index]];
     const { sent } = openWithSteps(moved);
-    await userEvent.click(
-      screen.getByRole("button", { name: "おすすめの並びに戻す" }),
-    );
+    rowOf("1-3").focus();
+    await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
     const order = () =>
       Array.from(
         screen
@@ -1427,7 +1549,11 @@ describe("開始待ちで進め方を選ぶ", () => {
     expect(screen.queryByRole("list", { name: "進み方" })).toBeNull();
   });
 
-  function openWithStartPhase(boardMode: "flow" | "free", startPhase?: 1 | 3) {
+  function openWithStartPhase(
+    boardMode: "flow" | "free",
+    startPhase?: 1 | 3,
+    extra: Record<string, unknown> = {},
+  ) {
     const { socket } = renderStart({ open: false });
     act(() => {
       socket.simulateOpen();
@@ -1448,6 +1574,7 @@ describe("開始待ちで進め方を選ぶ", () => {
         boardFeatures: { pen: true },
         noteStyle: "sticky",
         ...(startPhase ? { startPhase } : {}),
+        ...extra,
       });
     });
     const sentOf = (type: string) =>
@@ -1486,7 +1613,59 @@ describe("開始待ちで進め方を選ぶ", () => {
     expect(sentOf("room:start-phase")).toEqual([
       expect.objectContaining({ startPhase: 1 }),
     ]);
+    expect(sentOf("room:flow-steps")).toEqual([]);
     expect(screen.getByText("3フェーズ・約80分")).toBeVisible();
+  });
+
+  it("課題からアイデアまでに戻すと、課題からと送った後に、問いのグループ化を持つ並びを送る", () => {
+    const { socket, sentOf } = openWithStartPhase("flow", 3, {
+      flowSteps: defaultFlowSteps([], 3),
+    });
+    fireEvent.click(
+      screen.getByRole("radio", { name: "課題からアイデアまで" }),
+    );
+    const sent = socket.sent.map((data) => JSON.parse(data).type);
+    expect(sent.indexOf("room:start-phase")).toBeLessThan(
+      sent.indexOf("room:flow-steps"),
+    );
+    expect(sentOf("room:flow-steps")).toEqual([
+      expect.objectContaining({ steps: recommendedFlowSteps(1) }),
+    ]);
+    expect(screen.getByText("3フェーズ・約84分")).toBeVisible();
+  });
+
+  it("問いのグループ化を持つ並びから外したステップは、アイデアだけ出すに変えても戻さず、外したステップとして送る", () => {
+    const steps = recommendedFlowSteps(1).filter(
+      (step) => step.id !== "3-3" && step.id !== "1-3",
+    );
+    const { socket, sentOf } = openWithStartPhase("flow", 1, {
+      flowSteps: steps,
+      skippedSteps: [],
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "アイデアだけ出す" }));
+    // RoomDO は始めるフェーズを受けると、外したステップから並びを作り直すので、その後に外したステップを送る。
+    const sent = socket.sent.map((data) => JSON.parse(data).type);
+    expect(sent.indexOf("room:start-phase")).toBeLessThan(
+      sent.indexOf("room:skipped-steps"),
+    );
+    expect(sentOf("room:skipped-steps")).toEqual([
+      expect.objectContaining({ skippedSteps: ["1-3", "3-3"] }),
+    ]);
+    expect(sentOf("room:flow-steps")).toEqual([]);
+  });
+
+  it("課題のグループ化を外した流れは、課題からアイデアまでに戻しても並びを送らない", () => {
+    const { sentOf } = openWithStartPhase("flow", 3, {
+      flowSteps: defaultFlowSteps([], 3),
+      skippedSteps: ["1-3"],
+    });
+    fireEvent.click(
+      screen.getByRole("radio", { name: "課題からアイデアまで" }),
+    );
+    expect(sentOf("room:start-phase")).toEqual([
+      expect.objectContaining({ startPhase: 1 }),
+    ]);
+    expect(sentOf("room:flow-steps")).toEqual([]);
   });
 
   it("フリーボードからアイデアだけ出すに変えると、流れに戻してアイデアから始めると送る", () => {
@@ -1508,17 +1687,11 @@ describe("開始待ちで進め方を選ぶ", () => {
     expect(screen.getByRole("radio", { name: "フリーボード" })).toBeEnabled();
   });
 
-  it("フリーボードを選ぶと使う道具を選べ、ペンを外すと送る", () => {
-    const socket = openWithBoardMode("free");
-    const pen = screen.getByRole("checkbox", { name: "ペン" });
-    expect(pen).toBeChecked();
-    fireEvent.click(pen);
-    expect(
-      socket.sent
-        .map((data) => JSON.parse(data))
-        .filter((message) => message.type === "room:board-features"),
-    ).toEqual([expect.objectContaining({ features: { pen: false } })]);
-    expect(pen).not.toBeChecked();
+  it("フリーボードでは使う道具を選ばせない（ペン・置き場所を選ぶ・枝はいつも使う）", () => {
+    openWithBoardMode("free");
+    expect(screen.queryByRole("group", { name: "使う道具" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "ペン" })).toBeNull();
+    expect(screen.queryByText(/置き場所はアプリが決めます/)).toBeNull();
   });
 
   it("フリーボードでは付箋の形を選べ、既定の付箋型からふきだし型に変えると送る", () => {
@@ -1527,6 +1700,18 @@ describe("開始待ちで進め方を選ぶ", () => {
     const sticky = within(group).getByRole("radio", { name: "付箋" });
     const bubble = within(group).getByRole("radio", { name: "ふきだし" });
     expect(sticky).toBeChecked();
+    // 言葉だけでなく、盤面と同じ見た目の見本から選ぶ。
+    const stickyOption = sticky.closest("label");
+    const bubbleOption = bubble.closest("label");
+    if (!stickyOption || !bubbleOption) throw new Error("見本の枠がない");
+    expect(
+      stickyOption.querySelectorAll('[data-slot="sticky-note"]').length,
+    ).toBeGreaterThan(0);
+    expect(
+      bubbleOption.querySelectorAll(
+        '[data-slot="sticky-note"][data-note-style="bubble"]',
+      ).length,
+    ).toBeGreaterThan(1);
     fireEvent.click(bubble);
     expect(
       socket.sent
@@ -1539,5 +1724,160 @@ describe("開始待ちで進め方を選ぶ", () => {
   it("進め方を扱えないサーバーでは選べない", () => {
     openWithBoardMode();
     expect(screen.getByRole("radio", { name: "フリーボード" })).toBeDisabled();
+  });
+});
+
+// 作るときに選んだ進み方は、つないだ後に作った本人のタブが送って決まる。決まる前に既定（本流）の
+// 流れを描くと、フリーボードやアイデアだけ出すで作っても、本流の画面が一瞬見える（2026-12-12 オーナーの収録）。
+// 途中のコミットも見逃さないよう、DOM に足された文字をすべて控えて調べる。
+describe("選んだ進み方が決まる前に、別の進み方の画面を描かない", () => {
+  afterEach(() => sessionStorage.clear());
+
+  // 書き換わる前の文字（oldValue）と外された要素の中身も控え、後から消えた表示も数える。
+  function recordGuideTexts() {
+    const texts: string[] = [];
+    const collect = (records: MutationRecord[]) => {
+      for (const record of records) {
+        if (record.type === "characterData") texts.push(record.oldValue ?? "");
+        for (const node of [...record.addedNodes, ...record.removedNodes])
+          texts.push(node.textContent ?? "");
+      }
+    };
+    const observer = new MutationObserver(collect);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      characterDataOldValue: true,
+    });
+    return () => {
+      collect(observer.takeRecords());
+      texts.push(document.body.textContent ?? "");
+      observer.disconnect();
+      const joined = texts.join("\n");
+      return {
+        // 全体の流れの「3フェーズ・約80分」のような合計。描いた流れごとに違う。
+        overviews: [...new Set(joined.match(/\dフェーズ・約\d+分/g) ?? [])],
+        flowTitle: joined.includes("全体の流れ"),
+        howTo: joined.includes("各ステップのやることをやる"),
+      };
+    };
+  }
+
+  function snapshotWith(extra: Record<string, unknown>) {
+    return {
+      type: "snapshot",
+      phaseRevision: 0,
+      notes: [],
+      members: [],
+      phase: buildLobbyPhase(),
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: Date.now(),
+      roomName: null,
+      stepMinutes: {},
+      skippedSteps: [],
+      boardMode: "flow",
+      startPhase: 1,
+      boardFeatures: { pen: true },
+      noteStyle: "sticky",
+      ideaMapSettings: { axisLabels: null, background: "grid" },
+      ...extra,
+    };
+  }
+
+  function openAfterRecording(extra: Record<string, unknown> = {}) {
+    const stop = recordGuideTexts();
+    const { socket } = renderStart({ open: false });
+    act(() => socket.simulateOpen());
+    act(() => socket.simulateServerMessage(snapshotWith(extra)));
+    return stop();
+  }
+
+  it("フリーボードで作ったら、状態が届く前も届いた直後も、全体の流れと進み方の説明を描かない", () => {
+    savePendingRoomRecipe(ROOM_ID, "free-board");
+    const seen = openAfterRecording();
+    expect(seen).toEqual({ overviews: [], flowTitle: false, howTo: false });
+    expect(screen.getByRole("radio", { name: "フリーボード" })).toBeChecked();
+  });
+
+  it("マインドマップで作ったら、全体の流れと進み方の説明を描かない", () => {
+    savePendingRoomRecipe(ROOM_ID, "mind-map");
+    const seen = openAfterRecording();
+    expect(seen).toEqual({ overviews: [], flowTitle: false, howTo: false });
+    expect(screen.getByRole("radio", { name: "フリーボード" })).toBeChecked();
+  });
+
+  it("アイデアだけ出すで作ったら、アイデアのフェーズだけの流れしか描かない", () => {
+    savePendingRoomRecipe(ROOM_ID, "ideas-only");
+    const seen = openAfterRecording();
+    expect(seen.overviews).toEqual(["1フェーズ・約31分"]);
+    expect(
+      screen.getByRole("radio", { name: "アイデアだけ出す" }),
+    ).toBeChecked();
+  });
+
+  it.each(["thorough", "balanced", "quick", "express"] as const)(
+    "見本（%s）で作ったら、その見本の流れしか描かない",
+    (recipe) => {
+      savePendingRoomRecipe(ROOM_ID, recipe);
+      const seen = openAfterRecording();
+      expect(seen.overviews).toHaveLength(1);
+      expect(seen.overviews[0]).toBe(
+        screen.getByText(/\dフェーズ・約\d+分/).textContent,
+      );
+    },
+  );
+
+  it("自分で組み立てた流れで作ったら、組み立てた流れしか描かない", () => {
+    savePendingRoomRecipe(ROOM_ID, {
+      kind: "custom",
+      setup: { ...DEFAULT_ROOM_SETUP, startPhase: 3, skippedSteps: ["3-3"] },
+    });
+    const seen = openAfterRecording();
+    expect(seen.overviews).toHaveLength(1);
+    expect(seen.overviews[0]).toMatch(/^1フェーズ/);
+  });
+
+  it("自分で組み立てたフリーボードで作ったら、全体の流れを描かない", () => {
+    savePendingRoomRecipe(ROOM_ID, {
+      kind: "custom",
+      setup: { ...DEFAULT_ROOM_SETUP, boardMode: "free", noteStyle: "bubble" },
+    });
+    const seen = openAfterRecording();
+    expect(seen).toEqual({ overviews: [], flowTitle: false, howTo: false });
+  });
+
+  it("招待から入った人・読み込み直した人には、届いた進み方（フリーボード）だけを描く", () => {
+    const seen = openAfterRecording({ boardMode: "free" });
+    expect(seen).toEqual({ overviews: [], flowTitle: false, howTo: false });
+    expect(screen.getByRole("radio", { name: "フリーボード" })).toBeChecked();
+  });
+
+  it("招待から入った人・読み込み直した人には、届いた進み方（アイデアだけ出す）だけを描く", () => {
+    const seen = openAfterRecording({ startPhase: 3 });
+    expect(seen.overviews).toEqual(["1フェーズ・約31分"]);
+  });
+
+  it("状態が届くまでは、進み方の見出しだけを出して中身を描かない", () => {
+    renderStart({ open: false });
+    const guide = screen.getByTestId("lobby-flow-guide");
+    expect(guide).toHaveAttribute("aria-busy", "true");
+    expect(within(guide).queryAllByRole("radio")).toEqual([]);
+    expect(
+      within(guide).getByRole("heading", { name: "進み方" }),
+    ).toBeVisible();
+  });
+
+  it("状態が届いても控えを当てられないサーバーなら、待ち続けず届いた設定を見せる", () => {
+    savePendingRoomRecipe(ROOM_ID, "ideas-only");
+    // 始めるフェーズを配らない旧サーバー。
+    openAfterRecording({ startPhase: undefined });
+    expect(screen.getByTestId("lobby-flow-guide")).not.toHaveAttribute(
+      "aria-busy",
+    );
+    expect(takePendingRoomRecipe(ROOM_ID)).toBe("ideas-only");
   });
 });

@@ -3,9 +3,11 @@ import type {
   OutcomeItemPosition,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
+import { continuationStackBounds } from "./continuation-stack";
 
-// 続きのキャンバスに出す、元の成果のまとめマップと次に試すことの札の置き方。
-// 動かした札は続きのルームが覚えた位置に置き、まだ動かしていない札は決めた札の列の左に縦に並べる。
+// 続きのキャンバスに出す、元の成果の次に試すことの札の置き方。
+// 動かした札は続きのルームが覚えた位置に置き、まだ動かしていない札は重ねた決定の札の左に置く。
+// まとめマップの札は盤面に置かない（決めた内容は重ねた札が示す）。位置を覚えている続きのルームでも出さない。
 
 export type OutcomeItemRect = {
   x: number;
@@ -15,16 +17,16 @@ export type OutcomeItemRect = {
 };
 
 /** 札の大きさ（板の座標）。中身が入りきらなければ札の中で送る。 */
-export const OUTCOME_MAP_CARD_WIDTH = 420;
-export const OUTCOME_MAP_CARD_HEIGHT = 520;
 export const NEXT_STEPS_CARD_WIDTH = 360;
 export const NEXT_STEPS_CARD_HEIGHT = 320;
 
-const SIZE: Record<OutcomeItemKey, { width: number; height: number }> = {
-  map: { width: OUTCOME_MAP_CARD_WIDTH, height: OUTCOME_MAP_CARD_HEIGHT },
+/** 盤面に置く札。 */
+type PlacedItemKey = Exclude<OutcomeItemKey, "map">;
+const SIZE: Record<PlacedItemKey, { width: number; height: number }> = {
   nextSteps: { width: NEXT_STEPS_CARD_WIDTH, height: NEXT_STEPS_CARD_HEIGHT },
 };
-// 決めた札の列と、左に並べる札の間（板の座標）。
+const isPlaced = (item: OutcomeItemKey): item is PlacedItemKey => item in SIZE;
+// 重ねた決定の札と、左に並べる札の間（板の座標）。
 const GAP_LEFT_OF_CARDS = 120;
 // 縦に並べる札どうしの間。
 const GAP_BETWEEN = 48;
@@ -50,14 +52,14 @@ export function outcomeItemRects(
   obstacles: readonly OutcomeItemRect[] = [],
 ): Map<OutcomeItemKey, OutcomeItemRect> {
   const rects = new Map<OutcomeItemKey, OutcomeItemRect>();
-  const cards = continuation?.cards ?? [];
-  if (cards.length === 0) return rects;
-  const right = Math.min(...cards.map((card) => card.x)) - GAP_LEFT_OF_CARDS;
-  const first = Math.min(...cards.map((card) => card.y));
+  const stack = continuationStackBounds(continuation);
+  if (!stack) return rects;
+  const right = stack.x - GAP_LEFT_OF_CARDS;
+  const first = stack.y;
   // 決まった並び（右端をそろえて縦に）。ほかの人が片方を動かしても、もう片方の決まった位置は変えない。
   const column = (shift: number) => {
     let top = first;
-    return shown.map((item) => {
+    return shown.filter(isPlaced).map((item) => {
       const size = SIZE[item];
       const rect = { x: right - shift - size.width, y: top, ...size };
       top += size.height + GAP_BETWEEN;

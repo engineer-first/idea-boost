@@ -1,10 +1,5 @@
 export type InviteStatusKind =
-  | "invalid"
-  | "not_found"
-  | "ended"
-  | "expired"
-  | "locked"
-  | "unavailable";
+  "invalid" | "not_found" | "ended" | "expired" | "locked" | "unavailable";
 
 export const inviteCopy = {
   retryLabel: "もう一度読み込む",

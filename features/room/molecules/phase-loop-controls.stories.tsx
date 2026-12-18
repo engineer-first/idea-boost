@@ -8,14 +8,12 @@ const meta = {
   component: PhaseLoopControls,
   args: {
     phase: buildPhaseStep(5),
-
-    isSelecting: false,
+    mode: "decide",
     decisionContent: null,
     candidateCount: 3,
     disabled: false,
-    onRevote: fn(),
-    onStartSelection: fn(),
-    onCancelSelection: fn(),
+    runoffPicking: null,
+    onModeChange: fn(),
     onClearDecision: fn(),
   },
   decorators: [
@@ -28,23 +26,24 @@ const meta = {
 } satisfies Meta<typeof PhaseLoopControls>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Result: Story = {};
+export const Deciding: Story = {};
+export const Normal: Story = { args: { mode: "normal" } };
+export const Excluding: Story = { args: { mode: "exclude" } };
 export const NoCandidates: Story = {
-  args: { phase: buildPhaseStep(5), candidateCount: 0 },
+  args: { candidateCount: 0, mode: "normal" },
 };
-export const OneCandidate: Story = {
-  args: { phase: buildPhaseStep(4, 2), candidateCount: 1 },
+export const QuestionStep: Story = {
+  args: { phase: buildPhaseStep(4, 2) },
 };
-export const Selecting: Story = {
-  args: { phase: buildPhaseStep(5, 3), isSelecting: true },
+export const PickingRunoff: Story = {
+  args: { runoffPicking: { count: 5, onStart: fn(), onCancel: fn() } },
 };
-export const Member: Story = {
-  args: { phase: buildPhaseStep(5) },
+export const PickingRunoffTooFew: Story = {
+  args: { runoffPicking: { count: 1, onStart: fn(), onCancel: fn() } },
 };
 export const Disconnected: Story = { args: { disabled: true } };
 export const Decided: Story = {
   args: {
-    phase: buildPhaseStep(5),
     decisionContent: "初参加の人が発言しやすい場を作る",
   },
 };

@@ -10,6 +10,8 @@ const meta = {
     bounds: { x: 24, y: 40, width: 520, height: 344 },
     onOpenExport: fn(),
     onOpenTools: fn(),
+    copyMarkdown: "- 採用したアイデア：前日の夕方に持ち物を知らせる",
+    onOpenHistory: fn(),
   },
   render: (args) => (
     <div className="relative h-[420px] w-[900px] bg-muted/40">
@@ -29,8 +31,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 開いた直後：台紙と 3 つの札。「次の一歩と検証の道具」はつまみのアイコンから開く。 */
+/** 開いた直後：台紙と 3 つの札。「次の一歩と検証の道具」・まとめのコピー・検討の経緯はつまみのアイコンから使う。 */
 export const Fresh: Story = {};
+
+/** 道具を開けず、成果も読めていない人には、つまみに保存・共有だけを出す。 */
+export const ExportOnly: Story = {
+  name: "保存・共有だけ",
+  args: {
+    onOpenTools: undefined,
+    copyMarkdown: undefined,
+    onOpenHistory: undefined,
+  },
+};
 
 /** つながっていない間。 */
 export const Disabled: Story = { args: { disabled: true } };

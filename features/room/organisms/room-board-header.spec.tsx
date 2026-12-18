@@ -16,6 +16,7 @@ import {
 import { NOTE_COLOR_NAMES } from "@/features/room-members";
 import * as facilitationGuide from "../logic/facilitation-guide";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
+import { STEP_BAR_FOLDED_STORAGE_KEY } from "../logic/use-step-bar-folded";
 import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
 import { StartPhaseProvider } from "../molecules/skipped-steps-context";
 import { RoomBoardHeader } from "./room-board-header";
@@ -366,39 +367,43 @@ describe("RoomBoardHeader", () => {
     });
     expect(screen.queryByRole("button", { name: "次の人へ" })).toBeNull();
   });
-  it("投票工程では時間切れでも、全員が票を使い切るまで次に進めず、何を待っているかを出す", () => {
+  it.each([
+    ["自分は使い切り、ほかの人の票が残っている", [ME], true],
+    ["自分は 1 票だけ入れ、誰も票を使い切っていない", [], true],
+    ["誰も 1 票も入れていない", [], false],
+  ])(
+    "接続中が 2 人の投票のステップで%sときも「次のステップへ」を押せて目立たせず、押すと onNextPhase を呼ぶ",
+    (_label, completedVoterIds, hasCastVote) => {
+      const members = buildMembers(2, ME);
+      const { onNextPhase } = setup({
+        phase: buildPhaseStep(4),
+        members,
+        progress: connectedProgress(members),
+        completedVoterIds,
+        hasCastVote,
+        timer: { status: "ended", durationMs: 300_000 },
+      });
+      const button = screen.getByRole("button", { name: "次のステップへ" });
+      expect(button).toBeEnabled();
+      // 票がそろっていない間は目を引かない。
+      expect(button).not.toHaveAttribute("data-emphasized");
+      fireEvent.click(button);
+      expect(onNextPhase).toHaveBeenCalledOnce();
+    },
+  );
+  it("投票のステップで接続中の全員が票を使い切ると、「次のステップへ」を目立たせる", () => {
     const members = buildMembers(2, ME);
-    const props = setupProps({
+    setup({
       phase: buildPhaseStep(4),
       members,
-      progress: {
-        ...connectedProgress(members),
-      },
-      completedVoterIds: [members[0].userId],
-      timer: { status: "ended", durationMs: 300_000 },
+      progress: connectedProgress(members),
+      completedVoterIds: members.map(({ userId }) => userId),
     });
-    const { rerender } = render(<RoomBoardHeader {...props} />);
-    // 自分は使い切っていて、ほかの人の票が残っている。待ちの理由の文は出さない。
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeDisabled();
-    expect(screen.queryByText("投票がそろうと次へ")).toBeNull();
-    rerender(<RoomBoardHeader {...props} completedVoterIds={[]} />);
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeDisabled();
-    expect(screen.queryByText("全票使うと次へ")).toBeNull();
-    rerender(
-      <RoomBoardHeader
-        {...props}
-        completedVoterIds={members.map(({ userId }) => userId)}
-      />,
-    );
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeEnabled();
+    const button = screen.getByRole("button", { name: "次のステップへ" });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute("data-emphasized");
   });
-  it("接続中が自分 1 人なら、1 票入れたところで次へ進める（ADR 0037 の 1 人の例外）", () => {
+  it("接続中が自分 1 人なら、1 票も入れていなくても「次のステップへ」を押せ、1 票入れると目立たせる", () => {
     const members = buildMembers(1, ME);
     const props = setupProps({
       phase: buildPhaseStep(4),
@@ -408,28 +413,15 @@ describe("RoomBoardHeader", () => {
       hasCastVote: false,
     });
     const { rerender } = render(<RoomBoardHeader {...props} />);
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeDisabled();
+    const button = screen.getByRole("button", { name: "次のステップへ" });
+    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute("data-emphasized");
     rerender(<RoomBoardHeader {...props} hasCastVote />);
     expect(
       screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeEnabled();
+    ).toHaveAttribute("data-emphasized");
     // 票を使い切ったわけではないので、投票完了の印は出さない。
     expect(screen.queryByTestId("vote-completion-indicator")).toBeNull();
-  });
-  it("接続中が 2 人なら、自分が 1 票入れただけでは次へ進めない", () => {
-    const members = buildMembers(2, ME);
-    setup({
-      phase: buildPhaseStep(4),
-      members,
-      progress: connectedProgress(members),
-      completedVoterIds: [],
-      hasCastVote: true,
-    });
-    expect(
-      screen.getByRole("button", { name: "次のステップへ" }),
-    ).toBeDisabled();
   });
   it("成果公開が切断中に無効なときは強調しない", () => {
     setup({
@@ -1118,9 +1110,6 @@ describe("RoomBoardHeader", () => {
       "①課題｜共有",
     );
     expect(screen.queryByText("2/5")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("progressbar", { name: "全工程の現在地" }),
-    ).toHaveAttribute("aria-valuenow", "2");
   });
 
   it("参加者の一覧の各行に、その人の付箋の色見本を色の名前つきで出す", () => {
@@ -1182,7 +1171,7 @@ describe("RoomBoardHeader", () => {
     [buildPhaseStep(2, 2), 2, "問い"],
     [buildPhaseStep(4, 3), 3, "アイデア"],
   ] as const)(
-    "開くと3フェーズの手順タブを確認でき、閉じた表示に進捗を残す",
+    "開くと3フェーズの手順タブを確認でき、閉じた表示に進み具合の線を出さない",
     (phase, currentPhaseNumber, currentPhaseLabel) => {
       setup({ phase });
 
@@ -1209,8 +1198,9 @@ describe("RoomBoardHeader", () => {
         currentPhaseLabel,
       );
 
-      const progressRail = screen.getByTestId("board-progress-rail");
-      expect(progressRail).toHaveAttribute("aria-valuemax", "14");
+      expect(
+        screen.queryByTestId("board-progress-rail"),
+      ).not.toBeInTheDocument();
       expect(screen.getByTestId("board-current-step")).toBeVisible();
     },
   );
@@ -1272,7 +1262,59 @@ describe("RoomBoardHeader", () => {
     );
   });
 
-  it("折り畳んでもフェーズ名・番号・進捗が読め、概要から正式名を確認できる", () => {
+  it("フェーズの変わり目の動きの間は決定事項を隠し、動きが終わると運んだ物と入れ替わるよう待たずに出す", () => {
+    const { rerender } = render(
+      <RoomBoardHeader
+        {...setupProps({ phase: buildPhaseStep(2) })}
+        isPhaseTransitioning
+      />,
+    );
+    const wrapper = screen
+      .getByTestId("board-context-hud")
+      .closest<HTMLElement>("[data-phase-transitioning]");
+    if (!wrapper) throw new Error("決定事項を包む要素が無い");
+    expect(wrapper).toHaveClass("opacity-0");
+
+    rerender(
+      <RoomBoardHeader
+        {...setupProps({ phase: buildPhaseStep(2) })}
+        isPhaseTransitioning={false}
+      />,
+    );
+
+    expect(wrapper).not.toHaveClass("opacity-0");
+    // 運んだ物はその場で消えるので、ゆっくり出すと一度消えて見える。
+    expect(wrapper.className).not.toMatch(/\btransition-opacity\b/);
+  });
+
+  it("フェーズの変わり目の動きの間は考えるヒントの欄を隠し、引いた盤面の名前に重ねない", () => {
+    const { rerender } = render(
+      <RoomBoardHeader
+        {...setupProps({ phase: buildPhaseStep(3) })}
+        isPhaseTransitioning
+      >
+        <p>考えるヒント</p>
+      </RoomBoardHeader>,
+    );
+    const slot = screen.getByTestId("board-help-slot");
+    expect(slot).toHaveClass("opacity-0");
+    expect(slot).toContainElement(screen.getByText("考えるヒント"));
+
+    rerender(
+      <RoomBoardHeader
+        {...setupProps({ phase: buildPhaseStep(3) })}
+        isPhaseTransitioning={false}
+      >
+        <p>考えるヒント</p>
+      </RoomBoardHeader>,
+    );
+
+    expect(slot).not.toHaveClass("opacity-0");
+    // 動きは足さない。消すのも出すのもその場で行う。
+    expect(slot.className).not.toMatch(/\btransition-opacity\b/);
+  });
+
+  it("折り畳んでもフェーズ名・番号が読め、概要から正式名を確認できる", () => {
     const { rerender } = render(
       <RoomBoardHeader
         {...setupProps({
@@ -1288,11 +1330,7 @@ describe("RoomBoardHeader", () => {
       within(context).queryByText("自分の課題（個人）"),
     ).not.toBeInTheDocument();
     expect(within(context).queryByText("1/5")).not.toBeInTheDocument();
-    const progress = within(context).getByRole("progressbar", {
-      name: "全工程の現在地",
-    });
-    expect(progress).toBeVisible();
-    expect(progress).toHaveAttribute("aria-valuenow", "1");
+    expect(within(context).queryByRole("progressbar")).not.toBeInTheDocument();
     expect(within(context).queryByText("Idea Boost")).not.toBeInTheDocument();
     expect(within(context).queryByText("フェーズ1")).not.toBeInTheDocument();
     rerender(
@@ -1425,7 +1463,20 @@ describe("RoomBoardHeader", () => {
     expect(controls).not.toContainElement(screen.getByTestId("timer-floating"));
   });
 
-  it("フリーボードでは、右上の「タイマー・投票・決定」の 1 つのボタンにまとめ、自動では始めない", () => {
+  it("フリーボードでは左上に現在地の札を出さず、スマホ縦で空いた欄が盤面の操作を吸わない", () => {
+    setup({ phase: { kind: "free" } });
+    expect(screen.queryByTestId("board-location-card")).toBeNull();
+    expect(screen.getByTestId("board-context-column")).not.toHaveClass(
+      "max-[639px]:pointer-events-auto",
+    );
+    cleanup();
+    setup({ phase: buildPhaseStep(5) });
+    expect(screen.getByTestId("board-context-column")).toHaveClass(
+      "max-[639px]:pointer-events-auto",
+    );
+  });
+
+  it("フリーボードでは、右上の「タイマー・投票・決定」を札 1 つにまとめ、自動では始めない", () => {
     const members = buildMembers(2, ME);
     const props = setup({
       phase: { kind: "free" },
@@ -1437,7 +1488,7 @@ describe("RoomBoardHeader", () => {
 
     expect(screen.queryByTestId("timer-floating")).toBeNull();
     expect(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      screen.getByRole("button", { name: "タイマー・投票・決定、05:00" }),
     ).toBeVisible();
     expect(props.onTimerStart).not.toHaveBeenCalled();
   });
@@ -1450,12 +1501,12 @@ describe("RoomBoardHeader", () => {
       onFreeVoteToggle: vi.fn(),
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "5分で始める" }));
     expect(props.onTimerStart).toHaveBeenLastCalledWith(5 * 60_000);
     fireEvent.click(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(props.onFreeVoteToggle).toHaveBeenCalledTimes(1);
@@ -1466,7 +1517,7 @@ describe("RoomBoardHeader", () => {
       timer: { status: "ended", durationMs: 60_000, extensionUsed: true },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "3分" }));
     fireEvent.click(screen.getByRole("button", { name: "3分で始める" }));
@@ -2170,8 +2221,7 @@ it("最後の発表中は発表完了操作だけを表示する", () => {
   expect(screen.queryByTestId("sharing-advance")).not.toBeInTheDocument();
   const finishSharing = screen.getByRole("button", { name: "次の人へ" });
   expect(finishSharing).toBeInTheDocument();
-  expect(finishSharing).toHaveAttribute(
-    "title",
+  expect(finishSharing).toHaveAccessibleDescription(
     "発表を終えて共有を完了します",
   );
 
@@ -2496,6 +2546,120 @@ describe("中央のステップの部品", () => {
         name: "完了して成果を表示",
       }),
     ).toBeNull();
+  });
+});
+
+// 盤面を広く使えるよう、中央の部品はたたんで上端のつまみだけにできる。たたんでも次へは押せる。
+describe("中央のステップの部品をたたむ", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.removeItem(STEP_BAR_FOLDED_STORAGE_KEY);
+  });
+
+  function fold() {
+    fireEvent.click(
+      within(screen.getByTestId("board-step-bar")).getByRole("button", {
+        name: "ステップの表示をたたむ",
+      }),
+    );
+  }
+
+  it("たたむとテーマとステップを隠して開くつまみだけを残し、次へは右上の操作欄に出す", () => {
+    setup({ roomName: "J05", phase: buildPhaseStep(3) });
+    fold();
+
+    const bar = screen.getByTestId("board-step-bar");
+    expect(within(bar).queryByTestId("phase-step-trail")).toBeNull();
+    expect(within(bar).queryByTestId("board-room-theme")).toBeNull();
+    expect(within(bar).getAllByRole("button")).toHaveLength(1);
+    expect(
+      within(bar).getByRole("button", { name: "ステップの表示を開く" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(
+      within(screen.getByTestId("board-control-hud")).getByRole("button", {
+        name: "次のステップへ",
+      }),
+    ).toBeEnabled();
+  });
+
+  it("3-5 の完了も、たたんだ間は右上の操作欄から押せる", () => {
+    setup({ phase: buildPhaseStep(5, 3), hasFinalDecision: true });
+    fold();
+
+    expect(
+      within(screen.getByTestId("board-control-hud")).getByRole("button", {
+        name: "完了して成果を表示",
+      }),
+    ).toBeEnabled();
+  });
+
+  it("たたむ・開くを押すと、入れ替わった先のボタンへフォーカスを移す", () => {
+    setup({ phase: buildPhaseStep(3) });
+    fold();
+    const bar = screen.getByTestId("board-step-bar");
+    const unfold = within(bar).getByRole("button", {
+      name: "ステップの表示を開く",
+    });
+    expect(unfold).toHaveFocus();
+
+    fireEvent.click(unfold);
+    expect(
+      within(bar).getByRole("button", { name: "ステップの表示をたたむ" }),
+    ).toHaveFocus();
+  });
+
+  it("たたんだ間に自動で開いた進め方を閉じると、開くつまみへ戻る", async () => {
+    localStorage.setItem(STEP_BAR_FOLDED_STORAGE_KEY, "true");
+    localStorage.removeItem(stepGuideSeenStorageKey(ME, "3-1"));
+    // 広い画面では左上の現在地カード（狭い画面だけの部品）は描かれず、ほかの部品は描かれる。
+    vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(
+      function (this: HTMLElement) {
+        const rendered = !this.closest('[data-narrow-only="true"]');
+        return (rendered ? [new DOMRect(0, 0, 10, 10)] : []) as never;
+      },
+    );
+    render(
+      <StartPhaseProvider startPhase={3}>
+        <RoomBoardHeader
+          {...setupProps({
+            phase: buildPhaseStep(1, 3),
+            progress: {
+              ...connectedProgress(buildMembers(2, ME)),
+              connectedUserIds: [ME],
+            },
+          })}
+        />
+      </StartPhaseProvider>,
+    );
+    const guide = await screen.findByRole("dialog", {
+      name: "テーマに答える解決策を、1枚に1つ書こう。",
+    });
+    fireEvent.keyDown(guide, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      screen.getByRole("button", { name: "ステップの表示を開く" }),
+    ).toHaveFocus();
+  });
+
+  it("たたんだことをこの端末に覚え、開き直すまでたたんだまま出す", () => {
+    setup({ phase: buildPhaseStep(3) });
+    fold();
+    cleanup();
+
+    setup({ phase: buildPhaseStep(4) });
+    const bar = screen.getByTestId("board-step-bar");
+    expect(within(bar).queryByTestId("phase-step-trail")).toBeNull();
+
+    fireEvent.click(
+      within(bar).getByRole("button", { name: "ステップの表示を開く" }),
+    );
+    expect(within(bar).getByTestId("phase-step-trail")).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("board-control-hud")).queryByRole("button", {
+        name: "次のステップへ",
+      }),
+    ).toBeNull();
+    expect(localStorage.getItem(STEP_BAR_FOLDED_STORAGE_KEY)).not.toBe("true");
   });
 });
 

@@ -61,6 +61,29 @@ export const FreeBoardYellowHighlighter: Story = {
   },
 };
 
+// 文字と図形の道具。図形の絵は最後に使った形（ここでは矢印）を映し、ペン・画像と同じ大きさに見える。
+export const FreeBoardShapeTools: Story = {
+  name: "文字と図形",
+  args: {
+    ...FreeBoardTools.args,
+    showShapeTools: true,
+    shapeKind: "arrow",
+    interactionTool: "shape",
+  },
+};
+// スマホ縦。道具の列が下で横 1 段になる。
+export const FreeBoardShapeToolsCompact: Story = {
+  name: "文字と図形：スマホ縦",
+  args: {
+    ...FreeBoardTools.args,
+    showShapeTools: true,
+    shapeKind: "ellipse",
+    interactionTool: "text",
+    compactTools: true,
+  },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};
+
 // 投票モードに入っているとき。投票の道具が押された見た目になる。
 export const FreeBoardVoteToolActive: Story = {
   args: { ...FreeBoardTools.args, voteToolActive: true },
@@ -94,6 +117,27 @@ export const FreeBoardToolsWithAi: Story = {
 // スマホ縦の幅。道具欄が下に寄り、案のカードは上に開く。
 export const FreeBoardToolsWithAiCompact: Story = {
   args: { ...FreeBoardToolsWithAi.args, compactTools: true },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};
+
+// 整理・投票・決定のステップの道具の列。選択・手のひらの下にコメントの道具が 1 つ足される。
+export const CommentTool: Story = {
+  name: "コメント",
+  args: { ...Tools.args, showCommentTool: true, onCommentToolToggle: fn() },
+};
+// コメントを書くモードに入っているとき。選択の代わりにコメントの道具が押された見た目になる。
+export const CommentToolActive: Story = {
+  name: "コメント：書くモード",
+  args: { ...CommentTool.args, commentToolActive: true },
+};
+// スマホ縦。道具の列は下で横 1 段になり、コメントの道具だけが出る。
+export const CommentToolCompact: Story = {
+  name: "コメント：スマホ縦",
+  args: {
+    ...CommentTool.args,
+    compactTools: true,
+    showNavigationControls: false,
+  },
   parameters: { viewport: { defaultViewport: "mobile1" } },
 };
 

@@ -5,6 +5,8 @@ import type { TimerState } from "@/contracts/room-protocol";
 
 export const ROOM_TIMER_SOUND_STORAGE_KEY =
   "idea-boost.timer-sounds.enabled.v1";
+export const ROOM_TIMER_SOUND_VOLUME_STORAGE_KEY =
+  "idea-boost.timer-sounds.volume.v1";
 
 const WARNING_SECONDS = [5, 4, 3, 2, 1] as const;
 // ブラウザの自動再生制限を解く操作（HTML の activation-triggering events）。
@@ -31,7 +33,11 @@ function isActivationTriggeringEvent(event: Event): boolean {
 }
 const WARNING_LATE_TOLERANCE_MS = 250;
 const END_LATE_TOLERANCE_MS = 2_000;
-const TIMER_SOUND_PEAK_GAIN = 0.04;
+// 音量 1（いちばん大きい）のときの山の大きさ。既定の音量 0.5 で今までの大きさ（0.04）になる。
+const TIMER_SOUND_MAX_PEAK_GAIN = 0.08;
+export const DEFAULT_TIMER_SOUND_VOLUME = 0.5;
+// 音量を動かしている間に試しの音を重ねすぎない間隔。
+const VOLUME_PREVIEW_INTERVAL_MS = 200;
 const TIMER_SOUND_GAP_SECONDS = 0.05;
 
 type TimerSoundTone = {
@@ -85,6 +91,9 @@ export type TimerSoundControls = {
   playbackBlocked: boolean;
   onEnable: () => Promise<void>;
   onMute: () => void;
+  // 0〜1。この端末に保存する。
+  volume: number;
+  onVolumeChange: (volume: number) => void;
 };
 
 type UseRoomTimerSoundsOptions = {
@@ -119,6 +128,31 @@ function readSoundPreference(): boolean {
   }
 }
 
+function readVolumePreference(): number {
+  try {
+    const saved = window.localStorage.getItem(
+      ROOM_TIMER_SOUND_VOLUME_STORAGE_KEY,
+    );
+    const volume = saved === null ? Number.NaN : Number(saved);
+    return Number.isFinite(volume) && volume >= 0 && volume <= 1
+      ? volume
+      : DEFAULT_TIMER_SOUND_VOLUME;
+  } catch {
+    return DEFAULT_TIMER_SOUND_VOLUME;
+  }
+}
+
+function writeVolumePreference(volume: number): void {
+  try {
+    window.localStorage.setItem(
+      ROOM_TIMER_SOUND_VOLUME_STORAGE_KEY,
+      String(volume),
+    );
+  } catch {
+    // 保存できない環境でも、この画面の間は選んだ音量で鳴らす。
+  }
+}
+
 function writeSoundPreference(enabled: boolean): void {
   try {
     window.localStorage.setItem(
@@ -133,6 +167,7 @@ function writeSoundPreference(enabled: boolean): void {
 function createTimerSound(
   context: AudioContext,
   pattern: TimerSoundPattern,
+  volume: number,
   onCreated: (oscillator: OscillatorNode) => void,
   onEnded: (oscillator: OscillatorNode) => void,
 ): void {
@@ -145,11 +180,9 @@ function createTimerSound(
     oscillator.type = tone.oscillatorType ?? "sine";
     oscillator.frequency.setValueAtTime(tone.frequencyHz, startsAt);
     envelope.gain.setValueAtTime(0, startsAt);
-    envelope.gain.linearRampToValueAtTime(
-      TIMER_SOUND_PEAK_GAIN,
-      startsAt + 0.008,
-    );
-    envelope.gain.setValueAtTime(TIMER_SOUND_PEAK_GAIN, endsAt - 0.008);
+    const peakGain = TIMER_SOUND_MAX_PEAK_GAIN * volume;
+    envelope.gain.linearRampToValueAtTime(peakGain, startsAt + 0.008);
+    envelope.gain.setValueAtTime(peakGain, endsAt - 0.008);
     envelope.gain.linearRampToValueAtTime(0, endsAt);
     oscillator.connect(envelope);
     envelope.connect(context.destination);
@@ -184,6 +217,9 @@ export function useRoomTimerSounds({
 }: UseRoomTimerSoundsOptions): TimerSoundControls {
   const [enabled, setEnabled] = useState(false);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
+  const [volume, setVolume] = useState(DEFAULT_TIMER_SOUND_VOLUME);
+  const volumeRef = useRef(DEFAULT_TIMER_SOUND_VOLUME);
+  const lastPreviewAtRef = useRef(Number.NEGATIVE_INFINITY);
   const enabledRef = useRef(false);
   const playbackBlockedRef = useRef(false);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -271,6 +307,7 @@ export function useRoomTimerSounds({
           createTimerSound(
             context,
             pattern,
+            volumeRef.current,
             (oscillator) => activeOscillatorsRef.current.add(oscillator),
             (oscillator) => activeOscillatorsRef.current.delete(oscillator),
           );
@@ -299,6 +336,9 @@ export function useRoomTimerSounds({
 
   useEffect(() => {
     if (readSoundPreference()) setEnabledState(true);
+    const savedVolume = readVolumePreference();
+    volumeRef.current = savedVolume;
+    setVolume(savedVolume);
   }, [setEnabledState]);
 
   useEffect(() => {
@@ -497,6 +537,7 @@ export function useRoomTimerSounds({
       createTimerSound(
         context,
         TIMER_SOUND_PATTERNS.start,
+        volumeRef.current,
         (oscillator) => activeOscillatorsRef.current.add(oscillator),
         (oscillator) => activeOscillatorsRef.current.delete(oscillator),
       );
@@ -515,5 +556,27 @@ export function useRoomTimerSounds({
     stopActiveSounds();
   }, [setEnabledState, stopActiveSounds]);
 
-  return { enabled, playbackBlocked, onEnable, onMute };
+  const onVolumeChange = useCallback(
+    (nextVolume: number) => {
+      const clamped = Math.min(1, Math.max(0, nextVolume));
+      volumeRef.current = clamped;
+      setVolume(clamped);
+      writeVolumePreference(clamped);
+      // 選んだ大きさを短く鳴らして聞かせる。動かし続けている間は間を空ける。
+      const at = now();
+      if (at - lastPreviewAtRef.current < VOLUME_PREVIEW_INTERVAL_MS) return;
+      lastPreviewAtRef.current = at;
+      playSound(WARNING_SOUND_PATTERNS[3]);
+    },
+    [now, playSound],
+  );
+
+  return {
+    enabled,
+    playbackBlocked,
+    onEnable,
+    onMute,
+    volume,
+    onVolumeChange,
+  };
 }

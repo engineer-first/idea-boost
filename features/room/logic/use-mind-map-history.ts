@@ -7,7 +7,7 @@
 // 戻す時点の板が自分の操作の直後と違う（ほかの人が後から変えた）とき、票が入った・決めた付箋に
 // 触れるときは、送らずにその履歴を捨てる。ほかの人の変更と、投票・決定の結果を黙って変えないため。
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BoardBranch } from "@/contracts/board-branch";
+import type { BoardBranch, BoardBranchSide } from "@/contracts/board-branch";
 import type {
   ClientMessage,
   ProtocolNote,
@@ -16,6 +16,8 @@ import type {
 
 export type MindMapHistoryState = {
   branches: readonly BoardBranch[];
+  /** 根の左へ伸ばした枝の子。 */
+  leftBranches?: ReadonlySet<string>;
   notes: readonly ProtocolNote[];
   phaseRevision: number;
 };
@@ -48,10 +50,15 @@ export type UseMindMapHistoryOptions = {
   now?: () => number;
 };
 
-type Place = { parentId: string; beforeChildId: string | null } | null;
+type Place = {
+  parentId: string;
+  beforeChildId: string | null;
+  side: BoardBranchSide;
+} | null;
 
-/** 子のいまの親と、兄弟の中で次にいる子（最後なら null）。親が無ければ null。 */
-function placeOf(branches: readonly BoardBranch[], childId: string): Place {
+/** 子のいまの親と、兄弟の中で次にいる子（最後なら null）と、根の左右。親が無ければ null。 */
+function placeOf(state: MindMapHistoryState, childId: string): Place {
+  const { branches } = state;
   const branch = branches.find((b) => b.childId === childId);
   if (!branch) return null;
   const siblings = branches
@@ -60,6 +67,7 @@ function placeOf(branches: readonly BoardBranch[], childId: string): Place {
   return {
     parentId: branch.parentId,
     beforeChildId: siblings[siblings.indexOf(childId) + 1] ?? null,
+    side: state.leftBranches?.has(childId) ? "left" : "right",
   };
 }
 
@@ -74,12 +82,19 @@ function locked(state: MindMapHistoryState, ...ids: (string | undefined)[]) {
 /** 子が親 from の下にいるときだけ、to の所へ動かす。 */
 function moveBranch(childId: string, from: Place, to: Place): Step {
   return (state) => {
-    if (placeOf(state.branches, childId)?.parentId !== from?.parentId)
-      return null;
+    const now = placeOf(state, childId);
+    if (now?.parentId !== from?.parentId) return null;
     if (locked(state, childId, from?.parentId, to?.parentId)) return null;
-    return to
-      ? { type: "branch:connect", childId, ...to }
-      : { type: "branch:disconnect", childId };
+    if (!to) return { type: "branch:disconnect", childId };
+    const { side, ...place } = to;
+    // 向きは、RoomDO が決める向き（同じ親なら今の向き、別の親なら右）と違うときだけ送る。
+    const settled = now?.parentId === to.parentId ? now.side : "right";
+    return {
+      type: "branch:connect",
+      childId,
+      ...place,
+      ...(side === settled ? {} : { side }),
+    };
   };
 }
 
@@ -156,9 +171,12 @@ export function useMindMapHistory({
       const at = options.current.now();
       switch (message.type) {
         case "branch:connect": {
-          const before = placeOf(state.branches, message.childId);
+          const before = placeOf(state, message.childId);
+          const sameParent = before?.parentId === message.parentId;
+          const side = message.side ?? (sameParent ? before.side : "right");
           const unchanged =
-            before?.parentId === message.parentId &&
+            sameParent &&
+            side === before.side &&
             (message.beforeChildId === undefined ||
               message.beforeChildId === before.beforeChildId ||
               message.beforeChildId === message.childId);
@@ -166,6 +184,7 @@ export function useMindMapHistory({
           const after: Place = {
             parentId: message.parentId,
             beforeChildId: message.beforeChildId ?? null,
+            side,
           };
           push(
             at,
@@ -175,7 +194,7 @@ export function useMindMapHistory({
           return;
         }
         case "branch:disconnect": {
-          const before = placeOf(state.branches, message.childId);
+          const before = placeOf(state, message.childId);
           if (!before) return;
           push(
             at,
@@ -273,6 +292,7 @@ export function useMindMapHistory({
         }
         case "branch:added":
         case "branch:reordered":
+        case "branch:sided":
         case "branch:deleted":
         case "note:deleted":
           setPendingUntil(null);

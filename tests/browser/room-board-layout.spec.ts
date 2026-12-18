@@ -583,7 +583,7 @@ test("決定ステップは高得票でも札が付箋の下の辺にまたが�
   await page.screenshot({ path: `${output}/vote-results-many.png` });
 });
 
-test("四隅とも隣に掛かり、隣を決定して前に出しても、票の札の数字は隠れず、札どうしも重ならない", async () => {
+test("右下が隣に掛かり、隣を決定して前に出しても、票の札の数字は隠れず、札どうしも重ならない", async () => {
   await openStory(
     "room-roomboardcanvas--result-vote-badges-surrounded-by-decided-note",
   );
@@ -731,128 +731,6 @@ test("票の札は候補操作と決定済み印に重ねない", async () => {
   }
 });
 
-test.each([
-  [
-    "通常キャンバス",
-    "room-roomboardcanvas--two-client-shared-adoption-focus",
-    /採用する付箋:/,
-  ],
-  [
-    "アイデアマップ",
-    "room-roomboardcanvas--two-client-shared-idea-adoption-focus",
-    /採用するアイデア:/,
-  ],
-] as const)(
-  "%s の2クライアントで選択者の hover・focus を参加者の点線表示へ即時反映する",
-  async (label, storyId, targetName) => {
-    await openStory(storyId);
-    const host = page.getByRole("region", { name: "選択操作のクライアント" });
-    const participant = page.getByRole("region", {
-      name: "参加者クライアント",
-    });
-    const target = host.getByRole("button", { name: targetName });
-    const participantNote = participant.getByTestId("note-card");
-    const expectHostFocus = async () => {
-      await expect
-        .poll(() =>
-          host
-            .getByTestId("note-card")
-            .locator('[data-slot="sticky-note-paper"]')
-            .evaluate((element) => {
-              const style = getComputedStyle(element);
-              return {
-                outline: style.outlineStyle,
-                color: style.outlineColor,
-                width: style.outlineWidth,
-                background: style.backgroundImage,
-              };
-            }),
-        )
-        .toEqual({
-          outline: "dashed",
-          color: "rgb(194, 65, 12)",
-          width: "3px",
-          background: "none",
-        });
-    };
-
-    await target.hover();
-    await expectHostFocus();
-    await expect(
-      participantNote.getAttribute("data-adoption-focused"),
-    ).resolves.toBe("true");
-    const focusStyle = await participantNote
-      .locator('[data-slot="sticky-note-paper"]')
-      .evaluate((element) => {
-        const probe = document.createElement("div");
-        probe.style.outlineColor = "#C2410C";
-        document.body.append(probe);
-        const focusOrange = getComputedStyle(probe).outlineColor;
-        probe.remove();
-        const style = getComputedStyle(element);
-        return {
-          outlineStyle: style.outlineStyle,
-          outlineWidth: Number.parseFloat(style.outlineWidth),
-          outlineColor: style.outlineColor,
-          focusOrange,
-          backgroundImage: style.backgroundImage,
-        };
-      });
-    expect(focusStyle.outlineStyle).toBe("dashed");
-    expect(focusStyle.outlineWidth).toBe(3);
-    expect(focusStyle.outlineColor).toBe(focusStyle.focusOrange);
-    expect(focusStyle.backgroundImage).toBe("none");
-    expect(await participant.getByText(/検討中|フォーカス中/).count()).toBe(0);
-    await page.screenshot({
-      path: `${output}/shared-adoption-focus-${label}.png`,
-    });
-
-    await page.mouse.move(0, 0);
-    await expect(
-      participantNote.getAttribute("data-adoption-focused"),
-    ).resolves.toBeNull();
-
-    await page.keyboard.press("Tab");
-    await target.focus();
-    await expectHostFocus();
-    await expect(
-      participantNote.getAttribute("data-adoption-focused"),
-    ).resolves.toBe("true");
-    await target.evaluate((element) => (element as HTMLElement).blur());
-    await expect(
-      participantNote.getAttribute("data-adoption-focused"),
-    ).resolves.toBeNull();
-  },
-);
-
-test("確定を取り消して選び直した時は、現在hover中の候補だけを参加者へ共有する", async () => {
-  await openStory("room-roomboardcanvas--two-client-adoption-reselection");
-  const host = page.getByRole("region", { name: "選択操作のクライアント" });
-  const participant = page.getByRole("region", {
-    name: "参加者クライアント",
-  });
-
-  await host
-    .getByRole("button", { name: "採用する付箋: 前回選んだ候補" })
-    .click();
-  await page.getByRole("button", { name: "確定を取り消して選び直す" }).click();
-  await host
-    .getByRole("button", { name: "採用する付箋: 今回選ぶ候補" })
-    .hover();
-
-  const previous = participant.locator('[data-note-id="note-1"]');
-  const current = participant.locator('[data-note-id="note-2"]');
-  await expect(
-    previous.getAttribute("data-adoption-focused"),
-  ).resolves.toBeNull();
-  await expect(current.getAttribute("data-adoption-focused")).resolves.toBe(
-    "true",
-  );
-  await page.screenshot({
-    path: `${output}/shared-adoption-focus-after-reselection.png`,
-  });
-});
-
 test.each([1280, 1024, 768])(
   "幅 %i でも現在地を省略せず、タイマーと次への操作を保つ",
   async (width) => {
@@ -991,14 +869,10 @@ test.each([1024, 768])(
 );
 
 test.each([1280, 1024, 768])(
-  "幅 %i でも進捗バーと参加者の省略表示を残す",
+  "幅 %i でも参加者の省略表示を残す",
   async (width) => {
     await page.setViewportSize({ width, height: 720 });
     await openStory("room-roomboardlayout--phase-3-step-1");
-    // 進捗の線は左上の現在地カードの中にあり、カードはステップバーの出ない狭い幅だけに出す。
-    const progress = page.getByTestId("board-progress-rail");
-    await progress.waitFor({ state: "attached" });
-    expect(await progress.isVisible()).toBe(width < 900);
     const members = page.getByRole("button", {
       name: "参加者 12人",
       exact: true,
@@ -1045,9 +919,7 @@ test.each([1280, 768])(
       width < 900,
     );
     expect(await page.getByTestId("board-current-step").count()).toBe(0);
-    expect(await page.getByTestId("board-progress-rail").isVisible()).toBe(
-      width < 900,
-    );
+    expect(await page.getByTestId("board-progress-rail").count()).toBe(0);
 
     const issueTrigger = page.getByRole("button", { name: "決定した課題" });
     await issueTrigger.click();

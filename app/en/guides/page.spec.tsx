@@ -1,8 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
-import EnglishGuidesPage, { metadata } from "./page";
+import EnglishGuidesPage, { generateMetadata } from "./page";
 
-it("英語の解説の一覧は英語の記事へリンクし、日本語の一覧を hreflang で示す", () => {
+it("英語の解説の一覧は英語の記事へリンクし、日本語の一覧を hreflang で示す", async () => {
+  const metadata = await generateMetadata({
+    searchParams: Promise.resolve({}),
+  });
   render(<EnglishGuidesPage />);
   expect(screen.getByRole("main")).toHaveAttribute("lang", "en");
   expect(

@@ -192,6 +192,12 @@
     "editDisplayName": "表示名を変更",
     "about": "Idea Boostについて",
     "deleteAccount": "アカウントを削除",
+    "deleteAccountTitle": "アカウントを削除しますか？",
+    "deleteAccountDescription": "ログインの情報と、あなただけのメモ・参加の記録を消します。共有した付箋はルームに残ります。取り消せません。",
+    "deleteAccountConfirm": "削除する",
+    "deleteAccountCancel": "やめる",
+    "deleteAccountFailed": "削除を完了できませんでした。接続を確認して、もう一度お試しください。",
+    "deleteAccountReload": "ログイン状態が変わりました。再読み込みしてください。",
     "guestSignOut": "このブラウザから本人情報を消す",
     "logout": "ログアウト"
   },
@@ -209,10 +215,9 @@
     "roomFallback": "ルーム待機室",
     "unsetTheme": "テーマ未設定",
     "editTheme": "テーマを変更",
-    "readyHeadingFirst": "メンバーが揃ったら、",
+    "readyHeadingFirst": "準備ができたら、",
     "readyHeadingSecond": "はじめよう。",
     "memberHeading": "参加メンバー",
-    "waiting": "メンバーの参加を待っています。",
     "inviteHeadingFirst": "メンバーを",
     "inviteHeadingSecond": "招待",
     "inviteCode": "招待コード",
@@ -223,7 +228,8 @@
     "privacyLink": "保存とプライバシーについて（別タブ）",
     "leaving": "退出中…",
     "leave": "退出する",
-    "memberCount": "{count}人"
+    "memberCount": "{count}人",
+    "characterIntro": "ぼくは{name}。進め方を案内するね。"
   },
   "connection": {
     "disconnected": "接続が切れました",
@@ -239,7 +245,7 @@
     "doStep": "各ステップのやることをやる",
     "anyone": "だれでも",
     "anyoneAfter": "を押せる",
-    "notice": "5秒の予告が出る。",
+    "notice": "{seconds}秒の予告が出る。",
     "noticeAfter": "で止められる",
     "next": "次のステップへ",
     "total": "{phases}フェーズ・約{minutes}分",
@@ -259,8 +265,7 @@
       "legend": "進め方",
       "flow": "課題からアイデアまで",
       "ideas": "アイデアだけ出す",
-      "free": "フリーボード",
-      "freeHint": "書いた付箋がすぐ全員の板に出ます。置き場所はアプリが決めます。"
+      "free": "フリーボード"
     },
     "skipStep": "{step}を外す",
     "skipStepShort": "このステップを外す",
@@ -349,7 +354,9 @@
     "inviteCode": "招待コード",
     "feedback": "フィードバック",
     "backHome": "ホームへ戻る",
-    "renameMember": "{name}：表示名を変更"
+    "renameMember": "{name}：表示名を変更",
+    "foldStepBar": "ステップの表示をたたむ",
+    "unfoldStepBar": "ステップの表示を開く"
   },
   "boardLocation": {
     "currentLocation": "現在地",
@@ -358,8 +365,6 @@
     "open": "開く",
     "close": "閉じる",
     "next": "次：",
-    "progressLabel": "全工程の現在地",
-    "progressText": "全{total}工程の{current}番目。{step}",
     "flowAria": "全体の流れと手順",
     "phaseTabs": "3つのフェーズの手順",
     "phaseTabLabel": "{phase}の手順",
@@ -367,7 +372,6 @@
     "completed": "完了",
     "current": "現在",
     "waiting": "開始待ち",
-    "free": "フリーボード",
     "phaseNames": {
       "1": "課題",
       "2": "問い",
@@ -426,7 +430,7 @@
       "3-4": "ドット投票",
       "3-5": "アイデアを決定"
     },
-    "trailOpenFlow": "{phase}：全体の流れを開く",
+    "trailOpenFlow": "（今は{phase}）：全体の流れを開く",
     "trailSteps": "{phase}のステップ",
     "openGuide": "「{step}」の進め方を開く",
     "guideTitle": "このステップの進め方を見る",
@@ -492,9 +496,11 @@
     "whoMember": "{name}さんが進めます",
     "whoSelf": "あなたが進めます",
     "whoVotes": "全員の投票がそろいました",
+    "whoSharing": "全員の発表が終わりました",
     "whoTimer": "時間になりました",
     "nextLead": "次は",
     "nextStep": "{number} {name}",
+    "runoffStep": "決選投票",
     "secondsLeft": "あと{seconds}秒",
     "hold": "まって！",
     "extend": "＋1分",
@@ -545,7 +551,6 @@
     "confirmed": "{target}を1件確定済み",
     "undo": "確定を取り消す",
     "modeTitle": "決定するモード",
-    "clickToSelect": "決める{target}を押してください",
     "cancel": "選択をキャンセル",
     "cancelLabel": "キャンセル",
     "chooseNote": "決定する{target}を選ぶ",
@@ -573,9 +578,7 @@
     "excludedNote": "除外済みの付箋",
     "note": "付箋",
     "voteOnNote": "付箋（{sticker}を貼る）",
-    "decideHintClick": "クリックで決定",
-    "decideHintKeyboard": "Enter で決定",
-    "decideHintTap": "もう一度タップで決定"
+    "previousVotes": "前の投票"
   },
   "boardVote": {
     "palette": "投票パレット",
@@ -703,8 +706,7 @@
     "steps": {
       "nav": "成果の進め方",
       "idea": "アイデア",
-      "mockup": "モックアップ",
-      "canvas": "AI と PRD"
+      "mockup": "画面案"
     },
     "tools": "次の一歩と検証の道具"
   },
@@ -717,12 +719,6 @@
     "unavailable": "保存期限が過ぎたか、この成果を閲覧できる本人ではありません。",
     "sceneLoadFailed": "場面を取得できませんでした。",
     "retry": "再取得",
-    "recordTitle": "記録情報",
-    "timeZone": "日本時間",
-    "completedAt": "完了日時",
-    "expiresAt": "閲覧期限",
-    "readOnly": "読み取り専用",
-    "reopenPath": "再表示：ホーム ＞ 過去の成果",
     "historyToggle": "検討の経緯を見る",
     "sceneLabel": "見返す場面",
     "sceneLoading": "場面を読み込み中…",
@@ -741,7 +737,6 @@
       "missing": "この場面は記録されていません。",
       "before-recording": "記録機能の導入前のルームです。"
     },
-    "recordLabel": "完了ルームの記録",
     "board": {
       "empty": "その場面の共有付箋は0枚です。",
       "fullText": "付箋の全文",
@@ -947,13 +942,13 @@
     }
   },
   "outcomePrd": {
-    "loading": "PRD の下書きを読み込み中…",
-    "loadError": "PRD の下書きを読み込めませんでした。",
+    "loading": "企画書の下書きを読み込み中…",
+    "loadError": "企画書の下書きを読み込めませんでした。",
     "retry": "再読み込み",
     "peers": "いま一緒に書いている人",
     "offline": "つながっていません。打った内容はこの画面に残り、つながると届きます。",
-    "closed": "この PRD に書けなくなりました。ログインの期限が切れたか、この成果を見られなくなりました。",
-    "unreachable": "PRD の下書きにつながりません。通信を確かめて、読み込み直してください。",
+    "closed": "この企画書に書けなくなりました。ログインの期限が切れたか、この成果を見られなくなりました。",
+    "unreachable": "企画書の下書きにつながりません。通信を確かめて、読み込み直してください。",
     "reload": "読み込み直す",
     "byAi": "AI が書きました",
     "editor": {
@@ -1012,24 +1007,30 @@
     "note": "付箋",
     "label": "AI に渡すもの",
     "remove": "{item} を外す",
-    "rest": "ほか {count} 件"
+    "rest": "ほか {count} 件",
+    "bubble": "AI に頼む",
+    "count": "{count} 枚",
+    "send": "AI に頼む",
+    "memo": "メモで置く",
+    "addHint": "ほかの札を Shift を押しながら選ぶと、一緒に渡せます。"
   },
   "prdCard": {
-    "tool": "PRD",
-    "toolHint": "PRD の札を置く・見る",
-    "title": "PRD",
+    "tool": "企画書",
+    "toolMark": "企画",
+    "toolHint": "企画書の札を置く・見る",
+    "title": "企画書",
     "closeSide": "横の欄を閉じる",
-    "lead": "AI と PRD のキャンバスの PRD と同じ文書です。ここで書くと、そちらにも同時に入ります。",
-    "move": "PRD の札を動かす",
-    "select": "PRD を選ぶ",
+    "lead": "成果の企画書の文書です。ここで書くと、開いているほかの人にも同時に入ります。",
+    "resize": "企画書の札の大きさ",
+    "select": "企画書を選ぶ",
     "empty": "まだ書いていません",
     "byAi": "AI",
     "loading": "読み込み中…",
-    "unavailable": "PRD を読み込めませんでした。全画面で開くと読み込み直せます。",
+    "unavailable": "企画書を読み込めませんでした。全画面で開くと読み込み直せます。",
     "insertMaterials": "盤面の画面と投資を入れる",
     "noMaterials": "盤面に画面も投資の結果もまだありません。",
     "continueAi": "続きを自分の AI に頼む",
-    "continuePrompt": "Idea Boost の成果（ルーム ID: {roomId}）の PRD の「{section}」の節の続きを書いてください。get_prd_context で今の本文・決めた内容・盤面の材料を読み、今の本文は消さずに続きを足して save_prd_draft で保存してください。",
+    "continuePrompt": "Idea Boost の成果（ルーム ID: {roomId}）の企画書（PRD）の「{section}」の節の続きを書いてください。get_prd_context で今の本文・決めた内容・盤面の材料を読み、今の本文は消さずに続きを足して save_prd_draft で保存してください。",
     "materials": {
       "screensHeading": "盤面の画面（写した時点）",
       "image": "画面 {number}（画像）",
@@ -1046,7 +1047,7 @@
     }
   },
   "outcomeMockup": {
-    "title": "モックアップを作る",
+    "title": "画面案を作る",
     "lead": "画面のたたき台を作って、ここへ戻します。入れた画面は、キャンバスで AI に渡す文脈のカードになります。",
     "import": "できた画面を入れる",
     "formats": ".zip（Stitch の Export）・画像（PNG / JPEG / WebP）",
@@ -1079,30 +1080,23 @@
     },
     "imageAlt": "{title}の画面"
   },
-  "outcomeCanvas": {
-    "title": "AI と PRD を作る",
-    "lead": "カードをつないで、AI と PRD の中身を詰めます。"
-  },
   "canvasContinuation": {
-    "entryTitle": "キャンバスで続ける",
-    "entryLead": "決めた課題・問い・アイデアを置いたキャンバスで、この成果の続きをみんなで考えます。",
-    "entryAction": "続きのキャンバスを開く",
-    "entryPending": "キャンバスを用意しています…",
-    "entryFailed": "キャンバスを開けませんでした。もう一度お試しください。",
-    "backToOutcome": "成果の画面へ",
+    "openBoard": "盤面を開く",
+    "entryPending": "盤面を用意しています…",
+    "entryFailed": "盤面を開けませんでした。もう一度お試しください。",
     "cards": "成果から引き継いだ決定",
     "phase1": "課題",
     "phase2": "問い",
     "phase3": "アイデア"
   },
   "outcomeGraph": {
-    "title": "AI と PRD",
+    "title": "AI と企画書",
     "back": "成果へ",
     "loading": "カードを読み込み中…",
     "loadError": "カードを読み込めませんでした。",
     "retry": "もう一度読み込む",
     "cards": "カード",
-    "prd": "PRD",
+    "prd": "企画書",
     "root": "決めた内容",
     "issue": "課題",
     "question": "問い",
@@ -1130,20 +1124,24 @@
     },
     "place": "置く",
     "placeError": "カードを置けませんでした。もう一度置いてください。",
+    "edit": "直す",
+    "editField": "回答を直す",
+    "editSave": "保存",
+    "editCancel": "やめる",
+    "editError": "直せませんでした。もう一度保存してください。",
     "moveError": "カードを動かせませんでした。",
     "merge": "合流させる",
     "mergeHint": "ほかのカードも選ぶと、まとめて AI に渡せます。",
     "cannotContinue": "回答が入るまで、このカードの先には書けません。",
     "run": "自分の Claude で実行",
     "runPrompt": "Idea Boost の成果（ルーム ID: {roomId}）のカード {cardId} を実行してください。get_card_context で経路を読み、カードの指示に答えて、submit_card_answer で回答を入れてください。",
-    "runHint": "Claude で回答が入ると、ここに出ます。はじめてのときは、PRD の「自分の Claude で書く」でつないでください。",
+    "runHint": "Claude で回答が入ると、ここに出ます。はじめてのときは、企画書の「自分の Claude で書く」でつないでください。",
     "waitingOthers": "置いた人の AI の回答を待っています。",
     "signIn": "Google でログインして実行",
     "readAll": "全文を読む",
     "close": "閉じる",
     "model": "{model} の回答",
     "canvasLabel": "カードのキャンバス",
-    "open": "キャンバスで組み立てる",
     "after": "{cards} から",
     "controls": {
       "label": "表示の操作",
@@ -1155,7 +1153,7 @@
     "liked": "良かったところ：{liked}"
   },
   "continuationGraph": {
-    "title": "AI と PRD のカード"
+    "title": "AI と企画書のカード"
   },
   "continuationOutcome": {
     "move": "{item}を動かす",
@@ -1270,7 +1268,7 @@
     "errorGenerateRetry": "生成できませんでした。もう一度お試しください。",
     "errorLoad": "保存された内容を読み込めませんでした。最新版を取得してください。",
     "errorUnknown": "読み込めませんでした。",
-    "mockup": "モックアップ",
+    "mockup": "画面案",
     "presentationSlides": "説明するスライド",
     "backActionsShort": "次のアクション",
     "handoff": {
@@ -1333,6 +1331,7 @@
   },
   "boardSharing": {
     "yourTurn": "あなたの順番です",
+    "yourTurnAlert": "あなたの番です！",
     "memberTurn": "{name}さんの順番です",
     "memberDisconnected": "{name}さんの接続が切れています",
     "startingSoon": "まもなく発表",
@@ -1399,6 +1398,7 @@
     "pause": "一時停止",
     "resume": "再開",
     "reset": "リセット",
+    "paused": "一時停止中",
     "voteStart": "投票を始める",
     "voteEnd": "投票を終える",
     "decide": "決定",
@@ -1411,6 +1411,7 @@
     "presentStart": "発表を始める",
     "presentStop": "発表をやめる",
     "investOption": "発表ごとに投資する",
+    "investShort": "投資",
     "investBudget": "持ち金",
     "investBudgetChoice": "${amount}",
     "investBlockedByVote": "投票の間は、投資つきの発表は始められません",
@@ -1558,11 +1559,15 @@
     "redoDescription": "取り消した付箋の移動をやり直します。"
   },
   "boardPhaseLoop": {
-    "revote": "もう一度投票する",
-    "confirmTitle": "候補{count}件に投票し直しますか？",
-    "notesRemain": "付箋は消えません。",
-    "cancel": "キャンセル",
-    "confirm": "前回の票を消して始める",
+    "runoff": "決選投票",
+    "runoffGuide": "決選投票に使う付箋を選んでください",
+    "runoffCount": "{count}枚",
+    "runoffCancel": "やめる",
+    "runoffStart": "始める",
+    "modes": "モード",
+    "modeNormal": "通常",
+    "modeDecide": "決定",
+    "modeExclude": "除外",
     "noCandidates": "候補がありません。薄く表示された付箋のメニューから「除外を戻す」を選んでください。"
   },
   "boardTimerSound": {
@@ -1572,7 +1577,8 @@
     "disabledTitle": "通知音: OFF（この端末のみ）",
     "label": "タイマー通知音",
     "errorLabel": "通知音の再生エラー",
-    "dismiss": "案内を閉じる"
+    "dismiss": "案内を閉じる",
+    "volume": "通知音の音量"
   },
   "boardReaction": {
     "label": "リアクション",
@@ -1636,8 +1642,21 @@
     "sharingFinished": "発表は終わりました",
     "penTool": "ペン",
     "penToolHint": "ペンで描く（P）・蛍光ペン（Shift＋P）",
+    "textTool": "文字",
+    "shapeTool": "図形",
     "voteTool": "投票",
-    "voteToolHint": "シールを貼って投票する。もう一度押すと抜ける"
+    "voteToolHint": "シールを貼って投票する。もう一度押すと抜ける",
+    "commentTool": "コメント",
+    "commentToolHint": "付箋を押してコメントを書く。もう一度押すと抜ける",
+    "commentNoteLabel": "{content} にコメントを書く",
+    "commentCount": "コメント {count} 件",
+    "commentPanel": "付箋のコメント",
+    "commentList": "コメント",
+    "commentInput": "コメントを書く",
+    "commentPlaceholder": "補足を書く",
+    "commentSend": "コメントを送る",
+    "commentDelete": "コメントを消す",
+    "commentLimit": "コメントは {max} 件までです"
   },
   "boardMinimap": {
     "label": "盤面の地図",
@@ -1645,19 +1664,19 @@
     "fitAll": "全体を表示",
     "areas": {
       "outcome": "成果",
-      "mockup": "モックアップ",
+      "mockup": "画面案",
       "ai": "AI",
-      "prd": "PRD"
+      "prd": "企画書"
     },
     "start": {
-      "mockup": "モックアップを作る",
+      "mockup": "画面案を作る",
       "ai": "AI に頼む",
-      "prd": "PRD を開く"
+      "prd": "企画書を開く"
     },
     "nextPath": {
       "take": "持って帰る",
-      "mockup": "モックアップを考える",
-      "prd": "PRD を作る"
+      "mockup": "画面案を考える",
+      "prd": "企画書を作る"
     }
   },
   "boardMapSize": {
@@ -1815,7 +1834,9 @@
     "avatarConnectionLost": "接続が切れました。再接続後にアイコンを確認してください。",
     "avatarSendFailed": "送信できませんでした。接続を確認して、もう一度お試しください。",
     "avatarResultUnknown": "結果を確認できませんでした。現在のアイコンを確認して、もう一度お試しください。",
-    "avatarGenericError": "アイコンを変更できませんでした。もう一度お試しください。"
+    "avatarGenericError": "アイコンを変更できませんでした。もう一度お試しください。",
+    "inviteAi": "自分の AI を入れる",
+    "aiSeat": "AI"
   },
   "roomEntryPreview": {
     "participantCount": "参加者 {count}人",
@@ -1989,7 +2010,7 @@
     "release": "離すと 次へ",
     "name": "次のステップへ",
     "confirmTitle": "次のステップへ進みますか？",
-    "confirmDescription": "進むと、全員の画面に 5 秒の予告が出ます。",
+    "confirmDescription": "進むと、全員の画面に {seconds} 秒の予告が出ます。",
     "confirm": "進む",
     "cancel": "キャンセル",
     "hint": "↑ 上へ引くか、押して確かめて進む"
@@ -2039,12 +2060,36 @@
         "8": "太い"
       },
       "eraser": "消しゴム",
-      "undo": "自分の線を取り消す"
+      "undo": "ペンの操作を取り消す"
+    },
+    "shapes": {
+      "shapeToolbar": "図形の道具",
+      "textToolbar": "文字の道具",
+      "kinds": {
+        "rect": "四角",
+        "ellipse": "丸",
+        "triangle": "三角",
+        "line": "線",
+        "arrow": "矢印"
+      },
+      "fill": "うすく塗る",
+      "sizes": {
+        "s": "小さい字",
+        "m": "ふつうの字",
+        "l": "大きい字"
+      },
+      "menu": "選んだ図形と文字の操作",
+      "opacity": "透明度",
+      "front": "前へ",
+      "back": "後ろへ",
+      "delete": "消す",
+      "layer": "図形と文字",
+      "editor": "文字",
+      "undo": "図形と文字の操作を元に戻す",
+      "redo": "図形と文字の操作をやり直す",
+      "redoName": "やり直す"
     },
     "features": {
-      "legend": "使う道具",
-      "pen": "ペン",
-      "hold": "置き場所を選ぶ",
       "menu": "ほかの道具",
       "failed": "使う道具を変えられませんでした。",
       "copyText": "付箋を文字でコピー",
@@ -2053,8 +2098,7 @@
       "savePdf": "PDF で保存",
       "savePng": "画像で保存",
       "saved": "保存しました",
-      "saveFailed": "保存できませんでした",
-      "branch": "枝"
+      "saveFailed": "保存できませんでした"
     },
     "selection": {
       "label": "選んだ付箋",
@@ -2071,10 +2115,12 @@
       "legend": "付箋の形",
       "sticky": "付箋",
       "bubble": "ふきだし",
-      "failed": "付箋の形を変えられませんでした。"
+      "failed": "付箋の形を変えられませんでした。",
+      "sample": "いいね！"
     },
     "branch": {
       "grow": "枝を伸ばす",
+      "growLeft": "左へ枝を伸ばす",
       "growLabel": "枝の先に書く",
       "connect": "枝でつなぐ（左の付箋が親）",
       "disconnect": "枝を外す",
@@ -2104,8 +2150,6 @@
     "loading": "読み込んでいます…",
     "loadFailed": "読み込めませんでした。",
     "retry": "もう一度読む",
-    "none": "ほかに出た案はありません",
-    "noRecord": "この場面の記録はありません",
     "count": "（{count} 件）",
     "copiedShort": "コピーしました",
     "copyFailedShort": "コピーできませんでした"
@@ -2122,8 +2166,8 @@
       "narrow": "AI"
     },
     "title": "自分の AI をつなぐ",
-    "lead": "つなぐと、あなたの AI が Idea Boost の成果を読み、PRD の下書きを書いてここへ保存します。",
-    "scope": "AI が読めるのは、あなたが見られる成果と PRD の下書き、AI が入ったルームで盤面に共有された付箋だけです。名前や、ほかの人の手元の付箋は読みません。AI の利用料は、あなたの AI の契約の中で払います。",
+    "lead": "つなぐと、あなたの AI が成果を読み、企画書の下書きを書いてここへ保存します。",
+    "scope": "AI が読むのは、あなたが見られる成果と企画書、AI が入ったルームで盤面に共有された付箋だけです。名前やほかの人の手元の付箋は読みません。利用料は、あなたの AI の契約で払います。",
     "loading": "つながりを確かめています…",
     "connected": "つながっています",
     "disconnect": "外す",
@@ -2131,7 +2175,7 @@
     "lastUsed": "{name}・最後に使った日 {date}",
     "connectedOn": "{name}・{date} につないだ",
     "justConnected": "{name} がつながりました",
-    "none": "まだつないでいません。使っている AI を選んでください。",
+    "none": "まだつないでいません",
     "loadError": "つながりを読めませんでした。",
     "retry": "もう一度読む",
     "unavailable": "この環境では、自分の AI をつなげません。",
@@ -2149,8 +2193,8 @@
     "manualTools": "AI の種類",
     "copy": "コピー",
     "afterTitle": "つないだ後に頼むこと",
-    "afterLead": "AI に次のように頼むと、あなたの成果を選んで PRD の下書きを書きます。",
-    "prompt": "Idea Boost の私の成果から PRD の下書きを作ってください。list_my_rooms で成果を見せて、どれにするか私に聞いてください。",
+    "afterLead": "AI に次のように頼むと、あなたの成果を選んで企画書の下書きを書きます。",
+    "prompt": "Idea Boost の私の成果から企画書（PRD）の下書きを作ってください。list_my_rooms で成果を見せて、どれにするか私に聞いてください。",
     "copyPrompt": "頼む文をコピー",
     "roomPrompt": "Idea Boost のルームに参加して、一緒にアイデアを出して",
     "copyRoomPrompt": "ルームに入れる文をコピー",
@@ -2265,12 +2309,11 @@
     }
   },
   "boardImages": {
-    "tool": "画像",
-    "toolHint": "画像や画面のコードを置く。⌘V・Ctrl+V の貼り付けや、ファイルを落としても置けます",
+    "tool": "画像ドロップ",
     "layer": "板の画面",
     "label": "画面 {n}",
-    "codeLoading": "コードの画面を読み込み中…",
-    "codeError": "コードの画面を読み込めませんでした。",
+    "codeLoading": "画面を読み込み中…",
+    "codeError": "画面を読み込めませんでした。",
     "imageAlt": "画面 {n}",
     "arrange": "横に並べる",
     "delete": "消す",
@@ -2280,8 +2323,9 @@
     "undo": "画面の操作を元に戻す",
     "notice": {
       "limit": "板に置ける画面は 40 枚までです。いらない画面を消してから置いてください。",
-      "format": "置けるのは PNG・JPEG・WebP の画像と、Stitch の zip、画面のコードです。",
-      "too-large": "画像が大きすぎて置けませんでした。",
+      "format": "置けるのは画像（PNG・JPEG・WebP・GIF・SVG・AVIF）と、Stitch の Code to Clipboard・.zip です。",
+      "figma": "Figma 用のコピーはここに貼れません。Export の Code to Clipboard か .zip を使ってください。",
+      "too-large": "大きすぎて置けませんでした。",
       "unavailable": "画面を置けるのはフリーボードのときだけです。",
       "failed": "画面を置けませんでした。もう一度お試しください。"
     },
@@ -2311,9 +2355,9 @@
     "copyAndOpen": "コピーして Stitch を開く",
     "copyFailed": "コピーできませんでした。欄の文を選んでコピーしてください。",
     "openBlocked": "新しいタブを開けませんでした。<link>Stitch を開く</link>",
-    "returnHint": "Stitch で作った画面は ⌃⇧⌘4（Windows は Win+Shift+S）で切り取り、この盤面で ⌘V・Ctrl+V で貼ります。",
+    "returnHint": "Stitch の Export で Code to Clipboard を選び、この盤面で ⌘V・Ctrl+V で貼ります。.zip は盤面へ落とします。",
     "pasteHere": "Stitch で作った画面を、ここで ⌘V・Ctrl+V で貼る",
-    "captureKeys": "切り取り：Mac は ⌃⇧⌘4、Windows は Win+Shift+S",
+    "captureKeys": "Export → Code to Clipboard。.zip は落とす",
     "closePasteGuide": "貼る場所の案内を閉じる",
     "copy": "依頼文をコピー",
     "copied": "コピーしました。",
@@ -2381,5 +2425,17 @@
     "decided": "決定",
     "board": "盤面を見る",
     "started": "進めています"
+  },
+  "character": {
+    "name": "ひらめ"
+  },
+  "freeBoardOffer": {
+    "write": "まずは思いついたことを付箋に書こう。",
+    "writeAction": "付箋を書く",
+    "vote": "案が{count}枚出たね。そろそろ1つ選ぶ？",
+    "voteAction": "投票",
+    "timer": "時間を決めて、もう少し出してみる？",
+    "timerAction": "タイマー",
+    "close": "閉じる"
   }
 }

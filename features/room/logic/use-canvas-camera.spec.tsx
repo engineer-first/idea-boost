@@ -2,9 +2,19 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PointerEvent } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildNotes } from "@/contracts/room-protocol.fixture";
-import { fitCanvasCamera } from "./canvas-camera";
+import {
+  DEFAULT_CANVAS_ZOOM,
+  fitCanvasCamera,
+  MAX_CANVAS_ZOOM,
+  MIN_CANVAS_ZOOM,
+  steppedCanvasZoom,
+} from "./canvas-camera";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
-import { IDEA_MAP_FIT_PADDING, useCanvasCamera } from "./use-canvas-camera";
+import {
+  IDEA_MAP_FIT_PADDING,
+  PINCH_ZOOM_BOOST,
+  useCanvasCamera,
+} from "./use-canvas-camera";
 
 describe("useCanvasCamera", () => {
   it("通常ボードはカメラ倍率0.75を表示倍率100%とし、倍率指定・リセットで視野の中心を保つ", () => {
@@ -333,7 +343,7 @@ describe("useCanvasCamera", () => {
     expect(result.current.cameraRef.current).toEqual(cameraBeforeRelease);
   });
 
-  it("背景をパン中に2本目の指が触れると、2本の指の間隔で拡大し、指の中点の下の位置を保つ", () => {
+  it("背景をパン中に2本目の指が触れると、2本の指の間隔の変化より大きめに拡大し、指の中点の下の位置を保つ", () => {
     const viewport = document.createElement("div");
     const { result } = renderHook(() =>
       useCanvasCamera({ viewportRef: { current: viewport }, notes: [] }),
@@ -358,20 +368,21 @@ describe("useCanvasCamera", () => {
     // 2本目の指は付箋の上でも、付箋の掴みへ届けない。
     expect(second.stopPropagation).toHaveBeenCalled();
 
-    act(() => result.current.handlePointerMove(touch(2, 300, 100)));
+    act(() => result.current.handlePointerMove(touch(2, 225, 100)));
 
     const after = result.current.cameraRef.current;
-    expect(after.zoom).toBeCloseTo(before.zoom * 2);
-    // 指を開き始めた中点（150, 100）の下にあった位置が、今の中点（200, 100）の下に来る。
+    // 指の間隔が1.25倍になると、1.25の4.5乗（1.5乗の3倍の効き）だけ拡大する。
+    expect(after.zoom).toBeCloseTo(before.zoom * 1.25 ** 4.5);
+    // 指を開き始めた中点（150, 100）の下にあった位置が、今の中点（162.5, 100）の下に来る。
     const worldBefore = {
       x: (150 - before.x) / before.zoom,
       y: (100 - before.y) / before.zoom,
     };
-    expect((200 - after.x) / after.zoom).toBeCloseTo(worldBefore.x);
+    expect((162.5 - after.x) / after.zoom).toBeCloseTo(worldBefore.x);
     expect((100 - after.y) / after.zoom).toBeCloseTo(worldBefore.y);
 
     // 片方の指を離したら拡大を終え、残った指の動きでは視野を動かさない。
-    act(() => result.current.handlePointerEnd(touch(2, 300, 100)));
+    act(() => result.current.handlePointerEnd(touch(2, 225, 100)));
     act(() => result.current.handlePointerMove(touch(1, 160, 160)));
     expect(result.current.cameraRef.current).toEqual(after);
     expect(result.current.isPanning).toBe(false);
@@ -679,7 +690,9 @@ it("広さが変わったとき、全体表示のままなら合わせ直し、�
 
   act(() => result.current.zoomIn());
   await waitFor(() =>
-    expect(result.current.camera.zoom).toBeCloseTo(fitFor(3).zoom * 1.25),
+    expect(result.current.camera.zoom).toBeCloseTo(
+      steppedCanvasZoom(fitFor(3).zoom, "in"),
+    ),
   );
   const personalCamera = result.current.camera;
   rerender({ ideaMapSizeLevel: 5 });
@@ -1551,10 +1564,8 @@ describe("ボタン・キーの拡大縮小を滑らかにする", () => {
     act(() => {
       vi.advanceTimersByTime(500);
     });
-    expect(result.current.cameraRef.current.zoom).toBeCloseTo(
-      start * 1.25 * 1.25,
-      10,
-    );
+    // 100% → 125% → 150% と、きりのいい段を 2 つ進む。
+    expect(result.current.cameraRef.current.zoom).toBeCloseTo(start * 1.5, 10);
   });
 
   it("動きの途中でホイールを回したら、動きをやめてホイールに従う", () => {
@@ -1601,6 +1612,63 @@ describe("ボタン・キーの拡大縮小を滑らかにする", () => {
     });
     expect(event.defaultPrevented).toBe(true);
     expect(result.current.cameraRef.current.zoom).toBeGreaterThan(start);
+    card.remove();
+  });
+
+  it("中が動かない札（PRD）の入力欄や上の帯の上でも、ホイールは盤面を動かす", () => {
+    const { result } = setup();
+    const card = document.createElement("section");
+    card.dataset.boardZoomThrough = "";
+    card.dataset.boardWheelThrough = "";
+    const editor = document.createElement("textarea");
+    const bar = document.createElement("div");
+    bar.dataset.boardNativeControl = "";
+    card.append(bar, editor);
+    document.body.append(card);
+    for (const target of [editor, bar]) {
+      target.addEventListener("wheel", (event) =>
+        result.current.handleWheel(event as WheelEvent),
+      );
+      const before = result.current.cameraRef.current.y;
+      const event = new WheelEvent("wheel", {
+        deltaY: 100,
+        cancelable: true,
+        bubbles: true,
+      });
+      act(() => {
+        target.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(result.current.cameraRef.current.y).not.toBe(before);
+    }
+    card.remove();
+  });
+
+  it("中を動かせるほかの札の入力欄や帯の上では、ホイールで盤面を動かさない", () => {
+    const { result } = setup();
+    const card = document.createElement("section");
+    card.dataset.boardZoomThrough = "";
+    const editor = document.createElement("textarea");
+    const bar = document.createElement("div");
+    bar.dataset.boardNativeControl = "";
+    card.append(bar, editor);
+    document.body.append(card);
+    for (const target of [editor, bar]) {
+      target.addEventListener("wheel", (event) =>
+        result.current.handleWheel(event as WheelEvent),
+      );
+      const before = result.current.cameraRef.current.y;
+      const event = new WheelEvent("wheel", {
+        deltaY: 100,
+        cancelable: true,
+        bubbles: true,
+      });
+      act(() => {
+        target.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(false);
+      expect(result.current.cameraRef.current.y).toBe(before);
+    }
     card.remove();
   });
 
@@ -1760,4 +1828,141 @@ it("開いた直後に成果へ合わせた後、まだ動かしていなけれ�
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("幅に合わせる指定では、縦に長い範囲でも画面の幅いっぱいに出して上端から見せ、指定が外れたまま大きさが変われば全体を収め直す", async () => {
+  const resize = stubViewportResizeObserver();
+  try {
+    const viewport = document.createElement("div");
+    let size = { width: 390, height: 844 };
+    viewport.getBoundingClientRect = () =>
+      new DOMRect(0, 0, size.width, size.height);
+    const sheet = [{ x: 100, y: 200, width: 560, height: 3000 }];
+    const whole = [{ x: 100, y: 200, width: 900, height: 3000 }];
+    const { result, rerender } = renderHook(
+      ({ phone }: { phone: boolean }) =>
+        useCanvasCamera({
+          viewportRef: { current: viewport },
+          notes: [],
+          extraFitAreas: whole,
+          initialFitAreas: phone ? sheet : whole,
+          initialFitToWidth: phone,
+        }),
+      { initialProps: { phone: true } },
+    );
+    const { zoom } = result.current.cameraRef.current;
+    expect(560 * zoom).toBeGreaterThan(390 * 0.9);
+    expect(560 * zoom).toBeLessThanOrEqual(390);
+    const topLeft = result.current.worldPointFromClient(0, 0);
+    expect(topLeft?.x).toBeLessThanOrEqual(100);
+    expect(topLeft?.y).toBeLessThanOrEqual(200);
+    expect(topLeft?.y).toBeGreaterThan(150);
+
+    size = { width: 1280, height: 800 };
+    rerender({ phone: false });
+    act(() => resize());
+    await waitFor(() =>
+      expect(
+        result.current.worldPointFromClient(1280, 800)?.y,
+      ).toBeGreaterThanOrEqual(3200),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+describe("2本指のピンチの拡大縮小の効き", () => {
+  function setup() {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);
+    const hook = renderHook(() =>
+      useCanvasCamera({ viewportRef: { current: viewport }, notes: [] }),
+    );
+    const wheel = (init: WheelEventInit) =>
+      act(() =>
+        hook.result.current.handleWheel(
+          new WheelEvent("wheel", {
+            clientX: 640,
+            clientY: 360,
+            cancelable: true,
+            ...init,
+          }),
+        ),
+      );
+    return { ...hook, wheel };
+  }
+
+  it("ピンチの効きは以前の3倍にする", () => {
+    expect(PINCH_ZOOM_BOOST).toBe(3);
+  });
+
+  it("トラックパッドのピンチ（Ctrl つきの小さな deltaY）は、deltaY 1 あたり対数で 0.009 拡大し、指の位置を保つ", () => {
+    const { result, wheel } = setup();
+    const start = result.current.cameraRef.current.zoom;
+    const anchor = result.current.worldPointFromClient(640, 360);
+    wheel({ deltaY: -10, ctrlKey: true });
+    expect(result.current.cameraRef.current.zoom).toBeCloseTo(
+      start * Math.exp(10 * 0.009),
+      10,
+    );
+    const after = result.current.worldPointFromClient(640, 360);
+    expect(after?.x).toBeCloseTo(anchor?.x ?? Number.NaN, 6);
+    expect(after?.y).toBeCloseTo(anchor?.y ?? Number.NaN, 6);
+    wheel({ deltaY: 10, ctrlKey: true });
+    expect(result.current.cameraRef.current.zoom).toBeCloseTo(start, 10);
+  });
+
+  it("マウスのホイールの1段（deltaY 100）を Ctrl つきで回したときの効きは変えない", () => {
+    const { result, wheel } = setup();
+    const start = result.current.cameraRef.current.zoom;
+    wheel({ deltaY: 100, ctrlKey: true });
+    expect(result.current.cameraRef.current.zoom).toBeCloseTo(
+      start * Math.exp(-100 * 0.003),
+      10,
+    );
+  });
+
+  it("1回の deltaY が大きいほど大きく変わり、強めた効きはホイールの1段分で頭打ちにする", () => {
+    const factor = (deltaY: number) => {
+      const { result, wheel, unmount } = setup();
+      const start = result.current.cameraRef.current.zoom;
+      wheel({ deltaY, ctrlKey: true });
+      const ratio = result.current.cameraRef.current.zoom / start;
+      unmount();
+      return ratio;
+    };
+    // 33 までは3倍、そこから100までは1段分（対数で0.3）、それより大きければ今の効き。
+    expect(factor(-30)).toBeCloseTo(Math.exp(30 * 0.009), 10);
+    expect(factor(-60)).toBeCloseTo(Math.exp(0.3), 10);
+    expect(factor(-200)).toBeCloseTo(Math.exp(200 * 0.003), 10);
+    const sizes = [10, 30, 34, 50, 99, 100, 101, 150];
+    const factors = sizes.map((size) => factor(-size));
+    for (let index = 1; index < factors.length; index += 1)
+      expect(factors[index]).toBeGreaterThanOrEqual(factors[index - 1]);
+  });
+
+  it("行単位で届くホイールは、小さな値でもピンチとして強めない", () => {
+    const { result, wheel } = setup();
+    const start = result.current.cameraRef.current.zoom;
+    wheel({ deltaY: -3, ctrlKey: true, deltaMode: WheelEvent.DOM_DELTA_LINE });
+    expect(result.current.cameraRef.current.zoom).toBeCloseTo(
+      start * Math.exp(3 * 0.003),
+      10,
+    );
+  });
+
+  it("速く広げ続けても最大の倍率で、すぼめ続けても最小の倍率で止まる", () => {
+    const { result, wheel } = setup();
+    // 通常ボードはカメラ倍率0.75が100%で、上限・下限もその比で決まる。
+    for (let index = 0; index < 200; index += 1)
+      wheel({ deltaY: -40, ctrlKey: true });
+    expect(result.current.cameraRef.current.zoom).toBe(
+      MAX_CANVAS_ZOOM * DEFAULT_CANVAS_ZOOM,
+    );
+    for (let index = 0; index < 400; index += 1)
+      wheel({ deltaY: 40, ctrlKey: true });
+    expect(result.current.cameraRef.current.zoom).toBe(
+      MIN_CANVAS_ZOOM * DEFAULT_CANVAS_ZOOM,
+    );
+  });
 });

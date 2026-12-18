@@ -23,3 +23,15 @@ type Story = StoryObj<typeof meta>;
 
 /** 指示と回答を省かずに読む。回答したモデルを添える。 */
 export const Default: Story = { name: "回答の全文" };
+
+/** 盤面では「直す」で AI の回答を人が直せる。AI の回答は消さずに残り、直した文を出す。 */
+export const Editable: Story = {
+  name: "直せる",
+  args: { onEdit: fn(async () => true) },
+};
+
+/** 「直す」を押した後。 */
+export const Editing: Story = {
+  name: "直している",
+  args: { onEdit: fn(async () => true), startEditing: true },
+};

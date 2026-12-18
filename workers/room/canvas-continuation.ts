@@ -8,7 +8,7 @@ import {
   NOTE_WIDTH,
 } from "../../contracts/board";
 import {
-  CONTINUATION_BACK_LINK_HEIGHT,
+  CONTINUATION_HEADROOM_HEIGHT,
   type ContinuationCard,
   type ContinuationCardPhase,
   ContinuationCardSchema,
@@ -185,6 +185,11 @@ export function readContinuation(sql: SqlStorage): RoomContinuation | null {
   };
 }
 
+/** 続きのルームの元の成果のルーム ID。続きのルームでなければ null。 */
+export function continuationOriginOf(sql: SqlStorage): string | null {
+  return readContinuationRow(sql)?.origin_room_id ?? null;
+}
+
 export function isContinuationRoom(sql: SqlStorage): boolean {
   return readContinuationRow(sql) !== undefined;
 }
@@ -241,17 +246,17 @@ export function continuationFootprints(
 ): { x: number; y: number; height: number }[] {
   const cards = readContinuation(sql)?.cards ?? [];
   const first = cards[0];
-  // 最初の札の上にある「成果の画面へ」の帯。
-  const backLink = first
+  // 最初の札の上に空けておく帯（台紙の「成果」のつまみの側）。
+  const headroom = first
     ? [
         {
           x: first.x,
-          y: first.y - CONTINUATION_BACK_LINK_HEIGHT,
-          height: CONTINUATION_BACK_LINK_HEIGHT,
+          y: first.y - CONTINUATION_HEADROOM_HEIGHT,
+          height: CONTINUATION_HEADROOM_HEIGHT,
         },
       ]
     : [];
-  return backLink.concat(
+  return headroom.concat(
     cards.map((card) => ({
       x: card.x,
       y: card.y,

@@ -25,13 +25,15 @@ npx wrangler whoami
 
 ## 必要な権限を選ぶ
 
-| 権限                            | できること                                                                                                                      | 確認する画面       |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `shared_outcomes:read`          | 全ルームの共有成果・進行記録を閲覧                                                                                              | `/shared-outcomes` |
-| `shared_outcomes:manage_access` | 登録済みユーザーの成果・意見の閲覧権限を付与・剥奪。ルームのデータの即時削除（[設定](access-controls.md#削除の記録と即時削除)） | `/admin/access`    |
-| `feedback:read`                 | 参加者が任意に投稿した意見を閲覧                                                                                                | `/feedback`        |
+| 権限 | できること | 確認する画面 |
+| - | - | - |
+| `shared_outcomes:read` | 全ルームの共有成果・進行記録を閲覧 | `/shared-outcomes` |
+| `shared_outcomes:manage_access` | 登録済みユーザーの成果・意見の閲覧権限を付与・剥奪。ルームのデータの即時削除（[設定](access-controls.md#削除の記録と即時削除)） | `/admin/access` |
+| `feedback:read` | 参加者が任意に投稿した意見を閲覧 | `/feedback` |
 
 `/admin`（管理の概要）は権限に応じて見える数字が変わる。権限がない項目は値を返さない。
+
+管理の画面は <https://admin.ideaboost.dev> でも開ける（手前に Cloudflare Access。[管理の口](admin-origin.md)）。
 
 3権限は独立している。成果の閲覧者に意見の閲覧権限を自動付与しない。
 `/admin/access` では従来の `shared_outcomes:manage_access` を管理者資格として使い、成果・意見の閲覧権限をそれぞれ付与・取消できる。管理権限自体はGUIでは変更できない。
@@ -72,11 +74,11 @@ npm run access:list
 
 権限を使った次の操作を、D1 の `operator_audit_log` に 1 行ずつ残す。誰が（ユーザー ID と操作時点のメール）・いつ・何に対して（ルーム ID、または対象者と権限）を記録し、成果や意見の本文・検索語は記録しない。
 
-| 記録する操作                   | 記録する対象              |
-| ------------------------------ | ------------------------- |
-| 共有成果の一覧・詳細を開く     | 詳細はルーム ID           |
-| 進行記録を開く                 | ルーム ID                 |
-| 意見の一覧を開く               | なし                      |
+| 記録する操作 | 記録する対象 |
+| - | - |
+| 共有成果の一覧・詳細を開く | 詳細はルーム ID |
+| 進行記録を開く | ルーム ID |
+| 意見の一覧を開く | なし |
 | 画面から閲覧権限を付与・取消す | 対象者の ID・メールと権限 |
 
 - 記録に失敗したときは閲覧を返さない（503）。権限の変更は記録と同じ batch で行い、どちらかだけが残ることはない。
@@ -86,13 +88,13 @@ npm run access:list
 
 ## 失敗時
 
-| 表示・状況                                                  | 確認すること                                                                                                                                                                                                                                                            |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `In a non-interactive environment ... CLOUDFLARE_API_TOKEN` | CLIがWranglerを非対話で呼ぶため未認証のままログインできない。先に端末で`wrangler login`を完了するか、実行環境にtokenを設定する                                                                                                                                          |
-| `More than one account available ... non-interactive mode`  | Wrangler設定に `account_id` があるか確認する。この設定変更を含まないリポジトリで実行する場合は、上記のWranglerの前提を満たしたうえで `CLOUDFLARE_ACCOUNT_ID=b50fc9e60dea7830912d07e616822266 npm run access:grant -- feedback:read reader@example.com` のように指定する |
-| Idea Boostに未登録という案内                                | 対象ユーザーが本番Googleログインを済ませたか                                                                                                                                                                                                                            |
-| D1へのアクセス拒否                                          | `wrangler whoami`のアカウント、対象D1とtokenの権限                                                                                                                                                                                                                      |
-| 付与済みでも画面が開けない                                  | 操作したメールと実際のログインアカウント、`access:list`の結果                                                                                                                                                                                                           |
+| 表示・状況 | 確認すること |
+| - | - |
+| `In a non-interactive environment ... CLOUDFLARE_API_TOKEN` | CLIがWranglerを非対話で呼ぶため未認証のままログインできない。先に端末で`wrangler login`を完了するか、実行環境にtokenを設定する |
+| `More than one account available ... non-interactive mode` | Wrangler設定に `account_id` があるか確認する。この設定変更を含まないリポジトリで実行する場合は、上記のWranglerの前提を満たしたうえで `CLOUDFLARE_ACCOUNT_ID=b50fc9e60dea7830912d07e616822266 npm run access:grant -- feedback:read reader@example.com` のように指定する |
+| Idea Boostに未登録という案内 | 対象ユーザーが本番Googleログインを済ませたか |
+| D1へのアクセス拒否 | `wrangler whoami`のアカウント、対象D1とtokenの権限 |
+| 付与済みでも画面が開けない | 操作したメールと実際のログインアカウント、`access:list`の結果 |
 
 ## 機能ごとの運用とローカル検証
 

@@ -3,11 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import { BOARD_BRANCH_GAP_X } from "@/contracts/board-branch";
+import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
 import { buildStroke, ellipsePoints } from "@/contracts/board-stroke.fixture";
 import { FREE_BOARD_GAP } from "@/contracts/free-board-placement";
 import type { FreePresentationState } from "@/contracts/free-presentation";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
-import type { Decision, TimerState } from "@/contracts/room-protocol";
+import {
+  ADVANCE_NOTICE_MS,
+  type Decision,
+  type TimerState,
+} from "@/contracts/room-protocol";
 import {
   buildCarryover,
   buildDecision,
@@ -19,22 +24,29 @@ import {
 } from "@/contracts/room-protocol.fixture";
 import { useFeedback } from "@/features/feedback";
 import { NoteDraftRecovery } from "@/features/notes";
+import { placeAskCard } from "../logic/board-ask";
 import { boardAreas } from "../logic/board-minimap";
 import {
   applyMindMapLayout,
   boardNoteSize,
   layoutMindMap,
 } from "../logic/mind-map-layout";
+import { GRAPH_CARD_WIDTH, GRAPH_STEP_Y } from "../logic/outcome-graph-layout";
 import type { PhaseProgressState } from "../logic/room-reducer";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
+import { useBoardShapes } from "../logic/use-board-shapes";
 import { useCanvasCamera } from "../logic/use-canvas-camera";
 import {
   type RoomBoardInteractions,
   useRoomBoardInteractions,
 } from "../logic/use-room-board-interactions";
+import { AskChips } from "../molecules/ask-chips";
+import { BoardAskBubble } from "../molecules/board-ask-bubble";
+import { SAMPLE_SCREEN_SHAPES } from "../molecules/board-shape.fixture";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
+import { NOTE_COMMENTS_FIXTURE } from "../molecules/note-comment.fixture";
 import { PrdSidePanel } from "../molecules/prd-side-panel";
 import { SharingReactionControls } from "../molecules/sharing-reaction-controls";
 import { BoardMinimap } from "../organisms/board-minimap";
@@ -238,12 +250,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+// 1 枚目の付箋にコメントを付ける。コメントは書く・共有のステップ以外で、道具の列と件数の印に出る（ADR 0070）。
+function guideNotes() {
+  const [first, ...rest] = buildNotes(3);
+  return first
+    ? [{ ...first, comments: NOTE_COMMENTS_FIXTURE }, ...rest]
+    : rest;
+}
+
 function guideStory(phase: 1 | 2 | 3, step: number): Story {
   return {
     name: `フェーズ${phase} Step ${step}`,
     args: {
       phase: buildPhaseStep(step, phase),
-      notes: step === 1 ? [] : buildNotes(3),
+      notes: step === 1 ? [] : guideNotes(),
+      onNoteCommentAdd: fn(),
+      onNoteCommentDelete: fn(),
       hmwDecidedIssue: phase >= 2 ? GUIDE_ISSUE : null,
       decidedHmw: phase === 3 ? GUIDE_QUESTION : null,
     },
@@ -2234,21 +2256,19 @@ const NOTICE_MEMBERS = [
 function AdvanceNoticePreview({
   trigger,
   initiatorUserId,
-  durationMs,
   ...args
 }: RoomBoardViewProps & {
   trigger: "member" | "votes" | "timer";
   initiatorUserId: string | null;
-  durationMs: number;
 }) {
-  const [endsAt, setEndsAt] = useState(() => Date.now() + durationMs);
+  const [endsAt, setEndsAt] = useState(() => Date.now() + ADVANCE_NOTICE_MS);
   useEffect(() => {
     const timer = setTimeout(
-      () => setEndsAt(Date.now() + durationMs),
+      () => setEndsAt(Date.now() + ADVANCE_NOTICE_MS),
       Math.max(0, endsAt - Date.now()) + 600,
     );
     return () => clearTimeout(timer);
-  }, [durationMs, endsAt]);
+  }, [endsAt]);
   return (
     <RoomBoardView
       {...args}
@@ -2259,7 +2279,6 @@ function AdvanceNoticePreview({
           trigger,
           initiatorUserId,
           endsAt,
-          durationMs,
         },
         serverOffsetMs: 0,
       }}
@@ -2291,7 +2310,6 @@ function advanceNoticeStory(
         {...storyArgs}
         trigger={trigger}
         initiatorUserId={initiatorUserId}
-        durationMs={trigger === "timer" ? 10_000 : 5000}
       />
     ),
   };
@@ -2339,7 +2357,7 @@ export const AdvanceNoticeVotesComplete: Story = advanceNoticeStory(
   },
 );
 
-// 時間切れ。10秒数え、「＋1分」で1回だけ延ばせる。
+// 時間切れ。ほかの予告と同じ長さを数え、「＋1分」で1回だけ延ばせる。
 export const AdvanceNoticeTimeUp: Story = advanceNoticeStory(
   "予告 / 時間切れ",
   "timer",
@@ -2422,6 +2440,94 @@ export const FreeBoardContinuationMapFresh: Story = {
 export const FreeBoardContinuationMap: Story = {
   name: "続きのキャンバスの地図",
   args: { ...FreeBoard.args, boardMap: CONTINUATION_MAP },
+};
+
+// 続きのキャンバスで付箋を 2 枚選び、横の吹き出しで AI に頼む。選んだ物は紫に光り、紫の糸で吹き出しへつながる。
+const ASK_NOTES = buildNotes(5).map((note) => ({
+  ...note,
+  visibility: "shared" as const,
+}));
+const ASK_BOXES = [ASK_NOTES[0], ASK_NOTES[4]].flatMap((note) =>
+  note ? [{ x: note.x, y: note.y, ...boardNoteSize(note, "sticky") }] : [],
+);
+export const FreeBoardContinuationAsk: Story = {
+  name: "続きのキャンバスで選んで AI に頼む",
+  args: {
+    ...FreeBoardContinuationMap.args,
+    boardImages: {
+      layer: null,
+      tool: () => null,
+      actions: {
+        placement: "ask",
+        boxes: ASK_BOXES,
+        placed: [],
+        node: (
+          <div
+            data-graph-keep=""
+            data-board-ask=""
+            className="pointer-events-auto"
+          >
+            <BoardAskBubble
+              from="付箋 1・付箋 5 の先に書く"
+              count={2}
+              mode={{ kind: "compose" }}
+              onPlace={async () => true}
+              placing={false}
+              error={null}
+              chips={
+                <AskChips
+                  chips={[
+                    { key: "note:note-1", label: "付箋 1" },
+                    { key: "note:note-5", label: "付箋 5" },
+                  ]}
+                  onRemove={fn()}
+                />
+              }
+            />
+          </div>
+        ),
+      },
+    },
+  },
+};
+
+// 選んだまま 2 枚続けて置いた直後。吹き出しは、置いたカードを隠さない所へよける。
+const ASK_SPOT = placeAskCard(ASK_BOXES, []);
+const ASK_PLACED = [0, 1].map((index) => ({
+  x: ASK_SPOT.x,
+  y: ASK_SPOT.y + index * GRAPH_STEP_Y,
+  width: GRAPH_CARD_WIDTH,
+  height: 80,
+}));
+export const FreeBoardContinuationAskPlaced: Story = {
+  name: "続きのキャンバスで選んだまま 2 枚置いた直後",
+  args: {
+    ...FreeBoardContinuationAsk.args,
+    boardImages: {
+      tool: () => null,
+      layer: ASK_PLACED.map((box, index) => (
+        <div
+          key={box.y}
+          data-testid="ask-placed-card"
+          className="absolute rounded-lg bg-card p-3 text-sm text-card-foreground shadow-tool"
+          style={{
+            left: box.x,
+            top: box.y,
+            width: box.width,
+            height: box.height,
+          }}
+        >
+          {`置いたカード ${index + 1}`}
+        </div>
+      )),
+      actions: FreeBoardContinuationAsk.args?.boardImages?.actions
+        ? {
+            ...FreeBoardContinuationAsk.args.boardImages.actions,
+            placed: ASK_PLACED,
+          }
+        : null,
+    },
+  },
 };
 
 // 右の欄（PRD）を開いている間は、地図とふきだしの入力欄を欄の左に寄せる。
@@ -2540,6 +2646,20 @@ export const PhoneFreeBoardPresenting: Story = {
   parameters: { viewport: { defaultViewport: "mobile1" } },
 };
 
+// スマホ縦で発表中にタイマーを計っているところ。右上は残り時間が付いても 1 行に収まる。
+export const PhoneFreeBoardPresentingTimer: Story = {
+  name: "フリーボード：発表中にタイマーを計っている（スマホ縦）",
+  args: {
+    ...FreeBoardPresenting.args,
+    timer: {
+      status: "running",
+      endsAt: Date.now() + 270_000,
+      durationMs: 300_000,
+    },
+  },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};
+
 // フリーボードで、送れなかった文章の案内（未反映の文章）が出ているところ。左の道具の列に重ねない。
 export const FreeBoardWithDraft: Story = {
   name: "フリーボード：未反映の文章",
@@ -2613,15 +2733,24 @@ export const FreeBoardVoteResults: Story = {
   },
 };
 
-// 右上の「タイマー・投票・決定」から投票モードに入ったところ。書く欄の代わりに投票パレットが出る。
+/**
+ * 右上の「タイマー・投票・決定」の札から、投票・決定の節がある欄を開く。
+ * 札は 1 つなので、どの道具でも同じ札を押す。
+ */
+async function openFreeBoardTool(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await userEvent.click(
+    await canvas.findByTestId("free-board-session-trigger"),
+  );
+}
+
+// 右上の札から投票モードに入ったところ。書く欄の代わりに投票パレットが出る。
 export const FreeBoardVoteMode: Story = {
   name: "フリーボード：投票モード",
   args: FreeBoardVoteResults.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      await canvas.findByRole("button", { name: /タイマー・投票・決定/ }),
-    );
+    await openFreeBoardTool(canvasElement);
     await userEvent.click(
       await within(document.body).findByRole("button", {
         name: "投票を始める",
@@ -2642,15 +2771,13 @@ export const FreeBoardVotingWhileFollowing: Story = {
   },
 };
 
-// 右上の「タイマー・投票・決定」から決定するモードに入ったところ。書く欄の代わりに決める案内が出る。
+// 右上のまとまりの決定の絵から決定するモードに入ったところ。書く欄の代わりに決める案内が出る。
 export const FreeBoardDecideMode: Story = {
   name: "フリーボード：決定するモード",
   args: FreeBoardVoteResults.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      await canvas.findByRole("button", { name: /タイマー・投票・決定/ }),
-    );
+    await openFreeBoardTool(canvasElement);
     await userEvent.click(
       await within(document.body).findByRole("button", { name: "決定する" }),
     );
@@ -2683,17 +2810,6 @@ const FREE_BOARD_STROKES = [
     points: [320, 140, 380, 180, 420, 230],
   }),
 ];
-
-// フリーボードでペンを切ったところ。道具の列にペンが無く、最後に「…」だけ残る。
-export const FreeBoardPenOff: Story = {
-  name: "フリーボード：ペンなし",
-  args: {
-    ...FreeBoard.args,
-    onAddStroke: fn(),
-    onDeleteStroke: fn(),
-    boardFeatures: { features: { pen: false }, disabled: false, change: fn() },
-  },
-};
 
 // フリーボードで枝を伸ばしている途中。2 段目の付箋（下の子）の右に、子の書きかけをその場に出した。
 // 書きかけはほかの付箋に重ならない所に置く。
@@ -2746,7 +2862,7 @@ export const FreeBoardBranchGrowBelowSibling: Story = {
 };
 
 // マインドマップで作った部屋。吹き出しで書き、枝の形で自動に並べる（親は子の並びの真ん中、
-// 子は親の右）。真ん中から出る枝ごとに線の色を変え、その先は同じ色を受け継ぐ。
+// 子は親の右）。根から何段目かで線の色を変える（歌は 2 段目なので branch-3）。
 // 並べた位置はコンテナが決めるので、ここでは並べ終えた位置を渡す。
 const MIND_MAP_NOTES = (() => {
   const make = (id: string, content: string, order: number) =>
@@ -2828,7 +2944,8 @@ export const FreeBoardPen: Story = {
     ...FreeBoard.args,
     strokes: FREE_BOARD_STROKES,
     onAddStroke: fn(),
-    onDeleteStroke: fn(),
+    onEraseStrokes: fn(),
+    onRestoreStrokes: fn(),
     boardFeatures: { features: { pen: true }, disabled: false, change: fn() },
   },
   play: async ({ canvasElement }) => {
@@ -2836,6 +2953,81 @@ export const FreeBoardPen: Story = {
     await userEvent.click(await canvas.findByRole("button", { name: "ペン" }));
     await expect(
       await canvas.findByRole("toolbar", { name: "ペンの道具" }),
+    ).toBeVisible();
+  },
+};
+
+// フリーボードの文字と図形（ADR 0060）。送った操作をそのまま受け取ったことにして、置いた物を手元に反映する。
+function FreeBoardShapesRender(args: Parameters<typeof RoomBoardView>[0]) {
+  const help = useBoardHelp(args.phase);
+  const [shapes, setShapes] = useState<BoardShape[]>(SAMPLE_SCREEN_SHAPES);
+  const controller = useBoardShapes({
+    shapes,
+    connected: true,
+    enabled: true,
+    send: (message) => {
+      if (message.type === "shape:add")
+        setShapes((current) =>
+          sortBoardShapes([
+            ...current,
+            {
+              ...message.shape,
+              authorId: ME,
+              z: current.length + 1,
+            } as BoardShape,
+          ]),
+        );
+      if (message.type === "shape:update")
+        setShapes((current) =>
+          sortBoardShapes(
+            current.map((shape) => {
+              const next = message.shapes.find((item) => item.id === shape.id);
+              return next ? ({ ...shape, ...next } as BoardShape) : shape;
+            }),
+          ),
+        );
+      if (message.type === "shape:delete")
+        setShapes((current) =>
+          current.filter((shape) => !message.shapeIds.includes(shape.id)),
+        );
+    },
+  });
+  return (
+    <RoomBoardView
+      {...args}
+      help={help}
+      shapeBoard={{ shapes: controller.shapes, controller }}
+    />
+  );
+}
+
+// 図形の道具を選んだところ。下の帯に 四角・丸・三角｜線・矢印｜色｜うすく塗る が出る。
+export const FreeBoardShapes: Story = {
+  name: "フリーボード：図形",
+  render: FreeBoardShapesRender,
+  args: {
+    ...FreeBoardPen.args,
+    strokes: [],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "図形" }));
+    await expect(
+      await canvas.findByRole("toolbar", { name: "図形の道具" }),
+    ).toBeVisible();
+  },
+};
+
+// 文字の道具を選んだところ。下の帯に 大きさ 3 つ｜色 が出る。
+export const FreeBoardText: Story = {
+  name: "フリーボード：文字",
+  render: FreeBoardShapesRender,
+  args: FreeBoardShapes.args,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "文字" }));
+    await expect(
+      await canvas.findByRole("toolbar", { name: "文字の道具" }),
     ).toBeVisible();
   },
 };

@@ -1,108 +1,93 @@
 "use client";
 
-import { CornerUpLeft } from "lucide-react";
+import { Vote } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { isResultStep, type RoomPhase } from "@/contracts/phase";
 import { AdoptNoteControl } from "./adopt-note-control";
-import {
-  isVotingSkippedInSteps,
-  useBoardFlowSteps,
-} from "./skipped-steps-context";
+import { type DecisionMode, DecisionModeTray } from "./decision-mode-tray";
+
+// 決選投票に使う付箋を選んでいる間の操作。選んだ枚数と、始める・やめる。
+export type RunoffPicking = {
+  count: number;
+  onStart: () => void;
+  onCancel: () => void;
+};
 
 export type PhaseLoopControlsProps = {
   phase: RoomPhase;
-  isSelecting: boolean;
+  mode: DecisionMode;
   decisionContent: string | null;
   candidateCount: number;
   disabled: boolean;
   selectionDisabled?: boolean;
-  onRevote: () => void;
-  onStartSelection: () => void;
-  onCancelSelection: () => void;
+  // 決選投票に使う付箋を選んでいる間だけ入る。
+  runoffPicking: RunoffPicking | null;
+  onModeChange: (mode: DecisionMode) => void;
   onClearDecision?: () => void;
 };
 
+// 決定のステップの下中央の操作。決まる前は、通常・決定・除外のはんこを手に取る台を置き、
+// 決選投票の付箋を選ぶ間はその帯に替える。決まった後は確定の段を出す。
+// 決選投票の入口は台と競り合わないよう、上の「次のステップへ」の隣に置く（room-board-header）。
 export function PhaseLoopControls({
   phase,
-  isSelecting,
+  mode,
   decisionContent,
   candidateCount,
   disabled,
   selectionDisabled = false,
-  onRevote,
-  onStartSelection,
-  onCancelSelection,
+  runoffPicking,
+  onModeChange,
   onClearDecision,
 }: PhaseLoopControlsProps) {
   const t = useTranslations("app.boardPhaseLoop");
-  const [revoteOpen, setRevoteOpen] = useState(false);
-  const flowSteps = useBoardFlowSteps();
   if (phase.kind !== "step" || !isResultStep(phase)) return null;
-  // 開始待ちで投票を外したフェーズには、やり直す投票がない。
-  const votingSkipped = isVotingSkippedInSteps(flowSteps, phase.phase);
-  const revoteControl = votingSkipped ? null : (
-    <AlertDialog open={revoteOpen} onOpenChange={setRevoteOpen}>
-      <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 px-3 text-sm"
-          disabled={disabled || candidateCount === 0}
-        >
-          {/* 戻る操作は「個人に戻って書き足す」と同じ矢印で、戻る向きだと分かるようにする。 */}
-          <CornerUpLeft aria-hidden="true" />
-          {t("revote")}
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent aria-describedby="revote-description">
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {t("confirmTitle", { count: candidateCount })}
-          </AlertDialogTitle>
-          <AlertDialogDescription id="revote-description">
-            {t("notesRemain")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={disabled || candidateCount === 0}
-            onClick={onRevote}
-          >
-            {t("confirm")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-  // 確定済みと選択中は、それぞれ自分の段を持つので外枠で包まない。
-  // 決定ステップは最初から選択中なので、選択中の段にも再投票を並べる。
-  if (decisionContent !== null || isSelecting)
+  if (decisionContent !== null)
     return (
       <AdoptNoteControl
         phaseNumber={phase.phase}
-        canSelect
-        isSelecting={isSelecting}
+        isSelecting={false}
         decisionContent={decisionContent}
         disabled={disabled || selectionDisabled}
-        onStartSelection={onStartSelection}
-        onCancelSelection={onCancelSelection}
+        onStartSelection={() => onModeChange("decide")}
+        onCancelSelection={() => onModeChange("normal")}
         onClearDecision={onClearDecision}
-        selectingActions={revoteControl}
       />
+    );
+  if (runoffPicking !== null)
+    return (
+      <div
+        className="pointer-events-auto flex min-h-14 max-w-full flex-wrap items-center justify-center gap-2 rounded-xl border-2 border-primary bg-background p-1.5 pl-4 shadow-tool"
+        data-testid="runoff-picking-bar"
+      >
+        <p className="text-sm font-bold">{t("runoffGuide")}</p>
+        <p
+          aria-live="polite"
+          className={`min-w-12 text-center text-sm font-bold tabular-nums ${runoffPicking.count < 2 ? "text-muted-foreground" : ""}`}
+        >
+          {t("runoffCount", { count: runoffPicking.count })}
+        </p>
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-11 px-3 text-sm"
+          // 始めて予告が出ている間は、止めるのを予告の「まって！」だけにする（自分の画面だけ戻ると、ルームは進んでしまう）。
+          disabled={disabled}
+          onClick={runoffPicking.onCancel}
+        >
+          {t("runoffCancel")}
+        </Button>
+        <Button
+          type="button"
+          className="h-11 px-3 text-sm font-bold"
+          disabled={disabled || runoffPicking.count < 2}
+          onClick={runoffPicking.onStart}
+        >
+          <Vote aria-hidden="true" />
+          {t("runoffStart")}
+        </Button>
+      </div>
     );
   return (
     <div className="flex max-w-full flex-col items-center gap-2">
@@ -114,19 +99,12 @@ export function PhaseLoopControls({
           {t("noCandidates")}
         </p>
       ) : null}
-      {/* 上部の操作欄（board HUD）と同じ高さ・角丸・影・ボタンの高さにそろえる。 */}
-      <div className="pointer-events-auto flex min-h-14 max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool">
-        {revoteControl}
-        <AdoptNoteControl
-          phaseNumber={phase.phase}
-          canSelect
-          isSelecting={false}
-          decisionContent={null}
-          disabled={disabled || selectionDisabled || candidateCount === 0}
-          onStartSelection={onStartSelection}
-          onCancelSelection={onCancelSelection}
-        />
-      </div>
+      <DecisionModeTray
+        mode={mode}
+        onModeChange={onModeChange}
+        disabled={disabled || selectionDisabled}
+        decideDisabled={candidateCount === 0}
+      />
     </div>
   );
 }

@@ -9,7 +9,10 @@ vi.mock("next/navigation", () => ({
 
 import GuidePage, { generateMetadata } from "./page";
 
-const params = (slug: string) => ({ params: Promise.resolve({ slug }) });
+const params = (slug: string) => ({
+  params: Promise.resolve({ slug }),
+  searchParams: Promise.resolve({}),
+});
 
 it("公開している解説は本文と、検索に出す metadata を返す", async () => {
   render(await GuidePage(params("hackathon-idea")));

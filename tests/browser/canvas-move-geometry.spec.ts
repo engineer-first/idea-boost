@@ -39,7 +39,8 @@ test("map端の固定3枚を同じ画面deltaでpreview/確定し相対距離を
     await page.waitForFunction(() =>
       document
         .querySelector<HTMLElement>('[data-testid="board-canvas"]')
-        ?.style.transform.includes("scale(0.209715"),
+        // 100% から縮小を 7 回：80・65・50・40・30・25・20%（きりのいい段）。
+        ?.style.transform.includes("scale(0.2)"),
     );
     const note = page
       .locator('[data-note-id="00000001-0000-4000-8000-000000000000"]')

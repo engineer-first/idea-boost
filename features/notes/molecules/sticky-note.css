@@ -31,7 +31,8 @@
     box-shadow 0.28s ease-out,
     outline-color 0.2s ease-out;
 }
-/* 位置・大きさを変えたら、本文の逃げ幅と重なりの判定（decided-note-placement.ts）も見直す。 */
+/* 位置・大きさを変えたら、本文の逃げ幅と重なりの判定（decided-note-placement.ts）、票の札がはんこを
+   避ける幅（dot-vote の vote-badge.ts、room の vote-badge-placement.ts）も見直す。 */
 .sticky-note-stamp {
   pointer-events: none;
   position: absolute;
@@ -97,6 +98,21 @@
   font-size: 14px;
   transform: rotate(-12deg);
   transition: opacity 0.15s ease-out;
+}
+/* 大きな札（成果の盤面の主役）では、はんこも札に合わせて大きくする。形・傾き・出方は参照表示と同じ。 */
+.sticky-note[data-decision-presentation="reference"][data-stamp-size="large"]
+  .sticky-note-stamp {
+  right: 16px;
+  bottom: 16px;
+  width: 72px;
+  height: 72px;
+  border-width: 3px;
+  font-size: 20px;
+}
+.sticky-note[data-decision-presentation="reference"][data-stamp-size="large"]
+  .sticky-note-stamp::after {
+  inset: 4px;
+  border-width: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .sticky-note > .sticky-note-stamp-layer,
@@ -175,23 +191,4 @@
   inset: 2.5px;
   border: 1.2px solid var(--ib-color-state-decided-text);
   border-radius: 50%;
-}
-.decide-stamp-cursor-caption {
-  position: absolute;
-  left: 26px;
-  top: 12px;
-  white-space: nowrap;
-  border-radius: 6px;
-  background: var(--ib-color-ink);
-  color: var(--ib-color-surface);
-  padding: 1px 6px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.6;
-}
-/* キーボードはカーソルが無いので、中央のはんこの真下に案内を置く。 */
-.decide-stamp-cursor[data-kind="keyboard"] .decide-stamp-cursor-caption {
-  left: 0;
-  top: 28px;
-  transform: translateX(-50%);
 }

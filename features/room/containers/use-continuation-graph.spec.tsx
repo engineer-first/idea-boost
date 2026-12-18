@@ -1,7 +1,7 @@
 // 続きのキャンバスに出す、元の成果の AI と PRD のカード（ADR 0059）。
 // 中身は元の成果のグラフの API で読み書きし、盤面での位置だけを続きのルームへ送る。
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import type { GraphResponse } from "@/contracts/outcome-graph";
 import {
@@ -9,6 +9,7 @@ import {
   GRAPH_FIXTURE_IDS as ids,
   mockupGraphResponseFixture,
 } from "@/contracts/outcome-graph.fixture";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   graphBoardLayout,
   graphBoardPosition,
@@ -20,12 +21,19 @@ import {
   useContinuationGraph,
 } from "./use-continuation-graph";
 
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
+
 function ContinuationGraph(props: ContinuationGraphOptions) {
   const graph = useContinuationGraph(props);
   return (
     <>
       {graph.layer}
       {graph.actions?.node}
+      <output data-testid="ask-placed">
+        {graph.actions?.placed.map((box) => box.pick).join(",")}
+      </output>
       <button
         type="button"
         onClick={() => graph.askFromRoot({ x: 3000, y: 0 })}
@@ -41,6 +49,7 @@ function ContinuationGraph(props: ContinuationGraphOptions) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.mocked(captureAnalyticsEvent).mockClear();
 });
 
 const origin = "11111111-1111-4111-8111-111111111111";
@@ -107,7 +116,7 @@ function setup(
 
 it("元の成果のカードを盤面に出し、元の成果の API だけで読む", async () => {
   const { fetch } = setup();
-  const list = await screen.findByRole("list", { name: "AI と PRD のカード" });
+  const list = await screen.findByRole("list", { name: "AI と企画書のカード" });
   expect(within(list).getAllByRole("listitem")).toHaveLength(5);
   expect(fetch.mock.calls[0]?.[0]).toBe(`/api/completed-rooms/${origin}/graph`);
   expect(screen.getByTestId("graph-areas")).toHaveTextContent("mockup:0 ai:5");
@@ -115,7 +124,7 @@ it("元の成果のカードを盤面に出し、元の成果の API だけで�
 
 it("右下の地図では、成果に足した画面のカードを AI のカードと別の区画にする", async () => {
   setup({ graph: mockupGraphResponseFixture() });
-  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  await screen.findByRole("list", { name: "AI と企画書のカード" });
   expect(screen.getByTestId("graph-areas")).toHaveTextContent("mockup:2 ai:0");
 });
 
@@ -129,7 +138,7 @@ it("選んだカードの先に頼むと、元の成果のグラフに置き、�
   fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
     target: { value: "画面の数を減らすと？" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
   await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
   const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
   if (!post) throw new Error("置いていません");
@@ -195,7 +204,9 @@ it("元の成果を読めないときは、盤面に何も出さない", async (
     />,
   );
   await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
-  expect(screen.queryByRole("list", { name: "AI と PRD のカード" })).toBeNull();
+  expect(
+    screen.queryByRole("list", { name: "AI と企画書のカード" }),
+  ).toBeNull();
 });
 
 it("ゲストが自分の回答待ちの指示を選んでも、自分の Claude で実行する入口は出さない", async () => {
@@ -213,7 +224,7 @@ function othersOf(
   return {
     chips: [
       { key: "note:n1", label: "夜も使いたい" },
-      { key: "prd", label: "PRD" },
+      { key: "prd", label: "企画書" },
     ],
     boxes: [
       { x: 2000, y: 100, width: 200, height: 160 },
@@ -223,6 +234,8 @@ function othersOf(
       { kind: "note", text: "夜も使いたい" },
       { kind: "prd", text: "" },
     ],
+    anchors: ["note:n1", "prd"],
+    anchorBox: () => null,
     obstacles: [],
     remove: vi.fn(),
     clear: vi.fn(),
@@ -234,13 +247,13 @@ function othersOf(
 it("付箋や PRD だけを選んでも頼む欄を出して札を並べ、根から頼んで添えた物を送り、選んだ物の右に置く", async () => {
   const others = othersOf();
   const { fetch, onMove } = setup({ others });
-  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  await screen.findByRole("list", { name: "AI と企画書のカード" });
   const chips = screen.getByRole("list", { name: "AI に渡すもの" });
   expect(within(chips).getAllByRole("listitem")).toHaveLength(2);
   fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
     target: { value: "まとめて画面の流れに" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
   await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
   const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
   if (!post) throw new Error("置いていません");
@@ -253,6 +266,8 @@ it("付箋や PRD だけを選んでも頼む欄を出して札を並べ、根�
       { kind: "note", text: "夜も使いたい" },
       { kind: "prd", text: "" },
     ],
+    // 線を根でなく、選んだ物から出すための鍵。
+    anchors: ["note:n1", "prd"],
   });
   // 選んだ物の右端（2700）の右に置く。
   expect(onMove).toHaveBeenCalledWith(newId, 2780, 0);
@@ -264,6 +279,27 @@ it("付箋や PRD だけを選んでも頼む欄を出して札を並べ、根�
   ).toHaveAttribute("href", expect.stringContaining(encodeURIComponent(newId)));
 });
 
+it.each([
+  ["AI に頼む", "AI に頼む"],
+  ["メモ", "メモで置く"],
+])(
+  "ほかの物を選んだまま%sで置いたカードを、吹き出しがよける相手として渡す",
+  async (_, button) => {
+    setup({ others: othersOf() });
+    fireEvent.change(
+      await screen.findByRole("textbox", { name: "AI への指示" }),
+      { target: { value: "まとめて画面の流れに" } },
+    );
+    expect(screen.getByTestId("ask-placed")).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("ask-placed")).toHaveTextContent(
+        `graph:${newId}`,
+      ),
+    );
+  },
+);
+
 it("カードとほかの物を一緒に選ぶと、カードを親にしてほかの物を添え、札の × で 1 つずつ外す", async () => {
   const others = othersOf();
   const { fetch, onMove } = setup({ others });
@@ -273,12 +309,12 @@ it("カードとほかの物を一緒に選ぶと、カードを親にしてほ�
   );
   const chips = screen.getByRole("list", { name: "AI に渡すもの" });
   expect(within(chips).getAllByRole("listitem")).toHaveLength(3);
-  fireEvent.click(screen.getByRole("button", { name: "PRD を外す" }));
+  fireEvent.click(screen.getByRole("button", { name: "企画書 を外す" }));
   expect(others.remove).toHaveBeenCalledWith("prd");
   fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
     target: { value: "比べて" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
   await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
   const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
   if (!post) throw new Error("置いていません");
@@ -316,7 +352,7 @@ it("カードを Shift なしで押すとほかの物の選びを外すよう知
 it("ほかの物を選んでいる間に Escape を押すと、まとめて選ぶのをやめる", async () => {
   const others = othersOf();
   setup({ others });
-  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  await screen.findByRole("list", { name: "AI と企画書のカード" });
   fireEvent.keyDown(document, { key: "Escape" });
   expect(others.clear).toHaveBeenCalled();
 });
@@ -327,7 +363,7 @@ it("元の成果に AI のカードがまだ無くても、付箋や PRD を選�
   expect(
     await screen.findByRole("list", { name: "AI に渡すもの" }),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: "置く" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "AI に頼む" })).toBeVisible();
 });
 
 it("選んでいるカードをキーボードで押し直しても、ほかの物の選びは外さない", async () => {
@@ -360,18 +396,122 @@ it("一度キーボードで選んだ後も、マウスで選び直したとき�
 
 it("空いた AI の区画から頼むと、決めた内容の先に頼み、その区画に置く", async () => {
   const { fetch, onMove } = setup({ others: othersOf({ chips: [] }) });
-  await screen.findByRole("list", { name: "AI と PRD のカード" });
+  await screen.findByRole("list", { name: "AI と企画書のカード" });
   fireEvent.click(screen.getByRole("button", { name: "空いた区画から頼む" }));
   const chips = screen.getByRole("list", { name: "AI に渡すもの" });
   expect(within(chips).getByText("決めた内容")).toBeVisible();
   const field = screen.getByRole("textbox", { name: "AI への指示" });
   expect(field).toHaveFocus();
   fireEvent.change(field, { target: { value: "最初の画面を考えて" } });
-  fireEvent.click(screen.getByRole("button", { name: "置く" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
   await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
   const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
   if (!post) throw new Error("置いていません");
   expect(bodyOf(post)).toMatchObject({ parents: ["outcome"] });
   expect(bodyOf(post)).not.toHaveProperty("context");
   expect(onMove).toHaveBeenCalledWith(newId, 3000, 0);
+});
+
+describe("頼む欄の計測（渡した文は送らない）", () => {
+  it("カードの先に置いたら from: card と選んだ数の帯を送り、実行を押したら board_ask_run を送る", async () => {
+    setup();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /3 画面で作ると/ }),
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
+      target: { value: "画面の数を減らすと？" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_placed", {
+      from: "card",
+      count: "1",
+      kind: "prompt",
+    });
+    fireEvent.click(
+      await screen.findByRole("link", { name: /自分の Claude で実行/ }),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_run", {
+      from: "card",
+    });
+    expect(
+      JSON.stringify(vi.mocked(captureAnalyticsEvent).mock.calls),
+    ).not.toContain("画面の数を減らすと");
+  });
+
+  it("ほかの物と一緒に置いたら from: picks と数の帯を送り、置いた後の実行は from: placed にする", async () => {
+    const others = othersOf();
+    setup({ others });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /3 画面で作ると/ }),
+      { detail: 1, shiftKey: true },
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
+      target: { value: "比べて" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_placed", {
+      from: "picks",
+      count: "2-4",
+      kind: "prompt",
+    });
+    fireEvent.click(
+      await screen.findByRole("link", { name: /自分の Claude で実行/ }),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_run", {
+      from: "placed",
+    });
+  });
+
+  it("空いた区画から決めた内容の先に置いたら from: root を送る", async () => {
+    const { onMove } = setup({ others: othersOf({ chips: [] }) });
+    await screen.findByRole("list", { name: "AI と企画書のカード" });
+    fireEvent.click(screen.getByRole("button", { name: "空いた区画から頼む" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
+      target: { value: "最初の画面を考えて" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
+    await vi.waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("board_ask_placed", {
+      from: "root",
+      kind: "prompt",
+    });
+  });
+});
+
+it("選ぶと「AI に頼む」吹き出しを出し、合流のボタンは置かない。キーボードでも Shift で選び足せる", async () => {
+  setup();
+  const first = await screen.findByRole("button", { name: /3 画面で作ると/ });
+  fireEvent.click(first);
+  const bubble = screen.getByRole("region", { name: "AI に頼む" });
+  expect(bubble).toHaveTextContent("1 枚");
+  expect(screen.queryByRole("button", { name: /合流/ })).toBeNull();
+  // Shift + Enter で、ほかのカードも選びに足す。
+  const second = screen.getByRole("button", { name: /2 案を比べて/ });
+  fireEvent.keyDown(second, { key: "Enter", shiftKey: true });
+  expect(first).toHaveAttribute("aria-pressed", "true");
+  expect(second).toHaveAttribute("aria-pressed", "true");
+});
+
+it("回答の入ったカードは、全文を読む画面で人が直せ、直した文を元の成果へ送る", async () => {
+  const { fetch } = setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: /3 画面で作ると/ }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "全文を読む" }));
+  fireEvent.click(await screen.findByRole("button", { name: "直す" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "回答を直す" }), {
+    target: { value: "一覧・予約・チャット" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  await vi.waitFor(() =>
+    expect(
+      fetch.mock.calls
+        .filter(([, init]) => init?.method === "POST")
+        .map((call) => bodyOf(call)),
+    ).toContainEqual({
+      action: "edit",
+      cardId: ids.mvpThree,
+      body: "一覧・予約・チャット",
+    }),
+  );
 });

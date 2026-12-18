@@ -210,7 +210,6 @@ export const rollbackHandlers: MessageHandlers<"phase:rollback"> = {
     });
     if (!committed) return;
     ctx.broadcaster.retireAllActiveDrags();
-    ctx.broadcaster.retireAllAdoptionFocus();
     ctx.refreshSnapshots();
   },
 };

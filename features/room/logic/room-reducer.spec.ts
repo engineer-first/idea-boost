@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBoardImage } from "@/contracts/board-image.fixture";
+import { buildBoxShape, buildTextShape } from "@/contracts/board-shape.fixture";
 import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
@@ -9,13 +10,14 @@ import {
   buildDecision,
 } from "@/contracts/room-protocol.fixture";
 import {
-  applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
   applyAiSeatsServerMessage,
   applyBoardBranchServerMessage,
+  applyBoardBranchSideServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardImageServerMessage,
   applyBoardModeServerMessage,
+  applyBoardShapeServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
   applyContinuationServerMessage,
@@ -383,7 +385,6 @@ describe("applyAdvanceNoticeServerMessage", () => {
     trigger: "member" as const,
     initiatorUserId: A.userId,
     endsAt: 105_000,
-    durationMs: 5000,
   };
   const showing = { notice, serverOffsetMs: 0 };
 
@@ -557,56 +558,6 @@ describe("applyDecisionServerMessage", () => {
         member: B,
       }),
     ).toEqual(decision);
-  });
-});
-
-describe("applyAdoptionFocusServerMessage", () => {
-  const noteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-
-  it("更新と明示解除を畳み込む", () => {
-    expect(
-      applyAdoptionFocusServerMessage(null, {
-        type: "adoption-focus:updated",
-        noteId,
-      }),
-    ).toBe(noteId);
-    expect(
-      applyAdoptionFocusServerMessage(noteId, {
-        type: "adoption-focus:updated",
-        noteId: null,
-      }),
-    ).toBeNull();
-  });
-
-  it("snapshot で復元し、確定とフェーズ遷移で解除する", () => {
-    const snapshot: ServerMessage = {
-      type: "snapshot",
-      phaseRevision: 0,
-      notes: [],
-      members: [A],
-      phase: buildPhaseStep(5),
-
-      decision: null,
-      adoptionFocusNoteId: noteId,
-      carryovers: [],
-      completedVoterIds: [],
-      timer: { status: "idle" },
-      serverNow: 1_000,
-    };
-    expect(applyAdoptionFocusServerMessage(null, snapshot)).toBe(noteId);
-    expect(
-      applyAdoptionFocusServerMessage(noteId, {
-        type: "decision:updated",
-        decision: buildDecision({ noteId }),
-      }),
-    ).toBeNull();
-    expect(
-      applyAdoptionFocusServerMessage(noteId, {
-        type: "phase:updated",
-        phaseRevision: 0,
-        phase: buildPhaseStep(1, 2),
-      }),
-    ).toBeNull();
   });
 });
 
@@ -945,6 +896,66 @@ describe("applyBoardModeServerMessage", () => {
   });
 });
 
+describe("applyBoardShapeServerMessage", () => {
+  const box = buildBoxShape({ z: 2 });
+  const label = buildTextShape({ z: 1 });
+  const snapshot = {
+    type: "snapshot",
+    members: [],
+    notes: [],
+    phase: { kind: "free" },
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 0,
+  } satisfies ServerMessage;
+
+  it("snapshot の物を重なり順に並べて置き換え、欠落は物なしにする", () => {
+    expect(
+      applyBoardShapeServerMessage([], { ...snapshot, shapes: [box, label] }),
+    ).toEqual([label, box]);
+    expect(applyBoardShapeServerMessage([box], snapshot)).toEqual([]);
+  });
+
+  it("届いた物を足し（同じ id は重ねない）、書き換えを重なり順に映し、消えた物を除く", () => {
+    const added = applyBoardShapeServerMessage([box], {
+      type: "shape:added",
+      shape: label,
+    });
+    expect(added).toEqual([label, box]);
+    expect(
+      applyBoardShapeServerMessage(added, {
+        type: "shape:added",
+        shape: label,
+      }),
+    ).toBe(added);
+    const front = { ...label, z: 5, text: "前へ" };
+    expect(
+      applyBoardShapeServerMessage(added, {
+        type: "shape:updated",
+        shapes: [front],
+      }),
+    ).toEqual([box, front]);
+    expect(
+      applyBoardShapeServerMessage(added, {
+        type: "shape:deleted",
+        shapeIds: [box.id],
+      }),
+    ).toEqual([label]);
+  });
+
+  it("板に無い物の書き換えは足さない（消した後に届いた書き換え）", () => {
+    expect(
+      applyBoardShapeServerMessage([box], {
+        type: "shape:updated",
+        shapes: [label],
+      }),
+    ).toEqual([box]);
+  });
+});
+
 describe("applyBoardStrokeServerMessage", () => {
   const line = {
     id: "33333333-3333-4333-8333-333333333333",
@@ -1064,6 +1075,54 @@ describe("applyNoteStyleServerMessage", () => {
         operationId: "55555555-5555-4555-8555-555555555555",
       }),
     ).toBe("bubble");
+  });
+});
+
+describe("applyBoardBranchSideServerMessage", () => {
+  const left = "55555555-5555-4555-8555-555555555555";
+  const other = "66666666-6666-4666-8666-666666666666";
+
+  it("入室で左の枝を受け取り、向きが変わったら足し・外し、枝や付箋が消えたら忘れる", () => {
+    const snapshot = applyBoardBranchSideServerMessage(new Set(), {
+      type: "snapshot",
+      phaseRevision: 0,
+      notes: [],
+      members: [A],
+      phase: buildPhaseStep(1),
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: 1_000,
+      leftBranches: [left],
+    });
+    expect([...snapshot]).toEqual([left]);
+    const sided = applyBoardBranchSideServerMessage(snapshot, {
+      type: "branch:sided",
+      childId: other,
+      side: "left",
+    });
+    expect([...sided].sort()).toEqual([left, other].sort());
+    expect([
+      ...applyBoardBranchSideServerMessage(sided, {
+        type: "branch:sided",
+        childId: other,
+        side: "right",
+      }),
+    ]).toEqual([left]);
+    expect([
+      ...applyBoardBranchSideServerMessage(sided, {
+        type: "branch:deleted",
+        childId: left,
+      }),
+    ]).toEqual([other]);
+    // 関係のない知らせでは、同じものを返す（描き直さない）。
+    expect(
+      applyBoardBranchSideServerMessage(sided, {
+        type: "image:deleted",
+        imageId: other,
+      }),
+    ).toBe(sided);
   });
 });
 
@@ -1227,6 +1286,31 @@ describe("applyPrdCardServerMessage", () => {
         card: { x: 300, y: 400 },
       }),
     ).toEqual({ x: 300, y: 400 });
+  });
+  it("snapshot の幅は札に合わせて持つ。札が無ければ幅も持たない", () => {
+    expect(
+      applyPrdCardServerMessage(null, {
+        ...snapshot,
+        prdCard: { x: 10, y: 20 },
+        prdCardWidth: 720,
+      }),
+    ).toEqual({ x: 10, y: 20, width: 720 });
+    expect(
+      applyPrdCardServerMessage(null, { ...snapshot, prdCardWidth: 720 }),
+    ).toBeNull();
+  });
+  it("幅の知らせで位置と幅を変え、その後に動かしても幅は残す", () => {
+    const resized = applyPrdCardServerMessage(
+      { x: 10, y: 20 },
+      { type: "prd-card:resized", card: { x: 40, y: 80 }, width: 720 },
+    );
+    expect(resized).toEqual({ x: 40, y: 80, width: 720 });
+    expect(
+      applyPrdCardServerMessage(resized, {
+        type: "prd-card:updated",
+        card: { x: 300, y: 400 },
+      }),
+    ).toEqual({ x: 300, y: 400, width: 720 });
   });
 });
 

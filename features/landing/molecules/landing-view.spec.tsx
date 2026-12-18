@@ -183,3 +183,25 @@ it("旧「進め方」の 3 ステップの本文は、流れの節の畳んだ�
     expect(description.closest("li")).toHaveTextContent(step.title);
   }
 });
+
+it("A/B テストの変種がヒーローのコピーを持つときは、見出しと下の一行をその文言にする", () => {
+  render(
+    <LandingView
+      locale="ja"
+      isLoggedIn={false}
+      entry={getLandingEntry(false)}
+      variant={{
+        hero: {
+          heading: ["アイデアが出ない", "会議に。"],
+          headingAccent: "アイデアが出ない",
+          subheading: ["付箋を出して、", "ひとつに決める。"],
+        },
+      }}
+    />,
+  );
+  expect(
+    screen.getByRole("heading", { level: 1, name: "アイデアが出ない会議に。" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("付箋を出して、")).toBeInTheDocument();
+  expect(screen.queryByText(copy.heading[0])).toBeNull();
+});

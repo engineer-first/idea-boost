@@ -11,6 +11,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  AccountDeletionMenuItem,
+  type AccountDeletionResult,
   DisplayNameDialog,
   SignOutControl,
   useDisplayName,
@@ -20,6 +22,9 @@ import { LOGGED_IN_LANDING_PATHS } from "@/lib/landing-path";
 export type UserMenuProps = {
   userName: string;
   signOutAction: () => Promise<void>;
+  deleteAccountAction?: (
+    expectedPrincipal: string,
+  ) => Promise<AccountDeletionResult>;
   isHome: boolean;
   sessionKind?: "guest" | "account";
   currentUserId?: string;
@@ -31,6 +36,7 @@ export function UserMenu({
   currentUserId,
   sessionKind,
   signOutAction,
+  deleteAccountAction,
 }: UserMenuProps) {
   const locale = useLocale();
   const t = useTranslations("app.menu");
@@ -95,15 +101,6 @@ export function UserMenu({
                   {t("about")}
                 </Link>
               </Button>
-              <Button
-                asChild
-                variant="ghost"
-                className="min-h-11 w-full justify-start gap-3 px-2 text-danger-text hover:bg-danger-soft hover:text-danger-text"
-              >
-                <Link href="/account/delete" onClick={() => setMenuOpen(false)}>
-                  {t("deleteAccount")}
-                </Link>
-              </Button>
               <hr className="my-1 border-t border-border" />
             </>
           )}
@@ -118,6 +115,16 @@ export function UserMenu({
             className="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal px-2 text-left"
             icon={<LogOut className="size-4" aria-hidden="true" />}
           />
+          {currentUserId && deleteAccountAction && (
+            <AccountDeletionMenuItem
+              principal={currentUserId}
+              deleteAction={deleteAccountAction}
+              onConfirmationClosed={() => {
+                requestAnimationFrame(() => menuTrigger.current?.focus());
+              }}
+              className="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal px-2 text-left"
+            />
+          )}
         </PopoverContent>
       </Popover>
       <DisplayNameDialog

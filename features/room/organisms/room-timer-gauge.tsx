@@ -3,6 +3,7 @@
 import { Play } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { Hint } from "@/components/ui/tooltip";
 import { getRoomTimerDisplay } from "../logic/room-timer-display";
 import { usePhoneTopRow } from "../logic/use-phone-top-row";
 import { type RoomTimerProps, TIMER_DEFAULT_DURATION_MS } from "./room-timer";
@@ -153,16 +154,17 @@ export function RoomTimerGauge({
           {t("durationChange")}
         </button>
       ) : paused ? (
-        <button
-          type="button"
-          className={actionClass}
-          disabled={disabled}
-          title={t("resumeFrom", { time: display.label })}
-          onClick={() => onResume?.()}
-        >
-          <Play aria-hidden="true" className="size-3.5" />
-          {t("resume")}
-        </button>
+        <Hint label={t("resumeFrom", { time: display.label })}>
+          <button
+            type="button"
+            className={actionClass}
+            disabled={disabled}
+            onClick={() => onResume?.()}
+          >
+            <Play aria-hidden="true" className="size-3.5" />
+            {t("resume")}
+          </button>
+        </Hint>
       ) : ended && !extensionUsed && !restartable ? (
         <button
           type="button"

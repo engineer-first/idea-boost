@@ -67,7 +67,7 @@ it("運営者・書き手・発信先・問い合わせ先と、数字で見る 
     screen.getAllByText(/AI 時代だからこそ、アイデアの質を。/),
   ).toHaveLength(1);
   const facts = screen.getByRole("region", { name: "数字で見る Idea Boost" });
-  for (const value of ["14", "80分", "0円", "6文字", "180日"])
+  for (const value of ["15ステップ", "84分", "0円", "6文字", "180日"])
     expect(facts).toHaveTextContent(value);
 });
 

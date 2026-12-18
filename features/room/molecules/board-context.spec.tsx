@@ -31,24 +31,16 @@ describe("現在地と補足情報", () => {
       );
     },
   );
+  // 左上の現在地カードの下段にあった全工程の進み具合の線は出さない（2026-12-17 オーナーの指摘）。
+  // 全体の中の位置は、カードを開いた全体の流れで読める。
   it.each([
-    [1, 1, 1],
-    [1, 2, 2],
-    [1, 3, 3],
-    [1, 4, 4],
-    [1, 5, 5],
-    [2, 1, 6],
-    [2, 2, 7],
-    [2, 3, 8],
-    [2, 4, 9],
-    [3, 1, 10],
-    [3, 2, 11],
-    [3, 3, 12],
-    [3, 4, 13],
-    [3, 5, 14],
+    [1, 1],
+    [1, 5],
+    [2, 2],
+    [3, 5],
   ] as const)(
-    "工程%i-%iを全14工程の%i番目として表示する",
-    (phase, step, position) => {
+    "工程%i-%iの閉じた現在地に進み具合の線を出さず、開くと今の手順を示す",
+    (phase, step) => {
       render(
         <BoardContext
           phase={buildPhaseStep(step, phase)}
@@ -57,19 +49,9 @@ describe("現在地と補足情報", () => {
         />,
       );
       const trigger = screen.getByRole("button", { name: /現在地/ });
-      const rail = within(trigger).getByRole("progressbar", {
-        name: "全工程の現在地",
-      });
-      expect(rail).toHaveAttribute("aria-valuemax", "14");
-      expect(rail).toHaveAttribute("aria-valuenow", String(position));
-      expect(rail.children).toHaveLength(14);
-      expect(rail.querySelectorAll('[data-current="true"]')).toHaveLength(1);
-      expect(rail.children[position - 1]).toHaveAttribute(
-        "data-current",
-        "true",
-      );
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
       expect(trigger).not.toHaveTextContent(/\d+\/\d+/);
-      fireEvent.click(rail);
+      fireEvent.click(trigger);
       expect(trigger).toHaveAttribute("aria-expanded", "true");
       expect(screen.getByTestId("board-current-step")).toHaveAttribute(
         "aria-current",
@@ -79,7 +61,7 @@ describe("現在地と補足情報", () => {
   );
 
   it.each([1, 2, 3] as const)(
-    "フェーズ%iの閉じた表示は作業名と全14工程で、1回開くと3フェーズと正式作業名を確認できる",
+    "フェーズ%iの閉じた表示は作業名だけで、1回開くと3フェーズと正式作業名を確認できる",
     (phase) => {
       render(
         <BoardContext
@@ -90,10 +72,6 @@ describe("現在地と補足情報", () => {
       );
       const trigger = screen.getByRole("button", { name: /現在地/ });
       expect(trigger).toHaveAttribute("aria-expanded", "false");
-      expect(screen.getByRole("progressbar")).toHaveAttribute(
-        "aria-valuemax",
-        "14",
-      );
       expect(
         screen.queryByTestId("board-current-step"),
       ).not.toBeInTheDocument();
@@ -363,7 +341,7 @@ describe("現在地と補足情報", () => {
   );
 });
 
-it("全14工程の現在地と次の予告を保ち、閲覧タブでは変えず、成果公開後は予告を消す", () => {
+it("現在地と次の予告を保ち、閲覧タブでは変えず、成果公開後は予告を消す", () => {
   const props = {
     phase: buildPhaseStep(2, 2),
     hmwDecidedIssue: null,
@@ -373,10 +351,6 @@ it("全14工程の現在地と次の予告を保ち、閲覧タブでは変え�
   const trigger = screen.getByRole("button", { name: /現在地/ });
   expect(trigger).toHaveTextContent("②問い｜共有");
   expect(within(trigger).getByText("次：投票")).toBeVisible();
-  expect(screen.getByRole("progressbar")).toHaveAttribute(
-    "aria-valuemax",
-    "14",
-  );
   fireEvent.click(trigger);
   fireEvent.mouseDown(screen.getByRole("tab", { name: /アイデア/ }), {
     button: 0,

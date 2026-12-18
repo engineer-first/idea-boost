@@ -23,7 +23,7 @@ jobs:
           # マージ済み RoomDO migration の不変性をベースとの差分で検査する。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           install: true
           cache_max_age_days: 1
@@ -66,8 +66,36 @@ jobs:
       - name: Check ADR structure and index
         run: npm run check:adr && npx vitest run --config docs/adr/vitest.config.mts
 
-      - name: Check shared agent skills
+      - name: Check agent skills and instruction docs
         run: npm run check:agent-harness
+
+      # commit に秘密の値（トークン・鍵）が混ざっていないかを、PR か push の範囲で調べる。値は出さない。
+      - name: Scan commits for secrets (gitleaks)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        # 比較元を解決できないと gitleaks は何も調べずに通るので、先に確かめて落とす。
+        run: |
+          git cat-file -e "$BASE^{commit}" || { echo "::error::比較元 $BASE を解決できない"; exit 1; }
+          # 見つけた場所と規則だけを出す。-v は commit の作者のメールアドレスまで公開のログに出すので使わない。
+          gitleaks git --no-banner --redact --log-opts="$BASE..HEAD" --report-format json --report-path "$RUNNER_TEMP/gitleaks.json" . ||
+            { jq -r '.[] | "::error file=\(.File),line=\(.StartLine)::\(.RuleID)（\(.Commit[0:8])）"' "$RUNNER_TEMP/gitleaks.json"; exit 1; }
+
+      # 落ちるテストを消して通すことを防ぐ。正当な削除は commit の「Tests-removed: <理由>」で通す。
+      # lint のステップには if を付けない（ci-timing-workflow.spec）。push では比較元の PR が無いので飛ばす。
+      - name: Check tests were not removed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [ -n "$BASE" ] || { echo "PR ではないので飛ばす"; exit 0; }
+          node --no-warnings scripts/check-test-count.mts "$BASE"
+
+      # 柵を変えた PR は、柵の台帳（docs/development/guardrails.md）にも背景を書く。
+      - name: Check guardrail ledger
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [ -n "$BASE" ] || { echo "PR ではないので飛ばす"; exit 0; }
+          node --no-warnings scripts/check-guardrail-ledger.mts "$BASE"
 
       - name: Type check
         run: npm run typecheck
@@ -102,7 +130,7 @@ jobs:
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           install: true
           install_args: npm:npm node
@@ -156,7 +184,7 @@ jobs:
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           install: true
           install_args: npm:npm node
@@ -212,7 +240,7 @@ jobs:
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           # Storybook の build が tbls（DB の図）を使うので、mise.toml の道具を全部入れる。
           install: true
@@ -303,7 +331,7 @@ jobs:
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           install: true
           install_args: npm:npm node
@@ -362,7 +390,7 @@ jobs:
           # PR の変更ファイルをベースとの差分で調べる。
           fetch-depth: 0
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           install: true
           install_args: npm:npm node

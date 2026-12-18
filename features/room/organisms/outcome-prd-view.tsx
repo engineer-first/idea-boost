@@ -6,6 +6,7 @@ import { useCallback, useId, useMemo, useSyncExternalStore } from "react";
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import type { AiRequestStatus } from "@/contracts/ai-requests";
 import type {
   PrdResponse,
@@ -302,41 +303,48 @@ function PrdSectionField({
         {/* 節の操作は文言を足さず、見出しの右の印で置く。名前は読み上げと指したときに出す。 */}
         <div className="ml-auto flex items-center gap-1">
           {materials && !readOnly ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="min-h-11 min-w-11"
-              aria-label={tCard("insertMaterials")}
-              title={
+            <Hint
+              label={
                 materials.available
                   ? tCard("insertMaterials")
                   : tCard("noMaterials")
               }
-              disabled={!materials.available}
-              onClick={() => {
-                const added = materials.build();
-                if (!added) return;
-                // 押した時点の写しを節の末尾に足す。人が書いた文は消さない。
-                const prefix = text.length > 0 ? "\n\n" : "";
-                text.insert(text.length, `${prefix}${added}`);
-              }}
             >
-              <ListPlus aria-hidden="true" />
-            </Button>
+              {/* 押せない間も理由を出せるよう、ヒントは外側の枠で受ける。 */}
+              <span className="inline-flex">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="min-h-11 min-w-11"
+                  aria-label={tCard("insertMaterials")}
+                  disabled={!materials.available}
+                  onClick={() => {
+                    const added = materials.build();
+                    if (!added) return;
+                    // 押した時点の写しを節の末尾に足す。人が書いた文は消さない。
+                    const prefix = text.length > 0 ? "\n\n" : "";
+                    text.insert(text.length, `${prefix}${added}`);
+                  }}
+                >
+                  <ListPlus aria-hidden="true" />
+                </Button>
+              </span>
+            </Hint>
           ) : null}
           {continueInPlace ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="min-h-11 min-w-11"
-              aria-label={tCard("continueAi")}
-              title={tCard("continueAi")}
-              onClick={() => aiAsk?.ask(section.key)}
-            >
-              <Sparkles aria-hidden="true" className="text-ai" />
-            </Button>
+            <Hint label={tCard("continueAi")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="min-h-11 min-w-11"
+                aria-label={tCard("continueAi")}
+                onClick={() => aiAsk?.ask(section.key)}
+              >
+                <Sparkles aria-hidden="true" className="text-ai" />
+              </Button>
+            </Hint>
           ) : continueHref ? (
             <Button
               asChild

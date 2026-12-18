@@ -11,12 +11,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type * as Y from "yjs";
-import type { PrdCard } from "@/contracts/canvas-continuation";
 import { PRD_SECTION_KEYS, type PrdSectionKey } from "@/contracts/outcome-prd";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import type { PrdBoardMaterials } from "@/contracts/prd-board-materials";
 import { claudeStartUrl } from "../logic/claude-start-url";
 import { prdBoardMaterialsText } from "../logic/prd-board-materials";
+import type { SizedPrdCard } from "../logic/prd-card-size";
 import type { PrdCaret } from "../logic/prd-caret";
 import { useOutcomePrd } from "../logic/use-outcome-prd";
 import type { ConnectPrdDoc } from "../logic/use-prd-doc";
@@ -32,13 +32,13 @@ import { PrdCardDialog } from "../organisms/prd-card-dialog";
 export type ContinuationPrdProps = {
   /** 元の成果。札の中身はこの成果の PRD（ADR 0052）。 */
   originRoomId: string;
-  card: PrdCard;
+  card: SizedPrdCard;
   /** いまの開き方。盤面の札・横・全画面のどれも同じ文書を開く。 */
   view: PrdView;
   onViewChange: (view: PrdView) => void;
   /** 横の欄を閉じる（盤面の札だけにする）。 */
   onCloseSide: () => void;
-  /** 札の上でその場で書けるか。盤面が小さすぎる・スマホ縦では読むだけにする。 */
+  /** 札の上でその場で書けるか。盤面が小さすぎる・スマホ縦では、同じ文書を読むだけにする。 */
   inlineEditable: boolean;
   /** 横に並べて開く欄を置く所（盤面の右の欄）。無ければ横には開けない。 */
   sideHost: HTMLElement | null;
@@ -46,7 +46,13 @@ export type ContinuationPrdProps = {
   sideAvailable?: boolean;
   disabled?: boolean;
   getZoom: () => number;
+  /** 盤面の拡大率。角のつまみを画面の上で同じ大きさに保つ。 */
+  zoom?: number;
   onMove: (x: number, y: number) => void;
+  /** 角を引いて決めた左上の位置と幅。無ければ大きさは変えられない。 */
+  onResize?: (x: number, y: number, width: number) => void;
+  /** 札の中身の高さ（決まった幅で組んだ大きさ）。高さは中身が決める。 */
+  onHeightChange?: (height: number) => void;
   /** 押した時点の盤面の画面と投資の合計。無ければ null。 */
   materials: () => PrdBoardMaterials | null;
   /** 同時に書く文書の接続。テストと stories で差し替える。 */
@@ -109,7 +115,10 @@ export function ContinuationPrd({
   sideAvailable = true,
   disabled = false,
   getZoom,
+  zoom,
   onMove,
+  onResize,
+  onHeightChange,
   materials,
   connect,
   ai,
@@ -119,13 +128,13 @@ export function ContinuationPrd({
   const t = useTranslations("app.outcomePrd");
   const tCard = useTranslations("app.prdCard");
   // 打っていた節とカーソル。開き方を変えたときだけ、新しく開いた文書へ戻す。
-  // 盤面の拡大率で札の文書が作り直されたときは戻さない（付箋を選んでいる間にカーソルを奪わない）。
+  // 盤面の拡大率で札が読むだけ・書けるに変わったときは戻さない（付箋を選んでいる間にカーソルを奪わない）。
   const caret = useRef<PrdCaret | null>(null);
   const [shownView, setShownView] = useState(view);
   const [restoreIn, setRestoreIn] = useState<PrdView | null>(null);
   if (view !== shownView) {
     setShownView(view);
-    // 札が読むだけの大きさなら文書は出ないので、戻すのはやめる（後で拡大したときにカーソルを奪わない）。
+    // 札が読むだけの大きさなら文書は触れないので、戻すのはやめる（後で拡大したときにカーソルを奪わない）。
     setRestoreIn(view === "board" && !inlineEditable ? null : view);
   }
   const onCaretChange = useCallback((next: PrdCaret) => {
@@ -134,9 +143,10 @@ export function ContinuationPrd({
     setRestoreIn(null);
   }, []);
   const tMaterials = useTranslations("app.prdCard.materials");
+  // 盤面の札を見ているだけの人は、ほかの人の「一緒に書いている人」に出さない（札で打てばカーソルで出る）。
   const { data, loading, loadError, load, write, prdDoc } = useOutcomePrd(
     originRoomId,
-    { connect },
+    { connect, reading: view !== "board" },
   );
   const bodies = useSectionBodies(prdDoc.doc);
   // 自分の AI が節に答えたら、節の書き手（AI の印）を読み直す。本文は文書で届いている。
@@ -221,21 +231,32 @@ export function ContinuationPrd({
       compact={at === "board"}
     />
   );
+  const unavailable = loadError !== null || prdDoc.status === "unreachable";
   const boardCard = (
     <PrdBoardCard
       x={card.x}
       y={card.y}
+      width={card.width}
+      zoom={zoom}
       sections={sections}
-      unavailable={loadError !== null || prdDoc.status === "unreachable"}
+      unavailable={unavailable}
+      readOnly={!inlineEditable}
       disabled={disabled}
       getZoom={getZoom}
       onMove={onMove}
+      onResize={onResize}
+      onHeightChange={onHeightChange}
       onViewChange={onViewChange}
       sideAvailable={sideAvailable}
       selected={selected}
       onSelect={onSelect}
+      peers={prdDoc.peers}
     >
-      {view === "board" && inlineEditable ? sheet("board") : null}
+      {/* 盤面が小さくて書けないときも同じ文書を出し、読むだけにする（盤面を拡大・縮小しても札の高さが変わらない）。 */}
+      {/* 読み込めないときだけは、読むだけだと読み込み直せないので、札の案内に任せる。 */}
+      {view === "board" && (inlineEditable || !unavailable)
+        ? sheet("board")
+        : null}
     </PrdBoardCard>
   );
   const side = view === "side" && sideAvailable && sideHost !== null;

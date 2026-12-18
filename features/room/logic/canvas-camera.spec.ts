@@ -8,6 +8,7 @@ import {
   getCanvasGridStep,
   isCanvasBoundsVisible,
   screenToWorld,
+  steppedCanvasZoom,
   worldToScreen,
   zoomAtScreenPoint,
 } from "./canvas-camera";
@@ -254,7 +255,8 @@ describe("canvas-camera", () => {
       expect.any(Function),
       { passive: false },
     );
-    expect(result.current.camera.zoom).toBeGreaterThan(zoomBefore);
+    // トラックパッドのピンチ（deltaY -100）で、約 35% 拡大する。
+    expect(result.current.camera.zoom).toBeCloseTo(zoomBefore * Math.exp(0.3));
     expect(screenToWorld(pointer, result.current.camera)).toEqual(worldBefore);
     expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(wheelEvent.defaultPrevented).toBe(true);
@@ -382,5 +384,35 @@ describe("cameraRevealingBounds", () => {
     );
     // 上端 -150（画面）が 60 + 20 に来る。
     expect(next).toEqual({ x: 0, y: 230, zoom: 0.5 });
+  });
+});
+
+describe("steppedCanvasZoom（＋／−で寄せるきりのいい倍率）", () => {
+  it("半端な倍率から＋を押すと、すぐ上のきりのいい段へ寄せる", () => {
+    expect(steppedCanvasZoom(0.79, "in")).toBe(0.8);
+    expect(steppedCanvasZoom(0.8, "in")).toBe(1);
+    expect(steppedCanvasZoom(1, "in")).toBe(1.25);
+  });
+
+  it("半端な倍率から−を押すと、すぐ下のきりのいい段へ寄せる", () => {
+    expect(steppedCanvasZoom(0.79, "out")).toBe(0.65);
+    expect(steppedCanvasZoom(1, "out")).toBe(0.8);
+  });
+
+  it("表示が丸めて同じ数字なら、その段は飛ばして次へ進む", () => {
+    // 79.6% は「80%」と出るので、＋で 80% に止まると動かないように見える。
+    expect(steppedCanvasZoom(0.796, "in")).toBe(1);
+  });
+
+  it("段はどれも 5 の倍数の百分率で、端では倍率の上限・下限に止まる", () => {
+    let zoom = 0.0123;
+    const seen: number[] = [];
+    for (let i = 0; i < 40; i += 1) {
+      zoom = steppedCanvasZoom(zoom, "in");
+      seen.push(zoom);
+    }
+    expect(seen.at(-1)).toBe(4);
+    for (const value of seen) expect(Math.round(value * 100) % 5).toBe(0);
+    expect(steppedCanvasZoom(0.05, "out")).toBe(0.01);
   });
 });

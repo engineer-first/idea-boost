@@ -46,8 +46,6 @@ export type ContinuationOutcomeOptions = {
   /** 選んでいる札と、見出しを押して選ぶ（選んだ物から AI に頼む）。 */
   selected?: ReadonlySet<OutcomeItemKey>;
   onSelect?: (item: OutcomeItemKey, add: boolean, keyboard: boolean) => void;
-  /** 渡すと、まとめマップの札から検討の経緯を開ける。 */
-  onOpenHistory?: () => void;
 };
 
 export type ContinuationOutcome = {
@@ -57,7 +55,10 @@ export type ContinuationOutcome = {
   rects: OutcomeItemRect[];
   /** 札ごとの枠（選んだ札から頼むとき）。 */
   rectOf: ReadonlyMap<OutcomeItemKey, OutcomeItemRect>;
-  /** AI に渡す中身（選んだ札から頼むとき）。担当の名前は入れない。読めていない札は null。 */
+  /**
+   * まとめマップの文（map。つまみからコピーする）と、AI に渡す次に試すことの中身（選んだ札から頼むとき）。
+   * 担当の名前は入れない。読めていなければ null。
+   */
   texts: { map: string | null; nextSteps: string | null };
   /** 元の成果とその次に試すことを読み終えたか（読めなくても終えたら true）。入った直後の合わせ方を決めるのに使う。 */
   settled: boolean;
@@ -91,9 +92,9 @@ function outcomeOf(room: CompletedRoom): RoomOutcome {
 }
 
 /**
- * 続きのキャンバスに、元の成果のまとめマップと次に試すことの札を出す。
+ * 続きのキャンバスに、元の成果の次に試すことの札を出し、つまみからコピーするまとめマップの文を作る。
  * 中身は元の成果の REST で読み（見られる人の確かめはそちら）、盤面の位置だけを続きのルームが持つ。
- * 読めなかった札は出さない。
+ * 読めなかった札は出さない。決めた内容は重ねた決定の札が示すので、まとめマップの札は盤面に置かない。
  */
 export function useContinuationOutcome({
   originRoomId,
@@ -105,7 +106,6 @@ export function useContinuationOutcome({
   onMove,
   selected,
   onSelect,
-  onOpenHistory,
 }: ContinuationOutcomeOptions): ContinuationOutcome {
   const [room, setRoom] = useState<{
     id: string;
@@ -179,22 +179,24 @@ export function useContinuationOutcome({
   const shownSteps =
     steps && steps.id === originRoomId ? steps.steps : NO_STEPS;
   const alternatives = useOutcomeMapAlternatives(originRoomId ?? "", current);
+  // ほかに出た案は盤面に並べないが、コピーするまとめの文に入れるので、成果を読めたら読んでおく。
+  const loadAlternatives =
+    alternatives?.status === "idle" ? alternatives.onLoad : null;
+  useEffect(() => {
+    loadAlternatives?.();
+  }, [loadAlternatives]);
   const outcome = useMemo(
     () => (current ? outcomeOf(current) : null),
     [current],
   );
-  const hasMap = outcome !== null;
   const hasSteps = shownSteps.length > 0;
   // ほかの物が動いただけでは、まだ動かしていない札を置き直さない（数が変わったときだけ置き直す）。
   const [placedAround, setPlacedAround] = useState(obstacles);
   if (placedAround.length !== obstacles.length) setPlacedAround(obstacles);
   const rects = useMemo(() => {
-    const shown: OutcomeItemKey[] = [
-      ...(hasMap ? (["map"] as const) : []),
-      ...(hasSteps ? (["nextSteps"] as const) : []),
-    ];
+    const shown: OutcomeItemKey[] = hasSteps ? ["nextSteps"] : [];
     return outcomeItemRects(continuation, positions, shown, placedAround);
-  }, [continuation, positions, hasMap, hasSteps, placedAround]);
+  }, [continuation, positions, hasSteps, placedAround]);
   const locale = useLocale() === "en" ? "en" : "ja";
   const tSteps = useTranslations("app.followThrough.steps.status");
   const texts = useMemo(
@@ -225,7 +227,7 @@ export function useContinuationOutcome({
       layer: null,
       rects: NO_RECTS,
       rectOf: NO_RECT_MAP,
-      texts: NO_TEXTS,
+      texts: originRoomId ? texts : NO_TEXTS,
       settled,
       completed: current,
       outcome,
@@ -236,15 +238,12 @@ export function useContinuationOutcome({
     layer: (
       <ContinuationOutcomeLayer
         rects={rects}
-        outcome={outcome}
-        alternatives={alternatives}
         steps={shownSteps}
         disabled={disabled}
         getZoom={getZoom}
         onMove={onMove}
         selected={selected}
         onSelect={onSelect}
-        onOpenHistory={onOpenHistory}
       />
     ),
     rects: rectList,

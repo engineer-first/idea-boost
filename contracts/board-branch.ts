@@ -10,25 +10,35 @@ export const BoardBranchSchema = z.strictObject({
 });
 export type BoardBranch = z.infer<typeof BoardBranchSchema>;
 
+// 根（親のない付箋）から出る枝を、根の左右のどちらへ伸ばすか（マインドマップ）。
+// 向きは根のすぐ下の枝だけが持ち、その先の枝は同じ向きへ伸びる。持たない枝は右（前からのマップは右のまま）。
+export const BoardBranchSideSchema = z.enum(["left", "right"]);
+export type BoardBranchSide = z.infer<typeof BoardBranchSideSchema>;
+
 // 枝を伸ばしたとき、子の付箋を親の右のどれだけ先に置くか。
 export const BOARD_BRANCH_GAP_X = 72;
 // 重ならない所を探して下へずらす回数の上限（板に出せる付箋の枚数より多くしておく）。
 const MAX_SLIDES = 400;
 
 /**
- * 枝を伸ばした子の付箋の置き場所。親の右の、親と同じ高さから始め、
- * 右にある付箋（前に伸ばした子やほかの付箋）と重ならない所まで下へずらす。
+ * 枝を伸ばした子の付箋の置き場所。親の右（side が left なら左）の、親と同じ高さから始め、
+ * そこにある付箋（前に伸ばした子やほかの付箋）と重ならない所まで下へずらす。
  */
 export function placeBranchChild(
   parent: { x: number; y: number },
   existing: readonly { x: number; y: number; height?: number }[],
+  side: BoardBranchSide = "right",
 ): { x: number; y: number } {
   const clamp = (value: number) =>
     Math.min(
       CANVAS_COORDINATE_LIMIT,
       Math.max(-CANVAS_COORDINATE_LIMIT, value),
     );
-  const x = clamp(parent.x + NOTE_WIDTH + BOARD_BRANCH_GAP_X);
+  const x = clamp(
+    side === "left"
+      ? parent.x - NOTE_WIDTH - BOARD_BRANCH_GAP_X
+      : parent.x + NOTE_WIDTH + BOARD_BRANCH_GAP_X,
+  );
   let y = parent.y;
   for (let i = 0; i < MAX_SLIDES; i++) {
     const blocker = existing.filter((note) =>

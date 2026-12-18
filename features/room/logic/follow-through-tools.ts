@@ -18,11 +18,7 @@ import {
  * known：重要で根拠もある。later：重要でなく根拠もない。ignore：重要でなく根拠がある。
  */
 export type AssumptionQuadrant =
-  | "test-first"
-  | "known"
-  | "later"
-  | "ignore"
-  | "unplaced";
+  "test-first" | "known" | "later" | "ignore" | "unplaced";
 
 export function assumptionQuadrant(item: Assumption): AssumptionQuadrant {
   if (!item.importance || !item.evidence) return "unplaced";
@@ -82,8 +78,7 @@ export function applyAssumptionChange(
 }
 
 export type PremortemChange =
-  | { kind: "add"; reason: PremortemReason }
-  | { kind: "remove"; id: string };
+  { kind: "add"; reason: PremortemReason } | { kind: "remove"; id: string };
 
 export function applyPremortemChange(
   reasons: readonly PremortemReason[],

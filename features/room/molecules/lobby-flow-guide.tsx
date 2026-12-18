@@ -17,12 +17,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ScrollRegion } from "@/components/ui/scroll-region";
-import {
-  BOARD_FEATURE_NAMES,
-  type BoardFeatures,
-  DEFAULT_BOARD_FEATURES,
-  isBoardFeatureOn,
-} from "@/contracts/board-features";
+import { Hint } from "@/components/ui/tooltip";
 import type { BoardMode } from "@/contracts/board-mode";
 import {
   boardFlowStepsOf,
@@ -31,17 +26,14 @@ import {
   listOrderedFlowSteps,
 } from "@/contracts/flow-steps";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
-import {
-  DEFAULT_NOTE_STYLE,
-  NOTE_STYLES,
-  type NoteStyle,
-} from "@/contracts/note-style";
+import { DEFAULT_NOTE_STYLE, type NoteStyle } from "@/contracts/note-style";
 import {
   listFlowPhases,
   type PhaseNumber,
   STEP_KINDS,
   type StepKind,
 } from "@/contracts/room-flow";
+import { ADVANCE_NOTICE_SECONDS } from "@/contracts/room-protocol";
 import {
   isSkippableStepKey,
   type SkippableStepKey,
@@ -84,6 +76,7 @@ import { FlowBoardSample } from "./flow-board-sample";
 import { FlowTimeBand } from "./flow-time-band";
 import { IdeaMapSettingsPicker } from "./idea-map-settings-picker";
 import styles from "./lobby-flow-guide.module.css";
+import { NoteStylePicker } from "./note-style-picker";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
 // 開始待ちの画面で、始める前に「進み方」と「全体の流れ」を見せる説明パネル。
@@ -100,6 +93,9 @@ type StartChoice = (typeof START_CHOICES)[number];
 
 export type LobbyFlowGuideProps = {
   className?: string;
+  // 進み方がまだ決まっていない（ルームの状態が届く前・作るときに選んだ進み方を当てる前）。
+  // 既定の本流を仮に描くと、フリーボードなどを選んだ人に違う進み方が一瞬見えるので、見出しだけを出す。
+  loading?: boolean;
   // ルームの中の進み方（次へ・まって！）の説明を出すか。ホームで流れを組み立てる画面では出さない。
   showHowTo?: boolean;
   // 全体の流れの合計のすぐ下に置く操作（流れを組み立てる画面の「全体の時間を合わせる」）。
@@ -135,10 +131,8 @@ export type LobbyFlowGuideProps = {
   startPhase?: StartPhase;
   onStartPhaseChange?: (startPhase: StartPhase) => void;
   startPhaseDisabled?: boolean;
-  // フリーボードで使う機能（作るときの設定）。変える操作を渡されたときだけ、フリーボードを選んだ間に出す。
-  boardFeatures?: BoardFeatures;
-  onBoardFeaturesChange?: (features: BoardFeatures) => void;
-  boardFeaturesDisabled?: boolean;
+  // フリーボードの付箋の形（作るときの設定）。変える操作を渡されたときだけ、フリーボードを選んだ間に出す。
+  // ペン・置き場所を選ぶ・枝はフリーボードでいつも使うので、選ばせない。
   noteStyle?: NoteStyle;
   onNoteStyleChange?: (noteStyle: NoteStyle) => void;
   noteStyleDisabled?: boolean;
@@ -472,7 +466,32 @@ function GhostContent({
   );
 }
 
-export function LobbyFlowGuide({
+export function LobbyFlowGuide(props: LobbyFlowGuideProps) {
+  return props.loading ? (
+    <LobbyFlowGuideLoading className={props.className} />
+  ) : (
+    <LobbyFlowGuideContent {...props} />
+  );
+}
+
+// 決まる前の欄。枠と見出しはどの進み方でも同じなので、そこだけを同じ位置に描く。
+function LobbyFlowGuideLoading({ className }: { className?: string }) {
+  const t = useTranslations("app.lobbyFlow");
+  return (
+    <ScrollRegion
+      aria-label={t("aria")}
+      aria-busy="true"
+      className={className ? `${styles.guide} ${className}` : styles.guide}
+      data-testid="lobby-flow-guide"
+    >
+      <div className={styles.inner}>
+        <h2 className={styles.title}>{t("howTo")}</h2>
+      </div>
+    </ScrollRegion>
+  );
+}
+
+function LobbyFlowGuideContent({
   className,
   showHowTo = true,
   totalAction,
@@ -495,9 +514,6 @@ export function LobbyFlowGuide({
   startPhase = DEFAULT_START_PHASE,
   onStartPhaseChange,
   startPhaseDisabled = false,
-  boardFeatures = DEFAULT_BOARD_FEATURES,
-  onBoardFeaturesChange,
-  boardFeaturesDisabled = false,
   noteStyle = DEFAULT_NOTE_STYLE,
   onNoteStyleChange,
   noteStyleDisabled = false,
@@ -505,8 +521,6 @@ export function LobbyFlowGuide({
 }: LobbyFlowGuideProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
-  const features = useTranslations("app.freeBoard.features");
-  const noteStyles = useTranslations("app.freeBoard.noteStyle");
   // 予告の帯の止めるボタンと同じ翻訳キーを使い、文言を1か所にそろえる（ADR 0037）。
   const notice = useTranslations("app.boardAdvanceNotice");
   const translate = t as (
@@ -976,7 +990,6 @@ export function LobbyFlowGuide({
   const howToTitleId = useId();
   const flowTitleId = useId();
   const boardModeName = useId();
-  const noteStyleName = useId();
   const minutesIdPrefix = useId();
   return (
     <ScrollRegion
@@ -1017,7 +1030,7 @@ export function LobbyFlowGuide({
                 3
               </span>
               <span className={styles.howToText}>
-                {t("notice")}
+                {t("notice", { seconds: ADVANCE_NOTICE_SECONDS })}
                 <span className={styles.holdSample}>
                   <span className="sr-only">{quoteOpen}</span>
                   {notice("hold")}
@@ -1054,49 +1067,12 @@ export function LobbyFlowGuide({
         )}
         {boardMode === "free" ? (
           <>
-            <p className={styles.freeHint}>{t("boardMode.freeHint")}</p>
-            {onBoardFeaturesChange ? (
-              <fieldset className={styles.features}>
-                <legend className={styles.featuresLegend}>
-                  {features("legend")}
-                </legend>
-                {BOARD_FEATURE_NAMES.map((feature) => (
-                  <label key={feature} className={styles.boardModeOption}>
-                    <input
-                      type="checkbox"
-                      checked={isBoardFeatureOn(boardFeatures, feature)}
-                      disabled={boardFeaturesDisabled}
-                      onChange={(event) =>
-                        onBoardFeaturesChange({
-                          ...boardFeatures,
-                          [feature]: event.target.checked,
-                        })
-                      }
-                    />
-                    {features(feature)}
-                  </label>
-                ))}
-              </fieldset>
-            ) : null}
             {onNoteStyleChange ? (
-              <fieldset className={styles.features}>
-                <legend className={styles.featuresLegend}>
-                  {noteStyles("legend")}
-                </legend>
-                {NOTE_STYLES.map((style) => (
-                  <label key={style} className={styles.boardModeOption}>
-                    <input
-                      type="radio"
-                      name={noteStyleName}
-                      value={style}
-                      checked={noteStyle === style}
-                      disabled={noteStyleDisabled}
-                      onChange={() => onNoteStyleChange(style)}
-                    />
-                    {noteStyles(style)}
-                  </label>
-                ))}
-              </fieldset>
+              <NoteStylePicker
+                value={noteStyle}
+                onChange={onNoteStyleChange}
+                disabled={noteStyleDisabled}
+              />
             ) : null}
           </>
         ) : (
@@ -1420,18 +1396,19 @@ export function LobbyFlowGuide({
                                 </span>
                               )}
                               {removable ? (
-                                <button
-                                  type="button"
-                                  className={styles.skipToggle}
-                                  aria-label={translate("skipStep", {
-                                    step: label,
-                                  })}
-                                  title={translate("skipStepShort")}
-                                  disabled={skipDisabled}
-                                  onClick={() => removeStep(step.id)}
-                                >
-                                  <X aria-hidden="true" className="size-4" />
-                                </button>
+                                <Hint label={translate("skipStepShort")}>
+                                  <button
+                                    type="button"
+                                    className={styles.skipToggle}
+                                    aria-label={translate("skipStep", {
+                                      step: label,
+                                    })}
+                                    disabled={skipDisabled}
+                                    onClick={() => removeStep(step.id)}
+                                  >
+                                    <X aria-hidden="true" className="size-4" />
+                                  </button>
+                                </Hint>
                               ) : null}
                               {ideaMapSettings &&
                               onIdeaMapSettingsChange &&
@@ -1531,7 +1508,7 @@ export function LobbyFlowGuide({
                     </button>
                   ) : null}
                 </div>
-                {/* どんな並びからでも、おすすめの並び（既定の並び）へ戻せる（ADR 0045）。 */}
+                {/* どんな並びからでも、おすすめの並び（問いのフェーズにもグループ化を持つ並び）へ戻せる（ADR 0045）。 */}
                 {reorderable ? (
                   <button
                     type="button"

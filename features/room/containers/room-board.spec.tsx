@@ -6,13 +6,22 @@ import {
   stitchAiRequestFixture,
 } from "@/contracts/ai-requests.fixture";
 import { buildBoardImage } from "@/contracts/board-image.fixture";
-import type { RoomContinuation } from "@/contracts/canvas-continuation";
+import {
+  PRD_CARD_HEIGHT,
+  PRD_CARD_MAX_WIDTH,
+  PRD_CARD_WIDTH,
+  type RoomContinuation,
+} from "@/contracts/canvas-continuation";
 import { buildRoomContinuation } from "@/contracts/canvas-continuation.fixture";
 import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
 import type { FlowStepItem } from "@/contracts/flow-steps";
 import { graphResponseFixture } from "@/contracts/outcome-graph.fixture";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StitchPromptState } from "@/contracts/stitch-prompt";
+import {
+  consumeCheckInReturn,
+  rememberCheckInReturn,
+} from "@/lib/room-client/check-in-return-storage";
 // フェイク WebSocket を注入し、「サーバーメッセージ → 画面反映」と
 // 「ユーザー操作 → プロトコルメッセージ送信」の両方向の配線を検証する。
 // RoomBoardView / NoteCard / notes-reducer 自体の仕様は各ファイルの spec が担う。
@@ -44,8 +53,17 @@ import {
   peekPendingMindMapCenter,
   savePendingMindMapCenter,
 } from "@/lib/room-client/pending-room-recipe";
+import {
+  discardEarlyRoomSockets,
+  openRoomSocketEarly,
+} from "@/lib/room-client/room-client";
+import { roomWebSocketUrl } from "@/lib/room-client/ws-url";
+import { outcomeItemRects } from "../logic/continuation-outcome-layout";
+import { continuationStackBounds } from "../logic/continuation-stack";
+import { nextPathTags, outcomeRimBounds } from "../logic/outcome-rim";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
+import { PHONE_BOARD_QUERY } from "../logic/use-wide-board";
 
 const noteCommitProbe = vi.hoisted(() => ({
   enabled: false,
@@ -284,6 +302,7 @@ function renderBoard(
     signOutAction?: () => Promise<void>;
     aiFeatures?: boolean;
     outcomeHistory?: ReactNode;
+    outcomeOpening?: ReactNode;
   } = {},
 ) {
   FakeWebSocket.instances = [];
@@ -305,6 +324,7 @@ function renderBoard(
       signOutAction={options.signOutAction}
       aiFeatures={options.aiFeatures}
       outcomeHistory={options.outcomeHistory}
+      outcomeOpening={options.outcomeOpening}
     />,
   );
   const socket = FakeWebSocket.instances.at(-1);
@@ -324,7 +344,6 @@ function connectWithSnapshot(
     groups?: PersistentGroup[];
     decision?: Decision | null;
     outcomePublished?: boolean;
-    adoptionFocusNoteId?: string | null;
     ideaMapSizeLevel?: number;
     ideaMapSizeInitialized?: boolean;
     ideaMapDragging?: boolean;
@@ -343,7 +362,9 @@ function connectWithSnapshot(
     stitchPrompt?: StitchPromptState;
     outcomeBreakSeen?: boolean;
     outcomeHistory?: ReactNode;
+    outcomeOpening?: ReactNode;
     prdCard?: { x: number; y: number };
+    prdCardWidth?: number;
     aiRequests?: AiRequestsState;
     flowSteps?: FlowStepItem[];
   },
@@ -352,6 +373,7 @@ function connectWithSnapshot(
   const { view, socket } = renderBoard({
     aiFeatures: options?.aiFeatures,
     outcomeHistory: options?.outcomeHistory,
+    outcomeOpening: options?.outcomeOpening,
   });
 
   // snapshotを受け取る前に、テスト用のDOM状態を設定する。
@@ -379,6 +401,9 @@ function connectWithSnapshot(
         ? {}
         : { outcomeBreakSeen: options.outcomeBreakSeen }),
       ...(options?.prdCard ? { prdCard: options.prdCard } : {}),
+      ...(options?.prdCardWidth !== undefined
+        ? { prdCardWidth: options.prdCardWidth }
+        : {}),
       ...(options?.aiRequests ? { aiRequests: options.aiRequests } : {}),
       ...(options?.roomName !== undefined
         ? { roomName: options.roomName }
@@ -397,7 +422,6 @@ function connectWithSnapshot(
 
       decision: options?.decision ?? null,
       outcomePublished: options?.outcomePublished ?? false,
-      adoptionFocusNoteId: options?.adoptionFocusNoteId ?? null,
       carryovers: options?.carryovers ?? [],
       completedVoterIds: [],
       progress: options?.progress,
@@ -495,7 +519,7 @@ it("発表ごとの投資：投資つきの発表が始まると投票モード�
   });
   const session = () =>
     fireEvent.click(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
   session();
   fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
@@ -635,6 +659,56 @@ it("発表ごとの投資の結果：締め切ると順番の行と発表者が�
     expect(
       screen.getByRole("button", { name: "画面 1、投資の合計 $12" }),
     ).toBeInTheDocument();
+  } finally {
+    view.unmount();
+  }
+});
+
+it("フリーボードで画面を引きずって離すと、届く前も離した位置に描き、元の位置へ戻さず作り直さない（離した直後のちらつき）", () => {
+  const { view, socket } = connectWithSnapshot([], {
+    phase: { kind: "free" },
+    boardMode: "free",
+  });
+  const image = buildBoardImage({ x: 100, y: 100, width: 200, height: 100 });
+  try {
+    act(() => socket.simulateServerMessage({ type: "image:added", image }));
+    const card = screen.getByRole("button", { name: "画面 1" });
+    const frame = card.parentElement as HTMLElement;
+    expect(frame.style.left).toBe("100px");
+    fireEvent.pointerDown(card, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: 40, clientY: 20 });
+    fireEvent.pointerUp(card, { pointerId: 1, clientX: 40, clientY: 20 });
+    const sent = socket.sent
+      .map((raw) => JSON.parse(raw) as { type: string; placements?: unknown })
+      .filter((message) => message.type === "image:place");
+    expect(sent).toHaveLength(1);
+    const placement = (
+      sent[0]?.placements as { x: number; y: number }[] | undefined
+    )?.[0];
+    expect(placement).toBeDefined();
+    // 届く前から、離した位置に描く。
+    const after = screen.getByRole("button", { name: "画面 1" });
+    expect(after).toBe(card);
+    expect(frame.style.left).toBe(`${placement?.x}px`);
+    expect(frame.style.top).toBe(`${placement?.y}px`);
+    expect(frame.style.left).not.toBe("100px");
+    // 届いても同じ位置・同じ要素のまま。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "image:placed",
+        placements: [
+          {
+            imageId: image.id,
+            x: placement?.x ?? 0,
+            y: placement?.y ?? 0,
+            width: 200,
+            height: 100,
+          },
+        ],
+      }),
+    );
+    expect(screen.getByRole("button", { name: "画面 1" })).toBe(card);
+    expect(frame.style.left).toBe(`${placement?.x}px`);
   } finally {
     view.unmount();
   }
@@ -1497,6 +1571,11 @@ function dropPaletteSticker(kind: "subjective" | "objective"): void {
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  // jsdom にない hit test。シールを持って動かすと盤面がカーソルの下の付箋を調べる。
+  Object.defineProperty(document, "elementFromPoint", {
+    configurable: true,
+    value: () => null,
+  });
 });
 
 afterEach(() => {
@@ -1524,7 +1603,6 @@ describe("サーバーメッセージ → 画面反映", () => {
 
         decision: null,
         outcomePublished: false,
-        adoptionFocusNoteId: null,
         carryovers: [],
         completedVoterIds: [],
         timer: { status: "idle" },
@@ -1721,7 +1799,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(screen.getByDisplayValue("最初の付箋")).toBeInTheDocument();
   });
 
-  it("成果から続けたルームの snapshot で、決定の札と戻る道を出し、招待を出さない", () => {
+  it("成果から続けたルームの snapshot で、決定の札を出し、成果の画面へ戻る道と招待を出さない", () => {
     const continuation = buildRoomContinuation();
     connectWithSnapshot([], {
       phase: { kind: "free" },
@@ -1730,10 +1808,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     });
     const cards = screen.getByRole("group", { name: "成果から引き継いだ決定" });
     expect(within(cards).getAllByText(/決定/).length).toBeGreaterThan(0);
-    expect(screen.getByRole("link", { name: "成果の画面へ" })).toHaveAttribute(
-      "href",
-      `/completed-rooms/${continuation.originRoomId}?view=page`,
-    );
+    expect(screen.queryByRole("link", { name: "成果の画面へ" })).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "ルームメニューを開く" }),
     );
@@ -1753,7 +1828,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     });
     screen.getByTestId("board-scroller").getBoundingClientRect = () =>
       new DOMRect(0, 0, 1280, 800);
-    fireEvent.click(screen.getByRole("button", { name: "PRD" }));
+    fireEvent.click(screen.getByRole("button", { name: "企画書" }));
     const places = () =>
       socket.sent
         .map((raw) => JSON.parse(raw) as { type: string })
@@ -1765,8 +1840,8 @@ describe("サーバーメッセージ → 画面反映", () => {
         card: { x: 0, y: 0 },
       }),
     );
-    expect(screen.getByRole("region", { name: "PRD" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "PRD" }));
+    expect(screen.getByRole("region", { name: "企画書" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "企画書" }));
     expect(places()).toHaveLength(1);
     vi.unstubAllGlobals();
   });
@@ -1788,11 +1863,11 @@ describe("サーバーメッセージ → 画面反映", () => {
         card: { x: 0, y: 0 },
       }),
     );
-    const card = screen.getByRole("region", { name: "PRD" });
+    const card = screen.getByRole("region", { name: "企画書" });
     fireEvent.click(
       within(card).getByRole("button", { name: "横に並べて開く" }),
     );
-    const side = screen.getByRole("complementary", { name: "PRD" });
+    const side = screen.getByRole("complementary", { name: "企画書" });
     // 手のひらツールのままでも、横の欄で押した操作は盤面のパンに取られない。
     fireEvent.click(screen.getByRole("button", { name: "手のひらツール" }));
     expect(
@@ -1803,8 +1878,105 @@ describe("サーバーメッセージ → 画面反映", () => {
     ).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "依頼文の雛形" }));
     expect(
-      screen.queryByRole("complementary", { name: "PRD" }),
+      screen.queryByRole("complementary", { name: "企画書" }),
     ).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("PRD の札の角を引くと左上の位置と幅を送り、届く前から引いた大きさで出す。入り直しても届いた幅で出す", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+      prdCard: { x: 40, y: 80 },
+      prdCardWidth: 720,
+    });
+    const card = screen.getByRole("region", { name: "企画書" });
+    expect(card).toHaveInlineStyle({ transform: "scale(2)" });
+    const corner = card.querySelector<HTMLElement>(
+      '[data-prd-card-corner="se"]',
+    );
+    if (!corner) throw new Error("角のつまみが無い");
+    fireEvent.pointerDown(corner, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(corner, { pointerId: 1, clientX: 5000, clientY: 0 });
+    fireEvent.pointerUp(corner, { pointerId: 1, clientX: 5000, clientY: 0 });
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string })
+        .filter((message) => message.type === "prd-card:resize"),
+    ).toEqual([
+      { type: "prd-card:resize", x: 40, y: 80, width: PRD_CARD_MAX_WIDTH },
+    ]);
+    const shown = {
+      transform: `scale(${PRD_CARD_MAX_WIDTH / PRD_CARD_WIDTH})`,
+    };
+    expect(card).toHaveInlineStyle(shown);
+    // 幅の知らせと、続けて届く位置だけの知らせ（前の版の画面向け）のどちらの後も、同じ大きさで出す。
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:resized",
+        card: { x: 40, y: 80 },
+        width: PRD_CARD_MAX_WIDTH,
+      }),
+    );
+    expect(card).toHaveInlineStyle(shown);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: 40, y: 80 },
+      }),
+    );
+    expect(card).toHaveInlineStyle(shown);
+    vi.unstubAllGlobals();
+  });
+
+  it("横の欄から「盤面で開く」で戻ると、盤面を小さく見ていても PRD の札が読める倍率まで寄る", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+    });
+    const viewport = screen.getByTestId("board-scroller");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 800);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: 0, y: 0 },
+      }),
+    );
+    const percent = () =>
+      Number(
+        screen
+          .getByRole("button", { name: /ズームを100%に戻す/ })
+          .textContent?.replace("%", ""),
+      );
+    // 続きのキャンバスでは、拡大・縮小は右下の地図の帯にある。
+    const zoomOut = screen.getByRole("button", { name: "キャンバスを縮小" });
+    for (let i = 0; i < 8; i++) {
+      fireEvent.click(zoomOut);
+      await act(async () => new Promise((done) => setTimeout(done, 50)));
+    }
+
+    await waitFor(() => expect(percent()).toBeLessThan(50));
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "企画書" })).getByRole(
+        "button",
+        {
+          name: "横に並べて開く",
+        },
+      ),
+    );
+    const side = screen.getByRole("complementary", { name: "企画書" });
+    fireEvent.click(within(side).getByRole("button", { name: "盤面で開く" }));
+    await waitFor(() => expect(percent()).toBeGreaterThanOrEqual(75));
     vi.unstubAllGlobals();
   });
 
@@ -1822,13 +1994,19 @@ describe("サーバーメッセージ → 画面反映", () => {
       continuation,
     });
     const cards = await screen.findByRole("list", {
-      name: "AI と PRD のカード",
+      name: "AI と企画書のカード",
     });
     expect(fetch).toHaveBeenCalledWith(
       `/api/completed-rooms/${continuation.originRoomId}/graph`,
       expect.anything(),
     );
     const card = within(cards).getByRole("button", { name: /3 画面で作ると/ });
+    const placed = () => {
+      let node: HTMLElement | null = card;
+      while (node && !node.style.left) node = node.parentElement;
+      return node;
+    };
+    const leftBefore = Number.parseFloat(placed()?.style.left ?? "");
     fireEvent.pointerDown(card, { pointerId: 1, clientX: 0, clientY: 0 });
     fireEvent.pointerMove(card, { pointerId: 1, clientX: 40, clientY: 0 });
     fireEvent.pointerUp(card, { pointerId: 1, clientX: 40, clientY: 0 });
@@ -1837,6 +2015,8 @@ describe("サーバーメッセージ → 画面反映", () => {
         .map((raw) => JSON.parse(raw) as { type: string })
         .filter((message) => message.type === "graph-card:move"),
     ).toHaveLength(1);
+    // 届く前も、離した位置に描く（元の位置へ戻ってちらつかない）。
+    expect(Number.parseFloat(placed()?.style.left ?? "")).toBe(leftBefore + 40);
     // 押して離すだけなら選ぶ。
     fireEvent.pointerDown(card, { pointerId: 2, clientX: 40, clientY: 0 });
     fireEvent.pointerUp(card, { pointerId: 2, clientX: 40, clientY: 0 });
@@ -1844,6 +2024,11 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(
       screen.getByRole("textbox", { name: "AI への指示" }),
     ).toBeInTheDocument();
+    // AI に渡すカードを紫の枠で光らせ、吹き出しへ紫の糸を引く（見た目だけの線）。
+    const threads = screen.getByTestId("board-ask-threads");
+    expect(threads).toHaveAttribute("aria-hidden", "true");
+    expect(threads.querySelectorAll("[data-ask-glow]")).toHaveLength(1);
+    expect(threads.querySelectorAll("[data-ask-thread]")).toHaveLength(1);
     vi.unstubAllGlobals();
   });
 
@@ -1860,7 +2045,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     screen.getByTestId("board-scroller").getBoundingClientRect = () =>
       new DOMRect(0, 0, 1280, 800);
     const map = await screen.findByRole("region", { name: "盤面の地図" });
-    const prd = within(map).getByRole("button", { name: "PRDへ移る" });
+    const prd = within(map).getByRole("button", { name: "企画書へ移る" });
     expect(prd).toHaveAttribute("data-empty", "true");
     expect(
       within(map).getByRole("button", { name: "成果へ移る" }),
@@ -1869,7 +2054,9 @@ describe("サーバーメッセージ → 画面反映", () => {
     fireEvent.click(prd);
     const start = await screen.findByTestId("board-area-start");
     expect(within(start).getAllByRole("button")).toHaveLength(1);
-    fireEvent.click(within(start).getByRole("button", { name: "PRD を開く" }));
+    fireEvent.click(
+      within(start).getByRole("button", { name: "企画書を開く" }),
+    );
     expect(
       socket.sent
         .map((raw) => JSON.parse(raw) as { type: string })
@@ -1879,7 +2066,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
-  it("成果の物の下に「成果」の台紙を敷き、そばの次の道の札から保存・共有・PRD へ進める。使い始めた道の札は出さない", async () => {
+  it("成果の物の下に「成果」の台紙を敷き、そばの次の道の札から保存・共有・PRD へ進める。使い始めた後も札は 3 つとも残す", async () => {
     const continuation = buildRoomContinuation();
     vi.stubGlobal(
       "fetch",
@@ -1902,7 +2089,7 @@ describe("サーバーメッセージ → 画面反映", () => {
       new DOMRect(0, 0, 1280, 800);
     const rim = await screen.findByTestId("outcome-rim");
     expect(rim).toHaveTextContent("成果");
-    for (const name of ["持って帰る", "モックアップを考える", "PRD を作る"])
+    for (const name of ["持って帰る", "画面案を考える", "企画書を作る"])
       expect(screen.getByRole("button", { name })).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "持って帰る" }));
@@ -1924,7 +2111,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    fireEvent.click(screen.getByRole("button", { name: "PRD を作る" }));
+    fireEvent.click(screen.getByRole("button", { name: "企画書を作る" }));
     expect(
       socket.sent
         .map((raw) => JSON.parse(raw) as { type: string })
@@ -1936,10 +2123,83 @@ describe("サーバーメッセージ → 画面反映", () => {
         card: { x: 4000, y: 0 },
       }),
     );
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "PRD を作る" })).toBeNull(),
+    await screen.findByRole("region", { name: "企画書" });
+    for (const name of ["持って帰る", "画面案を考える", "企画書を作る"])
+      expect(screen.getByRole("button", { name })).toBeVisible();
+    // 置いた後に押しても、PRD の札をもう 1 枚置かない（置いた札へ寄る）。
+    fireEvent.click(screen.getByRole("button", { name: "企画書を作る" }));
+    expect(
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string })
+        .filter((message) => message.type === "prd-card:place"),
+    ).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("次の道の札から PRD を作ると、届いた PRD の 1 枚が丸ごと画面に入るように寄る", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
     );
-    expect(screen.getByRole("button", { name: "持って帰る" })).toBeVisible();
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+    });
+    screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 1280, 800);
+    await screen.findByTestId("outcome-rim");
+    // 大きく寄せて見ていても、作った 1 枚が切れない。
+    const zoomIn = screen.getByRole("button", { name: "キャンバスを拡大" });
+    for (let i = 0; i < 6; i++) {
+      fireEvent.click(zoomIn);
+      await act(async () => new Promise((done) => setTimeout(done, 50)));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "企画書を作る" }));
+    const [placed] = socket.sent
+      .map((raw) => JSON.parse(raw) as { type: string; x: number; y: number })
+      .filter((message) => message.type === "prd-card:place");
+    if (!placed) throw new Error("企画書の札を置く要求が無い");
+    act(() =>
+      socket.simulateServerMessage({
+        type: "prd-card:updated",
+        card: { x: placed.x, y: placed.y },
+      }),
+    );
+    const canvas = screen.getByTestId("board-canvas");
+    const onScreen = () => {
+      const [, tx = "0", ty = "0"] =
+        /translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(
+          canvas.style.transform,
+        ) ?? [];
+      const zoom = Number(
+        canvas.style.transform.match(/scale\(([^)]+)\)/)?.[1] ?? 1,
+      );
+      const left = Number(tx) + placed.x * zoom;
+      const top = Number(ty) + placed.y * zoom;
+      return {
+        left,
+        top,
+        right: left + PRD_CARD_WIDTH * zoom,
+        bottom: top + PRD_CARD_HEIGHT * zoom,
+      };
+    };
+    await waitFor(() => {
+      const rect = onScreen();
+      expect(rect.left).toBeGreaterThanOrEqual(0);
+      expect(rect.top).toBeGreaterThanOrEqual(0);
+      expect(rect.right).toBeLessThanOrEqual(1280);
+      expect(rect.bottom).toBeLessThanOrEqual(800);
+    });
     vi.unstubAllGlobals();
   });
 
@@ -1974,7 +2234,9 @@ describe("サーバーメッセージ → 画面反映", () => {
         seen: true,
       }),
     );
-    fireEvent.click(within(dialog).getByRole("button", { name: "PRD を作る" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "企画書を作る" }),
+    );
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull(),
     );
@@ -1987,6 +2249,45 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(screen.getByRole("button", { name: "持って帰る" })).toBeVisible();
     vi.unstubAllGlobals();
   });
+
+  it.each([
+    ["持って帰る", "成果を保存・共有する"],
+    ["成果を保存・共有する", "成果を保存・共有する"],
+    ["次の一歩と検証の道具", "次の一歩と検証の道具"],
+  ])(
+    "盤面の「%s」から開いた欄を Esc で閉じると、開いたボタンへフォーカスが戻る",
+    async (buttonName, dialogName) => {
+      const continuation = buildRoomContinuation();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) =>
+          String(input).endsWith(
+            `/api/completed-rooms/${continuation.originRoomId}`,
+          )
+            ? Response.json(
+                completedRoomFixture({ roomId: continuation.originRoomId }),
+              )
+            : new Response(null, { status: 404 }),
+        ),
+      );
+      connectWithSnapshot([], {
+        phase: { kind: "free" },
+        boardMode: "free",
+        continuation,
+      });
+      const button = await screen.findByRole("button", { name: buttonName });
+      button.focus();
+      fireEvent.click(button);
+      const dialog = await screen.findByRole("dialog", { name: dialogName });
+      await waitFor(() =>
+        expect(dialog.contains(document.activeElement)).toBe(true),
+      );
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(button).toHaveFocus());
+      vi.unstubAllGlobals();
+    },
+  );
 
   it("2 人目には始まった道に見本を添え、「持って帰る」で保存・共有の 1 枚へ移る", async () => {
     const continuation = buildRoomContinuation();
@@ -2012,12 +2313,12 @@ describe("サーバーメッセージ → 画面反映", () => {
     const dialog = await screen.findByRole("dialog", { name: "一区切り！" });
     expect(
       within(dialog)
-        .getByRole("button", { name: /PRD を作る/ })
+        .getByRole("button", { name: /企画書を開く/ })
         .querySelector("[data-path-thumb]"),
     ).not.toBeNull();
     expect(
       within(dialog)
-        .getByRole("button", { name: "モックアップを考える" })
+        .getByRole("button", { name: "画面案を考える" })
         .querySelector("[data-path-thumb]"),
     ).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "持って帰る" }));
@@ -2029,6 +2330,11 @@ describe("サーバーメッセージ → 画面反映", () => {
     );
     await waitFor(() =>
       expect(exportDialog.contains(document.activeElement)).toBe(true),
+    );
+    // 開いたボタンは「一区切り！」ごと消えているので、盤面に残る同じ道の札へ戻す。
+    fireEvent.keyDown(exportDialog, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "持って帰る" })).toHaveFocus(),
     );
     vi.unstubAllGlobals();
   });
@@ -2124,6 +2430,172 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it("カレンダーの予定から戻ってきた成果の盤面では、次の一歩と検証の道具を開いて「おかえりなさい」を出す。印は 1 度だけ読む", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith(`/api/completed-rooms/${continuation.originRoomId}`))
+          return Response.json(
+            completedRoomFixture({ roomId: continuation.originRoomId }),
+          );
+        if (url.includes("/follow-through"))
+          return Response.json(followThroughResponseFixture());
+        return new Response(null, { status: 404 });
+      }),
+    );
+    rememberCheckInReturn(continuation.originRoomId);
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+    });
+    const dialog = await screen.findByRole("dialog", {
+      name: "次の一歩と検証の道具",
+    });
+    expect(await within(dialog).findByText(/おかえりなさい/)).toBeVisible();
+    expect(consumeCheckInReturn(continuation.originRoomId)).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it("カレンダーから戻った人がまだ一区切りを見ていなくても、窓を重ねず、道具を閉じてから一区切りを出す", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith(`/api/completed-rooms/${continuation.originRoomId}`))
+          return Response.json(
+            completedRoomFixture({ roomId: continuation.originRoomId }),
+          );
+        if (url.includes("/follow-through"))
+          return Response.json(followThroughResponseFixture());
+        return new Response(null, { status: 404 });
+      }),
+    );
+    rememberCheckInReturn(continuation.originRoomId);
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: false,
+    });
+    screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 1280, 800);
+    const tools = await screen.findByRole("dialog", {
+      name: "次の一歩と検証の道具",
+    });
+    expect(await within(tools).findByText(/おかえりなさい/)).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull();
+    fireEvent.keyDown(tools, { key: "Escape" });
+    expect(
+      await screen.findByRole("dialog", { name: "一区切り！" }),
+    ).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    { width: 390, height: 844, shown: "決めた札を幅いっぱいに出す" },
+    { width: 1280, height: 800, shown: "次に試すことと道の札まで全体を収める" },
+  ])(
+    "成果を開いた直後、幅 $width のとき、$shown",
+    async ({ width, height }) => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query === PHONE_BOARD_QUERY && width < 640,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      const continuation = buildRoomContinuation();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.endsWith(`/api/completed-rooms/${continuation.originRoomId}`))
+            return Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            );
+          if (url.includes("/follow-through"))
+            return Response.json(followThroughResponseFixture());
+          return new Response(null, { status: 404 });
+        }),
+      );
+      onTestFinished(() => {
+        window.matchMedia = original;
+        vi.unstubAllGlobals();
+      });
+      connectWithSnapshot([], {
+        phase: { kind: "free" },
+        boardMode: "free",
+        continuation,
+        outcomeBreakSeen: true,
+      });
+      screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+        new DOMRect(0, 0, width, height);
+      const canvas = screen.getByTestId("board-canvas");
+      const cards = continuationStackBounds(continuation);
+      const steps = outcomeItemRects(continuation, [], ["nextSteps"]).get(
+        "nextSteps",
+      );
+      if (!cards || !steps) throw new Error("成果の札がない");
+      await screen.findByTestId("outcome-rim");
+      const camera = () => {
+        const [x = 0, , , zoom = 0] = (
+          canvas.style.transform.match(/-?[\d.]+(?=px|\))/g) ?? []
+        ).map(Number);
+        return { x, zoom };
+      };
+      // 合わせる前は等倍。
+      await waitFor(() => expect(camera().zoom).toBeLessThan(1));
+      const { x, zoom } = camera();
+      // 決めた札は、どの幅でも左右が画面に入る。
+      expect(cards.x * zoom + x).toBeGreaterThanOrEqual(0);
+      expect((cards.x + cards.width) * zoom + x).toBeLessThanOrEqual(width);
+      if (width < 640) expect(cards.width * zoom).toBeGreaterThan(width * 0.6);
+      else {
+        const rim = outcomeRimBounds([cards, steps]);
+        const tag = rim && nextPathTags(rim)[0]?.bounds;
+        if (!tag) throw new Error("道の札がない");
+        expect(steps.x * zoom + x).toBeGreaterThanOrEqual(0);
+        expect((tag.x + tag.width) * zoom + x).toBeLessThanOrEqual(width);
+      }
+    },
+  );
+
+  it("ほかの成果の印では、次の一歩と検証の道具を開かない", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    const other = "99999999-9999-4999-8999-999999999999";
+    rememberCheckInReturn(other);
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+    });
+    await screen.findByTestId("outcome-rim");
+    expect(
+      screen.queryByRole("dialog", { name: "次の一歩と検証の道具" }),
+    ).toBeNull();
+    expect(consumeCheckInReturn(other)).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
   it("盤面の「持って帰る」で出る成果のコピーは、成果の画面と同じ決めた内容と次の一歩から作る", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T10:00:00+09:00"));
@@ -2148,7 +2620,7 @@ describe("サーバーメッセージ → 画面反映", () => {
       configurable: true,
       value: { writeText },
     });
-    // 成果の画面と同じ組み立て（completed-room-detail-view）で、保存・共有の部品に渡す。
+    // 成果を読むだけの表示と同じ組み立て（completed-outcome-view）で、保存・共有の部品に渡す。
     const pageOutcome = {
       issue: completed.decisions.find((d) => d.phase === 1)?.content ?? null,
       hmw: completed.decisions.find((d) => d.phase === 2)?.content ?? null,
@@ -2309,7 +2781,7 @@ describe("サーバーメッセージ → 画面反映", () => {
 
   it("続きのキャンバスでないフリーボードには「PRD」を出さない", () => {
     connectWithSnapshot([], { phase: { kind: "free" }, boardMode: "free" });
-    expect(screen.queryByRole("button", { name: "PRD" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "企画書" })).toBeNull();
   });
 
   it("snapshotの2軸マップを描画し、広さ変更をRoomDOへ送る", () => {
@@ -2507,7 +2979,9 @@ describe("サーバーメッセージ → 画面反映", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5),
     });
-    expect(screen.getByText("決定するモード")).toBeInTheDocument();
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-adopt-mode",
+    );
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 最初の付箋" }),
@@ -2516,6 +2990,31 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(socket.sent).toContain(
       JSON.stringify({ type: "note:decide", noteId: NOTE_ID }),
     );
+  });
+
+  it("決選投票は選んだ付箋と今の工程を phase:runoff で送り、予告が届くまで押せなくする", () => {
+    const secondId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const { socket } = connectWithSnapshot(
+      [
+        protocolNote(),
+        protocolNote({ id: secondId, content: "二つ目の付箋", x: 400 }),
+      ],
+      { phase: buildPhaseStep(5) },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "決選投票" }));
+    expect(socket.sent).toEqual([]);
+    const start = within(screen.getByTestId("runoff-picking-bar")).getByRole(
+      "button",
+      { name: "始める" },
+    );
+    fireEvent.click(start);
+    expectSent(socket, {
+      type: "phase:runoff",
+      expectedPhase: buildPhaseStep(5),
+      expectedRevision: 0,
+      candidateNoteIds: [NOTE_ID, secondId],
+    });
+    expect(start).toBeDisabled();
   });
 
   it("最終案の決定後もボードを保ち、ホストの完了操作と公開通知で成果を表示する", () => {
@@ -2551,47 +3050,98 @@ describe("サーバーメッセージ → 画面反映", () => {
     ).toBeVisible();
   });
 
-  it("結果ステップの候補 hover・leave を adoption-focus:update として即時送信する", () => {
+  // 「決定する」モードは各自の画面だけが持つ。ほかの参加者へ届くのは決定そのものだけ。
+  it("決定するモードで候補に乗せても、ほかの参加者へ何も送らない", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5),
     });
-    expect(screen.getByText("決定するモード")).toBeInTheDocument();
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-adopt-mode",
+    );
     const target = screen.getByRole("button", {
       name: "採用する付箋: 最初の付箋",
     });
+    const sentBefore = socket.sent.length;
 
     fireEvent.pointerEnter(target);
-    expect(socket.sent).toContain(
-      JSON.stringify({ type: "adoption-focus:update", noteId: NOTE_ID }),
-    );
     fireEvent.pointerLeave(target);
-    expect(socket.sent).toContain(
-      JSON.stringify({ type: "adoption-focus:update", noteId: null }),
-    );
+    fireEvent.focus(target);
+    fireEvent.blur(target);
+    fireEvent.click(screen.getByRole("button", { name: "通常" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
+
+    expect(socket.sent.slice(sentBefore)).toEqual([]);
   });
 
-  it("参加者はサーバーから受けた採用フォーカスだけを点線表示する", () => {
+  it("普通のモードに切り替えた人は、ほかの人が決定して取り消しても普通のモードのまま、決定は画面に出る", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5),
     });
+    fireEvent.click(screen.getByRole("button", { name: "通常" }));
+    expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
+      "data-adopt-mode",
+    );
 
+    act(() =>
+      socket.simulateServerMessage({
+        type: "decision:updated",
+        decision: { phase: 1, noteId: NOTE_ID, decidedBy: OTHER_USER_ID },
+      }),
+    );
+    expect(screen.getByTestId("note-card")).toHaveAttribute(
+      "data-decided",
+      "true",
+    );
+    act(() =>
+      socket.simulateServerMessage({
+        type: "decision:updated",
+        decision: null,
+      }),
+    );
+
+    expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
+      "data-adopt-mode",
+    );
+    expect(screen.getByRole("button", { name: "決定" })).toBeInTheDocument();
+  });
+
+  it("決定するモードのままの人は、ほかの人が決定して取り消すと、決定するモードで選び直せる", () => {
+    const { socket } = connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(5),
+    });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "decision:updated",
+        decision: { phase: 1, noteId: NOTE_ID, decidedBy: OTHER_USER_ID },
+      }),
+    );
+    expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
+      "data-adopt-mode",
+    );
+    act(() =>
+      socket.simulateServerMessage({
+        type: "decision:updated",
+        decision: null,
+      }),
+    );
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-adopt-mode",
+    );
+  });
+
+  it("ほかの参加者から注目の知らせが届いても、付箋に何も出さない", () => {
+    const { socket } = connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(5),
+    });
+    // 入れ替えの途中の RoomDO が配ることがある。
     act(() =>
       socket.simulateServerMessage({
         type: "adoption-focus:updated",
         noteId: NOTE_ID,
       }),
     );
-    expect(screen.getByTestId("note-card")).toHaveAttribute(
+    expect(screen.getByTestId("note-card")).not.toHaveAttribute(
       "data-adoption-focused",
-      "true",
-    );
-    expect(
-      screen
-        .getByTestId("note-card")
-        .querySelector('[data-slot="sticky-note-paper"]'),
-    ).toHaveInlineStyle({ outline: "3px dashed var(--ib-color-state-focus)" });
-    expect(socket.sent).not.toContain(
-      JSON.stringify({ type: "adoption-focus:update", noteId: NOTE_ID }),
     );
   });
 
@@ -2640,7 +3190,11 @@ describe("サーバーメッセージ → 画面反映", () => {
       "data-excluded",
       "true",
     );
-    expect(screen.getByRole("button", { name: /^除外を戻す/ })).toBeDisabled();
+    // 確定までは同じ付箋の操作を止める（フォーカスを保つため disabled にはしない）。
+    expect(screen.getByRole("button", { name: /^除外を戻す/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(
       screen.queryByRole("button", { name: /採用する付箋:/ }),
     ).not.toBeInTheDocument();
@@ -4482,7 +5036,6 @@ describe("保存待ちを伴わない工程進行", () => {
     trigger: "member" as const,
     initiatorUserId: "22222222-2222-4222-8222-222222222222",
     endsAt: Date.now() + 5000,
-    durationMs: 5000,
   };
 
   it("「次のステップへ」への返事として予告が届いたら、送信中を解除して予告の帯を出す", () => {
@@ -4747,6 +5300,163 @@ describe("Step 2-1（問いの個人執筆）", () => {
       document.querySelector("[data-phase-transitioning]"),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("課題から問いへ移る間、左の枠に直前の課題の盤面の写しを置き、本物の盤面は同じ要素のまま移る先の枠に入れる", () => {
+    const { socket } = connectWithSnapshot(
+      [protocolNote({ content: "課題の盤面に貼った付箋" })],
+      {
+        phase: buildPhaseStep(5, 1),
+        carryovers: [buildCarryover({ content: "宿題を後回しにしてしまう" })],
+      },
+    );
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const board = screen.getByTestId("board-frame");
+
+    act(() => {
+      // フェーズの境界では、RoomDO は次のフェーズの snapshot を先に送り直す。
+      socket.simulateServerMessage({
+        type: "snapshot",
+        moveProtocolVersion: 1,
+        noteCreateProtocolVersion: 1,
+        phaseRevision: 1,
+        notes: [],
+        members: [],
+        phase: buildPhaseStep(1, 2),
+        sharing: null,
+        decision: null,
+        outcomePublished: false,
+        carryovers: [buildCarryover({ content: "宿題を後回しにしてしまう" })],
+        completedVoterIds: [],
+        timer: {
+          status: "running",
+          endsAt: Date.now() + 60_000,
+          durationMs: 60_000,
+        },
+        serverNow: Date.now(),
+      });
+      socket.simulateServerMessage({
+        type: "phase:updated",
+        phase: buildPhaseStep(1, 2),
+        phaseRevision: 1,
+        decision: null,
+      });
+    });
+
+    // 本物の盤面はもう問いの盤面で、前の付箋は無い。写しだけが直前の課題の盤面を持つ。
+    expect(screen.getByTestId("board-frame")).toBe(board);
+    expect(board).not.toHaveTextContent("課題の盤面に貼った付箋");
+    const stage = board.closest<HTMLElement>(
+      '[data-phase-transition-stage="active"]',
+    );
+    if (!stage) throw new Error("盤面が移る動きの中に無い");
+    expect(stage).toHaveAttribute("data-to", "2");
+    const fromFrame = stage.querySelector<HTMLElement>('[data-role="from"]');
+    if (!fromFrame) throw new Error("移る元の枠が無い");
+    expect(
+      within(fromFrame).getByText("課題の盤面に貼った付箋"),
+    ).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(PHASE_TRANSITION_MS);
+    });
+
+    expect(screen.getByTestId("board-frame")).toBe(board);
+    expect(
+      board.closest('[data-phase-transition-stage="active"]'),
+    ).not.toBeInTheDocument();
+  });
+
+  it("問いからアイデアへ移る間に測り直しても、上の進行バーは動き終えたときの盤面のヒントくんの位置で置く", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: buildPhaseStep(4, 2),
+      carryovers: [
+        buildCarryover({ phase: 1, content: "宿題を後回しにしてしまう" }),
+      ],
+    });
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    // 動きの間は盤面の層を等倍のまま右へ 1536px ずらした所に置く（動き始めの姿）。
+    // 盤面の中のヒントくんも同じだけずれ、盤面の外の HUD はずれない。
+    const inMovingLayer = (element: HTMLElement) =>
+      element.closest('[data-phase-transition-layer="active"]') !== null;
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
+      function (this: HTMLElement) {
+        if (this.dataset.phaseTransitionLayer === "active") return 1280;
+        return this.dataset.testid === "board-step-bar" ? 400 : 0;
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        if (this.dataset.phaseTransitionLayer === "active")
+          return new DOMRect(1536, 0, 1280, 800);
+        if (this.dataset.phaseTransitionStage === "active")
+          return new DOMRect(0, 0, 1280, 800);
+        const shift = inMovingLayer(this) ? 1536 : 0;
+        switch (this.dataset.testid) {
+          case "board-header-row":
+            return new DOMRect(0, 0, 1280, 60);
+          case "board-control-hud":
+            return new DOMRect(1000, 12, 268, 56);
+          case "board-character":
+            return new DOMRect(400 + shift, 12, 48, 48);
+          default:
+            return new DOMRect(0, 0, 0, 0);
+        }
+      },
+    );
+
+    act(() => {
+      socket.simulateServerMessage({
+        type: "snapshot",
+        moveProtocolVersion: 1,
+        noteCreateProtocolVersion: 1,
+        phaseRevision: 1,
+        notes: [],
+        members: [],
+        phase: buildPhaseStep(1, 3),
+        sharing: null,
+        decision: null,
+        outcomePublished: false,
+        carryovers: [
+          buildCarryover({ phase: 1, content: "宿題を後回しにしてしまう" }),
+          buildCarryover({
+            phase: 2,
+            content: "どうすれば宿題を先に始められるか",
+          }),
+        ],
+        completedVoterIds: [],
+        timer: {
+          status: "running",
+          endsAt: Date.now() + 60_000,
+          durationMs: 60_000,
+        },
+        serverNow: Date.now(),
+      });
+      socket.simulateServerMessage({
+        type: "phase:updated",
+        phase: buildPhaseStep(1, 3),
+        phaseRevision: 1,
+        decision: null,
+      });
+    });
+    const character = screen.getByTestId("board-character");
+    expect(inMovingLayer(character)).toBe(true);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    // 動き終えたときのヒントくんの右（448px）から 12px 空けた所。動きの途中の位置（1996px）へ逃がさない。
+    expect(
+      screen
+        .getByTestId("board-header-row")
+        .style.getPropertyValue("--board-step-bar-left"),
+    ).toBe("460px");
   });
 
   it("持ち越された決定課題を表示する", () => {
@@ -5846,6 +6556,42 @@ describe("ルームメニューの本人情報操作", () => {
   });
 });
 
+describe("成果を残して成果の盤面へ移るとき", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({}, { status: 404 })),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const finished = (outcomePublished: boolean) =>
+    connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(5, 3),
+      timer: { status: "ended", durationMs: 600_000 },
+      decision: { phase: 3, noteId: NOTE_ID, decidedBy: USER_ID },
+      carryovers: [
+        buildCarryover({ phase: 1, content: "課題" }),
+        buildCarryover({ phase: 2, content: "問い" }),
+      ],
+      outcomePublished,
+      outcomeOpening: <div data-testid="outcome-opening" />,
+    });
+
+  it("成果を残したら、移る先の盤面が開くまで、ページから渡された待ちの画面をかぶせる", async () => {
+    finished(true);
+    expect(await screen.findByTestId("outcome-opening")).toBeInTheDocument();
+    expect(navigationMocks.replace).toHaveBeenCalledWith(
+      `/completed-rooms/${ROOM_ID}`,
+    );
+  });
+
+  it("成果を残す前は、待ちの画面を出さない", () => {
+    finished(false);
+    expect(screen.queryByTestId("outcome-opening")).not.toBeInTheDocument();
+  });
+});
+
 describe("成果を残したあとの AI", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -6207,7 +6953,7 @@ describe("フリーボード", () => {
     // 工程を前提にした「次にすること」は置かない。
     expect(screen.queryByRole("button", { name: "次にすること" })).toBeNull();
     fireEvent.click(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "決定する" }));
     expect(screen.getByText("決定するモード")).toBeInTheDocument();
@@ -6256,7 +7002,7 @@ describe("フリーボード", () => {
     });
     const open = () =>
       fireEvent.click(
-        screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+        screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
       );
     open();
     fireEvent.click(screen.getByRole("button", { name: "決定を取り消す" }));
@@ -6328,13 +7074,89 @@ describe("フリーボード", () => {
     expect(screen.getByRole("button", { name: "成果をコピー" })).toBeEnabled();
   });
 
+  it("案が 8 枚出ると、キャラが投票を差し出し、押すと右上の欄を開く", () => {
+    vi.useFakeTimers();
+    try {
+      connectWithSnapshot(
+        Array.from({ length: 8 }, (_, index) =>
+          protocolNote({
+            id: `00000000-0000-4000-8000-00000000010${index}`,
+            content: `案${index + 1}`,
+          }),
+        ),
+        { phase: { kind: "free" }, timer: { status: "idle" } },
+      );
+      act(() => vi.advanceTimersByTime(2_000));
+      const offer = screen.getByTestId("board-character-bubble");
+      expect(offer).toHaveTextContent("案が8枚出たね。そろそろ1つ選ぶ？");
+      fireEvent.click(within(offer).getByRole("button", { name: "投票" }));
+      const panel = screen.getByRole("dialog", {
+        name: "タイマー・投票・決定",
+      });
+      expect(
+        within(panel).getByRole("button", { name: "投票を始める" }),
+      ).toBeEnabled();
+      expect(screen.queryByTestId("board-character-bubble")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    { label: "付箋が無い", count: 0 },
+    { label: "案が 8 枚ある", count: 8 },
+  ])(
+    "成果から続けたルームでは、$labelときも、キャラが次の道具を差し出さない",
+    ({ count }) => {
+      vi.useFakeTimers();
+      try {
+        connectWithSnapshot(
+          Array.from({ length: count }, (_, index) =>
+            protocolNote({
+              id: `00000000-0000-4000-8000-00000000010${index}`,
+              content: `案${index + 1}`,
+            }),
+          ),
+          {
+            phase: { kind: "free" },
+            timer: { status: "idle" },
+            continuation: buildRoomContinuation(),
+          },
+        );
+        act(() => vi.advanceTimersByTime(2_000));
+        expect(screen.queryByTestId("board-character-bubble")).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("フリーボードに付箋が無いと、キャラが付箋を書くことを差し出す", () => {
+    vi.useFakeTimers();
+    try {
+      connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      act(() => vi.advanceTimersByTime(2_000));
+      expect(
+        within(screen.getByTestId("board-character-bubble")).getByRole(
+          "button",
+          { name: "付箋を書く" },
+        ),
+      ).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("付箋が無いうちは、決定するモードに入れない", () => {
     connectWithSnapshot([], {
       phase: { kind: "free" },
       timer: { status: "idle" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     expect(screen.getByRole("button", { name: "決定する" })).toBeDisabled();
   });
@@ -6353,14 +7175,16 @@ describe("フリーボード", () => {
     expect(screen.queryByTestId("vote-palette-hud")).toBeNull();
     const session = () =>
       fireEvent.click(
-        screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+        screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
       );
 
     session();
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
-    ).toHaveAccessibleName(/投票中/);
+      screen.getByRole("button", {
+        name: "タイマー・投票・決定、05:00、投票中",
+      }),
+    ).toBeInTheDocument();
     const palette = within(screen.getByTestId("vote-palette-hud")).getByRole(
       "region",
       { name: "投票パレット" },
@@ -6387,7 +7211,11 @@ describe("フリーボード", () => {
       expect.objectContaining({ noteId: NOTE_ID, kind: "objective" }),
     ]);
 
-    session();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "タイマー・投票・決定、05:00、投票中",
+      }),
+    );
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
         name: "投票を終える",
@@ -6403,7 +7231,7 @@ describe("フリーボード", () => {
       timer: { status: "idle" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
 
@@ -6413,8 +7241,10 @@ describe("フリーボード", () => {
       }),
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
-    ).toHaveAccessibleName(/投票中/);
+      screen.getByRole("button", {
+        name: "タイマー・投票・決定、05:00、投票中",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("ペンを持っていても「投票を始める」でペンを置いて投票に入り、ペンに持ち替えると投票から抜ける", () => {
@@ -6425,7 +7255,7 @@ describe("フリーボード", () => {
     const controls = within(screen.getByTestId("canvas-zoom-controls"));
     fireEvent.click(controls.getByRole("button", { name: /ペン/ }));
     fireEvent.click(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(screen.getByTestId("vote-palette-hud")).toBeInTheDocument();
@@ -6444,7 +7274,7 @@ describe("フリーボード", () => {
     const controls = within(screen.getByTestId("canvas-zoom-controls"));
     fireEvent.click(controls.getByRole("button", { name: /ペン/ }));
     fireEvent.click(
-      screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
@@ -6531,6 +7361,34 @@ describe("フリーボード", () => {
     expect(screen.getByRole("button", { name: "板に出す" })).toBeDisabled();
   });
 
+  it("置いた図形を元に戻した後のやり直すボタンは、移動ではなくやり直すと名乗る", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 120, clientY: 90 });
+    const added = socket.sent
+      .map((raw) => JSON.parse(raw))
+      .find((message) => message.type === "shape:add");
+    act(() =>
+      socket.simulateServerMessage({
+        type: "shape:added",
+        shape: { ...added.shape, authorId: USER_ID, z: 1 },
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
+    act(() =>
+      socket.simulateServerMessage({
+        type: "shape:deleted",
+        shapeIds: [added.shape.id],
+      }),
+    );
+    expect(screen.getByRole("button", { name: "やり直す" })).toBeEnabled();
+  });
+
   it("ペンを選ぶと書く欄の代わりにペンの道具が出て、描き終えた線を送る。届いた線は板に描く", () => {
     const line = {
       id: "99999999-9999-4999-8999-999999999999",
@@ -6579,7 +7437,7 @@ describe("フリーボード", () => {
     expect(added[0].stroke.points.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("選んだ色で描いて送り、取り消しは自分が最後に描いた線を 1 回だけ消す。つながっていない間は描けない", () => {
+  it("選んだ色で描いて送り、取り消しは描いた順の新しいほうから 1 本ずつ消す。つながっていない間は描けない", () => {
     const mine = {
       id: "88888888-8888-4888-8888-888888888888",
       authorId: USER_ID,
@@ -6615,12 +7473,19 @@ describe("フリーボード", () => {
       sent().filter((message) => message.type === "stroke:add")[0].stroke,
     ).toMatchObject({ color: "red" });
 
-    const undo = screen.getByRole("button", { name: "自分の線を取り消す" });
+    const drawnId = sent().filter((message) => message.type === "stroke:add")[0]
+      .stroke.id;
+    const undo = screen.getByRole("button", { name: "ペンの操作を取り消す" });
     fireEvent.click(undo);
     fireEvent.click(undo);
-    expect(
-      sent().filter((message) => message.type === "stroke:delete"),
-    ).toEqual([{ type: "stroke:delete", strokeId: mine.id }]);
+    fireEvent.click(undo);
+    // この画面で描いた線を先に消し、次に、入る前から板にある自分の最後の線を消す。それより前は戻さない。
+    expect(sent().filter((message) => message.type === "stroke:erase")).toEqual(
+      [
+        { type: "stroke:erase", strokeIds: [drawnId] },
+        { type: "stroke:erase", strokeIds: [mine.id] },
+      ],
+    );
 
     act(() => socket.simulateUnexpectedClose());
     fireEvent.pointerDown(screen.getByTestId("pen-surface"), {
@@ -6642,6 +7507,83 @@ describe("フリーボード", () => {
     expect(
       sent().filter((message) => message.type === "stroke:add"),
     ).toHaveLength(1);
+  });
+
+  it("消しゴムでなぞった線はその場で薄くなり、離すとまとめて 1 回で消え、1 回の取り消しで全部戻る", () => {
+    const lines = [
+      "77777777-7777-4777-8777-777777777771",
+      "77777777-7777-4777-8777-777777777772",
+    ].map((id, index) => ({
+      id,
+      authorId: OTHER_USER_ID,
+      color: "blue" as const,
+      width: 4 as const,
+      points: [0, 100 + index * 40, 400, 100 + index * 40],
+    }));
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+    });
+    for (const line of lines)
+      act(() =>
+        socket.simulateServerMessage({ type: "stroke:added", stroke: line }),
+      );
+    fireEvent.click(screen.getByRole("button", { name: "ペン" }));
+    fireEvent.click(screen.getByRole("button", { name: "消しゴム" }));
+    const surface = screen.getByTestId("pen-surface");
+    surface.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
+    const sent = () => socket.sent.map((raw) => JSON.parse(raw));
+    const strokePath = (id: string) =>
+      screen
+        .getAllByTestId("board-stroke")
+        .find((path) => path.getAttribute("data-stroke-id") === id);
+
+    // 2 本を縦に横切る。
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      button: 0,
+      clientX: 200,
+      clientY: 0,
+    });
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      clientX: 200,
+      clientY: 800,
+    });
+    const marks = screen.getByTestId("eraser-marks").textContent ?? "";
+    for (const line of lines) {
+      expect(marks).toContain(line.id);
+      expect(strokePath(line.id)).toBeDefined();
+    }
+    expect(sent().some((message) => message.type === "stroke:erase")).toBe(
+      false,
+    );
+
+    fireEvent.pointerUp(surface, { pointerId: 1 });
+    const erases = sent().filter((message) => message.type === "stroke:erase");
+    expect(erases).toHaveLength(1);
+    expect([...erases[0].strokeIds].sort()).toEqual(
+      lines.map((line) => line.id).sort(),
+    );
+    for (const line of lines)
+      act(() =>
+        socket.simulateServerMessage({
+          type: "stroke:deleted",
+          strokeId: line.id,
+        }),
+      );
+    expect(screen.queryAllByTestId("board-stroke")).toHaveLength(0);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "ペンの操作を取り消す" }),
+    );
+    const restores = sent().filter(
+      (message) => message.type === "stroke:restore",
+    );
+    expect(restores).toHaveLength(1);
+    expect([...restores[0].strokeIds].sort()).toEqual(
+      lines.map((line) => line.id).sort(),
+    );
   });
 
   // フリーボードにはタイマーが無く、いつも止まった（idle）ままになる。止まったタイマーで
@@ -6760,7 +7702,7 @@ describe("フリーボード", () => {
     it("投票モードの間は、選んだ付箋の Tab・Enter で書きかけを出さない", () => {
       free();
       fireEvent.click(
-        screen.getByRole("button", { name: /タイマー・投票・決定/ }),
+        screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
       );
       fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
       pressNote(0);
@@ -6901,37 +7843,6 @@ describe("フリーボード", () => {
       expect(peekPendingMindMapCenter(ROOM_ID)).toBe(false);
     });
 
-    it("枝の道具を切った部屋では、置いた付箋を選ばず、後で枝を戻しても選択を奪わない", () => {
-      savePendingMindMapCenter(ROOM_ID);
-      const { socket } = connectWithSnapshot([], {
-        phase: { kind: "free" },
-        timer: { status: "idle" },
-        roomName: "新しい機能",
-        boardFeatures: { pen: true, branch: false },
-      });
-      const [create] = creates(socket);
-      act(() =>
-        socket.simulateServerMessage({
-          type: "note:inserted",
-          note: protocolNote({ content: "新しい機能", x: 0, y: 0 }),
-          operationId: create.operationId,
-        }),
-      );
-      act(() =>
-        socket.simulateServerMessage({
-          type: "room:board-features-changed",
-          features: { pen: true },
-        }),
-      );
-      expect(screen.getByTestId("note-card")).not.toHaveAttribute(
-        "data-selected",
-        "true",
-      );
-      expect(
-        screen.queryByRole("textbox", { name: "枝の先に書く" }),
-      ).not.toBeInTheDocument();
-    });
-
     it("流れに沿う進め方で始めた部屋では控えを捨て、後でフリーボードになっても置かない", () => {
       savePendingMindMapCenter(ROOM_ID);
       connectWithSnapshot([], { roomName: "新しい機能" });
@@ -7003,6 +7914,134 @@ describe("フリーボード", () => {
         Number.parseFloat(child.style.top),
       );
       expect(draftBox?.style.left).toBe(child.style.left);
+    });
+
+    it("並べる部屋で書きかけを確定したら、届くまでも届いた後も、足した付箋を同じ場所に出し続ける", () => {
+      const { socket } = connectWithSnapshot(
+        [protocolNote({ x: 400, y: 300 })],
+        {
+          phase: { kind: "free" },
+          timer: { status: "idle" },
+          boardMode: "free",
+          boardFeatures: { pen: true, autoLayout: true },
+        },
+      );
+      const parentSurface = within(
+        screen.getByTestId(`board-note-${NOTE_ID}`),
+      ).getByRole("button", { name: "付箋" });
+      fireEvent.pointerDown(parentSurface, {
+        pointerId: 1,
+        button: 0,
+        buttons: 1,
+      });
+      fireEvent.pointerUp(parentSurface, { pointerId: 1 });
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab" });
+      const draft = screen.getByRole("textbox", { name: "枝の先に書く" });
+      const draftBox = draft.closest<HTMLElement>("[style*='left']");
+      const at = { left: draftBox?.style.left, top: draftBox?.style.top };
+      fireEvent.change(draft, { target: { value: "屋台" } });
+      fireEvent.keyDown(draft, { key: "Escape" });
+      // 返事が届く前も、書きかけのあった場所に書いた文の付箋を出しておく（1 こまも消さない）。
+      const pending = screen.getByTestId("branch-pending-note");
+      expect(pending).toHaveTextContent("屋台");
+      expect({ left: pending.style.left, top: pending.style.top }).toEqual(at);
+      expect(
+        document.querySelector(`[data-branch-child="branch-draft:1"]`),
+      ).not.toBeNull();
+      const grow = socket.sent
+        .map((raw) => JSON.parse(raw))
+        .find((message) => message.type === "branch:grow");
+      // 付箋と枝は別々に届く。付箋だけ届いた間も、枝の先の場所に出す（サーバーの置いた場所に跳ばない）。
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:inserted",
+          note: protocolNote({
+            id: TARGET_NOTE_ID,
+            content: "屋台",
+            x: 2000,
+            y: 2000,
+          }),
+          operationId: grow.operationId,
+        }),
+      );
+      const arrived = screen.getByTestId(`board-note-${TARGET_NOTE_ID}`);
+      expect({ left: arrived.style.left, top: arrived.style.top }).toEqual(at);
+      expect(screen.queryByTestId("branch-pending-note")).toBeNull();
+      act(() =>
+        socket.simulateServerMessage({
+          type: "branch:added",
+          branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+        }),
+      );
+      expect(screen.getByTestId(`board-note-${TARGET_NOTE_ID}`)).toBe(arrived);
+      expect({ left: arrived.style.left, top: arrived.style.top }).toEqual(at);
+    });
+
+    it("並べる部屋の根は左の＋からも枝を伸ばせ、足した付箋は根の左に出て、届いた後も左のまま", () => {
+      const { socket } = connectWithSnapshot(
+        [protocolNote({ x: 400, y: 300 })],
+        {
+          phase: { kind: "free" },
+          timer: { status: "idle" },
+          boardMode: "free",
+          boardFeatures: { pen: true, autoLayout: true },
+        },
+      );
+      const root = screen.getByTestId(`board-note-${NOTE_ID}`);
+      fireEvent.pointerDown(
+        within(root).getByRole("button", { name: "付箋" }),
+        {
+          pointerId: 1,
+          button: 0,
+          buttons: 1,
+        },
+      );
+      fireEvent.pointerUp(within(root).getByRole("button", { name: "付箋" }), {
+        pointerId: 1,
+      });
+      fireEvent.click(
+        within(root).getByRole("button", { name: "左へ枝を伸ばす" }),
+      );
+      const draft = screen.getByRole("textbox", { name: "枝の先に書く" });
+      const draftBox = draft.closest<HTMLElement>("[style*='left']");
+      const rootLeft = Number.parseFloat(root.style.left);
+      expect(Number.parseFloat(draftBox?.style.left ?? "0")).toBeLessThan(
+        rootLeft,
+      );
+      const at = { left: draftBox?.style.left, top: draftBox?.style.top };
+      fireEvent.change(draft, { target: { value: "左の枝" } });
+      fireEvent.keyDown(draft, { key: "Escape" });
+      const grow = socket.sent
+        .map((raw) => JSON.parse(raw))
+        .find((message) => message.type === "branch:grow");
+      expect(grow).toMatchObject({
+        parentId: NOTE_ID,
+        content: "左の枝",
+        side: "left",
+      });
+      act(() => {
+        socket.simulateServerMessage({
+          type: "note:inserted",
+          note: protocolNote({
+            id: TARGET_NOTE_ID,
+            content: "左の枝",
+            x: 2000,
+            y: 2000,
+          }),
+          operationId: grow.operationId,
+        });
+        socket.simulateServerMessage({
+          type: "branch:sided",
+          childId: TARGET_NOTE_ID,
+          side: "left",
+        });
+        socket.simulateServerMessage({
+          type: "branch:added",
+          branch: { parentId: NOTE_ID, childId: TARGET_NOTE_ID },
+        });
+      });
+      const arrived = screen.getByTestId(`board-note-${TARGET_NOTE_ID}`);
+      expect({ left: arrived.style.left, top: arrived.style.top }).toEqual(at);
     });
 
     describe("並べる部屋で枝が外れて根になる付箋", () => {
@@ -7502,7 +8541,7 @@ describe("フリーボード", () => {
       ).toEqual([]);
     });
 
-    it("掴んでいる間は時間を止め、板の上で離すとその場所へ動かし、届くまで板では見せない", () => {
+    it("掴んでいる間は時間を止め、板の上で離すとその場所へ動かす", () => {
       const { socket } = connectWithSnapshot([], {
         phase: { kind: "free" },
         timer: { status: "idle" },
@@ -7530,13 +8569,55 @@ describe("フリーボード", () => {
       expect(moves).toHaveLength(1);
       expect(moves[0]).toMatchObject({ noteId: NOTE_ID });
       expect(screen.queryByTestId("free-board-held-note")).toBeNull();
-      expect(isHiddenOnBoard(NOTE_ID)).toBe(true);
       act(() =>
         socket.simulateServerMessage({
           type: "note:updated",
           note: { ...note, x: moves[0].x, y: moves[0].y, positionRevision: 1 },
         }),
       );
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
+    });
+
+    it("人が離した付箋は、届くのを待たずに離した場所へそのまま出し、アプリの場所から滑らせない", () => {
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        timer: { status: "idle" },
+      });
+      const note = post(socket, NOTE_ID, "駅前で朝市", { x: 40, y: 900 });
+      const viewport = screen.getByTestId("board-scroller");
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+      const held = screen.getByTestId("free-board-held-note");
+      held.getBoundingClientRect = () => new DOMRect(400, 600, 144, 108);
+      fireEvent.pointerDown(held, {
+        pointerId: 5,
+        button: 0,
+        clientX: 400,
+        clientY: 600,
+      });
+      fireEvent.pointerMove(held, { pointerId: 5, clientX: 600, clientY: 200 });
+      fireEvent.pointerUp(held, { pointerId: 5, clientX: 600, clientY: 200 });
+      const move = socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:move")
+        .at(-1);
+      const onBoard = boardNote(NOTE_ID);
+      if (!onBoard) throw new Error("板に付箋がありません。");
+      // 離したその時から、離した場所に見えている（手元が消えて板にも無い間を作らない）。
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
+      expect(onBoard.style.left).toBe(`${move.x}px`);
+      expect(onBoard.style.top).toBe(`${move.y}px`);
+      // アプリの場所から離した場所へ動かす動きを付けない。
+      expect(onBoard.className).not.toMatch(/transition-\[left,top\]/);
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:updated",
+          note: { ...note, x: move.x, y: move.y, positionRevision: 1 },
+        }),
+      );
+      // 届いても、同じ要素のまま同じ場所に残る（作り直して入場の動きを出さない）。
+      expect(boardNote(NOTE_ID)).toBe(onBoard);
+      expect(onBoard.style.left).toBe(`${move.x}px`);
+      expect(onBoard.style.top).toBe(`${move.y}px`);
       expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
     });
 
@@ -7657,37 +8738,15 @@ describe("フリーボード", () => {
       expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
     });
 
-    it("手元にある間にほかの人が「置き場所を選ぶ」を切ったら、待たずに板へ入れる", () => {
-      const { socket } = connectWithSnapshot([], {
-        phase: { kind: "free" },
-        timer: { status: "idle" },
-      });
-      post(socket, NOTE_ID, "駅前で朝市");
-      expect(isHiddenOnBoard(NOTE_ID)).toBe(true);
-      act(() =>
-        socket.simulateServerMessage({
-          type: "room:board-features-changed",
-          features: { pen: true, hold: false },
-          operationId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
-        }),
-      );
-      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
-      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
-    });
-
-    it("「置き場所を選ぶ」を切った板では手元に置かず、すぐ板に出す", () => {
+    it("前に「置き場所を選ぶ」を切った部屋でも、書いた付箋はいったん手元に置く", () => {
       const { socket } = connectWithSnapshot([], {
         phase: { kind: "free" },
         timer: { status: "idle" },
         boardFeatures: { pen: true, hold: false },
       });
       post(socket, NOTE_ID, "駅前で朝市");
-      expect(screen.queryByTestId("free-board-held-note")).toBeNull();
-      expect(isHiddenOnBoard(NOTE_ID)).toBe(false);
-      fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
-      expect(
-        screen.getByRole("checkbox", { name: "置き場所を選ぶ" }),
-      ).not.toBeChecked();
+      expect(screen.getByTestId("free-board-held-note")).toBeInTheDocument();
+      expect(isHiddenOnBoard(NOTE_ID)).toBe(true);
     });
   });
 
@@ -8144,7 +9203,7 @@ describe("フリーボード", () => {
     });
     expect(screen.getByRole("button", { name: "まとめ" })).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "タイマー・投票・決定" }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(screen.queryByRole("button", { name: "まとめ" })).toBeNull();
@@ -8205,7 +9264,7 @@ describe("フリーボード", () => {
     expect(screen.queryByRole("button", { name: "グループを解く" })).toBeNull();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "タイマー・投票・決定" }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     fireEvent.click(
       screen.getByRole("button", { name: "グループ分けを始める" }),
@@ -8251,7 +9310,7 @@ describe("フリーボード", () => {
         .filter((message) => message.type === "room:board-features");
     expect(screen.getByRole("button", { name: "まとめ" })).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "タイマー・投票・決定" }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     fireEvent.click(
       screen.getByRole("button", { name: "このグループで確定する" }),
@@ -8287,7 +9346,7 @@ describe("フリーボード", () => {
     ).toEqual([]);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "タイマー・投票・決定" }),
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "変更を再開する" }));
     expect(sent().at(-1)).toEqual(
@@ -8312,7 +9371,26 @@ describe("フリーボード", () => {
       window.matchMedia = original;
     });
 
-    it("ペンを選んで描け、もう一度押すとやめる。「…」から使う道具を開ける", () => {
+    it("PRD の札に角のつまみを出さない（札は全画面で開いて読み、盤面は指で動かす）", () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(null, { status: 404 })),
+      );
+      connectWithSnapshot([], {
+        phase: { kind: "free" },
+        boardMode: "free",
+        continuation: buildRoomContinuation(),
+        prdCard: { x: 40, y: 80 },
+        prdCardWidth: 720,
+      });
+      const card = screen.getByRole("region", { name: "企画書" });
+      // 幅は PC と同じに出す。
+      expect(card).toHaveInlineStyle({ transform: "scale(2)" });
+      expect(card.querySelector("[data-prd-card-corner]")).toBeNull();
+      vi.unstubAllGlobals();
+    });
+
+    it("ペンを選んで描け、もう一度押すとやめる。「…」に使う道具の切り替えは無い", () => {
       const { socket } = connectWithSnapshot([], {
         phase: { kind: "free" },
         timer: { status: "idle" },
@@ -8350,7 +9428,7 @@ describe("フリーボード", () => {
       fireEvent.click(pen);
       expect(pen).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
-      expect(screen.getByRole("checkbox", { name: "ペン" })).toBeChecked();
+      expect(screen.queryByRole("checkbox", { name: "ペン" })).toBeNull();
     });
 
     it("付箋をタップすると選んだ付箋の操作が出て、「付箋を足して選ぶ」で 2 枚目も選び、横に並べられる", () => {
@@ -8465,33 +9543,16 @@ describe("フリーボード", () => {
     );
   });
 
-  it("道具の「…」からペンを外すと送り、外れたらペンのボタンが消えてペンを使っていた人は選択に戻る", () => {
-    const { socket } = connectWithSnapshot([], {
+  it("前にペンを切った部屋でも、ペンのボタンを出して描ける", () => {
+    connectWithSnapshot([], {
       phase: { kind: "free" },
       timer: { status: "idle" },
+      boardFeatures: { pen: false },
     });
     fireEvent.click(screen.getByRole("button", { name: "ペン" }));
-    fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
-    const pen = screen.getByRole("checkbox", { name: "ペン" });
-    expect(pen).toBeChecked();
-    fireEvent.click(pen);
-    const sent = socket.sent
-      .map((raw) => JSON.parse(raw))
-      .filter((message) => message.type === "room:board-features");
-    expect(sent).toEqual([
-      expect.objectContaining({ features: { pen: false } }),
-    ]);
-    act(() =>
-      socket.simulateServerMessage({
-        type: "room:board-features-changed",
-        features: { pen: false },
-        operationId: sent[0].operationId,
-      }),
-    );
-    expect(screen.queryByRole("button", { name: "ペン" })).toBeNull();
     expect(screen.getByTestId("board-scroller")).toHaveAttribute(
       "data-interaction-tool",
-      "select",
+      "pen",
     );
   });
 });
@@ -8709,5 +9770,79 @@ describe("本流の整理で、人の手でグループにする・解く", () =
     expect(
       screen.queryByRole("button", { name: "AI でグループ分け" }),
     ).toBeNull();
+  });
+});
+
+describe("移る前に張った接続の引き継ぎ", () => {
+  afterEach(() => {
+    discardEarlyRoomSockets();
+    vi.useRealTimers();
+  });
+
+  // 先に張った接続が最初の状態を受け取り、その後で盤面が mount する。
+  async function mountAfterEarlySnapshot(waitBeforeMountMs = 0) {
+    FakeWebSocket.instances = [];
+    localStorage.setItem(stepGuideSeenStorageKey(USER_ID, "1-1"), "seen");
+    const factory = (url: string) =>
+      new FakeWebSocket(url) as unknown as WebSocket;
+    openRoomSocketEarly(roomWebSocketUrl(ROOM_ID), factory);
+    const early = FakeWebSocket.instances[0];
+    if (!early) throw new Error("WebSocket が生成されていない");
+    early.simulateOpen();
+    early.simulateServerMessage({
+      type: "snapshot",
+      moveProtocolVersion: 1,
+      noteCreateProtocolVersion: 1,
+      phaseRevision: 0,
+      notes: [],
+      members: [],
+      phase: buildPhaseStep(1),
+      sharing: null,
+      decision: null,
+      outcomePublished: false,
+      adoptionFocusNoteId: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: {
+        status: "running",
+        endsAt: Date.now() + 60_000,
+        durationMs: 60_000,
+      },
+      serverNow: Date.now(),
+    });
+    if (waitBeforeMountMs > 0) vi.setSystemTime(Date.now() + waitBeforeMountMs);
+
+    render(
+      <RoomBoard
+        roomId={ROOM_ID}
+        inviteCode="AB12CD"
+        inviteUrl="https://idea-flow.example/invite/AB12CD"
+        currentUserId={USER_ID}
+        initialMembers={[]}
+        initialPhase={buildPhaseStep(1)}
+        webSocketFactory={factory}
+      />,
+    );
+    // 引き継いだ接続の知らせは、mount の後の次の順番で届く。
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+
+  it("引き継いだ接続に先に届いていた状態でも、付箋を書く欄が出る", async () => {
+    await mountAfterEarlySnapshot();
+
+    expect(getPrivateNoteComposer()).toBeEnabled();
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  // サーバーの時計との差は、知らせが届いた時刻で測る。渡した時刻で測ると、待った分だけ残り時間が長く出る。
+  it("状態が届いてから盤面が出るまで待っても、タイマーの残り時間は届いた時刻で合わせる", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T10:00:00+09:00"));
+
+    await mountAfterEarlySnapshot(4_000);
+
+    expect(screen.getByRole("timer")).toHaveTextContent("00:56");
   });
 });

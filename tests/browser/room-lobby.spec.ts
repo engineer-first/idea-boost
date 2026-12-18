@@ -496,7 +496,7 @@ test.each(
       name:
         story === "host-twenty"
           ? "参加メンバー"
-          : "メンバーが揃ったら、はじめよう。",
+          : "準備ができたら、はじめよう。",
       exact: true,
     });
     const backgrounds = await stage.evaluate((element) =>
@@ -560,5 +560,66 @@ test.each(
     await page.screenshot({
       path: `test-results/board-layout/lobby-background-${width}-${story}.png`,
     });
+  },
+);
+
+test.each(
+  (
+    [
+      [1024, 600],
+      // iPad 横・PC の画面から、共通ヘッダー 69px を除いた待機領域。
+      [1180, 751, "touch"],
+      [1280, 531],
+      [1280, 731],
+      [1920, 1010],
+    ] as const
+  ).flatMap(([width, height, touch]) =>
+    ["host-solo-with-ai-invite", "host-three-with-ai-invite"].map((story) => ({
+      story,
+      width,
+      height,
+      touch: touch === "touch",
+    })),
+  ),
+)(
+  "待機領域 $width px × $height px の $story で、顔の下の名前・「あなた」・AI の空き席の名前が背景の飾りに重ならない",
+  async ({ story, width, height, touch }) => {
+    await open(story, width, height, touch);
+    const clips = await page.getByTestId("room-members").evaluate((members) => {
+      const texts = document.createTreeWalker(members, NodeFilter.SHOW_TEXT);
+      const found = [];
+      while (texts.nextNode()) {
+        const text = texts.currentNode;
+        if (!text.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const { x, y, width, height } = range.getBoundingClientRect();
+        if (width > 1 && height > 1)
+          found.push({ text: text.textContent, x, y, width, height });
+      }
+      return found;
+    });
+    expect(clips.length).toBeGreaterThanOrEqual(2);
+    // 中身を隠して飾りだけにし、文字のあった場所が、飾りも消したときと同じ画素かを見る。
+    await page.addStyleTag({
+      content: "section[data-density] * { visibility: hidden !important; }",
+    });
+    const shoot = async () => {
+      const images: string[] = [];
+      for (const { text: _, ...clip } of clips)
+        images.push((await page.screenshot({ clip })).toString("base64"));
+      return images;
+    };
+    const decorated = await shoot();
+    await page.addStyleTag({
+      content:
+        "section[data-density]::before, section[data-density]::after { display: none !important; }",
+    });
+    const plain = await shoot();
+    expect(
+      clips
+        .filter((_, index) => decorated[index] !== plain[index])
+        .map(({ text }) => text),
+    ).toEqual([]);
   },
 );

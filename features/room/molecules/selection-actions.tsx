@@ -13,6 +13,7 @@ import {
   Unlink,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Hint, TooltipProvider } from "@/components/ui/tooltip";
 import type { NoteArrangement } from "../logic/free-board-arrange";
 import type { BranchActions } from "../logic/free-board-branches";
 import styles from "./selection-actions.module.css";
@@ -68,147 +69,161 @@ export function SelectionActions({
     (actions.connect !== null ||
       actions.disconnect !== null ||
       actions.arrange !== null);
+  // 付箋を隠さないよう、ヒントは付箋と反対の側に出す。
+  const hintSide = placement === "above" ? "top" : "bottom";
   return (
-    <div
-      className={styles.stack}
-      data-placement={placement}
-      data-board-native-control
-    >
-      <div role="toolbar" aria-label={t("label")} className={styles.bar}>
-        <button
-          type="button"
-          className={styles.option}
-          aria-label={t("duplicate")}
-          title={t("duplicate")}
-          disabled={disabled}
-          onClick={onDuplicate}
-        >
-          <Copy aria-hidden="true" />
-        </button>
-        {onToggleAddMode ? (
-          <button
-            type="button"
-            className={styles.option}
-            aria-label={t("addMore")}
-            aria-pressed={addMode}
-            title={t("addMore")}
-            disabled={disabled}
-            onClick={onToggleAddMode}
-          >
-            <CopyPlus aria-hidden="true" />
-          </button>
-        ) : null}
-        {count > 1 ? (
-          <>
-            <span aria-hidden="true" className={styles.separator} />
+    <TooltipProvider>
+      <div
+        className={styles.stack}
+        data-placement={placement}
+        data-board-native-control
+      >
+        <div role="toolbar" aria-label={t("label")} className={styles.bar}>
+          <Hint label={t("duplicate")} side={hintSide}>
             <button
               type="button"
               className={styles.option}
-              aria-label={t("row")}
-              title={t("row")}
+              aria-label={t("duplicate")}
               disabled={disabled}
-              onClick={() => onArrange("row")}
+              onClick={onDuplicate}
             >
-              <Columns3 aria-hidden="true" />
+              <Copy aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              className={styles.option}
-              aria-label={t("column")}
-              title={t("column")}
-              disabled={disabled}
-              onClick={() => onArrange("column")}
-            >
-              <Rows3 aria-hidden="true" />
-            </button>
-          </>
-        ) : null}
-        {group && (group.onGroup || group.onUngroup) ? (
-          <>
-            <span aria-hidden="true" className={styles.separator} />
-            {group.onGroup ? (
+          </Hint>
+          {onToggleAddMode ? (
+            <Hint label={t("addMore")} side={hintSide}>
               <button
                 type="button"
                 className={styles.option}
-                aria-label={t("group")}
-                title={t("group")}
+                aria-label={t("addMore")}
+                aria-pressed={addMode}
                 disabled={disabled}
-                onClick={group.onGroup}
+                onClick={onToggleAddMode}
               >
-                <Group aria-hidden="true" />
+                <CopyPlus aria-hidden="true" />
               </button>
-            ) : null}
-            {group.onUngroup ? (
-              <button
-                type="button"
-                className={styles.option}
-                aria-label={t("ungroup")}
-                title={t("ungroup")}
-                disabled={disabled}
-                onClick={group.onUngroup}
-              >
-                <Ungroup aria-hidden="true" />
-              </button>
-            ) : null}
-          </>
-        ) : null}
-        {branch && actions && hasBranchAction ? (
-          <>
-            <span aria-hidden="true" className={styles.separator} />
-            {actions.connect !== null ? (
-              <button
-                type="button"
-                className={styles.option}
-                aria-label={tb("connect")}
-                title={tb("connect")}
-                disabled={disabled}
-                onClick={branch.onConnect}
-              >
-                <Spline aria-hidden="true" />
-              </button>
-            ) : null}
-            {actions.arrange !== null ? (
-              <button
-                type="button"
-                className={styles.option}
-                aria-label={tb("arrange")}
-                title={tb("arrange")}
-                disabled={disabled}
-                onClick={branch.onArrange}
-              >
-                <ListTree aria-hidden="true" />
-              </button>
-            ) : null}
-            {actions.disconnect !== null ? (
-              <button
-                type="button"
-                className={styles.option}
-                aria-label={tb("disconnect")}
-                title={tb("disconnect")}
-                disabled={disabled}
-                onClick={branch.onDisconnect}
-              >
-                <Unlink aria-hidden="true" />
-              </button>
-            ) : null}
-          </>
-        ) : null}
-        {onDelete ? (
-          <>
-            <span aria-hidden="true" className={styles.separator} />
-            <button
-              type="button"
-              className={styles.option}
-              aria-label={t("delete")}
-              title={t("delete")}
-              disabled={disabled}
-              onClick={onDelete}
-            >
-              <Trash2 aria-hidden="true" />
-            </button>
-          </>
-        ) : null}
+            </Hint>
+          ) : null}
+          {count > 1 ? (
+            <>
+              <span aria-hidden="true" className={styles.separator} />
+              <Hint label={t("row")} side={hintSide}>
+                <button
+                  type="button"
+                  className={styles.option}
+                  aria-label={t("row")}
+                  disabled={disabled}
+                  onClick={() => onArrange("row")}
+                >
+                  <Columns3 aria-hidden="true" />
+                </button>
+              </Hint>
+              <Hint label={t("column")} side={hintSide}>
+                <button
+                  type="button"
+                  className={styles.option}
+                  aria-label={t("column")}
+                  disabled={disabled}
+                  onClick={() => onArrange("column")}
+                >
+                  <Rows3 aria-hidden="true" />
+                </button>
+              </Hint>
+            </>
+          ) : null}
+          {group && (group.onGroup || group.onUngroup) ? (
+            <>
+              <span aria-hidden="true" className={styles.separator} />
+              {group.onGroup ? (
+                <Hint label={t("group")} side={hintSide}>
+                  <button
+                    type="button"
+                    className={styles.option}
+                    aria-label={t("group")}
+                    disabled={disabled}
+                    onClick={group.onGroup}
+                  >
+                    <Group aria-hidden="true" />
+                  </button>
+                </Hint>
+              ) : null}
+              {group.onUngroup ? (
+                <Hint label={t("ungroup")} side={hintSide}>
+                  <button
+                    type="button"
+                    className={styles.option}
+                    aria-label={t("ungroup")}
+                    disabled={disabled}
+                    onClick={group.onUngroup}
+                  >
+                    <Ungroup aria-hidden="true" />
+                  </button>
+                </Hint>
+              ) : null}
+            </>
+          ) : null}
+          {branch && actions && hasBranchAction ? (
+            <>
+              <span aria-hidden="true" className={styles.separator} />
+              {actions.connect !== null ? (
+                <Hint label={tb("connect")} side={hintSide}>
+                  <button
+                    type="button"
+                    className={styles.option}
+                    aria-label={tb("connect")}
+                    disabled={disabled}
+                    onClick={branch.onConnect}
+                  >
+                    <Spline aria-hidden="true" />
+                  </button>
+                </Hint>
+              ) : null}
+              {actions.arrange !== null ? (
+                <Hint label={tb("arrange")} side={hintSide}>
+                  <button
+                    type="button"
+                    className={styles.option}
+                    aria-label={tb("arrange")}
+                    disabled={disabled}
+                    onClick={branch.onArrange}
+                  >
+                    <ListTree aria-hidden="true" />
+                  </button>
+                </Hint>
+              ) : null}
+              {actions.disconnect !== null ? (
+                <Hint label={tb("disconnect")} side={hintSide}>
+                  <button
+                    type="button"
+                    className={styles.option}
+                    aria-label={tb("disconnect")}
+                    disabled={disabled}
+                    onClick={branch.onDisconnect}
+                  >
+                    <Unlink aria-hidden="true" />
+                  </button>
+                </Hint>
+              ) : null}
+            </>
+          ) : null}
+          {onDelete ? (
+            <>
+              <span aria-hidden="true" className={styles.separator} />
+              <Hint label={t("delete")} side={hintSide}>
+                <button
+                  type="button"
+                  className={styles.option}
+                  aria-label={t("delete")}
+                  disabled={disabled}
+                  onClick={onDelete}
+                >
+                  <Trash2 aria-hidden="true" />
+                </button>
+              </Hint>
+            </>
+          ) : null}
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }

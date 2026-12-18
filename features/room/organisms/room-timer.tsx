@@ -1,11 +1,13 @@
 "use client";
 
-import { Play, RotateCcw } from "lucide-react";
+import { Play } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Hint } from "@/components/ui/tooltip";
 import type { TimerState } from "@/contracts/room-protocol";
 import { getRoomTimerDisplay } from "../logic/room-timer-display";
 import { useFloatingTimer } from "../logic/use-floating-timer";
+import { TimerClockFace } from "../molecules/timer-clock-face";
 import styles from "./room-timer.module.css";
 
 export const TIMER_DEFAULT_DURATION_MS = 3 * 60_000;
@@ -158,27 +160,30 @@ export function RoomTimer({
         />
       ) : null}
       {!expanded && choosesDuration && durationOptionsMs ? (
-        <button
-          type="button"
-          data-testid="room-timer-duration"
-          className={`${styles.duration} ${styles.durationChoice}`}
-          disabled={disabled}
-          aria-label={t("durationChoice", {
+        <Hint
+          label={t("durationChoice", {
             duration: formatMinutes(chosenDurationMs, t("minuteSuffix")),
           })}
-          title={t("durationChoice", {
-            duration: formatMinutes(chosenDurationMs, t("minuteSuffix")),
-          })}
-          onClick={() => {
-            const index = durationOptionsMs.indexOf(chosenDurationMs);
-            setChosenDurationMs(
-              durationOptionsMs[(index + 1) % durationOptionsMs.length] ??
-                initialDurationMs,
-            );
-          }}
         >
-          {formatMinutes(chosenDurationMs, t("minuteSuffix"))}
-        </button>
+          <button
+            type="button"
+            data-testid="room-timer-duration"
+            className={`${styles.duration} ${styles.durationChoice}`}
+            disabled={disabled}
+            aria-label={t("durationChoice", {
+              duration: formatMinutes(chosenDurationMs, t("minuteSuffix")),
+            })}
+            onClick={() => {
+              const index = durationOptionsMs.indexOf(chosenDurationMs);
+              setChosenDurationMs(
+                durationOptionsMs[(index + 1) % durationOptionsMs.length] ??
+                  initialDurationMs,
+              );
+            }}
+          >
+            {formatMinutes(chosenDurationMs, t("minuteSuffix"))}
+          </button>
+        </Hint>
       ) : !expanded ? (
         <span
           data-testid="room-timer-duration"
@@ -190,88 +195,79 @@ export function RoomTimer({
       ) : null}
       <div className={styles.surface}>
         {!expanded ? (
-          <button
-            type="button"
-            ref={circleRef}
-            data-testid="room-timer"
-            data-ended={ended}
-            data-status={ended ? "ended" : timer.status}
-            className={styles.circle}
-            disabled={disabled}
-            aria-label={t("circleLabel", {
-              label,
-              action: hasActions
-                ? t("openActions")
-                : choosesDuration
-                  ? t("startChosen", {
-                      duration: formatMinutes(
-                        chosenDurationMs,
-                        t("minuteSuffix"),
-                      ),
-                    })
-                  : timer.status === "idle"
-                    ? t("startAction")
-                    : t("dragAction"),
-            })}
-            title={t("circleTitle", {
+          <Hint
+            label={t("circleTitle", {
               label,
               instructions: t("dragInstructions"),
             })}
-            onClick={(event) => {
-              if (event.currentTarget === document.activeElement && hasActions)
-                focusTarget.current = "actions";
-              if (hasActions) setCollapsed(false);
-              else if (choosesDuration) onStart(chosenDurationMs);
-              else if (timer.status === "idle") onStart(initialDurationMs);
-            }}
           >
-            <span
-              data-testid="room-timer-disk"
-              className={styles.disk}
-              style={{
-                background: `conic-gradient(from 0deg, var(--ib-color-line) 0deg ${display.elapsedDegrees}deg, ${display.color} ${display.elapsedDegrees}deg 360deg)`,
-              }}
-              aria-hidden="true"
-            />
-            {!ended && timer.status !== "idle" ? (
-              <span
-                data-testid="room-timer-hand"
-                className={styles.hand}
-                style={{ transform: `rotate(${display.elapsedDegrees}deg)` }}
-                aria-hidden="true"
-              />
-            ) : null}
-            {(!ended &&
-              (timer.status === "idle" || timer.status === "paused")) ||
-            (ended && restartable) ? (
-              <Play className={styles.startIcon} aria-hidden="true" />
-            ) : null}
-            {ended && !restartable ? (
-              <RotateCcw className={styles.startIcon} aria-hidden="true" />
-            ) : null}
-          </button>
-        ) : (
-          <div className={styles.actions} data-testid="room-timer-actions">
             <button
               type="button"
-              ref={primaryActionRef}
-              data-action={paused ? "resume" : "extend"}
-              disabled={disabled || (!paused && !onExtend)}
+              ref={circleRef}
+              data-testid="room-timer"
+              data-ended={ended}
+              data-status={ended ? "ended" : timer.status}
+              className={styles.circle}
+              disabled={disabled}
+              aria-label={t("circleLabel", {
+                label,
+                action: hasActions
+                  ? t("openActions")
+                  : choosesDuration
+                    ? t("startChosen", {
+                        duration: formatMinutes(
+                          chosenDurationMs,
+                          t("minuteSuffix"),
+                        ),
+                      })
+                    : timer.status === "idle"
+                      ? t("startAction")
+                      : t("dragAction"),
+              })}
               onClick={(event) => {
-                if (event.currentTarget === document.activeElement)
-                  focusTarget.current = "circle";
-                if (paused) onResume?.();
-                else onExtend?.();
+                if (
+                  event.currentTarget === document.activeElement &&
+                  hasActions
+                )
+                  focusTarget.current = "actions";
+                if (hasActions) setCollapsed(false);
+                else if (choosesDuration) onStart(chosenDurationMs);
+                else if (timer.status === "idle") onStart(initialDurationMs);
               }}
-              title={
+            >
+              <TimerClockFace
+                status={ended ? "ended" : timer.status}
+                elapsedDegrees={display.elapsedDegrees}
+                color={display.color}
+                restartable={restartable}
+              />
+            </button>
+          </Hint>
+        ) : (
+          <div className={styles.actions} data-testid="room-timer-actions">
+            <Hint
+              label={
                 paused
                   ? t("resumeFrom", { time: display.label })
                   : t("extendTitle")
               }
             >
-              {paused ? <Play aria-hidden="true" /> : null}
-              {paused ? t("resume") : t("extend")}
-            </button>
+              <button
+                type="button"
+                ref={primaryActionRef}
+                data-action={paused ? "resume" : "extend"}
+                disabled={disabled || (!paused && !onExtend)}
+                onClick={(event) => {
+                  if (event.currentTarget === document.activeElement)
+                    focusTarget.current = "circle";
+                  if (paused) onResume?.();
+                  else onExtend?.();
+                }}
+              >
+                {paused ? <Play aria-hidden="true" /> : null}
+                {paused ? t("resume") : t("extend")}
+              </button>
+            </Hint>
           </div>
         )}
       </div>

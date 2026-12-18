@@ -544,6 +544,33 @@ function latestPhaseRevision(member: Member): number | null {
   return null;
 }
 
+// 全員の発表が終わると自動で出る予告を「まって！」と同じ操作で止める。帯が付箋に重なって
+// 掴めなくなり、5 秒で勝手に次のステップへ進むため。届かなければ false。
+async function holdSharingNotice(member: Member): Promise<boolean> {
+  type Notice = { noticeId: string; trigger: string } | null;
+  const latest = (): Notice | undefined => {
+    const frame = [...member.frames]
+      .reverse()
+      .find(
+        ({ direction, message }) =>
+          direction === "received" && message.type === "phase:notice",
+      );
+    return (frame?.message as (Wire & { notice?: Notice }) | undefined)?.notice;
+  };
+  const deadline = Date.now() + 4_000;
+  let held = false;
+  while (Date.now() < deadline) {
+    const notice = latest();
+    if (held && notice === null) return true;
+    if (!held && notice?.trigger === "sharing") {
+      held = true;
+      member.send({ type: "phase:hold", noticeId: notice.noticeId });
+    }
+    await wait(50);
+  }
+  return false;
+}
+
 // 共有の発表順を全員パスで一巡させ、次のステップへ進める状態にする。
 async function completeSharing(member: Member): Promise<boolean> {
   type Sharing = {
@@ -568,6 +595,10 @@ async function completeSharing(member: Member): Promise<boolean> {
   while (Date.now() < deadline) {
     const sharing = latest();
     if (sharing?.status === "complete") {
+      if (!(await holdSharingNotice(member))) {
+        console.error("共有の一巡の予告を止められませんでした。");
+        return false;
+      }
       await wait(600);
       await closeDialogs(member);
       return true;
@@ -860,8 +891,11 @@ const scenarios: Scenario[] = [
         });
         if (!placed) continue;
         // 貼ったシールを、別の付箋へ運ぶ。
+        // 自分の票の札は、付箋の外の層（盤面）か付箋の中に描かれる。
         const sticker = await actor.page
-          .locator(`${noteSelector(first)} [data-vote-sticker-id] button`)
+          .locator(
+            `[data-testid="board-vote-badge-${first}"] [data-vote-own-badge] button, ${noteSelector(first)} [data-vote-own-badge] button`,
+          )
           .first()
           .boundingBox()
           .catch(() => null);
@@ -1030,6 +1064,89 @@ const scenarios: Scenario[] = [
     },
   },
   {
+    id: "drop-below-short-panel",
+    description:
+      "共有ステップで発表を終えてマイ付箋を出し切った人が、短くなった欄の下（欄の列の何も見えていない所）へ共有付箋を離す",
+    checkpoint: "1-2",
+    rooms: 6,
+    async run(actor, peer, record) {
+      // マイ付箋を出せるのは今の発表者だけ。発表者の側で操作する。
+      const waits = async (member: Member) =>
+        (await member.page.getByText("自分の番で発表できます").count()) > 0;
+      const waiting = await waits(actor);
+      // 最初の発表者は検証ルームごとに変わる。2人とも順番待ちのルームは数えない。
+      if (waiting && (await waits(peer))) return;
+      const sharer = waiting ? peer : actor;
+      const watcher = waiting ? actor : peer;
+      const mouse = sharer.page.mouse;
+      // マイ付箋を盤面へ出し切る。欄は見出しだけの短い箱になり、欄の列の下側には何も見えなくなる。
+      const cards = sharer.page
+        .locator(
+          '[data-testid="private-notes-toolbar"] [data-testid="note-card"][data-note-id]',
+        )
+        .filter({ visible: true });
+      for (let i = 0; i < 4 && (await cards.count()) > 0; i++) {
+        const from = await cards.first().boundingBox();
+        if (!from) break;
+        await mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+        await mouse.down();
+        await mouse.move(420 + i * 40, 300 + i * 30, { steps: 8 });
+        await mouse.up();
+        await wait(latencyMs * 2 + 500);
+      }
+      // 次の人へ番を渡す。発表者の間は聞き手の長い欄に隠れないよう欄の列を避けて保存するので、
+      // 番を渡した後（見えている欄だけを避ける間）の移動を数える。
+      const passTurn = sharer.page.getByRole("button", { name: "次の人へ" });
+      if ((await passTurn.count()) === 0) return;
+      await passTurn.click();
+      for (let i = 0; i < 100 && (await passTurn.count()) > 0; i++)
+        await wait(100);
+      // 次の人の発表が始まる（カウントダウンの間は盤面を動かせない）のを待つ。
+      // 最後の発表者だったルームは発表が終わってタイマーが止まるので、数えない。
+      const started = await waitTimer(sharer, "running").then(
+        () => true,
+        () => false,
+      );
+      if (!started) return;
+      await closeDialogs(sharer);
+      await wait(latencyMs * 2 + 500);
+      const column = await sharer.page
+        .getByTestId("private-notes-dock")
+        .boundingBox();
+      const panel = await sharer.page
+        .getByTestId("private-notes-toolbar")
+        .boundingBox();
+      if (!column || !panel) throw new Error("マイ付箋の欄がありません。");
+      const panelBottom = panel.y + panel.height;
+      // 欄が短くなっていない（列の下側が空いていない）ルームは数えない。
+      if (column.y + column.height - panelBottom < 260) return;
+      const [id] = await draggableNotes(sharer);
+      const note = id ? await box(sharer, id) : null;
+      if (!id || !note) return;
+      const since = Date.now();
+      // 付箋の箱が欄の列に入り、見えている欄より下に来る所で離す。
+      const drag = await dragNote(sharer, id, {
+        dx: column.x + 20 - note.x,
+        dy: panelBottom + 40 - note.y,
+        steps: 12,
+      });
+      if (process.env.NOTE_MOVE_PROBE_VIDEO)
+        console.error(`動画: ${await sharer.page.video()?.path()}`);
+      await settle([sharer, watcher], since);
+      await wait(600);
+      record(
+        await judge(
+          "drop-below-short-panel",
+          sharer,
+          watcher,
+          id,
+          since,
+          drag?.expected ?? null,
+        ),
+      );
+    },
+  },
+  {
     id: "parallel-different-notes",
     description: "2人が同時に別々の付箋を動かす（グループ化の通常の使い方）",
     checkpoint: "1-3",
@@ -1146,6 +1263,142 @@ const scenarios: Scenario[] = [
             [],
             45,
           ),
+        );
+      }
+    },
+  },
+  {
+    id: "multi-after-peer-moved",
+    description:
+      "2枚を選んで動かす直前に、相手がそのうちの1枚を動かし終える（選んだまとまりの移動）",
+    checkpoint: "1-3",
+    async run(actor, peer, record) {
+      const ids = await draggableNotes(actor);
+      const peerIds = new Set(await draggableNotes(peer));
+      const shared = ids.filter((id) => peerIds.has(id));
+      if (shared.length < 2) return;
+      for (let i = 0; i < 10; i++) {
+        const anchor = shared[i % shared.length];
+        const other = shared[(i + 1) % shared.length];
+        const anchorBox = await box(actor, anchor);
+        const otherBox = await box(actor, other);
+        if (!anchorBox || !otherBox) continue;
+        // 掴む付箋を押して選び、Shift を押しながらもう1枚を足す。
+        await actor.page.mouse.click(
+          anchorBox.x + anchorBox.width * 0.4,
+          anchorBox.y + anchorBox.height * 0.4,
+        );
+        await actor.page.keyboard.down("Shift");
+        await actor.page.mouse.click(
+          otherBox.x + otherBox.width * 0.4,
+          otherBox.y + otherBox.height * 0.4,
+        );
+        await actor.page.keyboard.up("Shift");
+        await wait(150);
+        // 相手が動かせなかった回は、この場面にならないので数えない。
+        const peerDrag = await dragNote(peer, other, {
+          dx: 24,
+          dy: 16,
+          steps: 3,
+        });
+        if (!peerDrag) {
+          await actor.page.keyboard.press("Escape");
+          continue;
+        }
+        // 相手の確定が本人へ届く前後（遅延の0〜2倍）で掴む。
+        await wait((latencyMs * 2 * (i % 5)) / 4);
+        const origin = await world(actor, anchor);
+        const since = Date.now();
+        const drag = await dragNote(actor, anchor, offsets[i % 4]);
+        await settle([actor, peer], since);
+        await actor.page.keyboard.press("Escape");
+        if (!drag || !origin) continue;
+        // 掴んだ付箋は離した位置へ。相手が動かした付箋は、相手の位置から同じだけ動く。
+        const delta = {
+          x: drag.expected.x - origin.x,
+          y: drag.expected.y - origin.y,
+        };
+        record(
+          await judge(
+            "multi-after-peer-moved",
+            actor,
+            peer,
+            anchor,
+            since,
+            drag.expected,
+          ),
+        );
+        record(
+          await judge("multi-after-peer-moved", actor, peer, other, since, {
+            x: peerDrag.expected.x + delta.x,
+            y: peerDrag.expected.y + delta.y,
+          }),
+        );
+      }
+    },
+  },
+  {
+    id: "multi-while-peer-holds",
+    description:
+      "相手が1枚を掴んだまま、その付箋を含む2枚を選んで動かし、相手が後から離す",
+    checkpoint: "1-3",
+    async run(actor, peer, record) {
+      const ids = await draggableNotes(actor);
+      const peerIds = new Set(await draggableNotes(peer));
+      const shared = ids.filter((id) => peerIds.has(id));
+      if (shared.length < 2) return;
+      for (let i = 0; i < 6; i++) {
+        const anchor = shared[i % shared.length];
+        const other = shared[(i + 1) % shared.length];
+        const anchorBox = await box(actor, anchor);
+        const otherBox = await box(actor, other);
+        if (!anchorBox || !otherBox) continue;
+        await actor.page.mouse.click(
+          anchorBox.x + anchorBox.width * 0.4,
+          anchorBox.y + anchorBox.height * 0.4,
+        );
+        await actor.page.keyboard.down("Shift");
+        await actor.page.mouse.click(
+          otherBox.x + otherBox.width * 0.4,
+          otherBox.y + otherBox.height * 0.4,
+        );
+        await actor.page.keyboard.up("Shift");
+        await wait(150);
+        const origin = await world(actor, anchor);
+        // 相手は掴んで少し動かし、本人が離した後もしばらく（送り直しの2回分より長く）持ったままにする。
+        const peerDrag = dragNote(peer, other, {
+          dx: 24,
+          dy: 16,
+          steps: 3,
+          holdMs: 6_000,
+        });
+        await wait(500);
+        const since = Date.now();
+        const drag = await dragNote(actor, anchor, offsets[i % 4]);
+        const held = await peerDrag;
+        await settle([actor, peer], since);
+        await wait(2_500);
+        await actor.page.keyboard.press("Escape");
+        if (!drag || !held || !origin) continue;
+        const delta = {
+          x: drag.expected.x - origin.x,
+          y: drag.expected.y - origin.y,
+        };
+        record(
+          await judge(
+            "multi-while-peer-holds",
+            actor,
+            peer,
+            anchor,
+            since,
+            drag.expected,
+          ),
+        );
+        record(
+          await judge("multi-while-peer-holds", actor, peer, other, since, {
+            x: held.expected.x + delta.x,
+            y: held.expected.y + delta.y,
+          }),
         );
       }
     },

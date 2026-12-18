@@ -116,6 +116,9 @@ export type UseRoomNotesResult = {
   suspendNoteDrag: () => void;
   excludeNote: (noteId: string) => void;
   restoreNote: (noteId: string) => void;
+  /** 付箋にコメントを書き添える・自分のコメントを消す（ADR 0070）。結果は付箋の更新で届く。 */
+  addNoteComment: (noteId: string, body: string) => void;
+  deleteNoteComment: (commentId: string) => void;
   bulkExcludeZeroVoteCandidates: () => void;
   bulkRestoreCandidates: (operationId: string) => void;
   // 選択中の付箋だけを即時に再描画し、RoomDO の確定値へ収束させる。
@@ -666,6 +669,22 @@ export function useRoomNotes({
     [send],
   );
 
+  // コメントは楽観しない。書いた中身は付箋の更新（note:updated）で、全員と同じ形で届く。
+  const addNoteComment = useCallback(
+    (noteId: string, body: string) =>
+      send({
+        type: "note:comment:add",
+        noteId,
+        commentId: crypto.randomUUID(),
+        body,
+      }),
+    [send],
+  );
+  const deleteNoteComment = useCallback(
+    (commentId: string) => send({ type: "note:comment:delete", commentId }),
+    [send],
+  );
+
   const changeNoteFontSize = useCallback(
     (noteId: string, fontSize: number) => {
       if (!NoteFontSizeSchema.safeParse(fontSize).success) return;
@@ -926,6 +945,8 @@ export function useRoomNotes({
     suspendNoteDrag: transactionMove.suspend,
     excludeNote,
     restoreNote,
+    addNoteComment,
+    deleteNoteComment,
     bulkExcludeZeroVoteCandidates,
     bulkRestoreCandidates,
     changeNoteFontSize,

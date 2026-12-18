@@ -16,7 +16,11 @@ import { type ConnectPrdDoc, usePrdDoc } from "./use-prd-doc";
  */
 export function useOutcomePrd(
   roomId: string,
-  options: { connect?: ConnectPrdDoc } = {},
+  options: {
+    connect?: ConnectPrdDoc;
+    /** 自分がいま PRD を開いているか（続きのキャンバスで、札を見ているだけなら false）。 */
+    reading?: boolean;
+  } = {},
 ) {
   const t = useTranslations("app.outcomePrd");
   const [data, setData] = useState<PrdResponse | null>(null);
@@ -24,7 +28,10 @@ export function useOutcomePrd(
   const [loadError, setLoadError] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const endpoint = `/api/completed-rooms/${encodeURIComponent(roomId)}/prd`;
-  const prdDoc = usePrdDoc(roomId, { connect: options.connect });
+  const prdDoc = usePrdDoc(roomId, {
+    connect: options.connect,
+    reading: options.reading,
+  });
 
   const load = useCallback(async () => {
     controller.current?.abort();

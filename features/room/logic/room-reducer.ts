@@ -21,6 +21,7 @@ import {
 } from "@/contracts/board-features";
 import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
+import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import type { FlowSteps } from "@/contracts/flow-steps";
 import {
@@ -43,6 +44,7 @@ import type {
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import { DEFAULT_START_PHASE, type StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
+import type { SizedPrdCard } from "./prd-card-size";
 
 export type Member = ProtocolMember;
 // 接続中の参加者と、その一覧の更新番号。完了の表明は廃止したので（ADR 0037）、
@@ -233,14 +235,25 @@ export function applyContinuationServerMessage(
   return state;
 }
 
-// 続きのキャンバスの PRD の札の位置（ADR 0052）。真実は RoomDO にある。
+// 続きのキャンバスの PRD の札の位置と幅（ADR 0052・0068）。真実は RoomDO にある。
+// 幅は札とは別の項目で届く。位置だけの知らせ（置いた・動かした）では、持っている幅を保つ。
 export function applyPrdCardServerMessage(
-  state: PrdCard | null,
+  state: SizedPrdCard | null,
   message: ServerMessage,
-): PrdCard | null {
-  if (message.type === "snapshot") return message.prdCard ?? null;
-  if (message.type === "prd-card:updated") return message.card;
+): SizedPrdCard | null {
+  if (message.type === "snapshot")
+    return message.prdCard
+      ? sizedPrdCard(message.prdCard, message.prdCardWidth)
+      : null;
+  if (message.type === "prd-card:updated")
+    return sizedPrdCard(message.card, state?.width);
+  if (message.type === "prd-card:resized")
+    return sizedPrdCard(message.card, message.width);
   return state;
+}
+
+function sizedPrdCard(card: PrdCard, width: number | undefined): SizedPrdCard {
+  return width === undefined ? card : { ...card, width };
 }
 
 // 続きのキャンバスの AI と PRD のカードの盤面の位置（ADR 0059）。真実は RoomDO にある。
@@ -281,6 +294,30 @@ export function applyBoardStrokeServerMessage(
       : [...state, message.stroke];
   if (message.type === "stroke:deleted")
     return state.filter((stroke) => stroke.id !== message.strokeId);
+  return state;
+}
+
+// フリーボードの図形・線・矢印・文字（ADR 0060）。真実は RoomDO にあり、置いた人の画面も届いた物で描く。
+// 並びは重なり順（後ろから前へ）。板に無い物の書き換え（消した後に届いた書き換え）は足さない。
+export function applyBoardShapeServerMessage(
+  state: BoardShape[],
+  message: ServerMessage,
+): BoardShape[] {
+  if (message.type === "snapshot") return sortBoardShapes(message.shapes ?? []);
+  if (message.type === "shape:added")
+    return state.some((shape) => shape.id === message.shape.id)
+      ? state
+      : sortBoardShapes([...state, message.shape]);
+  if (message.type === "shape:updated") {
+    const updated = new Map(message.shapes.map((shape) => [shape.id, shape]));
+    return sortBoardShapes(
+      state.map((shape) => updated.get(shape.id) ?? shape),
+    );
+  }
+  if (message.type === "shape:deleted") {
+    const deleted = new Set(message.shapeIds);
+    return state.filter((shape) => !deleted.has(shape.id));
+  }
   return state;
 }
 
@@ -342,6 +379,29 @@ export function applyBoardBranchServerMessage(
       (branch) =>
         branch.childId !== message.noteId && branch.parentId !== message.noteId,
     );
+  return state;
+}
+
+// 根の左へ伸ばした枝の子。真実は RoomDO にあり、向きは branch:sided で届く（branch:added より先に届く）。
+export function applyBoardBranchSideServerMessage(
+  state: ReadonlySet<string>,
+  message: ServerMessage,
+): ReadonlySet<string> {
+  if (message.type === "snapshot") return new Set(message.leftBranches ?? []);
+  const forget = (childId: string) => {
+    if (!state.has(childId)) return state;
+    const next = new Set(state);
+    next.delete(childId);
+    return next;
+  };
+  if (message.type === "branch:sided")
+    return message.side === "left"
+      ? state.has(message.childId)
+        ? state
+        : new Set([...state, message.childId])
+      : forget(message.childId);
+  if (message.type === "branch:deleted") return forget(message.childId);
+  if (message.type === "note:deleted") return forget(message.noteId);
   return state;
 }
 
@@ -438,7 +498,6 @@ export function applyMemberServerMessage(
     case "group:deleted":
     case "decision:updated":
     case "outcome:published":
-    case "adoption-focus:updated":
     case "cursor:updated":
     case "cursor:drag-ended":
     case "cursor:left":
@@ -458,11 +517,15 @@ export function applyMemberServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
     case "branch:added":
     case "branch:reordered":
+    case "branch:sided":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
@@ -472,6 +535,7 @@ export function applyMemberServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
     case "ai-requests:updated":
@@ -546,7 +610,6 @@ export function applyVotingCompletionServerMessage(
     case "group:deleted":
     case "decision:updated":
     case "outcome:published":
-    case "adoption-focus:updated":
     case "sharing:updated":
     case "timer:updated":
     case "cursor:updated":
@@ -572,11 +635,15 @@ export function applyVotingCompletionServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
     case "branch:added":
     case "branch:reordered":
+    case "branch:sided":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
@@ -586,6 +653,7 @@ export function applyVotingCompletionServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
     case "ai-requests:updated":
@@ -666,7 +734,6 @@ export function applyDecisionServerMessage(
     case "sharing:updated":
     case "timer:updated":
     case "outcome:published":
-    case "adoption-focus:updated":
     case "cursor:updated":
     case "cursor:drag-ended":
     case "cursor:left":
@@ -690,11 +757,15 @@ export function applyDecisionServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
     case "branch:added":
     case "branch:reordered":
+    case "branch:sided":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
@@ -704,6 +775,7 @@ export function applyDecisionServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
     case "ai-requests:updated":
@@ -728,24 +800,6 @@ export function applyOutcomePublishedServerMessage(
   if (message.type === "outcome:published") return true;
   if (message.type === "phase:updated") return false;
   return published;
-}
-
-// 採用フォーカスは RoomDO のソケット添付が真実。確定・フェーズ遷移は
-// 明示解除との到着順にかかわらず表示を残さない。
-export function applyAdoptionFocusServerMessage(
-  noteId: string | null,
-  message: ServerMessage,
-): string | null {
-  if (message.type === "snapshot") {
-    return message.adoptionFocusNoteId ?? null;
-  }
-  if (message.type === "adoption-focus:updated") {
-    return message.noteId;
-  }
-  if (message.type === "decision:updated" || message.type === "phase:updated") {
-    return null;
-  }
-  return noteId;
 }
 
 // 持ち越し（前フェーズで確定した決定）はサーバー権威で、snapshot だけが
@@ -798,7 +852,6 @@ export function applyPhaseServerMessage(
     case "timer:updated":
     case "decision:updated":
     case "outcome:published":
-    case "adoption-focus:updated":
     case "cursor:updated":
     case "cursor:drag-ended":
     case "cursor:left":
@@ -822,11 +875,15 @@ export function applyPhaseServerMessage(
     case "room:note-style-changed":
     case "stroke:added":
     case "stroke:deleted":
+    case "shape:added":
+    case "shape:updated":
+    case "shape:deleted":
     case "image:added":
     case "image:placed":
     case "image:deleted":
     case "branch:added":
     case "branch:reordered":
+    case "branch:sided":
     case "branch:deleted":
     case "room:recipe-consulted":
     case "stitch-prompt:examples-updated":
@@ -836,6 +893,7 @@ export function applyPhaseServerMessage(
     case "free-investment:mine":
     case "free-investment:result":
     case "prd-card:updated":
+    case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
     case "ai-requests:updated":

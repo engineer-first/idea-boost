@@ -17,7 +17,7 @@ export type BoardRect = {
 /** 採用した付箋を広げる起点。0 は左（上）端、0.5 は中心、1 は右（下）端。 */
 export type DecidedNoteOrigin = 0 | 0.5 | 1;
 
-/** 決定はんこを押す角。左下は、はんこが右下のときに票の札を移す角なので使わない。 */
+/** 決定はんこを押す角。左下は使わない（はんこが右下のとき、票の札を下の辺に沿って左へずらす先になる）。 */
 export type DecisionStampCorner = "top-right" | "bottom-right" | "top-left";
 
 export type DecidedNotePlacement = {
@@ -34,7 +34,7 @@ export const DEFAULT_DECIDED_NOTE_PLACEMENT: DecidedNotePlacement = {
 
 // sticky-note.css と合わせる：採用で 1.1 倍、はんこは直径 64px で、
 // 角から横へ 36px・縦へ 32px はみ出す（中心は付箋の端から外へ 4px、角の高さ）。
-const DECIDED_NOTE_SCALE = 1.1;
+export const DECIDED_NOTE_SCALE = 1.1;
 const STAMP_RADIUS = 32;
 const STAMP_CENTER_OUTSET_X = 4;
 // 採用した付箋の緑の枠（sticky-note.tsx の outline 4px・outlineOffset 4px）も紙面の外へ出る。

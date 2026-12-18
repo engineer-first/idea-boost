@@ -16,8 +16,7 @@ type RoomEntryPrincipal = Pick<VerifiedSession, "sub" | "exp">;
 
 export type RoomEntryStage = "lobby" | "board";
 export type ConsumeRoomEntryResult =
-  | { ok: true; admission?: string }
-  | { ok: false };
+  { ok: true; admission?: string } | { ok: false };
 export function hasRoomEntryTime(
   user: RoomEntryPrincipal | null,
   now = Math.floor(Date.now() / 1000),
@@ -27,6 +26,29 @@ export function hasRoomEntryTime(
     return user !== null && user.exp > now;
   }
   return user !== null && user.exp - now >= ROOM_ENTRY_MIN_SECONDS;
+}
+// 控えを省くと決めてから、移動先の画面が同じ判断をするまでの余裕。
+const FRESH_ENTRY_MARGIN_SECONDS = 60;
+/**
+ * 部屋の画面が控えなしで入れると判断し続ける残り秒数（余裕を引いた値）。
+ * 残っている間は、入室の控えの発行・結び付け・確認の往復を省いてよい。
+ */
+export function freshEntrySeconds(
+  user: RoomEntryPrincipal | null,
+  now = Math.floor(Date.now() / 1000),
+): number {
+  if (!user) return 0;
+  const until =
+    process.env.PREVIEW_ENABLED === "true"
+      ? user.exp
+      : user.exp - ROOM_ENTRY_MIN_SECONDS;
+  return Math.max(0, until - FRESH_ENTRY_MARGIN_SECONDS - now);
+}
+export function entersWithoutTicket(
+  user: RoomEntryPrincipal | null,
+  now = Math.floor(Date.now() / 1000),
+): boolean {
+  return hasRoomEntryTime(user, now + FRESH_ENTRY_MARGIN_SECONDS);
 }
 export async function issueRoomEntry(
   roomId: string,

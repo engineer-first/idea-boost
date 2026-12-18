@@ -13,7 +13,7 @@ const meta = {
   parameters: { outcomePrd: true },
   decorators: [
     (Story) => (
-      <div className="relative h-[480px] w-[440px] bg-canvas">
+      <div className="relative h-[1400px] w-[660px] bg-canvas">
         <Story />
       </div>
     ),
@@ -28,6 +28,7 @@ const meta = {
     sideHost: null,
     getZoom: () => 1,
     onMove: fn(),
+    onResize: fn(),
     materials: (): PrdBoardMaterials | null => prdBoardMaterialsFixture(),
     // 同時に書く文書はサーバーの代わりに手元で作る。
     connect: previewPrdDoc(prdResponseFixture()),
@@ -43,6 +44,12 @@ export const OnBoard: Story = { name: "盤面の札（読むだけ）" };
 export const OnBoardInline: Story = {
   name: "盤面の札（その場で書く）",
   args: { inlineEditable: true },
+};
+
+/** 角を引いて大きくした札の上でその場で書く。 */
+export const OnBoardInlineResized: Story = {
+  name: "盤面の札（大きくしてその場で書く）",
+  args: { inlineEditable: true, card: { x: 40, y: 24, width: 540 } },
 };
 
 /** 全画面。「画面と流れ」に盤面の材料を入れるボタンが出る。 */

@@ -16,8 +16,7 @@ import { signToken } from "@/lib/session/token";
 const ASSERTION_TTL_SECONDS = 60;
 
 export type EstablishSessionResult =
-  | { ok: true; user: SessionPayload }
-  | { ok: false; error: string };
+  { ok: true; user: SessionPayload } | { ok: false; error: string };
 
 export async function establishSession(
   assertion: LoginAssertion,

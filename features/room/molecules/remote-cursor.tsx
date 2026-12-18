@@ -8,9 +8,8 @@ import type { RemoteCursorPresence } from "../logic/cursor-presence";
 
 export type RemoteCursorProps = {
   cursor: RemoteCursorPresence;
+  // 動きが止まってしばらくたった。矢印を薄くし、名前の札を消す。
   isIdle: boolean;
-  // 同位置でラベルが完全に重ならないよう、呼び出し側の安定した順序でずらす。
-  labelOffset?: number;
   className?: string;
   style?: React.CSSProperties;
 };
@@ -18,12 +17,13 @@ export type RemoteCursorProps = {
 export function RemoteCursor({
   cursor,
   isIdle,
-  labelOffset = 0,
   className,
   style,
 }: RemoteCursorProps) {
   const t = useTranslations("app.boardCanvas");
   const color = NOTE_COLOR_STYLES[cursor.color].backgroundColor;
+  // 付箋を掴んでいる間は、止まっていても誰が持っているかを示し続ける。
+  const isResting = isIdle && !cursor.draggingNoteId;
   return (
     <div
       aria-hidden="true"
@@ -42,16 +42,21 @@ export function RemoteCursor({
       <MousePointer2
         className={cn(
           "absolute top-0 left-0 size-5 -translate-x-0.5 -translate-y-0.5 drop-shadow-sm text-foreground",
-          isIdle && !cursor.draggingNoteId && "opacity-40",
+          isResting && "opacity-40",
         )}
         style={{ fill: color }}
       />
+      {/* 札の左上を矢印の先から決まった位置に留める。名前の長さや人で距離を変えない。 */}
       <div
-        className="absolute top-5 left-3 flex w-max max-w-44 items-center gap-1 rounded-lg border border-foreground/15 px-2 py-1 text-xs font-medium shadow-tool"
+        className={cn(
+          "absolute top-5 left-3 flex w-max max-w-44 items-center gap-1 rounded-lg border border-foreground/15 px-2 py-1 text-xs font-medium shadow-tool transition-opacity ease-out motion-reduce:transition-none",
+          // 消すときはふっと、また動いたときはすぐ出す。
+          isResting ? "duration-300" : "duration-75",
+        )}
         style={{
           backgroundColor: color,
           color: NOTE_COLOR_STYLES[cursor.color].foregroundColor,
-          transform: `translateY(${labelOffset * 32}px)`,
+          opacity: isResting ? 0 : 1,
         }}
       >
         <span className="truncate">

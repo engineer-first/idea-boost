@@ -3,19 +3,23 @@ import {
   ClipboardList,
   Download,
   Ellipsis,
+  History,
   type LucideIcon,
   PanelsTopLeft,
   ScrollText,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { CanvasBounds } from "../logic/canvas-camera";
 import type { NextPathKey, NextPathTag } from "../logic/outcome-rim";
+import { OutcomeMapCopyButton } from "./outcome-map-copy-button";
 
 // 盤面の物として置く札の形。
+// 札は盤面に浮いた道具なので、枠を付けず影で浮かせる。押せない間だけ破線の枠にする（DESIGN.md「ボタン」）。
 const BOARD_TAG_CLASS =
-  "absolute flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 text-lg font-bold text-foreground shadow-tool hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:border-dashed disabled:text-muted-foreground disabled:shadow-none";
+  "absolute flex items-center gap-3 rounded-lg border border-transparent bg-background px-5 text-lg font-bold text-foreground shadow-tool hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:border-dashed disabled:border-line-strong disabled:text-muted-foreground disabled:shadow-none";
 
 // 板のパン・範囲選択・頼む欄を閉じる操作へ押下を渡さない。
 const KEEP_BOARD = {
@@ -33,21 +37,29 @@ export type OutcomeRimProps = {
   onOpenExport: () => void;
   /** つまみの小さな入口から「次の一歩と検証の道具」を開く。開けない人には渡さない（入口を出さない）。 */
   onOpenTools?: () => void;
+  /** 渡すと、つまみからまとめマップの Markdown（決めた内容と、ほかに出た案）をコピーできる。 */
+  copyMarkdown?: string;
+  /** 渡すと、つまみから検討の経緯（成果の場面）を開ける。 */
+  onOpenHistory?: () => void;
 };
 
 /**
  * 続きの盤面で、成果の物の下に敷く薄い台紙。濃い線で囲まず（淡い縁だけ）、左上に地図と同じ名前「成果」のつまみを付ける。
  * 台紙は押せず（下の盤面の操作を邪魔しない）、つまみのボタンだけを押せる。
  * 「次の一歩と検証の道具」は主役（成果・モックアップ・PRD）ではないので、台紙の中に札で置かず、つまみのアイコンに畳む。
+ * まとめのコピーと検討の経緯も、台紙の中に札を置かず、つまみのアイコンから使う（台紙の主役は重ねた決定の札）。
  */
 export function OutcomeRim({
   bounds,
   disabled = false,
   onOpenExport,
   onOpenTools,
+  copyMarkdown,
+  onOpenHistory,
 }: OutcomeRimProps) {
   const tAreas = useTranslations("app.boardMinimap.areas");
   const tOutcome = useTranslations("app.roomOutcome");
+  const tDetail = useTranslations("app.completedRoomDetail");
   return (
     <div
       data-testid="outcome-rim"
@@ -62,32 +74,60 @@ export function OutcomeRim({
       <div className="absolute -top-5 left-5 flex items-center gap-1 rounded-full border border-primary-soft bg-background py-0.5 pr-1 pl-3 text-base font-bold text-primary-strong">
         {tAreas("outcome")}
         {onOpenTools ? (
+          <Hint label={tOutcome("tools")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={tOutcome("tools")}
+              className="pointer-events-auto rounded-full"
+              {...KEEP_BOARD}
+              onClick={onOpenTools}
+            >
+              <ClipboardList aria-hidden="true" />
+            </Button>
+          </Hint>
+        ) : null}
+        {copyMarkdown !== undefined ? (
+          <OutcomeMapCopyButton
+            markdown={copyMarkdown}
+            button={{
+              size: "icon",
+              className: "pointer-events-auto rounded-full",
+              ...KEEP_BOARD,
+            }}
+          />
+        ) : null}
+        {onOpenHistory ? (
+          <Hint label={tDetail("historyToggle")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={disabled}
+              aria-label={tDetail("historyToggle")}
+              className="pointer-events-auto rounded-full"
+              {...KEEP_BOARD}
+              onClick={onOpenHistory}
+            >
+              <History aria-hidden="true" />
+            </Button>
+          </Hint>
+        ) : null}
+        <Hint label={tOutcome("save")}>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={tOutcome("tools")}
-            title={tOutcome("tools")}
+            disabled={disabled}
+            aria-label={tOutcome("save")}
             className="pointer-events-auto rounded-full"
             {...KEEP_BOARD}
-            onClick={onOpenTools}
+            onClick={onOpenExport}
           >
-            <ClipboardList aria-hidden="true" />
+            <Ellipsis aria-hidden="true" />
           </Button>
-        ) : null}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          disabled={disabled}
-          aria-label={tOutcome("save")}
-          title={tOutcome("save")}
-          className="pointer-events-auto rounded-full"
-          {...KEEP_BOARD}
-          onClick={onOpenExport}
-        >
-          <Ellipsis aria-hidden="true" />
-        </Button>
+        </Hint>
       </div>
     </div>
   );
@@ -100,7 +140,7 @@ export const NEXT_PATH_ICONS: Record<NextPathKey, LucideIcon> = {
 };
 
 export type NextPathTagsProps = {
-  /** 出す札と置き場所（板の座標）。使い始めた道の札は呼ぶ側が外す。 */
+  /** 出す札と置き場所（板の座標）。 */
   tags: readonly NextPathTag[];
   disabled?: boolean;
   onSelect: (key: NextPathKey) => void;

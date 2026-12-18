@@ -5,14 +5,91 @@
 推測で直さず、直す前後の数字を PR に書く。CI の必須チェックにはしない（開発の速さを落とさないため）。
 計測のスクリプトと使い方はこの文書にまとめる。足したり変えたりしたら、ここも直す。
 
-| 知りたいこと                                               | 使うもの                                                                            |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| 盤面の操作・部屋を開く速さ・ステップの切り替え・ペン       | [`npm run perf:board`](#盤面の計測npm-run-perfboard)                                |
-| どの部品・関数が重いか                                     | [`perf:board` の内訳](#重い所を探す)                                                |
-| 部屋のデータの持ち方（SQL の回数）                         | [`npm run perf:room`](#部屋のデータの持ち方の計測npm-run-perfroom)                  |
-| 公開ページの初回表示（LCP・JS の量）                       | [`npm run perf:load`](#初回表示の計測npm-run-perfload)                              |
-| 検索の順位に効くスマホの点（Lighthouse）                   | [`npm run perf:lighthouse`](#スマホの点の計測npm-run-perflighthouse)                |
+| 知りたいこと | 使うもの |
+| - | - |
+| 画面から画面へ移る遅さとちらつき（ログイン・ルームを作る・スタート・ステップの切り替え） | [`npm run perf:flow`](#主な流れの計測npm-run-perfflow) |
+| いま遅い所の順位と、直す案 | [遅い所とちらつきの順位表](performance-ranking.md) |
+| 盤面の操作・部屋を開く速さ・ステップの切り替え・ペン | [`npm run perf:board`](#盤面の計測npm-run-perfboard) |
+| どの部品・関数が重いか | [`perf:board` の内訳](#重い所を探す) |
+| 部屋のデータの持ち方（SQL の回数） | [`npm run perf:room`](#部屋のデータの持ち方の計測npm-run-perfroom) |
+| 公開ページの初回表示（LCP・JS の量） | [`npm run perf:load`](#初回表示の計測npm-run-perfload) |
+| 検索の順位に効くスマホの点（Lighthouse） | [`npm run perf:lighthouse`](#スマホの点の計測npm-run-perflighthouse) |
 | 付箋の移動が速い操作や同時の操作で崩れないか（壊れの確認） | `npm run probe:note-move`（[付箋の移動の信頼性](../loop/note-move-reliability.md)） |
+
+## 主な流れの計測（`npm run perf:flow`）
+
+LP → ログイン → ホーム → ルームを作る → 開始待ち → スタート → ステップの切り替え → 読み直しを、実ブラウザ（Playwright の Chromium）で
+通し、場面ごとに次を記録する。2026-12-15、オーナーの「ルームを作る時が遅い。遅い所とちらつきを AI が自分で探せるのか」を受けて作った。
+新しい依存は足していない（Playwright と Chrome DevTools Protocol だけで足りた）。
+
+| 見るもの | 取り方 |
+| - | - |
+| 押してから使えるまで | ページが受け取った押下の時刻から、次の画面の操作できる要素が出る（WebSocket の最初の状態が届く）まで |
+| 通信の内訳 | Server Action・RSC・`/api`・WebSocket ごとの、始まり・応答の頭・終わり。WebSocket は握手と最初の受信を分ける |
+| 長いタスク・レイアウトのずれ | ページの中の `PerformanceObserver`（`longtask`・`layout-shift`）。ずれは動いた要素の名前つき |
+| ちらつき | 画面の録画（`Page.startScreencast`）をコマに分け、前後のコマの差分から拾う（下の表） |
+
+```sh
+npm run dev:api & npm run dev                # 手元で測るときは先に起動しておく
+npm run perf:flow                            # 手元（開発用ユーザーでログイン）
+PERF_FLOW_BASE=https://ideaboost.dev PERF_FLOW_RUNS=6 PERF_FLOW_STATE=tmp/perf/flow/state-prod.json npm run perf:flow   # 本番
+PERF_FLOW_BASE=https://<プレビューの URL> npm run perf:flow   # PR のプレビュー
+PERF_FLOW_CPU=4 npm run perf:flow            # CPU を 4 倍遅くする
+PERF_FLOW_VIEWPORT=390x844 npm run perf:flow # スマホ縦の幅
+```
+
+| 変数 | 既定 | 意味 |
+| - | - | - |
+| `PERF_FLOW_BASE` | `http://localhost:3000` | 測る先。`localhost` 以外では `utm_source=agent-check` を付け、ゲスト（名前は `agent-check`）で入る |
+| `PERF_FLOW_RUNS` | `3` | ルームを作る回数。1 回目は前のルームが無い作成、2 回目以降は前の試し用ルームから移る作成 |
+| `PERF_FLOW_STEPS` | `2` | 切り替えるステップの数 |
+| `PERF_FLOW_CPU` | `1` | CPU を何倍遅くするか |
+| `PERF_FLOW_VIEWPORT` | `1440x900` | 画面の大きさ |
+| `PERF_FLOW_STATE` | なし | ログイン状態を置くファイル。本番ではこれを渡し、回すたびにゲストを増やさない（`tmp/perf/` は Git の対象外） |
+| `PERF_FLOW_OUT` | `tmp/perf/flow` | 結果（`flow.json`）と、ちらつきの候補のコマ（JPEG）の置き場 |
+| `PERF_FLOW_FRAMES` | なし | `all` で録ったコマを全部残す（Gemini の動画読みなどで目で確かめるとき） |
+
+本番で測るときに作るのは、ゲスト 1 人と `agent-check perf` という名前の試し用ルームだけ（前の試し用ルームからは自動で抜ける）。
+付箋は「試し書き 1」のような架空の文だけを書く。ほかの人のルームには入らない。
+
+### ちらつきの拾い方
+
+録画の 1 コマを 96×60 の明るさの格子に直し、前のコマと比べる。拾うのは候補で、残したコマ（`場面-回-時刻ms.jpg`）を見て確かめる。
+
+| 表の列 | 意味 | 疑うこと |
+| - | - | - |
+| `最初の変化` | 押してから画面が最初に変わるまで | 100ms を超えると、押した手応えが無い |
+| `落ち着く` | 押してから画面が最後に変わるまで | 「使えるまで」より大きく遅いと、使える状態の後に中身が入れ替わっている |
+| `CLS/押下後` | レイアウトのずれの合計。左は押下から 500ms より後（CLS に数える分）、右は押下の直後 | 0.1 を超えると、文字やボタンの位置が飛んで見える |
+| `白い画面` | 中身のある画面の間に、中身がほぼ消えた画面がはさまった時間 | 途中に別の配置の画面や空の画面がはさまっている |
+| `入れ替わり 2回/3回以上` | 同じ場所が 250ms より間を空けて 2 回（3 回）以上変わった面積 | 骨組み → 中身（2 回）、骨組み → 中身 → 別の中身（3 回） |
+
+- 続けて動くアニメーション（フェード・スピナー）は 1 回の変化に数える。タイマーの数字やカーソルの点滅のような小さい変化は、面積が 2% 未満なら知らせない。
+- ステップの切り替えは、押してから 5 秒の予告の帯を除き、進んだ知らせ（WebSocket）が届いてからの時間を `step-switch` に出す。押してから帯が出るまでは `step-notice`。
+- ヘッドレスの Chromium は端末内の音声認識に対応しておらず、盤面を開くとタブが落ちる。計測では `SpeechRecognition` を消して、対応していないブラウザと同じ見え方にしている。
+- Server Action は名前が送られないので、関数の ID の頭 6 文字で出る。ルームを作るときは、押した順に「作成の受付（`issueRoomCreation`）→ 作成（`createRoom`）→ 入室の控えの結び付け（`bindRoomEntryContinuation`）→ 画面の移動（RSC）→ 入室の控えの確認（`consumeRoomEntry`）→ WebSocket」と並ぶ。手元では `npm run dev` のログに関数名が出る。
+
+### サーバーの中の内訳を見る
+
+ブラウザから見えるのは Server Action 1 回の時間まで。その中（Worker → AccountDO → RoomDO → D1）は、本番の実行記録を流しながら `perf:flow` を回して見る。
+
+```sh
+npx wrangler tail idea-flow-api --format json > tmp/perf/tail-api.jsonl &
+npx wrangler tail idea-flow-app --format json > tmp/perf/tail-app.jsonl &
+PERF_FLOW_BASE=https://ideaboost.dev PERF_FLOW_STATE=tmp/perf/flow/state-prod.json npm run perf:flow
+```
+
+1 行が 1 回の呼び出しで、`eventTimestamp`（始まった時刻）・`wallTime`（かかった時間）・`entrypoint`（`RoomDO`・`AccountDO`）・`event.rpcMethod`（呼んだメソッド）を持つ。
+始まった時刻で並べると、呼び出しと呼び出しの間の空き（D1 の問い合わせや、新しい Durable Object ができるまでの待ち）が分かる。
+記録にはほかの利用者の呼び出しも流れるので、ファイルは `tmp/perf/` に置いたままにし、自分の試し用ルームの時刻の範囲だけを読む。URL の ID は `REDACTED` に置き換わっている。
+WebSocket の呼び出しは接続が切れたときに記録されるので、始まった時刻は当てにしない。握手の遅さは次の curl で見る。
+
+```sh
+# WebSocket の握手だけを測る（ログインしていないので 401 が返る。その速さを見る）
+curl -s -o /dev/null --http1.1 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" \
+  -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" -w "%{http_code} %{time_starttransfer}\n" \
+  "https://ideaboost.dev/api/rooms/00000000-0000-4000-8000-000000000000/ws"
+```
 
 ## 盤面の計測（`npm run perf:board`）
 
@@ -20,17 +97,17 @@
 実ブラウザ（Playwright の Chromium）で開く。架空の付箋 N 枚を並べた本物の `RoomBoard` に、偽の接続から
 スナップショットとほかの参加者の操作を流し、次の操作の間を測る。
 
-| 場面                    | 操作                                                                        |
-| ----------------------- | --------------------------------------------------------------------------- |
-| `pan-wheel`             | トラックパッドの 2 本指スクロールと同じホイールでパン                       |
-| `pan-drag`              | 手のひらツールで背景をドラッグしてパン（1 本指のパンと同じ経路）            |
-| `zoom`                  | Ctrl + ホイール（トラックパッドのピンチと同じ）でズーム                     |
-| `note-drag`             | 本人の付箋を 1 枚掴んで動かす                                               |
-| `peer-move-while-pan`   | ほかの参加者が付箋を動かし続けている（約 30 回/秒）間に、本人がパンする     |
+| 場面 | 操作 |
+| - | - |
+| `pan-wheel` | トラックパッドの 2 本指スクロールと同じホイールでパン |
+| `pan-drag` | 手のひらツールで背景をドラッグしてパン（1 本指のパンと同じ経路） |
+| `zoom` | Ctrl + ホイール（トラックパッドのピンチと同じ）でズーム |
+| `note-drag` | 本人の付箋を 1 枚掴んで動かす |
+| `peer-move-while-pan` | ほかの参加者が付箋を動かし続けている（約 30 回/秒）間に、本人がパンする |
 | `peer-cursor-while-pan` | ほかの参加者がカーソルだけを動かしている（約 30 回/秒）間に、本人がパンする |
-| `pen-draw`              | フリーボードのペンで 1 本線を描く（`PERF_BOARD_PHASE=free` のときだけ）     |
-| `step-switch`           | 次のステップへ進んだ通知を受け、画面が切り替わるまで（最後に測る）          |
-| `open`（自動）          | ページを開き始めてから付箋が全部出るまでの時間と、その間の長いタスク        |
+| `pen-draw` | フリーボードのペンで 1 本線を描く（`PERF_BOARD_PHASE=free` のときだけ） |
+| `step-switch` | 次のステップへ進んだ通知を受け、画面が切り替わるまで（最後に測る） |
+| `open`（自動） | ページを開き始めてから付箋が全部出るまでの時間と、その間の長いタスク |
 
 使えない場面（手のひらツールの無い画面の `pan-drag` など）は飛ばす。
 
@@ -44,18 +121,18 @@ PERF_BOARD_SKIP_BUILD=1 npm run perf:board           # ビルド済みの tmp/pe
 PERF_BOARD_OUT=tmp/perf/after.json npm run perf:board  # JSON を保存する
 ```
 
-| 変数                    | 既定         | 意味                                                                                      |
-| ----------------------- | ------------ | ----------------------------------------------------------------------------------------- |
-| `PERF_BOARD_COUNTS`     | `20,100,300` | 付箋の枚数                                                                                |
-| `PERF_BOARD_CPU`        | `1,4`        | CPU を何倍遅くするか                                                                      |
-| `PERF_BOARD_SCENARIOS`  | すべて       | 測る場面（カンマ区切り）                                                                  |
-| `PERF_BOARD_PHASE`      | `1-3`        | ステップ（`フェーズ-ステップ`）か `free`。整理は `1-3`、投票は `1-4`、2軸評価は `3-3`     |
-| `PERF_BOARD_VIEWPORT`   | `1440x900`   | 画面の大きさ。幅 768 未満はタッチの端末として開き、`pan-drag` は背景を 1 本指でなぞる     |
-| `PERF_BOARD_SKIP_BUILD` | なし         | `1` でビルドを省く。計測ストーリーやアプリのコードを変えたら省かない                      |
-| `PERF_BOARD_OUT`        | なし         | 結果の JSON を書くファイル                                                                |
-| `PERF_BOARD_NAMES`      | なし         | `1` で描き直した部品の内訳を名前で出す（コードを縮めずにビルドするので、ビルドし直す）    |
-| `PERF_BOARD_PROFILE`    | なし         | `1` で CPU を使った関数の上位と、`getBoundingClientRect` を呼んだ関数を出す（開く間も）   |
-| `PERF_BOARD_COMMITS`    | なし         | `1` で場面ごとに、React の反映 1 回ずつの `[時刻, 描き直した部品の数, 付箋カード]` を出す |
+| 変数 | 既定 | 意味 |
+| - | - | - |
+| `PERF_BOARD_COUNTS` | `20,100,300` | 付箋の枚数 |
+| `PERF_BOARD_CPU` | `1,4` | CPU を何倍遅くするか |
+| `PERF_BOARD_SCENARIOS` | すべて | 測る場面（カンマ区切り） |
+| `PERF_BOARD_PHASE` | `1-3` | ステップ（`フェーズ-ステップ`）か `free`。整理は `1-3`、投票は `1-4`、2軸評価は `3-3` |
+| `PERF_BOARD_VIEWPORT` | `1440x900` | 画面の大きさ。幅 768 未満はタッチの端末として開き、`pan-drag` は背景を 1 本指でなぞる |
+| `PERF_BOARD_SKIP_BUILD` | なし | `1` でビルドを省く。計測ストーリーやアプリのコードを変えたら省かない |
+| `PERF_BOARD_OUT` | なし | 結果の JSON を書くファイル |
+| `PERF_BOARD_NAMES` | なし | `1` で描き直した部品の内訳を名前で出す（コードを縮めずにビルドするので、ビルドし直す） |
+| `PERF_BOARD_PROFILE` | なし | `1` で CPU を使った関数の上位と、`getBoundingClientRect` を呼んだ関数を出す（開く間も） |
+| `PERF_BOARD_COMMITS` | なし | `1` で場面ごとに、React の反映 1 回ずつの `[時刻, 描き直した部品の数, 付箋カード]` を出す |
 
 CPU 4 倍は Chrome DevTools の CPU 低速化と同じ（`Emulation.setCPUThrottlingRate`）。手元の Mac より遅い端末の目安にする。
 数字は同じマシンで、変更前と変更後を続けて測って比べる。前後を比べるときは、変更前のコミットを
@@ -63,14 +140,14 @@ CPU 4 倍は Chrome DevTools の CPU 低速化と同じ（`Emulation.setCPUThrot
 
 ### 数字の読み方
 
-| 項目                | 意味                                                                                                     |
-| ------------------- | -------------------------------------------------------------------------------------------------------- |
-| `frame p50/p95/max` | フレームの間隔。16.7ms なら 60fps。p95 が 33ms を超えると、操作中にカクつきが見える                      |
-| `slow`              | 33.4ms を超えたフレームの数 / 全フレーム数                                                               |
-| `longtask`          | 50ms を超えて画面を止めた処理の回数（合計時間）                                                          |
-| `input→frame`       | 入力イベントから、画面の要素（位置・変形）が変わった後の最初のフレームまで。体感の遅れの目安             |
-| `commits`           | React が画面へ反映した回数                                                                               |
-| `renders`           | React が描き直した部品の数（操作 1 回の合計）。描き直しを省いた枝は数えない（React DevTools と同じ見方） |
+| 項目 | 意味 |
+| - | - |
+| `frame p50/p95/max` | フレームの間隔。16.7ms なら 60fps。p95 が 33ms を超えると、操作中にカクつきが見える |
+| `slow` | 33.4ms を超えたフレームの数 / 全フレーム数 |
+| `longtask` | 50ms を超えて画面を止めた処理の回数（合計時間） |
+| `input→frame` | 入力イベントから、画面の要素（位置・変形）が変わった後の最初のフレームまで。体感の遅れの目安 |
+| `commits` | React が画面へ反映した回数 |
+| `renders` | React が描き直した部品の数（操作 1 回の合計）。描き直しを省いた枝は数えない（React DevTools と同じ見方） |
 
 - 描き直しの数は、本番ビルドでも呼ばれる React の DevTools フックで数える。木をたどる分だけ重くなるので、
   時間を測る回とは別に、同じ操作をもう一度して数える。
@@ -111,12 +188,12 @@ Performance パネルか同じ要領の Playwright のスクリプトで測る�
 RoomDO で、1 回の操作で流れる SQL の回数・読み書きした行数と、送るデータの大きさを表で出す。
 通常の `npm run test:workers` と CI からは外している（`IDEA_BOOST_PERF=1` のときだけ動く）。
 
-| 場面            | 操作                                                   |
-| --------------- | ------------------------------------------------------ |
-| `snapshot`      | WebSocket をつないで最初に届く部屋の状態（部屋を開く） |
-| `move-preview`  | 付箋 1 枚・20 枚を動かしている間の 1 回（約 30 回/秒） |
-| `move-commit`   | 付箋 1 枚・20 枚を置いたとき                           |
-| `cursor-update` | カーソルの移動 1 回                                    |
+| 場面 | 操作 |
+| - | - |
+| `snapshot` | WebSocket をつないで最初に届く部屋の状態（部屋を開く） |
+| `move-preview` | 付箋 1 枚・20 枚を動かしている間の 1 回（約 30 回/秒） |
+| `move-commit` | 付箋 1 枚・20 枚を置いたとき |
+| `cursor-update` | カーソルの移動 1 回 |
 
 workerd の中では処理の途中に時計が進まないので、時間は測れない。代わりに SQL の回数で比べる。
 付箋の枚数に比例して回数が増える場面は、付箋ごとに問い合わせている（N+1）しるし。
@@ -132,7 +209,7 @@ PERF_LOAD_URLS="https://ideaboost.dev/?utm_source=agent-check" npm run perf:load
 PERF_LOAD_CPU=1,4,1,4 npm run perf:load   # 同じ条件を 2 回ずつ
 ```
 
-ルームの画面はログインが要るので、ここでは測らない。ルームの重さは上の `perf:board` と `perf:room` で見る。
+ルームの画面はログインが要るので、ここでは測らない。ログイン後の画面の移り変わりは `perf:flow`、盤面の操作は `perf:board`、データの持ち方は `perf:room` で見る。
 
 ## スマホの点の計測（`npm run perf:lighthouse`）
 

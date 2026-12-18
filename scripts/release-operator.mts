@@ -13,6 +13,7 @@ import {
   inspectDeployment,
   metadataOf,
   nextReleaseTag,
+  REPOSITORY,
   ReleasePlan,
   releases,
 } from "./release-history.mts";
@@ -72,6 +73,9 @@ export type ReleaseSnapshot = {
   // gate（品質ゲート・便の前の browser）で止まり、本番を変えなかった直近の Deploy。
   // その後 develop が進んでいれば次の便を止めないので、何が止まったかをここに残す。
   stoppedBeforeProduction?: Run;
+  // 本番を変えた可能性がある失敗（deploy-api 以降で落ちた Deploy）のうち、その run を本文で名指しした
+  // PR が失敗の commit の後に develop へ入り、候補の CI が緑だったもの。次の便を止めなかった理由を残す。
+  fixedAfterProduction?: { run: Run; prs: number[] }[];
   savedPlan?: SavedPromotion;
   previousPromotion?: SavedPromotion;
 };
@@ -116,6 +120,95 @@ async function neverReachedProduction(
     if (deployApi && deployApi.conclusion !== "skipped") return false;
   }
   return true;
+}
+const CompareCommit = z.object({
+  sha: Commit,
+  commit: z.object({ message: z.string() }),
+});
+/** base から head までの commit を、Compare の 1 ページ 100 件の上限を越えて全部読む。 */
+async function compareCommits(base: string, head: string, api: GitHubApi) {
+  const comparison = z
+    .object({
+      status: z.string(),
+      total_commits: z.number(),
+      commits: z.array(CompareCommit),
+      files: z.array(File),
+    })
+    .parse(await api("GET", `/compare/${base}...${head}?per_page=100`));
+  const commits = [...comparison.commits];
+  for (let page = 2; commits.length < comparison.total_commits; page++) {
+    const batch = z
+      .object({ commits: z.array(CompareCommit) })
+      .parse(
+        await api(
+          "GET",
+          `/compare/${base}...${head}?per_page=100&page=${page}`,
+        ),
+      ).commits;
+    if (!batch.length) throw new Error("差分commitの取得が不完全です。");
+    commits.push(...batch);
+  }
+  return { ...comparison, commits };
+}
+/** commit を develop へ入れた PR（マージ済みのものだけ）。 */
+async function mergedPulls(
+  commits: { sha: string }[],
+  api: GitHubApi,
+): Promise<z.infer<typeof Pull>[]> {
+  const prs = new Map<number, z.infer<typeof Pull>>();
+  for (const commit of commits) {
+    for (let page = 1; ; page++) {
+      const batch = z
+        .array(Pull)
+        .parse(
+          await api(
+            "GET",
+            `/commits/${commit.sha}/pulls?per_page=100&page=${page}`,
+          ),
+        );
+      for (const pr of batch)
+        if (pr.merged_at && pr.base.ref === "develop") prs.set(pr.number, pr);
+      if (batch.length < 100) break;
+    }
+  }
+  return [...prs.values()].sort((a, b) => a.number - b.number);
+}
+/**
+ * 本番を変えた可能性がある失敗を直した PR。失敗の commit の後に develop へ入り、
+ * 本文でこのリポジトリのその run の URL（`github.com/<repo>/actions/runs/<id>`）を書いたものだけを数える。
+ * 候補が失敗の commit を含まない（diverged など）ときは、直しが入ったと見なさない。
+ */
+async function fixesOf(
+  run: Run,
+  candidate: string,
+  api: GitHubApi,
+): Promise<number[]> {
+  if (!run.head_sha || run.head_sha === candidate) return [];
+  const comparison = await compareCommits(run.head_sha, candidate, api);
+  if (comparison.status !== "ahead") return [];
+  const mention = new RegExp(
+    `github\\.com/${REPOSITORY}/actions/runs/${run.id}(?![0-9])`,
+  );
+  return (await mergedPulls(comparison.commits, api))
+    .filter((pr) => pr.body !== null && mention.test(pr.body))
+    .map((pr) => pr.number);
+}
+/** 候補の commit で develop への push の CI が最後まで通ったか。実行中・赤・未実行は通っていない。 */
+async function candidateCiPassed(
+  candidate: string,
+  api: GitHubApi,
+): Promise<boolean> {
+  const runs = z
+    .object({ workflow_runs: z.array(Run) })
+    .parse(
+      await api(
+        "GET",
+        `/actions/workflows/ci.yml/runs?branch=develop&event=push&head_sha=${candidate}&per_page=100`,
+      ),
+    )
+    .workflow_runs.filter((run) => run.head_sha === candidate)
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  return runs[0]?.status === "completed" && runs[0].conclusion === "success";
 }
 /** queued のままこの時間を過ぎ、ジョブが 1 件も無い実行は、GitHub 側で止まったものとして待たない。 */
 export const ABANDONED_RUN_AGE_MS = 2 * 60 * 60 * 1000;
@@ -236,15 +329,24 @@ export async function inspectRelease(
         !failed &&
         run.updated_at > (metadata[0]?.deployedAt ?? BASELINE_TIME)
       ) {
-        // 本番を変える前に止まり、その後 develop に直しが入ったなら、次の便で出し直してよい。
         // 同じ commit のままなら同じ失敗を繰り返すので止める。
-        if (
-          run.head_sha !== undefined &&
-          run.head_sha !== candidate &&
-          (await neverReachedProduction(run, api))
-        ) {
-          snapshot.stoppedBeforeProduction ??= run;
-          continue;
+        if (run.head_sha !== undefined && run.head_sha !== candidate) {
+          // 本番を変える前に止まり、その後 develop に直しが入ったなら、次の便で出し直してよい。
+          if (await neverReachedProduction(run, api)) {
+            snapshot.stoppedBeforeProduction ??= run;
+            continue;
+          }
+          // 本番を変えた可能性がある失敗は、その run を名指しした直しが入り、候補の CI が緑のときだけ
+          // 次の便で出し直す。次の便は migration・API・App を候補で全部出し直すので、混ざった版も揃う。
+          // 出し直しがまた落ちれば新しい run になり、それを名指しする直しが入るまで止まる。
+          const prs = await fixesOf(run, candidate, api);
+          if (prs.length && (await candidateCiPassed(candidate, api))) {
+            snapshot.fixedAfterProduction = [
+              ...(snapshot.fixedAfterProduction ?? []),
+              { run, prs },
+            ];
+            continue;
+          }
         }
         failed = run;
       }
@@ -258,7 +360,11 @@ export async function inspectRelease(
         a.updated_at.localeCompare(b.updated_at),
       )[0],
     };
-  if (failed) return { ...snapshot, status: "deployment-failed", run: failed };
+  if (failed) {
+    // 止める理由は failed だけ。通した失敗を並べると、止まっているのに直ったように読める。
+    const { fixedAfterProduction: _, ...rest } = snapshot;
+    return { ...rest, status: "deployment-failed", run: failed };
+  }
   if (candidate === snapshot.previousCommit)
     return { ...snapshot, status: "current" };
   snapshot.savedPlan = await savedPromotion(candidate, promotions, api);
@@ -268,62 +374,23 @@ export async function inspectRelease(
       promotions,
       api,
     );
-  const comparison = z
-    .object({
-      status: z.literal("ahead"),
-      total_commits: z.number(),
-      commits: z.array(
-        z.object({ sha: Commit, commit: z.object({ message: z.string() }) }),
-      ),
-      files: z.array(File),
-    })
-    .parse(
-      await api(
-        "GET",
-        `/compare/${snapshot.previousCommit}...${candidate}?per_page=100`,
-      ),
-    );
+  const comparison = await compareCommits(
+    snapshot.previousCommit,
+    candidate,
+    api,
+  );
+  if (comparison.status !== "ahead")
+    throw new Error(`前回の本番から候補へ進めません（${comparison.status}）。`);
   // Compareの300件上限に達したら、固定commit間の全差分へ切り替える。
   const files =
     comparison.files.length >= 300
       ? z.array(File).parse(await loadDiff(snapshot.previousCommit, candidate))
       : comparison.files;
-  const commits = [...comparison.commits];
-  for (let page = 2; commits.length < comparison.total_commits; page++) {
-    const batch = z
-      .object({
-        commits: z.array(
-          z.object({ sha: Commit, commit: z.object({ message: z.string() }) }),
-        ),
-      })
-      .parse(
-        await api(
-          "GET",
-          `/compare/${snapshot.previousCommit}...${candidate}?per_page=100&page=${page}`,
-        ),
-      ).commits;
-    if (!batch.length) throw new Error("差分commitの取得が不完全です。");
-    commits.push(...batch);
-  }
-  const prs = new Map<number, z.infer<typeof Pull>>();
-  for (const commit of commits) {
-    for (let page = 1; ; page++) {
-      const batch = z
-        .array(Pull)
-        .parse(
-          await api(
-            "GET",
-            `/commits/${commit.sha}/pulls?per_page=100&page=${page}`,
-          ),
-        );
-      for (const pr of batch)
-        if (pr.merged_at && pr.base.ref === "develop") prs.set(pr.number, pr);
-      if (batch.length < 100) break;
-    }
-  }
+  const { commits } = comparison;
+  const prs = await mergedPulls(commits, api);
   return {
     ...snapshot,
-    prs: [...prs.values()].sort((a, b) => a.number - b.number),
+    prs,
     files,
     commits: commits.map((item) => ({
       sha: item.sha,

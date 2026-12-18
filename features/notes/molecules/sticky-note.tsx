@@ -4,6 +4,7 @@ import "./sticky-note.css";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { createPortal } from "react-dom";
+import { Hint } from "@/components/ui/tooltip";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import type { NoteStyle } from "@/contracts/note-style";
 import type { NoteColor } from "@/contracts/room-protocol";
@@ -30,6 +31,8 @@ export type StickyNoteProps = {
   isDecided?: boolean;
   /** board: 拡大して右上へ、reference: 拡大せず内側の右下へはんこを表示する。 */
   decisionPresentation?: "board" | "reference";
+  /** large: 参照表示のはんこを、大きな札に合わせて大きくする（成果の盤面の主役の札）。押し方の動きは変えない。 */
+  stampSize?: "large";
   /** 盤面で採用したときに広げる起点とはんこの角。周りに重ならないよう盤面側が選ぶ。 */
   decisionPlacement?: DecidedNotePlacement;
   /** 渡すと、盤面の決定はんこが「確定を取り消す」ボタンになる（参照表示では無効）。 */
@@ -72,6 +75,7 @@ export function StickyNote({
   isSelected = false,
   isDecided = false,
   decisionPresentation = "board",
+  stampSize,
   decisionPlacement = DEFAULT_DECIDED_NOTE_PLACEMENT,
   onStampClick,
   stampDisabled = false,
@@ -113,6 +117,9 @@ export function StickyNote({
       data-selected={isSelected || undefined}
       data-decided={isDecided || undefined}
       data-decision-presentation={decisionPresentation}
+      data-stamp-size={
+        decisionPresentation === "reference" ? stampSize : undefined
+      }
       data-stamp-corner={
         decisionPresentation === "board"
           ? decisionPlacement.stampCorner
@@ -239,20 +246,21 @@ export function StickyNote({
         className="sticky-note-stamp-layer pointer-events-none absolute inset-0 z-30"
       >
         {onStampClick && decisionPresentation === "board" ? (
-          <button
-            type="button"
-            title={isDecided ? t("undo") : undefined}
-            aria-label={t("stampAria")}
-            aria-hidden={!isDecided || undefined}
-            tabIndex={isDecided ? 0 : -1}
-            disabled={stampDisabled || !isDecided}
-            className="sticky-note-stamp sticky-note-stamp-action"
-            // 盤面のパン・範囲選択へ押下が渡らないようにする。
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={onStampClick}
-          >
-            {t("decision")}
-          </button>
+          <Hint label={isDecided ? t("undo") : undefined}>
+            <button
+              type="button"
+              aria-label={t("stampAria")}
+              aria-hidden={!isDecided || undefined}
+              tabIndex={isDecided ? 0 : -1}
+              disabled={stampDisabled || !isDecided}
+              className="sticky-note-stamp sticky-note-stamp-action"
+              // 盤面のパン・範囲選択へ押下が渡らないようにする。
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={onStampClick}
+            >
+              {t("decision")}
+            </button>
+          </Hint>
         ) : (
           <span
             role="status"
@@ -270,7 +278,7 @@ export function StickyNote({
         {decideHint !== null && !isDecided ? (
           // 当たり判定は付箋全体なので、これは押せることの手がかりだけを担う。
           // 読み上げは当たり判定の名前に任せる。位置は盤面が --decide-cursor-x/y で渡す
-          // （渡さなければ付箋の中央）。
+          // （渡さなければ付箋の中央）。押し方の文言（「クリックで決定」など）は添えない。
           <span
             aria-hidden="true"
             data-testid="decide-stamp-cursor"
@@ -278,15 +286,6 @@ export function StickyNote({
             className="decide-stamp-cursor"
           >
             <span className="decide-stamp-cursor-mark">{t("decision")}</span>
-            <span className="decide-stamp-cursor-caption">
-              {t(
-                decideHint === "keyboard"
-                  ? "decideHintKeyboard"
-                  : decideHint === "touch"
-                    ? "decideHintTap"
-                    : "decideHintClick",
-              )}
-            </span>
           </span>
         ) : null}
       </div>

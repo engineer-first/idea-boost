@@ -1,8 +1,10 @@
 import { ArrowRight } from "lucide-react";
+import type { FlowStepItem } from "@/contracts/flow-steps";
 import {
   listFlowPhases,
   listFlowSteps,
   type PhaseNumber,
+  type StepKind,
 } from "@/contracts/room-flow";
 import { cn } from "@/lib/utils";
 import styles from "./flow-step-track.module.css";
@@ -11,6 +13,8 @@ import { STEP_KIND_ICONS } from "./step-kind-icons";
 export type FlowStepTrackProps = {
   // 開始待ちで外すステップ（"1-3" の形）。外したステップは並びに出さない。
   skippedSteps: readonly string[];
+  // ルームの並び（ADR 0045）。渡せば、外すステップでなくこの並びを描く（問いのグループ化を持つ見本など）。
+  steps?: readonly FlowStepItem[] | null;
   // 始めるフェーズ。アイデアから始める流れ（3）は、課題・問いのフェーズを並べない。
   startPhase?: PhaseNumber;
   // フェーズの短い名前（課題・問い・アイデア）。渡せばアイコンの列の上に出す。
@@ -26,13 +30,19 @@ export type FlowStepTrackProps = {
 // 読み上げは呼び出し側の文言で伝えるので、絵そのものは読ませない。
 export function FlowStepTrack({
   skippedSteps,
+  steps: flowSteps,
   startPhase = 1,
   phaseNames,
   layout = "row",
   className,
   "data-testid": testId,
 }: FlowStepTrackProps) {
-  const steps = listFlowSteps(skippedSteps, startPhase);
+  const steps: readonly { phase: PhaseNumber; kind: StepKind; key: string }[] =
+    flowSteps
+      ? flowSteps
+          .filter((step) => step.phase >= startPhase)
+          .map((step) => ({ ...step, key: step.id }))
+      : listFlowSteps(skippedSteps, startPhase);
   return (
     <div
       aria-hidden

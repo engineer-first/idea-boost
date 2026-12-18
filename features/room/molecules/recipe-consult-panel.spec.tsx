@@ -67,6 +67,21 @@ describe("開始待ちで AI に流れを相談する欄", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("回数を使い切り、返事も 1 つも無いときは、使えない欄を出さない", () => {
+    const { container } = render(
+      <RecipeConsultPanel
+        state={{ remaining: 0, consultations: [] }}
+        pending={false}
+        failed={false}
+        disabled={true}
+        applyDisabled={false}
+        onConsult={vi.fn()}
+        onApply={vi.fn()}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("返事を待つ間は考え中と出し、もう一度は送れない", () => {
     renderPanel({ pending: true, disabled: true });
     expect(screen.getByRole("status")).toHaveTextContent("考えています");

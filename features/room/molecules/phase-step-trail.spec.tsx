@@ -3,9 +3,53 @@ import { describe, expect, it, vi } from "vitest";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { PhaseStepTrail } from "./phase-step-trail";
-import { SkippedStepsProvider } from "./skipped-steps-context";
+import {
+  SkippedStepsProvider,
+  StartPhaseProvider,
+} from "./skipped-steps-context";
 
 describe("PhaseStepTrail", () => {
+  it("上の段に通るフェーズを順に並べ、下の段では今のステップだけ名前を見せる", () => {
+    render(<PhaseStepTrail phase={buildPhaseStep(3, 2)} />);
+
+    expect(screen.getByTestId("phase-step-trail-phase")).toHaveTextContent(
+      /課題.*問い.*アイデア/,
+    );
+    const steps = within(
+      screen.getByRole("list", { name: "②問いのステップ" }),
+    ).getAllByRole("listitem");
+    const current = steps.find(
+      (step) => step.getAttribute("aria-current") === "step",
+    );
+    expect(current).toHaveTextContent("投票");
+    // ほかのステップは絵だけで見せ、名前は読み上げにだけ渡す。
+    for (const step of steps.filter((step) => step !== current)) {
+      expect(within(step).getByText(/.+/)).toHaveClass("sr-only");
+    }
+  });
+
+  it("フェーズのボタンの名前は、見えているフェーズ名から始め、今のフェーズと押した結果を足す", () => {
+    render(<PhaseStepTrail phase={buildPhaseStep(3, 2)} />);
+
+    const button = screen.getByTestId("phase-step-trail-phase");
+    expect(button).not.toHaveAttribute("aria-label");
+    expect(button).toHaveAccessibleName(
+      "課題・問い・アイデア（今は②問い）：全体の流れを開く",
+    );
+  });
+
+  it("アイデアから始めた部屋では、通らないフェーズを並べない", () => {
+    render(
+      <StartPhaseProvider startPhase={3}>
+        <PhaseStepTrail phase={buildPhaseStep(1, 3)} />
+      </StartPhaseProvider>,
+    );
+
+    const phases = screen.getByTestId("phase-step-trail-phase");
+    expect(phases).toHaveTextContent("アイデア");
+    expect(phases).not.toHaveTextContent(/課題|問い/);
+  });
+
   it("時間切れの間は、今のステップから次のステップへの矢印を出す", () => {
     render(<PhaseStepTrail phase={buildPhaseStep(1, 2)} timeUp />);
 
@@ -71,7 +115,7 @@ describe("PhaseStepTrail", () => {
     );
 
     const phaseButton = screen.getByRole("button", {
-      name: "②問い：全体の流れを開く",
+      name: "課題・問い・アイデア（今は②問い）：全体の流れを開く",
     });
     expect(phaseButton).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(phaseButton);
@@ -91,7 +135,9 @@ describe("PhaseStepTrail", () => {
       <PhaseStepTrail phase={buildPhaseStep(5, 1)} onOpenGuide={vi.fn()} />,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "①課題：全体の流れを開く" }),
+      screen.getByRole("button", {
+        name: "課題・問い・アイデア（今は①課題）：全体の流れを開く",
+      }),
     );
     expect(
       screen.getByRole("region", { name: "全体の流れと手順" }),
@@ -111,7 +157,9 @@ describe("PhaseStepTrail", () => {
       <PhaseStepTrail phase={buildPhaseStep(4, 1)} onOpenGuide={vi.fn()} />,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "①課題：全体の流れを開く" }),
+      screen.getByRole("button", {
+        name: "課題・問い・アイデア（今は①課題）：全体の流れを開く",
+      }),
     );
     rerender(
       <PhaseStepTrail phase={buildPhaseStep(5, 1)} onOpenGuide={vi.fn()} />,
@@ -168,7 +216,7 @@ describe("PhaseStepTrail", () => {
     ).toBeNull();
   });
 
-  it("戻れるときは、終えた「個人」を押して確認の後に個人へ戻れる", () => {
+  it("戻れるときは、終えた「個人」を押して確認の後に個人へ戻れる", async () => {
     const onConfirm = vi.fn();
     render(
       <PhaseStepTrail
@@ -190,7 +238,10 @@ describe("PhaseStepTrail", () => {
     });
     // 常に出す文字は増やさず、名前はホバーのヒントで出す。
     expect(back).toHaveTextContent(/^個人$/);
-    expect(back).toHaveAttribute("title", "個人に戻って書き足す");
+    fireEvent.pointerMove(back, { pointerType: "mouse" });
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "個人に戻って書き足す",
+    );
     expect(within(personal).queryByRole("img", { name: "完了" })).toBeNull();
 
     fireEvent.click(back);
@@ -221,5 +272,25 @@ describe("PhaseStepTrail", () => {
     expect(
       screen.getByRole("button", { name: "個人に戻って書き足す" }),
     ).toBeDisabled();
+  });
+});
+
+// ルームの状態が届く前は、外したステップ・並びが分からない。既定の並びを仮に描くと、
+// 「投票だけで決める」などの部屋で通らないステップが一瞬見える（2026-12-12 オーナーの指摘）。
+describe("ステップの並びが届く前", () => {
+  it("ステップを並べず、フェーズの名前だけを出す", () => {
+    render(
+      <SkippedStepsProvider skippedSteps={[]} known={false}>
+        <PhaseStepTrail phase={buildPhaseStep(1, 1)} />
+      </SkippedStepsProvider>,
+    );
+    expect(
+      within(
+        screen.getByRole("list", { name: "①課題のステップ" }),
+      ).queryAllByRole("listitem"),
+    ).toEqual([]);
+    expect(screen.getByTestId("phase-step-trail-phase")).toHaveTextContent(
+      "課題",
+    );
   });
 });

@@ -13,6 +13,7 @@ import {
   getRoomRecipe,
   ROOM_RECIPES,
   type RoomRecipeId,
+  roomRecipeFlowSteps,
   roomRecipeTotalMinutes,
 } from "@/contracts/room-recipes";
 import { AiNoTrainingNote } from "./ai-no-training-note";
@@ -35,6 +36,18 @@ export type RecipeConsultPanelProps = {
     axisLabels: RecipeConsultCard["axisLabels"],
   ) => void;
 };
+
+// 回数を使い切り、返事も 1 つも無いと、押せる物も読む物も無い欄が残るだけになる。
+// 見本のチップから選べるので、欄も、欄を置く場所も出さない（待ち・失敗の直後は知らせを出すので残す）。
+export function hasRecipeConsultContent({
+  state,
+  pending,
+  failed,
+}: Pick<RecipeConsultPanelProps, "state" | "pending" | "failed">): boolean {
+  return (
+    state.remaining > 0 || state.consultations.length > 0 || pending || failed
+  );
+}
 
 // 開始待ちで「どんな場面？」を AI に相談し、返事を見本のカードで出す。
 // あまり使われないので、ステップの並びの下に置く（2026-12-11 オーナーの指摘）。見本から直接
@@ -62,6 +75,7 @@ export function RecipeConsultPanel({
   const consultations = state.consultations
     .map((consultation, order) => ({ consultation, order }))
     .reverse();
+  if (!hasRecipeConsultContent({ state, pending, failed })) return null;
 
   return (
     <section aria-labelledby={titleId} className={styles.panel}>
@@ -136,6 +150,7 @@ export function RecipeConsultPanel({
                     </span>
                     <FlowStepTrack
                       skippedSteps={getRoomRecipe(card.recipeId).skippedSteps}
+                      steps={roomRecipeFlowSteps(getRoomRecipe(card.recipeId))}
                       layout="stack"
                     />
                     <span className={styles.reason}>{card.reason}</span>

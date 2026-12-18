@@ -784,7 +784,9 @@ describe("RoomDO snapshot", () => {
   });
 });
 
-describe("RoomDO adoption-focus:update", () => {
+// 「決定する」モードは各自の画面だけが持つ。モードで見ている候補は RoomDO に載せず、
+// ほかの参加者へ配らない。全員へ届くのは決定そのものだけ。
+describe("RoomDO 決定するモードは人ごと", () => {
   const SHARED_NOTE_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const PRIVATE_NOTE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
@@ -816,14 +818,13 @@ describe("RoomDO adoption-focus:update", () => {
     return stub;
   }
 
-  it("ホストの候補フォーカスを全接続へ即時配信し、再接続 snapshot に含める", async () => {
-    const roomName = "room-adoption-focus-broadcast";
+  it("決定するモードで見ている候補を送っても、ほかの参加者へ配らず、再接続の snapshot にも載せない", async () => {
+    const roomName = "room-decide-mode-per-person";
     const stub = await prepare(roomName);
     const host = await connectDirectly(roomName, USER_A, USER_A);
     const member = await connectDirectly(roomName, USER_B, USER_A);
-    const hostUpdated = nextJson(host);
-    const memberUpdated = nextJson(member);
 
+    // 開いたままの古い画面が送ることがある。断りを返さずに捨てる。
     host.send(
       JSON.stringify({
         type: "adoption-focus:update",
@@ -831,12 +832,8 @@ describe("RoomDO adoption-focus:update", () => {
       }),
     );
 
-    const expected = {
-      type: "adoption-focus:updated",
-      noteId: SHARED_NOTE_ID,
-    };
-    await expect(hostUpdated).resolves.toEqual(expected);
-    await expect(memberUpdated).resolves.toEqual(expected);
+    await expect(nextJsonWithin(member, 100)).resolves.toBeUndefined();
+    await expect(nextJsonWithin(host, 100)).resolves.toBeUndefined();
 
     const reconnect = await stub.fetch("https://do/ws", {
       headers: {
@@ -851,37 +848,13 @@ describe("RoomDO adoption-focus:update", () => {
     const reconnectWs = reconnect.webSocket;
     if (!reconnectWs) throw new Error("WebSocket 接続を確立できませんでした。");
     reconnectWs.accept();
-    await expect(nextJson(reconnectWs)).resolves.toMatchObject({
-      type: "snapshot",
-      adoptionFocusNoteId: SHARED_NOTE_ID,
-    });
+    const snapshot = await nextJson(reconnectWs);
+    expect(snapshot.type).toBe("snapshot");
+    expect(snapshot).not.toHaveProperty("adoptionFocusNoteId");
 
     host.close();
+    member.close();
     reconnectWs.close();
-  });
-
-  it("参加者からの更新を全接続へ配信する", async () => {
-    const roomName = "room-adoption-focus-non-host";
-    await prepare(roomName);
-    const host = await connectDirectly(roomName, USER_A, USER_A);
-    const member = await connectDirectly(roomName, USER_B, USER_A);
-
-    member.send(
-      JSON.stringify({
-        type: "adoption-focus:update",
-        noteId: SHARED_NOTE_ID,
-      }),
-    );
-
-    await expect(nextJson(member)).resolves.toMatchObject({
-      type: "adoption-focus:updated",
-      noteId: SHARED_NOTE_ID,
-    });
-    await expect(nextJsonWithin(host, 100)).resolves.toMatchObject({
-      type: "adoption-focus:updated",
-      noteId: SHARED_NOTE_ID,
-    });
-    host.close();
   });
 
   it.each([
@@ -889,140 +862,88 @@ describe("RoomDO adoption-focus:update", () => {
     ["候補外付箋", SHARED_NOTE_ID, buildPhaseStep(5), true],
     ["結果ステップ外", SHARED_NOTE_ID, buildPhaseStep(4), false],
   ] as const)(
-    "%s へのフォーカスを拒否する",
+    "%s を見ていると送られても、何も返さず捨てる",
     async (_label, noteId, phase, excluded) => {
-      const roomName = `room-adoption-focus-invalid-${phase.step}-${Number(excluded)}-${noteId[0]}`;
+      const roomName = `room-decide-mode-ignored-${phase.step}-${Number(excluded)}-${noteId[0]}`;
       await prepare(roomName, { phase, excluded });
       const host = await connectDirectly(roomName, USER_A, USER_A);
 
       host.send(JSON.stringify({ type: "adoption-focus:update", noteId }));
 
-      await expect(nextJson(host)).resolves.toMatchObject({
-        type: "error",
-        code: "forbidden",
-      });
+      await expect(nextJsonWithin(host, 100)).resolves.toBeUndefined();
       host.close();
     },
   );
 
-  it("null の明示更新で全参加者の共有フォーカスを解除する", async () => {
-    const roomName = "room-adoption-focus-explicit-clear";
-    await prepare(roomName);
-    const host = await connectDirectly(roomName, USER_A, USER_A);
-    const member = await connectDirectly(roomName, USER_B, USER_A);
-    const hostFocused = nextJson(host);
-    const memberFocused = nextJson(member);
-    host.send(
-      JSON.stringify({
-        type: "adoption-focus:update",
-        noteId: SHARED_NOTE_ID,
-      }),
-    );
-    await hostFocused;
-    await memberFocused;
-    const explicitHostClear = nextJson(host);
-    const explicitMemberClear = nextJson(member);
-    host.send(JSON.stringify({ type: "adoption-focus:update", noteId: null }));
-    await expect(explicitHostClear).resolves.toEqual({
-      type: "adoption-focus:updated",
-      noteId: null,
-    });
-    await expect(explicitMemberClear).resolves.toEqual({
-      type: "adoption-focus:updated",
-      noteId: null,
-    });
-    host.close();
-    member.close();
-  });
-
-  it("確定時に共有フォーカスを先に解除する", async () => {
-    const roomName = "room-adoption-focus-decision-clear";
+  it("決定は、見ている候補の知らせを挟まずに全員へ届く", async () => {
+    const roomName = "room-decide-mode-decision-shared";
     await prepare(roomName);
     // 付箋の採用確定を実行できるようにタイマーを開始状態にする
     await startTimerForTest(roomName);
     const host = await connectDirectly(roomName, USER_A, USER_A);
     const member = await connectDirectly(roomName, USER_B, USER_A);
-    const hostFocused = nextJson(host);
-    const memberFocused = nextJson(member);
     host.send(
       JSON.stringify({
         type: "adoption-focus:update",
         noteId: SHARED_NOTE_ID,
       }),
     );
-    await hostFocused;
-    await memberFocused;
-    const hostMessages = nextJsonMessages(host, 2);
-    const memberMessages = nextJsonMessages(member, 2);
+    const hostMessage = nextJson(host);
+    const memberMessage = nextJson(member);
     host.send(JSON.stringify({ type: "note:decide", noteId: SHARED_NOTE_ID }));
-    const expected = [
-      { type: "adoption-focus:updated", noteId: null },
-      {
-        type: "decision:updated",
-        decision: {
-          phase: 1,
-          noteId: SHARED_NOTE_ID,
-          decidedBy: USER_A,
-        },
+    const expected = {
+      type: "decision:updated",
+      decision: {
+        phase: 1,
+        noteId: SHARED_NOTE_ID,
+        decidedBy: USER_A,
       },
-    ];
-    await expect(hostMessages).resolves.toEqual(expected);
-    await expect(memberMessages).resolves.toEqual(expected);
+    };
+    await expect(hostMessage).resolves.toEqual(expected);
+    await expect(memberMessage).resolves.toEqual(expected);
     host.close();
     member.close();
   });
 
-  it("フォーカス元ソケットの切断時に共有フォーカスを解除する", async () => {
-    const roomName = "room-adoption-focus-disconnect-clear";
+  it("見ていた人が切断しても、ほかの参加者へ何も配らない", async () => {
+    const roomName = "room-decide-mode-disconnect";
     await prepare(roomName);
     const host = await connectDirectly(roomName, USER_A, USER_A);
     const member = await connectDirectly(roomName, USER_B, USER_A);
-    const hostFocused = nextJson(host);
-    const memberFocused = nextJson(member);
     host.send(
       JSON.stringify({
         type: "adoption-focus:update",
         noteId: SHARED_NOTE_ID,
       }),
     );
-    await hostFocused;
-    await memberFocused;
-    const disconnectedClear = nextJson(member);
     host.close();
-    await expect(disconnectedClear).resolves.toEqual({
-      type: "adoption-focus:updated",
-      noteId: null,
-    });
+    const afterClose = await nextJsonWithin(member, 100);
+    expect(afterClose?.type).not.toBe("adoption-focus:updated");
     member.close();
   });
 
-  it("フォーカス中の付箋が候補外になると共有フォーカスを解除する", async () => {
-    const roomName = "room-adoption-focus-excluded-clear";
+  it("見ていた付箋が候補外になっても、付箋の更新だけを配る", async () => {
+    const roomName = "room-decide-mode-excluded";
     await prepare(roomName);
     await startTimerForTest(roomName);
     const host = await connectDirectly(roomName, USER_A, USER_A);
     const member = await connectDirectly(roomName, USER_B, USER_A);
-    const hostFocused = nextJson(host);
-    const memberFocused = nextJson(member);
     host.send(
       JSON.stringify({
         type: "adoption-focus:update",
         noteId: SHARED_NOTE_ID,
       }),
     );
-    await hostFocused;
-    await memberFocused;
 
-    const memberMessages = nextJsonMessages(member, 2);
+    const memberMessage = nextJson(member);
     host.send(JSON.stringify({ type: "note:exclude", noteId: SHARED_NOTE_ID }));
 
-    await expect(memberMessages).resolves.toEqual([
-      { type: "adoption-focus:updated", noteId: null },
+    await expect(memberMessage).resolves.toEqual(
       expect.objectContaining({
         type: "note:updated",
         note: expect.objectContaining({ id: SHARED_NOTE_ID, excluded: true }),
       }),
-    ]);
+    );
     host.close();
     member.close();
   });
@@ -3202,24 +3123,6 @@ describe("RoomDO phase:next", () => {
       }
       const host = await connectDirectly(roomName, USER_A, USER_A);
       const member = await connectDirectly(roomName, USER_B, USER_A);
-      if (incomplete) {
-        host.send(
-          JSON.stringify({
-            type: "phase:next",
-            ...(await currentPhaseExpectation(roomName)),
-          }),
-        );
-        expect(await nextJson(host)).toMatchObject({
-          type: "error",
-          code: "forbidden",
-        });
-        expect(await roomStub(roomName).getPhase()).toEqual(
-          buildPhaseStep(votingStep, phase),
-        );
-        host.close();
-        member.close();
-        return;
-      }
       const hostMessages = nextJson(host);
       const memberMessages = nextJson(member);
       const progressRevision = incomplete
@@ -3298,7 +3201,7 @@ describe("RoomDO phase:next", () => {
     },
   );
 
-  it("時間切れ後も接続中の参加者が投票を完了するまで進めない", async () => {
+  it("票が残っている参加者が接続中でも、phase:next で結果のステップへ進む", async () => {
     const roomName = "room-expired-voting-progress";
     await prepareCompletedVotingTransition(roomName, 1, 4);
     await runInRoomDO(roomName, (_room, state) => {
@@ -3316,10 +3219,10 @@ describe("RoomDO phase:next", () => {
       }),
     );
     expect(await nextJson(ws)).toMatchObject({
-      type: "error",
-      code: "forbidden",
+      type: "snapshot",
+      phase: buildPhaseStep(5),
     });
-    expect(await roomStub(roomName).getPhase()).toEqual(buildPhaseStep(4));
+    expect(await roomStub(roomName).getPhase()).toEqual(buildPhaseStep(5));
     ws.close();
     member.close();
   });
@@ -3341,20 +3244,6 @@ describe("RoomDO phase:next", () => {
         });
       }
       const host = await connectDirectly(roomName, USER_A, USER_A);
-      if (incomplete) {
-        host.send(
-          JSON.stringify({
-            type: "phase:next",
-            ...(await currentPhaseExpectation(roomName)),
-          }),
-        );
-        expect(await nextJson(host)).toMatchObject({
-          type: "error",
-          code: "forbidden",
-        });
-        host.close();
-        return;
-      }
       const messages = nextJsonMessages(host, 2);
 
       host.send(
@@ -3470,11 +3359,21 @@ describe("RoomDO phase:next", () => {
     ws.close();
   });
 
-  it("投票中でもタイマーが動いている間はStep 1-4を終了できない", async () => {
+  it("票が 1 つも無くタイマーが動いている投票でも、phase:next は押した人の予告を始め、予告の間は工程とタイマーを変えない", async () => {
     const stub = roomStub("room-phase-voting-incomplete");
     await initializeTestRoom(stub, USER_A, "Host");
     await stub.upsertMember(USER_B, "Member");
     await stub.setPhase(buildPhaseStep(4), USER_A);
+    await runInRoomDO("room-phase-voting-incomplete", (_instance, state) => {
+      const now = new Date().toISOString();
+      state.storage.sql.exec(
+        `INSERT INTO notes
+           (id, author_id, content, visibility, color, x, y, created_at, updated_at)
+         VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ?1, '候補', 'shared', 'yellow', 0, 0, ?2, ?2)`,
+        USER_A,
+        now,
+      );
+    });
 
     const res = await stub.fetch("https://do/ws", {
       headers: {
@@ -3507,11 +3406,9 @@ describe("RoomDO phase:next", () => {
       ws.addEventListener("message", resolve, { once: true });
     });
 
-    // 投票が未完了なら実行中も工程を進めない。
     expect(JSON.parse(String(message.data))).toMatchObject({
-      type: "error",
-      code: "forbidden",
-      message: expect.stringContaining("投票"),
+      type: "phase:notice",
+      notice: { trigger: "member", initiatorUserId: USER_A },
     });
     expect(await stub.getPhase()).toEqual(buildPhaseStep(4));
     expect(await stub.getTimerState()).toMatchObject({
@@ -3635,7 +3532,7 @@ describe("RoomDO phase:next", () => {
       state.storage.sql.exec(
         `INSERT INTO notes
            (id, author_id, content, visibility, color, x, y, created_at, updated_at)
-         VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ?1, '', 'shared', 'yellow', 0, 0, ?2, ?2)`,
+         VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ?1, '候補', 'shared', 'yellow', 0, 0, ?2, ?2)`,
         USER_A,
         now,
       );

@@ -516,8 +516,9 @@ async function advanceThroughNotice(
   return finishNotice(first, second, expectedNextPhase, options);
 }
 
-// 全員が票を使い切ると、誰も押さなくても予告が出る。止めずに時間が過ぎると進む。
-async function advanceAfterVotesNotice(
+// 全員が票を使い切る・全員の発表が終わると、誰も押さなくても予告が出る。止めずに時間が過ぎると進む。
+async function advanceAfterAutoNotice(
+  trigger: "votes" | "sharing",
   first: RoomClient,
   second: RoomClient,
   expectedNextPhase: RoomPhase,
@@ -532,7 +533,7 @@ async function advanceAfterVotesNotice(
     ),
   );
   for (const { notice } of notices)
-    expect(notice).toMatchObject({ trigger: "votes", initiatorUserId: null });
+    expect(notice).toMatchObject({ trigger, initiatorUserId: null });
   return finishNotice(first, second, expectedNextPhase, options);
 }
 
@@ -860,8 +861,9 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
       ]),
     });
 
-    // 共有一巡後、1-2 → 1-3 へ進む。
-    await advanceThroughNotice(
+    // 共有が一巡すると、誰も押さなくても予告が出て 1-2 → 1-3 へ進む。
+    await advanceAfterAutoNotice(
+      "sharing",
       hostClient,
       memberClient,
       { kind: "step", phase: 1, step: 3 },
@@ -926,7 +928,7 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     // ------------------------------------------------------------
     await startStepTimer(hostClient, memberClient, 180_000);
 
-    // 投票完了前の phase:next は拒否されること（#438）。
+    // 投票完了前でも phase:next は予告を出す。「まって！」で止めると工程は進まず、投票を続けられる。
     const phaseBeforeVote = hostClient.phase;
     const revisionBeforeVote = hostClient.phaseRevision;
     hostClient.send({
@@ -934,10 +936,23 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
       expectedPhase: phaseBeforeVote,
       expectedRevision: revisionBeforeVote,
     });
-    expect(await hostClient.waitFor("error")).toMatchObject({
-      type: "error",
-      code: "forbidden",
+    const earlyNotices = await Promise.all(
+      [hostClient, memberClient].map((client) =>
+        client.waitFor("phase:notice", (m) => m.notice !== null),
+      ),
+    );
+    expect(earlyNotices[0].notice).toMatchObject({
+      trigger: "member",
+      initiatorUserId: host.sub,
     });
+    memberClient.send({
+      type: "phase:hold",
+      noticeId: earlyNotices[1].notice?.noticeId ?? "",
+    });
+    for (const client of [hostClient, memberClient])
+      expect(
+        await client.waitFor("phase:notice", (m) => m.notice === null),
+      ).toMatchObject({ reason: "held" });
     expect(hostClient.phase).toEqual(phaseBeforeVote);
     expect(hostClient.phaseRevision).toBe(revisionBeforeVote);
 
@@ -1116,7 +1131,8 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     });
 
     // 2-2 → 2-3
-    await advanceThroughNotice(
+    await advanceAfterAutoNotice(
+      "sharing",
       hostClient,
       memberClient,
       { kind: "step", phase: 2, step: 3 },
@@ -1149,7 +1165,8 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     ]);
 
     // 2-3 → 2-4
-    const { firstSnapshot: p2ResultSnapshot } = await advanceAfterVotesNotice(
+    const { firstSnapshot: p2ResultSnapshot } = await advanceAfterAutoNotice(
+      "votes",
       hostClient,
       memberClient,
       { kind: "step", phase: 2, step: 4 },
@@ -1251,7 +1268,8 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     });
 
     // 3-2 → 3-3
-    await advanceThroughNotice(
+    await advanceAfterAutoNotice(
+      "sharing",
       hostClient,
       memberClient,
       { kind: "step", phase: 3, step: 3 },
@@ -1295,7 +1313,8 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     ]);
 
     // 3-4 → 3-5
-    const { firstSnapshot: p3ResultSnapshot } = await advanceAfterVotesNotice(
+    const { firstSnapshot: p3ResultSnapshot } = await advanceAfterAutoNotice(
+      "votes",
       hostClient,
       memberClient,
       { kind: "step", phase: 3, step: 5 },

@@ -1,6 +1,15 @@
 // @vitest-environment node
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { Agent, get } from "node:http";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { relatedBrowserSpecs, storyIdPrefix } from "./browser-related.mts";
+import {
+  relatedBrowserSpecs,
+  serveStatic,
+  storyIdPrefix,
+} from "./browser-related.mts";
 
 // 小さなリポジトリの写し。path → 中身。
 const repo: Record<string, string> = {
@@ -63,3 +72,45 @@ describe("storyIdPrefix: stories の title から Storybook の id の頭を作�
     expect(storyIdPrefix("Home/Home View")).toBe("home-home-view");
   });
 });
+
+describe("serveStatic: build した Storybook を配信する", () => {
+  it("1本の接続で続けて応答を返す（毎回閉じると、手元の Mac で一時ポートを使い切る）", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "serve-static-"));
+    writeFileSync(join(directory, "index.html"), "<p>ok</p>");
+    const port = await freePort();
+    const server = serveStatic(directory, port);
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    const request = () =>
+      new Promise<{ body: string; reused: boolean }>((resolve, reject) => {
+        const req = get(
+          { host: "127.0.0.1", port, path: "/index.html", agent },
+          async (res) => {
+            let body = "";
+            for await (const chunk of res) body += chunk;
+            resolve({ body, reused: req.reusedSocket });
+          },
+        ).on("error", reject);
+      });
+    try {
+      await expect
+        .poll(() => request().catch(() => undefined), { timeout: 10_000 })
+        .toMatchObject({ body: "<p>ok</p>" });
+      expect(await request()).toEqual({ body: "<p>ok</p>", reused: true });
+    } finally {
+      agent.destroy();
+      server.kill();
+      rmSync(directory, { recursive: true });
+    }
+  }, 20_000);
+});
+
+function freePort(): Promise<number> {
+  return new Promise((resolve) => {
+    const probe = createServer().listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      probe.close(() =>
+        resolve(typeof address === "object" && address ? address.port : 0),
+      );
+    });
+  });
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { AppLocale } from "@/lib/i18n/locale";
-import { SHARE_IMAGE } from "@/lib/share-image";
+import { SHARE_IMAGE, type ShareImage } from "@/lib/share-image";
 import { getLandingContent } from "./landing-content";
 
 /** LP の言語ごとの URL。日本語の / を言語が分からないときの版（x-default）にする。 */
@@ -40,7 +40,11 @@ export function landingLanguageAlternates(): Record<string, string> {
   };
 }
 
-export function getLandingMetadata(locale: AppLocale): Metadata {
+/** shareImage：リンクカードの画像。トップは貼るリンクで選ぶ（lib/share-image.ts）。 */
+export function getLandingMetadata(
+  locale: AppLocale,
+  shareImage: ShareImage = SHARE_IMAGE,
+): Metadata {
   const { title, description } = getLandingContent(locale).landingCopy;
   const other: AppLocale = locale === "ja" ? "en" : "ja";
   return {
@@ -54,13 +58,13 @@ export function getLandingMetadata(locale: AppLocale): Metadata {
       locale: OG_LOCALES[locale],
       alternateLocale: [OG_LOCALES[other]],
       type: "website",
-      images: [SHARE_IMAGE],
+      images: [shareImage],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [SHARE_IMAGE.url],
+      images: [shareImage.url],
     },
     // 各言語の LP を正とし、互いの言語版を hreflang で示す。
     alternates: {
@@ -71,5 +75,3 @@ export function getLandingMetadata(locale: AppLocale): Metadata {
     robots: { index: true, follow: true },
   };
 }
-
-export const landingMetadata: Metadata = getLandingMetadata("ja");

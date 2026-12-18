@@ -29,9 +29,26 @@ import {
   NOTE_HEIGHT,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import { type BoardBranch, descendantsOf } from "@/contracts/board-branch";
-import { isAutoLayoutOn, isBoardFeatureOn } from "@/contracts/board-features";
-import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
+import {
+  type BoardBranch,
+  type BoardBranchSide,
+  descendantsOf,
+} from "@/contracts/board-branch";
+import { isAutoLayoutOn } from "@/contracts/board-features";
+import {
+  type BoardShape,
+  type BoardShapeFill,
+  type BoardShapeOpacity,
+  type BoardShapeUpdate,
+  type BoardTextSize,
+  isBoxShape,
+  toBoardShapeUpdate,
+} from "@/contracts/board-shape";
+import type {
+  BoardStroke,
+  BoardStrokeColor,
+  BoardStrokeDraft,
+} from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { calculateClusters, type PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
@@ -58,6 +75,9 @@ import {
 } from "@/features/dot-vote";
 import {
   bubbleNoteSize,
+  DECIDED_NOTE_SCALE,
+  DECISION_STAMP_TEXT_SPACE,
+  DEFAULT_DECIDED_NOTE_PLACEMENT,
   type DecideHintKind,
   decidedNotePlacementOnBoard,
   type MovePreviewStore,
@@ -70,7 +90,7 @@ import {
   useMovePreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { askPanelAnchor } from "../logic/board-ask";
+import { askBubbleAnchor, sidePanelLeft } from "../logic/board-ask";
 import type { BoardExportFormat } from "../logic/board-export-plan";
 import {
   type BoardPermissions,
@@ -78,6 +98,7 @@ import {
   canRewriteBoardNote,
 } from "../logic/board-permissions";
 import { getBoardRenderGroups } from "../logic/board-render-groups";
+import { shapeBounds } from "../logic/board-shape-geometry";
 import { findLatestStrokeBy } from "../logic/board-strokes";
 import { branchNavigationTarget } from "../logic/branch-keyboard";
 import {
@@ -88,10 +109,7 @@ import {
   screenToWorld,
   worldToScreen,
 } from "../logic/canvas-camera";
-import {
-  getCursorLabelOffset,
-  type RenderedRemoteCursorPresence,
-} from "../logic/cursor-presence";
+import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
 import {
   arrangeNotes,
   SELECTION_ACTIONS_OFFSET,
@@ -140,7 +158,9 @@ import {
 import type { Decision } from "../logic/room-reducer";
 import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
 import type { BoardFeatureControls } from "../logic/use-board-features";
+import type { BoardShapesController } from "../logic/use-board-shapes";
 import {
+  BRANCH_DRAFT_ID,
   type BranchGrowSettled,
   useBranchDrafts,
 } from "../logic/use-branch-drafts";
@@ -154,9 +174,11 @@ import {
   useFreeBoardHold,
 } from "../logic/use-free-board-hold";
 import { useGroupShortcuts } from "../logic/use-group-shortcuts";
+import { usePenHistory } from "../logic/use-pen-history";
 import { usePenShortcuts } from "../logic/use-pen-shortcuts";
 import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
+import { useShapeTool } from "../logic/use-shape-tool";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import { voteBadgePlacementsOnBoard } from "../logic/vote-badge-placement";
 import {
@@ -164,10 +186,19 @@ import {
   BoardBranchToggles,
   BranchGrowHandle,
   MindMapDropPreview,
+  sidesOf,
 } from "../molecules/board-branches";
+import { BoardShapeActions } from "../molecules/board-shape-actions";
+import {
+  BoardShapeLayer,
+  type BoardTextEditing,
+} from "../molecules/board-shape-layer";
 import { BoardStrokes } from "../molecules/board-strokes";
 import { BoardToolsMenu } from "../molecules/board-tools-menu";
-import { BranchDraftNote } from "../molecules/branch-draft-note";
+import {
+  BranchDraftNote,
+  BranchPendingNote,
+} from "../molecules/branch-draft-note";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
 import { ContinuationCards } from "../molecules/continuation-cards";
 import { FreeBoardComposer } from "../molecules/free-board-composer";
@@ -176,10 +207,18 @@ import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
+import { NoteCommentBadge } from "../molecules/note-comment-badge";
+import { NoteCommentPopover } from "../molecules/note-comment-popover";
+import {
+  ExcludeStampTarget,
+  RunoffPickTarget,
+} from "../molecules/note-stamp-target";
 import { PenSurface } from "../molecules/pen-surface";
 import { PenToolOptions } from "../molecules/pen-tool-options";
 import { RemoteCursor } from "../molecules/remote-cursor";
 import { SelectionActions } from "../molecules/selection-actions";
+import { ShapeSurface } from "../molecules/shape-surface";
+import { ShapeToolOptions } from "../molecules/shape-tool-options";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
 import {
   isVotingSkippedInSteps,
@@ -188,6 +227,10 @@ import {
 } from "../molecules/skipped-steps-context";
 import styles from "./room-board-canvas.module.css";
 
+// スマホ縦の図形・文字の操作は2段になるので、上の帯に隠れないよう、上に出すのに要る余白を
+// 1段の付箋の操作（120px）より操作1段ぶん広げる。
+const SHAPE_ACTIONS_PHONE_TOP_CLEARANCE = 176;
+
 // 掴んだ付箋の高さ。離す先の線・輪（molecules/board-branches.tsx の DROP_PREVIEW_Z_INDEX）も同じ値にする。
 const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
 // 票の札の層。付箋の重なり順（決定・除外で変わる）と別に、どの付箋より前に描く。
@@ -195,11 +238,11 @@ const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
 // 掴んで動かしている付箋だけは、その札ごと TEMPORARY_FRONT_Z_INDEX で前に出す。
 const VOTE_BADGE_LAYER_Z_INDEX = 2_147_481_000;
 const NO_STROKES: readonly BoardStroke[] = [];
+const NO_SHAPES: readonly BoardShape[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();
 const NO_BRANCH_NOTES: readonly Note[] = [];
 // 枝の線で、書きかけの付箋を指す印（付箋の id とは重ならない）。
-const BRANCH_DRAFT_ID = "branch-draft";
 
 // 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
@@ -255,6 +298,43 @@ function getMapDragPreviewTextStyle(
 const ADOPTION_TARGET_CLASS_NAME =
   "absolute inset-0 z-20 rounded-[inherit] border-4 border-transparent bg-transparent outline-none";
 
+/**
+ * コメントの件数の印を置く角（付箋の左上を原点にした盤面の座標）。ふだんは左上の角。
+ * 決定した付箋は紙面が広がるので同じ割合で外へ出し、はんこが左上にあるときは左下の角へ移す。
+ */
+function commentBadgeAnchor(
+  noteHeight: number,
+  decided: { originX: number; originY: number; stampCorner: string } | null,
+): { left: number; top: number } {
+  if (decided === null) return { left: 0, top: 0 };
+  const cornerY = decided.stampCorner === "top-left" ? noteHeight : 0;
+  const originX = NOTE_WIDTH * decided.originX;
+  const originY = noteHeight * decided.originY;
+  return {
+    left: originX - originX * DECIDED_NOTE_SCALE,
+    top: originY + (cornerY - originY) * DECIDED_NOTE_SCALE,
+  };
+}
+
+/** 付箋のコメント（ADR 0070）。/** 付箋のコメント（ADR 0070）。書く・共有のステップでは渡さない（印も道具も出さない）。 */
+export type BoardNoteComments = {
+  /** コメントを書くモード。入っている間は、全員の板の付箋を押すとその付箋のコメントを開く。 */
+  toolActive: boolean;
+  /** 渡さなければ道具を出さない（読むだけ）。 */
+  onToolToggle?: () => void;
+  /** コメントを開いている付箋。 */
+  openNoteId: string | null;
+  /** 書くために開いた（欄にフォーカスを入れる）。 */
+  write: boolean;
+  /** 開いた中身を付箋の横に出すか。スマホ縦は下のシートに出すので false。 */
+  inline: boolean;
+  onOpen: (noteId: string, write: boolean) => void;
+  onClose: () => void;
+  canWrite: boolean;
+  onAdd?: (noteId: string, body: string) => void;
+  onDelete?: (commentId: string) => void;
+};
+
 /** フリーボードの画面のカード。層は container が作り、ここは置く場所だけを決める。 */
 export type BoardImagesSlot = {
   layer: ReactNode;
@@ -266,6 +346,14 @@ export type BoardImagesSlot = {
   actions: {
     /** pick があれば、盤面に描いたその物（data-board-pick）の高さで測り直す（中身で背が伸びる物）。 */
     boxes: readonly {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      pick?: string;
+    }[];
+    /** 頼む欄から置いたカードの枠（板の座標）。欄の下に隠さない。頼む欄でなければ空。 */
+    placed: readonly {
       x: number;
       y: number;
       width: number;
@@ -334,6 +422,8 @@ export type RoomBoardCanvasProps = {
   presenterViewColor?: NoteColor | null;
   voteRemaining: DotVoteRemaining;
   selectedVoteKind: DotVoteKind | null;
+  /** 持っているシールを今離せば票が入る付箋。重なった付箋より前に出して浮かせる。 */
+  voteTargetNoteId?: string | null;
   pendingVoteOperations: ReadonlyArray<{
     noteId: string;
     kind: DotVoteKind;
@@ -399,9 +489,18 @@ export type RoomBoardCanvasProps = {
     event: ReactPointerEvent<HTMLButtonElement>,
   ) => void;
   isAdoptMode: boolean;
+  // 「除外」のはんこを手に取っている間。付箋を押すと除外し、除外した付箋は戻す。
+  excludeMode?: boolean;
+  // 決選投票に使う付箋を選んでいる間だけ入る。
+  runoffPicks?: {
+    picked: ReadonlySet<string>;
+    disabled: boolean;
+    onToggle: (noteId: string) => void;
+  } | null;
+  /** スマホ縦のシートで読んでいる候補。フォーカスがシートへ移っても、盤面で枠を示す。 */
   adoptionFocusNoteId?: string | null;
-  onAdoptionFocusChange?: (noteId: string | null) => void;
   onAdoptNote: (noteId: string) => void;
+  noteComments?: BoardNoteComments;
   onGroupCreate?: (name: string, noteIds: string[]) => void;
   onGroupUpdateName?: (groupId: string, name: string) => void;
   // フリーボードでグループを解く。
@@ -437,15 +536,24 @@ export type RoomBoardCanvasProps = {
   // フリーボードのペンの線と、描く・消すの送り先。
   strokes?: readonly BoardStroke[];
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
-  onDeleteStroke?: (strokeId: string) => void;
+  onEraseStrokes?: (strokeIds: string[]) => void;
+  onRestoreStrokes?: (strokeIds: string[]) => void;
+  // フリーボードの図形・線・矢印・文字（ADR 0060）。置く・選ぶ・直す・消す・取り消しは shapeBoard が持つ。
+  shapeBoard?: {
+    shapes: readonly BoardShape[];
+    controller: BoardShapesController;
+  };
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。伸ばすは送れなかったら false を返す。
   branches?: readonly BoardBranch[];
+  // 根の左へ伸ばした枝の子（マインドマップ）。
+  leftBranches?: ReadonlySet<string>;
   // onSettled は、足した子の付箋が届いたら その ID で、断られた・つなぎ直したら null で呼ぶ
   // （Tab で子へ下りて続けて書くため）。
   onGrowBranch?: (
     parentId: string,
     content: string,
     onSettled?: BranchGrowSettled,
+    side?: BoardBranchSide,
   ) => boolean;
   // 枝の先の書きかけの色（自分の色）。
   branchDraftColor?: NoteColor;
@@ -455,7 +563,11 @@ export type RoomBoardCanvasProps = {
   branchStartNoteId?: string | null;
   // 真ん中の付箋を扱い終えたら（枝を使えず選ばなかったときも）呼ぶ。
   onBranchStartHandled?: () => void;
-  onConnectBranch?: (parentId: string, childId: string) => void;
+  onConnectBranch?: (
+    parentId: string,
+    childId: string,
+    side?: BoardBranchSide,
+  ) => void;
   onDisconnectBranch?: (childId: string) => void;
   /** マインドマップで掴んでいる付箋を今離したら何をするか。変わるたびに知らせる（離したときにコンテナが送る）。 */
   onMindMapDropIntent?: (intent: MindMapDropIntent | null) => void;
@@ -566,6 +678,7 @@ export function RoomBoardCanvas({
   isPresenterViewFollowedByOthers = false,
   presenterViewName = null,
   presenterViewColor = null,
+  voteTargetNoteId = null,
   onCanvasPointerDown,
   onCanvasPointerMove,
   onCanvasPointerEnd,
@@ -592,9 +705,11 @@ export function RoomBoardCanvas({
   onNoteVoteStickerDragStart,
   isFollowingPresenterView = false,
   isAdoptMode,
+  excludeMode = false,
+  runoffPicks = null,
   adoptionFocusNoteId = null,
-  onAdoptionFocusChange = () => undefined,
   onAdoptNote,
+  noteComments,
   onGroupCreate,
   onGroupUpdateName,
   onGroupDelete,
@@ -610,8 +725,11 @@ export function RoomBoardCanvas({
   boardMap,
   strokes = NO_STROKES,
   onAddStroke,
-  onDeleteStroke,
+  onEraseStrokes,
+  onRestoreStrokes,
+  shapeBoard,
   branches = NO_BRANCHES,
+  leftBranches = NO_HIDDEN_NOTES,
   onGrowBranch,
   branchStartNoteId,
   onBranchStartHandled,
@@ -653,7 +771,7 @@ export function RoomBoardCanvas({
     notesRef.current = notes;
     onSelectRef.current = onSelect;
   });
-  const freeBoardFeatures = phase.kind === "free" ? boardFeatures : undefined;
+  const isFreeBoard = phase.kind === "free";
   // 盤面全体を見たままの PDF・画像にする。描くのは手元のブラウザで、重い処理は押したときだけ読み込む。
   const exportBoardAs = useCallback(
     async (format: BoardExportFormat) => {
@@ -677,14 +795,11 @@ export function RoomBoardCanvas({
     },
     [boardScrollerRef],
   );
-  // 操作欄を描き直さないよう、道具の項目は機能の設定が変わったときだけ作り直す。
+  // 操作欄を描き直さないよう、道具の項目は保存の操作が変わったときだけ作り直す。
   const moreTools = useCallback(
     (buttonClassName: string) =>
-      freeBoardFeatures ? (
+      isFreeBoard ? (
         <BoardToolsMenu
-          features={freeBoardFeatures.features}
-          disabled={freeBoardFeatures.disabled}
-          onChange={freeBoardFeatures.change}
           onCopyText={() =>
             navigator.clipboard.writeText(formatFreeBoardText(notesRef.current))
           }
@@ -692,9 +807,10 @@ export function RoomBoardCanvas({
           buttonClassName={buttonClassName}
         />
       ) : null,
-    [freeBoardFeatures, exportBoardAs],
+    [isFreeBoard, exportBoardAs],
   );
   const canvasMessages = useTranslations("app.boardCanvas");
+  const stickyMessages = useTranslations("app.boardStickyNote");
   const flowSteps = useBoardFlowSteps();
   const mapSizeMessages = useTranslations("app.boardMapSize");
   const adoptionMessages = useTranslations("app.boardAdopt");
@@ -706,28 +822,88 @@ export function RoomBoardCanvas({
   const [writingExpanded, setWritingExpanded] = useState(false);
   // 取り消しを押したら、届く前でも次の取り消しの対象を描き直す。
   const [, setUndoCount] = useState(0);
-  const penAvailable =
-    phase.kind === "free" &&
-    onAddStroke !== undefined &&
-    isBoardFeatureOn(boardFeatures?.features, "pen");
+  const penAvailable = phase.kind === "free" && onAddStroke !== undefined;
   const penActive = penAvailable && interactionTool === "pen";
+  const commentToolActive = noteComments?.toolActive === true;
   const pen = usePenTool({
     penActive,
     requestPen: () => onToolChange("pen") !== false,
   });
   const penKind = pen.kind;
   const penColor = pen.color;
-  // P・Shift+P・E で持ち替える（字を書いている間は効かない）。
+  // 自分が描いた線・消しゴムの 1 なぞりを、1 回ずつ取り消し・やり直しできるようにする。
+  const penHistory = usePenHistory({
+    erase: (strokeIds) => onEraseStrokes?.(strokeIds),
+    restore: (strokeIds) => onRestoreStrokes?.(strokeIds),
+    eraseShapes: (shapeIds) => shapeBoard?.controller.erase(shapeIds),
+    restoreShapes: (shapeIds) => shapeBoard?.controller.restore(shapeIds),
+  });
+  // 文字・図形（ADR 0060）。ペンと同じく、フリーボードでペンを使う設定のときだけ。
+  const shapesAvailable = penAvailable && shapeBoard !== undefined;
+  const shapeTool = useShapeTool();
+  const shapeToolActive =
+    shapesAvailable &&
+    (interactionTool === "text" || interactionTool === "shape");
+  const shapesInteractive =
+    shapesAvailable && interactionTool === "select" && !freeVoting;
+  const [editingText, setEditingText] = useState<BoardTextEditing | null>(null);
+  const boardShapes = shapeBoard?.shapes ?? NO_SHAPES;
+  const editingGone =
+    editingText?.id != null &&
+    !boardShapes.some((shape) => shape.id === editingText.id);
+  // 直している文字がほかの人に消された・図形が使えなくなったら、欄を閉じる。
+  if ((editingGone || (!shapesAvailable && editingText)) && editingText)
+    setEditingText(null);
+  const [shapeDragging, setShapeDragging] = useState(false);
+  function startNewText(at: { x: number; y: number }): void {
+    shapeBoard?.controller.clearSelection();
+    setEditingText({
+      id: null,
+      x: at.x,
+      y: at.y,
+      size: shapeTool.textSize,
+      color: shapeTool.textColor,
+      text: "",
+    });
+  }
+  // 打ち終えた欄を閉じる（その間に別の欄を開いていたら、そちらは残す）。つながっていなければ欄を残す。
+  function commitText(text: string, editing: BoardTextEditing): boolean {
+    if (!shapeBoard) return true;
+    if (!shapeBoard.controller.ready) return false;
+    setEditingText((current) => (current === editing ? null : current));
+    if (editing.id === null) {
+      shapeBoard.controller.commitNewText(editing, text);
+      return true;
+    }
+    shapeBoard.controller.commitText(editing.id, text);
+    shapeBoard.controller.select(editing.id, false);
+    return true;
+  }
+  const selectedShapes = boardShapes.filter((shape) =>
+    shapeBoard?.controller.selectedIds.has(shape.id),
+  );
+  function updateSelectedShapes(
+    change: (shape: BoardShapeUpdate) => BoardShapeUpdate,
+  ): void {
+    shapeBoard?.controller.update(
+      selectedShapes.map((shape) => change(toBoardShapeUpdate(shape))),
+    );
+  }
+  function commonOf<T>(values: readonly T[]): T | null {
+    return values.length > 0 && values.every((value) => value === values[0])
+      ? (values[0] ?? null)
+      : null;
+  }
+  // P・Shift+P・E で持ち替える（字を書いている間は効かない）。ペンを持っている間の
+  // Ctrl/⌘+Z・Shift+Z は、ペンの取り消し・やり直しにする。
   usePenShortcuts({
     enabled: penAvailable,
     active: penActive,
     onPick: pen.pickFromKey,
+    history: penActive && !isDisconnected ? penHistory : null,
   });
   // フリーボードの枝。たたむのは押した人の画面だけで、ほかの人の板は変えない。
-  const branchAvailable =
-    phase.kind === "free" &&
-    onGrowBranch !== undefined &&
-    isBoardFeatureOn(boardFeatures?.features, "branch");
+  const branchAvailable = phase.kind === "free" && onGrowBranch !== undefined;
   const [collapsedBranches, setCollapsedBranches] =
     useState<ReadonlySet<string>>(NO_HIDDEN_NOTES);
   const hiddenNoteIds = branchAvailable
@@ -763,8 +939,7 @@ export function RoomBoardCanvas({
     phase.kind === "free" &&
     onPlaceNotes !== undefined &&
     !penActive &&
-    !freeVoting &&
-    isBoardFeatureOn(boardFeatures?.features, "hold");
+    !freeVoting;
   const hold = useFreeBoardHold({
     createdNoteId: noteCreationReceipt?.noteId ?? null,
     enabled: holdEnabled,
@@ -775,7 +950,8 @@ export function RoomBoardCanvas({
       : (notes.find(({ id }) => id === hold.heldNoteId) ?? null);
   const heldNoteRef = useRef<HTMLDivElement>(null);
   const heldFromRect = useRef<DOMRect | null>(null);
-  // 人が置いた付箋は、置いた場所が届くまで隠したままにし、アプリの場所に一度見えないようにする。
+  // 人が置いた付箋は、置いた場所が届くまでも離した場所に出す。アプリの場所に一度見せたり、
+  // 隠して届いた時にアプリの場所から滑らせたりしない。
   const [placingNote, setPlacingNote] = useState<{
     id: string;
     x: number;
@@ -798,8 +974,9 @@ export function RoomBoardCanvas({
     const timer = setTimeout(() => setPlacingNote(null), 2000);
     return () => clearTimeout(timer);
   }, [placingNote, placingArrived]);
-  const hiddenBoardNoteId =
-    hold.heldNoteId ?? (placingArrived ? null : (placingNote?.id ?? null));
+  const pendingPlacement =
+    placingNote !== null && !placingArrived ? placingNote : null;
+  const hiddenBoardNoteId = hold.heldNoteId;
   // 手元の付箋が板へ入るときに、手元の場所から飛んでいくように見せるため、手元にある間の位置を控える。
   useLayoutEffect(() => {
     if (hold.heldNoteId !== null && heldNoteRef.current)
@@ -1018,6 +1195,7 @@ export function RoomBoardCanvas({
   );
   const [askPanelSize, setAskPanelSize] = useState<{
     height: number;
+    width: number;
     availableHeight: number;
     minLeft: number;
     minTop: number;
@@ -1036,24 +1214,14 @@ export function RoomBoardCanvas({
       const stack = wrapper.lastElementChild;
       if (!stack) return;
       const stackBox = stack.getBoundingClientRect();
-      const { height } = stackBox;
+      const { height, width } = stackBox;
       // 下の付箋を書く欄・ペンの道具の上までを、欄を置ける高さにする。
-      // 右下の地図は、欄と横に重なるとき（狭い画面）だけ避ける。
+      // 右下の地図は、欄の横の位置がカメラで変わるので、描くたびに askBubbleAnchor で避ける。
       let availableHeight = board?.clientHeight ?? window.innerHeight;
       const boardTop = board?.getBoundingClientRect().top ?? 0;
-      const mapHud = board
-        ?.closest('[data-testid="board-frame"]')
-        ?.querySelector<HTMLElement>('[data-testid="board-map-hud"]');
-      for (const hud of [bottomHud, mapHud]) {
-        const hudBox = hud?.getBoundingClientRect();
-        if (!hudBox || hudBox.height === 0) continue;
-        if (
-          hud === mapHud &&
-          (hudBox.left >= stackBox.right || hudBox.right <= stackBox.left)
-        )
-          continue;
+      const hudBox = bottomHud?.getBoundingClientRect();
+      if (hudBox && hudBox.height > 0)
         availableHeight = Math.min(availableHeight, hudBox.top - boardTop);
-      }
       // 左に縦に並ぶ道具の列があれば、その右から欄を置く（列の下に欄が潜らないように）。
       const toolBar = board
         ?.closest('[data-testid="board-frame"]')
@@ -1079,11 +1247,12 @@ export function RoomBoardCanvas({
       const minTop = headerBottom > 0 ? Math.ceil(headerBottom + 8) : 0;
       setAskPanelSize((previous) =>
         previous?.height === height &&
+        previous.width === width &&
         previous.availableHeight === availableHeight &&
         previous.minLeft === minLeft &&
         previous.minTop === minTop
           ? previous
-          : { height, availableHeight, minLeft, minTop },
+          : { height, width, availableHeight, minLeft, minTop },
       );
     };
     update();
@@ -1130,16 +1299,22 @@ export function RoomBoardCanvas({
   const branchDrafts = useBranchDrafts({
     notes: draftNotes,
     branches,
-    grow: (parentId, content, onSettled) => {
+    left: leftBranches,
+    grow: (parentId, content, onSettled, side) => {
       if (!onGrowBranch) return false;
       // 畳んだ枝に足したら、足した付箋が見えるように広げる。
       if (collapsedBranches.has(parentId))
         toggleBranchCollapse(parentId, false);
-      const sent = onGrowBranch(parentId, content, (childId) => {
-        // 自分の書きかけから届いた付箋は、書きかけと入れ替わるだけなので、ふわっと出さない。
-        if (childId !== null) ownGrownNoteIdsRef.current.add(childId);
-        return onSettled?.(childId) ?? [];
-      });
+      const sent = onGrowBranch(
+        parentId,
+        content,
+        (childId) => {
+          // 自分の書きかけから届いた付箋は、書きかけと入れ替わるだけなので、ふわっと出さない。
+          if (childId !== null) ownGrownNoteIdsRef.current.add(childId);
+          return onSettled?.(childId) ?? [];
+        },
+        side,
+      );
       if (sent) onBranchToolUsed?.("grow");
       return sent;
     },
@@ -1153,10 +1328,21 @@ export function RoomBoardCanvas({
   // 枝の形で自動に並べる部屋。板の付箋はコンテナが並べ終えて渡すが、書きかけ・送ってまだ届かない付箋・
   // たたんだ枝はこの画面だけのものなので、ここで足して並べ直す（保存した位置は変えない）。
   // 掴んでいる途中の位置ではなく掴む前の位置で並べ、掴んだ枝は後で持ち運ぶ。
-  const draftPending = autoLayout ? branchDrafts.pending() : [];
+  const draftPending = branchAvailable ? branchDrafts.pending() : [];
+  // 足して届いたが、枝がまだ届いていない付箋の枝。届いた付箋を枝の先から動かさない。
+  const draftArrived = branchAvailable ? branchDrafts.arrived() : [];
+  // 根の左へ伸ばした枝の子。届いた分に、この画面だけの書きかけ・届く前の付箋を足す。
+  const draftLeft = autoLayout ? branchDrafts.left() : [];
+  const mapLeft: ReadonlySet<string> =
+    draftLeft.length > 0
+      ? new Set([...leftBranches, ...draftLeft])
+      : leftBranches;
   const mapPositions =
     autoLayout &&
-    (branchDraft !== null || draftPending.length > 0 || hiddenNoteIds.size > 0)
+    (branchDraft !== null ||
+      draftPending.length > 0 ||
+      draftArrived.length > 0 ||
+      hiddenNoteIds.size > 0)
       ? layoutMindMap(
           [
             ...boardNotes
@@ -1192,6 +1378,7 @@ export function RoomBoardCanvas({
           ],
           [
             ...branches,
+            ...draftArrived,
             ...draftPending.map((note) => ({
               parentId: note.parentRef,
               childId: note.id,
@@ -1200,7 +1387,7 @@ export function RoomBoardCanvas({
               ? [{ parentId: branchDraft.parentRef, childId: BRANCH_DRAFT_ID }]
               : []),
           ],
-          { last: BRANCH_DRAFT_ID },
+          { last: BRANCH_DRAFT_ID, left: mapLeft },
         )
       : null;
   const laidOutNotes = mapPositions
@@ -1252,6 +1439,7 @@ export function RoomBoardCanvas({
             })),
           slots: slotPositions,
           branches,
+          left: leftBranches,
           draggedId: ownHeldId,
         })
       : null;
@@ -1265,6 +1453,17 @@ export function RoomBoardCanvas({
   const branchDraftAt = branchDraft
     ? (mapPositions?.get(BRANCH_DRAFT_ID) ?? branchDraft)
     : null;
+  // 確定して送り、まだ板に届いていない付箋の、盤面に描く位置と大きさ。
+  const pendingBranchNotes = draftPending.map((note) => {
+    const at = mapPositions?.get(note.id) ?? note;
+    return {
+      id: note.id,
+      content: note.content,
+      x: at.x,
+      y: at.y,
+      ...boardNoteSize(note, noteStyle),
+    };
+  });
   useLayoutEffect(() => {
     if (!revealDraftRef.current) return;
     revealDraftRef.current = false;
@@ -1329,6 +1528,21 @@ export function RoomBoardCanvas({
     !isAdoptMode &&
     interactionTool === "select";
   const branchParentIds = new Set(branches.map((branch) => branch.parentId));
+  const branchChildIds = new Set(branches.map((branch) => branch.childId));
+  // 付箋の＋を出す側。マインドマップの根は左右の両方に出し、ほかは枝の伸びる側に出す。
+  const branchSideOf = sidesOf(branches, autoLayout ? leftBranches : undefined);
+  // その側に子があれば、＋は線の結び目の外に置く。
+  const hasChildrenOn = (noteId: string, side: BoardBranchSide) =>
+    branches.some(
+      (branch) =>
+        branch.parentId === noteId && branchSideOf(branch.childId) === side,
+    );
+  const growSidesOf = (noteId: string): readonly BoardBranchSide[] =>
+    !autoLayout
+      ? ["right"]
+      : branchChildIds.has(noteId)
+        ? [branchSideOf(noteId)]
+        : ["right", "left"];
   // 選んだ付箋で押した Tab・Enter・矢印。足すか、枝をたどって選び直す。
   const onBranchKey = (noteId: string, key: NoteBranchKey): boolean => {
     if (key === "child" || key === "sibling")
@@ -1444,6 +1658,7 @@ export function RoomBoardCanvas({
   const startLinkDrag = (
     sourceId: string,
     event: ReactPointerEvent<HTMLButtonElement>,
+    side: BoardBranchSide = "right",
   ) => {
     linkDraggedRef.current = false;
     if (event.button !== 0 || !onConnectBranch) return;
@@ -1495,7 +1710,12 @@ export function RoomBoardCanvas({
           })
         : null;
       if (!targetId) return;
-      onConnectBranch(sourceId, targetId);
+      // 根の左の＋から引いたら、つないだ付箋は根の左へ伸ばす。
+      onConnectBranch(
+        sourceId,
+        targetId,
+        side === "left" && !branchChildIds.has(sourceId) ? "left" : undefined,
+      );
       onBranchToolUsed?.("connect");
     };
     const onCancel = (cancel: PointerEvent) => {
@@ -1603,45 +1823,73 @@ export function RoomBoardCanvas({
           renderGroups.filter((group) => group.name !== ""),
         )
       : undefined;
-  // 付箋の重なり順。札の角を選ぶ順と、付箋のラッパーの zIndex で同じ値を使う。
+  // 付箋の重なり順。札を置く順と、付箋のラッパーの zIndex で同じ値を使う。
   const noteStackZIndex = (note: Note): number =>
     note.excluded
       ? 0
       : decision?.noteId === note.id
         ? decidedNoteZIndex
         : note.stackOrder;
-  // 票の札は、隣の付箋に掛からない角へ貼る。2軸マップは付箋の座標が別の平面なので、
-  // 既定の角（右下）のままにする。
-  const voteBadgePlacements = isIdeaValueFeasibilityMapVisible
-    ? undefined
-    : voteBadgePlacementsOnBoard(orderedNotes, {
-        noteStyle,
-        countsOf: (note) => {
-          const mode = noteVoteDisplayMode(note);
-          if (mode === "result")
-            return {
-              subjective: note.dotVotes.subjective.count ?? 0,
-              objective: note.dotVotes.objective.count ?? 0,
-            };
-          if (mode !== "voting") return null;
-          const own = (kind: "subjective" | "objective") => {
-            const stickers = note.dotVoteStickers.filter(
-              (sticker) => sticker.kind === kind,
-            ).length;
-            return stickers > 0 ? stickers : note.dotVotes[kind].ownCount;
-          };
-          return { subjective: own("subjective"), objective: own("objective") };
-        },
-        zIndexOf: noteStackZIndex,
-        stampCornerOf: (note) =>
-          decision?.noteId === note.id
-            ? (decisionPlacement?.stampCorner ?? "top-right")
-            : undefined,
-      });
-  const isIdeaMapWorkspaceStep =
-    isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   // マップはボード上の決まった位置に置き、ほかのステップと同じカメラで拡大・移動する。
   const ideaMapWorldPlane = getIdeaMapWorldLayout(ideaMapSizeLevel).plane;
+  // 票の札は、どの付箋でも右下に貼り、どの付箋より前の層に描く（重なった付箋の下に隠さない）。
+  // 2軸マップの付箋は座標が 0〜100 で、高さを打ち切って描くので、描く位置と大きさ（盤面の px）に
+  // 直してから置き方を決める。
+  const voteBadgeNotes = isIdeaValueFeasibilityMapVisible
+    ? orderedNotes.map((note) => {
+        const { left, top } = getIdeaMapWorldNotePosition(
+          { value: note.y, feasibility: note.x },
+          getNoteHeight(note.content, note.fontSize),
+          ideaMapWorldPlane,
+        );
+        return { ...note, x: left, y: top };
+      })
+    : orderedNotes;
+  const voteBadgePlacements = voteBadgePlacementsOnBoard(voteBadgeNotes, {
+    noteStyle,
+    sizeOf: (note) => {
+      // 決定した付箋は、はんこを避けて本文を折り返す分だけ高くなることがある（NoteCard と同じ測り方）。
+      const extraRightSpace =
+        decision?.noteId === note.id ? DECISION_STAMP_TEXT_SPACE : 0;
+      if (!isIdeaValueFeasibilityMapVisible && noteStyle === "bubble")
+        return bubbleNoteSize(note.content, note.fontSize, {
+          bottomSpace: 8,
+          extraRightSpace,
+        });
+      const height = getNoteHeight(note.content, note.fontSize, {
+        extraRightSpace,
+      });
+      return {
+        width: NOTE_WIDTH,
+        height: isIdeaValueFeasibilityMapVisible
+          ? Math.min(IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT, height)
+          : height,
+      };
+    },
+    countsOf: (note) => {
+      const mode = noteVoteDisplayMode(note);
+      if (mode === "result")
+        return {
+          subjective: note.dotVotes.subjective.count ?? 0,
+          objective: note.dotVotes.objective.count ?? 0,
+        };
+      if (mode !== "voting") return null;
+      const own = (kind: "subjective" | "objective") => {
+        const stickers = note.dotVoteStickers.filter(
+          (sticker) => sticker.kind === kind,
+        ).length;
+        return stickers > 0 ? stickers : note.dotVotes[kind].ownCount;
+      };
+      return { subjective: own("subjective"), objective: own("objective") };
+    },
+    zIndexOf: noteStackZIndex,
+    decisionPlacementOf: (note) =>
+      decision?.noteId === note.id
+        ? (decisionPlacement ?? DEFAULT_DECIDED_NOTE_PLACEMENT)
+        : undefined,
+  });
+  const isIdeaMapWorkspaceStep =
+    isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   // マップの広さはズームと同じく「どこまで見えるか」の操作なので、左下のズームの隣に置く。
   // 3-1の書き足し中は3-2/3-3にならないので、広さ操作は常にボードの操作欄に置く。
   // スマホ縦は画面に合わせた広さのまま使い、広さの操作を出さない。
@@ -1703,6 +1951,11 @@ export function RoomBoardCanvas({
     null,
   );
   const adoptionKeyboardNoteIdRef = useRef<string | null>(null);
+  // 自分が決定するモードで見ている候補（フォーカスを乗せている候補を優先）。枠は自分の画面だけに示し、
+  // ほかの参加者へは送らない（「決定する」モードは各自の画面だけが持つ）。
+  const [ownAdoptionFocusNoteId, setOwnAdoptionFocusNoteId] = useState<
+    string | null
+  >(null);
   // 自分が今クリック（Enter）すれば決定できる付箋。キーボードの選択をポインターより優先する。
   const [adoptionKeyboardFocusNoteId, setAdoptionKeyboardFocusNoteId] =
     useState<string | null>(null);
@@ -1736,6 +1989,25 @@ export function RoomBoardCanvas({
     if (touchArmedNoteId !== null && !isTouchArmedValid)
       setTouchArmedNoteId(null);
   }, [touchArmedNoteId, isTouchArmedValid]);
+  // マウスで乗せていた候補が除外されると、当たり判定ごと消えて leave が届かない。戻されたときに
+  // 乗せていない付箋へ枠とはんこが出直さないよう、候補でなくなったら乗せている状態を捨てる。
+  const isAdoptionHoverValid =
+    adoptionHoverNoteId !== null &&
+    notes.some(
+      (note) =>
+        note.id === adoptionHoverNoteId &&
+        note.visibility === "shared" &&
+        !note.excluded,
+    );
+  useEffect(() => {
+    if (adoptionHoverNoteId === null || isAdoptionHoverValid) return;
+    if (adoptionPointerNoteIdRef.current === adoptionHoverNoteId)
+      adoptionPointerNoteIdRef.current = null;
+    setAdoptionHoverNoteId(null);
+    setOwnAdoptionFocusNoteId(
+      adoptionKeyboardNoteIdRef.current ?? adoptionPointerNoteIdRef.current,
+    );
+  }, [adoptionHoverNoteId, isAdoptionHoverValid]);
   const adoptionPointerTypeRef = useRef<string | null>(null);
   // マウス・指で押した候補。押したことで入るフォーカスを、キーボードの操作と見分ける。
   const adoptionPressNoteIdRef = useRef<string | null>(null);
@@ -1834,11 +2106,12 @@ export function RoomBoardCanvas({
     adoptionPressNoteIdRef.current = null;
     setAdoptionHoverNoteId(null);
     setAdoptionKeyboardFocusNoteId(null);
+    setOwnAdoptionFocusNoteId(null);
     setTouchArmedNoteId(null);
   }, [isAdoptMode]);
 
-  function publishAdoptionFocus(): void {
-    onAdoptionFocusChange(
+  function syncOwnAdoptionFocus(): void {
+    setOwnAdoptionFocusNoteId(
       adoptionKeyboardNoteIdRef.current ?? adoptionPointerNoteIdRef.current,
     );
   }
@@ -1855,7 +2128,7 @@ export function RoomBoardCanvas({
       setTouchArmedNoteId(null);
       moveDecideCursor(noteId, event);
     }
-    publishAdoptionFocus();
+    syncOwnAdoptionFocus();
   }
 
   // はんこのカーソルの位置を、付箋の左上からの px で枠に書く。マウスの動きごとに
@@ -1892,7 +2165,7 @@ export function RoomBoardCanvas({
       adoptionPointerNoteIdRef.current = null;
     }
     setAdoptionHoverNoteId((current) => (current === noteId ? null : current));
-    publishAdoptionFocus();
+    syncOwnAdoptionFocus();
   }
 
   function handleAdoptionFocus(noteId: string, target: HTMLElement): void {
@@ -1902,7 +2175,7 @@ export function RoomBoardCanvas({
       clearDecideCursor(target);
       setAdoptionKeyboardFocusNoteId(noteId);
     }
-    publishAdoptionFocus();
+    syncOwnAdoptionFocus();
   }
 
   function handleAdoptionBlur(noteId: string): void {
@@ -1914,7 +2187,7 @@ export function RoomBoardCanvas({
     setAdoptionKeyboardFocusNoteId((current) =>
       current === noteId ? null : current,
     );
-    publishAdoptionFocus();
+    syncOwnAdoptionFocus();
   }
 
   const adoptionDragRef = useRef<{
@@ -2088,6 +2361,18 @@ export function RoomBoardCanvas({
     scroller.focus({ preventScroll: true });
   }
 
+  // 除外・戻すをマウス・タッチで済ませたら、その付箋の選択を外す（選んでいる間はボタンが出続ける）。
+  // ボタンは盤面の外の層にあるので、残ったフォーカスは盤面へ戻し、Ctrl/Cmd+Z が届くようにする。
+  function dismissCandidateAction(noteId: string) {
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active.closest("[data-candidate-action], [data-candidate-menu]")
+    )
+      boardScrollerRef.current?.focus({ preventScroll: true });
+    if (selectionIds.includes(noteId)) onSelect(null);
+  }
+
   function deleteSelection() {
     const ids = selectedSharedNotes.map((note) => note.id);
     keepFocusOnBoard();
@@ -2166,6 +2451,8 @@ export function RoomBoardCanvas({
         canMoveNote={!boardInteractionBlocked && permissions.canMoveNote}
         canExcludeNote={
           !boardInteractionBlocked &&
+          !excludeMode &&
+          runoffPicks === null &&
           !isMultiSelected &&
           interactionTool === "select" &&
           permissions.canExcludeNote &&
@@ -2173,6 +2460,8 @@ export function RoomBoardCanvas({
         }
         canRestoreNote={
           !boardInteractionBlocked &&
+          !excludeMode &&
+          runoffPicks === null &&
           !isMultiSelected &&
           interactionTool === "select" &&
           permissions.canRestoreNote &&
@@ -2183,13 +2472,16 @@ export function RoomBoardCanvas({
         decisionPlacement={
           decision?.noteId === note.id ? decisionPlacement : undefined
         }
-        voteBadgePlacement={voteBadgePlacements?.get(note.id)?.placement}
+        voteBadgePlacement={voteBadgePlacements.get(note.id)?.placement}
         voteBadgeLayer={voteBadgeHosts.get(note.id)}
         onClearDecision={handler("onClearDecision", onDecisionClear)}
+        // 当たり判定が消えると leave / blur が届かないので、押せる間だけに絞る。
         isAdoptionFocused={
-          adoptionFocusNoteId === note.id && decision?.noteId !== note.id
+          isAdoptTarget &&
+          (adoptionFocusNoteId ?? ownAdoptionFocusNoteId) === note.id
         }
         isAdoptionTargetHovered={adoptionHoverNoteId === note.id}
+        isVoteTarget={voteTargetNoteId === note.id}
         // 当たり判定が消えると leave / blur が届かないので、押せる間だけに絞る。
         decideHint={
           isAdoptTarget && decideHint?.noteId === note.id
@@ -2226,6 +2518,10 @@ export function RoomBoardCanvas({
         onDelete={handler("onDelete", handleNoteDelete)}
         onExclude={handler("onExclude", onNoteExclude)}
         onRestore={handler("onRestore", onNoteRestore)}
+        onCandidateActionDismiss={handler(
+          "onCandidateActionDismiss",
+          dismissCandidateAction,
+        )}
         vote={{
           phase: dotVotePhaseOf(phase),
           displayMode: noteVoteDisplayMode(note),
@@ -2274,6 +2570,9 @@ export function RoomBoardCanvas({
   }
 
   const showsBoardMap = boardMap != null && !isPhoneBoard;
+  // 追加で書くステップは道具の列を持たない（書く欄が主）。コメントの道具も出さない。
+  const showCommentTool =
+    noteComments?.onToolToggle !== undefined && !isAdditionalWritingStep;
   const canvasZoomControls = (
     <LiveCameraView live={liveCamera} fallback={camera}>
       {(live) => (
@@ -2282,19 +2581,26 @@ export function RoomBoardCanvas({
           moveHistory={isPhoneBoard ? undefined : moveHistory}
           showNavigationControls={!isPhoneBoard}
           showZoomBar={!showsBoardMap}
-          compactTools={isPhoneBoard && phase.kind === "free"}
+          compactTools={
+            isPhoneBoard && (phase.kind === "free" || showCommentTool)
+          }
+          showCommentTool={showCommentTool}
+          commentToolActive={commentToolActive}
+          onCommentToolToggle={noteComments?.onToolToggle}
           interactionTool={interactionTool}
           onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
           showPenTool={penAvailable}
           penKind={penKind}
           penColor={penColor}
+          showShapeTools={shapesAvailable}
+          shapeKind={shapeTool.kind}
           showVoteTool={phase.kind === "free" && onFreeVoteToggle !== undefined}
           voteToolActive={freeVoting}
           onVoteToolToggle={onFreeVoteToggle}
           aiTool={phase.kind === "free" ? aiTool : undefined}
           imageTool={phase.kind === "free" ? boardImages?.tool : undefined}
           promptTool={phase.kind === "free" ? promptTool : undefined}
-          moreTools={freeBoardFeatures ? moreTools : undefined}
+          moreTools={isFreeBoard ? moreTools : undefined}
           toolDisabled={toolDisabled}
           zoom={
             liveCamera
@@ -2313,24 +2619,47 @@ export function RoomBoardCanvas({
   );
 
   function renderPositionedNote(note: Note) {
-    const position = isIdeaValueFeasibilityMapVisible
-      ? getIdeaMapWorldNotePosition(
-          { value: note.y, feasibility: note.x },
-          getNoteHeight(note.content, note.fontSize),
-          ideaMapWorldPlane,
-        )
-      : { left: note.x, top: note.y };
+    // 手元から人が置いた付箋は、場所が届く前から離した場所にそのまま出す。
+    const placed = pendingPlacement?.id === note.id ? pendingPlacement : null;
+    const position = placed
+      ? { left: placed.x, top: placed.y }
+      : isIdeaValueFeasibilityMapVisible
+        ? getIdeaMapWorldNotePosition(
+            { value: note.y, feasibility: note.x },
+            getNoteHeight(note.content, note.fontSize),
+            ideaMapWorldPlane,
+          )
+        : { left: note.x, top: note.y };
     const isAdoptTarget =
       !boardInteractionBlocked &&
       isAdoptMode &&
+      !commentToolActive &&
       interactionTool === "select" &&
       !isDisconnected &&
       (isResultStep(phase) || phase.kind === "free") &&
       note.visibility === "shared" &&
       !note.excluded &&
       decision === null;
+    // 除外のはんこ・決選投票の付箋選びは、決定のステップの共有の付箋に重ねる。
+    const isResultSharedNote =
+      isResultStep(phase) && note.visibility === "shared";
+    const isExcludeTarget =
+      excludeMode &&
+      !commentToolActive &&
+      isResultSharedNote &&
+      !boardInteractionBlocked &&
+      !isDisconnected &&
+      interactionTool === "select" &&
+      decision === null &&
+      (note.excluded ? permissions.canRestoreNote : permissions.canExcludeNote);
+    const isRunoffPickTarget =
+      runoffPicks !== null && isResultSharedNote && !commentToolActive;
+    const noteLabel = note.content || canvasMessages("noContent");
     const isRemoteDrag = !isDisconnected && peerDraggingNoteIds.has(note.id);
-    const isTemporarilyFront = draggingNoteId === note.id || isRemoteDrag;
+    const isTemporarilyFront =
+      draggingNoteId === note.id ||
+      isRemoteDrag ||
+      voteTargetNoteId === note.id;
     // 他者の移動は約40msごとに届く。カーソルと同じ補間で位置をつなぎ、
     // 自分が掴んでいる付箋（複数選択を含む）はポインターから遅らせない。
     const ownDragAnchorId = draggingNoteId ?? localDraggingNoteId;
@@ -2339,22 +2668,32 @@ export function RoomBoardCanvas({
       (ownDragAnchorId === note.id ||
         (selectionIds.includes(ownDragAnchorId) &&
           selectionIds.includes(note.id)));
-    const positionTransition = isOwnMovingNote
-      ? ""
-      : // 並べる部屋では、ほかの人が掴んだ付箋も子や線と同じく動きを付けずに動かす（根だけ遅れない）。
-        autoLayout
-        ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
-        : // フリーボードで寄せてグループにする・元に戻すときは、離れた所から滑らかに寄せる。
-          // ほかの人が掴んで動かしている間は、届く位置をつなぐだけなので短いまま。
-          phase.kind === "free" && !isRemoteDrag
-          ? "transition-[left,top] duration-300 ease-out motion-reduce:transition-none"
-          : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
+    // 手元から置いた付箋は、隠れていたアプリの場所から滑らせない。
+    const positionTransition =
+      isOwnMovingNote || placed || hiddenBoardNoteId === note.id
+        ? ""
+        : // 並べる部屋では、ほかの人が掴んだ付箋も子や線と同じく動きを付けずに動かす（根だけ遅れない）。
+          autoLayout
+          ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
+          : // フリーボードで寄せてグループにする・元に戻すときは、離れた所から滑らかに寄せる。
+            // ほかの人が掴んで動かしている間は、届く位置をつなぐだけなので短いまま。
+            phase.kind === "free" && !isRemoteDrag
+            ? "transition-[left,top] duration-300 ease-out motion-reduce:transition-none"
+            : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
 
     const showGrowHandle =
       branchGrowAvailable &&
+      !commentToolActive &&
       note.visibility === "shared" &&
       !isAdoptTarget &&
+      !isExcludeTarget &&
+      !isRunoffPickTarget &&
       branchDraft === null;
+    // コメントは全員の板に出ている付箋にだけ付く。件数の印は 1 件以上で出し、開いている間は 0 件でも置き場を残す。
+    const commentable =
+      noteComments !== undefined && note.visibility === "shared";
+    const commentCount = commentable ? (note.comments?.length ?? 0) : 0;
+    const commentOpen = commentable && noteComments.openNoteId === note.id;
     return (
       <Fragment key={note.id}>
         <div
@@ -2384,19 +2723,63 @@ export function RoomBoardCanvas({
           }}
         >
           {renderNoteCard(note, undefined, 1, isAdoptTarget)}
-          {showGrowHandle ? (
-            <BranchGrowHandle
-              hasChildren={branchParentIds.has(note.id)}
-              visible={singleSelectedId === note.id}
-              onGrow={() => {
-                // ＋から線を引いてつないだ後の click では、書きかけを開かない。
-                if (linkDraggedRef.current) {
-                  linkDraggedRef.current = false;
-                  return;
-                }
-                branchDrafts.open("child", note.id);
+          {showGrowHandle
+            ? growSidesOf(note.id).map((side) => (
+                <BranchGrowHandle
+                  key={side}
+                  side={side}
+                  hasChildren={hasChildrenOn(note.id, side)}
+                  visible={singleSelectedId === note.id}
+                  onGrow={() => {
+                    // ＋から線を引いてつないだ後の click では、書きかけを開かない。
+                    if (linkDraggedRef.current) {
+                      linkDraggedRef.current = false;
+                      return;
+                    }
+                    branchDrafts.open("child", note.id, { side });
+                  }}
+                  onLinkPointerDown={(event) =>
+                    startLinkDrag(note.id, event, side)
+                  }
+                />
+              ))
+            : null}
+          {isExcludeTarget ? (
+            <ExcludeStampTarget
+              restore={note.excluded}
+              label={stickyMessages(
+                note.excluded ? "restoreActionFor" : "excludeActionFor",
+                { content: noteLabel },
+              )}
+              stamp={stickyMessages(note.excluded ? "restore" : "exclude")}
+              disabled={pendingCandidateNoteIds.includes(note.id)}
+              onPress={() =>
+                note.excluded ? onNoteRestore(note.id) : onNoteExclude(note.id)
+              }
+            />
+          ) : null}
+          {isRunoffPickTarget ? (
+            <RunoffPickTarget
+              picked={runoffPicks.picked.has(note.id)}
+              label={noteLabel}
+              disabled={runoffPicks.disabled}
+              onToggle={() => runoffPicks.onToggle(note.id)}
+            />
+          ) : null}
+          {commentable && commentToolActive ? (
+            // コメントを書くモードの間の当たり判定。付箋の選択・移動・決定より前で受ける。
+            <button
+              type="button"
+              data-comment-target="true"
+              aria-label={canvasMessages("commentNoteLabel", {
+                content: note.content || canvasMessages("noContent"),
+              })}
+              className="absolute inset-0 z-30 cursor-pointer rounded-[inherit] bg-transparent outline-none focus-visible:ring-3 focus-visible:ring-ring"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                noteComments.onOpen(note.id, true);
               }}
-              onLinkPointerDown={(event) => startLinkDrag(note.id, event)}
             />
           ) : null}
           {isAdoptTarget ? (
@@ -2491,7 +2874,7 @@ export function RoomBoardCanvas({
             />
           ) : null}
         </div>
-        {voteBadgePlacements?.has(note.id) ? (
+        {voteBadgePlacements.has(note.id) ? (
           // 票の札の置き場。付箋と同じ位置・動きで、どの付箋より前の層に置く。
           <div
             ref={voteBadgeHostRef(note.id)}
@@ -2505,6 +2888,54 @@ export function RoomBoardCanvas({
                 : VOTE_BADGE_LAYER_Z_INDEX,
             }}
           />
+        ) : null}
+        {commentable && (commentCount > 0 || commentOpen) ? (
+          // コメントの件数の印と、開いた中身の置き場。票の札と同じく、付箋と同じ位置・動きで前の層に置く。
+          <div
+            data-testid={`board-note-comments-${note.id}`}
+            className={`pointer-events-none absolute ${positionTransition}`}
+            style={{
+              ...position,
+              ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
+              zIndex: isTemporarilyFront
+                ? TEMPORARY_FRONT_Z_INDEX
+                : VOTE_BADGE_LAYER_Z_INDEX,
+            }}
+          >
+            {commentCount > 0 ? (
+              <span
+                className="absolute"
+                style={commentBadgeAnchor(
+                  getNoteHeight(note.content, note.fontSize),
+                  decision?.noteId === note.id
+                    ? (decisionPlacement ?? null)
+                    : null,
+                )}
+              >
+                <NoteCommentBadge
+                  count={commentCount}
+                  open={commentOpen}
+                  onOpen={() =>
+                    commentOpen
+                      ? noteComments.onClose()
+                      : noteComments.onOpen(note.id, false)
+                  }
+                />
+              </span>
+            ) : null}
+            {commentOpen && noteComments.inline ? (
+              <NoteCommentPopover
+                key={note.id}
+                noteHeight={getNoteHeight(note.content, note.fontSize)}
+                comments={note.comments ?? []}
+                canWrite={noteComments.canWrite}
+                autoFocus={noteComments.write && noteComments.canWrite}
+                onAdd={(body) => noteComments.onAdd?.(note.id, body)}
+                onDelete={noteComments.onDelete}
+                onClose={noteComments.onClose}
+              />
+            ) : null}
+          </div>
         ) : null}
       </Fragment>
     );
@@ -2565,19 +2996,20 @@ export function RoomBoardCanvas({
       <div
         className={`relative h-full min-h-80 ${isAdditionalWritingStep ? styles.additionalWritingCanvas : ""}`}
         data-testid="board-frame"
-        style={{
-          outline:
-            showPresenterViewFrame && presenterFrameColor
-              ? `7px solid ${presenterFrameColor}`
-              : undefined,
-          outlineOffset:
-            showPresenterViewFrame && presenterFrameColor ? "-7px" : undefined,
-          borderRadius:
-            showPresenterViewFrame && presenterFrameColor
-              ? "var(--ib-rounded-lg)"
-              : undefined,
-        }}
       >
+        {showPresenterViewFrame && presenterFrameColor ? (
+          // 視点を共有している間の外枠。外側の角は画面の端に合わせて四角くし、
+          // 内側だけをパネルと同じ角丸にする（外側を丸めると四隅に後ろの白が見える）。
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-[41] overflow-hidden"
+          >
+            <div
+              className="absolute inset-[7px] rounded-lg"
+              style={{ boxShadow: `0 0 0 16px ${presenterFrameColor}` }}
+            />
+          </div>
+        ) : null}
         {isPersonalNoteEntryPhase ? (
           <div
             aria-hidden="true"
@@ -2734,6 +3166,25 @@ export function RoomBoardCanvas({
               onNotePointerCaptureLost?.(event);
             }}
             onPointerLeave={onPresencePointerLeave}
+            onDoubleClick={(event) => {
+              // 選択のまま何もない所をダブルクリックすると、その場で文字を打てる。
+              if (
+                !shapesInteractive ||
+                isDisconnected ||
+                !(
+                  event.target === event.currentTarget ||
+                  (event.target as HTMLElement).dataset.canvasBackground ===
+                    "true"
+                )
+              )
+                return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              const live = liveCamera ? liveCamera.get() : camera;
+              startNewText({
+                x: (event.clientX - rect.left - live.x) / live.zoom,
+                y: (event.clientY - rect.top - live.y) / live.zoom,
+              });
+            }}
           >
             <button
               type="button"
@@ -2907,7 +3358,7 @@ export function RoomBoardCanvas({
                   const actions = boardImages.actions;
                   if (!actions) return null;
                   // 回答で背が伸びるカードは、描いた高さで測る（板の座標）。
-                  const boxes = actions.boxes.map((box) => {
+                  const measured = (box: (typeof actions.boxes)[number]) => {
                     if (!box.pick) return box;
                     const element =
                       boardCanvasRef.current?.querySelector<HTMLElement>(
@@ -2916,7 +3367,8 @@ export function RoomBoardCanvas({
                     return element && element.offsetHeight > 0
                       ? { ...box, height: element.offsetHeight }
                       : box;
-                  });
+                  };
+                  const boxes = actions.boxes.map(measured);
                   // 付箋の操作の列が出ていれば、同じ側に重ねない。
                   const noteActions =
                     onDuplicateNotes &&
@@ -2942,11 +3394,51 @@ export function RoomBoardCanvas({
                           ).placement,
                         }
                       : null;
-                  const anchor = askPanelAnchor(boxes, liveCameraValue, {
+                  // 右下の地図と右の欄は、開け閉めや画面の幅で動くので、描くたびに測る（盤面の座標の px）。
+                  // 欄を置く枠（欄の外側の offsetParent）。盤面の要素は中身に合わせて広がるので使わない。
+                  const askBoard =
+                    askPanelWrapper?.offsetParent instanceof HTMLElement
+                      ? askPanelWrapper.offsetParent
+                      : null;
+                  const boardBox = askBoard?.getBoundingClientRect();
+                  const frame = askBoard?.closest(
+                    '[data-testid="board-frame"]',
+                  );
+                  const mapBox = frame
+                    ?.querySelector<HTMLElement>(
+                      '[data-testid="board-map-hud"]',
+                    )
+                    ?.getBoundingClientRect();
+                  const sidePanel = document.querySelector(
+                    "[data-board-side-panel]",
+                  );
+                  const sideLeft = sidePanel ? sidePanelLeft(sidePanel) : null;
+                  const boardLeft = boardBox?.left ?? 0;
+                  const boardTop = boardBox?.top ?? 0;
+                  const anchor = askBubbleAnchor(boxes, liveCameraValue, {
+                    placed: actions.placed.map(measured),
                     panelHeight: askPanelSize?.height ?? 0,
+                    panelWidth: askPanelSize?.width ?? 0,
                     viewportHeight:
                       askPanelSize?.availableHeight ?? Number.POSITIVE_INFINITY,
                     minTop: askPanelSize?.minTop ?? 0,
+                    minLeft: askPanelSize?.minLeft ?? 0,
+                    maxRight:
+                      sideLeft !== null && boardBox
+                        ? Math.min(boardBox.right, sideLeft) - boardLeft - 8
+                        : boardBox
+                          ? boardBox.width - 8
+                          : Number.POSITIVE_INFINITY,
+                    avoid:
+                      mapBox && mapBox.height > 0
+                        ? [
+                            {
+                              left: mapBox.left - boardLeft,
+                              right: mapBox.right - boardLeft,
+                              top: mapBox.top - boardTop,
+                            },
+                          ]
+                        : [],
                     reserveAbove:
                       noteActions?.placement === "above"
                         ? noteActions.height
@@ -2956,27 +3448,178 @@ export function RoomBoardCanvas({
                         ? noteActions.height
                         : 0,
                   });
+                  // AI に渡す物を紫の枠で光らせ、吹き出しへ紫の糸を引く（見た目だけ。読み上げは吹き出しの数と札で伝える）。
+                  const threadEnd =
+                    anchor.placement === "right"
+                      ? { x: anchor.left, y: anchor.top + 18 }
+                      : { x: anchor.left + 24, y: anchor.top };
+                  // 高さの無い枠（空いた区画の点から頼むとき）は、光らせる物が無いので描かない。
+                  const screenBoxes = boxes
+                    .filter((box) => box.height > 0)
+                    .map((box) => ({
+                      x: liveCameraValue.x + box.x * liveCameraValue.zoom,
+                      y: liveCameraValue.y + box.y * liveCameraValue.zoom,
+                      width: box.width * liveCameraValue.zoom,
+                      height: box.height * liveCameraValue.zoom,
+                    }));
+                  return (
+                    <>
+                      <svg
+                        aria-hidden="true"
+                        data-testid="board-ask-threads"
+                        className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"
+                      >
+                        {screenBoxes.map((box, index) => (
+                          <rect
+                            // biome-ignore lint/suspicious/noArrayIndexKey: 選んだ物の並びは描くたびに同じ順で渡る。
+                            key={`glow-${index}`}
+                            data-ask-glow=""
+                            x={box.x - 4}
+                            y={box.y - 4}
+                            width={box.width + 8}
+                            height={box.height + 8}
+                            rx={10}
+                            fill="none"
+                            stroke="var(--color-ai)"
+                            strokeWidth={2}
+                            style={{
+                              filter:
+                                "drop-shadow(0 0 6px color-mix(in oklab, var(--color-ai) 45%, transparent))",
+                            }}
+                          />
+                        ))}
+                        {screenBoxes.map((box, index) => {
+                          const from = {
+                            x: box.x + box.width + 4,
+                            y: box.y + Math.min(box.height / 2, 40),
+                          };
+                          const bend = Math.max(24, (threadEnd.x - from.x) / 2);
+                          return (
+                            <path
+                              // biome-ignore lint/suspicious/noArrayIndexKey: 選んだ物の並びは描くたびに同じ順で渡る。
+                              key={`thread-${index}`}
+                              data-ask-thread=""
+                              d={`M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${threadEnd.x - bend} ${threadEnd.y}, ${threadEnd.x} ${threadEnd.y}`}
+                              fill="none"
+                              stroke="var(--color-ai)"
+                              strokeWidth={1.5}
+                              strokeDasharray="4 4"
+                            />
+                          );
+                        })}
+                      </svg>
+                      <div
+                        ref={setAskPanelWrapper}
+                        className="pointer-events-none absolute inset-x-2 z-30 flex"
+                        data-placement={anchor.placement}
+                        data-testid="board-ask-anchor"
+                        style={{
+                          top: anchor.top,
+                          transform:
+                            anchor.placement === "above"
+                              ? "translateY(-100%)"
+                              : undefined,
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
+                          }}
+                        />
+                        {actions.node}
+                      </div>
+                    </>
+                  );
+                }}
+              </LiveCameraView>
+            ) : null}
+            {shapesInteractive &&
+            !isIdeaValueFeasibilityMapVisible &&
+            !shapeDragging &&
+            editingText === null &&
+            selectedShapes.length > 0 ? (
+              // 選んだ図形・文字のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す（付箋の操作の列と同じ）。
+              <LiveCameraView live={liveCamera} fallback={camera}>
+                {(liveCameraValue) => {
+                  const anchor = selectionActionsAnchor(
+                    selectedShapes.map((shape) => shapeBounds(shape)),
+                    liveCameraValue,
+                    undefined,
+                    isPhoneBoard
+                      ? SHAPE_ACTIONS_PHONE_TOP_CLEARANCE
+                      : undefined,
+                  );
+                  const texts = selectedShapes.filter(
+                    (shape) => shape.kind === "text",
+                  );
+                  const boxes = selectedShapes.filter(isBoxShape);
                   return (
                     <div
-                      ref={setAskPanelWrapper}
                       className="pointer-events-none absolute inset-x-2 z-30 flex"
                       data-placement={anchor.placement}
-                      data-testid="board-ask-anchor"
+                      data-testid="board-shape-actions-anchor"
                       style={{
                         top: anchor.top,
                         transform:
                           anchor.placement === "above"
-                            ? "translateY(-100%)"
-                            : undefined,
+                            ? `translateY(calc(-100% - ${SELECTION_ACTIONS_OFFSET}px))`
+                            : `translateY(${SELECTION_ACTIONS_OFFSET}px)`,
                       }}
                     >
                       <span
                         aria-hidden="true"
                         style={{
-                          flex: `0 1 ${Math.max(0, Math.max(anchor.left, askPanelSize?.minLeft ?? 0) - 8)}px`,
+                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
                         }}
                       />
-                      {actions.node}
+                      <BoardShapeActions
+                        color={commonOf<BoardStrokeColor>(
+                          selectedShapes.map((shape) => shape.color),
+                        )}
+                        opacity={commonOf<BoardShapeOpacity>(
+                          selectedShapes.map((shape) => shape.opacity),
+                        )}
+                        textSize={
+                          texts.length > 0
+                            ? commonOf<BoardTextSize>(
+                                texts.map((shape) => shape.size),
+                              )
+                            : undefined
+                        }
+                        fill={
+                          boxes.length > 0
+                            ? commonOf<BoardShapeFill>(
+                                boxes.map((shape) => shape.fill),
+                              )
+                            : undefined
+                        }
+                        disabled={isDisconnected}
+                        onColorChange={(color) =>
+                          updateSelectedShapes((shape) => ({ ...shape, color }))
+                        }
+                        onOpacityChange={(opacity) =>
+                          updateSelectedShapes((shape) => ({
+                            ...shape,
+                            opacity,
+                          }))
+                        }
+                        onTextSizeChange={(size) =>
+                          updateSelectedShapes((shape) =>
+                            shape.kind === "text" ? { ...shape, size } : shape,
+                          )
+                        }
+                        onFillChange={(fill) =>
+                          updateSelectedShapes((shape) =>
+                            isBoxShape(shape) ? { ...shape, fill } : shape,
+                          )
+                        }
+                        onBringToFront={() =>
+                          shapeBoard?.controller.bringToFront()
+                        }
+                        onSendToBack={() => shapeBoard?.controller.sendToBack()}
+                        onDelete={() => shapeBoard?.controller.remove()}
+                      />
                     </div>
                   );
                 }}
@@ -3051,20 +3694,27 @@ export function RoomBoardCanvas({
                       fallback={remoteCursors}
                     >
                       {(cursors) =>
-                        cursors.map((cursor) => (
-                          <RemoteCursor
-                            key={cursor.userId}
-                            cursor={cursor}
-                            isIdle={cursor.isIdle}
-                            labelOffset={getCursorLabelOffset(cursor.userId)}
-                            className="z-[2147483647]"
-                            style={{
-                              left: `${cursor.x}%`,
-                              bottom: `${cursor.y}%`,
-                              transform: "none",
-                            }}
-                          />
-                        ))
+                        cursors.length > 0 ? (
+                          <LiveCameraView live={liveCamera} fallback={camera}>
+                            {(liveCameraValue) =>
+                              cursors.map((cursor) => (
+                                <RemoteCursor
+                                  key={cursor.userId}
+                                  cursor={cursor}
+                                  isIdle={cursor.isIdle}
+                                  // 縮小率は盤面の拡大・縮小と同じコマで変える。位置だけを滑らかに動かす。
+                                  className="z-[2147483647] transition-[left,bottom,opacity]"
+                                  style={{
+                                    left: `${cursor.x}%`,
+                                    bottom: `${cursor.y}%`,
+                                    // 地図は盤面ごと拡大・縮小する。矢印と札は画面上で同じ大きさに保つ。
+                                    transform: `scale(${1 / liveCameraValue.zoom})`,
+                                  }}
+                                />
+                              ))
+                            }
+                          </LiveCameraView>
+                        ) : null
                       }
                     </RemoteCursorsView>
                   }
@@ -3133,12 +3783,63 @@ export function RoomBoardCanvas({
                   {boardImages.layer}
                 </div>
               ) : null}
+              {phase.kind === "free" &&
+              !isIdeaValueFeasibilityMapVisible &&
+              shapeBoard ? (
+                // 図形・文字を押したら付箋の選びを外し、付箋と図形の操作の列を重ねない。
+                <div
+                  className="contents"
+                  onPointerDownCapture={(event) => {
+                    if (
+                      (selectedNoteId !== null ||
+                        selectedSharedNotes.length > 0) &&
+                      event.target instanceof Element &&
+                      event.target.closest("[data-board-shape]")
+                    )
+                      onSelect(null);
+                  }}
+                >
+                  <LiveCameraView live={liveCamera} fallback={camera}>
+                    {(liveCameraValue) => (
+                      <BoardShapeLayer
+                        shapes={boardShapes}
+                        selectedIds={shapeBoard.controller.selectedIds}
+                        interactive={shapesInteractive}
+                        disabled={isDisconnected}
+                        zoom={liveCameraValue.zoom}
+                        editing={editingText}
+                        onSelect={shapeBoard.controller.select}
+                        onClearSelection={shapeBoard.controller.clearSelection}
+                        onUpdate={shapeBoard.controller.update}
+                        onDelete={() => shapeBoard.controller.remove()}
+                        onEditText={(shapeId) => {
+                          const shape = boardShapes.find(
+                            (item) => item.id === shapeId,
+                          );
+                          if (shape?.kind !== "text") return;
+                          setEditingText({
+                            id: shape.id,
+                            x: shape.x,
+                            y: shape.y,
+                            size: shape.size,
+                            color: shape.color,
+                            text: shape.text,
+                          });
+                        }}
+                        onCommitText={commitText}
+                        onDraggingChange={setShapeDragging}
+                      />
+                    )}
+                  </LiveCameraView>
+                </div>
+              ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
                 <BoardBranchLines
                   notes={
                     branchDraft
                       ? [
                           ...branchNotes,
+                          ...pendingBranchNotes,
                           {
                             id: BRANCH_DRAFT_ID,
                             x: branchDraftAt?.x ?? branchDraft.x,
@@ -3150,20 +3851,26 @@ export function RoomBoardCanvas({
                               : { width: NOTE_WIDTH, height: NOTE_HEIGHT }),
                           },
                         ]
-                      : branchNotes
+                      : [...branchNotes, ...pendingBranchNotes]
                   }
-                  branches={
-                    branchDraft
+                  branches={[
+                    ...branches,
+                    ...draftArrived,
+                    ...draftPending.map((note) => ({
+                      parentId: note.parentRef,
+                      childId: note.id,
+                    })),
+                    ...(branchDraft
                       ? [
-                          ...branches,
                           {
                             parentId: branchDraft.parentRef,
                             childId: BRANCH_DRAFT_ID,
                           },
                         ]
-                      : branches
-                  }
+                      : []),
+                  ]}
                   colorful={autoLayout}
+                  left={autoLayout ? mapLeft : undefined}
                   animate={mapMoving}
                   entering={enteringNoteIds}
                   dimmed={
@@ -3183,6 +3890,8 @@ export function RoomBoardCanvas({
                   collapsed={collapsedBranches}
                   onToggle={toggleBranchCollapse}
                   animate={mapMoving}
+                  colorful={autoLayout}
+                  left={autoLayout ? leftBranches : undefined}
                 />
               ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
@@ -3200,6 +3909,29 @@ export function RoomBoardCanvas({
                   }
                 />
               ) : null}
+              {!isIdeaValueFeasibilityMapVisible
+                ? pendingBranchNotes.map((note) => (
+                    // 確定して送り、まだ届いていない付箋。届くまで書きかけのあった場所に出しておく。
+                    <div
+                      key={note.id}
+                      data-testid="branch-pending-note"
+                      className={`pointer-events-none absolute ${mapMoving ? styles.mapNote : ""}`}
+                      style={{
+                        left: note.x,
+                        top: note.y,
+                        ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
+                      }}
+                    >
+                      <BranchPendingNote
+                        color={branchDraftColor}
+                        shape={noteStyle}
+                        content={note.content}
+                        width={note.width}
+                        height={note.height}
+                      />
+                    </div>
+                  ))
+                : null}
               {branchDraft && !isIdeaValueFeasibilityMapVisible ? (
                 <div
                   className={`pointer-events-auto absolute ${mapMoving ? styles.mapNote : ""}`}
@@ -3273,6 +4005,7 @@ export function RoomBoardCanvas({
                     color={penColor}
                     width={pen.width}
                     strokes={strokes}
+                    shapes={boardShapes}
                     onCommit={(points) => {
                       if (!onAddStroke) return null;
                       const id = crypto.randomUUID();
@@ -3283,9 +4016,48 @@ export function RoomBoardCanvas({
                         width: pen.width,
                         points,
                       });
+                      penHistory.recordDraw(id);
                       return id;
                     }}
-                    onErase={(strokeId) => onDeleteStroke?.(strokeId)}
+                    onErase={(strokeIds, shapeIds) => {
+                      if (strokeIds.length > 0) onEraseStrokes?.(strokeIds);
+                      if (shapeIds.length > 0)
+                        shapeBoard?.controller.erase(shapeIds);
+                      penHistory.recordErase(strokeIds, shapeIds);
+                    }}
+                  />
+                )}
+              </LiveCameraView>
+            ) : null}
+            {shapeToolActive && shapeBoard ? (
+              <LiveCameraView live={liveCamera} fallback={camera}>
+                {(liveCameraValue) => (
+                  <ShapeSurface
+                    disabled={isDisconnected}
+                    camera={liveCameraValue}
+                    mode={interactionTool === "text" ? "text" : "shape"}
+                    shapeKind={shapeTool.kind}
+                    color={shapeTool.shapeColor}
+                    fill={shapeTool.fill}
+                    onPlaceShape={(placement) => {
+                      const id = crypto.randomUUID();
+                      const common = {
+                        id,
+                        color: shapeTool.shapeColor,
+                        opacity: 100 as const,
+                      };
+                      shapeBoard.controller.add(
+                        "x1" in placement
+                          ? { ...common, ...placement }
+                          : { ...common, ...placement, fill: shapeTool.fill },
+                      );
+                      // 置いたら選択に戻り、置いた物を続けてすぐ動かせるようにする。
+                      onToolChange("select");
+                    }}
+                    onPlaceText={(point) => {
+                      onToolChange("select");
+                      startNewText(point);
+                    }}
                   />
                 )}
               </LiveCameraView>
@@ -3307,7 +4079,6 @@ export function RoomBoardCanvas({
                               ...worldToScreen(cursor, liveCameraValue),
                             }}
                             isIdle={cursor.isIdle}
-                            labelOffset={getCursorLabelOffset(cursor.userId)}
                           />
                         ))
                       }
@@ -3405,7 +4176,7 @@ export function RoomBoardCanvas({
           </p>
         ) : null}
         {hiddenBoardNoteId ? (
-          // 手元に置いている付箋と、人が置いて場所が届く前の付箋は、板の上では見せない。
+          // 手元に置いている付箋は、板の上では見せない。
           // 付箋カードを描き直さないよう、見た目だけを外から消す。
           <style>{`[data-testid="board-note-${hiddenBoardNoteId}"]{visibility:hidden}`}</style>
         ) : null}
@@ -3420,24 +4191,53 @@ export function RoomBoardCanvas({
             className={`pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px] min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[15rem] ${showsBoardMap ? "min-[640px]:pr-[16rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[45rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem]"}`}
           >
             {freeFollowControl}
-            {penActive ? (
+            {shapeToolActive ? (
+              interactionTool === "text" ? (
+                <ShapeToolOptions
+                  mode="text"
+                  textSize={shapeTool.textSize}
+                  color={shapeTool.textColor}
+                  disabled={isDisconnected}
+                  onTextSizeChange={shapeTool.pickTextSize}
+                  onColorChange={shapeTool.pickTextColor}
+                />
+              ) : (
+                <ShapeToolOptions
+                  mode="shape"
+                  shapeKind={shapeTool.kind}
+                  fill={shapeTool.fill}
+                  color={shapeTool.shapeColor}
+                  disabled={isDisconnected}
+                  onShapeKindChange={shapeTool.pickKind}
+                  onFillChange={shapeTool.pickFill}
+                  onColorChange={shapeTool.pickShapeColor}
+                />
+              )
+            ) : penActive ? (
               <PenToolOptions
                 kind={penKind}
                 color={penColor}
                 width={pen.width}
                 erasing={pen.erasing}
-                canUndo={latestOwnStroke !== null}
+                canUndo={penHistory.canUndo || latestOwnStroke !== null}
                 disabled={isDisconnected}
                 onKindChange={(kind) => pen.pickKind(kind, "click")}
                 onColorChange={pen.pickColor}
                 onWidthChange={pen.pickWidth}
                 onErasingChange={(erasing) => pen.setErasing(erasing, "click")}
                 onUndo={() => {
+                  // この画面で描いた・消した操作を新しい順に戻す。入り直した後などで履歴が
+                  // 無ければ、自分が最後に描いてまだ板にある線を消す。
+                  if (penHistory.canUndo) {
+                    pen.noteUndo();
+                    penHistory.undo();
+                    return;
+                  }
                   if (!latestOwnStroke) return;
                   pen.noteUndo();
                   undoingStrokeIds.current.add(latestOwnStroke.id);
                   setUndoCount((count) => count + 1);
-                  onDeleteStroke?.(latestOwnStroke.id);
+                  onEraseStrokes?.([latestOwnStroke.id]);
                 }}
               />
             ) : freeVoting ? null : freeModeControl ? (

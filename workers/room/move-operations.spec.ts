@@ -641,7 +641,11 @@ describe("move transaction", () => {
       ctx.sql.exec("UPDATE notes SET x=140 WHERE id=?1", N2);
       commit(ctx);
       expect(findNote(ctx.sql, N1)?.x).toBe(100);
-      expect(responses.at(-1)).toMatchObject({ status: "rejected" });
+      // 画面は送り直しても動かせなかったときだけ出すので、何が起きたかを短く伝える。
+      expect(responses.at(-1)).toMatchObject({
+        status: "rejected",
+        reason: "ほかの人の操作と重なり、付箋を動かせませんでした",
+      });
     }));
   it("group保存失敗でも位置とreceiptを残さない", () =>
     setup("move-rollback", (ctx, responses) => {

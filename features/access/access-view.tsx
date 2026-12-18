@@ -97,7 +97,7 @@ export function AccessView({
             {error}
             {onRetry ? (
               <Button
-                variant="outline"
+                variant="secondary"
                 className="min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 ref={retryRef}
                 disabled={loading || pending}
@@ -149,7 +149,7 @@ export function AccessView({
                   </div>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     className="min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     disabled={pending || loading}
                     aria-label={`${user.email} の閲覧権限を取り消す`}
@@ -249,7 +249,7 @@ export function AccessDeniedView({
           )}
           <Button
             className="min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            variant="outline"
+            variant="secondary"
             disabled={loading}
             onClick={onRetry}
           >

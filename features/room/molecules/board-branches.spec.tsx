@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BoardBranchLines,
   BoardBranchToggles,
+  BRANCH_KNOT,
+  BRANCH_TUCK,
   MindMapDropPreview,
 } from "./board-branches";
 import {
@@ -26,7 +28,7 @@ describe("フリーボードの枝", () => {
     ).toHaveLength(1);
   });
 
-  it("線とたたむボタンを、描いている付箋の右端に付ける（ふきだし型は幅が狭い）", () => {
+  it("たたむボタンを、描いている付箋の右端から出る線の上に載せる（ふきだし型は幅が狭い）", () => {
     const narrow = notes.map((note) =>
       note.id === "root" ? { ...note, width: 80 } : note,
     );
@@ -38,9 +40,38 @@ describe("フリーボードの枝", () => {
         onToggle={vi.fn()}
       />,
     );
+    // ボタンの真ん中が、付箋の右端から BRANCH_KNOT だけ右の、線の結び目に来る。
     expect(
       screen.getAllByRole("button", { name: "枝をたたむ" })[0].style.left,
-    ).toBe(`${16 + 80 + 6}px`);
+    ).toBe(`${16 + 80 + BRANCH_KNOT}px`);
+  });
+
+  it("線は親の付箋の端から結び目まで真っすぐ出て、そこから子の付箋の端まで切れずに続く", () => {
+    const { container } = render(
+      <BoardBranchLines notes={notes} branches={branches} />,
+    );
+    const root = notes[0];
+    const a = notes[1];
+    const right = root.x + root.width;
+    const middle = root.y + root.height / 2;
+    // 付箋の下へ少しもぐらせて、付箋と線のあいだにすき間を作らない。結び目までの線は親ごとに 1 本。
+    expect(stemOf(container, "root")).toHaveAttribute(
+      "d",
+      `M${right - BRANCH_TUCK} ${middle}H${right + BRANCH_KNOT}`,
+    );
+    expect(lineTo(container, "a")?.getAttribute("d")).toMatch(
+      new RegExp(
+        `^M${right + BRANCH_KNOT} ${middle}C.* ${a.x + BRANCH_TUCK} ${a.y + a.height / 2}$`,
+      ),
+    );
+  });
+
+  it("たたんで子が隠れた付箋にも、結び目までの短い線を出して、ボタンを線の上に載せる", () => {
+    const { container } = render(
+      <BoardBranchLines notes={notes.slice(0, 1)} branches={branches} />,
+    );
+    expect(lineTo(container, "a")).toBeNull();
+    expect(stemOf(container, "root")).not.toBeNull();
   });
 
   it("子のある付箋にたたむボタンを出し、たたむと隠れた枚数を出して広げられる", () => {
@@ -73,32 +104,74 @@ describe("フリーボードの枝", () => {
     expect(expand).toHaveTextContent("3");
   });
 
+  const stemOf = (container: HTMLElement, parent: string) =>
+    container.querySelector(
+      `[data-testid="board-branch-stem"][data-branch-parent="${parent}"]`,
+    );
   const lineTo = (container: HTMLElement, child: string) =>
     container.querySelector(
       `[data-testid="board-branch"][data-branch-child="${child}"]`,
     );
 
-  it("色を付けると、根から出る枝ごとに色を変え、その先の枝は同じ色を受け継ぐ", () => {
+  it("色を付けると、根から何段目かで線の色を変え、同じ段の枝は同じ色にする", () => {
     const { container } = render(
       <BoardBranchLines notes={notes} branches={branches} colorful />,
     );
     const color = (child: string) =>
       lineTo(container, child)?.getAttribute("data-branch-color");
+    // 1 段目は branch-1（青）、2 段目は branch-3（緑）。
     expect(color("a")).toBe("1");
-    expect(color("b")).toBe("2");
-    expect(color("c")).toBe("1");
+    expect(color("b")).toBe("1");
+    expect(color("c")).toBe("3");
   });
 
-  it("色は枝の並びの順で振り、掴んで上下に動かしている間は変えない", () => {
-    // b を a より上へ動かしても（並べ替えが決まるまでは）、a が 1 色目のまま。
-    const moved = notes.map((note) =>
-      note.id === "b" ? { ...note, y: -500 } : note,
-    );
+  it("段の色は、落ち着いた色から順に 6 段で一巡する", () => {
+    const deep = Array.from({ length: 8 }, (_, index) => ({
+      id: `n${index}`,
+      x: index * 300,
+      y: 0,
+      width: 100,
+      height: 40,
+    }));
+    const chain = deep.slice(1).map((note, index) => ({
+      parentId: `n${index}`,
+      childId: note.id,
+    }));
     const { container } = render(
-      <BoardBranchLines notes={moved} branches={branches} colorful />,
+      <BoardBranchLines notes={deep} branches={chain} colorful />,
     );
-    expect(lineTo(container, "a")?.getAttribute("data-branch-color")).toBe("1");
-    expect(lineTo(container, "b")?.getAttribute("data-branch-color")).toBe("2");
+    expect(
+      chain.map((branch) =>
+        lineTo(container, branch.childId)?.getAttribute("data-branch-color"),
+      ),
+    ).toEqual(["1", "3", "5", "6", "4", "2", "1"]);
+  });
+
+  it("親から出る結び目までの線と丸は、子への線と同じ段の色にする（根でも分かれない）", () => {
+    const { container } = render(
+      <BoardBranchLines notes={notes} branches={branches} colorful />,
+    );
+    expect(
+      container
+        .querySelector(
+          '[data-testid="board-branch-stem"][data-branch-parent="root"]',
+        )
+        ?.getAttribute("style"),
+    ).toContain("--ib-color-branch-1");
+    render(
+      <BoardBranchToggles
+        notes={notes}
+        branches={branches}
+        collapsed={new Set()}
+        onToggle={vi.fn()}
+        colorful
+      />,
+    );
+    expect(
+      screen
+        .getAllByRole("button", { name: "枝をたたむ" })[1]
+        .getAttribute("style"),
+    ).toContain("--ib-color-branch-3");
   });
 
   it("色を付けないときは、どの枝も同じ色で描く", () => {
@@ -106,6 +179,79 @@ describe("フリーボードの枝", () => {
       <BoardBranchLines notes={notes} branches={branches} />,
     );
     expect(lineTo(container, "a")).not.toHaveAttribute("data-branch-color");
+  });
+
+  describe("根の左へ伸ばした枝", () => {
+    // root の右に a、左に l、l の左に l1。
+    const sideNotes = [
+      { id: "root", x: 0, y: 0, width: 100, height: 40 },
+      { id: "a", x: 172, y: 0, width: 100, height: 40 },
+      { id: "l", x: -172, y: 0, width: 100, height: 40 },
+      { id: "l1", x: -344, y: 0, width: 100, height: 40 },
+    ];
+    const sideBranches = [
+      { parentId: "root", childId: "a" },
+      { parentId: "root", childId: "l" },
+      { parentId: "l", childId: "l1" },
+    ];
+    const left = new Set(["l"]);
+
+    it("左の枝は親の左端から結び目まで出て、子の右端まで続き、その先の枝も左へ伸びる", () => {
+      const { container } = render(
+        <BoardBranchLines
+          notes={sideNotes}
+          branches={sideBranches}
+          left={left}
+        />,
+      );
+      expect(lineTo(container, "l")?.getAttribute("d")).toMatch(
+        new RegExp(`^M${-BRANCH_KNOT} 20C.* ${-72 - BRANCH_TUCK} 20$`),
+      );
+      expect(lineTo(container, "l1")?.getAttribute("d")).toMatch(
+        new RegExp(`^M${-172 - BRANCH_KNOT} 20C.* ${-244 - BRANCH_TUCK} 20$`),
+      );
+      // 根は左右の両方に結び目までの線を出す。
+      const stems = [
+        ...container.querySelectorAll(
+          '[data-testid="board-branch-stem"][data-branch-parent="root"]',
+        ),
+      ].map((stem) => stem.getAttribute("d"));
+      expect(stems.sort()).toEqual(
+        [
+          `M${100 - BRANCH_TUCK} 20H${100 + BRANCH_KNOT}`,
+          `M${BRANCH_TUCK} 20H${-BRANCH_KNOT}`,
+        ].sort(),
+      );
+    });
+
+    it("右の枝の付箋を掴んで親の左まで運んでいる間は、線も親の左から出す（回り込ませない）", () => {
+      const held = sideNotes.map((note) =>
+        note.id === "a" ? { ...note, x: -300 } : note,
+      );
+      const { container } = render(
+        <BoardBranchLines notes={held} branches={sideBranches} left={left} />,
+      );
+      expect(lineTo(container, "a")?.getAttribute("d")).toMatch(
+        new RegExp(`^M${-BRANCH_KNOT} 20C.* ${-200 - BRANCH_TUCK} 20$`),
+      );
+    });
+
+    it("左の枝の付箋のたたむボタンは、左の結び目に載せる", () => {
+      render(
+        <BoardBranchToggles
+          notes={sideNotes}
+          branches={sideBranches}
+          left={left}
+          collapsed={new Set()}
+          onToggle={vi.fn()}
+        />,
+      );
+      const [rootToggle, leftToggle] = screen.getAllByRole("button", {
+        name: "枝をたたむ",
+      });
+      expect(rootToggle.style.left).toBe(`${100 + BRANCH_KNOT}px`);
+      expect(leftToggle.style.left).toBe(`${-172 - BRANCH_KNOT}px`);
+    });
   });
 
   describe("掴んだ付箋を離す先の見せ方", () => {
@@ -150,7 +296,12 @@ describe("フリーボードの枝", () => {
       });
       expect(
         container.querySelector('[data-testid="mind-map-drop-line"]'),
-      ).toHaveAttribute("d", expect.stringMatching(/^M1138 650C/));
+      ).toHaveAttribute(
+        "d",
+        expect.stringMatching(
+          new RegExp(`^M${1100 - BRANCH_TUCK} 650H${1100 + BRANCH_KNOT}C`),
+        ),
+      );
     });
 
     it("つなぎ直す間は、今の親からの線を薄くする", () => {

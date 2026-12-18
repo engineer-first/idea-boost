@@ -8,9 +8,12 @@ import type {
 } from "@/contracts/canvas-continuation";
 import {
   GRAPH_ROOT_ID,
+  type GraphAnchor,
   type GraphContextItem,
   type GraphPlaceKind,
 } from "@/contracts/outcome-graph";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { pickBand } from "@/lib/analytics/count-band";
 import { askContext, askParents, placeAskCard } from "../logic/board-ask";
 import { claudeStartUrl } from "../logic/claude-start-url";
 import {
@@ -28,8 +31,8 @@ import {
 import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
 import { type AskChip, AskChips } from "../molecules/ask-chips";
+import { BoardAskBubble } from "../molecules/board-ask-bubble";
 import { GraphAnswerDialog } from "../molecules/graph-answer-dialog";
-import { GraphComposer } from "../molecules/graph-composer";
 import { ContinuationGraphLayer } from "../organisms/continuation-graph-layer";
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -63,6 +66,10 @@ export type BoardAskOthers = {
   boxes: readonly Rect[];
   /** 頼むときに添える中身。 */
   context: () => GraphContextItem[];
+  /** 頼んだカードへの線を出す、選んだ物の鍵。 */
+  anchors: readonly GraphAnchor[];
+  /** 鍵の物の今の枠（板の座標）。消えた物は null。頼んだカードへの線をここから出す。 */
+  anchorBox: (key: GraphAnchor) => Rect | null;
   /** 頼んだカードを置くときに避ける物。 */
   obstacles: readonly Rect[];
   /** 札の × で外す。 */
@@ -80,7 +87,12 @@ export type ContinuationGraph = {
    * 選んだ物のそばに出す、先に頼む欄。選んでいなければ null。
    * カードの枠には pick（data-board-pick）を付け、盤面が描いた高さで測り直す（回答で背が伸びるため）。
    */
-  actions: { boxes: (Rect & { pick?: string })[]; node: ReactNode } | null;
+  actions: {
+    boxes: (Rect & { pick?: string })[];
+    /** この欄から置いたカードの枠。欄の下に隠さない。 */
+    placed: (Rect & { pick: string })[];
+    node: ReactNode;
+  } | null;
   /** 画面や PRD の札を置くときに避ける、カードの枠。 */
   obstacles: Rect[];
   /** 右下の地図の区画。成果に足した画面のカードと、それ以外（AI と PRD）のカードの枠。 */
@@ -112,13 +124,14 @@ export function useContinuationGraph({
   const cards = graph?.cards ?? NO_CARDS;
   const { selected, setSelected, onSelect, byId, numberOf, path, only } =
     useGraphSelection(cards, []);
-  const [merging, setMerging] = useState(false);
   const [reading, setReading] = useState(false);
   const [dragging, setDragging] = useState(false);
   // キーボードでカードを選んだら、頼む欄の入力欄へ移る。
   const [focusKey, setFocusKey] = useState(0);
   // ほかの物と一緒に頼んだときは選んだままにし、置いたカードを実行する入口を出す。
   const [placedId, setPlacedId] = useState<string | null>(null);
+  // ほかの物を選んだまま置いたカード。欄を閉じるまで（選び直しても）欄の下に隠さない。
+  const [placedHere, setPlacedHere] = useState<readonly string[]>([]);
   // 決めた内容の先に頼むときの、欄を出す点（地図の空いた AI の区画から）。何かを選んだらやめる。
   const [rootAsk, setRootAsk] = useState<{ x: number; y: number } | null>(null);
   const othersCount = others?.chips.length ?? 0;
@@ -160,6 +173,7 @@ export function useContinuationGraph({
   const asking = selecting || othersCount > 0 || askingRoot;
   const clearOthers = others?.clear;
   if (!asking && placedId !== null) setPlacedId(null);
+  if (!asking && placedHere.length > 0) setPlacedHere([]);
   useEffect(() => {
     if (!asking) return;
     function onPointerDown(event: PointerEvent) {
@@ -168,13 +182,11 @@ export function useContinuationGraph({
         return;
       if (event.shiftKey || event.metaKey || event.ctrlKey) return;
       setSelected([]);
-      setMerging(false);
       setRootAsk(null);
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || reading) return;
       setSelected([]);
-      setMerging(false);
       setRootAsk(null);
       clearOthers?.();
     }
@@ -186,8 +198,9 @@ export function useContinuationGraph({
     };
   }, [asking, reading, setSelected, clearOthers]);
 
+  // 合流は盤面で Shift・⌘ を押しながら選ぶ（キーボードでは Shift + Enter）。
   function pick(id: string, add: boolean, keyboard: boolean) {
-    const additive = add || merging;
+    const additive = add;
     // キーボードで、選んでいるカードをもう一度押したときは、選びを変えずに頼む欄へ移る。
     const again = keyboard && !additive && selected.includes(id);
     if (!again) {
@@ -224,21 +237,34 @@ export function useContinuationGraph({
     };
   }, [cards, placed]);
 
-  const graphBoxes = selected.flatMap((id) => {
-    const point = placed.get(id);
-    return point
-      ? [
-          {
-            ...point,
-            width: GRAPH_CARD_WIDTH,
-            height: GRAPH_CARD_HEIGHT,
-            pick: `graph:${id}`,
-          },
-        ]
-      : [];
-  });
+  const boxesOf = (ids: readonly string[]) =>
+    ids.flatMap((id) => {
+      const point = placed.get(id);
+      return point
+        ? [
+            {
+              ...point,
+              width: GRAPH_CARD_WIDTH,
+              height: GRAPH_CARD_HEIGHT,
+              pick: `graph:${id}`,
+            },
+          ]
+        : [];
+    });
+  const graphBoxes = boxesOf(selected);
 
   async function onPlace(kind: GraphPlaceKind, instruction: string) {
+    // 押したことと、どこから頼んだか・選んだ数の帯だけを数える。渡した文と選んだ物の中身は送らない。
+    void captureAnalyticsEvent(
+      "board_ask_placed",
+      askingRoot && rootAsk
+        ? { from: "root", kind }
+        : {
+            from: othersCount === 0 ? "card" : "picks",
+            count: pickBand(selected.length + othersCount),
+            kind,
+          },
+    );
     if (askingRoot && rootAsk) {
       const id = await state.place(kind, [GRAPH_ROOT_ID], instruction);
       if (!id) return false;
@@ -263,7 +289,6 @@ export function useContinuationGraph({
         onMove(id, spot.x, spot.y);
       }
       setSelected([id]);
-      setMerging(false);
       return true;
     }
     // ほかの物も選んでいるときは、カードを親にし（入りきらない分と、ほかの物は添える）、選んだ物の右に置く。
@@ -275,7 +300,10 @@ export function useContinuationGraph({
           ? [
               {
                 kind: "card" as const,
-                text: [card.instruction, card.answer?.body ?? ""]
+                text: [
+                  card.instruction,
+                  card.answer?.edited ?? card.answer?.body ?? "",
+                ]
                   .filter((line) => line !== "")
                   .join("\n"),
               },
@@ -284,7 +312,9 @@ export function useContinuationGraph({
       }),
       ...others.context(),
     ]);
-    const id = await state.place(kind, parents, instruction, context);
+    const id = await state.place(kind, parents, instruction, context, [
+      ...others.anchors,
+    ]);
     if (!id) return false;
     const spot = placeAskCard(
       [...graphBoxes, ...others.boxes],
@@ -292,6 +322,7 @@ export function useContinuationGraph({
     );
     onMove(id, spot.x, spot.y);
     setPlacedId(kind === "prompt" ? id : null);
+    setPlacedHere((current) => [...current, id]);
     return true;
   }
 
@@ -340,14 +371,23 @@ export function useContinuationGraph({
             onSelect={pick}
             onMove={onMove}
             onDraggingChange={setDragging}
+            anchorBoxOf={others?.anchorBox}
             imageSrcOf={(cardId) =>
               `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
             }
           />
           <GraphAnswerDialog
+            // カードが変わったら、直しかけの文を持ち越さない。
+            key={readable?.card.id ?? "none"}
             readable={readable}
             open={reading}
             onOpenChange={setReading}
+            // AI の回答は人が直せる（AI の回答は消さずに残る）。
+            onEdit={
+              readable?.card.kind === "prompt" && !disabled
+                ? (body) => state.edit(readable.card.id, body)
+                : undefined
+            }
           />
         </>
       ),
@@ -359,14 +399,15 @@ export function useContinuationGraph({
               askingRoot && rootAsk
                 ? [{ ...rootAsk, width: GRAPH_CARD_WIDTH, height: 0 }]
                 : [...graphBoxes, ...(others?.boxes ?? [])],
+            placed: boxesOf(placedHere),
             node: (
               // 狭い幅では欄を縮めず、カードの左に合わせる余白のほうを縮める。
               <div
                 data-graph-keep=""
                 data-board-ask=""
-                className="pointer-events-auto w-[min(32rem,calc(100vw-1rem))] shrink-0"
+                className="pointer-events-auto max-w-[calc(100vw-1rem)] shrink-0"
               >
-                <GraphComposer
+                <BoardAskBubble
                   key={
                     askingRoot
                       ? "root"
@@ -377,17 +418,14 @@ export function useContinuationGraph({
                   from={
                     askingRoot
                       ? t("from", { cards: t("root") })
-                      : mode.kind === "compose"
-                        ? t("from", {
-                            cards: [
-                              ...selected.map(labelOf),
-                              ...(others?.chips ?? []).map(
-                                (chip) => chip.label,
-                              ),
-                            ].join("・"),
-                          })
-                        : selected.map(labelOf).join("・")
+                      : t("from", {
+                          cards: [
+                            ...selected.map(labelOf),
+                            ...(others?.chips ?? []).map((chip) => chip.label),
+                          ].join("・"),
+                        })
                   }
+                  count={askingRoot ? 1 : selected.length + othersCount}
                   chips={
                     askingRoot ? (
                       <AskChips
@@ -417,8 +455,6 @@ export function useContinuationGraph({
                     ) : undefined
                   }
                   mode={askingRoot ? { kind: "compose" } : mode}
-                  merging={merging}
-                  onToggleMerge={() => setMerging((current) => !current)}
                   onPlace={onPlace}
                   placing={state.placing}
                   error={state.error === "place" ? t("placeError") : null}
@@ -428,6 +464,9 @@ export function useContinuationGraph({
                     placedId && signedIn && byId.get(placedId)?.answer === null
                       ? runUrl(placedId)
                       : undefined
+                  }
+                  onRun={(from) =>
+                    void captureAnalyticsEvent("board_ask_run", { from })
                   }
                 />
               </div>

@@ -159,7 +159,11 @@ import {
   autoGroupingHandlers,
   generateAutoGrouping,
 } from "./auto-grouping";
-import { boardBranchHandlers, listBoardBranches } from "./board-branches";
+import {
+  boardBranchHandlers,
+  listBoardBranches,
+  listLeftBranches,
+} from "./board-branches";
 import { boardFeatureHandlers } from "./board-features";
 import { getBoardFeatures } from "./board-features-store";
 import {
@@ -171,6 +175,7 @@ import {
 } from "./board-images";
 import { boardModeHandlers } from "./board-mode";
 import { getBoardMode } from "./board-mode-store";
+import { boardShapeHandlers, listBoardShapes } from "./board-shapes";
 import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
@@ -243,6 +248,7 @@ import {
   releaseConnectionMoves,
   syncMovePresence,
 } from "./move-operations";
+import { noteCommentHandlers } from "./note-comments";
 import { noteHandlers } from "./note-handlers";
 import { noteStyleHandlers } from "./note-style";
 import { getNoteStyle } from "./note-style-store";
@@ -335,6 +341,8 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...boardFeatureHandlers,
   ...noteStyleHandlers,
   ...boardStrokeHandlers,
+  ...boardShapeHandlers,
+  ...noteCommentHandlers,
   ...boardImageHandlers,
   ...boardBranchHandlers,
   ...noteUndeleteHandlers,
@@ -416,6 +424,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "group:auto:apply":
     case "group:arrange":
       return message.operationId;
+    // 付箋のコメントは楽観しないので操作の ID を付けない。上限などで断ったときは、帯（kind: "failure"）で本人に知らせる。
     default:
       return undefined;
   }
@@ -603,6 +612,9 @@ export class RoomDO extends DurableObject {
   // ------------------------------------------------------------
   // RPC（api-worker からのみ呼ばれる）
   // ------------------------------------------------------------
+
+  // 作成の前に起こすだけ。constructor がテーブルを作り終えるのを待つ。在籍者・作成の印は作らない。
+  async prepareForCreation(): Promise<void> {}
 
   async upsertMember(
     userId: string,
@@ -1184,6 +1196,13 @@ export class RoomDO extends DurableObject {
    * 何度呼んでも同じ結果になる。
    */
   async forgetAccount(userId: string): Promise<void> {
+    // 盤面を抜けた後の退会は、元の成果（見返せる人の一覧に残る）にしか届かない。ここから盤面へ届ける。
+    // 見返せる人から外す前に届ける。届かなければ何も消さずに失敗し、再試行でもう一度ここへ届く。
+    const continuation = continuationRoomOf(this.sql);
+    if (continuation)
+      await namedDurableObject(this.env.ROOM_DO, continuation).forgetAccount(
+        userId,
+      );
     this.leaveMember(userId, "discard");
     this.ctx.storage.transactionSync(() => {
       this.completed.revokeViewer(userId);
@@ -1200,6 +1219,11 @@ export class RoomDO extends DurableObject {
       forgetAiSeatOwner(this.sql, userId);
       // 本人が消した付箋の控え。戻せるのは本人だけなので、退会したら残さない。
       this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
+      // 付箋のコメントは付箋の中身として残し、本人とのつながりだけを切る（ADR 0070）。
+      this.sql.exec(
+        "UPDATE note_comments SET author_id='' WHERE author_id=?",
+        userId,
+      );
       // 依頼文の雛形の、自分だけの下書き（ADR 0047）。
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
       // 一区切りの案内を見た印。退会したら残さない。
@@ -1261,9 +1285,9 @@ export class RoomDO extends DurableObject {
         );
       beforeRemove?.();
       removeMember(this.sql, userId);
-      // 依頼文の雛形の、自分だけの下書き（ADR 0047）と一区切りの案内を見た印。抜けた後の退会はこのルームに届かないことがあるので、ここで消す。
+      // 依頼文の雛形の、自分だけの下書き（ADR 0047）。抜けた後の退会はこのルームに届かないことがあるので、ここで消す。
+      // 一区切りの案内を見た印は、別のルームに移って盤面に戻っても出さないよう残す（退会は元の成果から届ける）。
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
-      this.sql.exec("DELETE FROM outcome_break_seen WHERE user_id=?", userId);
       // 発表中の人が抜けても共有が止まらないよう、同じtransactionで交代する。
       presenterPassed = passDepartedPresenter(this.sql, userId);
       // フリーボードの発表も、発表中の人が抜けたら次へ送り、順番から名前を消す（ADR 0048）。
@@ -1468,6 +1492,9 @@ export class RoomDO extends DurableObject {
         "decisions",
         "note_votes",
         "note_vote_stickers",
+        "note_previous_votes",
+        "runoff_candidates",
+        "note_comments",
         "note_content_receipts",
         "used_note_drag_ids",
         "legacy_note_drag_leases",
@@ -1483,6 +1510,7 @@ export class RoomDO extends DurableObject {
         "phase_rollback_checkpoints",
         "recipe_consultations",
         "board_strokes",
+        "board_shapes",
         "board_branches",
         "note_content_history",
         "deleted_notes",
@@ -1707,7 +1735,11 @@ export class RoomDO extends DurableObject {
       await syncRoomAlarm(this.ctx.storage, this.sql);
       this.refreshSnapshots();
     }
-    return isContinuationRoom(this.sql);
+    if (isContinuationRoom(this.sql)) {
+      await this.outcomes.recordContinuationOrigin();
+      return true;
+    }
+    return false;
   }
 
   /** 元の成果を消したときに、続きのルームも閉じる。 */
@@ -2369,7 +2401,6 @@ export class RoomDO extends DurableObject {
       movePreviewSequence: _sequence,
       hasCursor: _cursor,
       activeDrag: _drag,
-      adoptionFocusNoteId: _focus,
       followingPresenterUserId: _followingPresenterUserId,
       ...identity
     } = previousAttachment;
@@ -2404,12 +2435,6 @@ export class RoomDO extends DurableObject {
         previousAttachment.activeDrag.dragId,
       );
 
-    if (previousAttachment.adoptionFocusNoteId) {
-      this.broadcaster.broadcastToAll({
-        type: "adoption-focus:updated",
-        noteId: this.broadcaster.currentAdoptionFocusNoteId(),
-      });
-    }
     const progressConnectionsChanged = syncProgressConnectedUsers(
       this.sql,
       this.broadcaster,
@@ -2942,7 +2967,11 @@ export class RoomDO extends DurableObject {
       message.type.startsWith("note:drag:")
     )
       await syncRoomAlarm(this.ctx.storage, this.sql);
-    if (!rejected && (await this.advanceSharingAfterExtendedTimer())) return;
+    // 延長の期限切れで交代したら、一巡した時の予告を出してから終える。
+    if (!rejected && (await this.advanceSharingAfterExtendedTimer())) {
+      await this.reconcileAdvanceNotice();
+      return;
+    }
     // 票の出し入れ・採用の取り消し・延長などで、予告の前提が変わっていれば合わせる。
     // 工程が進んだ後の記録は reconcile 側で済ませる。
     if (
@@ -3057,11 +3086,14 @@ export class RoomDO extends DurableObject {
       boardFeatures: getBoardFeatures(this.sql),
       noteStyle: getNoteStyle(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
+      shapes: phase.kind === "free" ? listBoardShapes(this.sql) : undefined,
       images: phase.kind === "free" ? listBoardImages(this.sql) : undefined,
       branches:
         phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,
+      leftBranches:
+        phase.kind === "free" ? listLeftBranches(this.sql, userId) : undefined,
       continuation: readContinuation(this.sql) ?? undefined,
-      prdCard: prdCardForSnapshot(this.sql),
+      ...prdCardForSnapshot(this.sql),
       graphPositions: graphPositionsForSnapshot(this.sql),
       outcomeItemPositions: outcomeItemPositionsForSnapshot(this.sql),
       recipeConsult: this.recipeConsult.state(),
@@ -3118,7 +3150,6 @@ export class RoomDO extends DurableObject {
         this.sql
           .exec("SELECT outcome_published FROM room_state WHERE id = 1")
           .one().outcome_published === 1,
-      adoptionFocusNoteId: this.broadcaster.currentAdoptionFocusNoteId(),
       carryovers:
         phase.kind === "step" ? getCarryovers(this.sql, phase.phase) : [],
       completedVoterIds:

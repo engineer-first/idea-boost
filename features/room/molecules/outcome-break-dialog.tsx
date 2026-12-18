@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -8,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { NEXT_PATH_KEYS, type NextPathKey } from "../logic/outcome-rim";
 import { NEXT_PATH_ICONS } from "./outcome-rim";
 
@@ -38,11 +40,24 @@ export function OutcomeBreakDialog({
 }: OutcomeBreakDialogProps) {
   const t = useTranslations("app.outcomeBreak");
   const tPath = useTranslations("app.boardMinimap.nextPath");
+  // PRD ができた後は、作るのでなく開く。盤面の地図の区画と同じ言い方にそろえる。
+  const tStart = useTranslations("app.boardMinimap.start");
+  // 出たことは 1 度だけ数える（道具の窓を開いている間に隠れて、また出ることがある）。
+  const shownRef = useRef(false);
+  useEffect(() => {
+    if (!open || shownRef.current) return;
+    shownRef.current = true;
+    void captureAnalyticsEvent("outcome_break_shown", {});
+  }, [open]);
+  const close = () => {
+    void captureAnalyticsEvent("outcome_break_chosen", { path: "close" });
+    onClose();
+  };
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) close();
       }}
     >
       <DialogContent
@@ -75,13 +90,18 @@ export function OutcomeBreakDialog({
                 // 持って帰るはブラウザの中で済むので、つながっていなくても押せる。
                 disabled={disabled && key !== "take"}
                 className="relative flex items-center gap-3 rounded-lg border border-line-strong bg-background px-5 py-4 text-base font-bold whitespace-nowrap text-foreground sm:px-2 hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:border-dashed disabled:text-muted-foreground sm:min-h-28 sm:flex-col sm:justify-center"
-                onClick={() => onSelect(key)}
+                onClick={() => {
+                  void captureAnalyticsEvent("outcome_break_chosen", {
+                    path: key,
+                  });
+                  onSelect(key);
+                }}
               >
                 <Icon
                   aria-hidden="true"
                   className="size-8 shrink-0 text-primary"
                 />
-                {tPath(key)}
+                {key === "prd" && started.prd ? tStart("prd") : tPath(key)}
                 {thumb ? (
                   <span
                     data-path-thumb={key}
@@ -115,7 +135,7 @@ export function OutcomeBreakDialog({
             variant="outline"
             size="lg"
             className="w-full sm:w-auto"
-            onClick={onClose}
+            onClick={close}
           >
             {t("board")}
           </Button>

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { TimerSoundControl } from "./timer-sound-control";
+import { TimerSoundControl, TimerSoundVolume } from "./timer-sound-control";
 
 describe("TimerSoundControl", () => {
   it("音声が無効のとき、アイコンを押すと有効化する", () => {
@@ -100,5 +100,17 @@ describe("TimerSoundControl", () => {
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(toggle).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("TimerSoundVolume", () => {
+  it("音量を百分率で示し、動かすと 0〜1 の音量で渡す", () => {
+    const onVolumeChange = vi.fn();
+    render(<TimerSoundVolume volume={0.5} onVolumeChange={onVolumeChange} />);
+    const slider = screen.getByRole("slider", { name: "通知音の音量" });
+    expect(slider).toHaveValue("50");
+    expect(slider).toHaveAttribute("aria-valuetext", "50%");
+    fireEvent.change(slider, { target: { value: "80" } });
+    expect(onVolumeChange).toHaveBeenCalledWith(0.8);
   });
 });

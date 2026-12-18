@@ -44,7 +44,7 @@ describe("useBoardAsk", () => {
     if (!others) throw new Error("選んだ物がありません");
     expect(others.chips.map((chip) => chip.label)).toEqual([
       "夜でも使いたい",
-      "PRD",
+      "企画書",
       "次に試すこと",
     ]);
     expect(others.boxes).toHaveLength(3);
@@ -55,6 +55,30 @@ describe("useBoardAsk", () => {
     ]);
     expect(hook.result.current.prd.selected).toBe(true);
     expect(hook.result.current.outcome.selected.has("nextSteps")).toBe(true);
+  });
+
+  it("選んだ物の鍵を線の元として渡し、盤面に残る物の今の枠を引けるようにする", () => {
+    const { hook } = setup({ imageSelectedIds: new Set([image.id]) });
+    act(() =>
+      hook.result.current.boardPicks?.onNoteSelectionChange(["note-1"]),
+    );
+    act(() => hook.result.current.prd.onSelect(true, false));
+    const others = hook.result.current.others;
+    if (!others) throw new Error("選んだ物がありません");
+    expect(others.anchors).toEqual(["note:note-1", `image:${image.id}`, "prd"]);
+    expect(others.anchorBox("prd")).toEqual({
+      x: 800,
+      y: 0,
+      width: 400,
+      height: 500,
+    });
+    expect(others.anchorBox(`image:${image.id}`)).toMatchObject({
+      x: 400,
+      width: 200,
+    });
+    expect(others.anchorBox("note:note-1")).toMatchObject({ x: 0, y: 0 });
+    expect(others.anchorBox("outcome:map")).toMatchObject({ x: -900 });
+    expect(others.anchorBox("note:gone")).toBeNull();
   });
 
   it("範囲選択の結果を、カード・画面・札のそれぞれの選びに分けて渡す", () => {
@@ -127,7 +151,10 @@ describe("useBoardAsk", () => {
     act(() => hook.result.current.decision.onSelect(3, true, false));
     const others = hook.result.current.others;
     if (!others) throw new Error("選んだ物がありません");
-    expect(others.chips.map((chip) => chip.label)).toEqual(["PRD", "アイデア"]);
+    expect(others.chips.map((chip) => chip.label)).toEqual([
+      "企画書",
+      "アイデア",
+    ]);
     expect(others.boxes).toHaveLength(2);
     expect(others.context()).toEqual([
       { kind: "prd", text: "" },

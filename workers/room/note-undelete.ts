@@ -1,5 +1,5 @@
 // フリーボードで消した付箋を、消した本人が元に戻す。
-// 消すときに、付箋の行・表示設定・枝・票・グループの所属を控え（deleted_notes）に残し、
+// 消すときに、付箋の行・表示設定・枝・票・コメント・グループの所属を控え（deleted_notes）に残し、
 // 戻すときに今の板と食い違わない分だけを戻して、全員の板へ配信する。
 // - 枝：相手の付箋が残っていて、つなぎ直しても輪にならず、子に別の親が無いときだけ戻す。
 // - 票：貼った人が今も上限に届いていない分だけ戻す（消した後に別の付箋へ貼り直していることがある）。
@@ -28,8 +28,11 @@ type Row = Record<string, SqlStorageValue>;
 type Payload = {
   note: Row;
   appearance: Row | null;
-  branches: { parentId: string; childId: string }[];
+  // side は根の左へ伸ばした枝だけ。前の控えには無い（右）。
+  branches: { parentId: string; childId: string; side?: "left" }[];
   stickers: Row[];
+  // 付箋のコメント（ADR 0070）。前の控えには無い。
+  comments?: Row[];
   group: Pick<ProtocolGroup, "id" | "name" | "noteIds" | "createdAt"> | null;
 };
 
@@ -64,8 +67,12 @@ export function saveDeletedNote(ctx: HandlerCtx, noteId: string): void {
       .exec<Row>("SELECT * FROM note_appearances WHERE note_id = ?1", noteId)
       .toArray()[0] ?? null;
   const branches = ctx.sql
-    .exec<{ parent_note_id: string; child_note_id: string }>(
-      `SELECT parent_note_id, child_note_id FROM board_branches
+    .exec<{
+      parent_note_id: string;
+      child_note_id: string;
+      side: string | null;
+    }>(
+      `SELECT parent_note_id, child_note_id, side FROM board_branches
         WHERE child_note_id = ?1 OR parent_note_id = ?1
         ORDER BY created_at, rowid`,
       noteId,
@@ -74,10 +81,17 @@ export function saveDeletedNote(ctx: HandlerCtx, noteId: string): void {
     .map((row) => ({
       parentId: String(row.parent_note_id),
       childId: String(row.child_note_id),
+      ...(row.side === "left" ? { side: "left" as const } : {}),
     }));
   const stickers = ctx.sql
     .exec<Row>(
       "SELECT * FROM note_vote_stickers WHERE note_id = ?1 ORDER BY created_at, id",
+      noteId,
+    )
+    .toArray();
+  const comments = ctx.sql
+    .exec<Row>(
+      "SELECT * FROM note_comments WHERE note_id = ?1 ORDER BY created_at, rowid",
       noteId,
     )
     .toArray();
@@ -90,6 +104,7 @@ export function saveDeletedNote(ctx: HandlerCtx, noteId: string): void {
     appearance,
     branches,
     stickers,
+    comments,
     group: group
       ? {
           id: group.id,
@@ -134,8 +149,8 @@ function restoreBranches(
   ctx: HandlerCtx,
   payload: Payload,
   notePhase: number,
-): { parentId: string; childId: string }[] {
-  const restored: { parentId: string; childId: string }[] = [];
+): { parentId: string; childId: string; side?: "left" }[] {
+  const restored: { parentId: string; childId: string; side?: "left" }[] = [];
   for (const branch of payload.branches) {
     const other =
       branch.parentId === payload.note.id ? branch.childId : branch.parentId;
@@ -149,10 +164,11 @@ function restoreBranches(
     )
       continue;
     ctx.sql.exec(
-      "INSERT INTO board_branches(child_note_id, parent_note_id, created_at) VALUES(?1, ?2, ?3)",
+      "INSERT INTO board_branches(child_note_id, parent_note_id, created_at, side) VALUES(?1, ?2, ?3, ?4)",
       branch.childId,
       branch.parentId,
       Date.now(),
+      branch.side === "left" ? "left" : null,
     );
     restored.push(branch);
   }
@@ -178,6 +194,22 @@ function restoreStickers(
       .toArray().length;
     if (exists) continue;
     insertRow(ctx.sql, "note_vote_stickers", sticker);
+  }
+}
+
+// コメントは書いた人が今いなくても戻す（誰が書いたかは出さないので、付箋の中身として残す）。
+// 消している間に同じ id を別のコメントに使われていたら、新しい id で戻す
+// （id は書く側が決めるので、先に使えばほかの人のコメントだけを落とせてしまう）。
+function restoreComments(ctx: HandlerCtx, payload: Payload): void {
+  for (const comment of payload.comments ?? []) {
+    const exists = ctx.sql
+      .exec("SELECT 1 FROM note_comments WHERE id = ?1", comment.id)
+      .toArray().length;
+    insertRow(
+      ctx.sql,
+      "note_comments",
+      exists ? { ...comment, id: crypto.randomUUID() } : comment,
+    );
   }
 }
 
@@ -285,13 +317,14 @@ export const noteUndeleteHandlers: MessageHandlers<"note:undelete"> = {
       return;
     }
 
-    let branches: { parentId: string; childId: string }[] = [];
+    let branches: { parentId: string; childId: string; side?: "left" }[] = [];
     let group: ProtocolGroup | null = null;
     ctx.storage.transactionSync(() => {
       insertRow(ctx.sql, "notes", payload.note);
       if (payload.appearance)
         insertRow(ctx.sql, "note_appearances", payload.appearance);
       restoreStickers(ctx, payload, notePhase);
+      restoreComments(ctx, payload);
       branches = restoreBranches(ctx, payload, notePhase);
       // グループを切っている間・確定している間は、付箋だけを戻し、グループは変えない。
       group = isFreeBoardGroupingFrozen(ctx.sql)
@@ -317,17 +350,21 @@ export const noteUndeleteHandlers: MessageHandlers<"note:undelete"> = {
         (viewerId) =>
           canViewBoardGroup(ctx.sql, viewerId, restoredGroup, phase),
       );
-    for (const branch of branches) {
+    for (const { side, ...branch } of branches) {
       const parent = findNote(ctx.sql, branch.parentId);
       const child = findNote(ctx.sql, branch.childId);
       if (!parent || !child) continue;
-      ctx.broadcaster.broadcastGroup(
-        { type: "branch:added", branch },
-        (viewerId) =>
-          isMember(ctx.sql, viewerId) &&
-          isVisibleTo(parent, viewerId) &&
-          isVisibleTo(child, viewerId),
-      );
+      const viewers = (viewerId: string) =>
+        isMember(ctx.sql, viewerId) &&
+        isVisibleTo(parent, viewerId) &&
+        isVisibleTo(child, viewerId);
+      // 左へ伸ばしていた枝は、向きを枝より先に届ける（右に一度出さない）。
+      if (side === "left")
+        ctx.broadcaster.broadcastGroup(
+          { type: "branch:sided", childId: branch.childId, side },
+          viewers,
+        );
+      ctx.broadcaster.broadcastGroup({ type: "branch:added", branch }, viewers);
     }
   },
 };

@@ -118,6 +118,10 @@ export const WithLongTheme: Story = {
     roomName: "通学路で自転車と歩行者がぶつかりそうになる問題をなくすには",
   },
 };
+// 続きのルームの「…の続き」。末尾の数文字だけが 2 行目に落ちず、文節で折れる。
+export const WithContinuationTheme: Story = {
+  args: { roomName: "新しいAI機能でアイデアを発散させまくろうの続き" },
+};
 export const WithoutTheme: Story = {
   args: { roomName: null },
 };
@@ -126,7 +130,7 @@ export const ThemeLoading: Story = {
   args: { roomName: null, roomNameLoading: true },
 };
 
-// 2-1 で4行に折り返す長い課題。左上の票の札と右下のはんこが本文に掛からない。
+// 2-1 で4行に折り返す長い課題。右下の票の札とはんこが本文に掛からない。
 export const LongIssueWithVotes: Story = {
   args: {
     phase: buildPhaseStep(1, 2),

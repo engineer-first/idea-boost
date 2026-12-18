@@ -5,9 +5,7 @@ import {
 import { SHARED_OUTCOME_RETENTION_MS } from "../../contracts/shared-outcomes";
 
 export type DeletionTarget =
-  | "shared_outcome"
-  | "progress_history"
-  | "completed_room";
+  "shared_outcome" | "progress_history" | "completed_room";
 
 // RoomDO の起動時に、環境の保存期間（OUTCOME_RETENTION_DAYS）を写す。
 // 期限の計算は SQL から読むため、遷移処理の深いところまで env を渡さずに済む。

@@ -25,9 +25,11 @@ vi.mock("@/features/auth", async (importOriginal) => ({
 }));
 vi.mock("@/lib/session/room-entry", () => ({
   hasRoomEntryTime: mocks.enough,
+  freshEntrySeconds: () => 600,
   issueRoomEntry: vi.fn().mockResolvedValue("admission"),
 }));
 vi.mock("@/features/room-lifecycle", async () => ({
+  OpeningBoardView: () => null,
   readParticipationRecovery: (
     await import("@/features/room-lifecycle/logic/participation-recovery")
   ).readParticipationRecovery,
@@ -66,10 +68,23 @@ vi.mock("@/features/room-lifecycle", async () => ({
   ),
 }));
 vi.mock("@/features/room", () => ({
-  OUTCOME_STEP_PARAM: "step",
   RoomEntryPreview: () => <span>ルームの背景</span>,
   RoomBoard: () => <span>通常のボード</span>,
-  RoomLobby: () => <span>通常のロビー</span>,
+  RoomLobby: ({
+    freshEntryForMs,
+    freshEntryUntil,
+  }: {
+    freshEntryForMs?: number;
+    freshEntryUntil?: number;
+  }) => (
+    <span
+      data-testid="lobby"
+      data-fresh-entry-for-ms={freshEntryForMs}
+      data-fresh-entry-until={freshEntryUntil}
+    >
+      通常のロビー
+    </span>
+  ),
 }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -146,6 +161,25 @@ it("退出済みの完了時閲覧者は現在の在籍判定より先に再訪�
   );
   expect(mocks.api).not.toHaveBeenCalledWith(`/api/rooms/${id}`);
 });
+it("メンバーの問い合わせは、完了の確認とルームの問い合わせを待たずに始める", async () => {
+  const answer = mocks.api.getMockImplementation();
+  let releaseCompleted = () => {};
+  const completedGate = new Promise<void>((resolve) => {
+    releaseCompleted = resolve;
+  });
+  mocks.api.mockImplementation(async (path: string) => {
+    if (path.startsWith("/api/completed-rooms/")) await completedGate;
+    return answer?.(path);
+  });
+  const page = RoomPage({ params: Promise.resolve({ id }) });
+  await vi.waitFor(() =>
+    expect(mocks.api).toHaveBeenCalledWith(`/api/rooms/${id}/members`),
+  );
+  expect(mocks.api).not.toHaveBeenCalledWith(`/api/rooms/${id}`);
+  releaseCompleted();
+  render(await page);
+  expect(screen.getByText("通常のボード")).toBeInTheDocument();
+});
 it("完了状態の確認が通信失敗したら再取得できる画面へ進む", async () => {
   mocks.api.mockRejectedValue(new Error("connection lost"));
   await expect(RoomPage({ params: Promise.resolve({ id }) })).rejects.toThrow(
@@ -207,6 +241,47 @@ it.each(["board", "start"])(
     expect(screen.queryByText("通常のボード")).not.toBeInTheDocument();
   },
 );
+
+it("startは盤面へ控えなしで入れる残り時間をロビーへ渡す", async () => {
+  mocks.api.mockImplementation(async (path: string) =>
+    Response.json(
+      path.endsWith("/members")
+        ? { members: [] }
+        : { roomId: id, inviteCode: "ABCDEF", phase: { kind: "lobby" } },
+    ),
+  );
+  const Page = (await import("./start/page")).default;
+  const before = Date.now();
+  render(await Page({ params: Promise.resolve({ id }) }));
+  const lobby = screen.getByTestId("lobby");
+  expect(lobby).toHaveAttribute("data-fresh-entry-for-ms", "600000");
+  const until = Number(lobby.getAttribute("data-fresh-entry-until"));
+  expect(until).toBeGreaterThanOrEqual(before + 600000);
+  expect(until).toBeLessThanOrEqual(Date.now() + 600000);
+});
+
+it("startでも、メンバーの問い合わせはルームの問い合わせを待たずに始める", async () => {
+  let releaseRoom = () => {};
+  const roomGate = new Promise<void>((resolve) => {
+    releaseRoom = resolve;
+  });
+  mocks.api.mockImplementation(async (path: string) => {
+    if (path === `/api/rooms/${id}`) await roomGate;
+    return Response.json(
+      path.endsWith("/members")
+        ? { members: [] }
+        : { roomId: id, inviteCode: "ABCDEF", phase: { kind: "lobby" } },
+    );
+  });
+  const Page = (await import("./start/page")).default;
+  const page = Page({ params: Promise.resolve({ id }) });
+  await vi.waitFor(() =>
+    expect(mocks.api).toHaveBeenCalledWith(`/api/rooms/${id}/members`),
+  );
+  releaseRoom();
+  render(await page);
+  expect(screen.getByTestId("lobby")).toBeInTheDocument();
+});
 
 it.each(["board", "start"])(
   "%sの確定失敗は終了した操作のIDを結果画面へ渡す",

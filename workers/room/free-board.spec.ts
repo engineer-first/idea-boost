@@ -1265,12 +1265,18 @@ describe("フリーボードで決める", () => {
     ]);
   });
 
-  it("決めるモードで付箋に指を置くと、断られず、どの付箋を見ているかが全員に届く", async () => {
+  it("決定するモードで見ている付箋を送っても、断られず、ほかの人にも届かない（モードは各自の画面だけが持つ）", async () => {
     const { a, b, ideaId } = await freeWithNotes();
+    // 開いたままの古い画面が送ることがある。
     send(a, { type: "adoption-focus:update", noteId: ideaId });
-    expect(await replyOf(b, "adoption-focus:updated")).toMatchObject({
-      noteId: ideaId,
-    });
+    send(b, { type: "note:decide", noteId: ideaId });
+    for (const socket of [a, b]) {
+      const seen: string[] = [];
+      while (seen.at(-1) !== "decision:updated")
+        seen.push((await socket.next()).type);
+      expect(seen).not.toContain("adoption-focus:updated");
+      expect(seen).not.toContain("error");
+    }
   });
 
   it("ほかの人が決めた直後に遅れて届いた指の位置は、断りを返さず誰にも届けない", async () => {

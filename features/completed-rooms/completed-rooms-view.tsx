@@ -98,7 +98,7 @@ export function CompletedRoomsView({
             <p role="alert">{error}</p>
             <Button
               className="mt-3 min-h-11"
-              variant="outline"
+              variant="secondary"
               onClick={onRetry}
               disabled={loading}
             >

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
-import type { LandingEntry } from "../logic/landing-entry";
+import { type LandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
 import styles from "./landing.module.css";
 
@@ -23,6 +23,7 @@ export function LandingFlowDetails({
       <div>
         <Link
           href={entry.href}
+          prefetch={landingLinkPrefetch(entry.href)}
           className={landingCtaClass}
           data-analytics-cta="start"
         >

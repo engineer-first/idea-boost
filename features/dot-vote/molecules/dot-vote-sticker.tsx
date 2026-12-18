@@ -2,12 +2,7 @@ import { Star, Users } from "lucide-react";
 import { useLocale } from "next-intl";
 import type { ReactElement, PointerEvent as ReactPointerEvent } from "react";
 import { useRef } from "react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint, TooltipProvider } from "@/components/ui/tooltip";
 import { DRAG_THRESHOLD_PX } from "@/contracts/board";
 import type { DotVoteKind } from "@/contracts/room-protocol";
 import {
@@ -25,10 +20,7 @@ import {
 } from "../logic/vote-badge";
 
 export type DotVoteStickerState =
-  | "preview"
-  | "pending"
-  | "confirmed"
-  | "result";
+  "preview" | "pending" | "confirmed" | "result";
 
 type DotVoteStickerProps = {
   kind: DotVoteKind;
@@ -239,12 +231,7 @@ function WithStickerTooltip({
   const locale = useLocale() === "en" ? "en" : "ja";
   return (
     <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent>
-          {dotVoteStickerTooltip(kind, phase, locale)}
-        </TooltipContent>
-      </Tooltip>
+      <Hint label={dotVoteStickerTooltip(kind, phase, locale)}>{children}</Hint>
     </TooltipProvider>
   );
 }

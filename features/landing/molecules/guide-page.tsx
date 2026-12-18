@@ -2,8 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { GUIDE_UI } from "../logic/guide-content";
+import { getLandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
 import { LANDING_PATHS } from "../logic/landing-metadata";
-import { landingLinkClass } from "../logic/landing-styles";
+import {
+  landingHeaderCtaClass,
+  landingLinkClass,
+} from "../logic/landing-styles";
 import styles from "./landing.module.css";
 import { LandingSiteNav } from "./landing-site-nav";
 
@@ -11,12 +15,24 @@ type GuidePageProps = {
   locale: AppLocale;
   /** 同じページの別の言語版。あれば見出しの右に言語の切り替えを出す。 */
   alternateHref?: string;
+  /**
+   * 上の帯に LP と同じ始めるボタンを出す。検索から解説に来た人は末尾まで読まずに離れやすいので、
+   * 解説と一覧で読み始める前から始められるようにする。本文に始めるボタンがある /about では出さない。
+   */
+  showStart?: boolean;
   children: React.ReactNode;
 };
 
 /** 解説ページの共通の枠。LP と同じ色とブランドの見出し・フッターで、本文は読みやすい幅に収める。 */
-export function GuidePage({ locale, alternateHref, children }: GuidePageProps) {
+export function GuidePage({
+  locale,
+  alternateHref,
+  showStart = false,
+  children,
+}: GuidePageProps) {
   const other: AppLocale = locale === "ja" ? "en" : "ja";
+  // 解説は静的に作るので、ログインの有無によらずログイン画面を経てホームへ進む（末尾のボタンと同じ）。
+  const entry = getLandingEntry(false, undefined, locale);
   return (
     <main
       lang={locale}
@@ -34,18 +50,33 @@ export function GuidePage({ locale, alternateHref, children }: GuidePageProps) {
             alt=""
             unoptimized
           />
-          Idea Boost
+          {/* スマホ幅では始めるボタンと言語の切り替えを 1 行に収めるため、名前は読み上げだけに残す（すぐ下のパンくずにも出る）。 */}
+          <span className={showStart ? "max-sm:sr-only" : undefined}>
+            Idea Boost
+          </span>
         </Link>
-        {alternateHref ? (
-          <Link
-            href={alternateHref}
-            hrefLang={other}
-            lang={other}
-            className={`${landingLinkClass} text-sm`}
-          >
-            {GUIDE_UI[locale].language}
-          </Link>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-4 whitespace-nowrap">
+          {alternateHref ? (
+            <Link
+              href={alternateHref}
+              hrefLang={other}
+              lang={other}
+              className={`${landingLinkClass} text-sm`}
+            >
+              {GUIDE_UI[locale].language}
+            </Link>
+          ) : null}
+          {showStart ? (
+            <Link
+              href={entry.href}
+              prefetch={landingLinkPrefetch(entry.href)}
+              className={landingHeaderCtaClass}
+              data-analytics-cta="guide-header"
+            >
+              {entry.label}
+            </Link>
+          ) : null}
+        </div>
       </header>
       <div className="mx-auto max-w-3xl px-6 pb-20 pt-4">{children}</div>
       <footer className="border-t border-[var(--lp-line)]">

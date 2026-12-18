@@ -143,6 +143,8 @@ describe("CanvasZoomControls", () => {
     const trigger = undo.parentElement;
     if (!trigger)
       throw new Error("無効時にもフォーカスできるtooltip triggerが必要");
+    // ヒントは Tab で移ったときに出す。
+    fireEvent.keyDown(document.body, { key: "Tab" });
     act(() => trigger.focus());
     expect(screen.getByRole("tooltip")).toHaveTextContent(reason);
     expect(screen.getByRole("tooltip")).toHaveTextContent("Ctrl / Cmd + Z");
@@ -220,6 +222,7 @@ describe("CanvasZoomControls", () => {
         onFitToNotes={vi.fn()}
       />,
     );
+    fireEvent.keyDown(document.body, { key: "Tab" });
     fireEvent.focus(screen.getByRole("button", { name: "選択ツール" }));
     const content = document.querySelector('[data-slot="tooltip-content"]');
     expect(content).toHaveClass(
@@ -406,5 +409,127 @@ describe("道具の列のペン", () => {
     expect(
       pen.querySelector<HTMLElement>("[data-pen-color]")?.style.background,
     ).toBe("var(--ib-color-pen-yellow)");
+  });
+});
+
+describe("道具の列の文字と図形", () => {
+  const base = {
+    zoom: 1,
+    onZoomOut: vi.fn(),
+    onResetZoom: vi.fn(),
+    onZoomIn: vi.fn(),
+    onFitToNotes: vi.fn(),
+    showPenTool: true,
+    showShapeTools: true,
+    shapeKind: "triangle" as const,
+  };
+  // 広い画面の縦の列は押すたびに持ち替える（ペンと同じ）。スマホ縦の横 1 段は、もう一度押すと選択に戻る。
+  it.each([
+    ["広い画面", {}, "text"],
+    [
+      "スマホ縦",
+      { compactTools: true, showNavigationControls: false },
+      "select",
+    ],
+  ] as const)(
+    "%sでは、押すと文字・図形に持ち替え、図形の絵は最後に使った形",
+    (_label, layout, again) => {
+      const onToolChange = vi.fn();
+      const { rerender } = render(
+        <CanvasZoomControls
+          {...base}
+          {...layout}
+          interactionTool="select"
+          onToolChange={onToolChange}
+        />,
+      );
+      const shape = screen.getByRole("button", { name: "図形" });
+      expect(shape).toHaveAttribute("data-shape-kind", "triangle");
+      fireEvent.click(shape);
+      expect(onToolChange).toHaveBeenLastCalledWith("shape");
+      fireEvent.click(screen.getByRole("button", { name: "文字" }));
+      expect(onToolChange).toHaveBeenLastCalledWith("text");
+      rerender(
+        <CanvasZoomControls
+          {...base}
+          {...layout}
+          interactionTool="text"
+          onToolChange={onToolChange}
+        />,
+      );
+      const text = screen.getByRole("button", { name: "文字" });
+      expect(text).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(text);
+      expect(onToolChange).toHaveBeenLastCalledWith(again);
+    },
+  );
+});
+
+describe("道具の列のコメント", () => {
+  const base = {
+    zoom: 1,
+    onZoomOut: vi.fn(),
+    onResetZoom: vi.fn(),
+    onZoomIn: vi.fn(),
+    onFitToNotes: vi.fn(),
+    interactionTool: "select" as const,
+    onToolChange: vi.fn(),
+  };
+
+  it("コメントを使えないステップでは、コメントの道具を出さない", () => {
+    render(<CanvasZoomControls {...base} />);
+    expect(
+      screen.queryByRole("button", { name: "コメント" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["広い画面", {}],
+    ["スマホ縦", { compactTools: true, showNavigationControls: false }],
+  ] as const)(
+    "%sでは、押すたびにコメントを書くモードを入れ替える",
+    (_label, layout) => {
+      const onCommentToolToggle = vi.fn();
+      const { rerender } = render(
+        <CanvasZoomControls
+          {...base}
+          {...layout}
+          showCommentTool
+          onCommentToolToggle={onCommentToolToggle}
+        />,
+      );
+      const comment = screen.getByRole("button", { name: "コメント" });
+      expect(comment).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(comment);
+      expect(onCommentToolToggle).toHaveBeenCalledTimes(1);
+      rerender(
+        <CanvasZoomControls
+          {...base}
+          {...layout}
+          showCommentTool
+          commentToolActive
+          onCommentToolToggle={onCommentToolToggle}
+        />,
+      );
+      expect(screen.getByRole("button", { name: "コメント" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    },
+  );
+
+  it("コメントを書くモードの間は、選択ツールを持っている見た目にしない", () => {
+    render(
+      <CanvasZoomControls
+        {...base}
+        showCommentTool
+        commentToolActive
+        onCommentToolToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "選択ツール" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 });

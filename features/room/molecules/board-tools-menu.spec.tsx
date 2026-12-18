@@ -3,14 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BoardToolsMenu } from "./board-tools-menu";
 
 function openMenu(onExport: (format: "pdf" | "png") => Promise<void>) {
-  render(
-    <BoardToolsMenu
-      features={{ pen: true }}
-      disabled={false}
-      onChange={vi.fn()}
-      onExport={onExport}
-    />,
-  );
+  render(<BoardToolsMenu onExport={onExport} />);
   fireEvent.click(screen.getByRole("button", { name: "ほかの道具" }));
 }
 

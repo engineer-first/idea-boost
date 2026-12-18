@@ -17,7 +17,7 @@ disable-model-invocation: true
 - `running`: 表示されたrunのURL（なければリポジトリの `/actions/runs/<id>`）を示し、待機する。再dispatchしない。
 - `abandonedRuns`（`ready` などに付く）: queued のままジョブが 0 件で、作成から 2 時間以上たった run。GitHub 側で止まった残骸として待たずに進む。runのURLを示し、残骸があることを利用者に伝える。遅れて動き出しても、同じ concurrency group で直列になり、release が対象より古いときだけ fast-forward するので二重には出ない。
 - `retry-record`: 本番とhealthは成功、履歴だけ未記録。`retry-record / cancel` を提示する。選ばれたら `npm run release:operator -- retry-record --confirm`。run ID / attemptは再取得される。再デプロイしない。
-- `deployment-failed`: 正常Releaseは作らない。runを示して停止し、[詳細運用](../../../docs/operations/release.md#失敗時の判断)に従い失敗箇所を調べる。migration / API / Appの一部が反映済みの可能性があるため、自動で全再実行しない。
+- `deployment-failed`: 正常Releaseは作らない。runを示して停止し、[詳細運用](../../../docs/operations/release.md#失敗時の判断)に従い失敗箇所を調べる。migration / API / Appの一部が反映済みの可能性があるため、自動で全再実行しない。失敗したrunのURLを本文に書いた直しのPRがdevelopに入り、候補のCIが緑になればstatusが `ready` に戻る（`fixedAfterProduction`）。
 
 ## 内容の確認と編集
 

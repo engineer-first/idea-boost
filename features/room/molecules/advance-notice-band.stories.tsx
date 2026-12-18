@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
+import { ADVANCE_NOTICE_MS } from "@/contracts/room-protocol";
 import { AdvanceNoticeBand } from "./advance-notice-band";
 
 // 残り時間が減っていく様子を見られるよう、開いた時刻から数える。
@@ -12,7 +13,6 @@ const meta = {
     initiatorName: "あおい",
     phase: { kind: "step", phase: 1, step: 1 },
     endsAt: 0,
-    durationMs: 5000,
     serverOffsetMs: 0,
     stop: { kind: "hold", onStop: fn() },
   },
@@ -20,7 +20,7 @@ const meta = {
     <div style={{ paddingBlock: 120 }}>
       <AdvanceNoticeBand
         {...args}
-        endsAt={args.endsAt || Date.now() + args.durationMs}
+        endsAt={args.endsAt || Date.now() + ADVANCE_NOTICE_MS}
       />
     </div>
   ),
@@ -59,23 +59,30 @@ export const VotesComplete: Story = {
   },
 };
 
+// 共有で最後の人の発表が終わった。誰も押していないので名前は出ない。
+export const SharingComplete: Story = {
+  args: {
+    cause: "sharing",
+    initiatorName: undefined,
+    phase: { kind: "step", phase: 1, step: 2 },
+  },
+};
+
 // 1 人で投票するステップで自分が押した。1 票で進めるので、いまの目安も 1 票にする。
 export const SoloVoting: Story = {
   args: {
     cause: "self",
     initiatorName: undefined,
     phase: { kind: "step", phase: 1, step: 4 },
-    durationMs: 600_000,
     soloVoting: true,
   },
 };
 
-// 時間切れ。10秒数え、「＋1分」で1回だけ延ばせる。
+// 時間切れ。ほかの予告と同じ長さを数え、「＋1分」で1回だけ延ばせる。
 export const TimeUp: Story = {
   args: {
     cause: "timer",
     initiatorName: undefined,
-    durationMs: 10_000,
     stop: { kind: "extend", onStop: fn() },
   },
 };
@@ -85,7 +92,6 @@ export const TimeUpAfterExtension: Story = {
   args: {
     cause: "timer",
     initiatorName: undefined,
-    durationMs: 10_000,
     stop: null,
   },
 };
@@ -101,4 +107,16 @@ export const LongCopy: Story = {
 // 再接続中など、止める要求を送れない間。
 export const StopUnavailable: Story = {
   args: { stop: { kind: "hold", onStop: fn(), disabled: true } },
+};
+
+// 決選投票へ戻る予告。行き先は次のステップではなく決選投票で、止めるのは同じ「まって！」。
+export const Runoff: Story = {
+  args: { phase: { kind: "step", phase: 1, step: 5 }, runoff: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("status")).toHaveTextContent("決選投票");
+    await expect(
+      canvas.getByRole("button", { name: "まって！" }),
+    ).toBeEnabled();
+  },
 };

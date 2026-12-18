@@ -2,15 +2,10 @@
 
 import { Redo2, Undo2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useId } from "react";
+import { Fragment, useId } from "react";
 import { Button } from "@/components/ui/button";
 import toolMotion from "@/components/ui/tool-motion.module.css";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint, TooltipProvider } from "@/components/ui/tooltip";
 import { TOOL_ICON_SCALE } from "./tool-icon-scale";
 
 export type MoveHistoryAction = {
@@ -101,8 +96,12 @@ export function MoveHistoryControls({
             ? `${shortcutLabel} — ${reason}`
             : shortcutLabel;
           return (
-            <Tooltip key={direction}>
-              <TooltipTrigger asChild>
+            <Fragment key={direction}>
+              <Hint
+                label={tooltipText}
+                side={vertical ? "right" : "top"}
+                contentClassName="max-w-64"
+              >
                 <fieldset
                   tabIndex={disabled ? 0 : undefined}
                   aria-label={disabled ? name : undefined}
@@ -125,17 +124,11 @@ export function MoveHistoryControls({
                     />
                   </Button>
                 </fieldset>
-              </TooltipTrigger>
-              <TooltipContent
-                side={vertical ? "right" : "top"}
-                className="max-w-64"
-              >
-                {tooltipText}
-              </TooltipContent>
+              </Hint>
               <span id={`${id}-${direction}`} className="sr-only">
                 {description}
               </span>
-            </Tooltip>
+            </Fragment>
           );
         })}
         {pending ? (

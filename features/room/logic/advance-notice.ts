@@ -9,8 +9,7 @@ import type { AdvanceNotice } from "@/contracts/room-protocol";
 
 // 予告を出せる工程。流れのステップと、投票・決定へ進むフリーボード。
 export type AdvanceFromPhase =
-  | RoomStepPhase
-  | Extract<RoomPhase, { kind: "free" }>;
+  RoomStepPhase | Extract<RoomPhase, { kind: "free" }>;
 
 // 「次のステップへ」で進む先。RoomDO と同じく、ボードに並べるステップ（外したステップは
 // 並ばず、並べ替えたルームはその順、ADR 0045）の次の位置。最終ステップの次は無い
@@ -105,7 +104,7 @@ export function skipsIntoCandidateStep(
   );
 }
 
-// 板の「次へ」を止めるか（候補・決定の条件。予告・投票の完了は別に見る）。RoomDO の
+// 板の「次へ」を止めるか（候補・決定の条件。予告は別に見る。投票の完了では止めない、ADR 0069）。RoomDO の
 // getAdvanceBlock にそろえる。自由に並べたルーム（RoomDO が種類を添える、ADR 0045）は、
 // 材料のないステップを空のまま進め、決定のステップは候補があれば決めるまで止める。
 export function isBoardAdvanceBlocked({

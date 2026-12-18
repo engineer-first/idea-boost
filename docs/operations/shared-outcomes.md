@@ -2,11 +2,11 @@
 
 通常開発・検証・本番は同じ RoomDO の保全、再試行、180日の期限判定を使います。保存先は環境ごとに分離され、全ルームの成果一覧・詳細は Google または開発用アカウントでログインした、`shared_outcomes:read` を持つユーザーだけが `/shared-outcomes` から閲覧できます。Worker は取得のたびにセッションと D1 の現在の権限を確認します。
 
-| 環境     | 起動・保存先                                                       | 初期権限                                                                      |
-| -------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| 環境 | 起動・保存先 | 初期権限 |
+| - | - | - |
 | 通常開発 | `npm run dev` と `npm run dev:api`。通常の Wrangler ローカル保存先 | 開発用ログイン時、`DEV_USERS[0]` の Owner に read と manage_access を自動登録 |
-| 検証     | `npm run dev:verify`。`.wrangler/verification/state`               | 同じ Owner に自動登録                                                         |
-| 本番     | 本番 Worker・D1・RoomDO                                            | 運用 CLI で既存ユーザーに明示的に登録                                         |
+| 検証 | `npm run dev:verify`。`.wrangler/verification/state` | 同じ Owner に自動登録 |
+| 本番 | 本番 Worker・D1・RoomDO | 運用 CLI で既存ユーザーに明示的に登録 |
 
 企業ごとの専用環境で `OPERATOR_OUTCOME_ACCESS=disabled` を設定すると、D1 へ本文を写さず、`/shared-outcomes` の API は権限があっても 404 を返します（[専用環境](dedicated-environment.md)）。
 
@@ -125,6 +125,7 @@
 - 親は根（決めた内容）か、置いてあるカードで、回答のまだ無い指示にはつなげない。親は最大 `GRAPH_PARENTS_MAX`、カードは 1 つの成果に `GRAPH_CARDS_MAX` まで（`contracts/outcome-graph.ts`）。
 - AI に渡す経路はサーバーが組み立てる。決めた 3 件と、選んだカードの祖先を置いた順に 1 回ずつ並べ、`CARD_CONTEXT_MAX` を超えたら古い祖先から外して外した数を伝える。
 - モックアップの画面（Stitch などで作った画面を取り込んだもの）は、根につながる文脈のカード（`mockup`）として置く。画面の名前・ブラウザで抜き出した要約・縮小画像（PNG / JPEG / WebP、`GRAPH_MOCKUP_IMAGE_MAX` まで）を `outcome_graph_mockups` に置き、HTML そのものは受け取らない。画像は `/api/completed-rooms/:id/graph/mockups/:cardId/image` で閲覧者だけが読め、グラフの応答には「画像があるか」だけを入れる。
+- 続きのキャンバスで付箋・貼った画面・PRD などを選んで頼んだカードは、選んだ物の鍵（`note:<id>` や `image:<id>` など、`GraphAnchorSchema`）を `outcome_graph_anchors` に置き、線を根でなくその物から引く。鍵は盤面の物を指すだけで中身は持たず、物が盤面から消えていれば根から引く。
 - 画面の「どこが良かったか」は閲覧者の誰でも書き換えられ、書いた人は残さない。AI に渡す経路では、画面の名前・要約・良かったところを 1 つの文にして渡す（縮小画像は渡さない）。
 - 完了成果の期限（初回完了から180日）で、ほかの成果と同じ削除の中でカードごと消す。
 
@@ -138,12 +139,12 @@ npm run d1:export -- outcomes --remote  # 成果と進行記録の盤面
 npm run d1:export -- feedback --local   # 意見（ローカル D1）
 ```
 
-| サブコマンド | ファイル        | 内容                                                                                                         |
-| ------------ | --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `outcomes`   | `outcomes.json` | `outcomes`（D1 の成果投影と盤面）と `progressHistory`（進行記録の盤面）。盤面は `SharedOutcomeSnapshot` の形 |
-| `feedback`   | `feedback.json` | `feedback`（`FeedbackRecord` の形）                                                                          |
-| `tables`     | `tables.json`   | D1 の全テーブルの行をそのまま。利用者のメール・名前を含む                                                    |
-| `all`        | 上の 3 つ       |                                                                                                              |
+| サブコマンド | ファイル | 内容 |
+| - | - | - |
+| `outcomes` | `outcomes.json` | `outcomes`（D1 の成果投影と盤面）と `progressHistory`（進行記録の盤面）。盤面は `SharedOutcomeSnapshot` の形 |
+| `feedback` | `feedback.json` | `feedback`（`FeedbackRecord` の形） |
+| `tables` | `tables.json` | D1 の全テーブルの行をそのまま。利用者のメール・名前を含む |
+| `all` | 上の 3 つ | |
 
 出力先は git 無視の `.d1-export/<local|remote>-<UTC時刻>/`。標準出力は件数と保存先だけで、本文やメールは出さない。成果・進行記録・意見は `roomId` で突き合わせられる。期限切れ・盤面の保存失敗（`snapshot: null`）も D1 の状態のまま含め、壊れた盤面 JSON は `invalidSnapshotJson` に原文を残す。期限は各行の `expiresAt` とファイルの `exportedAt` を比べて判断する。
 

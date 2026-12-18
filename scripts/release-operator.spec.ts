@@ -564,10 +564,222 @@ describe("gate で止まった Deploy と次の便", () => {
       "deployment-failed",
     );
   });
-  it("migration・API が動いた失敗は、develop が進んでも途中失敗として止める", async () => {
+  it("migration・API が動いた失敗は、直しの PR が名指ししなければ、develop が進んでも途中失敗として止める", async () => {
     expect(
       (await inspectRelease(gateFailureServer("c".repeat(40), "failure")))
         .status,
     ).toBe("deployment-failed");
+  });
+});
+
+// deploy-api まで進んで落ちた Deploy（本番を変えた可能性がある失敗）と、その後に develop へ入った直し。
+const failedHead = "c".repeat(40);
+const fixCommit = "d".repeat(40);
+function productionFailureServer({
+  fixBody = "失敗した公開 https://github.com/engineer-first/idea-boost/actions/runs/88 を直す",
+  ci = [{ status: "completed", conclusion: "success" }] as {
+    status: string;
+    conclusion: string | null;
+    updated_at?: string;
+  }[],
+  compareStatus = "ahead",
+  headSha = failedHead,
+  laterFailure = false,
+  laterFixBody = "https://github.com/engineer-first/idea-boost/actions/runs/88 の続き",
+}: {
+  fixBody?: string | null;
+  ci?: { status: string; conclusion: string | null; updated_at?: string }[];
+  compareStatus?: string;
+  headSha?: string;
+  laterFailure?: boolean;
+  laterFixBody?: string;
+} = {}) {
+  const gate = gateFailureServer(headSha, "failure");
+  const later = {
+    id: 99,
+    run_attempt: 1,
+    status: "completed",
+    updated_at: "2026-09-28T03:00:00Z",
+    head_sha: "e".repeat(40),
+    path: ".github/workflows/deploy.yml",
+    event: "push",
+    head_branch: "release",
+  };
+  return vi.fn<GitHubApi>(async (method, path, data) => {
+    if (
+      laterFailure &&
+      path.startsWith("/actions/workflows/deploy.yml/runs?")
+    ) {
+      const { workflow_runs } = (await gate(method, path, data)) as {
+        workflow_runs: unknown[];
+      };
+      return { workflow_runs: [later, ...workflow_runs] };
+    }
+    if (path === "/actions/runs/99/attempts/1") return later;
+    if (path.startsWith(`/compare/${later.head_sha}...${sha}`))
+      return {
+        status: "ahead",
+        total_commits: 1,
+        commits: [{ sha: "f".repeat(40), commit: { message: "別の直し" } }],
+        files: [],
+      };
+    if (path.startsWith(`/commits/${"f".repeat(40)}/pulls`))
+      return [
+        {
+          number: 2300,
+          title: "前の失敗だけを名指しした PR",
+          body: laterFixBody,
+          merged_at: "2026-09-28T04:00:00Z",
+          base: { ref: "develop" },
+        },
+      ];
+    if (path.startsWith("/actions/workflows/ci.yml/runs?")) {
+      const query = new URLSearchParams(path.split("?")[1]);
+      if (
+        query.get("branch") !== "develop" ||
+        query.get("event") !== "push" ||
+        query.get("head_sha") !== sha
+      )
+        return { workflow_runs: [] };
+      return {
+        workflow_runs: ci.map((run, index) => ({
+          id: 500 + index,
+          run_attempt: 1,
+          updated_at: "2026-09-28T02:00:00Z",
+          head_sha: sha,
+          ...run,
+        })),
+      };
+    }
+    if (path.startsWith(`/compare/${headSha}...${sha}`))
+      return {
+        status: compareStatus,
+        total_commits: 1,
+        commits: [
+          { sha: fixCommit, commit: { message: "経路を設定から外す" } },
+        ],
+        files: [],
+      };
+    if (path.startsWith(`/commits/${fixCommit}/pulls`))
+      return [
+        {
+          number: 2212,
+          title: "経路を設定から外す",
+          body: fixBody,
+          merged_at: "2026-09-27T04:00:00Z",
+          base: { ref: "develop" },
+        },
+      ];
+    return gate(method, path, data);
+  });
+}
+describe("本番を変えた失敗の後に直しが入った Deploy と次の便", () => {
+  it("失敗の run を名指しした PR が失敗の後に develop へ入り、候補の CI が緑なら、次の便を止めない", async () => {
+    const result = await inspectRelease(productionFailureServer());
+    expect(result.status).toBe("ready");
+    expect(result.fixedAfterProduction).toEqual([
+      expect.objectContaining({
+        run: expect.objectContaining({ id: 88 }),
+        prs: [2212],
+      }),
+    ]);
+  });
+  it.each([
+    [
+      "候補の CI が赤",
+      { ci: [{ status: "completed", conclusion: "failure" }] },
+    ],
+    [
+      "候補の CI が実行中",
+      { ci: [{ status: "in_progress", conclusion: null }] },
+    ],
+    ["候補の CI が無い", { ci: [] }],
+    [
+      "候補の CI の最新が赤（前の実行は緑）",
+      {
+        ci: [
+          {
+            status: "completed",
+            conclusion: "success",
+            updated_at: "2026-09-28T01:00:00Z",
+          },
+          {
+            status: "completed",
+            conclusion: "failure",
+            updated_at: "2026-09-28T02:00:00Z",
+          },
+        ],
+      },
+    ],
+    [
+      "別のリポジトリの同じ番号の run を名指しした",
+      { fixBody: "https://github.com/other/repo/actions/runs/88 を直す" },
+    ],
+    [
+      "直しの PR が失敗の run を名指ししない",
+      { fixBody: "経路を設定から外す" },
+    ],
+    ["直しの PR の本文が空", { fixBody: null }],
+    [
+      "番号が前方一致するだけの別の run",
+      {
+        fixBody:
+          "https://github.com/engineer-first/idea-boost/actions/runs/889 を直す",
+      },
+    ],
+    ["候補が失敗の commit を含まない", { compareStatus: "diverged" }],
+    ["失敗の commit のまま develop が進んでいない", { headSha: sha }],
+    [
+      "直しを出した後の便も本番を変えて落ち、前の失敗だけを名指しした PR が入った",
+      { laterFailure: true },
+    ],
+    [
+      "新しい失敗は名指しで直ったが、前の失敗を名指しした PR が無い",
+      {
+        laterFailure: true,
+        fixBody: "経路を設定から外す",
+        laterFixBody:
+          "https://github.com/engineer-first/idea-boost/actions/runs/99 を直す",
+      },
+    ],
+  ])("%s なら止める", async (_, options) => {
+    const result = await inspectRelease(productionFailureServer(options));
+    expect(result.status).toBe("deployment-failed");
+    expect(result.fixedAfterProduction).toBeUndefined();
+  });
+  it("Actions の Promote の中でも同じ判定で通り、release を進めて Deploy を起動する", async () => {
+    const read = productionFailureServer();
+    const api = vi.fn<PromotionApi>(async (method, path, data) => {
+      if (method === "POST" && path === "/git/trees")
+        return { sha: "1".repeat(40) };
+      if (method === "POST" && path === "/git/commits")
+        return { sha: "2".repeat(40) };
+      if (method === "PATCH" && path === "/git/refs/heads/release") return null;
+      if (path === `/compare/release...${sha}`)
+        return { status: "ahead", base_commit: { sha: BASELINE_COMMIT } };
+      return read(method, path, data);
+    });
+    await promoteApproved(
+      sha,
+      {
+        title: "経路の直し",
+        previousCommit: BASELINE_COMMIT,
+        mode: "release",
+        changes: [
+          {
+            kind: "修正",
+            text: "公開が途中で止まらないようにしました。",
+            prs: [370],
+          },
+        ],
+        notices: [],
+      },
+      api,
+    );
+    expect(api).toHaveBeenCalledWith(
+      "POST",
+      "/actions/workflows/deploy.yml/dispatches",
+      { ref: "release" },
+    );
   });
 });

@@ -28,11 +28,24 @@ import {
   getDefaultCanvasCamera,
   screenToWorld,
   stepCameraToward,
+  steppedCanvasZoom,
   zoomAtScreenPoint,
 } from "./canvas-camera";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
 import type { LiveCamera } from "./live-camera";
 import type { CanvasTool } from "./use-canvas-selection";
+
+// ＋／−・キーの拡大縮小は、表示の倍率（baseZoom が 100%）できりのいい段へ寄せる。
+function steppedZoom(
+  zoom: number,
+  direction: "in" | "out",
+  baseZoom: number,
+): number {
+  return clampCanvasZoom(
+    steppedCanvasZoom(zoom / baseZoom, direction) * baseZoom,
+    baseZoom,
+  );
+}
 
 type CanvasPan = {
   pointerId: number;
@@ -68,6 +81,8 @@ type UseCanvasCameraArgs = {
   extraFitAreas?: readonly CanvasFitArea[];
   // 入った直後だけ合わせる範囲（成果の区画など）。null の間は合わせずに待つ。省けば付箋と extraFitAreas に合わせる。
   initialFitAreas?: readonly CanvasFitArea[] | null;
+  // initialFitAreas を、全体ではなく画面の幅いっぱいに合わせる（スマホ縦の成果）。縦に入りきらなければ上端から見せる。
+  initialFitToWidth?: boolean;
   // ユーザーがキャンバスを手動で移動し始めたときに通知する。
   onManualPanStart?: () => void;
   // ユーザー自身によるズーム変更後の倍率を通知する。
@@ -100,6 +115,32 @@ type SmoothCamera = {
   frame: number;
   lastTime: number | null;
 };
+
+// 2本指のピンチ（トラックパッド・タッチ画面）の効きを強める倍率。ここだけ変えれば両方がそろって変わる。
+// オーナーの頼みで、同じ指の動きで以前の3倍拡大縮小する。
+export const PINCH_ZOOM_BOOST = 3;
+// Ctrl+ホイールの deltaY 1 あたりの対数の変化量。マウスのホイールはこの効きのまま。
+const WHEEL_ZOOM_SENSITIVITY = 0.003;
+// トラックパッドのピンチは Ctrl つきの小さな px の deltaY が続けて届き、マウスのホイールの1段は約100px で届く。
+// 強めた効きは、1回の変化量がホイールの1段（100px）分に届くところで頭打ちにする。
+// 小さな値は3倍、中くらいはホイールの1段と同じ量、それより大きな値は今の効き。途切れず、大きく動かすほど大きく変わる。
+const WHEEL_PINCH_MAX_LOG_STEP = 100 * WHEEL_ZOOM_SENSITIVITY;
+// タッチの2本指は、指の間隔の比に掛ける指数。
+const TOUCH_PINCH_ZOOM_EXPONENT = 1.5 * PINCH_ZOOM_BOOST;
+
+function wheelZoomFactor(event: WheelEvent): number {
+  const distance = Math.abs(event.deltaY);
+  const step = distance * WHEEL_ZOOM_SENSITIVITY;
+  // 行単位・ページ単位で届くホイールは強めない。
+  const logStep =
+    event.deltaMode === WheelEvent.DOM_DELTA_PIXEL
+      ? Math.max(
+          step,
+          Math.min(step * PINCH_ZOOM_BOOST, WHEEL_PINCH_MAX_LOG_STEP),
+        )
+      : step;
+  return Math.exp(-Math.sign(event.deltaY) * logStep);
+}
 
 // ボタン・キーの拡大縮小の動き。押した直後がいちばん速く、減速して止まる。
 // 毎フレーム、残りの 1 - exp(-経過/時定数) だけ近づける。約 0.2 秒で 95% 進み、約 0.3 秒で止まる。
@@ -175,6 +216,45 @@ function notesBounds(notes: Note[], extra: readonly CanvasFitArea[] = []) {
   };
 }
 
+// 幅いっぱいに合わせるときに、画面の端との間に残す余白（画面の px）。
+const WIDTH_FIT_PADDING = 8;
+
+/** 入った直後のカメラ。toWidth なら幅を優先し、縦は入る分だけを上端から見せる。 */
+function initialFitCamera(
+  notes: Note[],
+  areas: readonly CanvasFitArea[],
+  toWidth: boolean,
+  size: CanvasViewport,
+  insets: CanvasFitInsets | undefined,
+  baseZoom: number,
+): CanvasCamera | null {
+  const padded = notesBounds(notes, areas);
+  if (!padded) return null;
+  if (!toWidth)
+    return fitCanvasCamera(padded, size, undefined, insets, baseZoom, baseZoom);
+  const margin = WIDTH_FIT_PADDING * 2;
+  const width = padded.width - CANVAS_FIT_PADDING * 2;
+  const height = padded.height - CANVAS_FIT_PADDING * 2;
+  const freeWidth =
+    size.width - (insets?.left ?? 0) - (insets?.right ?? 0) - margin;
+  const freeHeight =
+    size.height - (insets?.top ?? 0) - (insets?.bottom ?? 0) - margin;
+  const zoom = Math.min(freeWidth / width, baseZoom);
+  return fitCanvasCamera(
+    {
+      x: padded.x + CANVAS_FIT_PADDING,
+      y: padded.y + CANVAS_FIT_PADDING,
+      width,
+      height: Math.min(height, freeHeight / zoom),
+    },
+    size,
+    WIDTH_FIT_PADDING,
+    insets,
+    baseZoom,
+    baseZoom,
+  );
+}
+
 // 2軸マップの全体表示で、軸の外側に残す余白。周りの操作欄は insets で避ける。
 export const IDEA_MAP_FIT_PADDING = 24;
 // パン・ズームが止まったとみなすまでの時間。止まったら camera（React の状態）をそろえる。
@@ -209,6 +289,7 @@ export function useCanvasCamera({
   notes,
   extraFitAreas = NO_FIT_AREAS,
   initialFitAreas,
+  initialFitToWidth = false,
   temporaryView = false,
   panOnBackground = false,
   selectedNoteIds,
@@ -262,12 +343,14 @@ export function useCanvasCamera({
   onZoomChangeRef.current = onZoomChange;
   const hasDefaultedRef = useRef(false);
   const hasFitRef = useRef(false);
-  // 入った直後に決めた範囲へ合わせたカメラと、そのときの大きさ・範囲。まだ動かしていない間だけ合わせ直す。
+  // 入った直後に決めた範囲へ合わせたカメラと、そのときの大きさ。まだ動かしていない間だけ合わせ直す。
   const initialFitRef = useRef<{
     camera: CanvasCamera;
     size: CanvasViewport;
-    bounds: CanvasBounds;
   } | null>(null);
+  // 合わせ直すときは、今の幅での範囲と合わせ方を使う（スマホ縦と広い画面で違う）。
+  const initialFitTargetRef = useRef({ initialFitAreas, initialFitToWidth });
+  initialFitTargetRef.current = { initialFitAreas, initialFitToWidth };
   const hasFitIdeaMapRef = useRef(false);
   // 最後に2軸マップへ合わせたカメラ。今のカメラと同じなら、まだ自分で動かしていない。
   const ideaMapFitCameraRef = useRef<CanvasCamera | null>(null);
@@ -990,9 +1073,10 @@ export function useCanvasCamera({
         const second = pinch.points.get(pinch.secondPointerId);
         if (!first || !second || pinch.startDistance <= 0) return;
         const zoom = clampCanvasZoom(
-          (pinch.startCamera.zoom *
-            Math.hypot(second.x - first.x, second.y - first.y)) /
-            pinch.startDistance,
+          pinch.startCamera.zoom *
+            (Math.hypot(second.x - first.x, second.y - first.y) /
+              pinch.startDistance) **
+              TOUCH_PINCH_ZOOM_EXPONENT,
           baseZoom,
         );
         // 指を開き始めた中点の下にあった位置を、今の中点の下に保つ。
@@ -1044,14 +1128,18 @@ export function useCanvasCamera({
     (event: WheelEvent) => {
       // 盤面の上で書ける札（data-board-zoom-through）の中でも、ピンチ・Ctrl+ホイールは盤面の拡大にする。
       // 札の中の入力欄・スクロールに任せると、ブラウザがページ全体を拡大してしまう。
-      const zoomThrough =
-        (event.ctrlKey || event.metaKey) &&
+      const onCard = (attribute: string) =>
         event.target instanceof Element &&
-        event.target.closest("[data-board-zoom-through]") !== null;
+        event.target.closest(`[${attribute}]`) !== null;
+      const zoomThrough =
+        (event.ctrlKey || event.metaKey) && onCard("data-board-zoom-through");
+      // 中が動かない札（data-board-wheel-through。高さが中身で決まる PRD の札）の上では、ただのホイールも盤面を動かす。
+      // 札の中に動かせる所（メニューなど）があれば、下の確かめでそこに任せる。
+      const through = zoomThrough || onCard("data-board-wheel-through");
       if (gestureBlockedRef.current || panRef.current) return;
-      if (!zoomThrough && isEditableTarget(event.target)) return;
+      if (!through && isEditableTarget(event.target)) return;
       if (
-        !zoomThrough &&
+        !through &&
         event.target instanceof HTMLElement &&
         event.target.closest("[data-board-native-control]")
       )
@@ -1079,7 +1167,7 @@ export function useCanvasCamera({
       // ホイール・ピンチは手の動きにそのまま合わせる。ボタンで寄せている途中なら、そこで止める。
       cancelSmoothCamera();
       if (event.ctrlKey || event.metaKey) {
-        zoomTo(cameraRef.current.zoom * Math.exp(-event.deltaY * 0.002), point);
+        zoomTo(cameraRef.current.zoom * wheelZoomFactor(event), point);
         return;
       }
       const deltaX =
@@ -1339,7 +1427,11 @@ export function useCanvasCamera({
           else if (reset) zoomTo(baseZoom, undefined, { smooth: true });
           else
             zoomTo(
-              targetZoom() * (event.key === "-" ? 1 / 1.25 : 1.25),
+              steppedZoom(
+                targetZoom(),
+                event.key === "-" ? "out" : "in",
+                baseZoom,
+              ),
               undefined,
               { smooth: true },
             );
@@ -1448,24 +1540,19 @@ export function useCanvasCamera({
       (firstNotes.length > 0 || firstAreas.length > 0) &&
       !hasFitRef.current
     ) {
-      const bounds = notesBounds(firstNotes, firstAreas);
-      if (bounds) {
-        const next = fitCanvasCamera(
-          bounds,
-          size,
-          undefined,
-          getFitInsetsRef.current?.(element),
-          baseZoom,
-          baseZoom,
-        );
-        if (next) {
-          setCameraImmediately(next);
-          hasFitRef.current = true;
-          // 入った直後に決めた範囲（成果）へ合わせたときは、大きさが変わったら合わせ直せるよう覚える。
-          initialFitRef.current = initialFitAreas
-            ? { camera: next, size, bounds }
-            : null;
-        }
+      const next = initialFitCamera(
+        firstNotes,
+        firstAreas,
+        initialFitToWidth && initialFitAreas !== undefined,
+        size,
+        getFitInsetsRef.current?.(element),
+        baseZoom,
+      );
+      if (next) {
+        setCameraImmediately(next);
+        hasFitRef.current = true;
+        // 入った直後に決めた範囲（成果）へ合わせたときは、大きさが変わったら合わせ直せるよう覚える。
+        initialFitRef.current = initialFitAreas ? { camera: next, size } : null;
       }
     } else if (
       firstNotes.length === 0 &&
@@ -1483,12 +1570,13 @@ export function useCanvasCamera({
     notes,
     extraFitAreas,
     initialFitAreas,
+    initialFitToWidth,
     setCameraImmediately,
     viewportRef,
   ]);
 
   // 入った直後に成果へ合わせた後、窓を狭める・端末を回すなどで表示領域の大きさが変わったら、
-  // まだ自分で動かしていない場合に限り、同じ範囲へ合わせ直す（狭い幅でも台紙と札を収める）。
+  // まだ自分で動かしていない場合に限り、その幅での範囲へ合わせ直す。
   useEffect(() => {
     if (
       temporaryView ||
@@ -1512,17 +1600,18 @@ export function useCanvasCamera({
       )
         return;
       const size = viewportSize(element);
-      if (!size) return;
-      const next = fitCanvasCamera(
-        fitted.bounds,
+      const target = initialFitTargetRef.current;
+      if (!size || !target.initialFitAreas) return;
+      const next = initialFitCamera(
+        NO_NOTES,
+        target.initialFitAreas,
+        target.initialFitToWidth,
         size,
-        undefined,
         getFitInsetsRef.current?.(element),
-        baseZoom,
         baseZoom,
       );
       if (!next) return;
-      initialFitRef.current = { ...fitted, camera: next, size };
+      initialFitRef.current = { camera: next, size };
       setCameraImmediately(next);
     };
     const scheduleRefit = () => {
@@ -1586,11 +1675,11 @@ export function useCanvasCamera({
     setDisplayZoom: (zoom: number) => zoomTo(zoom * baseZoom),
     zoomTo,
     zoomIn: () =>
-      zoomTo(clampCanvasZoom(targetZoom() * 1.25, baseZoom), undefined, {
+      zoomTo(steppedZoom(targetZoom(), "in", baseZoom), undefined, {
         smooth: true,
       }),
     zoomOut: () =>
-      zoomTo(clampCanvasZoom(targetZoom() / 1.25, baseZoom), undefined, {
+      zoomTo(steppedZoom(targetZoom(), "out", baseZoom), undefined, {
         smooth: true,
       }),
     resetZoom: () => zoomTo(baseZoom, undefined, { smooth: true }),

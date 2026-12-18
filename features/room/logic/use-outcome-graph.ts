@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type GraphAction,
+  type GraphAnchor,
   type GraphContextItem,
   type GraphPlaceKind,
   type GraphResponse,
@@ -19,14 +20,20 @@ export type OutcomeGraphState = {
   placing: boolean;
   error: "place" | "move" | null;
   reload: () => void;
-  /** 選んだ親の先にカードを置く。続きのキャンバスで選んだ物は context に添える。置けたら新しいカードの ID を返す。 */
+  /**
+   * 選んだ親の先にカードを置く。続きのキャンバスで選んだ物は context に添え、
+   * 線をその物から出すため anchors に鍵を添える。置けたら新しいカードの ID を返す。
+   */
   place: (
     kind: GraphPlaceKind,
     parents: string[],
     instruction: string,
     context?: GraphContextItem[],
+    anchors?: GraphAnchor[],
   ) => Promise<string | null>;
   move: (cardId: string, x: number, y: number) => void;
+  /** AI の回答を人が直す。AI の回答は消さずに残る。直せたら true。 */
+  edit: (cardId: string, body: string) => Promise<boolean>;
 };
 
 /**
@@ -106,6 +113,7 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
       parents: string[],
       instruction: string,
       context?: GraphContextItem[],
+      anchors?: GraphAnchor[],
     ) => {
       const before = graphRef.current?.cards ?? [];
       setPlacing(true);
@@ -117,6 +125,7 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
         instruction,
         ...placeChild(before, parents),
         ...(context && context.length > 0 ? { context } : {}),
+        ...(anchors && anchors.length > 0 ? { anchors } : {}),
       });
       setPlacing(false);
       if (!result) {
@@ -158,6 +167,12 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
     [send, load],
   );
 
+  const edit = useCallback(
+    async (cardId: string, body: string) =>
+      (await send({ action: "edit", cardId, body })) !== null,
+    [send],
+  );
+
   return {
     graph,
     loadFailed,
@@ -169,5 +184,6 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
     },
     place,
     move,
+    edit,
   };
 }

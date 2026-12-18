@@ -19,7 +19,7 @@ export function GuideIndexView({ locale }: { locale: AppLocale }) {
   const ui = GUIDE_UI[locale].videos;
   const { videos, shorts } = getIndexVideos();
   return (
-    <GuidePage locale={locale} alternateHref={GUIDES_PATHS[other]}>
+    <GuidePage locale={locale} alternateHref={GUIDES_PATHS[other]} showStart>
       <StructuredDataScript data={getGuideIndexStructuredData(locale)} />
       <h1 className="text-balance text-2xl font-bold [word-break:auto-phrase] leading-snug sm:text-3xl">
         {index.heading}

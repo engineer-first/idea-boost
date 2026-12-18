@@ -60,6 +60,8 @@ export function RoomOperationResume({
       let admission: string | undefined;
       let href: string;
       if (operation.kind === "create") {
+        // いま作ったルームは開始待ちだと分かっているので、戻り先を問い合わせ直さない。
+        let createdNow = false;
         const queried = await queryRoomCreation(
           principal,
           operation.input.requestId,
@@ -92,6 +94,7 @@ export function RoomOperationResume({
           }
           roomId = result.roomId;
           admission = result.entryToken;
+          createdNow = true;
           lifecycleNotify.rememberDeparture(
             result.roomId,
             result.operationId,
@@ -101,13 +104,14 @@ export function RoomOperationResume({
         const saved = await readRoomCreationIntent(principal);
         if (saved?.requestId === operation.input.requestId)
           await saveRoomCreationResult(principal, saved, roomId);
-        const destination = admission
-          ? {
-              kind: "ready" as const,
-              href: `/rooms/${roomId}/start`,
-              entryToken: admission,
-            }
-          : await returnToRoom(roomId, principal);
+        const destination =
+          admission || createdNow
+            ? {
+                kind: "ready" as const,
+                href: `/rooms/${roomId}/start`,
+                entryToken: admission,
+              }
+            : await returnToRoom(roomId, principal);
         if (destination.kind !== "ready") {
           setMessage(
             "ルームを開けませんでした。ホームからもう一度お試しください。",

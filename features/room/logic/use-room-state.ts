@@ -13,11 +13,11 @@ import {
 } from "@/contracts/board-features";
 import type { BoardImage } from "@/contracts/board-image";
 import { type BoardMode, DEFAULT_BOARD_MODE } from "@/contracts/board-mode";
+import type { BoardShape } from "@/contracts/board-shape";
 import type { BoardStroke } from "@/contracts/board-stroke";
 import type {
   GraphCardPosition,
   OutcomeItemPosition,
-  PrdCard,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
 import type { FlowSteps } from "@/contracts/flow-steps";
@@ -39,18 +39,20 @@ import type { StepMinutesMap } from "@/contracts/step-minutes";
 import type { WritingInterview } from "@/contracts/writing-interview";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { countBand } from "@/lib/analytics/count-band";
+import type { SizedPrdCard } from "./prd-card-size";
 import { roomStepKey, roomStepProperties } from "./room-analytics";
 import { roomNotify } from "./room-notify";
 import {
   type AdvanceNoticeClientState,
-  applyAdoptionFocusServerMessage,
   applyAdvanceNoticeServerMessage,
   applyAiSeatsServerMessage,
   applyAuthorNamesServerMessage,
   applyBoardBranchServerMessage,
+  applyBoardBranchSideServerMessage,
   applyBoardFeaturesServerMessage,
   applyBoardImageServerMessage,
   applyBoardModeServerMessage,
+  applyBoardShapeServerMessage,
   applyBoardStrokeServerMessage,
   applyCarryoverServerMessage,
   applyContinuationServerMessage,
@@ -96,7 +98,6 @@ export type UseRoomStateResult = {
   decision: Decision | null;
   outcomePublished: boolean;
   ideaMap: IdeaMapClientState;
-  adoptionFocusNoteId: string | null;
   carryovers: Carryover[];
   timer: TimerState;
   timerServerOffsetMs: number;
@@ -113,12 +114,15 @@ export type UseRoomStateResult = {
   // 始めるフェーズ（課題から／アイデアから）。
   startPhase: StartPhase;
   strokes: BoardStroke[];
+  shapes: BoardShape[];
   images: BoardImage[];
   branches: BoardBranch[];
+  /** 根の左へ伸ばした枝の子（マインドマップ）。 */
+  leftBranches: ReadonlySet<string>;
   // 成果から続けたルームの、引き継いだ札と元の成果。続きのルームでなければ null。
   continuation: RoomContinuation | null;
   // 続きのキャンバスの PRD の札（ADR 0052）。置いていない・続きのルームでなければ null。
-  prdCard: PrdCard | null;
+  prdCard: SizedPrdCard | null;
   /** 続きのキャンバスで動かした AI と PRD のカードの位置（ADR 0059）。 */
   graphPositions: GraphCardPosition[];
   outcomeItemPositions: OutcomeItemPosition[];
@@ -157,9 +161,6 @@ export function useRoomState(options: {
   const [ideaMap, setIdeaMap] = useState<IdeaMapClientState>(
     INITIAL_IDEA_MAP_STATE,
   );
-  const [adoptionFocusNoteId, setAdoptionFocusNoteId] = useState<string | null>(
-    null,
-  );
   const [carryovers, setCarryovers] = useState<Carryover[]>([]);
   const [completedVoterIds, setCompletedVoterIds] = useState<string[]>([]);
   const [progress, setProgress] = useState<PhaseProgressState>(
@@ -171,12 +172,16 @@ export function useRoomState(options: {
   const [boardMode, setBoardMode] = useState<BoardMode>(DEFAULT_BOARD_MODE);
   const [startPhase, setStartPhase] = useState<StartPhase>(DEFAULT_START_PHASE);
   const [strokes, setStrokes] = useState<BoardStroke[]>([]);
+  const [shapes, setShapes] = useState<BoardShape[]>([]);
   const [images, setImages] = useState<BoardImage[]>([]);
   const [branches, setBranches] = useState<BoardBranch[]>([]);
+  const [leftBranches, setLeftBranches] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [continuation, setContinuation] = useState<RoomContinuation | null>(
     null,
   );
-  const [prdCard, setPrdCard] = useState<PrdCard | null>(null);
+  const [prdCard, setPrdCard] = useState<SizedPrdCard | null>(null);
   const [graphPositions, setGraphPositions] = useState<GraphCardPosition[]>([]);
   const [outcomeItemPositions, setOutcomeItemPositions] = useState<
     OutcomeItemPosition[]
@@ -259,9 +264,6 @@ export function useRoomState(options: {
         applyOutcomePublishedServerMessage(current, message),
       );
       setIdeaMap((current) => applyIdeaMapServerMessage(current, message));
-      setAdoptionFocusNoteId((current) =>
-        applyAdoptionFocusServerMessage(current, message),
-      );
       setCarryovers((current) => applyCarryoverServerMessage(current, message));
       setCompletedVoterIds((current) =>
         applyVotingCompletionServerMessage(current, message),
@@ -284,8 +286,12 @@ export function useRoomState(options: {
         applyStartPhaseServerMessage(current, message),
       );
       setStrokes((current) => applyBoardStrokeServerMessage(current, message));
+      setShapes((current) => applyBoardShapeServerMessage(current, message));
       setImages((current) => applyBoardImageServerMessage(current, message));
       setBranches((current) => applyBoardBranchServerMessage(current, message));
+      setLeftBranches((current) =>
+        applyBoardBranchSideServerMessage(current, message),
+      );
       setContinuation((current) =>
         applyContinuationServerMessage(current, message),
       );
@@ -334,7 +340,6 @@ export function useRoomState(options: {
     decision,
     outcomePublished,
     ideaMap,
-    adoptionFocusNoteId,
     carryovers,
     timer: timerState.timer,
     timerServerOffsetMs: timerState.serverOffsetMs,
@@ -348,8 +353,10 @@ export function useRoomState(options: {
     boardMode,
     startPhase,
     strokes,
+    shapes,
     images,
     branches,
+    leftBranches,
     continuation,
     prdCard,
     graphPositions,

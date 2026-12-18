@@ -5,14 +5,14 @@
 
 ## コード配置と命名
 
-| 場所             | 責務                                                                                                                                                                                                                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`           | Next.js の予約ファイルと 1 ルート専用の組み立て view。`page.tsx` は認証・params 解決・データ取得の配線に徹する。2 ルート以上で使う資産は `features/` へ昇格する。`app/mocks/` は MSW 用。                                                                                                           |
-| `features/`      | ユーザーに見える機能単位のドメイン UI。外部向け公開境界は `index.ts`。                                                                                                                                                                                                                              |
-| `components/ui/` | ドメインを知らない shadcn 汎用部品。`components/schema-diagrams/`・`components/design-tokens/` は Storybook 専用ドキュメント部品。                                                                                                                                                                  |
-| `contracts/`     | クライアント・サーバー共通の zod 境界スキーマ（WS・REST・セッション・ボード定数）。`*.fixture.ts` はスキーマ準拠のビルダーで、テスト・stories 専用。本番から import しない。                                                                                                                        |
-| `workers/`       | `api-worker.ts` が D1 / RoomDO への唯一の入口。`room/room-do.ts` は 1 ルーム = 1 DO の façade、ドメインロジックは同ディレクトリのモジュールに分割。`migrations/` は D1。                                                                                                                            |
-| `lib/`           | ドメイン非依存インフラ。React コンポーネントを置かない。`api-client.ts` は Next サーバーから api-worker への唯一のクライアント。`session/` は HS256 JWT Cookie、`room-client/` は自動再接続付き WS、`throttle.ts` は汎用処理。`notify.ts` は文言を持たず、ドメイン文言は feature の notify に置く。 |
+| 場所 | 責務 |
+| - | - |
+| `app/` | Next.js の予約ファイルと 1 ルート専用の組み立て view。`page.tsx` は認証・params 解決・データ取得の配線に徹する。2 ルート以上で使う資産は `features/` へ昇格する。`app/mocks/` は MSW 用。 |
+| `features/` | ユーザーに見える機能単位のドメイン UI。外部向け公開境界は `index.ts`。 |
+| `components/ui/` | ドメインを知らない shadcn 汎用部品。`components/schema-diagrams/`・`components/design-tokens/` は Storybook 専用ドキュメント部品。 |
+| `contracts/` | クライアント・サーバー共通の zod 境界スキーマ（WS・REST・セッション・ボード定数）。`*.fixture.ts` はスキーマ準拠のビルダーで、テスト・stories 専用。本番から import しない。 |
+| `workers/` | `api-worker.ts` が D1 / RoomDO への唯一の入口。`room/room-do.ts` は 1 ルーム = 1 DO の façade、ドメインロジックは同ディレクトリのモジュールに分割。`migrations/` は D1。 |
+| `lib/` | ドメイン非依存インフラ。React コンポーネントを置かない。`api-client.ts` は Next サーバーから api-worker への唯一のクライアント。`session/` は HS256 JWT Cookie、`room-client/` は自動再接続付き WS、`throttle.ts` は汎用処理。`notify.ts` は文言を持たず、ドメイン文言は feature の notify に置く。 |
 
 依存方向の概略は `app → features → components/ui・lib → contracts`。
 細則・理由・許可エッジは [ast-grep ルール](../../rules/ast-grep) が正本
@@ -67,7 +67,10 @@
   次へ進む操作の文言は「次へ」とし、次のステップの名前を出さない。
   投票は PC と同じく下の置き場でシールを選んでから付箋をタップして貼り、1 枚に何票も貼れる。
   カードをはらう（スワイプ）投票はしない。
+- 一度 AI が作った結果は、タブや選択肢を移って戻っても消さず、黙って作り直さない（[ADR 0063](../adr/0063-keep-ai-results-and-regenerate-only-on-request.md)）。次のステップへ進む前の予告と「まって！」は [ADR 0037](../adr/0037-advance-notice-instead-of-ready.md)・[0039](../adr/0039-advance-notice-even-when-alone.md)。
 - 決定のステップは、入った時点で決定するモードにする（途中参加・再読み込みも同じ）。キャンセル・Escape で抜けたら同じステップのうちは戻さず、「決定する…を選ぶ」（付箋・問い・アイデア）で入り直す（PC・スマホ共通、2026-12-08 のオーナーの指摘。12-07 の「開いた直後は入らない」を改めた）。
+- 「決定する」モードは人ごと。各自の画面の状態だけで持ち、RoomDO にも共同編集の文書にも載せない（モードで見ている候補の枠も自分の画面だけ）。ほかの人が切り替え・決定・取り消しをしても、自分が選んだモードは変えない。自分で確定を取り消した人だけ、決定するモードに入って選び直す。全員へ届くのは、決定そのものとはんこの動きだけ（2026-12-15 のオーナーの指摘）。
+- 決定のステップに、押し方のヒント（「クリックで決定」「決める付箋を押してください」など）は出さない。はんこのカーソルで示す（2026-12-15 のオーナーの指摘）。
 
 ## API
 
@@ -75,6 +78,7 @@
 - API 境界で `contracts/` の zod スキーマによる入力検証と認可を強制する。
   認証が必要な箇所は毎回 `getCurrentUser()` / `getSessionFromRequest()` を通し、Proxy に頼らない。
 - API レスポンスは型付けし、最小限にする。認可変更には次節も適用する。
+- 運営者だけが使う画面・API は [admin-surface.ts](../../workers/lib/admin-surface.ts) に足し、管理の Worker（admin.ideaboost.dev）から出す。公開の Worker から管理の API を呼ばない（[ADR 0071](../adr/0071-admin-origin-behind-access.md)、[管理の口](../operations/admin-origin.md)）。
 
 ## 共有状態と認可
 

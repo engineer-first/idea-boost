@@ -129,7 +129,7 @@ function isFrozenSharedNoteAtPersonalStep(
 }
 
 // フリーボードの板に出ている付箋の占める範囲。長い付箋は高さも数える。
-/** 置き場所を探すときは、成果から続けたルームの札と戻る道も避ける（枚数には数えない）。 */
+/** 置き場所を探すときは、成果から続けたルームの札とその上の帯も避ける（枚数には数えない）。 */
 function withContinuation(
   sql: SqlStorage,
   footprints: { x: number; y: number; height: number }[],
@@ -895,12 +895,6 @@ export const noteHandlers: MessageHandlers<
     }
     const updatedAt = new Date().toISOString();
     setNoteExcluded(ctx.sql, row.id, true, updatedAt, message.operationId);
-    if (ctx.broadcaster.retireAdoptionFocusForNote(row.id)) {
-      ctx.broadcaster.broadcastToAll({
-        type: "adoption-focus:updated",
-        noteId: null,
-      });
-    }
     broadcastNoteUpdated(
       ctx.sql,
       ctx.broadcaster,
@@ -958,14 +952,6 @@ export const noteHandlers: MessageHandlers<
         updatedAt,
       );
     });
-    if (
-      targets.some(({ id }) => ctx.broadcaster.retireAdoptionFocusForNote(id))
-    ) {
-      ctx.broadcaster.broadcastToAll({
-        type: "adoption-focus:updated",
-        noteId: null,
-      });
-    }
     for (const row of targets) {
       broadcastNoteUpdated(ctx.sql, ctx.broadcaster, {
         ...row,

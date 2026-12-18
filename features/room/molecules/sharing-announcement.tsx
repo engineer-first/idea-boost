@@ -108,7 +108,7 @@ export function SharingAnnouncement({
           <span className="pl-11">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               className="pointer-events-auto min-h-11 px-3 text-sm"
               aria-label={t("passMember", { name: member.name })}
               disabled={passDisabled}

@@ -7,60 +7,108 @@ import {
 } from "./phase-loop-controls";
 
 function setup(overrides: Partial<PhaseLoopControlsProps> = {}) {
-  const props = {
+  const props: PhaseLoopControlsProps = {
     phase: buildPhaseStep(5),
-
-    isSelecting: false,
+    mode: "decide",
     decisionContent: null,
     candidateCount: 2,
     disabled: false,
-    onRevote: vi.fn(),
-    onStartSelection: vi.fn(),
-    onCancelSelection: vi.fn(),
+    runoffPicking: null,
+    onModeChange: vi.fn(),
     onClearDecision: vi.fn(),
     ...overrides,
   };
   return { ...render(<PhaseLoopControls {...props} />), props };
 }
+
 describe("PhaseLoopControls", () => {
-  it("再投票は確認したときだけ通知し、キャンセルでは票に触れない", () => {
-    const { props } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "もう一度投票する" }));
-    expect(screen.getByRole("alertdialog")).toHaveTextContent("候補2件");
-    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
-    expect(props.onRevote).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "もう一度投票する" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: "前回の票を消して始める" }),
+  it("決定のステップでは、通常・決定・除外の台を出し、今のモードを押した形で示す", () => {
+    setup();
+    const tray = screen.getByRole("group", { name: "モード" });
+    expect(tray).toBeVisible();
+    expect(screen.getByRole("button", { name: "決定" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
-    expect(props.onRevote).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "除外" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.getByRole("button", { name: "通常" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
-  it("候補0件では再投票と採用を止め、復帰を案内する", () => {
-    setup({ candidateCount: 0 });
-    expect(screen.getByRole("status")).toHaveTextContent("除外を戻す");
-    expect(
-      screen.getByRole("button", { name: "もう一度投票する" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "決定する付箋を選ぶ" }),
-    ).toBeDisabled();
+
+  it("台のはんこを押すとそのモードへ、持っているはんこをもう一度押すと通常へ戻す", () => {
+    const { props } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "除外" }));
+    expect(props.onModeChange).toHaveBeenLastCalledWith("exclude");
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
+    expect(props.onModeChange).toHaveBeenLastCalledWith("normal");
+    fireEvent.click(screen.getByRole("button", { name: "通常" }));
+    expect(props.onModeChange).toHaveBeenLastCalledWith("normal");
   });
-  it("参加者へ操作を出さず、候補0件の待機を案内する", () => {
-    setup({ candidateCount: 0 });
+
+  it("台には決選投票を置かない", () => {
+    setup();
     expect(
-      screen
-        .getAllByRole("button")
-        .every((button) => button.hasAttribute("disabled")),
-    ).toBe(true);
+      screen.queryByRole("button", { name: /決選投票|もう一度投票/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("候補が0件のときは決定のはんこを押せず、戻し方を案内する", () => {
+    setup({ candidateCount: 0, mode: "normal" });
     expect(screen.getByRole("status")).toHaveTextContent("候補がありません");
+    expect(screen.getByRole("button", { name: "決定" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "除外" })).toBeEnabled();
   });
-  it("採用後は確定の取消だけを出し再投票は出さない", () => {
+
+  it("決選投票の付箋を選んでいる間は、台の代わりに案内・枚数・やめる・始めるを出す", () => {
+    const onStart = vi.fn();
+    const onCancel = vi.fn();
+    setup({ runoffPicking: { count: 3, onStart, onCancel } });
+    expect(
+      screen.queryByRole("group", { name: "モード" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("決選投票に使う付箋を選んでください"),
+    ).toBeVisible();
+    expect(screen.getByText("3枚")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "始める" }));
+    expect(onStart).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "やめる" }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("始めて予告が出ている間は、やめるも始めるも押せない（止めるのは予告の「まって！」）", () => {
+    setup({
+      disabled: true,
+      runoffPicking: { count: 3, onStart: vi.fn(), onCancel: vi.fn() },
+    });
+    expect(screen.getByRole("button", { name: "やめる" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "始める" })).toBeDisabled();
+  });
+
+  it.each([0, 1])("選んだ付箋が%i枚では始められない", (count) => {
+    const onStart = vi.fn();
+    setup({ runoffPicking: { count, onStart, onCancel: vi.fn() } });
+    expect(screen.getByRole("button", { name: "始める" })).toBeDisabled();
+  });
+
+  it("採用後は確定の取消だけを出し、台は出さない", () => {
     const { props } = setup({ decisionContent: "確定した課題" });
     fireEvent.click(screen.getByRole("button", { name: "確定を取り消す" }));
     expect(props.onClearDecision).toHaveBeenCalledOnce();
     expect(
-      screen.queryByRole("button", { name: "もう一度投票する" }),
+      screen.queryByRole("group", { name: "モード" }),
     ).not.toBeInTheDocument();
     expect(screen.getByText("確定した課題")).toBeVisible();
+  });
+
+  it("通信が切れている間は台を押せない", () => {
+    setup({ disabled: true });
+    for (const name of ["通常", "決定", "除外"])
+      expect(screen.getByRole("button", { name })).toBeDisabled();
   });
 });

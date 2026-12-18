@@ -2,7 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { type PointerEvent, useRef, useState } from "react";
-import { GRAPH_ROOT_ID, type GraphResponse } from "@/contracts/outcome-graph";
+import {
+  GRAPH_ROOT_ID,
+  type GraphAnchor,
+  type GraphResponse,
+} from "@/contracts/outcome-graph";
 import { cn } from "@/lib/utils";
 import {
   type GraphBoardLayout,
@@ -17,6 +21,7 @@ import {
 } from "../molecules/graph-card-body";
 
 type Point = { x: number; y: number };
+type Rect = Point & { width: number; height: number };
 
 export type ContinuationGraphLayerProps = {
   graph: GraphResponse;
@@ -36,6 +41,8 @@ export type ContinuationGraphLayerProps = {
   onDraggingChange?: (dragging: boolean) => void;
   /** 成果に足した画面の絵の場所。絵のある画面のカードに小さく出す。 */
   imageSrcOf?: (cardId: string) => string;
+  /** 選んだ物（付箋・画面・PRD など）の今の枠。選んだ物から頼んだカードへの線をそこから出す。 */
+  anchorBoxOf?: (key: GraphAnchor) => Rect | null;
 };
 
 // これより小さく動いたときは、押しただけとみなす（画面の px）。
@@ -93,6 +100,7 @@ export function ContinuationGraphLayer({
   onMove,
   onDraggingChange,
   imageSrcOf,
+  anchorBoxOf,
 }: ContinuationGraphLayerProps) {
   const t = useTranslations("app.continuationGraph");
   const labelOf = useGraphCardLabel();
@@ -174,7 +182,28 @@ export function ContinuationGraphLayer({
     const to = placed.get(card.id);
     if (!to) return [];
     const end = { x: to.x, y: to.y + EDGE_ANCHOR_Y };
-    return card.parents.flatMap((parent) => {
+    // 付箋や画面を選んで頼んだカードは、根でなく選んだ物の右から線を出す。選んだ物がどれも無くなっていれば根から出す。
+    const anchorBoxes = (card.anchors ?? []).map(
+      (key) => [key, anchorBoxOf?.(key) ?? null] as const,
+    );
+    const anchorEdges = card.parents.includes(GRAPH_ROOT_ID)
+      ? anchorBoxes.flatMap(([key, box]) =>
+          box
+            ? [
+                {
+                  id: `${key}->${card.id}`,
+                  d: edgePath(
+                    { x: box.x + box.width, y: box.y + box.height / 2 },
+                    end,
+                  ),
+                  onPath: path.has(card.id),
+                },
+              ]
+            : [],
+        )
+      : [];
+    const parentEdges = card.parents.flatMap((parent) => {
+      if (parent === GRAPH_ROOT_ID && anchorEdges.length > 0) return [];
       const from =
         parent === GRAPH_ROOT_ID
           ? layout.root
@@ -195,6 +224,7 @@ export function ContinuationGraphLayer({
           : edgePath(from, end);
       return [{ id: `${parent}->${card.id}`, d, onPath }];
     });
+    return [...anchorEdges, ...parentEdges];
   });
 
   return (
@@ -246,6 +276,16 @@ export function ContinuationGraphLayer({
                 onPointerUp={endDrag}
                 onPointerCancel={endDrag}
                 data-board-pick={`graph:${card.id}`}
+                onKeyDown={(event) => {
+                  // Shift + Enter・Space で、ほかの物と一緒に選ぶ（盤面の Shift + クリックと同じ）。
+                  if (
+                    event.shiftKey &&
+                    (event.key === "Enter" || event.key === " ")
+                  ) {
+                    event.preventDefault();
+                    onSelect(card.id, true, true);
+                  }
+                }}
                 onClick={(event) => {
                   if (suppressClick.current === card.id) {
                     suppressClick.current = null;

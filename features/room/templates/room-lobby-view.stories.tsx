@@ -68,6 +68,15 @@ export const HostSolo: Story = {
   args: { members: buildMembers(1, ME) },
 };
 
+export const HostSoloWithAiInvite: Story = {
+  name: "操作中の参加者・1 人・AI の空き席とキャラの名乗り",
+  args: {
+    members: buildMembers(1, ME),
+    onInviteAi: fn(),
+    introduceCharacter: true,
+  },
+};
+
 export const HostSix: Story = {
   name: "操作中の参加者・6 人",
   args: { members: buildMembers(6, ME) },
@@ -266,6 +275,7 @@ export const AvatarChanging: Story = {
 export const HostFour: Story = {
   name: "円卓風・4人",
   args: {
+    onInviteAi: fn(),
     members: buildLobbyMembers(4, ME),
     roomName: buildRoomNameControls({ name: "チームのアイデア会議" }),
     displayName: {
@@ -282,9 +292,16 @@ export const HostFour: Story = {
   },
 };
 
+// 左端の顔が背景の飾りに最も近づく並び。名前・「あなた」が飾りに重ならないことを見る。
+export const HostThreeWithAiInvite: Story = {
+  name: "操作中の参加者・3 人・AI の空き席",
+  args: { ...HostFour.args, members: buildLobbyMembers(3, ME) },
+};
+
 export const HostTwenty: Story = {
   name: "最大20人",
   args: {
+    onInviteAi: fn(),
     ...HostFour.args,
     members: buildLobbyMembers(20, ME),
   },
@@ -345,6 +362,23 @@ export const RecipeConsulted: Story = {
       pending: false,
       failed: false,
       disabled: false,
+      consult: fn(),
+      apply: fn(),
+      applyDisabled: false,
+      currentRecipeId: null,
+    },
+  },
+};
+
+// 2 回とも返事が来ずに使い切った後。押せない相談の欄は出さず、見本のチップから選ぶ。
+export const RecipeConsultUsedUp: Story = {
+  name: "AI の相談を使い切った後（返事なし）",
+  args: {
+    recipeConsult: {
+      state: { remaining: 0, consultations: [] },
+      pending: false,
+      failed: false,
+      disabled: true,
       consult: fn(),
       apply: fn(),
       applyDisabled: false,

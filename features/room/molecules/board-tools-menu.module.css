@@ -2,14 +2,6 @@
   width: 200px;
   padding: 6px;
 }
-.group {
-  min-width: 0;
-}
-.heading {
-  padding: 4px 8px 6px;
-  font-size: 12px;
-  color: var(--ib-color-muted);
-}
 .item {
   display: flex;
   align-items: center;
@@ -26,13 +18,11 @@
 .item:hover {
   background: var(--ib-color-surface-muted);
 }
-.item:has(:focus-visible),
 .item:focus-visible {
   outline: 2px solid var(--ib-color-primary);
   outline-offset: -2px;
 }
 /* メニューの行に破線の枠は合わないので、押せない間は薄くするだけにする。 */
-.item[data-disabled],
 .item[aria-disabled]:not([aria-busy]) {
   opacity: 0.5;
   cursor: default;
@@ -42,26 +32,10 @@
   cursor: default;
   background: none;
 }
-.check {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  color: var(--ib-color-state-select);
-}
-.check svg {
-  width: 16px;
-  height: 16px;
-}
 @media (pointer: coarse) {
   .item {
     min-height: 44px;
   }
-}
-.separator {
-  margin: 6px 0;
-  border: 0;
-  border-top: 1px solid var(--ib-color-line);
 }
 .status {
   padding: 0 8px;

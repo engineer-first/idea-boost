@@ -5,6 +5,8 @@
 //   を返すことを保証する（接続維持の挙動は workers/room-protocol.spec.ts）
 import { describe, expect, it } from "vitest";
 import { IDEA_MAP_SIZE_LEVEL_RANGE, NOTE_FONT_SIZE_RANGE } from "./board";
+import { BOARD_STROKE_LIMIT } from "./board-stroke";
+import { PRD_CARD_MAX_WIDTH, PRD_CARD_MIN_WIDTH } from "./canvas-continuation";
 import { buildLobbyPhase, buildPhaseStep } from "./phase.fixture";
 import {
   ClientMessageSchema,
@@ -17,6 +19,7 @@ import {
   NoteSchema,
   parseClientMessage,
   parseServerMessage,
+  RUNOFF_CANDIDATES_MAX,
   ServerMessageSchema,
   TimerStateSchema,
 } from "./room-protocol";
@@ -601,24 +604,17 @@ describe("ServerMessageSchema", () => {
     ).toEqual({ type: "decision:updated", decision: null });
   });
 
-  it("adoption-focus:updated は共有中の候補IDと解除の null を受け入れる", () => {
-    const noteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  // 「決定する」モードは各自の画面だけが持つ。モードで見ている候補は配らない。
+  it("adoption-focus:updated は配る形に含めない", () => {
     expect(
-      ServerMessageSchema.parse({
+      ServerMessageSchema.safeParse({
         type: "adoption-focus:updated",
-        noteId,
-      }),
-    ).toEqual({ type: "adoption-focus:updated", noteId });
-    expect(
-      ServerMessageSchema.parse({
-        type: "adoption-focus:updated",
-        noteId: null,
-      }),
-    ).toEqual({ type: "adoption-focus:updated", noteId: null });
+        noteId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      }).success,
+    ).toBe(false);
   });
 
-  it("snapshot は再接続用の一時的な採用フォーカスを受け入れる", () => {
-    const noteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  it("snapshot は決定するモードで見ている候補を載せない", () => {
     expect(
       ServerMessageSchema.parse({
         type: "snapshot",
@@ -627,13 +623,13 @@ describe("ServerMessageSchema", () => {
         phase: STEP_1_5,
 
         decision: null,
-        adoptionFocusNoteId: noteId,
+        adoptionFocusNoteId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         carryovers: [],
         completedVoterIds: [],
         timer: { status: "idle" },
         serverNow: 1_700_000_000_000,
       }),
-    ).toMatchObject({ adoptionFocusNoteId: noteId });
+    ).not.toHaveProperty("adoptionFocusNoteId");
   });
 
   it("member_joined を受け入れる", () => {
@@ -746,6 +742,27 @@ describe("ServerMessageSchema", () => {
       ServerMessageSchema.safeParse({
         type: "phase:notice",
         notice: { ...notice, trigger: "force" },
+        serverNow: 0,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("phase:notice の予告は長さの欄が無くても受け付け、負の長さは拒否する", () => {
+    // 長さは ADVANCE_NOTICE_MS で決まり、durationMs は古い画面のために残した欄。
+    const notice = {
+      noticeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      phaseRevision: 3,
+      trigger: "timer",
+      initiatorUserId: null,
+      endsAt: 5000,
+    };
+    expect(
+      ServerMessageSchema.parse({ type: "phase:notice", notice, serverNow: 0 }),
+    ).toEqual({ type: "phase:notice", notice, serverNow: 0 });
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "phase:notice",
+        notice: { ...notice, durationMs: -1 },
         serverNow: 0,
       }).success,
     ).toBe(false);
@@ -1320,6 +1337,7 @@ describe("ClientMessageSchema", () => {
     ).toBe(false);
   });
 
+  // 開いたままの古い画面が送ることがあるので、形だけ受けて RoomDO が捨てる。
   it("adoption-focus:update は UUID または null だけを受け入れ、認可情報を除去する", () => {
     const noteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     expect(
@@ -1603,6 +1621,96 @@ describe("反復の進行要求", () => {
       }
     },
   );
+});
+
+describe("決選投票の要求", () => {
+  const ids = [
+    "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  ];
+  const valid = {
+    type: "phase:runoff",
+    expectedPhase: STEP_1_2,
+    expectedRevision: 7,
+    candidateNoteIds: ids,
+  };
+
+  it("期待ステップ・revision・2 枚以上の候補を運ぶ", () => {
+    expect(ClientMessageSchema.parse(valid)).toEqual(valid);
+  });
+
+  it.each([
+    { candidateNoteIds: [] },
+    { candidateNoteIds: [ids[0]] },
+    { candidateNoteIds: [ids[0], ids[0]] },
+    { candidateNoteIds: [ids[0], "not-a-guid"] },
+    {
+      candidateNoteIds: Array.from(
+        { length: RUNOFF_CANDIDATES_MAX + 1 },
+        (_, index) =>
+          `aaaaaaaa-aaaa-4aaa-8aaa-${String(index).padStart(12, "0")}`,
+      ),
+    },
+    { candidateNoteIds: undefined },
+    { expectedRevision: undefined },
+    { expectedPhase: undefined },
+  ])("候補の数・形が合わない要求は通さない: %j", (override) => {
+    expect(
+      ClientMessageSchema.safeParse({ ...valid, ...override }).success,
+    ).toBe(false);
+  });
+
+  it.each([{ userId: USER_B }, { authorId: USER_B }, { roomId: USER_B }])(
+    "押した人や部屋はクライアントから指定できない: %j",
+    (extra) => {
+      expect(
+        ClientMessageSchema.safeParse({ ...valid, ...extra }).success,
+      ).toBe(false);
+    },
+  );
+
+  it("予告は決選投票の印を運べ、ほかの値は受け付けない", () => {
+    const notice = {
+      noticeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      phaseRevision: 3,
+      trigger: "member",
+      initiatorUserId: USER_A,
+      endsAt: 5000,
+      durationMs: 5000,
+      runoff: true,
+    };
+    expect(
+      ServerMessageSchema.parse({ type: "phase:notice", notice, serverNow: 0 }),
+    ).toEqual({ type: "phase:notice", notice, serverNow: 0 });
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "phase:notice",
+        notice: { ...notice, runoff: "yes" },
+        serverNow: 0,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("付箋は前の回の票の数を持てる", () => {
+    const note = buildNote({
+      id: ids[0],
+      authorId: USER_A,
+      previousVotes: { subjective: 2, objective: 3 },
+    });
+    expect(NoteSchema.parse(note).previousVotes).toEqual({
+      subjective: 2,
+      objective: 3,
+    });
+    expect(
+      NoteSchema.safeParse({
+        ...note,
+        previousVotes: { subjective: -1, objective: 0 },
+      }).success,
+    ).toBe(false);
+    expect(
+      NoteSchema.parse({ ...note, previousVotes: undefined }).previousVotes,
+    ).toBeUndefined();
+  });
 });
 
 describe("共有進行の境界", () => {
@@ -1977,6 +2085,30 @@ describe("フリーボードのペン", () => {
     ).toMatchObject({ type: "stroke:delete" });
   });
 
+  it("消しゴムの 1 なぞりで消す線と、取り消しで戻す線を、まとめて id で送れる", () => {
+    for (const type of ["stroke:erase", "stroke:restore"]) {
+      expect(
+        ClientMessageSchema.parse({ type, strokeIds: [stroke.id] }),
+      ).toMatchObject({ type, strokeIds: [stroke.id] });
+      expect(
+        ClientMessageSchema.safeParse({ type, strokeIds: [] }).success,
+      ).toBe(false);
+      expect(
+        ClientMessageSchema.safeParse({
+          type,
+          strokeIds: Array.from(
+            { length: BOARD_STROKE_LIMIT + 1 },
+            () => stroke.id,
+          ),
+        }).success,
+      ).toBe(false);
+      expect(
+        ClientMessageSchema.safeParse({ type, strokeIds: ["not-a-guid"] })
+          .success,
+      ).toBe(false);
+    }
+  });
+
   it("サーバーは描いた人つきの線と、消えた線の id を届ける", () => {
     const authorId = "22222222-2222-4222-8222-222222222222";
     expect(
@@ -2192,5 +2324,86 @@ describe("続きのキャンバスの成果の札（まとめマップ・次に�
         position: { item: "map", x: 1, y: 2, extra: true },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("続きのキャンバスの PRD の札の幅", () => {
+  it("下限から上限までの幅と左上の位置を受け付ける", () => {
+    for (const width of [PRD_CARD_MIN_WIDTH, 720, PRD_CARD_MAX_WIDTH])
+      expect(
+        parseClientMessage(
+          JSON.stringify({ type: "prd-card:resize", x: -40, y: 80, width }),
+        ),
+      ).toEqual({ type: "prd-card:resize", x: -40, y: 80, width });
+  });
+
+  it("下限より狭い・上限より広い・数でない幅と、幅の無い・余計な項目のある形は弾く", () => {
+    for (const message of [
+      { type: "prd-card:resize", x: 0, y: 0, width: PRD_CARD_MIN_WIDTH - 1 },
+      { type: "prd-card:resize", x: 0, y: 0, width: PRD_CARD_MAX_WIDTH + 1 },
+      { type: "prd-card:resize", x: 0, y: 0, width: "720" },
+      { type: "prd-card:resize", x: 0, y: 0, width: Number.NaN },
+      { type: "prd-card:resize", x: 0, y: 0 },
+      { type: "prd-card:resize", x: 0, y: 0, width: 720, height: 900 },
+    ])
+      expect(parseClientMessage(JSON.stringify(message))).toBeNull();
+  });
+
+  it("札の位置の知らせは今までの形のままで、札の中に幅を入れた形は弾く（幅を知らない前の版の画面が読める形を保つ）", () => {
+    expect(
+      parseServerMessage(
+        JSON.stringify({ type: "prd-card:updated", card: { x: 1, y: 2 } }),
+      ),
+    ).toEqual({ type: "prd-card:updated", card: { x: 1, y: 2 } });
+    expect(
+      parseServerMessage(
+        JSON.stringify({
+          type: "prd-card:updated",
+          card: { x: 1, y: 2, width: 720 },
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  it("幅の知らせは位置と幅を別の項目で持ち、範囲外の幅・幅の無い形は弾く", () => {
+    const resized = {
+      type: "prd-card:resized",
+      card: { x: 1, y: 2 },
+      width: 720,
+    };
+    expect(parseServerMessage(JSON.stringify(resized))).toEqual(resized);
+    for (const message of [
+      { ...resized, width: PRD_CARD_MIN_WIDTH - 1 },
+      { ...resized, width: PRD_CARD_MAX_WIDTH + 1 },
+      { type: "prd-card:resized", card: { x: 1, y: 2 } },
+      { type: "prd-card:resized", card: { x: 1, y: 2, width: 720 } },
+    ])
+      expect(parseServerMessage(JSON.stringify(message))).toBeNull();
+  });
+
+  it("入室時の状態は、札の幅を札とは別の項目で持つ。札の中に幅を入れた形は弾く", () => {
+    const snapshot = {
+      type: "snapshot",
+      notes: [],
+      members: [],
+      phase: { kind: "free" },
+      decision: null,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: 1_700_000_000_000,
+      prdCard: { x: 1, y: 2 },
+    };
+    expect(
+      ServerMessageSchema.parse({ ...snapshot, prdCardWidth: 720 }),
+    ).toMatchObject({ prdCard: { x: 1, y: 2 }, prdCardWidth: 720 });
+    expect(ServerMessageSchema.parse(snapshot)).not.toHaveProperty(
+      "prdCardWidth",
+    );
+    for (const broken of [
+      { ...snapshot, prdCard: { x: 1, y: 2, width: 720 } },
+      { ...snapshot, prdCardWidth: PRD_CARD_MAX_WIDTH + 1 },
+    ])
+      expect(ServerMessageSchema.safeParse(broken).success).toBe(false);
   });
 });

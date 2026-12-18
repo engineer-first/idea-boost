@@ -56,6 +56,24 @@ const position = z
   .min(-GRAPH_POSITION_LIMIT)
   .max(GRAPH_POSITION_LIMIT);
 
+/**
+ * 続きのキャンバスで選んで頼んだ、盤面の物の鍵（features/room/logic/board-ask.ts の BoardPickKey と同じ形）。
+ * 付箋 note:<id>、貼った画面 image:<id>、PRD の札 prd、まとめマップ outcome:map、次に試すこと outcome:nextSteps、
+ * 決定カード decision:<フェーズ>。頼んだカードへの線をこの物から出す。中身は持たない（中身は context）。
+ */
+export const GraphAnchorSchema = z
+  .string()
+  .regex(
+    /^(?:(?:note|image):[0-9A-Za-z-]{1,64}|prd|outcome:(?:map|nextSteps)|decision:[123])$/,
+  );
+export const GraphAnchorsSchema = z
+  .array(GraphAnchorSchema)
+  .min(1)
+  .max(GRAPH_CONTEXT_ITEMS_MAX)
+  .refine((keys) => new Set(keys).size === keys.length, {
+    message: "同じ物は 1 回だけ選べます。",
+  });
+
 export const GraphAnswerSchema = z.object({
   body: z.string().max(CARD_ANSWER_MAX),
   /** AI が名乗ったモデル名。分からなければ null。 */
@@ -63,6 +81,8 @@ export const GraphAnswerSchema = z.object({
   answeredAt: z.number(),
   /** 自分の AI が答えたか。ほかの人の ID は返さない。 */
   mine: z.boolean(),
+  /** 人が直した回答。AI の回答（body）は消さずに残し、画面と AI に渡す経路ではこちらを使う。 */
+  edited: z.string().max(CARD_ANSWER_MAX).optional(),
 });
 /** モックアップの画面のカードだけが持つ中身。画像そのものは別の場所で読む（グラフを軽く保つ）。 */
 export const GraphMockupSchema = z.object({
@@ -88,6 +108,8 @@ export const GraphCardSchema = z.object({
   mine: z.boolean(),
   /** mockup のカードだけが持つ。 */
   mockup: GraphMockupSchema.optional(),
+  /** 盤面の物を選んで頼んだカードだけが持つ。線をこの物から出す。 */
+  anchors: z.array(GraphAnchorSchema).optional(),
 });
 export const GraphResponseSchema = z.object({
   expiresAt: z.number(),
@@ -124,7 +146,7 @@ export const GraphContextSchema = z
   )
   // PRD は読むときに今の全文へ差し替えるので、1 枚のカードに 1 つまで。
   .refine((items) => items.filter((item) => item.kind === "prd").length <= 1, {
-    message: "PRD は 1 つまで添えられます。",
+    message: "企画書は 1 つまで添えられます。",
   });
 
 /** 画面から人が書く操作。回答は各自の AI（MCP）だけが書く。 */
@@ -137,6 +159,8 @@ export const GraphCreateCardSchema = z.strictObject({
   y: position,
   /** 続きのキャンバスで選んで添えた物。置いた人の AI にだけ渡す。 */
   context: GraphContextSchema.optional(),
+  /** 選んだ盤面の物の鍵。線をこの物から出す。全員に返す。 */
+  anchors: GraphAnchorsSchema.optional(),
 });
 export const GraphMoveCardSchema = z.strictObject({
   action: z.literal("move"),
@@ -163,11 +187,18 @@ export const GraphLikedSchema = z.strictObject({
   cardId: GraphCardIdSchema,
   liked: z.string().trim().max(GRAPH_MOCKUP_LIKED_MAX),
 });
+/** AI の回答を人が直す。閲覧者の誰でも直せ、AI の回答は消さない。 */
+export const GraphEditSchema = z.strictObject({
+  action: z.literal("edit"),
+  cardId: GraphCardIdSchema,
+  body: z.string().trim().min(1).max(CARD_ANSWER_MAX),
+});
 export const GraphActionSchema = z.discriminatedUnion("action", [
   GraphCreateCardSchema,
   GraphMoveCardSchema,
   GraphCreateMockupSchema,
   GraphLikedSchema,
+  GraphEditSchema,
 ]);
 
 /** AI に渡す経路の 1 歩。根から選んだカードの手前まで、共有の祖先は 1 回だけ並ぶ。 */
@@ -209,3 +240,4 @@ export type GraphPathStep = z.infer<typeof GraphPathStepSchema>;
 export type GraphCardContext = z.infer<typeof GraphCardContextSchema>;
 export type GraphContextItemKind = z.infer<typeof GraphContextItemKindSchema>;
 export type GraphContextItem = z.infer<typeof GraphContextItemSchema>;
+export type GraphAnchor = z.infer<typeof GraphAnchorSchema>;

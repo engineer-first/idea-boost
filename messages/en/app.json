@@ -192,6 +192,12 @@
     "editDisplayName": "Change display name",
     "about": "About Idea Boost",
     "deleteAccount": "Delete account",
+    "deleteAccountTitle": "Delete your account?",
+    "deleteAccountDescription": "This removes your sign-in details, your private notes, and your room history. Sticky notes you shared stay in the room. This can't be undone.",
+    "deleteAccountConfirm": "Delete",
+    "deleteAccountCancel": "Cancel",
+    "deleteAccountFailed": "Your account couldn't be deleted. Check your connection and try again.",
+    "deleteAccountReload": "Your sign-in has changed. Reload the page.",
     "guestSignOut": "Remove my identity from this browser",
     "logout": "Sign out"
   },
@@ -209,10 +215,9 @@
     "roomFallback": "Room lobby",
     "unsetTheme": "No topic set",
     "editTheme": "Edit topic",
-    "readyHeadingFirst": "Once everyone is here,",
+    "readyHeadingFirst": "When you're ready,",
     "readyHeadingSecond": "let's get started.",
     "memberHeading": "Participants",
-    "waiting": "Waiting for participants to join.",
     "inviteHeadingFirst": "Invite",
     "inviteHeadingSecond": "your team",
     "inviteCode": "Invitation code",
@@ -223,7 +228,8 @@
     "privacyLink": "Storage and privacy (opens in a new tab)",
     "leaving": "Leaving…",
     "leave": "Leave room",
-    "memberCount": "{count, plural, one {# participant} other {# participants}}"
+    "memberCount": "{count, plural, one {# participant} other {# participants}}",
+    "characterIntro": "I'm {name}. I'll guide you through the steps."
   },
   "connection": {
     "disconnected": "Connection lost",
@@ -239,7 +245,7 @@
     "doStep": "Complete the task for each step",
     "anyone": "Anyone can click",
     "anyoneAfter": "",
-    "notice": "A 5-second notice appears. Click",
+    "notice": "A {seconds}-second notice appears. Click",
     "noticeAfter": "to stop it.",
     "next": "Next step",
     "total": "{phases, plural, one {# phase} other {# phases}} · about {minutes} min",
@@ -259,8 +265,7 @@
       "legend": "How to run",
       "flow": "From challenge to idea",
       "ideas": "Ideas only",
-      "free": "Free board",
-      "freeHint": "Notes appear on everyone's board as soon as you write them. The app places them for you."
+      "free": "Free board"
     },
     "skipStep": "Remove {step}",
     "skipStepShort": "Remove this step",
@@ -349,7 +354,9 @@
     "inviteCode": "Invitation code",
     "feedback": "Feedback",
     "backHome": "Back to home",
-    "renameMember": "Change {name}'s display name"
+    "renameMember": "Change {name}'s display name",
+    "foldStepBar": "Collapse the steps",
+    "unfoldStepBar": "Show the steps"
   },
   "boardLocation": {
     "currentLocation": "Current step",
@@ -358,8 +365,6 @@
     "open": "open",
     "close": "close",
     "next": "Next: ",
-    "progressLabel": "Progress through all steps",
-    "progressText": "Step {current} of {total}: {step}",
     "flowAria": "Roadmap and steps",
     "phaseTabs": "Steps in the three phases",
     "phaseTabLabel": "Steps in {phase}",
@@ -367,7 +372,6 @@
     "completed": "Completed",
     "current": "Current",
     "waiting": "Waiting to start",
-    "free": "Free board",
     "phaseNames": {
       "1": "Challenge",
       "2": "Question",
@@ -426,7 +430,7 @@
       "3-4": "Vote on ideas",
       "3-5": "Choose an idea"
     },
-    "trailOpenFlow": "{phase}: open the full roadmap",
+    "trailOpenFlow": " (now {phase}): open the full roadmap",
     "trailSteps": "Steps in {phase}",
     "openGuide": "Open the guide for “{step}”",
     "guideTitle": "See how this step works",
@@ -492,9 +496,11 @@
     "whoMember": "{name} is moving everyone on",
     "whoSelf": "You are moving everyone on",
     "whoVotes": "Everyone has finished voting",
+    "whoSharing": "Everyone has finished sharing",
     "whoTimer": "Time is up",
     "nextLead": "Next",
     "nextStep": "{number} {name}",
+    "runoffStep": "Runoff vote",
     "secondsLeft": "{seconds} seconds left",
     "hold": "Wait!",
     "extend": "+1 min",
@@ -545,7 +551,6 @@
     "confirmed": "One {target} selected",
     "undo": "Undo selection",
     "modeTitle": "Decide mode",
-    "clickToSelect": "Select the {target} to decide",
     "cancel": "Cancel selection",
     "cancelLabel": "Cancel",
     "chooseNote": "Choose the {target} to decide",
@@ -573,9 +578,7 @@
     "excludedNote": "Excluded sticky note",
     "note": "Sticky note",
     "voteOnNote": "Sticky note (place {sticker})",
-    "decideHintClick": "Click to decide",
-    "decideHintKeyboard": "Press Enter to decide",
-    "decideHintTap": "Tap again to decide"
+    "previousVotes": "Previous vote"
   },
   "boardVote": {
     "palette": "Voting palette",
@@ -937,8 +940,7 @@
     "steps": {
       "nav": "Outcome steps",
       "idea": "Idea",
-      "mockup": "Mockup",
-      "canvas": "AI & PRD"
+      "mockup": "Mockup"
     },
     "tools": "Next steps and validation tools"
   },
@@ -951,12 +953,6 @@
     "unavailable": "The viewing period has ended, or you aren’t one of the people who can view this outcome.",
     "sceneLoadFailed": "Couldn’t load this moment.",
     "retry": "Retry",
-    "recordTitle": "Record details",
-    "timeZone": "Japan time",
-    "completedAt": "Completed",
-    "expiresAt": "Viewable until",
-    "readOnly": "Read-only",
-    "reopenPath": "Reopen: Home > Past outcomes",
     "historyToggle": "See how you got here",
     "sceneLabel": "Moment to look back on",
     "sceneLoading": "Loading this moment…",
@@ -975,7 +971,6 @@
       "missing": "This moment wasn’t recorded.",
       "before-recording": "This room is from before recording was added."
     },
-    "recordLabel": "Record of the finished room",
     "board": {
       "empty": "There were no shared sticky notes at this moment.",
       "fullText": "Full text of sticky notes",
@@ -1246,15 +1241,21 @@
     "note": "Note",
     "label": "What to give the AI",
     "remove": "Remove {item}",
-    "rest": "{count} more"
+    "rest": "{count} more",
+    "bubble": "Ask AI",
+    "count": "{count, plural, one {# item} other {# items}}",
+    "send": "Ask AI",
+    "memo": "Place as a memo",
+    "addHint": "Shift-click other items to hand them over together."
   },
   "prdCard": {
     "tool": "PRD",
+    "toolMark": "PRD",
     "toolHint": "Place or show the PRD card",
     "title": "PRD",
     "closeSide": "Close side panel",
-    "lead": "This is the same document as the PRD on the AI and PRD canvas. What you write here appears there at the same time.",
-    "move": "Move the PRD card",
+    "lead": "This is the outcome's PRD. What you write here appears for everyone who has it open at the same time.",
+    "resize": "PRD card size",
     "select": "Select the PRD",
     "empty": "Not written yet",
     "byAi": "AI",
@@ -1313,17 +1314,10 @@
     },
     "imageAlt": "Screen: {title}"
   },
-  "outcomeCanvas": {
-    "title": "Build the PRD with AI",
-    "lead": "Connect cards to work out the PRD with AI."
-  },
   "canvasContinuation": {
-    "entryTitle": "Continue on the canvas",
-    "entryLead": "Keep working on this outcome together on a canvas that starts with the problem, question, and idea you decided.",
-    "entryAction": "Open the follow-up canvas",
-    "entryPending": "Preparing the canvas…",
-    "entryFailed": "Could not open the canvas. Please try again.",
-    "backToOutcome": "Back to the outcome",
+    "openBoard": "Open the board",
+    "entryPending": "Preparing the board…",
+    "entryFailed": "Could not open the board. Please try again.",
     "cards": "Decisions carried over from the outcome",
     "phase1": "Problem",
     "phase2": "Question",
@@ -1364,6 +1358,11 @@
     },
     "place": "Place",
     "placeError": "Could not place the card. Please try again.",
+    "edit": "Edit",
+    "editField": "Edit the answer",
+    "editSave": "Save",
+    "editCancel": "Cancel",
+    "editError": "Couldn't save your edit. Please save again.",
     "moveError": "Could not move the card.",
     "merge": "Merge",
     "mergeHint": "Select more cards to pass them to the AI together.",
@@ -1377,7 +1376,6 @@
     "close": "Close",
     "model": "Answer by {model}",
     "canvasLabel": "Card canvas",
-    "open": "Build on the canvas",
     "after": "After {cards}",
     "controls": {
       "label": "View controls",
@@ -1567,6 +1565,7 @@
   },
   "boardSharing": {
     "yourTurn": "It’s your turn",
+    "yourTurnAlert": "It’s your turn!",
     "memberTurn": "It’s {name}’s turn",
     "memberDisconnected": "{name}’s connection was lost",
     "startingSoon": "Starting soon",
@@ -1633,6 +1632,7 @@
     "pause": "Pause",
     "resume": "Resume",
     "reset": "Reset",
+    "paused": "Paused",
     "voteStart": "Start voting",
     "voteEnd": "End voting",
     "decide": "Decision",
@@ -1645,6 +1645,7 @@
     "presentStart": "Start presentations",
     "presentStop": "Stop presentations",
     "investOption": "Invest after each presentation",
+    "investShort": "Invest",
     "investBudget": "Budget",
     "investBudgetChoice": "${amount}",
     "investBlockedByVote": "You can't start presentations with investing while voting",
@@ -1792,11 +1793,15 @@
     "redoDescription": "Redo the note move you just undid."
   },
   "boardPhaseLoop": {
-    "revote": "Vote again",
-    "confirmTitle": "Vote again on {count} candidates?",
-    "notesRemain": "Your notes will not be deleted.",
-    "cancel": "Cancel",
-    "confirm": "Clear previous votes and start again",
+    "runoff": "Runoff vote",
+    "runoffGuide": "Choose the notes for the runoff vote",
+    "runoffCount": "{count} notes",
+    "runoffCancel": "Cancel",
+    "runoffStart": "Start",
+    "modes": "Mode",
+    "modeNormal": "Normal",
+    "modeDecide": "Decide",
+    "modeExclude": "Exclude",
     "noCandidates": "There are no candidates. Open a dimmed note's menu and choose “Restore candidate.”"
   },
   "boardTimerSound": {
@@ -1806,7 +1811,8 @@
     "disabledTitle": "Timer sound: OFF (this device only)",
     "label": "Timer sound",
     "errorLabel": "Timer sound playback error",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "volume": "Notification volume"
   },
   "boardReaction": {
     "label": "Reactions",
@@ -1870,8 +1876,21 @@
     "sharingFinished": "Sharing is finished",
     "penTool": "Pen",
     "penToolHint": "Draw with a pen (P) or highlighter (Shift+P)",
+    "textTool": "Text",
+    "shapeTool": "Shapes",
     "voteTool": "Vote",
-    "voteToolHint": "Place stickers to vote. Press again to leave"
+    "voteToolHint": "Place stickers to vote. Press again to leave",
+    "commentTool": "Comment",
+    "commentToolHint": "Press a note to comment on it. Press again to leave",
+    "commentNoteLabel": "Comment on {content}",
+    "commentCount": "{count, plural, one {# comment} other {# comments}}",
+    "commentPanel": "Comments on this note",
+    "commentList": "Comments",
+    "commentInput": "Write a comment",
+    "commentPlaceholder": "Add a comment",
+    "commentSend": "Send comment",
+    "commentDelete": "Delete comment",
+    "commentLimit": "Up to {max} comments per note"
   },
   "boardMinimap": {
     "label": "Board map",
@@ -2049,7 +2068,9 @@
     "avatarConnectionLost": "Connection lost. Check the avatar again after reconnecting.",
     "avatarSendFailed": "Could not send the change. Check your connection and try again.",
     "avatarResultUnknown": "The result could not be confirmed. Check your current avatar and try again.",
-    "avatarGenericError": "Could not change the avatar. Please try again."
+    "avatarGenericError": "Could not change the avatar. Please try again.",
+    "inviteAi": "Add your AI",
+    "aiSeat": "AI"
   },
   "roomEntryPreview": {
     "participantCount": "{count, plural, one {# participant} other {# participants}}",
@@ -2223,7 +2244,7 @@
     "release": "Release for next step",
     "name": "Next step",
     "confirmTitle": "Move on to the next step?",
-    "confirmDescription": "Everyone will see a 5-second notice before the room moves on.",
+    "confirmDescription": "Everyone will see a {seconds}-second notice before the room moves on.",
     "confirm": "Move on",
     "cancel": "Cancel",
     "hint": "↑ Pull up, or tap to confirm"
@@ -2273,12 +2294,36 @@
         "8": "Thick"
       },
       "eraser": "Eraser",
-      "undo": "Undo my last line"
+      "undo": "Undo pen"
+    },
+    "shapes": {
+      "shapeToolbar": "Shape tools",
+      "textToolbar": "Text tools",
+      "kinds": {
+        "rect": "Rectangle",
+        "ellipse": "Ellipse",
+        "triangle": "Triangle",
+        "line": "Line",
+        "arrow": "Arrow"
+      },
+      "fill": "Light fill",
+      "sizes": {
+        "s": "Small text",
+        "m": "Medium text",
+        "l": "Large text"
+      },
+      "menu": "Shape and text actions",
+      "opacity": "Opacity",
+      "front": "Bring to front",
+      "back": "Send to back",
+      "delete": "Delete",
+      "layer": "Shapes and text",
+      "editor": "Text",
+      "undo": "Undo shape and text change",
+      "redo": "Redo shape and text change",
+      "redoName": "Redo"
     },
     "features": {
-      "legend": "Tools to use",
-      "pen": "Pen",
-      "hold": "Choose where to place",
       "menu": "More tools",
       "failed": "Couldn't change the tools.",
       "copyText": "Copy notes as text",
@@ -2287,8 +2332,7 @@
       "savePdf": "Save as PDF",
       "savePng": "Save as image",
       "saved": "Saved",
-      "saveFailed": "Couldn't save",
-      "branch": "Branches"
+      "saveFailed": "Couldn't save"
     },
     "selection": {
       "label": "Selected notes",
@@ -2305,10 +2349,12 @@
       "legend": "Note shape",
       "sticky": "Sticky note",
       "bubble": "Speech bubble",
-      "failed": "Could not change the note shape."
+      "failed": "Could not change the note shape.",
+      "sample": "Nice!"
     },
     "branch": {
       "grow": "Add a branch",
+      "growLeft": "Add a branch to the left",
       "growLabel": "Write on the new branch",
       "connect": "Connect with a branch (left note is the parent)",
       "disconnect": "Remove the branch",
@@ -2338,8 +2384,6 @@
     "loading": "Loading…",
     "loadFailed": "Could not load.",
     "retry": "Try again",
-    "none": "No other options",
-    "noRecord": "This step was not recorded",
     "count": " ({count})",
     "copiedShort": "Copied",
     "copyFailedShort": "Couldn't copy"
@@ -2356,8 +2400,8 @@
       "narrow": "AI"
     },
     "title": "Connect your own AI",
-    "lead": "Once connected, your AI reads your Idea Boost outcomes, drafts the PRD, and saves it here.",
-    "scope": "Your AI can read only the outcomes you can see, their PRD drafts, and the sticky notes shared on the board of a room it joins. It doesn't read names or anyone's unshared notes. Usage is paid under your own AI plan.",
+    "lead": "Once connected, your AI reads your outcomes, drafts the PRD, and saves it here.",
+    "scope": "Your AI reads only the outcomes and PRDs you can see, and the notes shared on the board of a room it joins. It doesn't read names or anyone's unshared notes. Usage is paid under your own AI plan.",
     "loading": "Checking connections…",
     "connected": "Connected",
     "disconnect": "Disconnect",
@@ -2365,7 +2409,7 @@
     "lastUsed": "{name} · last used {date}",
     "connectedOn": "{name} · connected {date}",
     "justConnected": "{name} is connected",
-    "none": "Not connected yet. Pick the AI you use.",
+    "none": "Not connected yet",
     "loadError": "Couldn't load your connections.",
     "retry": "Try again",
     "unavailable": "You can't connect your own AI in this environment.",
@@ -2499,12 +2543,11 @@
     }
   },
   "boardImages": {
-    "tool": "Image",
-    "toolHint": "Place images or screen code. You can also paste with ⌘V / Ctrl+V or drop files",
+    "tool": "Drop images",
     "layer": "Screens on the board",
     "label": "Screen {n}",
-    "codeLoading": "Loading the code screen…",
-    "codeError": "Could not load the code screen.",
+    "codeLoading": "Loading the screen…",
+    "codeError": "Could not load the screen.",
     "imageAlt": "Screen {n}",
     "arrange": "Line up",
     "delete": "Delete",
@@ -2514,8 +2557,9 @@
     "undo": "Undo the screen change",
     "notice": {
       "limit": "A board can hold up to 40 screens. Delete some before adding more.",
-      "format": "You can place PNG, JPEG, or WebP images, Stitch zips, and screen code.",
-      "too-large": "The image is too large to place.",
+      "format": "You can place images (PNG, JPEG, WebP, GIF, SVG, AVIF) and Stitch Code to Clipboard or .zip exports.",
+      "figma": "A copy for Figma cannot be pasted here. Use Export → Code to Clipboard or .zip.",
+      "too-large": "Too large to place.",
       "unavailable": "Screens can only be placed on a free board.",
       "failed": "Could not place the screen. Please try again."
     },
@@ -2545,9 +2589,9 @@
     "copyAndOpen": "Copy and open Stitch",
     "copyFailed": "Couldn't copy. Select the text in the box and copy it.",
     "openBlocked": "Couldn't open a new tab. <link>Open Stitch</link>",
-    "returnHint": "Capture the screen you made in Stitch with ⌃⇧⌘4 (Win+Shift+S on Windows), then paste it on this board with ⌘V or Ctrl+V.",
+    "returnHint": "In Stitch, choose Export → Code to Clipboard, then paste on this board with ⌘V or Ctrl+V. Drop a .zip onto the board.",
     "pasteHere": "Paste the screen from Stitch here with ⌘V or Ctrl+V",
-    "captureKeys": "Capture: ⌃⇧⌘4 on Mac, Win+Shift+S on Windows",
+    "captureKeys": "Export → Code to Clipboard. Drop a .zip",
     "closePasteGuide": "Close the paste guide",
     "copy": "Copy the prompt",
     "copied": "Copied.",
@@ -2615,5 +2659,17 @@
     "decided": "Decided",
     "board": "See the board",
     "started": "In progress"
+  },
+  "character": {
+    "name": "Hirame"
+  },
+  "freeBoardOffer": {
+    "write": "Start by writing what comes to mind on a note.",
+    "writeAction": "Write a note",
+    "vote": "{count} ideas so far. Ready to pick one?",
+    "voteAction": "Vote",
+    "timer": "Set a timer and come up with a few more?",
+    "timerAction": "Timer",
+    "close": "Close"
   }
 }

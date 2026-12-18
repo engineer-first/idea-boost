@@ -7,7 +7,11 @@ import type { RoomSetup } from "@/contracts/room-setup";
 import type { SkippableStepKey } from "@/contracts/skipped-steps";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { fitStepMinutes } from "../logic/fit-step-minutes";
-import { isPresetOrder, skippedStepsOf } from "../logic/flow-step-order";
+import {
+  flowStepsAfterStartPhaseChange,
+  isPresetOrder,
+  skippedStepsOf,
+} from "../logic/flow-step-order";
 import { LobbyFlowGuide } from "./lobby-flow-guide";
 import styles from "./room-setup-builder.module.css";
 
@@ -74,9 +78,18 @@ export function RoomSetupBuilder({
         boardMode={setup.boardMode}
         onBoardModeChange={(boardMode) => update({ boardMode })}
         startPhase={setup.startPhase}
-        // 始めるフェーズを変えると、並べ替えをやめる（ルームの開始待ちと同じ）。
+        // 始めるフェーズを変えると、並べ替えをやめる（ルームの開始待ちと同じ）。課題のグループ化を
+        // 外していない流れは、問いのグループ化を持つ並びに戻す。
         onStartPhaseChange={(startPhase) =>
-          update({ startPhase, steps: undefined })
+          setSetup((current) => ({
+            ...current,
+            startPhase,
+            steps:
+              flowStepsAfterStartPhaseChange(
+                current.skippedSteps,
+                startPhase,
+              ) ?? undefined,
+          }))
         }
         skippedSteps={setup.skippedSteps}
         onSkipToggle={toggleSkip}
@@ -96,8 +109,6 @@ export function RoomSetupBuilder({
         onIdeaMapSettingsChange={(ideaMapSettings) =>
           update({ ideaMapSettings })
         }
-        boardFeatures={setup.boardFeatures}
-        onBoardFeaturesChange={(boardFeatures) => update({ boardFeatures })}
         totalAction={
           <fieldset className={styles.fit}>
             <legend className={styles.fitLegend}>{t("legend")}</legend>

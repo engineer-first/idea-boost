@@ -3,6 +3,7 @@
 import { Maximize2, PanelRight, StickyNote } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 
 /** PRD の開き方。盤面の上の札・盤面の横・全画面。どれも同じ 1 つの文書を開く。 */
 export type PrdView = "board" | "side" | "full";
@@ -31,18 +32,18 @@ export function PrdViewSwitch({
       {views.map((view) => {
         const Icon = ICONS[view];
         return (
-          <Button
-            key={view}
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="min-h-11 min-w-11"
-            aria-label={t(view)}
-            title={t(view)}
-            onClick={() => onChange(view)}
-          >
-            <Icon aria-hidden="true" />
-          </Button>
+          <Hint key={view} label={t(view)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11"
+              aria-label={t(view)}
+              onClick={() => onChange(view)}
+            >
+              <Icon aria-hidden="true" />
+            </Button>
+          </Hint>
         );
       })}
     </div>

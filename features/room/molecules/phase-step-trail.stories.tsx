@@ -3,7 +3,10 @@ import { fn, userEvent, within } from "storybook/test";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { PhaseStepTrail } from "./phase-step-trail";
-import { SkippedStepsProvider } from "./skipped-steps-context";
+import {
+  SkippedStepsProvider,
+  StartPhaseProvider,
+} from "./skipped-steps-context";
 
 const meta = {
   title: "Room/PhaseStepTrail",
@@ -54,6 +57,42 @@ export const ArrangedRoom: Story = {
       <SkippedStepsProvider skippedSteps={[]} flowSteps={arranged}>
         <Story />
       </SkippedStepsProvider>
+    ),
+  ],
+};
+
+// 共有を終えて戻れる間は、終えた「個人」のタイルを青い枠と戻る印にして押せるようにする。
+export const RestartWriting: Story = {
+  args: {
+    phase: buildPhaseStep(3, 3),
+    restartWriting: {
+      resetKey: "1",
+      disabled: false,
+      pending: false,
+      onConfirm: fn(),
+    },
+  },
+};
+// 接続が切れているなどで戻れない間は、破線の枠と灰色の印にする。
+export const RestartWritingDisabled: Story = {
+  args: {
+    phase: buildPhaseStep(3, 3),
+    restartWriting: {
+      resetKey: "1",
+      disabled: true,
+      pending: false,
+      onConfirm: fn(),
+    },
+  },
+};
+// アイデアから始めた部屋は、上の段に通るフェーズ（アイデア）だけを並べる。
+export const IdeaStartRoom: Story = {
+  args: { phase: buildPhaseStep(2, 3) },
+  decorators: [
+    (Story) => (
+      <StartPhaseProvider startPhase={3}>
+        <Story />
+      </StartPhaseProvider>
     ),
   ],
 };

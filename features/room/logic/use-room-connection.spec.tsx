@@ -180,11 +180,15 @@ describe("useRoomConnection", () => {
       }),
     );
     expect(first).not.toHaveBeenCalled();
-    expect(second).toHaveBeenCalledWith({
-      type: "phase:updated",
-      phaseRevision: 0,
-      phase: buildPhaseStep(2),
-    });
+    // 届いた時刻を添えて渡す（サーバーの時計との差を測るため）。
+    expect(second).toHaveBeenCalledWith(
+      {
+        type: "phase:updated",
+        phaseRevision: 0,
+        phase: buildPhaseStep(2),
+      },
+      expect.any(Number),
+    );
   });
 
   it("send はクライアントへ委譲される", () => {

@@ -182,7 +182,6 @@ it("旧接続の操作単位cleanupを受信しても新接続のdrag表示を�
       type: "notes:move-ended",
       operationId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     },
-    { type: "adoption-focus:updated", noteId: null },
   ];
   const after = cleanup.reduce(
     (cursors, message) =>

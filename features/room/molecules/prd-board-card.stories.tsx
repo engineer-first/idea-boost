@@ -7,7 +7,7 @@ const meta = {
   component: PrdBoardCard,
   decorators: [
     (Story) => (
-      <div className="relative h-[480px] w-[440px] bg-canvas">
+      <div className="relative h-[820px] w-[660px] bg-canvas">
         <Story />
       </div>
     ),
@@ -47,14 +47,43 @@ const meta = {
     ],
     getZoom: () => 1,
     onMove: fn(),
+    onResize: fn(),
     onViewChange: fn(),
   },
 } satisfies Meta<typeof PrdBoardCard>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 節の名前と書いた文字の初め。AI が書いたままの節には印を添える。 */
+/** 節の名前と書いた文を全部出す（札の中は動かさず、中身に合わせて下へ伸びる）。AI が書いたままの節には印を添える。上の帯を引きずって動かし、角を引いて大きさを変える。 */
 export const Default: Story = { name: "書きかけ" };
+
+/** 角を引いて大きくした札。文字ごと同じ比で大きくなり、折り返しは変わらない。 */
+export const Resized: Story = { name: "大きくした", args: { width: 540 } };
+
+/** 盤面を小さく見ているときの札。角のつまみは画面の上で同じ大きさのまま、上の帯のボタンと見出しに被らない。 */
+export const ZoomedOut: Story = {
+  name: "盤面を小さく見ている",
+  args: { zoom: 0.5, getZoom: () => 0.5, onSelect: fn() },
+  decorators: [
+    (Story) => (
+      <div className="origin-top-left scale-50">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+/** 大きさを変えられないとき（スマホ縦）。角のつまみを出さない。 */
+export const NotResizable: Story = {
+  name: "大きさを変えられない",
+  args: { onResize: undefined },
+};
+
+/** 横・全画面で開いていて節の一覧を出している間も、いま一緒に書いている人の名札を出す。 */
+export const WithPeers: Story = {
+  name: "一緒に書いている人",
+  args: { peers: [{ clientId: 2, name: "メンバーB", colorId: "green" }] },
+};
 
 export const Loading: Story = {
   name: "読み込み中",

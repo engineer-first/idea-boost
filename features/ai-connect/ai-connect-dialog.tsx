@@ -71,6 +71,14 @@ export type AiConnectDialogProps = {
 
 type CopyResult = { key: string; ok: boolean } | null;
 
+// 道具のカードは、カード全体を 1 つの押せる面にする。枠を重ねず、淡い面とホバーの濃さで押せると示す。
+// フォーカスは枠が無いぶん、不透明な主色の線（白に 3:1 以上）で外側に示す。
+const TILE =
+  "flex h-full min-h-11 w-full min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-xl bg-muted p-3 text-left transition-colors outline-none hover:bg-[color-mix(in_oklab,var(--muted),var(--foreground)_6%)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[picked=true]:bg-primary-soft";
+// 面の中で「押すと何が起きるか」を示す行。ボタンの枠の代わりに主色の文字とアイコンで示す。
+const TILE_ACTION =
+  "mt-auto inline-flex items-center gap-1.5 pt-2 text-base font-semibold text-primary [&_svg]:size-4 [&_svg]:shrink-0";
+
 async function writeClipboard(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -179,7 +187,7 @@ export function AiConnectDialog({
         {data?.signInRequired ? null : (
           <div
             role="status"
-            className="rounded-lg bg-muted px-4 py-3 text-base"
+            className="text-base"
             data-testid="ai-connect-status"
           >
             {state.status === "loading" ||
@@ -249,7 +257,7 @@ export function AiConnectDialog({
                 </ul>
               </div>
             ) : (
-              <span>{t("none")}</span>
+              <span className="text-muted-foreground">{t("none")}</span>
             )}
           </div>
         )}
@@ -273,7 +281,7 @@ export function AiConnectDialog({
               <h3 id={toolsHeadingId} className="text-base font-bold">
                 {t("toolsHeading")}
               </h3>
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-x-3 sm:grid-cols-2 lg:grid-cols-3">
                 {AI_CONNECT_TOOL_IDS.map((id) => {
                   const tool = aiConnectTool(id, url);
                   const name = tools(`${id}.name`);
@@ -283,92 +291,80 @@ export function AiConnectDialog({
                     <li
                       key={id}
                       data-testid={`ai-connect-tool-${id}`}
-                      data-picked={isPicked || undefined}
-                      className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 data-[picked=true]:border-state-select"
+                      className="row-span-2 grid min-w-0 grid-rows-subgrid"
                     >
-                      <div className="min-w-0">
-                        <p className="text-base font-bold">{name}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {tools(`${id}.sub`)}
-                        </p>
-                      </div>
-                      <div className="mt-auto">
-                        {tool.install ? (
-                          <Button
-                            asChild
-                            variant="outline"
-                            className="min-h-11 w-full"
-                          >
-                            <a
-                              href={tool.install.href}
-                              onClick={() => {
-                                setPicked(id);
-                                onToolAction?.(id, "install");
-                              }}
-                            >
-                              {t("installIn", { tool: name })}
-                              <ExternalLink aria-hidden="true" />
-                            </a>
-                          </Button>
-                        ) : tool.open && tool.copy ? (
-                          <Button
-                            asChild
-                            variant="outline"
-                            className="min-h-11 w-full"
-                          >
-                            <a
-                              href={tool.open.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => {
-                                setPicked(id);
-                                onToolAction?.(id, "open");
-                                // 開く操作と同じ 1 回の押下でコピーする（リンクは止めない）。
-                                const text = tool.copy?.text ?? "";
-                                void copy(key, text, id, "url", "card");
-                              }}
-                            >
-                              <Copy aria-hidden="true" />
-                              {t("copyAndOpen")}
-                            </a>
-                          </Button>
-                        ) : tool.copy ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="min-h-11 w-full"
-                            onClick={() => {
-                              setPicked(id);
-                              onToolAction?.(id, "copy");
-                              const snippet = tool.copy;
-                              if (snippet)
-                                void copy(
-                                  key,
-                                  snippet.text,
-                                  id,
-                                  snippet.kind,
-                                  "card",
-                                );
-                            }}
-                          >
+                      {tool.install ? (
+                        <a
+                          href={tool.install.href}
+                          data-picked={isPicked || undefined}
+                          className={TILE}
+                          onClick={() => {
+                            setPicked(id);
+                            onToolAction?.(id, "install");
+                          }}
+                        >
+                          <ToolName name={name} sub={tools(`${id}.sub`)} />
+                          <span className={TILE_ACTION}>
+                            {t("installIn", { tool: name })}
+                            <ExternalLink aria-hidden="true" />
+                          </span>
+                        </a>
+                      ) : tool.open && tool.copy ? (
+                        <a
+                          href={tool.open.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-picked={isPicked || undefined}
+                          className={TILE}
+                          onClick={() => {
+                            setPicked(id);
+                            onToolAction?.(id, "open");
+                            // 開く操作と同じ 1 回の押下でコピーする（リンクは止めない）。
+                            const text = tool.copy?.text ?? "";
+                            void copy(key, text, id, "url", "card");
+                          }}
+                        >
+                          <ToolName name={name} sub={tools(`${id}.sub`)} />
+                          <span className={TILE_ACTION}>
+                            <Copy aria-hidden="true" />
+                            {t("copyAndOpen")}
+                          </span>
+                        </a>
+                      ) : tool.copy ? (
+                        <button
+                          type="button"
+                          data-picked={isPicked || undefined}
+                          className={TILE}
+                          onClick={() => {
+                            setPicked(id);
+                            onToolAction?.(id, "copy");
+                            const snippet = tool.copy;
+                            if (snippet)
+                              void copy(
+                                key,
+                                snippet.text,
+                                id,
+                                snippet.kind,
+                                "card",
+                              );
+                          }}
+                        >
+                          <ToolName name={name} sub={tools(`${id}.sub`)} />
+                          <span className={TILE_ACTION}>
                             <Copy aria-hidden="true" />
                             {tool.copy.kind === "json"
                               ? t("copyJson")
                               : t("copyCommand")}
-                          </Button>
+                          </span>
+                        </button>
+                      ) : null}
+                      {/* 押した結果は面の外に置く。行ごとにそろえ、同じ行のほかの面を伸ばさない。 */}
+                      <div className="px-1 pt-1 pb-3 text-sm leading-6">
+                        <p aria-live="polite">{copyStatus(key)}</p>
+                        {isPicked ? (
+                          <p>{t("next", { text: tools(`${id}.next`) })}</p>
                         ) : null}
                       </div>
-                      <p
-                        aria-live="polite"
-                        className="min-h-0 text-sm leading-6"
-                      >
-                        {copyStatus(key)}
-                      </p>
-                      {isPicked ? (
-                        <p className="text-sm leading-6">
-                          {t("next", { text: tools(`${id}.next`) })}
-                        </p>
-                      ) : null}
                     </li>
                   );
                 })}
@@ -383,7 +379,7 @@ export function AiConnectDialog({
                   </h3>
                   <p className="text-sm leading-6">{t("listen.lead")}</p>
                 </div>
-                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
                   {AI_LISTEN_TOOL_IDS.map((id) => {
                     const name = tools(`${id}.name`);
                     const key = `listen-${id}`;
@@ -395,24 +391,25 @@ export function AiConnectDialog({
                       <li
                         key={id}
                         data-testid={`ai-listen-tool-${id}`}
-                        className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3"
+                        className="row-span-2 grid min-w-0 grid-rows-subgrid"
                       >
-                        <p className="text-base font-bold">{name}</p>
-                        <Button
+                        <button
                           type="button"
-                          variant="outline"
-                          className="min-h-11 w-full"
+                          className={TILE}
                           aria-label={t("listen.copy", { tool: name })}
                           onClick={() =>
                             void copy(key, command, id, "command", "listen")
                           }
                         >
-                          <Copy aria-hidden="true" />
-                          {t("listen.copyShort")}
-                        </Button>
+                          <span className="text-base font-bold">{name}</span>
+                          <span className={TILE_ACTION}>
+                            <Copy aria-hidden="true" />
+                            {t("listen.copyShort")}
+                          </span>
+                        </button>
                         <p
                           aria-live="polite"
-                          className="min-h-0 text-sm leading-6"
+                          className="px-1 pt-1 pb-3 text-sm leading-6"
                         >
                           {copyStatus(key)}
                         </p>
@@ -426,49 +423,31 @@ export function AiConnectDialog({
               </section>
             ) : null}
 
-            <section className="space-y-2 rounded-lg bg-muted px-4 py-3">
+            <section className="space-y-2 rounded-xl bg-muted p-3">
               <h3 className="text-base font-bold">{t("afterTitle")}</h3>
               <p className="text-sm leading-6">{t("afterLead")}</p>
-              <p className="rounded-md bg-background px-3 py-2 text-sm leading-6">
-                {t("prompt")}
-              </p>
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() =>
-                    void copy("prompt", t("prompt"), null, "prompt", "prompt")
-                  }
-                >
-                  <Copy aria-hidden="true" />
-                  {t("copyPrompt")}
-                </Button>
-                <span aria-live="polite">{copyStatus("prompt")}</span>
-              </div>
-              <p className="rounded-md bg-background px-3 py-2 text-sm leading-6">
-                {t("roomPrompt")}
-              </p>
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() =>
-                    void copy(
-                      "room-prompt",
-                      t("roomPrompt"),
-                      null,
-                      "prompt",
-                      "prompt",
-                    )
-                  }
-                >
-                  <Copy aria-hidden="true" />
-                  {t("copyRoomPrompt")}
-                </Button>
-                <span aria-live="polite">{copyStatus("room-prompt")}</span>
-              </div>
+              <PromptRow
+                text={t("prompt")}
+                label={t("copyPrompt")}
+                status={copyStatus("prompt")}
+                onCopy={() =>
+                  void copy("prompt", t("prompt"), null, "prompt", "prompt")
+                }
+              />
+              <PromptRow
+                text={t("roomPrompt")}
+                label={t("copyRoomPrompt")}
+                status={copyStatus("room-prompt")}
+                onCopy={() =>
+                  void copy(
+                    "room-prompt",
+                    t("roomPrompt"),
+                    null,
+                    "prompt",
+                    "prompt",
+                  )
+                }
+              />
             </section>
 
             <details data-testid="ai-connect-manual">
@@ -554,7 +533,7 @@ function ManualPanel({
       </ol>
       {snippets.map((snippet) => (
         <div key={snippet.kind} className="space-y-2">
-          <pre className="max-h-48 overflow-auto rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm whitespace-pre-wrap break-all">
+          <pre className="max-h-48 overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-sm whitespace-pre-wrap break-all">
             {snippet.text}
           </pre>
           <div className="flex flex-wrap items-center gap-3">
@@ -573,6 +552,46 @@ function ManualPanel({
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+function ToolName({ name, sub }: { name: string; sub: string }) {
+  return (
+    <>
+      <span className="text-base font-bold">{name}</span>
+      <span className="text-sm text-muted-foreground">{sub}</span>
+    </>
+  );
+}
+
+/** 頼む文と、それをコピーする操作。文は白い面に置き、コピーは枠のない文字のボタンにする。 */
+function PromptRow({
+  text,
+  label,
+  status,
+  onCopy,
+}: {
+  text: string;
+  label: string;
+  status: React.ReactNode;
+  onCopy: () => void;
+}) {
+  return (
+    <div className="space-y-1 rounded-lg bg-background px-3 py-2">
+      <p className="text-sm leading-6">{text}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          className="-ml-2 min-h-11 text-primary hover:text-primary-strong"
+          onClick={onCopy}
+        >
+          <Copy aria-hidden="true" />
+          {label}
+        </Button>
+        <span aria-live="polite">{status}</span>
+      </div>
     </div>
   );
 }

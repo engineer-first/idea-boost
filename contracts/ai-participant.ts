@@ -117,5 +117,4 @@ export type AiRoomView = z.infer<typeof AiRoomViewSchema>;
 
 /** RoomDO が AI の操作に返す結果。理由は AI に渡す文（日本語）。 */
 export type AiSeatResult<T> =
-  | { kind: "ok"; value: T }
-  | { kind: "refused"; reason: string };
+  { kind: "ok"; value: T } | { kind: "refused"; reason: string };

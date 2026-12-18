@@ -109,19 +109,80 @@ describe("RoomLobbyView", () => {
   it("見出しは語の途中で折り返さず、読点の後だけで改行できる", () => {
     renderView();
     const heading = screen.getByRole("heading", {
-      name: "メンバーが揃ったら、はじめよう。",
+      name: "準備ができたら、はじめよう。",
     });
     // 句ごとに折り返さない単位にまとめ、句の間だけに改行位置を置く。
     const phrases = Array.from(
       heading.querySelectorAll<HTMLElement>("span.inline-block"),
     ).map((phrase) => phrase.textContent);
-    expect(phrases).toEqual(["メンバーが揃ったら、", "はじめよう。"]);
+    expect(phrases).toEqual(["準備ができたら、", "はじめよう。"]);
     expect(heading.querySelectorAll("wbr")).toHaveLength(1);
     // ブラウザは inline-block の句の間に空白を挟んで名前を作るため、名前は一続きで指定する。
     expect(heading).toHaveAttribute(
       "aria-label",
-      "メンバーが揃ったら、はじめよう。",
+      "準備ができたら、はじめよう。",
     );
+  });
+
+  it("1 人でも始められるよう、自分の AI を入れる空き席を出し、押すと AI をつなぐ画面を開く", () => {
+    const onInviteAi = vi.fn();
+    renderView({ members: buildMembers(1, ME), onInviteAi });
+    const members = screen.getByRole("group", { name: "参加者" });
+    fireEvent.click(
+      within(members).getByRole("button", { name: "自分の AI を入れる" }),
+    );
+    expect(onInviteAi).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("メンバーの参加を待っています。")).toBeNull();
+  });
+
+  it("AI をつなげない画面では、空き席を出さない", () => {
+    renderView({ members: buildMembers(1, ME) });
+    expect(
+      screen.queryByRole("button", { name: "自分の AI を入れる" }),
+    ).toBeNull();
+  });
+
+  it("入った AI の席を、参加メンバーの並びに AI として出す", () => {
+    renderView({ members: buildMembers(1, ME), aiSeatCount: 2 });
+    const members = screen.getByRole("group", { name: "参加者" });
+    expect(within(members).getAllByTestId("lobby-ai-seat")).toHaveLength(2);
+    expect(within(members).getAllByText("AI")).toHaveLength(2);
+  });
+
+  it.each([
+    [4, 0, 0, false],
+    [3, 0, 0, true],
+    [2, 2, 2, false],
+    [1, 2, 2, true],
+    [20, 3, 0, false],
+  ])(
+    "人が %i 人・AI の席が %i 席なら、AI の席を %i 席並べ、空き席は %s（人の顔を小さくしないよう 4 席まで）",
+    (people, seats, shownSeats, invite) => {
+      renderView({
+        members: buildMembers(people, ME),
+        aiSeatCount: seats,
+        onInviteAi: vi.fn(),
+      });
+      expect(screen.queryAllByTestId("lobby-ai-seat")).toHaveLength(shownSeats);
+      expect(
+        screen.queryAllByRole("button", { name: "自分の AI を入れる" }),
+      ).toHaveLength(invite ? 1 : 0);
+    },
+  );
+
+  it("名乗るときだけ、キャラが名前を言う", () => {
+    const { unmount } = renderView({ introduceCharacter: true });
+    expect(
+      screen
+        .getAllByRole("status")
+        .some(
+          (status) =>
+            status.textContent === "ぼくはひらめ。進め方を案内するね。",
+        ),
+    ).toBe(true);
+    unmount();
+    renderView();
+    expect(screen.queryByText(/ひらめ/)).toBeNull();
   });
 
   it("進み方と全体の流れのパネルは中に押せる部品が無いので、パネル自体を Tab で選んでスクロールできる", () => {
@@ -355,7 +416,9 @@ it("待機画面でホスト=%sも現在名を確認して変更を開ける", (
   const request = vi.fn();
   renderView({ roomName: buildRoomNameControls({ request }) });
   expect(screen.getByText("J05")).toBeInTheDocument();
-  fireEvent.click(screen.getByTitle("テーマを変更"));
+  const edit = screen.getByRole("button", { name: "J05" });
+  expect(edit).toHaveAccessibleDescription("テーマを変更");
+  fireEvent.click(edit);
   expect(request).toHaveBeenCalledOnce();
 });
 
@@ -496,5 +559,23 @@ describe("待機中のアイコン変更", () => {
     expect(
       screen.queryByText(/未使用のアイコンがない/),
     ).not.toBeInTheDocument();
+  });
+
+  it("AI の相談を使い切り返事も無いときは、相談の欄の場所ごと出さず、見本のチップは残す", () => {
+    const { container } = renderView({
+      recipeConsult: {
+        state: { remaining: 0, consultations: [] },
+        pending: false,
+        failed: false,
+        disabled: true,
+        consult: vi.fn(),
+        apply: vi.fn(),
+        applyDisabled: false,
+        currentRecipeId: null,
+      },
+    });
+    expect(screen.getByText("見本")).toBeInTheDocument();
+    expect(screen.queryByText("AI に相談")).not.toBeInTheDocument();
+    expect(container.querySelector('[class*="consult"]')).toBeNull();
   });
 });

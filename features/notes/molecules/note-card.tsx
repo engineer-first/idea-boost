@@ -34,7 +34,7 @@ import {
   type DotVoteRemaining,
   DotVoteSticker,
   dotVoteStickerName,
-  type VoteBadgeCorner,
+  VOTE_BADGE_STAMP_SHIFT,
   type VoteDisplayMode,
 } from "@/features/dot-vote";
 import { cn } from "@/lib/utils";
@@ -51,25 +51,22 @@ import { type DecideHintKind, StickyNote } from "./sticky-note";
 const BRANCH_KEY_SHORTCUTS = "Tab Enter ArrowUp ArrowDown ArrowLeft ArrowRight";
 
 export type NoteBranchKey =
-  | "child"
-  | "sibling"
-  | "ArrowUp"
-  | "ArrowDown"
-  | "ArrowLeft"
-  | "ArrowRight";
+  "child" | "sibling" | "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
 
-export type VoteBadgePlacement = { corner: VoteBadgeCorner; raised: boolean };
+// 票の札の置き方。札はどの付箋でも右下に貼る。shift は、ほかの札やはんこを避けて下の辺に沿って
+// 左へずらす幅（px）、drop は左に空きが無いときに下へ送る幅（px）、raised は隣の付箋に掛かるので
+// 縁取って前に出すか。
+export type VoteBadgePlacement = {
+  shift: number;
+  drop?: number;
+  raised: boolean;
+};
 
-// 札は付箋の角から横へ 8px はみ出し、縦は内側へ 8px（本文の余白）だけ入れて残りを外へ出す
+// 札は付箋の右下の角から横へ 8px はみ出し、縦は内側へ 8px（本文の余白）だけ入れて残りを外へ出す
 // （高さ 28px なので外へ 20px。vote-badge.ts の voteBadgeRect）。
-const VOTE_BADGE_CORNER_CLASS = {
-  "bottom-right": "-right-2 -bottom-5",
-  "bottom-left": "-left-2 -bottom-5",
-  "top-right": "-right-2 -top-5",
-  "top-left": "-left-2 -top-5",
-} satisfies Record<VoteBadgeCorner, string>;
+const VOTE_BADGE_POSITION_CLASS = "-right-2 -bottom-5";
 
-// どの角も隣に掛かるときは、白で縁取って隣の文字から浮かせる。
+// 隣の付箋に掛かるときは、白で縁取って隣の文字から浮かせる。
 const VOTE_BADGE_RAISED_CLASS =
   "[filter:drop-shadow(0_0_1.5px_var(--background))_drop-shadow(0_0_1.5px_var(--background))_drop-shadow(0_2px_4px_rgb(15_23_42/0.3))]";
 
@@ -97,14 +94,14 @@ export type NoteCardProps = {
   bodyFontSize?: number;
   /** 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。 */
   noteStyle?: NoteStyle;
-  interactionTool?: "select" | "hand" | "pen";
+  interactionTool?: "select" | "hand" | "pen" | "text" | "shape";
   isMultiSelected?: boolean;
   isDecided?: boolean;
   /** 採用したときに広げる起点とはんこの角。盤面が周りの付箋・グループ名を避けて選ぶ。 */
   decisionPlacement?: DecidedNotePlacement;
   /**
-   * 票の札を貼る角と、隣に掛かるので縁取って前に出すか。盤面が周りの付箋を避けて選ぶ。
-   * 渡さなければ右下（決定のはんこが右下なら左下）に貼る。
+   * 票の札を左へずらす幅と、隣に掛かるので縁取って前に出すか。札はいつも右下に貼り、盤面が
+   * 周りの札・はんこ・付箋を見て決める。渡さなければずらさない（決定のはんこが右下なら、はんこの左へずらす）。
    */
   voteBadgePlacement?: VoteBadgePlacement;
   /**
@@ -117,6 +114,8 @@ export type NoteCardProps = {
   isAdoptionFocused?: boolean;
   /** 付箋に重なる採用の当たり判定へポインターが乗っている。除外ボタンを出す。 */
   isAdoptionTargetHovered?: boolean;
+  /** 持っているシールを今離せば票が入る付箋。紙を浮かせて、重なった付箋と見分ける。 */
+  isVoteTarget?: boolean;
   /** 自分が今押せば決定できる付箋に、はんこのカーソルを示す（出し方は DecideHintKind）。 */
   decideHint?: DecideHintKind | null;
   // WebSocket未接続時（connecting/closed）に親から渡す。true の間は選択・
@@ -151,6 +150,11 @@ export type NoteCardProps = {
   onDelete: (noteId: string) => void;
   onExclude?: (noteId: string) => void;
   onRestore?: (noteId: string) => void;
+  /**
+   * 候補の操作（除外・戻す）をマウス・タッチで済ませた、またはボタンの上の Esc で畳んだ。
+   * 盤面はその付箋の選択を外し、ボタンに残ったフォーカスを盤面へ戻す。
+   */
+  onCandidateActionDismiss?: (noteId: string) => void;
   vote: {
     // シールの名前はフェーズで変わる（課題・問いは「いいね」、アイデアは「需要ありそう」）。
     phase: DotVotePhase;
@@ -406,6 +410,7 @@ export function NoteCard({
   onClearDecision,
   isAdoptionFocused = false,
   isAdoptionTargetHovered = false,
+  isVoteTarget = false,
   decideHint = null,
   disabled = false,
   canEditNote,
@@ -428,6 +433,7 @@ export function NoteCard({
   onDelete,
   onExclude,
   onRestore,
+  onCandidateActionDismiss,
   vote,
   className,
   style,
@@ -476,6 +482,10 @@ export function NoteCard({
   const touchOwnerDocumentRef = useRef<Document | null>(null);
   const pointerHideTimeoutRef = useRef<number | null>(null);
   const focusHideTimeoutRef = useRef<number | null>(null);
+  // 操作を済ませたときポインターが付箋の上に残っていた。乗り直すまで、乗った合図では出さない。
+  const pointerShowSuppressedRef = useRef(false);
+  // 操作を済ませた後に付箋へ戻すフォーカスでは、ボタンを出さない。
+  const silentSurfaceFocusRef = useRef(false);
   const canCandidateAction =
     !isMultiSelected && (note.excluded ? canRestoreNote : canExcludeNote);
   const candidateActionLabel = t(
@@ -563,6 +573,7 @@ export function NoteCard({
   }, [hideTouchAction, note.id]);
 
   const schedulePointerActionShow = useCallback(() => {
+    if (pointerShowSuppressedRef.current) return;
     cancelPointerActionHide();
     claimPointerAction();
     setIsPointerActionVisible(true);
@@ -583,9 +594,11 @@ export function NoteCard({
     const wasHovered = wasAdoptionTargetHoveredRef.current;
     wasAdoptionTargetHoveredRef.current = isAdoptionTargetHovered;
     if (isAdoptionTargetHovered) schedulePointerActionShow();
-    // 当たり判定から除外ボタンへ移ったときは、ボタン側の hover を優先して消さない。
-    else if (wasHovered && !isPointerOverCandidateActionRef.current)
-      schedulePointerActionHide();
+    else if (wasHovered) {
+      pointerShowSuppressedRef.current = false;
+      // 当たり判定から除外ボタンへ移ったときは、ボタン側の hover を優先して消さない。
+      if (!isPointerOverCandidateActionRef.current) schedulePointerActionHide();
+    }
   }, [
     isAdoptionTargetHovered,
     schedulePointerActionShow,
@@ -607,6 +620,38 @@ export function NoteCard({
     ownerDocument.addEventListener("focusin", handleFocusIn);
     return () => ownerDocument.removeEventListener("focusin", handleFocusIn);
   }, [isFocusActionVisible]);
+
+  // タッチやフォーカスで出したボタンは、付箋とボタンの外を押したら隠す。
+  // タッチでは、ほかを押してもフォーカスが動かない端末がある。
+  useEffect(() => {
+    if (!isTouchActionVisible && !isFocusActionVisible) return;
+    const ownerDocument = noteRef.current?.ownerDocument;
+    if (!ownerDocument) return;
+    const hideOnOutsidePress = (event: PointerEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        (noteRef.current?.contains(target) ||
+          target.closest("[data-candidate-action], [data-candidate-menu]"))
+      )
+        return;
+      setIsFocusActionVisible(false);
+      hideTouchAction();
+      releaseTouchAction();
+    };
+    ownerDocument.addEventListener("pointerdown", hideOnOutsidePress, true);
+    return () =>
+      ownerDocument.removeEventListener(
+        "pointerdown",
+        hideOnOutsidePress,
+        true,
+      );
+  }, [
+    hideTouchAction,
+    isFocusActionVisible,
+    isTouchActionVisible,
+    releaseTouchAction,
+  ]);
 
   const cancelFocusActionHide = useCallback(() => {
     if (focusHideTimeoutRef.current === null) return;
@@ -1046,14 +1091,57 @@ export function NoteCard({
       waitForRelease();
   }
 
-  function performCandidateAction() {
-    setIsActionMenuOpen(false);
-    setIsTouchActionVisible(false);
+  // どの出し方（乗せた・押した・フォーカス）で出ていても、この付箋のボタンを隠す。
+  function hideCandidateAction() {
+    hideTouchAction();
     releaseTouchAction();
-    setIsPointerActionVisible(false);
+    hidePointerAction();
     releasePointerAction();
+    isPointerOverCandidateActionRef.current = false;
+    cancelFocusActionHide();
+    setIsFocusActionVisible(false);
+  }
+
+  function isCandidateOverlayFocused(): boolean {
+    const active = document.activeElement;
+    return (
+      active !== null &&
+      (active === candidateActionRef.current || active === menuItemRef.current)
+    );
+  }
+
+  // ボタンを出さずに、フォーカスを付箋へ戻す。
+  function focusSurfaceSilently() {
+    silentSurfaceFocusRef.current = true;
+    surfaceRef.current?.focus({ preventScroll: true });
+    silentSurfaceFocusRef.current = false;
+  }
+
+  function performCandidateAction(event: React.MouseEvent<HTMLElement>) {
+    const fromMenu = isActionMenuOpen;
+    setIsActionMenuOpen(false);
     if (disabled || candidatePending || isMultiSelected) return;
-    onSelect(note.id);
+    // Enter・Space で押したときの click は detail が 0。
+    if (event.detail === 0) {
+      // キーボードでは、フォーカスのあるボタンを出したままにする（続けて戻せる）。
+      // メニューは閉じるので、フォーカスを付箋へ戻す。
+      if (fromMenu) surfaceRef.current?.focus({ preventScroll: true });
+    } else {
+      // マウス・タッチでは、済んだらボタンを隠し、付箋の選択も外す。
+      hideCandidateAction();
+      const rect = noteRef.current?.getBoundingClientRect();
+      // ボタンが付箋に重なる位置にあったときは、消えた直後に付箋へ乗った合図が届く。
+      // ポインターが付箋を出て乗り直すまで、出し直さない。
+      pointerShowSuppressedRef.current =
+        rect !== undefined &&
+        event.clientX >= rect.left &&
+        event.clientX < rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY < rect.bottom;
+      onCandidateActionDismiss?.(note.id);
+      // 隠れたボタン・閉じるメニューにフォーカスを残さない。
+      if (isCandidateOverlayFocused()) focusSurfaceSilently();
+    }
     if (note.excluded) {
       if (canRestoreNote) onRestore?.(note.id);
       return;
@@ -1105,6 +1193,8 @@ export function NoteCard({
     )
       return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // Esc は出ているボタンを隠す。選択を外すのは盤面（この後に届く）。
+    if (event.key === "Escape") hideCandidateAction();
     if (passBranchKey(event)) return;
     if (event.key === "Tab" && !event.shiftKey && canCandidateAction) {
       event.preventDefault();
@@ -1224,7 +1314,10 @@ export function NoteCard({
       event.preventDefault();
       return;
     }
-    if (event.key === "Escape") return;
+    if (event.key === "Escape") {
+      hideCandidateAction();
+      return;
+    }
     handleKeyDown(event);
     // 付箋の操作にならなかったキーでも、待っている欄の中身は変えない。
     if (
@@ -1287,7 +1380,10 @@ export function NoteCard({
             data-candidate-action="true"
             data-candidate-action-note-id={note.id}
             data-placement={candidateOverlayLayout?.action.placement}
-            disabled={disabled || candidatePending}
+            // 処理中は disabled にしない。disabled にするとキーボードのフォーカスが外れる。
+            // 二重押下は performCandidateAction が止める。
+            disabled={disabled}
+            aria-disabled={candidatePending || undefined}
             aria-busy={candidatePending}
             tabIndex={isCandidateActionVisible ? 0 : -1}
             onPointerEnter={() => {
@@ -1306,6 +1402,15 @@ export function NoteCard({
             }}
             onBlur={scheduleFocusActionHide}
             onKeyDown={(event) => {
+              if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                // Esc で隠し、フォーカスは付箋へ戻す（Tab でまた出せる）。
+                event.preventDefault();
+                event.stopPropagation();
+                hideCandidateAction();
+                focusSurfaceSilently();
+                onCandidateActionDismiss?.(note.id);
+                return;
+              }
               if (event.key !== "Tab") return;
               if (event.shiftKey) {
                 event.preventDefault();
@@ -1321,7 +1426,7 @@ export function NoteCard({
             }}
             onClick={(event) => {
               event.stopPropagation();
-              performCandidateAction();
+              performCandidateAction(event);
             }}
             // ほかの道具（メニュー・HUD）と同じ白い浮遊ボタンにし、
             // 除外の意味は文字とアイコンの危険色だけで伝える（DESIGN.md「ボタン」）。
@@ -1331,7 +1436,6 @@ export function NoteCard({
               note.excluded
                 ? "text-foreground"
                 : "text-danger-text hover:bg-danger-soft hover:text-danger-text",
-              candidatePending ? "disabled:opacity-100" : "",
               isCandidateActionVisible
                 ? "pointer-events-auto opacity-100 disabled:pointer-events-auto"
                 : "pointer-events-none opacity-0",
@@ -1353,6 +1457,7 @@ export function NoteCard({
           {isActionMenuOpen ? (
             <div
               role="menu"
+              data-candidate-menu="true"
               aria-label={t("candidateActions")}
               className="fixed z-[41] min-w-36 rounded-lg border border-border bg-popover p-1 shadow-tool"
               style={{
@@ -1375,7 +1480,7 @@ export function NoteCard({
                 role="menuitem"
                 onClick={(event) => {
                   event.stopPropagation();
-                  performCandidateAction();
+                  performCandidateAction(event);
                 }}
                 className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-base font-semibold text-foreground outline-none hover:bg-muted focus:bg-muted"
               >
@@ -1438,11 +1543,13 @@ export function NoteCard({
         )
       : null;
 
-  const voteBadgeCorner: VoteBadgeCorner =
-    voteBadgePlacement?.corner ??
+  // 盤面が置き方を渡さない所（付箋を単体で描く所）でも、右下のはんこには重ねない。
+  const voteBadgeShift =
+    voteBadgePlacement?.shift ??
     (isDecided && decisionPlacement?.stampCorner === "bottom-right"
-      ? "bottom-left"
-      : "bottom-right");
+      ? VOTE_BADGE_STAMP_SHIFT
+      : 0);
+  const voteBadgeDrop = voteBadgePlacement?.drop ?? 0;
   const voteBadgeItems = (["subjective", "objective"] as const).flatMap(
     (kind) => {
       if (vote.displayMode === "result") {
@@ -1511,15 +1618,57 @@ export function NoteCard({
       ];
     },
   );
+  // 決選投票の前の投票の票。消さずに、今の票の手前へ灰色の小さな札で残す。
+  const previousVoteItems =
+    note.previousVotes &&
+    (vote.displayMode === "result" || vote.displayMode === "voting")
+      ? (["subjective", "objective"] as const).flatMap((kind) => {
+          const count = note.previousVotes?.[kind] ?? 0;
+          if (count <= 0) return [];
+          return [
+            <DotVoteSticker
+              key={kind}
+              kind={kind}
+              count={count}
+              state="result"
+              phase={vote.phase}
+              jitterSeed={`${note.id}:previous`}
+            />,
+          ];
+        })
+      : [];
+  if (previousVoteItems.length > 0)
+    voteBadgeItems.unshift(
+      <fieldset
+        key="previous"
+        aria-label={t("previousVotes")}
+        className="m-0 flex min-w-0 origin-right scale-75 items-center gap-1 border-0 p-0 opacity-80 grayscale"
+      >
+        {previousVoteItems}
+      </fieldset>,
+    );
   const voteBadge =
     voteBadgeItems.length > 0 ? (
       <div
         data-testid="note-vote-badge"
-        data-corner={voteBadgeCorner}
+        data-shift={voteBadgeShift || undefined}
+        data-drop={voteBadgeDrop || undefined}
         data-raised={voteBadgePlacement?.raised || undefined}
-        className={`pointer-events-none absolute flex items-center gap-1 ${VOTE_BADGE_CORNER_CLASS[voteBadgeCorner]} ${
+        className={`pointer-events-none absolute flex items-center gap-1 ${VOTE_BADGE_POSITION_CLASS} ${
           voteBadgePlacement?.raised ? VOTE_BADGE_RAISED_CLASS : ""
         }`}
+        style={
+          voteBadgeShift > 0 || voteBadgeDrop > 0
+            ? {
+                transform: [
+                  voteBadgeShift > 0 && `translateX(-${voteBadgeShift}px)`,
+                  voteBadgeDrop > 0 && `translateY(${voteBadgeDrop}px)`,
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+              }
+            : undefined
+        }
       >
         {voteBadgeItems}
       </div>
@@ -1535,7 +1684,7 @@ export function NoteCard({
       <StickyNote
         ref={noteRef}
         noteId={note.id}
-        isLifted={isOwnDrag}
+        isLifted={isOwnDrag || isVoteTarget}
         isSelected={isSelected}
         isDecided={isDecided}
         decisionPlacement={decisionPlacement}
@@ -1796,8 +1945,13 @@ export function NoteCard({
             onPointerCancel={cancelPointer}
             onLostPointerCapture={handlePointerCaptureLost}
             onPointerEnter={schedulePointerActionShow}
-            onPointerLeave={schedulePointerActionHide}
+            onPointerLeave={() => {
+              pointerShowSuppressedRef.current = false;
+              schedulePointerActionHide();
+            }}
             onFocus={() => {
+              // 操作を済ませた後に戻したフォーカスでは、ボタンを出し直さない。
+              if (silentSurfaceFocusRef.current) return;
               cancelFocusActionHide();
               setIsFocusActionVisible(true);
               // 打ち始めを待つ欄があれば、キーはそちらで受ける。

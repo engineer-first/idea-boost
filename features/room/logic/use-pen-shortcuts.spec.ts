@@ -39,3 +39,48 @@ describe("ペンのキー", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 });
+
+describe("ペンを持っている間の取り消し・やり直しのキー", () => {
+  function setupHistory(canUndo: boolean, canRedo: boolean) {
+    const history = { canUndo, canRedo, undo: vi.fn(), redo: vi.fn() };
+    const onBoardKey = vi.fn();
+    document.body.addEventListener("keydown", onBoardKey);
+    renderHook(() =>
+      usePenShortcuts({
+        enabled: true,
+        active: true,
+        onPick: vi.fn(),
+        history,
+      }),
+    );
+    return { history, onBoardKey };
+  }
+
+  it("Ctrl/⌘+Z でペンの操作を戻し、Shift も押すとやり直す。板の取り消しには渡さない", () => {
+    const { history, onBoardKey } = setupHistory(true, true);
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    fireEvent.keyDown(document.body, {
+      key: "Z",
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(history.undo).toHaveBeenCalledOnce();
+    expect(history.redo).toHaveBeenCalledOnce();
+    expect(onBoardKey).not.toHaveBeenCalled();
+  });
+
+  it("ペンに戻せる操作が無ければ、板の取り消しに任せる", () => {
+    const { history, onBoardKey } = setupHistory(false, false);
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    expect(history.undo).not.toHaveBeenCalled();
+    expect(onBoardKey).toHaveBeenCalledOnce();
+  });
+
+  it("字を書いている欄の Ctrl/⌘+Z は、その欄に任せる", () => {
+    const { history } = setupHistory(true, true);
+    const input = document.createElement("textarea");
+    document.body.append(input);
+    fireEvent.keyDown(input, { key: "z", metaKey: true });
+    expect(history.undo).not.toHaveBeenCalled();
+  });
+});

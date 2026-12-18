@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardCharacter } from "./board-character";
 
@@ -8,6 +8,27 @@ describe("ボードのキャラクター", () => {
     expect(screen.queryByTestId("board-character")).not.toBeInTheDocument();
     // 読み上げソフトは既存の枠の中身の変化を読むため、枠は常に置いておく。
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+  it("一言に道具のボタンを添えられ、ボタンは押せて読み上げにも出る。読み上げの枠は入れ替えない", () => {
+    const onClick = vi.fn();
+    const { rerender } = render(<BoardCharacter message="残り30秒" />);
+    const status = screen.getByRole("status");
+    rerender(
+      <BoardCharacter
+        message="時間を決めて、もう少し出してみる？"
+        actions={
+          <button type="button" onClick={onClick}>
+            タイマー
+          </button>
+        }
+      />,
+    );
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent("時間を決めて、もう少し出してみる？");
+    const bubble = screen.getByTestId("board-character-bubble");
+    const button = within(bubble).getByRole("button", { name: "タイマー" });
+    button.click();
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
   it("一言と装飾の先生を表示し、一言が消えると両方を取り除く", () => {
     const { rerender } = render(<BoardCharacter message={null} />);

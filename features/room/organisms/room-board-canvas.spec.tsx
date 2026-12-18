@@ -73,8 +73,6 @@ function setup(
     onNoteVoteStickerRemove: vi.fn(),
     onNoteVoteStickerDragStart: vi.fn(),
     isAdoptMode: false,
-    adoptionFocusNoteId: null,
-    onAdoptionFocusChange: vi.fn(),
     onAdoptNote: vi.fn(),
     onGroupCreate: vi.fn(),
     onGroupUpdateName: vi.fn(),
@@ -329,6 +327,41 @@ describe("RoomBoardCanvas", () => {
     expect(action).toHaveClass("opacity-0");
     rerender();
     expect(action).toHaveClass("opacity-100");
+  });
+
+  it("選んだ付箋の除外をマウスで押したら、選択を外し、フォーカスを盤面へ戻す", () => {
+    const onNoteExclude = vi.fn();
+    const { props } = setup({
+      phase: buildPhaseStep(5),
+      permissions: getBoardPermissions(buildPhaseStep(5)),
+      selectedNoteId: "note-1",
+      onNoteExclude,
+    });
+    const action = screen.getAllByRole("button", { name: /^除外する/ })[0];
+    act(() => action.focus());
+
+    fireEvent.click(action, { detail: 1 });
+
+    expect(onNoteExclude).toHaveBeenCalledWith("note-1");
+    expect(props.onSelect).toHaveBeenCalledWith(null);
+    // ボタンは盤面の外の層にある。隠れたボタンにフォーカスを残さず、盤面のキー操作を保つ。
+    expect(screen.getByTestId("board-scroller")).toHaveFocus();
+  });
+
+  it("選んだ付箋の除外をキーボードで押したら、選択もフォーカスも動かさない", () => {
+    const { props } = setup({
+      phase: buildPhaseStep(5),
+      permissions: getBoardPermissions(buildPhaseStep(5)),
+      selectedNoteId: "note-1",
+      onNoteExclude: vi.fn(),
+    });
+    const action = screen.getAllByRole("button", { name: /^除外する/ })[0];
+    act(() => action.focus());
+
+    fireEvent.click(action, { detail: 0 });
+
+    expect(props.onSelect).not.toHaveBeenCalled();
+    expect(action).toHaveFocus();
   });
 
   it("付箋を選んでも、付箋の文字の大きさを変える操作は出さない", () => {
@@ -595,7 +628,11 @@ describe("RoomBoardCanvas", () => {
     fireEvent.pointerEnter(targetA, { pointerType: "mouse" });
     expect(
       within(cardOf("note-1")).getByTestId("decide-stamp-cursor"),
-    ).toHaveTextContent("クリックで決定");
+    ).toHaveAttribute("data-kind", "pointer");
+    // はんこの横に押し方のヒント（「クリックで決定」など）は出さない。
+    expect(
+      within(cardOf("note-1")).getByTestId("decide-stamp-cursor").textContent,
+    ).toBe("決定");
     expect(targetA).toHaveClass("cursor-none");
     expect(
       within(cardOf("note-2")).queryByTestId("decide-stamp-cursor"),
@@ -606,12 +643,15 @@ describe("RoomBoardCanvas", () => {
     fireEvent.focus(targetB);
     expect(
       within(cardOf("note-2")).getByTestId("decide-stamp-cursor"),
-    ).toHaveTextContent("Enter で決定");
+    ).toHaveAttribute("data-kind", "keyboard");
+    expect(
+      within(cardOf("note-2")).getByTestId("decide-stamp-cursor").textContent,
+    ).toBe("決定");
     fireEvent.blur(targetB);
     expect(screen.queryByTestId("decide-stamp-cursor")).not.toBeInTheDocument();
   });
 
-  it("マウスで押してフォーカスが入っても、キーボードの案内に変えない", () => {
+  it("マウスで押してフォーカスが入っても、キーボードのはんこに変えない", () => {
     setup({
       phase: buildPhaseStep(5),
       isAdoptMode: true,
@@ -627,8 +667,9 @@ describe("RoomBoardCanvas", () => {
       isPrimary: true,
     });
     fireEvent.focus(target);
-    expect(screen.getByTestId("decide-stamp-cursor")).toHaveTextContent(
-      "クリックで決定",
+    expect(screen.getByTestId("decide-stamp-cursor")).toHaveAttribute(
+      "data-kind",
+      "pointer",
     );
   });
 
@@ -661,9 +702,11 @@ describe("RoomBoardCanvas", () => {
 
     tap(targetA);
     expect(onAdoptNote).not.toHaveBeenCalled();
-    expect(screen.getByTestId("decide-stamp-cursor")).toHaveTextContent(
-      "もう一度タップで決定",
+    expect(screen.getByTestId("decide-stamp-cursor")).toHaveAttribute(
+      "data-kind",
+      "touch",
     );
+    expect(screen.getByTestId("decide-stamp-cursor").textContent).toBe("決定");
     tap(targetB);
     expect(onAdoptNote).not.toHaveBeenCalled();
     tap(targetB);
@@ -699,7 +742,7 @@ describe("RoomBoardCanvas", () => {
       tap(candidate("候補A"));
       fireEvent.blur(candidate("候補A"));
       fireEvent.pointerEnter(candidate("候補B"), { pointerType: "mouse" });
-      expect(stampOn("note-2")).toHaveTextContent("クリックで決定");
+      expect(stampOn("note-2")).toHaveAttribute("data-kind", "pointer");
       expect(stampOn("note-1")).toBeNull();
     });
 
@@ -720,7 +763,7 @@ describe("RoomBoardCanvas", () => {
         />,
       );
       fireEvent.pointerEnter(candidate("候補B"), { pointerType: "mouse" });
-      expect(stampOn("note-2")).toHaveTextContent("クリックで決定");
+      expect(stampOn("note-2")).toHaveAttribute("data-kind", "pointer");
       fireEvent.pointerLeave(candidate("候補B"), { pointerType: "mouse" });
 
       rerender(<RoomBoardCanvas {...props} />);
@@ -728,7 +771,7 @@ describe("RoomBoardCanvas", () => {
       expect(onAdoptNote).not.toHaveBeenCalled();
     });
 
-    it("指で押してドラッグ・取り消しになった後に Tab で入ると、Enter の案内を出す", () => {
+    it("指で押してドラッグ・取り消しになった後に Tab で入ると、キーボードのはんこを出す", () => {
       setup({ phase: buildPhaseStep(5), isAdoptMode: true, notes: twoNotes() });
       const target = candidate("候補A");
       fireEvent.pointerDown(target, {
@@ -738,7 +781,7 @@ describe("RoomBoardCanvas", () => {
       });
       fireEvent.pointerCancel(target, { pointerType: "touch" });
       fireEvent.focus(target);
-      expect(stampOn("note-1")).toHaveTextContent("Enter で決定");
+      expect(stampOn("note-1")).toHaveAttribute("data-kind", "keyboard");
     });
   });
 
@@ -906,32 +949,40 @@ describe("RoomBoardCanvas", () => {
   it.each([
     ["通常キャンバス", buildPhaseStep(5)],
     ["アイデアマップ", buildPhaseStep(5, 3)],
-  ] as const)("%s の候補 hover・focus・離脱を即時通知する", (_label, phase) => {
-    const onAdoptionFocusChange = vi.fn();
-    setup({
-      phase,
-      permissions: getBoardPermissions(phase),
+  ] as const)(
+    "%s の候補に乗せる・フォーカスする間だけ、自分の画面にはんこのカーソルを示す",
+    (_label, phase) => {
+      setup({
+        phase,
+        permissions: getBoardPermissions(phase),
 
-      isAdoptMode: true,
-      notes: [
-        buildNote({ id: "note-1", content: "候補", visibility: "shared" }),
-      ],
-      onAdoptionFocusChange,
-    });
-    const target = screen.getByRole("button", { name: /採用する.+: 候補/ });
+        isAdoptMode: true,
+        notes: [
+          buildNote({ id: "note-1", content: "候補", visibility: "shared" }),
+        ],
+      });
+      const target = screen.getByRole("button", { name: /採用する.+: 候補/ });
+      const stamp = () => screen.queryByTestId("decide-stamp-cursor");
 
-    fireEvent.pointerEnter(target);
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
-    fireEvent.pointerLeave(target);
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
-    fireEvent.focus(target);
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
-    fireEvent.blur(target);
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
-  });
+      const card = screen.getByTestId("note-card");
 
-  it("確定を取り消して選び直すと、前回のfocusではなく現在hover中の候補を通知する", () => {
-    const onAdoptionFocusChange = vi.fn();
+      // 見ている候補の枠も、ほかの参加者から届く知らせではなく、自分の操作だけで出す。
+      fireEvent.pointerEnter(target);
+      expect(stamp()).toBeInTheDocument();
+      expect(card).toHaveAttribute("data-adoption-focused", "true");
+      fireEvent.pointerLeave(target);
+      expect(stamp()).not.toBeInTheDocument();
+      expect(card).not.toHaveAttribute("data-adoption-focused");
+      fireEvent.focus(target);
+      expect(stamp()).toBeInTheDocument();
+      expect(card).toHaveAttribute("data-adoption-focused", "true");
+      fireEvent.blur(target);
+      expect(stamp()).not.toBeInTheDocument();
+      expect(card).not.toHaveAttribute("data-adoption-focused");
+    },
+  );
+
+  it("決定するモードを抜けて入り直すと、前の候補のはんこを残さず、いま乗せている候補に示す", () => {
     const notes = [
       buildNote({ id: "note-1", content: "前回の候補", visibility: "shared" }),
       buildNote({ id: "note-2", content: "今回の候補", visibility: "shared" }),
@@ -941,13 +992,16 @@ describe("RoomBoardCanvas", () => {
 
       isAdoptMode: true,
       notes,
-      onAdoptionFocusChange,
     });
+    const stampOn = (id: string) =>
+      within(screen.getByTestId(`board-note-${id}`)).queryByTestId(
+        "decide-stamp-cursor",
+      );
 
     fireEvent.focus(
       screen.getByRole("button", { name: "採用する付箋: 前回の候補" }),
     );
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
+    expect(stampOn("note-1")).toHaveAttribute("data-kind", "keyboard");
 
     rerender(<RoomBoardCanvas {...props} isAdoptMode={false} />);
     rerender(<RoomBoardCanvas {...props} isAdoptMode />);
@@ -955,27 +1009,47 @@ describe("RoomBoardCanvas", () => {
       screen.getByRole("button", { name: "採用する付箋: 今回の候補" }),
     );
 
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-2");
+    expect(stampOn("note-1")).toBeNull();
+    expect(stampOn("note-2")).toHaveAttribute("data-kind", "pointer");
+    expect(
+      screen
+        .getByTestId("board-note-note-1")
+        .querySelector("[data-adoption-focused]"),
+    ).toBeNull();
   });
 
-  it("採用フォーカスを全参加者へ描画する", () => {
-    const note = buildNote({ id: "note-1", visibility: "shared" });
+  it("乗せている候補がほかの人に除外されて戻されても、乗せていない付箋に枠とはんこを出し直さない", () => {
+    const notes = [
+      buildNote({ id: "note-1", content: "候補A", visibility: "shared" }),
+      buildNote({ id: "note-2", content: "候補B", visibility: "shared" }),
+    ];
     const { props, rerender } = setup({
       phase: buildPhaseStep(5),
 
-      notes: [note],
-      adoptionFocusNoteId: "note-1",
+      isAdoptMode: true,
+      notes,
     });
-    expect(screen.getByTestId("note-card")).toHaveAttribute(
-      "data-adoption-focused",
-      "true",
-    );
+    const frame = () => screen.getByTestId("board-note-note-1");
 
-    rerender(<RoomBoardCanvas {...props} adoptionFocusNoteId="note-1" />);
-    expect(screen.getByTestId("note-card")).toHaveAttribute(
-      "data-adoption-focused",
-      "true",
+    fireEvent.pointerEnter(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+      { pointerType: "mouse" },
     );
+    expect(frame().querySelector("[data-adoption-focused]")).not.toBeNull();
+
+    // 当たり判定ごと消えるので、leave は届かない。
+    rerender(
+      <RoomBoardCanvas
+        {...props}
+        notes={[{ ...notes[0], excluded: true }, notes[1]]}
+      />,
+    );
+    rerender(<RoomBoardCanvas {...props} notes={notes} />);
+
+    expect(frame().querySelector("[data-adoption-focused]")).toBeNull();
+    expect(
+      within(frame()).queryByTestId("decide-stamp-cursor"),
+    ).not.toBeInTheDocument();
   });
 
   it("非ホストにも確定済み付箋の緑枠とはんこを示す", () => {
@@ -1118,6 +1192,45 @@ describe("RoomBoardCanvas", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each([1, 2, 3, 4])(
+    "付箋には書いた人の名前を出さない（1-%i、DESIGN.md）",
+    (step) => {
+      const authorId = "22222222-2222-4222-8222-222222222222";
+      const note = buildNote({ authorId, content: "朝の通学がつらい" });
+      setup({
+        phase: buildPhaseStep(step),
+        permissions: getBoardPermissions(buildPhaseStep(step)),
+        notes: [note],
+        decision: buildDecision({ noteId: note.id, decidedBy: authorId }),
+        remoteCursors: [
+          {
+            userId: authorId,
+            name: "Taro",
+            color: "green",
+            x: 120,
+            y: 240,
+            draggingNoteId: null,
+            lastSeenAt: Date.now(),
+            isIdle: false,
+          },
+        ],
+      });
+
+      // 名前はカーソルにだけ出し、付箋の文字・読み上げの名前・ツールチップには出さない。
+      expect(screen.getByText("Taro")).toBeInTheDocument();
+      const stickies = document.querySelectorAll('[data-slot="sticky-note"]');
+      expect(stickies.length).toBeGreaterThan(0);
+      for (const sticky of stickies) {
+        expect(sticky.textContent).not.toContain("Taro");
+        for (const element of [sticky, ...sticky.querySelectorAll("*")]) {
+          for (const attribute of ["aria-label", "title", "alt"]) {
+            expect(element.getAttribute(attribute) ?? "").not.toContain("Taro");
+          }
+        }
+      }
+    },
+  );
+
   it("pointer captureを失ったらキャンバスのパンを終了する", () => {
     const { props } = setup();
     fireEvent.lostPointerCapture(screen.getByTestId("board-scroller"));
@@ -1193,10 +1306,8 @@ describe("RoomBoardCanvas", () => {
     expect(screen.getByText("200%")).toBeInTheDocument();
   });
 
-  it("参加者が離脱しても残ったカーソルの名前ラベル位置を維持する", () => {
-    const firstCursor = {
-      userId: "22222222-2222-4222-8222-222222222222",
-      name: "Taro",
+  it("参加者や名前の長さが違っても、名前の札をカーソルから同じ位置に置く", () => {
+    const base = {
       color: "green" as const,
       x: 100,
       y: 200,
@@ -1204,27 +1315,66 @@ describe("RoomBoardCanvas", () => {
       lastSeenAt: Date.now(),
       isIdle: false,
     };
-    const remainingCursor = {
-      userId: "33333333-3333-4333-8333-333333333333",
-      name: "Hanako",
-      color: "blue" as const,
-      x: 100,
-      y: 200,
-      draggingNoteId: null,
-      lastSeenAt: Date.now(),
-      isIdle: false,
-    };
-    const { props, rerender } = setup({
-      remoteCursors: [firstCursor, remainingCursor],
+    setup({
+      remoteCursors: [
+        {
+          ...base,
+          userId: "22222222-2222-4222-8222-222222222222",
+          name: "まめ",
+        },
+        {
+          ...base,
+          userId: "22222222-2222-4222-8222-222222222223",
+          name: "とても長い名前の参加者さん",
+        },
+        {
+          ...base,
+          userId: "22222222-2222-4222-8222-222222222224",
+          name: "Long English Display Name",
+        },
+      ],
     });
-    const labelTransform =
-      screen.getByText("Hanako").parentElement?.style.transform;
 
-    rerender(<RoomBoardCanvas {...props} remoteCursors={[remainingCursor]} />);
+    const labels = [
+      "まめ",
+      "とても長い名前の参加者さん",
+      "Long English Display Name",
+    ]
+      .map((name) => screen.getByText(name).parentElement)
+      .map((label) => ({
+        className: label?.className,
+        transform: label?.style.transform,
+      }));
+    expect(labels[1]).toEqual(labels[0]);
+    expect(labels[2]).toEqual(labels[0]);
+  });
 
-    expect(screen.getByText("Hanako").parentElement).toHaveStyle({
-      transform: labelTransform,
+  it("2軸マップを拡大・縮小しても、ほかの人のカーソルと名前の札を画面上で同じ大きさに保つ", () => {
+    const phase = buildPhaseStep(3, 3);
+    setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      camera: { x: 0, y: 0, zoom: 2 },
+      remoteCursors: [
+        {
+          userId: "22222222-2222-4222-8222-222222222222",
+          name: "Taro",
+          color: "green",
+          x: 50,
+          y: 50,
+          draggingNoteId: null,
+          lastSeenAt: Date.now(),
+          isIdle: false,
+        },
+      ],
     });
+
+    const cursor = screen.getByTestId(
+      "remote-cursor-22222222-2222-4222-8222-222222222222",
+    );
+    expect(cursor).toHaveInlineStyle({ transform: "scale(0.5)" });
+    // 盤面はすぐ拡大・縮小するので、矢印と札の縮みを遅らせて追わせない。
+    expect(cursor.className).not.toMatch(/transition-\[[^\]]*transform/);
   });
 
   it("付箋を配置する（success）", () => {
@@ -2631,13 +2781,13 @@ it("追加執筆の共有グループは所属と名前を表示し、名前編�
   expect(screen.queryByTestId("group-name-input")).not.toBeInTheDocument();
 });
 
-describe("票の札の角", () => {
+describe("票の札の置き方", () => {
   const votes = {
     subjective: { count: 2, votedByMe: false, ownCount: 0 },
     objective: { count: 1, votedByMe: false, ownCount: 0 },
   };
 
-  it("右下に隣の付箋が掛かる付箋は、票の札を空いている左下に貼り、離れた付箋は右下のまま", () => {
+  it("右下に隣の付箋が掛かる付箋も、離れた付箋も、票の札を同じ右下に貼り、掛かる札だけ縁取る", () => {
     const phase = buildPhaseStep(5);
     setup({
       phase,
@@ -2652,12 +2802,45 @@ describe("票の札の角", () => {
       within(screen.getByTestId(`board-vote-badge-${id}`)).getByTestId(
         "note-vote-badge",
       );
-    expect(badgeOf("covered")).toHaveAttribute("data-corner", "bottom-left");
-    expect(badgeOf("covered")).not.toHaveAttribute("data-raised");
-    expect(badgeOf("neighbor")).toHaveAttribute("data-corner", "bottom-right");
+    for (const id of ["covered", "neighbor"]) {
+      expect(badgeOf(id)).not.toHaveAttribute("data-shift");
+    }
+    expect(badgeOf("covered")).toHaveAttribute("data-raised", "true");
+    expect(badgeOf("neighbor")).not.toHaveAttribute("data-raised");
   });
 
-  it("四隅とも隣に掛かる付箋の札も、決定や除外で重なり順が変わっても、どの付箋より前に描く", () => {
+  it("2軸マップでも票の札を付箋より前の層に描き、離れた付箋の札はずらさず、隣に掛かる札だけ縁取る", () => {
+    const phase = buildPhaseStep(5, 3);
+    setup({
+      phase,
+      permissions: getBoardPermissions(phase),
+      notes: [
+        buildNote({ id: "far-a", x: 15, y: 85, dotVotes: votes }),
+        buildNote({ id: "far-b", x: 85, y: 85, dotVotes: votes }),
+        buildNote({ id: "covered", x: 50, y: 40, dotVotes: votes }),
+        buildNote({ id: "neighbor", x: 55, y: 32, dotVotes: votes }),
+      ],
+    });
+
+    const hostOf = (id: string) => screen.getByTestId(`board-vote-badge-${id}`);
+    const badgeOf = (id: string) =>
+      within(hostOf(id)).getByTestId("note-vote-badge");
+    for (const id of ["far-a", "far-b", "covered", "neighbor"]) {
+      expect(badgeOf(id)).not.toHaveAttribute("data-shift");
+      expect(Number(hostOf(id).style.zIndex)).toBeGreaterThan(
+        Number(
+          screen.getByTestId(`idea-value-feasibility-map-note-${id}`).style
+            .zIndex,
+        ),
+      );
+    }
+    expect(badgeOf("far-a")).not.toHaveAttribute("data-raised");
+    expect(badgeOf("far-b")).not.toHaveAttribute("data-raised");
+    expect(badgeOf("covered")).toHaveAttribute("data-raised", "true");
+    expect(badgeOf("neighbor")).not.toHaveAttribute("data-raised");
+  });
+
+  it("右下が隣に掛かる付箋の札も、決定や除外で重なり順が変わっても、どの付箋より前に描く", () => {
     const phase = buildPhaseStep(5);
     const notes = [
       buildNote({

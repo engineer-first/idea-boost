@@ -1,0 +1,50 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 管理の Worker（ADR 0071、docs/operations/admin-origin.md）。
+  // 公開の Worker（wrangler.jsonc）と同じ Next.js のビルド（npm run build:cf）を使い、
+  // 管理の画面だけを admin.ideaboost.dev で返す。手前に Cloudflare Access を置く。
+  "name": "idea-flow-admin",
+  "account_id": "b50fc9e60dea7830912d07e616822266",
+  "main": "workers/admin-app-worker.ts",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Access はホスト名（admin.ideaboost.dev）に置いている。ほかの入口を開けない。
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://ideaboost.dev",
+    "PUBLIC_ORIGIN": "https://ideaboost.dev",
+    // Access の組織。
+    "ACCESS_TEAM_DOMAIN": "https://bitter-limit-10a3.cloudflareaccess.com"
+  },
+  // 次の 2 つは `wrangler secret put` で入れる（docs/operations/admin-origin.md）。
+  //   - SESSION_SECRET: 管理の Worker だけの値（api-worker の ADMIN_SESSION_SECRET と同じ値、公開の SESSION_SECRET とは別）
+  //   - ACCESS_AUD: Access アプリ「Idea Boost Admin」の AUD タグ（秘密の検査が鍵と見なすため、設定に書かない）
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // 本人の引き当て（Access のメール → Google アカウント）だけに使う。
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "idea-flow-lobby",
+      "database_id": "8e57430c-fd84-4b6d-b9b3-62b4c74ee6dd"
+    }
+  ],
+  "services": [
+    {
+      "binding": "API_WORKER",
+      "service": "idea-flow-api",
+      "entrypoint": "AdminApi"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "admin.ideaboost.dev",
+      "zone_name": "ideaboost.dev",
+      "custom_domain": true
+    }
+  ]
+}

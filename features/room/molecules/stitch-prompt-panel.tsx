@@ -119,6 +119,7 @@ export function StitchPromptPanel({
         </Button>
       </header>
 
+      {/* じっくり読んで書く欄なので、白い面に枠線を付けて文字をはっきり見せる。 */}
       <div className="relative min-h-40 flex-1 overflow-hidden rounded-lg border max-[639px]:min-h-28 border-border bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
         <div
           ref={marks}
@@ -181,7 +182,7 @@ export function StitchPromptPanel({
                 <li key={blank} className="flex items-center gap-2">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     className="rounded-full border-(--ib-color-accent) bg-(--ib-color-accent)/40 text-(--ib-color-on-accent) hover:bg-(--ib-color-accent)/70 hover:text-(--ib-color-on-accent)"
                     onClick={() => selectBlank(blank)}
@@ -213,7 +214,7 @@ export function StitchPromptPanel({
             {examples?.status === "idle" ? (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="self-start"
                 disabled={disabled || requesting}
@@ -247,7 +248,7 @@ export function StitchPromptPanel({
 
       {assist}
 
-      <footer className="flex flex-col gap-2 border-t border-border pt-3">
+      <footer className="flex flex-col gap-2 pt-3">
         <Button
           type="button"
           size="lg"

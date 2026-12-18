@@ -28,10 +28,11 @@ describe("Storybookの公開CI", () => {
   });
 
   it("撮影対象追跡や差分承認を行わない", () => {
+    // chromatic 19 から TurboSnap が既定で有効になるため、明示して止める。
+    expect(publish.with?.onlyChanged).toBe(false);
     for (const option of [
       "autoAcceptChanges",
       "exitZeroOnChanges",
-      "onlyChanged",
       "untraced",
       "externals",
     ]) {

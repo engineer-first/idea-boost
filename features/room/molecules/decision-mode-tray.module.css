@@ -1,0 +1,110 @@
+/* はんこを手に取る台。投票のパレットと同じ白い浮遊の台に、通常の矢印と 2 つのはんこを並べる。 */
+.tray {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--ib-color-line);
+  border-radius: var(--ib-rounded-xl);
+  background: var(--ib-color-surface);
+  box-shadow: var(--elevation-tool);
+}
+
+.normal {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--ib-rounded-lg);
+  background: transparent;
+  color: var(--ib-color-ink);
+  cursor: pointer;
+}
+
+.normal[aria-pressed="true"],
+.normal:hover:not(:disabled),
+.slot:hover:not(:disabled) {
+  background: var(--ib-color-surface-muted);
+}
+
+.slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ib-rounded-full);
+  background: transparent;
+  cursor: pointer;
+}
+
+.normal:disabled,
+.slot:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.normal:focus-visible,
+.slot:focus-visible {
+  outline: 3px solid var(--ib-color-primary);
+  outline-offset: 2px;
+}
+
+/* 手に取っている間は、はんこの所が空いた穴になる。 */
+.hole {
+  position: absolute;
+  inset: 6px;
+  display: none;
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface-muted);
+  box-shadow: inset 0 2px 4px rgb(from var(--ib-color-ink) r g b / 18%);
+}
+
+.slot[aria-pressed="true"] .hole {
+  display: block;
+}
+
+.slot[aria-pressed="true"] .seal {
+  display: none;
+}
+
+/* はんこの形は付箋に押す決定のはんこ（sticky-note.css）と同じにする。 */
+.seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+  font-size: 12px;
+  font-weight: 900;
+  transform: rotate(-12deg);
+  box-shadow: 0 4px 8px rgb(from var(--ib-color-ink) r g b / 18%);
+}
+
+.seal::after {
+  content: "";
+  position: absolute;
+  inset: 2.5px;
+  border: 1.2px solid currentColor;
+  border-radius: var(--ib-rounded-full);
+}
+
+.decide {
+  border: 2.5px solid var(--ib-color-state-decided);
+  color: var(--ib-color-state-decided-text);
+}
+
+.exclude {
+  border: 2.5px dashed var(--ib-color-state-excluded);
+  color: var(--ib-color-state-excluded);
+}
+
+.exclude::after {
+  border-style: dashed;
+}

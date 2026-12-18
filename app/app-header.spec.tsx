@@ -257,10 +257,16 @@ it.each(
     })),
   ),
 )(
-  "$pathnameの$sessionKindのメニューはホームだけに改名と説明の入口を出し、サインアウトを末尾に置く",
+  "$pathnameの$sessionKindのメニューはホームだけに改名と説明の入口を出し、サインアウトとアカウントの削除を末尾に置く",
   async ({ pathname, sessionKind, lastItem }) => {
     navigationMocks.pathname = pathname;
-    await renderHeader(<AppHeader userName="はな" sessionKind={sessionKind} />);
+    await renderHeader(
+      <AppHeader
+        userName="はな"
+        sessionKind={sessionKind}
+        currentUserId="11111111-1111-4111-8111-111111111111"
+      />,
+    );
     const trigger = screen.getByRole("button", {
       name: "はな ユーザーメニュー",
     });
@@ -288,7 +294,11 @@ it.each(
     }
     const menu = within(screen.getByRole("dialog"));
     const items = menu.getAllByRole("button");
-    expect(items.at(-1)).toHaveAccessibleName(lastItem);
+    expect(items.at(-2)).toHaveAccessibleName(lastItem);
+    expect(items.at(-1)).toHaveAccessibleName("アカウントを削除");
+    expect(
+      menu.queryByRole("link", { name: "アカウントを削除" }),
+    ).not.toBeInTheDocument();
   },
 );
 
@@ -432,6 +442,33 @@ describe("本人情報の削除確認", () => {
       );
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(signOut).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+        ).toHaveFocus(),
+      );
+    },
+  );
+  it.each(headerPaths)(
+    "%sのアカウントの削除をやめると、何も消さず名前のボタンへフォーカスを戻す",
+    async (pathname) => {
+      navigationMocks.pathname = pathname;
+      await renderHeader(
+        <AppHeader
+          userName="はな"
+          sessionKind="account"
+          currentUserId="11111111-1111-4111-8111-111111111111"
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "はな ユーザーメニュー" }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "アカウントを削除" }));
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "アカウントを削除しますか？",
+      });
+      fireEvent.click(within(dialog).getByRole("button", { name: "やめる" }));
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       await waitFor(() =>
         expect(
           screen.getByRole("button", { name: "はな ユーザーメニュー" }),

@@ -1,13 +1,8 @@
 "use client";
 
-import { ScrollText } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Hint } from "@/components/ui/tooltip";
 
 export type PrdCardToolProps = {
   buttonClassName: string;
@@ -18,7 +13,7 @@ export type PrdCardToolProps = {
   onPress: () => void;
 };
 
-/** 続きのキャンバスの道具の列の「PRD」。 */
+/** 続きのキャンバスの道具の列の「企画書」。印は短い名前の文字の札にする（絵だけでは何か分かりにくい）。 */
 export function PrdCardTool({
   buttonClassName,
   side,
@@ -27,21 +22,23 @@ export function PrdCardTool({
 }: PrdCardToolProps) {
   const t = useTranslations("app.prdCard");
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("tool")}
-          className={buttonClassName}
-          disabled={disabled}
-          onClick={onPress}
+    <Hint label={t("toolHint")} side={side}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t("tool")}
+        className={buttonClassName}
+        disabled={disabled}
+        onClick={onPress}
+      >
+        <span
+          aria-hidden="true"
+          className="rounded-[4px] border-[1.5px] border-current px-0.5 text-[10px] leading-[14px] font-bold"
         >
-          <ScrollText aria-hidden="true" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side={side}>{t("toolHint")}</TooltipContent>
-    </Tooltip>
+          {t("toolMark")}
+        </span>
+      </Button>
+    </Hint>
   );
 }

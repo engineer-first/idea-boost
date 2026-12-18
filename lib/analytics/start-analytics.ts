@@ -21,11 +21,21 @@ async function start(): Promise<PostHog | null> {
   });
   if (!settings) return null;
   try {
-    const [{ default: posthog }, { getPosthogOptions }] = await Promise.all([
+    const [
+      { default: posthog },
+      { getPosthogOptions },
+      { landingTestProperties },
+    ] = await Promise.all([
       import("posthog-js"),
       import("./posthog-options"),
+      import("./landing-test-properties"),
     ]);
-    posthog.init(settings.key, getPosthogOptions(settings.host));
+    posthog.init(settings.key, {
+      ...getPosthogOptions(settings.host),
+      // LP の A/B テストで見せた変種を、最初の $pageview から全イベントに載せる（loaded は最初の $pageview より先に呼ばれる）。
+      loaded: (instance) =>
+        instance.register(landingTestProperties(document.cookie)),
+    });
     return posthog;
   } catch (error) {
     // 計測の失敗で画面を止めない。

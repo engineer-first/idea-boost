@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   afterEach,
@@ -20,6 +21,7 @@ import {
 } from "vitest";
 import { Toaster } from "@/components/ui/sonner";
 import { getNoteHeight } from "@/contracts/board";
+import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
@@ -33,11 +35,16 @@ import type { Note } from "@/features/notes";
 import { buildRoomNameControls } from "../logic/room-name.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { useBoardHelp } from "../logic/use-board-help";
+import { useBoardShapes } from "../logic/use-board-shapes";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
 import {
   mockPhoneWidth,
   mockSwitchablePhoneWidth,
 } from "../logic/use-wide-board.fixture";
+import {
+  NOTE_COMMENT_MINE_FIXTURE,
+  NOTE_COMMENT_OTHERS_FIXTURE,
+} from "../molecules/note-comment.fixture";
 import { SharingReactionDisplay } from "../molecules/sharing-reaction-display";
 import {
   getBoardFitInsets,
@@ -88,7 +95,33 @@ const ME = "11111111-1111-4111-8111-111111111111";
 
 /** 決定のステップを開いた直後から、決定するモードに入っていることを確かめる。 */
 function expectDecideMode() {
-  expect(screen.getByText("決定するモード")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "決定" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+    "data-adopt-mode",
+  );
+}
+
+/** 決選投票の付箋選びで、付箋に重ねた選択の当たり判定。 */
+function runoffPick(content: string): HTMLElement {
+  const pick = screen
+    .getAllByRole("button", { name: content })
+    .find((element) => element.hasAttribute("data-runoff-pick"));
+  if (!pick) throw new Error(`決選投票の選択がない: ${content}`);
+  return pick;
+}
+
+function expectRunoffPick(content: string, picked: boolean): void {
+  expect(runoffPick(content)).toHaveAttribute("aria-pressed", String(picked));
+}
+
+/** 決定するモードの外（普通のモード）にいることを確かめる。 */
+function expectNormalMode() {
+  expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
+    "data-adopt-mode",
+  );
 }
 
 describe("タイマーの画面中央の通知", () => {
@@ -102,15 +135,111 @@ describe("タイマーの画面中央の通知", () => {
       phase: buildPhaseStep(1, 1),
       timer: { status: "running", endsAt: 90_000, durationMs: 90_000 },
     });
-    expect(screen.queryByTestId("timer-alert")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(30_000));
-    expect(screen.getByTestId("timer-alert")).toHaveTextContent("あと1分！");
+    expect(screen.getByTestId("board-alert")).toHaveTextContent("あと1分！");
     act(() => vi.advanceTimersByTime(5_000));
-    expect(screen.queryByTestId("timer-alert")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(55_000));
-    expect(screen.getByTestId("timer-alert")).toHaveTextContent(
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
       "時間になりました！",
     );
+  });
+});
+
+describe("共有で自分の番になった知らせ", () => {
+  // 順番は 自分 → もう 1 人。
+  const order = buildMembers(2, ME);
+  const turnOf = (index: number, revision: string) =>
+    buildSharingState({
+      order,
+      status: "active",
+      currentIndex: index,
+      results: order.slice(0, index).map(() => "done" as const),
+      revision,
+      startsAt: 2_000,
+    });
+  const OTHERS_TURN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const MY_TURN = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+  it("番が自分に回ってきたときだけ「あなたの番です！」を中央に出し、しばらくすると消す", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { rerender, props } = setup({
+      phase: buildPhaseStep(2),
+      timer: { status: "idle" },
+      sharing: turnOf(1, OTHERS_TURN),
+    });
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+
+    rerender(<TestBoardView {...props} sharing={turnOf(0, MY_TURN)} />);
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
+      /^あなたの番です！$/,
+    );
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+  });
+
+  it("時間切れの知らせが出ている間に番が回ってきたら、「あなたの番です！」1 枚に替える", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { rerender, props } = setup({
+      phase: buildPhaseStep(2),
+      timer: { status: "running", endsAt: 30_000, durationMs: 180_000 },
+      sharing: { ...turnOf(1, OTHERS_TURN), startsAt: null },
+    });
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
+      "時間になりました！",
+    );
+
+    act(() => vi.advanceTimersByTime(1_000));
+    rerender(
+      <TestBoardView
+        {...props}
+        timer={{ status: "idle" }}
+        sharing={turnOf(0, MY_TURN)}
+      />,
+    );
+    expect(screen.getAllByTestId("board-alert")).toHaveLength(1);
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
+      /^あなたの番です！$/,
+    );
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+  });
+
+  it("初めての共有でステップガイドが開いている間は出さず、ガイドを閉じたときに出す", async () => {
+    setup(
+      {
+        phase: buildPhaseStep(2),
+        timer: { status: "idle" },
+        sharing: turnOf(0, MY_TURN),
+      },
+      { showOnboarding: true },
+    );
+    const guide = await screen.findByRole("dialog");
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+
+    fireEvent.click(within(guide).getByRole("button", { name: "閉じる" }));
+    expect(await screen.findByTestId("board-alert")).toHaveTextContent(
+      /^あなたの番です！$/,
+    );
+  });
+
+  it("共有ではないステップでは、順番の状態が残っていても出さない", () => {
+    setup({
+      phase: buildPhaseStep(1, 1),
+      timer: { status: "idle" },
+      sharing: turnOf(0, MY_TURN),
+    });
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
   });
 });
 
@@ -126,13 +255,13 @@ describe("時間切れの通知と未開始のタイマー", () => {
       timer: { status: "running", endsAt: 60_000, durationMs: 60_000 },
     });
     act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getByTestId("timer-alert")).toBeInTheDocument();
+    expect(screen.getByTestId("board-alert")).toBeInTheDocument();
     rerender(<TestBoardView {...props} timer={{ status: "idle" }} />);
-    expect(screen.getByTestId("timer-alert")).toHaveTextContent(
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
       "時間になりました！",
     );
     act(() => vi.advanceTimersByTime(3_000));
-    expect(screen.queryByTestId("timer-alert")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
     expect(
       screen.queryByText("タイマーが開始されていません"),
     ).not.toBeInTheDocument();
@@ -287,7 +416,6 @@ function setup(
     phase: buildPhaseStep(2),
     decision: null,
     outcomePublished: false,
-    adoptionFocusNoteId: null,
     timer: {
       status: "running",
       endsAt: Date.now() + 60_000,
@@ -333,7 +461,6 @@ function setup(
     onNoteDecide: vi.fn(),
     onDecisionClear: vi.fn(),
     onPublishOutcome: vi.fn(),
-    onAdoptionFocusChange: vi.fn(),
 
     connectionStatus: "open" as const,
     groups: [],
@@ -379,6 +506,64 @@ describe("並べ替えたルームのボード（ADR 0045）", () => {
 
     for (const step of screen.getAllByTestId("board-location-step"))
       expect(step).toHaveTextContent("投票");
+  });
+});
+
+describe("「AI の学習に使われません」の吹き出し", () => {
+  const noTrainingBubble = () =>
+    screen
+      .queryAllByRole("tooltip")
+      .find((tip) => tip.textContent?.includes("AI の学習に使われません"));
+
+  it("整理のステップが続いても、次のステップに入ったらもう一度出す", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    // 整理のステップを 2 つ続けた並び（1-3 の後ろに整理をもう 1 つ置く）。
+    const steps = defaultFlowSteps([], 1);
+    steps.splice(3, 0, { id: "xg", phase: 1, kind: "group" });
+    const autoGrouping = {
+      status: "ready",
+      reason: null,
+      pending: false,
+      connected: true,
+      open: false,
+      previewing: false,
+      proposal: null,
+      proposalError: null,
+      onPreview: vi.fn(),
+      onClose: vi.fn(),
+      onApply: vi.fn(),
+    } as const;
+    const first = {
+      kind: "step",
+      phase: 1,
+      step: 3,
+      stepKind: "group",
+      stepId: "1-3",
+    } as const;
+    const { rerender, props } = setup({
+      phase: first,
+      flowSteps: steps,
+      autoGrouping,
+    });
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(noTrainingBubble()).toBeDefined();
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(noTrainingBubble()).toBeUndefined();
+
+    rerender(
+      <TestBoardView {...props} phase={{ ...first, step: 4, stepId: "xg" }} />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(noTrainingBubble()).toBeDefined();
   });
 });
 
@@ -1476,10 +1661,7 @@ describe("決定するモード", () => {
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onNoteDecide,
     });
-    expect(screen.getByText("決定するモード")).toBeVisible();
-    expect(
-      screen.queryByRole("button", { name: "決定する付箋を選ぶ" }),
-    ).not.toBeInTheDocument();
+    expectDecideMode();
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
@@ -1489,15 +1671,15 @@ describe("決定するモード", () => {
   it("決めないステップから決定のステップへ進むと、決定するモードに入る", () => {
     const notes = [buildNote({ id: "note-1", content: "候補A" })];
     const { props, rerender } = setup({ phase: buildPhaseStep(4), notes });
-    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
+    expectNormalMode();
     rerender(<TestBoardView {...props} phase={buildPhaseStep(5)} />);
-    expect(screen.getByText("決定するモード")).toBeVisible();
+    expectDecideMode();
   });
 
   it("モードを抜けたら、同じステップのうちは描き直しても決定するモードに戻さない", () => {
     const notes = [buildNote({ id: "note-1", content: "候補A" })];
     const { props, rerender } = setup({ phase: buildPhaseStep(5), notes });
-    fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
+    fireEvent.click(screen.getByRole("button", { name: "通常" }));
     rerender(
       <TestBoardView
         {...props}
@@ -1505,10 +1687,8 @@ describe("決定するモード", () => {
         phaseRevision={(props.phaseRevision ?? 0) + 1}
       />,
     );
-    expect(screen.queryByText("決定するモード")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "決定する付箋を選ぶ" }),
-    ).toBeVisible();
+    expectNormalMode();
+    expect(screen.getByRole("button", { name: "決定" })).toBeVisible();
   });
 
   it("スマホ縦でシートを開いたまま別の付箋を押すと、シートをその付箋に切り替える", () => {
@@ -1627,13 +1807,11 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
     expect(onNoteDecide).not.toHaveBeenCalled();
   });
 
-  it("シートで読んでいる間は、候補からフォーカスが外れても注目を候補のまま保ち、閉じると外す", () => {
+  it("シートで読んでいる間は、読んでいる候補に自分の画面で枠を示し、閉じたら候補へフォーカスを戻す", () => {
     mockPhoneWidth();
-    const onAdoptionFocusChange = vi.fn();
     setup({
       phase: buildPhaseStep(5),
       notes: [buildNote({ id: "note-1", content: "候補A" })],
-      onAdoptionFocusChange,
     });
     expectDecideMode();
     const candidate = screen.getByRole("button", {
@@ -1642,7 +1820,10 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
     act(() => candidate.focus());
     fireEvent.click(candidate);
     expect(screen.getByRole("dialog", { name: "採用する付箋" })).toHaveFocus();
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
+    expect(screen.getByTestId("note-card")).toHaveAttribute(
+      "data-adoption-focused",
+      "true",
+    );
 
     fireEvent.keyDown(screen.getByRole("dialog", { name: "採用する付箋" }), {
       key: "Escape",
@@ -1650,7 +1831,6 @@ describe("スマホ縦の決定ステップ（下のシートで決める）", (
     expect(
       screen.queryByRole("dialog", { name: "採用する付箋" }),
     ).not.toBeInTheDocument();
-    // 閉じたら押した候補へフォーカスを戻す。
     expect(candidate).toHaveFocus();
   });
 
@@ -1795,9 +1975,7 @@ describe("決定ステップの採用モードの既定", () => {
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       decision: buildDecision({ noteId: "note-1" }),
     });
-    expect(
-      screen.queryByText("決める付箋を押してください"),
-    ).not.toBeInTheDocument();
+    expectNormalMode();
     expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
       "data-adopt-mode",
     );
@@ -1810,50 +1988,119 @@ describe("決定ステップの採用モードの既定", () => {
     });
     expectDecideMode();
 
-    fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
-    expect(
-      screen.queryByText("決める付箋を押してください"),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
-    expect(screen.getByText("決める付箋を押してください")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "通常" }));
+    expectNormalMode();
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
+    expectDecideMode();
   });
 });
 
 describe("採用する付箋の選択モード", () => {
   const reopenSelection = () =>
-    fireEvent.click(screen.getByRole("button", { name: "決定する付箋を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
 
-  it("hover・focus を共有し、Escape・キャンセル・確定・切断で解除を通知する", () => {
-    const onAdoptionFocusChange = vi.fn();
+  // 「決定する」モードは各自の画面だけが持つ。ほかの人の決定・取り消しでは、自分が選んだモードを変えない。
+  it("普通のモードに切り替えた人は、ほかの人が決定して取り消しても普通のモードのまま", () => {
+    const note = buildNote({ id: "note-1", content: "候補A" });
     const { props, rerender } = setup({
       phase: buildPhaseStep(5),
-
-      notes: [buildNote({ id: "note-1", content: "候補A" })],
-      onAdoptionFocusChange,
+      notes: [note],
     });
     expectDecideMode();
-    const target = () =>
-      screen.getByRole("button", { name: "採用する付箋: 候補A" });
+    fireEvent.click(screen.getByRole("button", { name: "通常" }));
+    expectNormalMode();
 
-    fireEvent.pointerEnter(target());
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith("note-1");
-    fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Escape" });
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
+    rerender(
+      <TestBoardView
+        {...props}
+        decision={buildDecision({ noteId: "note-1" })}
+      />,
+    );
+    rerender(<TestBoardView {...props} decision={null} />);
 
-    reopenSelection();
-    fireEvent.focus(target());
-    fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
-
-    reopenSelection();
-    fireEvent.click(target());
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
-
-    reopenSelection();
-    fireEvent.pointerEnter(target());
-    rerender(<TestBoardView {...props} connectionStatus="closed" />);
-    expect(onAdoptionFocusChange).toHaveBeenLastCalledWith(null);
+    expectNormalMode();
+    expect(screen.getByRole("button", { name: "決定" })).toBeInTheDocument();
   });
+
+  it("決定するモードのままの人は、ほかの人が決定して取り消すと決定するモードで選び直せる", () => {
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+    });
+    expectDecideMode();
+
+    rerender(
+      <TestBoardView
+        {...props}
+        decision={buildDecision({ noteId: "note-1" })}
+      />,
+    );
+    expectNormalMode();
+    rerender(<TestBoardView {...props} decision={null} />);
+
+    expectDecideMode();
+  });
+
+  it("自分で決めた人は、ほかの人に取り消されると決定するモードで選び直せる", () => {
+    const onNoteDecide = vi.fn();
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      onNoteDecide,
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 候補A" }),
+    );
+    expect(onNoteDecide).toHaveBeenCalledWith("note-1");
+    // 決定が届くまでの間も、もう 1 枚を押せない。
+    expectNormalMode();
+
+    rerender(
+      <TestBoardView
+        {...props}
+        decision={buildDecision({ noteId: "note-1" })}
+      />,
+    );
+    rerender(<TestBoardView {...props} decision={null} />);
+
+    expectDecideMode();
+  });
+
+  it("普通のモードの人が自分で確定を取り消すと、決定するモードで選び直せる", () => {
+    const onDecisionClear = vi.fn();
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      onDecisionClear,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "通常" }));
+    rerender(
+      <TestBoardView
+        {...props}
+        decision={buildDecision({ noteId: "note-1" })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "確定を取り消す" }));
+    expect(onDecisionClear).toHaveBeenCalled();
+    rerender(<TestBoardView {...props} decision={null} />);
+
+    expectDecideMode();
+  });
+
+  it("確定済みのステップを開いた人は、ほかの人が取り消すと決定するモードで選び直せる", () => {
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      decision: buildDecision({ noteId: "note-1" }),
+    });
+    expectNormalMode();
+
+    rerender(<TestBoardView {...props} decision={null} />);
+
+    expectDecideMode();
+  });
+
   it("対象を1件クリックすると確定して選択モードを終える", () => {
     const onNoteDecide = vi.fn();
     setup({
@@ -1864,23 +2111,16 @@ describe("採用する付箋の選択モード", () => {
     });
     expectDecideMode();
 
-    expect(
-      screen
-        .getAllByRole("status")
-        .some((status) =>
-          status.textContent?.includes("決める付箋を押してください"),
-        ),
-    ).toBe(true);
+    // 押し方のヒントは出さない（はんこのカーソルで分かる）。
+    expect(screen.queryByText(/押してください/)).not.toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
     expect(onNoteDecide).toHaveBeenCalledWith("note-1");
-    expect(
-      screen.queryByText("決める付箋を押してください", {
-        exact: false,
-      }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
+      "data-adopt-mode",
+    );
   });
 
   it("Escape・キャンセル・ステップ変更・切断で選択モードを解除する", () => {
@@ -1889,20 +2129,20 @@ describe("採用する付箋の選択モード", () => {
     });
     expectDecideMode();
     const expectSelectionModeOpen = () =>
-      expect(
-        screen.getByText("決める付箋を押してください"),
-      ).toBeInTheDocument();
+      expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+        "data-adopt-mode",
+      );
     const expectSelectionModeClosed = () =>
-      expect(
-        screen.queryByText("決める付箋を押してください"),
-      ).not.toBeInTheDocument();
+      expect(screen.getByTestId("board-scroller")).not.toHaveAttribute(
+        "data-adopt-mode",
+      );
 
     expectSelectionModeOpen();
     fireEvent.keyDown(screen.getByTestId("board-scroller"), { key: "Escape" });
     expectSelectionModeClosed();
 
     reopenSelection();
-    fireEvent.click(screen.getByRole("button", { name: "選択をキャンセル" }));
+    fireEvent.click(screen.getByRole("button", { name: "通常" }));
     expectSelectionModeClosed();
 
     rerender(<TestBoardView {...props} phase={buildPhaseStep(1, 2)} />);
@@ -1932,9 +2172,7 @@ describe("採用する付箋の選択モード", () => {
     expect(
       screen.queryByRole("button", { name: /採用する付箋:/ }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "決定する付箋を選ぶ" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "決定" })).toBeDisabled();
   });
 
   it("決定済みの内容を全員に示し、参加者全員が取り消せる", () => {
@@ -4005,7 +4243,6 @@ describe("RoomBoardView", () => {
       trigger: "member" as const,
       initiatorUserId: "22222222-2222-4222-8222-222222222222",
       endsAt: Date.now() + 5000,
-      durationMs: 5000,
     };
     const members = [
       { userId: ME, name: "わたし", color: "yellow" as const },
@@ -4074,7 +4311,6 @@ describe("RoomBoardView", () => {
         ...notice,
         trigger: "timer" as const,
         initiatorUserId: null,
-        durationMs: 10_000,
       };
       const { props, rerender } = setup({
         phase: buildPhaseStep(1),
@@ -4773,20 +5009,116 @@ describe("反復ワークフロー", () => {
     expect(props.onRestartWriting).toHaveBeenCalledOnce();
   });
 
-  it("採用前は次への操作を無効にして再投票を確認できる", () => {
+  it("採用前は次への操作を無効にし、決選投票は除外していない付箋を選んだ状態から始める", () => {
+    const onRunoff = vi.fn();
     setup({
       phase: buildPhaseStep(5),
-
       timer: { status: "ended", durationMs: 300_000 },
+      notes: [
+        buildNote({ id: "a", content: "案A" }),
+        buildNote({ id: "b", content: "案B", excluded: true }),
+        buildNote({ id: "c", content: "案C" }),
+      ],
+      onRunoff,
     });
     expect(
       screen.getByRole("button", { name: "次のステップへ" }),
     ).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "もう一度投票する" }));
-    expect(screen.getByRole("alertdialog")).toHaveTextContent(
-      "付箋は消えません",
-    );
+    fireEvent.click(screen.getByRole("button", { name: "決選投票" }));
+    const bar = screen.getByTestId("runoff-picking-bar");
+    expect(bar).toHaveTextContent("決選投票に使う付箋を選んでください");
+    expectRunoffPick("案A", true);
+    expectRunoffPick("案B", false);
+    expectRunoffPick("案C", true);
+    // 選んでいる間は、入口を重ねて出さない。決めるはんこも押せない。
+    expect(
+      screen.queryByRole("button", { name: "決選投票" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^採用する付箋/ }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(runoffPick("案C"));
+    expect(bar).toHaveTextContent("1枚");
+    expect(within(bar).getByRole("button", { name: "始める" })).toBeDisabled();
+    fireEvent.click(runoffPick("案B"));
+    expect(bar).toHaveTextContent("2枚");
+    fireEvent.click(within(bar).getByRole("button", { name: "始める" }));
+    expect(onRunoff).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
   });
+
+  it("最後の決定のステップ（3-5）でも、完了の隣に決選投票を出す", () => {
+    setup({
+      phase: buildPhaseStep(5, 3),
+      notes: [
+        buildNote({ id: "a", content: "案A" }),
+        buildNote({ id: "b", content: "案B" }),
+      ],
+    });
+    expect(screen.getByRole("button", { name: "決選投票" })).toBeEnabled();
+  });
+
+  it("決選投票の付箋選びは、やめると元の台に戻り、誰にも送らない", () => {
+    const onRunoff = vi.fn();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [
+        buildNote({ id: "a", content: "案A" }),
+        buildNote({ id: "b", content: "案B" }),
+      ],
+      onRunoff,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "決選投票" }));
+    fireEvent.click(screen.getByRole("button", { name: "やめる" }));
+    expect(screen.queryByTestId("runoff-picking-bar")).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId("board-scroller").querySelector("[data-runoff-pick]"),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "決定" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(onRunoff).not.toHaveBeenCalled();
+  });
+
+  it("除外のはんこを手に取ると、押した付箋を除外し、除外した付箋は戻せる。はんこは持ったまま", () => {
+    const onNoteExclude = vi.fn();
+    const onNoteRestore = vi.fn();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [
+        buildNote({ id: "a", content: "案A" }),
+        buildNote({ id: "b", content: "案B", excluded: true }),
+        buildNote({ id: "c", content: "案C" }),
+      ],
+      onNoteExclude,
+      onNoteRestore,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "除外" }));
+    expectNormalMode();
+    fireEvent.click(screen.getByRole("button", { name: "除外する: 案A" }));
+    expect(onNoteExclude).toHaveBeenCalledExactlyOnceWith("a");
+    fireEvent.click(screen.getByRole("button", { name: "除外を戻す: 案B" }));
+    expect(onNoteRestore).toHaveBeenCalledExactlyOnceWith("b");
+    expect(screen.getByRole("button", { name: "除外" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    // Esc で通常に戻ると、付箋に重ねたはんこの当たり判定も消える。
+    fireEvent.keyDown(screen.getByTestId("board-scroller"), {
+      key: "Escape",
+    });
+    expect(screen.getByRole("button", { name: "通常" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen
+        .getByTestId("board-scroller")
+        .querySelector("[data-exclude-target]"),
+    ).toBeNull();
+  });
+
   it.each([
     [1, 5, "付箋"],
     [2, 4, "問い"],
@@ -5118,6 +5450,35 @@ describe("fit HUDの可視境界", () => {
         bottom: 194,
         left: 0,
       });
+    } finally {
+      root.remove();
+    }
+  });
+});
+
+describe("フェーズの変わり目の動きの間の fit HUD", () => {
+  it("盤面を縮めて横へ動かしている間も、動き終えたときの盤面の位置で上の HUD の占有を数える", () => {
+    const root = document.createElement("div");
+    root.dataset.testid = "room-board-view-root";
+    const stage = document.createElement("div");
+    stage.dataset.phaseTransitionStage = "active";
+    stage.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 800);
+    const layer = document.createElement("div");
+    layer.dataset.phaseTransitionLayer = "active";
+    Object.defineProperty(layer, "offsetWidth", { value: 1280 });
+    // 動き始め：盤面は等倍のまま、右へ 1536px ずれている。
+    layer.getBoundingClientRect = () => new DOMRect(1536, 0, 1280, 800);
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(1536, 0, 1280, 800);
+    layer.append(viewport);
+    stage.append(layer);
+    const hud = document.createElement("div");
+    hud.dataset.boardFitEdge = "top";
+    hud.getBoundingClientRect = () => new DOMRect(12, 12, 360, 140);
+    root.append(stage, hud);
+    document.body.append(root);
+    try {
+      expect(getBoardFitInsets(viewport).top).toBe(152);
     } finally {
       root.remove();
     }
@@ -5526,7 +5887,7 @@ describe("キャンバス入力の統合", () => {
       "select",
     );
   });
-  it("フリーボードの枝は、たたむと子孫の付箋を自分の画面から隠し、広げると戻す。枝を切ると線もボタンも出さない", () => {
+  it("フリーボードの枝は、たたむと子孫の付箋を自分の画面から隠し、広げると戻す。前に枝を切った部屋でも出し、フリーボードの外では出さない", () => {
     const notes = buildNotes(3).map((note) => ({
       ...note,
       visibility: "shared" as const,
@@ -5566,8 +5927,7 @@ describe("キャンバス入力の統合", () => {
         }}
       />,
     );
-    expect(screen.queryAllByTestId("board-branch")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: "枝をたたむ" })).toBeNull();
+    expect(screen.getAllByTestId("board-branch")).toHaveLength(2);
     rerender(<TestBoardView {...props} phase={buildPhaseStep(3)} />);
     expect(screen.queryAllByTestId("board-branch")).toHaveLength(0);
   });
@@ -5594,6 +5954,116 @@ describe("キャンバス入力の統合", () => {
       screen.getByRole("button", { name: "手のひらツール" }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(viewport).toHaveAttribute("data-selection-count", "0");
+  });
+});
+
+describe("シールを持っている間に、票が入る付箋を見せる", () => {
+  // 重なった付箋のうち、カーソルの下で票を受ける付箋（hit test の結果）を前に出して浮かせる。
+  function pointAtNote(noteId: string) {
+    const card = screen
+      .getAllByTestId("note-card")
+      .find((element) => element.dataset.noteId === noteId);
+    if (!card) throw new Error(`note-card ${noteId} が無い`);
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: vi.fn(() => card),
+    });
+  }
+  const frontZIndex = (noteId: string) =>
+    screen.getByTestId(`board-note-${noteId}`).style.zIndex;
+
+  it("選んだシールをマウスで付箋に合わせると、その付箋だけを前に出して票の入る先として示す", () => {
+    setup({ phase: buildPhaseStep(4), notes: buildNotes(2) });
+    fireEvent.click(
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
+      { detail: 1, clientX: 320, clientY: 24 },
+    );
+    pointAtNote("note-2");
+
+    fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+
+    expect(frontZIndex("note-2")).toBe("2147483647");
+    expect(frontZIndex("note-1")).not.toBe("2147483647");
+  });
+
+  it("シールを付箋の外へ動かすか持つのをやめると、前に出した付箋を元の重なり順へ戻す", () => {
+    setup({ phase: buildPhaseStep(4), notes: buildNotes(2) });
+    const sticker = screen.getByRole("button", {
+      name: "客観 いいねシール 残り3票",
+    });
+    fireEvent.click(sticker, { detail: 1, clientX: 320, clientY: 24 });
+    const root = screen.getByTestId("room-board-view-root");
+    pointAtNote("note-2");
+    fireEvent.pointerMove(root, {
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+    expect(frontZIndex("note-2")).toBe("2147483647");
+
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: vi.fn(() => null),
+    });
+    fireEvent.pointerMove(root, {
+      pointerType: "mouse",
+      clientX: 900,
+      clientY: 600,
+    });
+    expect(frontZIndex("note-2")).not.toBe("2147483647");
+
+    pointAtNote("note-2");
+    fireEvent.pointerMove(root, {
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+    fireEvent.click(sticker, { detail: 1, clientX: 320, clientY: 24 });
+    expect(sticker).toHaveAttribute("aria-pressed", "false");
+    expect(frontZIndex("note-2")).not.toBe("2147483647");
+  });
+
+  it("パレットからシールを引いている間も、離せば票が入る付箋を前に出す", () => {
+    setup({ phase: buildPhaseStep(4), notes: buildNotes(2) });
+    pointAtNote("note-1");
+
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
+      { pointerId: 9, clientX: 320, clientY: 24 },
+    );
+    fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
+      buttons: 1,
+      pointerId: 9,
+      clientX: 150,
+      clientY: 175,
+    });
+
+    expect(frontZIndex("note-1")).toBe("2147483647");
+    expect(frontZIndex("note-2")).not.toBe("2147483647");
+  });
+
+  it("候補外の付箋は、シールを合わせても前に出さない", () => {
+    setup({
+      phase: buildPhaseStep(4),
+      notes: [buildNote({ id: "note-1", excluded: true })],
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "客観 いいねシール 残り3票" }),
+      { detail: 1, clientX: 320, clientY: 24 },
+    );
+    pointAtNote("note-1");
+
+    fireEvent.pointerMove(screen.getByTestId("room-board-view-root"), {
+      pointerType: "mouse",
+      clientX: 150,
+      clientY: 175,
+    });
+
+    expect(frontZIndex("note-1")).not.toBe("2147483647");
   });
 });
 
@@ -7557,14 +8027,16 @@ describe("スマホ縦の 1-3（選んだ付箋をグループへ移動）", () 
 });
 
 describe("スマホ縦の上段（ヒントくんと進め方をシートへ）", () => {
-  const running = {
+  // 終了時刻はテストごとに作る。ファイルを読み込んだ時刻から数えると、このファイルの実行が
+  // 3 分を超えたとき（マシンが重いとき）に時間切れ後の表示になり、ヒントの文が変わって落ちる。
+  const running = () => ({
     status: "running" as const,
     endsAt: Date.now() + 180_000,
     durationMs: 180_000,
-  };
+  });
 
   it("広い幅では、先生の吹き出しを盤面に出し、ヒントのボタンは出さない", () => {
-    setup({ phase: buildPhaseStep(1), timer: running });
+    setup({ phase: buildPhaseStep(1), timer: running() });
     expect(screen.getByTestId("board-character-bubble")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "ヒントと進め方" }),
@@ -7573,7 +8045,7 @@ describe("スマホ縦の上段（ヒントくんと進め方をシートへ）"
 
   it("スマホ縦では、先生を現在地の右の小さなボタンにし、押すとヒントと進め方をシートで出す", async () => {
     mockPhoneWidth();
-    setup({ phase: buildPhaseStep(1), timer: running });
+    setup({ phase: buildPhaseStep(1), timer: running() });
     // 盤面の上に吹き出しの段を作らない。
     expect(screen.queryByTestId("board-character")).not.toBeInTheDocument();
     const button = screen.getByRole("button", { name: "ヒントと進め方" });
@@ -7656,10 +8128,15 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     );
     const card = screen.getByTestId("note-card");
     card.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
-    const sticker = card.querySelector<HTMLElement>(
-      '[data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
+    // 票の札は付箋の重なりと別の、前の層に描く（2 軸マップでも同じ）。
+    const sticker = document.querySelector<HTMLElement>(
+      '[data-testid^="board-vote-badge-"] [data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
     );
     if (!sticker) throw new Error("自分のシールがありません");
+    // 札の層の枠は付箋と同じ位置・大きさに置く。押した位置は、この枠から付箋の中の割合に直す。
+    const frame = sticker.closest<HTMLElement>("[data-note-id]");
+    if (!frame) throw new Error("札の枠がありません");
+    frame.getBoundingClientRect = () => new DOMRect(100, 100, 200, 150);
     for (let tap = 0; tap < 2; tap += 1) {
       fireEvent.pointerDown(sticker, {
         pointerId: 9 + tap,
@@ -7706,11 +8183,10 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     fireEvent.click(
       screen.getByRole("button", { name: /客観 需要ありそうシール 残り/ }),
     );
-    const sticker = screen
-      .getByTestId("note-card")
-      .querySelector<HTMLElement>(
-        '[data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
-      );
+    // 票の札は付箋の重なりと別の、前の層に描く（2 軸マップでも同じ）。
+    const sticker = document.querySelector<HTMLElement>(
+      '[data-testid^="board-vote-badge-"] [data-vote-own-badge] button:has([data-vote-sticker-id="own-sticker"])',
+    );
     if (!sticker) throw new Error("自分のシールがありません");
     fireEvent.pointerDown(sticker, {
       pointerId: 12,
@@ -7859,5 +8335,440 @@ describe("フリーボードで板の付箋をその場で直す", () => {
     clickNote(card);
     clickNote(card);
     expect(card).not.toHaveAttribute("data-editing");
+  });
+});
+
+// 板の図形と文字。送った操作をそのまま受け取ったことにして、置いた物を手元の状態に反映する（RoomDO の代わり）。
+function ShapeBoardHarness(props: RoomBoardViewProps) {
+  const [shapes, setShapes] = useState<BoardShape[]>([]);
+  const controller = useBoardShapes({
+    shapes,
+    connected: true,
+    enabled: true,
+    send: (message) => {
+      if (message.type === "shape:add")
+        setShapes((current) =>
+          sortBoardShapes([
+            ...current,
+            {
+              ...message.shape,
+              authorId: "11111111-1111-4111-8111-111111111111",
+              z: current.length + 1,
+            } as BoardShape,
+          ]),
+        );
+      if (message.type === "shape:update")
+        setShapes((current) =>
+          sortBoardShapes(
+            current.map((shape) => {
+              const next = message.shapes.find((item) => item.id === shape.id);
+              return next ? ({ ...shape, ...next } as BoardShape) : shape;
+            }),
+          ),
+        );
+      if (message.type === "shape:delete")
+        setShapes((current) =>
+          current.filter((shape) => !message.shapeIds.includes(shape.id)),
+        );
+    },
+  });
+  return (
+    <TestBoardView
+      {...props}
+      shapeBoard={{ shapes: controller.shapes, controller }}
+    />
+  );
+}
+
+describe("フリーボードの図形と文字", () => {
+  function prepareShapes() {
+    const notes = buildNotes(1);
+    const { props, rerender } = setup({
+      notes,
+      interactions: buildInteractions(notes, []),
+      phase: { kind: "free" },
+      onAddStroke: vi.fn(),
+    });
+    rerender(<ShapeBoardHarness {...props} />);
+    return { props, rerender };
+  }
+  function placedShapes() {
+    return [
+      ...screen.getByTestId("board-shapes").querySelectorAll("[data-shape-id]"),
+    ];
+  }
+
+  it("図形の道具で押すと既定の大きさで置き、選択の道具に戻って置いた物が選ばれる", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const bar = screen.getByTestId("shape-tool-options");
+    fireEvent.click(within(bar).getByRole("button", { name: "三角" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, {
+      pointerId: 1,
+      clientX: 200,
+      clientY: 200,
+    });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 200, clientY: 200 });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveAttribute("data-shape-kind", "triangle");
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-interaction-tool",
+      "select",
+    );
+    expect(screen.queryByTestId("shape-surface")).toBeNull();
+    // 左の「図形」の絵は最後に使った形になり、選んだ物のメニューが出る。
+    expect(screen.getByTestId("board-shape-actions")).toBeInTheDocument();
+  });
+
+  it("スマホ縦では、2段の選んだ物のメニューが上の帯に隠れるなら図形の下に出す", () => {
+    mockPhoneWidth();
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 60, clientY: 150 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 160, clientY: 250 });
+    expect(screen.getByTestId("board-shape-actions-anchor")).toHaveAttribute(
+      "data-placement",
+      "below",
+    );
+  });
+
+  it("選んだ物のメニューで色を変え、消すで消す", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "図形" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 120, clientY: 90 });
+    const menu = screen.getByTestId("board-shape-actions");
+    fireEvent.click(within(menu).getByRole("button", { name: "赤" }));
+    expect(within(menu).getByRole("button", { name: "赤" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(within(menu).getByRole("button", { name: "消す" }));
+    expect(placedShapes()).toHaveLength(0);
+    expect(screen.queryByTestId("board-shape-actions")).toBeNull();
+  });
+
+  it("文字の道具で押すとその場で打てる。変換の確定の Enter では置かず、空なら置かない", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    const field = screen.getByRole("textbox", { name: "文字" });
+    fireEvent.change(field, { target: { value: "にほんご" } });
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    expect(placedShapes()).toHaveLength(0);
+    fireEvent.change(field, { target: { value: "日本語" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("日本語");
+
+    // 空のまま打ち終えたら置かない。
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const next = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    fireEvent.pointerUp(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "文字" }), {
+      key: "Escape",
+    });
+    expect(placedShapes()).toHaveLength(1);
+  });
+
+  it("置いた文字をダブルクリックで直せる", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    const field = screen.getByRole("textbox", { name: "文字" });
+    fireEvent.change(field, { target: { value: "まえ" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.doubleClick(placedShapes()[0]);
+    const editor = screen.getByRole("textbox", { name: "文字" });
+    expect(editor).toHaveValue("まえ");
+    fireEvent.change(editor, { target: { value: "あと" } });
+    fireEvent.keyDown(editor, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("あと");
+  });
+
+  it("選択の道具のまま何もない所をダブルクリックすると、その場で文字を打てる", () => {
+    prepareShapes();
+    fireEvent.doubleClick(screen.getByTestId("board-canvas"), {
+      clientX: 300,
+      clientY: 200,
+    });
+    const field = screen.getByRole("textbox", { name: "文字" });
+    fireEvent.change(field, { target: { value: "メモ" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("メモ");
+  });
+
+  it("打っている途中に別の所で文字を始めても、打っていた文字は置く", () => {
+    prepareShapes();
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const surface = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.change(screen.getByRole("textbox", { name: "文字" }), {
+      target: { value: "まえ" },
+    });
+    // 欄の外を押しても blur が起きない端末（iPad）を考え、blur を起こさずに次の所を押す。
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
+    const next = screen.getByTestId("shape-surface");
+    fireEvent.pointerDown(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    fireEvent.pointerUp(next, { pointerId: 2, clientX: 300, clientY: 300 });
+    expect(placedShapes()).toHaveLength(1);
+    expect(placedShapes()[0]).toHaveTextContent("まえ");
+    const field = screen.getByRole("textbox", { name: "文字" });
+    expect(field).toHaveValue("");
+    fireEvent.change(field, { target: { value: "あと" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(placedShapes()).toHaveLength(2);
+  });
+
+  it("流れに沿って進めるときは、文字と図形の道具を出さない", () => {
+    const { props, rerender } = prepareShapes();
+    expect(screen.getByRole("button", { name: "図形" })).toBeInTheDocument();
+    rerender(<ShapeBoardHarness {...props} phase={buildPhaseStep(3)} />);
+    expect(screen.queryByRole("button", { name: "図形" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "文字" })).toBeNull();
+  });
+});
+
+// 付箋のコメント（ADR 0070）。書く・共有のステップ以外で、道具の列から付箋に補足を書き添える。
+// 付箋には件数だけを常に出し、中身は印を押すか、コメントの道具で付箋を押したときだけ出す。
+describe("付箋のコメント", () => {
+  const OTHERS = NOTE_COMMENT_OTHERS_FIXTURE;
+  const MINE = NOTE_COMMENT_MINE_FIXTURE;
+  function commentedNotes() {
+    const [first, second] = buildNotes(2);
+    return [{ ...first, comments: [OTHERS, MINE] }, second] as Note[];
+  }
+  function setupComments(
+    overrides: Partial<Parameters<typeof RoomBoardView>[0]> = {},
+  ) {
+    return setup({
+      phase: buildPhaseStep(3),
+      notes: commentedNotes(),
+      onNoteCommentAdd: vi.fn(),
+      onNoteCommentDelete: vi.fn(),
+      ...overrides,
+    });
+  }
+
+  it.each([
+    ["整理", 3, true],
+    ["投票", 4, true],
+    ["決定", 5, true],
+    ["書く", 1, false],
+    ["共有", 2, false],
+  ] as const)("%sのステップの道具の列と付箋の印", (_name, step, available) => {
+    setupComments({ phase: buildPhaseStep(step) });
+    expect(screen.queryAllByRole("button", { name: "コメント" })).toHaveLength(
+      available ? 1 : 0,
+    );
+    expect(
+      screen.queryAllByRole("button", { name: "コメント 2 件" }),
+    ).toHaveLength(available ? 1 : 0);
+  });
+
+  it("付箋には件数だけを出し、コメントの無い付箋には印を出さず、中身は押すまで出さない", () => {
+    setupComments();
+    expect(screen.getAllByTestId("note-comment-badge")).toHaveLength(1);
+    expect(screen.queryByText("通学中の話です")).not.toBeInTheDocument();
+    expect(screen.queryByText("週 3 回くらい")).not.toBeInTheDocument();
+  });
+
+  it("印を押すとその付箋のコメントが出て、自分のコメントだけ消せる", () => {
+    const { props } = setupComments();
+    fireEvent.click(screen.getByRole("button", { name: "コメント 2 件" }));
+    const panel = screen.getByRole("dialog", { name: "付箋のコメント" });
+    expect(
+      within(panel)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["通学中の話です", "週 3 回くらい"]);
+    // 誰が書いたかの手がかり（参加者の名前）を欄に出さない。
+    for (const member of props.members)
+      expect(within(panel).queryByText(member.name)).not.toBeInTheDocument();
+    const remove = within(panel).getAllByRole("button", {
+      name: "コメントを消す",
+    });
+    expect(remove).toHaveLength(1);
+    fireEvent.click(remove[0] as HTMLElement);
+    expect(props.onNoteCommentDelete).toHaveBeenCalledExactlyOnceWith(MINE.id);
+  });
+
+  it("印から開いて書く欄に入ったあとでも、同じ印を押すと閉じる", () => {
+    setupComments({ onNoteCommentAdd: vi.fn() });
+    const badge = screen.getByRole("button", { name: "コメント 2 件" });
+    fireEvent.click(badge);
+    const panel = screen.getByRole("dialog", { name: "付箋のコメント" });
+    act(() =>
+      within(panel).getByRole("textbox", { name: "コメントを書く" }).focus(),
+    );
+    fireEvent.pointerDown(badge);
+    act(() => badge.focus());
+    fireEvent.click(badge);
+    expect(
+      screen.queryByRole("dialog", { name: "付箋のコメント" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("コメントの道具を選んで付箋を押すと、その付箋に書いて送れる", () => {
+    const { props } = setupComments();
+    const tool = screen.getByRole("button", { name: "コメント" });
+    fireEvent.click(tool);
+    expect(tool).toHaveAttribute("aria-pressed", "true");
+    // コメントのまだ無い付箋にも書ける。
+    fireEvent.click(
+      screen.getByRole("button", { name: "付箋 2 にコメントを書く" }),
+    );
+    const panel = screen.getByRole("dialog", { name: "付箋のコメント" });
+    const input = within(panel).getByRole("textbox", {
+      name: "コメントを書く",
+    });
+    fireEvent.change(input, { target: { value: "補足です" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(props.onNoteCommentAdd).toHaveBeenCalledExactlyOnceWith(
+      "note-2",
+      "補足です",
+    );
+  });
+
+  it("コメントの道具をもう一度押すか Escape で、書くモードを抜ける", () => {
+    setupComments();
+    const tool = screen.getByRole("button", { name: "コメント" });
+    fireEvent.click(tool);
+    expect(
+      screen.getAllByRole("button", { name: /にコメントを書く$/ }),
+    ).toHaveLength(2);
+    fireEvent.click(tool);
+    expect(tool).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByRole("button", { name: /にコメントを書く$/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(tool);
+    fireEvent.keyDown(tool, { key: "Escape" });
+    expect(tool).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("決定のステップでコメントの道具を持っている間は、付箋を押しても決めない", () => {
+    const { props } = setupComments({ phase: buildPhaseStep(5) });
+    fireEvent.click(screen.getByRole("button", { name: "コメント" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "付箋 1 にコメントを書く" }),
+    );
+    expect(props.onNoteDecide).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "付箋のコメント" }),
+    ).toBeInTheDocument();
+  });
+
+  // ほかの人の盤面には自分のカーソルが名前つきで出る。書いている間も出すと、
+  // コメントが付いた瞬間に付箋の上にいた人が分かってしまう。
+  it("コメントを書いている間は、自分のカーソルをほかの人の盤面から隠す", () => {
+    const notes = commentedNotes();
+    const onCursorHiddenChange = vi.fn();
+    const interactions = {
+      ...buildInteractions(notes, []),
+      onCursorHiddenChange,
+    };
+    setupComments({ notes, interactions });
+    expect(onCursorHiddenChange).toHaveBeenLastCalledWith(false);
+    const tool = screen.getByRole("button", { name: "コメント" });
+    fireEvent.click(tool);
+    expect(onCursorHiddenChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(tool);
+    expect(onCursorHiddenChange).toHaveBeenLastCalledWith(false);
+    // 印から開いて読み書きしている間も同じ。閉じると元に戻る。
+    const badge = screen.getByRole("button", { name: "コメント 2 件" });
+    fireEvent.click(badge);
+    expect(onCursorHiddenChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(badge);
+    expect(onCursorHiddenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("つながっていない間は読むだけで、書く欄と消すボタンを出さない", () => {
+    setupComments({ connectionStatus: "connecting" });
+    fireEvent.click(screen.getByRole("button", { name: "コメント 2 件" }));
+    const panel = screen.getByRole("dialog", { name: "付箋のコメント" });
+    expect(within(panel).getByText("通学中の話です")).toBeInTheDocument();
+    expect(within(panel).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(
+      within(panel).queryByRole("button", { name: "コメントを消す" }),
+    ).not.toBeInTheDocument();
+  });
+
+  // スマホ縦のシートは外を押しても閉じないので、ほかのシートを開いたらコメントのシートを閉じる。
+  it("スマホ縦の決定のステップで、コメントのシートを開いたまま候補を押すと、決定のシートだけを出す", () => {
+    mockPhoneWidth();
+    setupComments({ phase: buildPhaseStep(5) });
+    fireEvent.click(screen.getByRole("button", { name: "コメント 2 件" }));
+    expect(screen.getByTestId("note-comment-sheet")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "採用する付箋: 付箋 2" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "採用する付箋" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("note-comment-sheet")).not.toBeInTheDocument();
+  });
+
+  it("スマホ縦のフリーボードで、コメントのシートを開いたまま付箋を選ぶと、選んだ付箋のシートだけを出す", () => {
+    mockPhoneWidth();
+    const [first, second] = buildNotes(2);
+    setupComments({
+      phase: { kind: "free" },
+      notes: [
+        { ...first, comments: [OTHERS] },
+        { ...second, authorId: ME },
+      ] as Note[],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "コメント 1 件" }));
+    expect(screen.getByTestId("note-comment-sheet")).toBeInTheDocument();
+    clickNote(screen.getAllByTestId("note-card")[1] as HTMLElement);
+    expect(
+      screen.getByRole("dialog", { name: "選んだ付箋" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("note-comment-sheet")).not.toBeInTheDocument();
+  });
+
+  it("スマホ縦のフリーボードで、コメントのシートを開いたままペンに持ち替えられ、シートは閉じる", () => {
+    mockPhoneWidth();
+    setupComments({ phase: { kind: "free" }, onAddStroke: vi.fn() });
+    fireEvent.click(screen.getByRole("button", { name: "コメント 2 件" }));
+    expect(screen.getByTestId("note-comment-sheet")).toBeInTheDocument();
+    const pen = screen.getByRole("button", { name: "ペン" });
+    fireEvent.click(pen);
+    expect(pen).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByTestId("note-comment-sheet")).not.toBeInTheDocument();
+  });
+
+  it("スマホ縦では、道具の列のコメントから付箋を押すと下のシートで書ける", () => {
+    mockPhoneWidth();
+    const { props } = setupComments();
+    fireEvent.click(screen.getByRole("button", { name: "コメント" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "付箋 1 にコメントを書く" }),
+    );
+    const sheet = screen.getByTestId("note-comment-sheet");
+    expect(within(sheet).getByText("通学中の話です")).toBeInTheDocument();
+    const input = within(sheet).getByRole("textbox", {
+      name: "コメントを書く",
+    });
+    fireEvent.change(input, { target: { value: "スマホから" } });
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: "コメントを送る" }),
+    );
+    expect(props.onNoteCommentAdd).toHaveBeenCalledExactlyOnceWith(
+      "note-1",
+      "スマホから",
+    );
   });
 });

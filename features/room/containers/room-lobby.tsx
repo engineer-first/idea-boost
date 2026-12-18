@@ -19,6 +19,7 @@ import type { ServerMessage } from "@/contracts/room-protocol";
 import { getRoomRecipe, type RoomRecipeId } from "@/contracts/room-recipes";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StartPhase } from "@/contracts/start-phase";
+import { useAiConnect, useAiConnectRefreshOn } from "@/features/ai-connect";
 import type { DisplayNameResult } from "@/features/auth";
 // スタート画面（ロビー）のコンテナ。関心ごとの hook を束ねて view に渡す。
 //   - WebSocket 接続と切断時の遷移: use-room-connection
@@ -35,13 +36,26 @@ import {
   getRoomEntryTabId,
   rememberPendingRoomEntry,
 } from "@/lib/room-client/entry-tab-storage";
-import type { RoomSocketFactory } from "@/lib/room-client/room-client";
-import { isPresetOrder, skippedStepsOf } from "../logic/flow-step-order";
-import { applyRoomRecipe, findCurrentRoomRecipe } from "../logic/room-recipe";
+import {
+  openRoomSocketEarly,
+  type RoomSocketFactory,
+} from "@/lib/room-client/room-client";
+import { roomWebSocketUrl } from "@/lib/room-client/ws-url";
+import {
+  flowStepsAfterStartPhaseChange,
+  isPresetOrder,
+  skippedStepsOf,
+} from "../logic/flow-step-order";
+import {
+  applyRoomRecipe,
+  findCurrentRoomRecipe,
+  roomRecipeSetupOf,
+} from "../logic/room-recipe";
 import type { Member } from "../logic/room-reducer";
 import { applyRoomSetup } from "../logic/room-setup";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardMode } from "../logic/use-board-mode";
+import { useCharacterIntroduction } from "../logic/use-character-introduction";
 import { useFlowSteps } from "../logic/use-flow-steps";
 import { useIdeaMapSettings } from "../logic/use-idea-map-settings";
 import { useLeaveRoom } from "../logic/use-leave-room";
@@ -67,6 +81,11 @@ export type RoomLobbyProps = {
   // 呼び出し元が指定したボードへの遷移先。未指定なら通常のルームURL。
   boardHref?: string;
   entryAdmission?: string;
+  // 盤面へ控えなしで入れる残り時間（開いた時点から）と、その期限（サーバーの時刻）。
+  // この間は控えの結び付けを省いて移る。端末の時計が遅れていても、古い画面を開き直しても
+  // 長く見積もらないよう、早いほうで切る。外れても、盤面のページがセッションを確かめ直す。
+  freshEntryForMs?: number;
+  freshEntryUntil?: number;
   inviteCode: string;
   inviteUrl: string;
   currentUserId: string;
@@ -83,6 +102,8 @@ export function RoomLobby({
   roomId,
   boardHref,
   entryAdmission,
+  freshEntryForMs = 0,
+  freshEntryUntil = Number.POSITIVE_INFINITY,
   inviteCode,
   inviteUrl,
   currentUserId,
@@ -100,6 +121,9 @@ export function RoomLobby({
   const arrivalRef = useRef(arrival);
   arrivalRef.current = arrival;
   const admission = entryAdmission ?? inheritedAdmission;
+  const [freshEntryDeadline] = useState(() =>
+    Math.min(Date.now() + freshEntryForMs, freshEntryUntil),
+  );
   const boardEntryRequest = useRef<{
     admission: string;
     request: Promise<string | null>;
@@ -285,8 +309,9 @@ export function RoomLobby({
     () => changeStartPhase(3),
     [changeStartPhase],
   );
-  useRoomRecipe({
+  const recipeWaiting = useRoomRecipe({
     roomId,
+    loaded: roomName.loaded,
     ready:
       !skippedSteps.disabled && !stepMinutes.disabled && !boardMode.disabled,
     ideasOnlyReady: !startPhase.disabled,
@@ -320,6 +345,7 @@ export function RoomLobby({
     stepMinutes: stepMinutes.stepMinutes,
     replaceSkippedSteps: replaceSkips,
     changeStepMinutes: stepMinutes.change,
+    flowSteps: { value: flowSteps.flowSteps, arrange: arrangeSteps },
   });
   const recipeConsult = useRecipeConsult({
     connected: connectionStatus === "open",
@@ -333,13 +359,18 @@ export function RoomLobby({
     axisLabels: RecipeConsultCard["axisLabels"],
   ) => {
     if (skippedSteps.disabled || stepMinutes.disabled) return;
-    applyRoomRecipe(getRoomRecipe(recipeId), {
-      skippedSteps: skippedSteps.skippedSteps,
-      arranged: roomArranged,
-      stepMinutes: stepMinutes.stepMinutes,
-      replaceSkippedSteps: replaceSkips,
-      changeStepMinutes: stepMinutes.change,
-    });
+    // 問いのグループ化を持つ見本は、それを足した並びも送る（今の始めるフェーズの並びにする）。
+    applyRoomRecipe(
+      roomRecipeSetupOf(getRoomRecipe(recipeId), startPhase.startPhase),
+      {
+        skippedSteps: skippedSteps.skippedSteps,
+        arranged: roomArranged,
+        stepMinutes: stepMinutes.stepMinutes,
+        replaceSkippedSteps: replaceSkips,
+        changeStepMinutes: stepMinutes.change,
+        flowSteps: { value: flowSteps.flowSteps, arrange: arrangeSteps },
+      },
+    );
     if (axisLabels && !ideaMapSettings.disabled)
       ideaMapSettings.change({
         ...ideaMapSettings.ideaMapSettings,
@@ -368,7 +399,9 @@ export function RoomLobby({
     let active = true;
     if (!isLobby(roomState.phase)) {
       const href = boardHref ?? `/rooms/${roomId}`;
-      if (!admission) {
+      // 盤面の画面が引き継ぐ接続を、画面の移動と描画を待たずに張り始める。
+      openRoomSocketEarly(roomWebSocketUrl(roomId), webSocketFactory);
+      if (!admission || Date.now() < freshEntryDeadline) {
         router.replace(href);
         return;
       }
@@ -404,7 +437,15 @@ export function RoomLobby({
     return () => {
       active = false;
     };
-  }, [roomState.phase, roomId, boardHref, admission, router]);
+  }, [
+    roomState.phase,
+    roomId,
+    boardHref,
+    admission,
+    freshEntryDeadline,
+    router,
+    webSocketFactory,
+  ]);
 
   function handleServerMessage(message: ServerMessage) {
     if (avatarChange.applyMessage(message)) return;
@@ -480,9 +521,19 @@ export function RoomLobby({
   // 右下の「スタート」「退出する」を通知で隠さないよう、開始待ちの画面にいる間は上中央に出す。
   // 入室確認の背景に描く同じ画面（押せる操作が無い）では替えない。
   useToasterPosition("top-center");
+  // 自分の AI を入れる空き席。AI をつなげない画面（入口の無いログイン状態）では出さない。
+  const aiConnect = useAiConnect();
+  // 自分の AI がルームに入った・外れたら、開いている「自分の AI をつなぐ」の表示を今に合わせる（盤面と同じ）。
+  useAiConnectRefreshOn(
+    roomState.aiSeats.map(({ seatId }) => seatId).join(","),
+  );
+  const introduceCharacter = useCharacterIntroduction();
 
   return (
     <RoomLobbyView
+      aiSeatCount={roomState.aiSeats.length}
+      onInviteAi={aiConnect ? () => aiConnect.open("lobby") : undefined}
+      introduceCharacter={introduceCharacter}
       failureNotice={
         lobbyFailure
           ? { message: lobbyFailure, onDismiss: () => setLobbyFailure(null) }
@@ -499,6 +550,8 @@ export function RoomLobby({
       }
       displayName={displayName}
       roomName={roomName}
+      // 状態が届き、作るときに選んだ進み方を当てるまでは、どの進み方とも決まっていない。
+      settingsLoaded={roomName.loaded && !recipeWaiting}
       stepMinutes={stepMinutes}
       ideaMapSettings={ideaMapSettings}
       skippedSteps={skipControls}
@@ -522,20 +575,42 @@ export function RoomLobby({
         },
       }}
       boardMode={boardMode}
-      startPhase={{ ...startPhase, change: changeStartPhase }}
-      boardFeatures={boardFeatures}
+      startPhase={{
+        ...startPhase,
+        // 始めるフェーズを送ると RoomDO は並べ替えをやめる。課題のグループ化を外していない流れは、
+        // 続けて問いのグループ化を持つ並びを送る（並びを配らない旧サーバーには送らない）。
+        // 並べ替えたルーム（問いのグループ化を持つ見本も）で外したステップは、並びとして送っていて
+        // 外したステップには入っていない。RoomDO は外したステップから並びを作り直すので、今の並びから
+        // 外したステップを取り直し、違えば始めるフェーズの後に送る。
+        change: (next) => {
+          const skipped = roomArranged
+            ? skippedStepsOf(
+                shownFlowSteps ?? [],
+                startPhase.startPhase,
+                skippedSteps.skippedSteps,
+              )
+            : skippedSteps.skippedSteps;
+          changeStartPhase(next);
+          const sameSkips =
+            skipped.length === skippedSteps.skippedSteps.length &&
+            skipped.every((key) => skippedSteps.skippedSteps.includes(key));
+          if (!sameSkips) replaceSkips(skipped);
+          const steps = flowStepsAfterStartPhaseChange(skipped, next);
+          if (steps && flowSteps.flowSteps) arrangeSteps(steps);
+        },
+      }}
       noteStyle={noteStyle}
       recipeConsult={{
         ...recipeConsult,
         apply: applyConsultedRecipe,
         applyDisabled: skippedSteps.disabled || stepMinutes.disabled,
-        // 並べ替えたルームは、どの見本とも同じ流れでない。
-        currentRecipeId: roomArranged
-          ? null
-          : findCurrentRoomRecipe(
-              skippedSteps.skippedSteps,
-              stepMinutes.stepMinutes,
-            ),
+        // 並びが見本と同じルームだけ、その見本と同じ流れ（問いのグループ化の有無も見る）。
+        currentRecipeId: findCurrentRoomRecipe(
+          skippedSteps.skippedSteps,
+          stepMinutes.stepMinutes,
+          shownFlowSteps,
+          startPhase.startPhase,
+        ),
       }}
       memberRemoval={memberRemoval}
       members={roomState.members}

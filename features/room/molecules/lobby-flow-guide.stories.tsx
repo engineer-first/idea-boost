@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
-import { defaultFlowSteps, type FlowSteps } from "@/contracts/flow-steps";
+import {
+  defaultFlowSteps,
+  type FlowSteps,
+  recommendedFlowSteps,
+} from "@/contracts/flow-steps";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
@@ -160,8 +164,9 @@ function ArrangeableSteps(
   props: LobbyFlowGuideProps & { initialSteps?: FlowSteps },
 ) {
   const { initialSteps, ...rest } = props;
+  // 既定は、新しく作るルームの開始待ちと同じおすすめの並び（問いのグループ化を持つ）。
   const [steps, setSteps] = useState<FlowSteps>(
-    initialSteps ?? defaultFlowSteps([], 1),
+    initialSteps ?? recommendedFlowSteps(1),
   );
   const skipped = skippedStepsOf(steps, 1, []);
   return (
@@ -307,14 +312,12 @@ export const BoardModeIdeasUnavailable: Story = {
   name: "進め方：アイデアだけ出すを選べない",
   args: { boardMode: "flow", onBoardModeChange: () => {} },
 };
-// フリーボードを選ぶと、全体の流れの代わりに短い説明だけを出す。
+// フリーボードを選ぶと、全体の流れの代わりに付箋の形を見本から選ぶ欄だけを出す。
 export const BoardModeFree: Story = {
   name: "進め方：フリーボード",
   args: {
     boardMode: "free",
     onBoardModeChange: () => {},
-    boardFeatures: { pen: true },
-    onBoardFeaturesChange: () => {},
     noteStyle: "sticky",
     onNoteStyleChange: () => {},
   },
@@ -325,20 +328,8 @@ export const BoardModeFreeBubble: Story = {
   args: {
     boardMode: "free",
     onBoardModeChange: () => {},
-    boardFeatures: { pen: true },
-    onBoardFeaturesChange: () => {},
     noteStyle: "bubble",
     onNoteStyleChange: () => {},
-  },
-};
-// 使う道具からペンを外したところ。
-export const BoardModeFreePenOff: Story = {
-  name: "進め方：フリーボード（ペンなし）",
-  args: {
-    boardMode: "free",
-    onBoardModeChange: () => {},
-    boardFeatures: { pen: false },
-    onBoardFeaturesChange: () => {},
   },
 };
 // つながっていない間などは選べない（破線）。選んでいる方は太字で分かる。

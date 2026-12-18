@@ -58,8 +58,6 @@ function baseProps(): ComponentProps<typeof RoomBoardCanvas> {
     onNoteVoteStickerRemove: vi.fn(),
     onNoteVoteStickerDragStart: vi.fn(),
     isAdoptMode: false,
-    adoptionFocusNoteId: null,
-    onAdoptionFocusChange: vi.fn(),
     onAdoptNote: vi.fn(),
     onGroupCreate: vi.fn(),
     onGroupUpdateName: vi.fn(),

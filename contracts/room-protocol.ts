@@ -30,7 +30,7 @@ import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_FONT_SIZE_RANGE,
 } from "./board";
-import { BoardBranchSchema } from "./board-branch";
+import { BoardBranchSchema, BoardBranchSideSchema } from "./board-branch";
 import {
   BoardFeaturesSchema,
   BoardFeaturesStateSchema,
@@ -41,13 +41,24 @@ import {
   BoardImageSchema,
 } from "./board-image";
 import { BoardModeSchema } from "./board-mode";
-import { BoardStrokeDraftSchema, BoardStrokeSchema } from "./board-stroke";
+import {
+  BOARD_SHAPE_LIMIT,
+  BoardShapeDraftSchema,
+  BoardShapeSchema,
+  BoardShapeUpdateSchema,
+} from "./board-shape";
+import {
+  BOARD_STROKE_LIMIT,
+  BoardStrokeDraftSchema,
+  BoardStrokeSchema,
+} from "./board-stroke";
 import {
   GraphCardPositionSchema,
   GraphCardPositionsSchema,
   OutcomeItemPositionSchema,
   OutcomeItemPositionsSchema,
   PrdCardSchema,
+  PrdCardWidthSchema,
   RoomContinuationSchema,
 } from "./canvas-continuation";
 import { DemoNoteSetIdSchema } from "./demo-notes";
@@ -68,6 +79,7 @@ import {
 import { IdeaMapSettingsSchema } from "./idea-map-settings";
 import { UUID_PATTERN } from "./ids";
 import { MemberAvatarIdSchema } from "./member-avatar";
+import { NoteCommentBodySchema, NoteCommentSchema } from "./note-comment";
 import { NoteStyleSchema } from "./note-style";
 import { RoomPhaseSchema } from "./phase";
 import {
@@ -118,6 +130,8 @@ export type DotVoteKind = z.infer<typeof DotVoteKindSchema>;
 export const OptimisticOperationIdSchema = z.guid();
 /** 本流の整理で、人の手で 1 度にグループにする・解く付箋の上限。 */
 export const GROUP_ARRANGE_NOTES_MAX = 200;
+/** 決選投票で一度に選べる付箋の上限。 */
+export const RUNOFF_CANDIDATES_MAX = 200;
 export const VoteOperationIdSchema = OptimisticOperationIdSchema;
 export const BulkExclusionOperationIdSchema = z.guid();
 export type BulkExclusionOperationId = z.infer<
@@ -253,11 +267,21 @@ export const NoteSchema = z.object({
   // 投票中は受信者本人のシールだけ、結果ステップでは全シールを返す。
   // 票数を使う従来の結果UIは dotVotes を引き続き読む。
   dotVoteStickers: z.array(DotVoteStickerSchema).default([]),
+  // 決選投票の前の回の票の数。決選投票をしても前の結果を消さずに見せる。
+  previousVotes: z
+    .object({
+      subjective: z.int().min(0),
+      objective: z.int().min(0),
+    })
+    .optional(),
   // 参加者がつないだ AI の席（ADR 0055）が書いた付箋。人が書き直しても残る。誰の AI かは含めない。
   aiAuthored: z.literal(true).optional(),
   // 中身をもう直せない付箋。票と決定が指す本文を変えないため、RoomDO が射影で付ける。
   // フリーボードは票が入った・決めた付箋、本流はそのフェーズの評価（投票・2 軸・決定）が始まった付箋。
   contentLocked: z.literal(true).optional(),
+  // 付箋のコメント（ADR 0070）。書いた順。書き手は含めず、受け取る本人の分にだけ mine が付く。
+  // 省略はコメントの無い付箋か、コメントを配らない旧サーバー。
+  comments: z.array(NoteCommentSchema).optional(),
 });
 
 export type ProtocolNote = z.infer<typeof NoteSchema>;
@@ -344,20 +368,27 @@ export const TimerStateSchema = z.discriminatedUnion("status", [
 export type TimerState = z.infer<typeof TimerStateSchema>;
 
 // 次のステップへ進む前に全員へ出す予告。残り時間と取り消しの真実は RoomDO が持つ。
+// 予告の長さはここだけで決める。きっかけ（押した・投票がそろった・時間切れ）、ステップ、
+// 移動先（同じフェーズ・次のフェーズ）、流れの並びによって変えない。RoomDO は終了時刻を、
+// 画面は帯の輪の減り方を、どちらもこの定数から出す。
 export const ADVANCE_NOTICE_MS = 5_000;
-// 時間切れの予告は「＋1分」を選ぶ時間を取るため長くする。
-export const ADVANCE_NOTICE_TIMEOUT_MS = 10_000;
+// 文言で「5秒の予告」と言うときの秒数。文に数字を直接書かず、ここから差し込む。
+export const ADVANCE_NOTICE_SECONDS = ADVANCE_NOTICE_MS / 1000;
 
 export const AdvanceNoticeSchema = z.object({
   noticeId: z.guid(),
   phaseRevision: z.int().nonnegative(),
   // member: 参加者が「次のステップへ」を押した / votes: 全員が票を使い切った /
-  // timer: 時間切れ。
-  trigger: z.enum(["member", "votes", "timer"]),
+  // timer: 時間切れ / sharing: 共有のステップで全員の発表が終わった。
+  trigger: z.enum(["member", "votes", "timer", "sharing"]),
   // 押した人。member のときだけ入る。止めた人は配らない。
   initiatorUserId: z.guid().nullable(),
   endsAt: TimerMillisecondsSchema,
-  durationMs: TimerMillisecondsSchema,
+  // 予告ごとの長さは持たない（長さは ADVANCE_NOTICE_MS）。この欄は、開いたままの古い画面が
+  // 受信を検証できるように RoomDO が同じ定数を入れて配るだけで、今の画面は読まない。
+  durationMs: TimerMillisecondsSchema.optional(),
+  // 決選投票へ戻る予告。次のステップへ進む予告と同じ帯と「まって！」で止められる。
+  runoff: z.literal(true).optional(),
 });
 export type AdvanceNotice = z.infer<typeof AdvanceNoticeSchema>;
 
@@ -601,6 +632,35 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("stroke:delete"),
     strokeId: z.guid(),
   }),
+  // 消しゴムの 1 なぞりで消す線をまとめて送る。取り消しは、消した線をまとめて戻す。
+  // 戻すのは id だけで、線の形と描いた人は RoomDO の控えから戻す（画面に書き換えさせない）。
+  z.strictObject({
+    type: z.literal("stroke:erase"),
+    strokeIds: z.array(z.guid()).min(1).max(BOARD_STROKE_LIMIT),
+  }),
+  z.strictObject({
+    type: z.literal("stroke:restore"),
+    strokeIds: z.array(z.guid()).min(1).max(BOARD_STROKE_LIMIT),
+  }),
+  // フリーボードの図形・線・矢印・文字（ADR 0060）。id は置く人の画面で作り、置いた人と重なり順は RoomDO が決める。
+  // 書き換えは物ごとに全部の形を送る（後から届いたほうを残す）。消えた物・種類の違う書き換えは何もしない。
+  // 戻すのは id だけで、形と置いた人は RoomDO の控えから戻す（画面に書き換えさせない）。
+  z.strictObject({
+    type: z.literal("shape:add"),
+    shape: BoardShapeDraftSchema,
+  }),
+  z.strictObject({
+    type: z.literal("shape:update"),
+    shapes: z.array(BoardShapeUpdateSchema).min(1).max(BOARD_SHAPE_LIMIT),
+  }),
+  z.strictObject({
+    type: z.literal("shape:delete"),
+    shapeIds: z.array(z.guid()).min(1).max(BOARD_SHAPE_LIMIT),
+  }),
+  z.strictObject({
+    type: z.literal("shape:restore"),
+    shapeIds: z.array(z.guid()).min(1).max(BOARD_SHAPE_LIMIT),
+  }),
   // フリーボードの画面のカード。置くのは HTTP（中身が大きい）で、ここでは動かす・並べる・消す・戻すだけ。
   // 動かすのも「横に並べる」も、その取り消しも、位置と大きさをまとめて送る。誰の画面でも動かせる。
   z.strictObject({
@@ -628,6 +688,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
       .trim()
       .min(1)
       .max(NOTE_CONTENT_MAX_LENGTH, "本文は2000文字以内で入力してください。"),
+    // 根から伸ばすとき、根の左右のどちらへ伸ばすか。無ければ右。
+    side: BoardBranchSideSchema.optional(),
     operationId: OptimisticOperationIdSchema,
   }),
   // 板にある付箋どうしを枝でつなぐ。子がほかの親とつながっていれば、つなぎ直す。
@@ -637,6 +699,9 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     parentId: z.guid(),
     childId: z.guid(),
     beforeChildId: z.guid().nullable().optional(),
+    // 根のすぐ下の枝を根の左右のどちらへ置くか。同じ親のままなら向きだけ変える。
+    // 無ければ、同じ親のままなら今の向きのまま、別の親へつなぎ直すなら右。
+    side: BoardBranchSideSchema.optional(),
   }),
   // 子から親への枝を外す。付箋はそのまま残る。
   z.strictObject({
@@ -659,6 +724,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("prd-card:move"),
     x: PrdCardSchema.shape.x,
     y: PrdCardSchema.shape.y,
+  }),
+  // 札の角を引いて幅を変える。左や上の角を引くと左上の位置も変わるので、一緒に送る。
+  z.strictObject({
+    type: z.literal("prd-card:resize"),
+    x: PrdCardSchema.shape.x,
+    y: PrdCardSchema.shape.y,
+    width: PrdCardWidthSchema,
   }),
   // 続きのキャンバスの AI と PRD のカードを盤面で動かす。元の成果のカードの位置は変えない。
   z.strictObject({
@@ -925,6 +997,19 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("note:undelete"),
     noteId: z.guid(),
   }),
+  // 付箋にコメントを書き添える（ADR 0070）。commentId はクライアントが UUID で作る。
+  // 書き手は接続から決めるので、メッセージには含めない（足されたら拒む）。
+  z.strictObject({
+    type: z.literal("note:comment:add"),
+    noteId: z.guid(),
+    commentId: z.guid(),
+    body: NoteCommentBodySchema,
+  }),
+  // 自分が書いたコメントを消す。
+  z.strictObject({
+    type: z.literal("note:comment:delete"),
+    commentId: z.guid(),
+  }),
   z.object({
     type: z.literal("group:create"),
     group: GroupSchema,
@@ -1040,8 +1125,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     expectedHostRevision: z.int().nonnegative().optional(),
     noteId: z.guid(),
   }),
-  // 採用選択モード中にホストが現在検討している候補。userId / phase は
-  // 認証済みソケットと RoomDO の権威状態から導出する。
+  // 開いたままの古い画面が送る、決定するモードで見ている候補。「決定する」モードは各自の画面だけが
+  // 持つので、RoomDO は形だけ受けて捨てる（保存も配信もしない）。今の画面は送らない。
   z.object({
     type: z.literal("adoption-focus:update"),
     expectedHostRevision: z.int().nonnegative().optional(),
@@ -1105,6 +1190,17 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     expectedHostRevision: z.int().nonnegative().optional(),
     expectedPhase: RoomPhaseSchema,
     expectedRevision: z.int().nonnegative(),
+  }),
+  // 決選投票。選んだ付箋だけで投票し直す。予告の帯を経てから投票へ戻り、前の票は消さずに残す。
+  z.strictObject({
+    type: z.literal("phase:runoff"),
+    expectedPhase: RoomPhaseSchema,
+    expectedRevision: z.int().nonnegative(),
+    candidateNoteIds: z
+      .array(z.guid())
+      .min(2)
+      .max(RUNOFF_CANDIDATES_MAX)
+      .refine((ids) => new Set(ids).size === ids.length),
   }),
   z.strictObject({
     type: z.literal("idea-map:resize"),
@@ -1252,6 +1348,18 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     strokeId: z.guid(),
   }),
   z.strictObject({
+    type: z.literal("shape:added"),
+    shape: BoardShapeSchema,
+  }),
+  z.strictObject({
+    type: z.literal("shape:updated"),
+    shapes: z.array(BoardShapeSchema).min(1).max(BOARD_SHAPE_LIMIT),
+  }),
+  z.strictObject({
+    type: z.literal("shape:deleted"),
+    shapeIds: z.array(z.guid()).min(1).max(BOARD_SHAPE_LIMIT),
+  }),
+  z.strictObject({
     type: z.literal("image:added"),
     image: BoardImageSchema,
   }),
@@ -1280,6 +1388,13 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("branch:deleted"),
     childId: z.guid(),
+  }),
+  // 根のすぐ下の枝の向きを変えた。左へ伸ばした枝は branch:added より先に送り、右に一度出さない。
+  // branch:added と分けて送るので、これを知らない古いタブも枝の形は合う（向きは右のまま）。
+  z.strictObject({
+    type: z.literal("branch:sided"),
+    childId: z.guid(),
+    side: BoardBranchSideSchema,
   }),
   // AI への相談の結果。相談した人の操作 ID を付けて全員へ送る。
   z.strictObject({
@@ -1314,10 +1429,17 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     presentationId: z.guid(),
     entries: z.array(FreeInvestmentEntrySchema).max(100),
   }),
-  // 続きのキャンバスの PRD の札の位置（ADR 0052）。
+  // 続きのキャンバスの PRD の札の位置（ADR 0052）。幅は入れない（前の版の画面が読める形のまま）。
   z.strictObject({
     type: z.literal("prd-card:updated"),
     card: PrdCardSchema,
+  }),
+  // PRD の札の幅を変えた（ADR 0068）。位置と幅を一度に運ぶ。幅を知らない前の版の画面は読み飛ばし、
+  // 続けて送る prd-card:updated で位置だけ受け取る。
+  z.strictObject({
+    type: z.literal("prd-card:resized"),
+    card: PrdCardSchema,
+    width: PrdCardWidthSchema,
   }),
   // 続きのキャンバスの AI と PRD のカードの盤面の位置。在籍者全員に送る。
   z.strictObject({
@@ -1384,6 +1506,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
       .optional(),
     /** 続きのキャンバスの PRD の札（ADR 0052）。続きのルームのフリーボードだけ。まだ置いていなければ null。 */
     prdCard: PrdCardSchema.nullable().optional(),
+    /** 角を引いて変えた PRD の札の幅（ADR 0068）。欠落は変えていない札か、旧サーバー。 */
+    prdCardWidth: PrdCardWidthSchema.optional(),
     /** 続きのキャンバスで動かした AI と PRD のカードの位置。続きのルームのフリーボードだけ。 */
     graphPositions: GraphCardPositionsSchema.optional(),
     /** 続きのキャンバスで動かしたまとめマップと次に試すことの札の位置。続きのルームのフリーボードだけ。 */
@@ -1403,10 +1527,14 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     noteStyle: NoteStyleSchema.optional(),
     // フリーボードのペンの線。欠落は旧サーバーかフリーボード以外。
     strokes: z.array(BoardStrokeSchema).optional(),
+    // フリーボードの図形・線・矢印・文字（ADR 0060）。欠落は旧サーバーかフリーボード以外。
+    shapes: z.array(BoardShapeSchema).optional(),
     // フリーボードの画面のカード。欠落は旧サーバーかフリーボード以外。
     images: z.array(BoardImageSchema).optional(),
     // フリーボードの枝。欠落は旧サーバーかフリーボード以外。
     branches: z.array(BoardBranchSchema).optional(),
+    // 根の左へ伸ばした枝の子。欠落は旧サーバーかフリーボード以外で、どれも右。
+    leftBranches: z.array(z.guid()).optional(),
     // 成果から続けたルームの、引き継いだ札と元の成果（ADR 0044）。欠落は続きのルームではない。
     continuation: RoomContinuationSchema.optional(),
     moveProtocolVersion: z.literal(1).optional(),
@@ -1429,8 +1557,6 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     pendingPhaseTransition: PendingPhaseTransitionSchema.nullable().optional(),
     decision: DecisionSchema.nullable(),
     outcomePublished: z.boolean().optional(),
-    // 永続化しない一時状態。再接続直後にも現在の共有フォーカスを復元する。
-    adoptionFocusNoteId: z.guid().nullable().optional(),
     // 個人付箋の本文・作者別枚数は含めず、マップの共有状態だけを復元する。
     ideaMapSizeLevel: IdeaMapSizeLevelSchema.optional(),
     ideaMapSizeInitialized: z.boolean().optional(),
@@ -1649,10 +1775,6 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("outcome:published"),
     published: z.literal(true),
-  }),
-  z.object({
-    type: z.literal("adoption-focus:updated"),
-    noteId: z.guid().nullable(),
   }),
   z.strictObject({
     type: z.literal("idea-map:state"),

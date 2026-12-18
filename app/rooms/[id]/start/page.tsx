@@ -29,7 +29,11 @@ import { apiFetch } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 import { getRequestBaseUrl } from "@/lib/session/request-base-url";
-import { hasRoomEntryTime, issueRoomEntry } from "@/lib/session/room-entry";
+import {
+  freshEntrySeconds,
+  hasRoomEntryTime,
+  issueRoomEntry,
+} from "@/lib/session/room-entry";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -65,6 +69,10 @@ export default async function StartPage({
       />
     );
   }
+
+  // メンバー一覧（初期表示用）は読むだけの問い合わせなので、ルームの問い合わせと並べて始める。
+  // 非 2xx・不正ボディ・ネットワーク障害でも snapshot で復元できるので空配列へ倒す。
+  const membersRequest = readInitialMembers(id);
 
   // セッション必須・メンバー必須（api-worker 側で判定、404 なら notFound）。
   const res = await apiFetch(`/api/rooms/${id}`);
@@ -103,22 +111,7 @@ export default async function StartPage({
     redirect(`/rooms/${parsed.data.roomId}${suffix}`);
   }
 
-  // メンバー一覧を SSR で取得（初期表示用）。
-  // 非 2xx・不正ボディ・ネットワーク障害でも snapshot で復元できるので空配列へ。
-  let initialMembers: ProtocolMember[] = [];
-  try {
-    const membersRes = await apiFetch(`/api/rooms/${id}/members`);
-    const membersParsed = membersRes.ok
-      ? RoomMembersResponseSchema.safeParse(
-          await membersRes.json().catch(() => null),
-        )
-      : null;
-    if (membersParsed?.success) {
-      initialMembers = membersParsed.data.members;
-    }
-  } catch {
-    initialMembers = [];
-  }
+  const initialMembers = await membersRequest;
 
   const inviteUrl = buildInviteUrl(
     await getRequestBaseUrl(),
@@ -127,6 +120,7 @@ export default async function StartPage({
 
   // 作成/参加はホーム / 招待 URL 側クライアントが成功時に router.push でこのスタート画面へ遷移させる。
   const enough = hasRoomEntryTime(user);
+  const freshEntryForMs = freshEntrySeconds(user) * 1000;
   const admission = enough
     ? await issueRoomEntry(id, user, "board")
     : undefined;
@@ -138,6 +132,8 @@ export default async function StartPage({
           key={parsed.data.roomId}
           roomId={parsed.data.roomId}
           entryAdmission={admission}
+          freshEntryForMs={freshEntryForMs}
+          freshEntryUntil={Date.now() + freshEntryForMs}
           boardHref={follow ? `/rooms/${id}${suffix}` : undefined}
           inviteCode={parsed.data.inviteCode}
           inviteUrl={inviteUrl}
@@ -174,4 +170,18 @@ export default async function StartPage({
       {content}
     </RoomAdmissionGate>
   );
+}
+
+async function readInitialMembers(id: string): Promise<ProtocolMember[]> {
+  try {
+    const membersRes = await apiFetch(`/api/rooms/${id}/members`);
+    const membersParsed = membersRes.ok
+      ? RoomMembersResponseSchema.safeParse(
+          await membersRes.json().catch(() => null),
+        )
+      : null;
+    return membersParsed?.success ? membersParsed.data.members : [];
+  } catch {
+    return [];
+  }
 }
