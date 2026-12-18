@@ -1735,7 +1735,11 @@ export class RoomDO extends DurableObject {
       await syncRoomAlarm(this.ctx.storage, this.sql);
       this.refreshSnapshots();
     }
-    return isContinuationRoom(this.sql);
+    if (isContinuationRoom(this.sql)) {
+      await this.outcomes.recordContinuationOrigin();
+      return true;
+    }
+    return false;
   }
 
   /** 元の成果を消したときに、続きのルームも閉じる。 */

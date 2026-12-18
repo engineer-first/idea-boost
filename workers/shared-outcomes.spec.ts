@@ -410,7 +410,7 @@ it("期限後の削除失敗は閲覧停止を維持し、再試行間隔を守�
     expect(await instance.getSharedOutcome()).toBeNull();
   });
   await env.DB.prepare(
-    "CREATE TABLE shared_outcomes(room_id TEXT PRIMARY KEY,last_used_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,snapshot_json TEXT,creation_visibility TEXT NOT NULL DEFAULT 'hidden')",
+    "CREATE TABLE shared_outcomes(room_id TEXT PRIMARY KEY,last_used_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,snapshot_json TEXT,creation_visibility TEXT NOT NULL DEFAULT 'hidden',continuation_of TEXT)",
   ).run();
   await runInRoomDO(room.roomId, async (instance, state) => {
     await instance.alarm();

@@ -182,6 +182,45 @@ describe("管理画面の概要 /api/admin/overview", () => {
     expect(body.usage?.byHour[21]).toBe(1);
   });
 
+  it("完了後に作られた続きのルームは、元のルームと別の利用として数えない", async () => {
+    await grant(PERMISSIONS.readSharedOutcomes);
+    const origin = decided({
+      lastUsedAt: MONDAY_1030_JST,
+      participantCount: 3,
+      expiresAt: Date.now() + 5 * DAY,
+    });
+    await seedOutcome(origin);
+    const continuation = buildSharedOutcome({
+      roomId: crypto.randomUUID(),
+      lastUsedAt: MONDAY_1030_JST + 60 * 60 * 1000,
+      expiresAt: Date.now() + 5 * DAY,
+    });
+    await seedOutcome({
+      ...continuation,
+      snapshot: continuation.snapshot && {
+        ...continuation.snapshot,
+        participantCount: 1,
+      },
+    });
+    await env.DB.prepare(
+      "UPDATE shared_outcomes SET continuation_of=? WHERE room_id=?",
+    )
+      .bind(origin.roomId, continuation.roomId)
+      .run();
+
+    const body = await (
+      await call("/api/admin/overview?from=2026-03-01&to=2026-03-31", admin)
+    ).json<AdminOverview>();
+    expect(body.usage).toMatchObject({
+      rooms: 1,
+      decidedRooms: 1,
+      participants: 3,
+      roomsWithParticipants: 1,
+      expiringSoon: 1,
+    });
+    expect(body.usage?.byHour[11]).toBe(0);
+  });
+
   it("運営が成果を読まない設定の環境では、本文を含まない件数と時間帯だけを数え、そのことを返す", async () => {
     await grant(PERMISSIONS.readSharedOutcomes);
     await seedOutcome({

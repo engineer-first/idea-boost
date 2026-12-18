@@ -136,6 +136,21 @@ describe("成果からキャンバスで続ける", () => {
         ],
       },
     });
+    // 管理の概要で別の利用として数えないよう、D1 の成果の行に元の成果を写す。
+    expect(
+      await env.DB.prepare(
+        "SELECT continuation_of FROM shared_outcomes WHERE room_id=?",
+      )
+        .bind(first)
+        .first(),
+    ).toEqual({ continuation_of: origin.roomId });
+    expect(
+      await env.DB.prepare(
+        "SELECT continuation_of FROM shared_outcomes WHERE room_id=?",
+      )
+        .bind(origin.roomId)
+        .first(),
+    ).toEqual({ continuation_of: null });
     // 元の成果は続きのルームを 1 つだけ覚える。
     await runInRoomDO(origin.roomId, (_instance, state) => {
       expect(
