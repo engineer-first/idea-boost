@@ -11,6 +11,7 @@ import {
   admitOperator,
   verifyAccessJwt,
 } from "./lib/admin-gate";
+import { isClosedOnPublic } from "./lib/admin-surface";
 import { getCookieValue } from "./lib/session";
 
 const ADMIN_SECRET = "test-only-admin-session-secret-not-for-prod";
@@ -306,5 +307,100 @@ describe("Access の JWT の確かめ方（verifyAccessJwt）", () => {
         target,
       ),
     ).toBeNull();
+  });
+});
+
+describe("公開の入口から管理の口を外す（ADMIN_ORIGIN）", () => {
+  const ADMIN_ORIGIN = "https://admin.ideaboost.test";
+  const publicEnv = { ...env, ADMIN_ORIGIN } as ApiWorkerEnv;
+  const roomId = "66666666-6666-4666-8666-666666666666";
+  const adminPaths = [
+    ["GET", "/api/admin/audit"],
+    ["GET", "/api/admin/overview?from=2026-12-01&to=2026-12-17"],
+    ["GET", "/api/admin/context"],
+    ["GET", "/api/admin/access"],
+    ["POST", "/api/admin/access"],
+    ["DELETE", `/api/admin/rooms/${roomId}/data`],
+    ["GET", "/api/shared-outcomes"],
+    ["GET", `/api/shared-outcomes/${roomId}`],
+    ["GET", "/api/feedback"],
+  ] as const;
+  const call = async (method: string, path: string, target: ApiWorkerEnv) =>
+    worker.fetch(
+      new Request(`https://api.test${path}`, {
+        method,
+        headers: { Cookie: await sessionCookie(env.SESSION_SECRET) },
+      }),
+      target,
+    );
+
+  beforeEach(async () => {
+    for (const permission of [
+      "shared_outcomes:read",
+      "shared_outcomes:manage_access",
+      "feedback:read",
+    ])
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO user_permissions(user_id,permission) VALUES(?,?)",
+      )
+        .bind(operator.id, permission)
+        .run();
+  });
+
+  it("権限を持つ運営者の Cookie でも、管理の API は存在しない道として返す", async () => {
+    for (const [method, path] of adminPaths) {
+      const response = await call(method, path, publicEnv);
+      expect(response.status, `${method} ${path}`).toBe(404);
+      expect(await response.text()).not.toMatch(/permissions|entries|items/);
+    }
+  });
+
+  it("利用者の道は変わらない", async () => {
+    for (const path of ["/api/me/display-name", "/api/recent-rooms"]) {
+      const response = await call("GET", path, publicEnv);
+      expect(response.status, path).toBe(200);
+    }
+  });
+
+  it("ADMIN_ORIGIN の無い環境（専用環境）は、今までどおり管理の API を返す", async () => {
+    const response = await call("GET", "/api/admin/audit", env);
+    expect(response.status).toBe(200);
+  });
+
+  it("管理用の入口（AdminApi）は、公開の入口を閉じても通る", async () => {
+    const response = await handleAdminApi(
+      new Request("https://api-worker.internal/api/admin/audit", {
+        headers: { Cookie: await sessionCookie(ADMIN_SECRET) },
+      }),
+      { ...publicEnv, ADMIN_SESSION_SECRET: ADMIN_SECRET },
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it("公開のアプリの Worker は、管理の画面と API を閉じ、利用者の道は通す", () => {
+    for (const path of [
+      "/admin",
+      "/admin/access",
+      "/admin/audit",
+      "/admin/deletions",
+      "/shared-outcomes",
+      "/feedback",
+      "/api/admin/overview",
+      "/api/shared-outcomes/x",
+      "/api/feedback",
+    ])
+      expect(isClosedOnPublic(path, ADMIN_ORIGIN), path).toBe(true);
+    for (const path of [
+      "/",
+      "/home",
+      "/rooms/x",
+      "/completed-rooms",
+      "/api/rooms/x/feedback",
+      "/api/me/display-name",
+      "/administrator",
+    ])
+      expect(isClosedOnPublic(path, ADMIN_ORIGIN), path).toBe(false);
+    expect(isClosedOnPublic("/admin", undefined)).toBe(false);
+    expect(isClosedOnPublic("/admin", "")).toBe(false);
   });
 });

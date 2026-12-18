@@ -13,6 +13,7 @@
 
 // @ts-expect-error -- ビルド時生成物のため型解決できない
 import nextHandler from "../.open-next/worker.js";
+import { isClosedOnPublic } from "./lib/admin-surface";
 import { withDocumentLang } from "./lib/document-lang";
 import { rejectDisallowedIp } from "./lib/ip-allowlist";
 import { assignLandingVariant, withSetCookie } from "./lib/landing-test";
@@ -22,6 +23,8 @@ type AppWorkerEnv = {
   API_WORKER: { fetch: typeof fetch };
   /** デプロイの版。公開ページのキャッシュのキーに入れ、デプロイで入れ替える。 */
   CF_VERSION_METADATA?: { id: string };
+  /** 管理のオリジン。ある環境では管理の画面と API を存在しない道として閉じる（ADR 0071）。 */
+  ADMIN_ORIGIN?: string;
 };
 
 export default {
@@ -34,6 +37,12 @@ export default {
     const denied = rejectDisallowedIp(request, env, "edge");
     if (denied) return denied;
     const url = new URL(request.url);
+    // 管理の画面と API は admin.ideaboost.dev（Access の内側）だけで開く。
+    if (isClosedOnPublic(url.pathname, env.ADMIN_ORIGIN))
+      return new Response("Not Found", {
+        status: 404,
+        headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+      });
     // 自分の AI からつなぐ OAuth のメタデータ（RFC 8414・9728）も api-worker が返す。
     if (
       url.pathname.startsWith("/api/") ||

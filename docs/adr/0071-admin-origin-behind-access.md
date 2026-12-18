@@ -24,12 +24,13 @@ date: "2026-12-17"
 
 管理の画面と API を、別のオリジン（admin.ideaboost.dev）の別の Worker に移し、手前に Cloudflare Access を置く。
 
-- 管理の Worker は、公開と同じ Next.js のビルドを別の設定で出す。管理の画面と、その画面が呼ぶ API だけを返し、ほかの道は公開の側へ送り返す。画面を 2 つのアプリに分けて作り直すことはしない。
+- 管理の Worker は、公開と同じ Next.js のビルドを別の設定で出す。管理の画面と、その画面が呼ぶ API だけを返し、ほかの画面は公開の側へ送り返す。画面を 2 つのアプリに分けて作り直すことはしない。
 - 管理の Worker は、Access の JWT を自分でも確かめる。Access の設定を外しても、確かめられない要求は通さない。workers.dev とプレビューの入口は開けない。
 - 本人は Access の認証したメールで、D1 の Google アカウントに引き当てる。管理の Worker だけの秘密でその要求の中だけのセッションを作り、ブラウザへは渡さない。権限は今までどおり D1 で確かめる。
 - 管理の API は、api-worker の名前付きの入口（service binding の entrypoint）から呼ぶ。インターネットからは届かず、管理の秘密で署名したセッションだけを認める。公開のセッションは管理の入口で通らず、管理のセッションは公開の入口で通らない。
 - 公開の Worker から管理の API を呼ぶ道は作らない。データは管理の Worker も D1 を直接 binding して読む。ルームの中身（RoomDO）は api-worker の入口を通す。
-- 移す（管理の Worker を出す）→ 公開の Worker から管理の口を外す、の順に進め、各段で本番を動かし続ける。
+- 公開の Worker（ideaboost.dev）は、管理の画面と API を存在しない道（404）として閉じる。運営者の Cookie でも開かない。管理のオリジンを持たない環境（専用環境）は、今までどおり公開の Worker が管理の口も受ける。
+- Access のログインは Cloudflare のアカウントだけにする。「アカウントのメンバー」という条件は Cloudflare のログインでしか一致せず、同じメールでも Google のログインは拒否されたため。
 
 公開の画面から運営者の権限に届く道を無くし、管理の口の手前にアプリの外の認証を 1 段足すため。Access の利用は無料の範囲に収まる。
 
@@ -41,14 +42,15 @@ date: "2026-12-17"
 
 ## Consequences
 
-- 良い影響：公開の画面の不具合や、公開の Cookie の盗難では、管理の操作に届かない。管理の口に入るには、Access（Cloudflare アカウントのメンバー）と D1 の権限の両方が要る。
+- 良い影響：公開の画面の不具合や、公開の Cookie の盗難では、管理の操作に届かない。ideaboost.dev には管理の口が無い。管理の口に入るには、Access（Cloudflare アカウントのメンバー）と D1 の権限の両方が要る。
 - 良い影響：管理の Worker だけを出し直したり止めたりしても、公開は止まらない。
 - 悪い影響：Worker が 1 つ増える。デプロイは同じビルドを 2 回出す（`deploy:app` の後に `deploy:admin`）。管理の Worker の公開が失敗すると、公開の Worker はもう出た後でもデプロイの job は失敗になる。
-- 悪い影響：運営者は、Access のログインと、ideaboost.dev での Google ログイン（D1 にアカウントを作るため）の両方を一度は済ませる必要がある。Access のメールと Google アカウントのメールが違うと入れない。
+- 悪い影響：運営者は、Access の Cloudflare のログインと、ideaboost.dev での Google ログイン（D1 にアカウントを作るため）の両方を一度は済ませる必要がある。Cloudflare アカウントのメールと Google アカウントのメールが違うと入れない。
+- 悪い影響：公開の Worker で管理の口を閉じるかは、本番だけに置く設定（管理のオリジン）で決まる。設定が消えると、公開の Worker が管理の口を再び受ける（守りはアプリ自前の 2 段に戻る）。
 - 悪い影響：Access の組織・アプリ・ポリシーと、管理の秘密（2 つの Worker に同じ値）は、リポジトリの外にある。
-- 中立の影響：管理の画面は公開と同じビルドなので、公開の Worker の中にも管理の画面のコードは残る。公開から外すのは道（ルーティング）で、コードではない。
+- 中立の影響：管理の画面は公開と同じビルドなので、公開の Worker の中にも管理の画面のコードは残る。公開で閉じるのは道（ルーティング）で、コードではない。
 - 受け入れるリスク：Access のポリシーを広げすぎると、管理の口の守りは D1 の権限だけに戻る。
-- 見直す条件：運営者が Cloudflare アカウントのメンバーでなくなる運用になったとき。管理の画面を公開と別のアプリとして作り直すとき。専用環境でも管理の口を分けるとき。
+- 見直す条件：運営者が Cloudflare アカウントのメンバーでなくなる運用になったとき。Cloudflare 以外のログインで入る必要が出たとき。管理の画面を公開と別のアプリとして作り直すとき。専用環境でも管理の口を分けるとき。
 
 判断の出どころ：2026-12-17 にオーナーは、公開と管理を別オリジン・別 Worker にして Access を置く構成を Idea Boost に当てはめるかの判断と実施を AI に任せた（「判断してやっといて」）。分けるという判断と、この構成は AI の提案。
 
@@ -68,3 +70,5 @@ date: "2026-12-17"
 - [Cloudflare：Access の JWT を確かめる](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)（確認日：2026-12-17）。`Cf-Access-Jwt-Assertion` を、組織の公開鍵・発行元・AUD で確かめる。
 - [Cloudflare：Wrangler の設定（Durable Objects の `script_name`、service binding の `entrypoint`）](https://developers.cloudflare.com/workers/wrangler/configuration/)（確認日：2026-12-17）。
 - 照合した実装（確認日：2026-12-17）：[api-worker の管理の道](../../workers/api-worker.ts)、[管理の口の範囲](../../workers/lib/admin-surface.ts)、[管理の Worker の入口](../../workers/lib/admin-gate.ts)、[管理の Worker の設定](../../wrangler.admin.jsonc)。
+- [Cloudflare：Cloudflare をログイン方法に使う（「アカウントのメンバー」の条件）](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/cloudflare/)（確認日：2026-12-18）。この条件は Cloudflare のログインを前提に説明されている。Access のログイン記録（2026-12-18）で、同じメールが Google のログインでは拒否、Cloudflare のログインでは許可されたことを確かめた。
+- 実装の PR：[#2288](https://github.com/engineer-first/idea-boost/pull/2288)（管理の Worker）、#2289 を閉じる PR（公開で閉じる）。

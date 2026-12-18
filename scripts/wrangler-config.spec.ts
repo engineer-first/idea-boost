@@ -78,3 +78,15 @@ it("管理の Worker は admin.ideaboost.dev だけで受け、api-worker の管
     ),
   });
 });
+
+// 公開の Worker で管理の口を閉じる ADMIN_ORIGIN は、本番だけ secret で入れる。
+// 設定に書くと手元の開発・テストでも管理の口が閉じる（ADR 0071）。
+it.each(["workers/wrangler.jsonc", "wrangler.jsonc"])(
+  "%s は ADMIN_ORIGIN を設定に書かない",
+  (path) => {
+    const config = unstable_readConfig({
+      config: fileURLToPath(new URL(`../${path}`, import.meta.url)),
+    });
+    expect(config.vars ?? {}).not.toHaveProperty("ADMIN_ORIGIN");
+  },
+);
