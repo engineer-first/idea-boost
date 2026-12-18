@@ -129,6 +129,15 @@ describe("PRごとのCIで待つ検査", () => {
     expect(script).toContain("needs.workers.result");
   });
 
+  it("認可・可視性・セッションのミューテーションテストは unit の1つ目の分割だけで回す（約3秒）", () => {
+    const step = ci.jobs.unit.steps.find(
+      (s) => s.name === "Run mutation tests (authorization)",
+    );
+    expect(step?.run).toBe("npm run test:mutation");
+    expect(step?.if).toContain("matrix.shard == 1");
+    expect(step?.if).toContain("steps.scope.outputs.unit == 'true'");
+  });
+
   it("docs/ の文書だけの PR では unit と build のステップを飛ばし、ジョブは成功で終える（必須チェックを pending にしない）", () => {
     for (const [job, step] of [
       ["unit", "Run unit tests"],

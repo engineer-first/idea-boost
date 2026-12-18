@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { judgeTestCount, testCountDelta } from "./check-test-count.mts";
+import {
+  judgeExpectationRewrites,
+  judgeTestCount,
+  rewrittenExpectations,
+  testCountDelta,
+} from "./check-test-count.mts";
 
 const diff = (lines: string[]) =>
   [
@@ -103,5 +108,134 @@ describe("judgeTestCount", () => {
 
   it("理由が空の Tests-removed: は認めない", () => {
     expect(judgeTestCount(-1, "Tests-removed:   \n").ok).toBe(false);
+  });
+});
+
+describe("rewrittenExpectations", () => {
+  it("同じ expect の期待値だけを書き換えた行を拾う", () => {
+    expect(
+      rewrittenExpectations(
+        diff([
+          "-    expect(total(items)).toBe(3);",
+          "+    expect(total(items)).toBe(4);",
+        ]),
+      ),
+    ).toEqual(["x.spec.ts: expect(total(items)).toBe: 3 → 4"]);
+  });
+
+  it("not・resolves の付いた matcher と await も同じ expect として比べる", () => {
+    expect(
+      rewrittenExpectations(
+        diff([
+          "-    await expect(load()).resolves.not.toEqual({ a: 1 });",
+          "+    await expect(load()).resolves.not.toEqual({ a: 2 });",
+        ]),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("新しい expect を足しただけ、対象や matcher を変えただけ、期待値が同じなら拾わない", () => {
+    expect(
+      rewrittenExpectations(
+        diff([
+          "+    expect(total(items)).toBe(4);",
+          "-    expect(count(items)).toBe(3);",
+          "+    expect(count(other)).toBe(4);",
+          "-    expect(a).toBe(1);",
+          "+    expect(a).toEqual(2);",
+          "-    expect(b).toBe(1);",
+          "+    expect(b).toBe(1);",
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("同じ expect が並んでいても、値が変わった行だけを拾う（字下げの変更を含む）", () => {
+    expect(
+      rewrittenExpectations(
+        diff([
+          "@@ -1,2 +1,2 @@",
+          "-  expect(a).toBe(1);",
+          "-  expect(a).toBe(2);",
+          "+    expect(a).toBe(5);",
+          "+    expect(a).toBe(2);",
+        ]),
+      ),
+    ).toEqual(["x.spec.ts: expect(a).toBe: 1 → 5"]);
+  });
+
+  it("別の hunk で消したテストと足したテストは組にしない", () => {
+    expect(
+      rewrittenExpectations(
+        diff([
+          "@@ -10 +9,0 @@",
+          "-    expect(res.status).toBe(200);",
+          "@@ -40,0 +40 @@",
+          "+    expect(res.status).toBe(403);",
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("行末のコメントがあっても拾う", () => {
+    expect(
+      rewrittenExpectations(
+        diff([
+          "-    expect(a).toBe(1); // 前",
+          "+    expect(a).toBe(2); // 後",
+        ]),
+      ),
+    ).toEqual(["x.spec.ts: expect(a).toBe: 1 → 2"]);
+  });
+
+  it("別のファイルの同じ形の expect は組にしない", () => {
+    expect(
+      rewrittenExpectations(
+        [
+          "diff --git a/a.spec.ts b/a.spec.ts",
+          "--- a/a.spec.ts",
+          "+++ b/a.spec.ts",
+          "-    expect(a).toBe(1);",
+          "diff --git a/b.spec.ts b/b.spec.ts",
+          "--- a/b.spec.ts",
+          "+++ b/b.spec.ts",
+          "+    expect(a).toBe(2);",
+        ].join("\n"),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("judgeExpectationRewrites", () => {
+  it("書き換えが無ければ通す", () => {
+    expect(judgeExpectationRewrites([], "").ok).toBe(true);
+  });
+
+  it("書き換えたのに理由の行が無ければ、書き換えた場所を出して落とす", () => {
+    const result = judgeExpectationRewrites(
+      ["x.spec.ts: expect(a).toBe: 1 → 2"],
+      "直す\n",
+    );
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("Tests-changed:");
+    expect(result.message).toContain("x.spec.ts: expect(a).toBe: 1 → 2");
+  });
+
+  it("commit に Tests-changed: と理由があれば、理由を出して通す", () => {
+    const result = judgeExpectationRewrites(
+      ["x.spec.ts: expect(a).toBe: 1 → 2"],
+      "文言を変える\n\nTests-changed: 画面の文言を変えた\n",
+    );
+    expect(result.ok).toBe(true);
+    expect(result.message).toContain("画面の文言を変えた");
+  });
+
+  it("理由が空の Tests-changed: は認めない", () => {
+    expect(
+      judgeExpectationRewrites(
+        ["x.spec.ts: expect(a).toBe: 1 → 2"],
+        "Tests-changed:  \n",
+      ).ok,
+    ).toBe(false);
   });
 });
