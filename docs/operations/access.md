@@ -33,14 +33,14 @@ npx wrangler whoami
 
 `/admin`（管理の概要）は権限に応じて見える数字が変わる。権限がない項目は値を返さない。
 
-管理の画面は <https://admin.ideaboost.dev> でも開ける（手前に Cloudflare Access。[管理の口](admin-origin.md)）。
+本番の管理の画面（下表の画面を含む）は <https://admin.ideaboost.dev> だけで開く（手前に Cloudflare Access。[管理の口](admin-origin.md)）。ideaboost.dev では 404 になる。
 
 3権限は独立している。成果の閲覧者に意見の閲覧権限を自動付与しない。
 `/admin/access` では従来の `shared_outcomes:manage_access` を管理者資格として使い、成果・意見の閲覧権限をそれぞれ付与・取消できる。管理権限自体はGUIでは変更できない。
 
 ## GUIで閲覧者を管理する
 
-1. 管理者がGoogleログインして `/admin/access` を開く。
+1. 管理者が `/admin/access` を開く（本番は admin.ideaboost.dev）。
 2. 「成果閲覧権限」または「意見閲覧権限」の欄で現在の閲覧者を確認する。
 3. 対象欄のメールアドレスへ、Googleログイン済みユーザーのメールを入力して「追加」を押す。付与後は対象の一覧に表示される。
 4. 取消する場合は、対象欄のユーザーの「権限を取り消す」を押す。もう一方の閲覧権限は変わらない。

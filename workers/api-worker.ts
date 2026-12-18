@@ -85,7 +85,7 @@ import {
   listFeedback,
 } from "./feedback";
 import { hasPermission, seedDevOwnerAccess } from "./lib/access";
-import { isAdminApiPath } from "./lib/admin-surface";
+import { isAdminApiPath, isClosedOnPublic } from "./lib/admin-surface";
 import {
   ensureUser,
   findRoomByCode,
@@ -159,6 +159,11 @@ export type ApiWorkerEnv = Env & {
    * 未設定の環境では管理用の入口（AdminApi）を開けない（ADR 0071）。
    */
   ADMIN_SESSION_SECRET?: string;
+  /**
+   * 管理のオリジン（例: https://admin.ideaboost.dev）。ある環境では、公開の入口で管理の API を
+   * 存在しない道として閉じる。本番だけ `wrangler secret put ADMIN_ORIGIN` で入れる（ADR 0071）。
+   */
+  ADMIN_ORIGIN?: string;
 };
 
 const SyncRequestSchema = z.object({ assertion: z.string().min(1) });
@@ -736,6 +741,10 @@ export function createApiWorker(
         return json({ ok: true });
       }
 
+      // 管理の API は管理のオリジンの Worker だけが AdminApi から呼ぶ（ADR 0071）。
+      if (isClosedOnPublic(pathname, env.ADMIN_ORIGIN))
+        return error(404, "not found");
+
       // 専用環境の IP 許可リスト。workers.dev から直接届く分もここで止める。
       const denied = rejectDisallowedIp(request, env, "internal");
       if (denied) return denied;
@@ -1310,7 +1319,12 @@ export async function handleAdminApi(
     return error(503, "管理の認証設定が未完了です。");
   return apiWorker.fetch(
     request,
-    { ...env, SESSION_SECRET: env.ADMIN_SESSION_SECRET },
+    // 公開の入口を閉じる設定（ADMIN_ORIGIN）は、管理用の入口には効かせない。
+    {
+      ...env,
+      SESSION_SECRET: env.ADMIN_SESSION_SECRET,
+      ADMIN_ORIGIN: undefined,
+    },
     ctx,
   );
 }

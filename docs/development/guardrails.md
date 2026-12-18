@@ -66,6 +66,16 @@ AI と人の作業を機械で止める仕組み（柵）を、1 つ 1 行で並
 - `CLOUDFLARE_API_TOKEN` はリポジトリの secret で、PR のブランチの workflow からも読める。`cloudflare` environment の secret に移し、リポジトリの secret を消すまで、environment の制限は鍵を守らない。移すには、本番のデプロイに要る権限で鍵を作り直す必要がある。
 - org のメンバーの既定の権限は全リポジトリで admin（`default_repository_permission: admin`、2026-12-17、背景不明）。admin は ruleset を書き換えられ、develop の PR のマージで bypass できる。
 
+## 管理の口（Cloudflare とアプリ）
+
+運営者だけが使う画面と API を、公開の ideaboost.dev から外して守る柵（[ADR 0071](../adr/0071-admin-origin-behind-access.md)、[管理の口](../operations/admin-origin.md)）。2026-12-18 に API で読んだ内容。
+
+| 柵 | 何を止めるか | 背景 | 外してよい条件 |
+| - | - | - | - |
+| Access アプリ「Idea Boost Admin」 | admin.ideaboost.dev への、ideaboost の Cloudflare アカウントのメンバー以外の到達。ログインは Cloudflare だけ（「アカウントのメンバー」の条件は Cloudflare のログインでしか一致せず、Google のログインは拒否されたため、2026-12-18） | 管理の口がアプリ自前のセッションと D1 の権限だけで守られていた（2026-12-17） | 管理の口をやめたとき |
+| 管理の Worker の入口（[admin-gate.ts](../../workers/lib/admin-gate.ts)） | Access の JWT の無い要求、D1 に Google アカウントの無い人、別のオリジンからの書き込み。workers.dev とプレビューの入口は開けない | Access の設定を外したり誤ったりしても開かないため。別のオリジンからの書き込みはレビューで見つかった（#2288） | 管理の口をやめたとき |
+| 公開の Worker で管理の口を閉じる（`ADMIN_ORIGIN`） | ideaboost.dev での管理の画面と API（運営者の Cookie でも 404） | 公開の画面のスクリプトや公開の Cookie の盗難で、管理の操作に届かないため（#2289） | 外さない。専用環境は `ADMIN_ORIGIN` が無く、今は閉じない |
+
 ## 指示書から外した決まりと、代わりに守る柵
 
 | 外した文 | 代わりの柵 |
