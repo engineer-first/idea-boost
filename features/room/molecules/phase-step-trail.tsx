@@ -94,9 +94,9 @@ export function PhaseStepTrail({
           data-testid="phase-step-trail"
         >
           <PopoverTrigger asChild>
+            {/* 名前は見えているフェーズ名から作り、音声操作で見えている文字を言えば押せるようにする。 */}
             <button
               type="button"
-              aria-label={t("trailOpenFlow", { phase: phaseName })}
               className={styles.phase}
               data-testid="phase-step-trail-phase"
             >
@@ -105,7 +105,10 @@ export function PhaseStepTrail({
                 return (
                   <Fragment key={number}>
                     {index > 0 ? (
-                      <span aria-hidden="true" className={styles.phaseLink} />
+                      <>
+                        <span aria-hidden="true" className={styles.phaseLink} />
+                        <span className="sr-only">・</span>
+                      </>
                     ) : null}
                     <span className={styles.phaseItem} data-state={state}>
                       <span aria-hidden="true" className={styles.phaseNumber}>
@@ -120,6 +123,9 @@ export function PhaseStepTrail({
                   </Fragment>
                 );
               })}
+              <span className="sr-only">
+                {t("trailOpenFlow", { phase: phaseName })}
+              </span>
               <ChevronDown aria-hidden="true" className={styles.disclosure} />
             </button>
           </PopoverTrigger>

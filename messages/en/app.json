@@ -430,7 +430,7 @@
       "3-4": "Vote on ideas",
       "3-5": "Choose an idea"
     },
-    "trailOpenFlow": "{phase}: open the full roadmap",
+    "trailOpenFlow": " (now {phase}): open the full roadmap",
     "trailSteps": "Steps in {phase}",
     "openGuide": "Open the guide for “{step}”",
     "guideTitle": "See how this step works",

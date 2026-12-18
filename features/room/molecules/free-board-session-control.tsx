@@ -228,10 +228,10 @@ export function FreeBoardSessionControl({
     : choosing
       ? `${String(minutes).padStart(2, "0")}:00`
       : display.label;
-  // 読み上げの名前。始める前の長さは名前に入れず、今の様子（残り時間・一時停止中・投票中・決定中）だけを足す。
+  // 読み上げの名前。札に見えている時刻（始める前の長さも）を必ず入れ、音声操作で見えている文字を言えば押せるようにする。
   const chipLabel = [
     t("label"),
-    choosing && !ended ? null : chipTime,
+    chipTime,
     paused ? t("paused") : null,
     voting ? t("voting") : null,
     deciding ? t("deciding") : null,

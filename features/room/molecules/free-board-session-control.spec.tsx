@@ -63,6 +63,15 @@ describe("FreeBoardSessionControl", () => {
     expect(chip()).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("札の読み上げ名には、見えている時刻をいつも含める（音声操作で見えている文字を言って押せる）", () => {
+    setup({ decide: DECIDE });
+    expect(chip()).toHaveAccessibleName("タイマー・投票・決定、05:00");
+
+    cleanup();
+    setup({ timer: { status: "ended", durationMs: 300_000 } });
+    expect(chip()).toHaveAccessibleName("タイマー・投票・決定、時間切れ");
+  });
+
   it("欄の節は、どこから開いてもいつも同じ順に並ぶ", () => {
     const { open, panel } = setup({ decide: DECIDE });
     open();
@@ -266,7 +275,7 @@ describe("FreeBoardSessionControl", () => {
 
   it("投票中は、閉じていても投票中と分かり、「投票を終える」で抜ける", () => {
     const { props, open, panel } = setup({ voting: true });
-    expect(chip()).toHaveAccessibleName("タイマー・投票・決定、投票中");
+    expect(chip()).toHaveAccessibleName("タイマー・投票・決定、05:00、投票中");
     open();
     fireEvent.click(
       within(panel()).getByRole("button", { name: "投票を終える" }),
@@ -341,7 +350,9 @@ describe("FreeBoardSessionControl", () => {
     it("決定するモードの間は、閉じたボタンに「決定中」が出て、欄から抜けられる", () => {
       const props = decide({ deciding: true });
       const { open, panel } = setup({ decide: props });
-      expect(chip()).toHaveAccessibleName("タイマー・投票・決定、決定中");
+      expect(chip()).toHaveAccessibleName(
+        "タイマー・投票・決定、05:00、決定中",
+      );
       open();
       fireEvent.click(
         within(panel()).getByRole("button", { name: "決定をやめる" }),

@@ -1488,7 +1488,7 @@ describe("RoomBoardHeader", () => {
 
     expect(screen.queryByTestId("timer-floating")).toBeNull();
     expect(
-      screen.getByRole("button", { name: "タイマー・投票・決定" }),
+      screen.getByRole("button", { name: "タイマー・投票・決定、05:00" }),
     ).toBeVisible();
     expect(props.onTimerStart).not.toHaveBeenCalled();
   });
