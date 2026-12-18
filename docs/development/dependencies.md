@@ -4,13 +4,13 @@
 
 ## Node.jsとnpm
 
-開発端末・CI・ループは、`mise.toml` に書いた版のNodeとnpmを使う。Nodeは `node = "26"` で検証対象のLTSである26系の更新に追従し、npmは `"npm:npm" = "12.2.3"` で版を固定する。`packageManager` には同じnpmの版を書き、`npm ci` でlockfile v3を再現する。別のパッケージマネージャのlockfileを追加しない。2026-12-05の検証版はNode.js 26.14.0 / npm 12.2.3。
+開発端末・CI・ループは、`mise.toml` に書いた版のNodeとnpmを使う。Nodeは `node = "26"` で検証対象のLTSである26系の更新に追従し、npmは `"npm:npm" = "12.2.3"` で版を固定する。`packageManager` には同じnpmの版を書き、`npm ci` でlockfile v3を再現する。別のパッケージマネージャのlockfileを追加しない。2026-12-18の検証版はNode.js 26.15.1 / npm 12.2.3。
 
 npmの版は `mise.toml` と `packageManager` の2か所にあり、Renovateが同じPRで上げる。`packageManager` だけではnpmは切り替わらないため、実際に動くnpmはmiseが決める。miseは先に書いたツールの実行ファイルを優先するので、`"npm:npm"` は `node` より前に書き、Node同梱のnpmより前に置く。2か所の版の一致と並び順は `.github/scripts/renovate-config.spec.ts` で検査し、CIのunitでは実際に動いたnpmの版も確かめる。Claude CodeのBashは起動時のPATHを使い続けてディレクトリごとの `mise.toml` を読まないため、SessionStartフック（[.claude/hooks/mise-env.sh](../../.claude/hooks/mise-env.sh)）が `mise env` の結果を以後のBashへ渡す。miseを有効にしていない端末やシェルでは `mise exec -- npm ...` で実行する。
 
 `.npmrc` の `min-release-age=3` で、npmは公開から3日たっていない版を新たに選ばない（`npm install`・lockfileの再解決）。`npm ci` はlockfileの版をそのまま入れるので影響しない。Renovateの `minimumReleaseAge` は直接依存の版だけを待つため、推移依存とlockfileメンテナンスはnpm自身に待たせる。急ぐ脆弱性の修正で3日待てない場合は、その1回だけ `--min-release-age=0` を付けて解決し、理由をPRに書く。
 
-`engines.node: ^26.13.1` を最低条件とし、`.npmrc` の `engine-strict=true` で修正前のNodeによる依存インストールを拒否する。26.13.1は26系LTSの[2026-11-10のセキュリティ修正版](https://nodejs.org/en/blog/release/v26.13.1/)。npm依存のUndiciへのoverrideでは、Node内蔵版は修正できない。
+`engines.node: ^26.15.1` を最低条件とし、`.npmrc` の `engine-strict=true` で修正前のNodeによる依存インストールを拒否する。26.15.1は26系LTSの[2026-12-17のセキュリティ修正版](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)で、`JSON.parse()` のメモリ破壊（CVE-2026-143945）を直す。それより前の下限26.13.1は[2026-11-10の修正版](https://nodejs.org/en/blog/release/v26.13.1/)。npm依存のUndiciへのoverrideでは、Node内蔵版は修正できない。
 
 npm 11.20以降は依存パッケージのinstall scriptを既定で実行せず（npm 12も同じ）、`allowScripts` に未登録のパッケージを `npm ci` の最後に警告する。2026-11-13の時点で対象はesbuild・workerd・@ast-grep/cli・fsevents。いずれも実行ファイルをoptional dependencyから解決し、scriptなしでlint・型検査・unit/Worker/Preview/検証用テスト・Cloudflare build・smokeが成功したため、`allowScripts` へ登録しない。依存更新でscriptが必要な部品が増えた場合は、`npm install-scripts ls` で内容を確認し、必要なものだけを版指定で許可する。
 
