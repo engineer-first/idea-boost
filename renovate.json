@@ -15,6 +15,10 @@
     "minimumReleaseAge": null,
     "automerge": true
   },
+  "vulnerabilityAlerts": {
+    "description": "脆弱性の修正は部品ごとの単独のPRで出るので、まとめの最小数（minimumGroupSize）を待たせない",
+    "minimumGroupSize": 1
+  },
   "customManagers": [
     {
       "description": "readme-runtime.json のビルドコマンドに直書きした assemblyscript の版",
@@ -93,6 +97,16 @@
         "miniflare"
       ],
       "groupName": "wrangler and miniflare"
+    },
+    {
+      "description": "Miniflareは、それを固定するWrangler・Vitest pluginより先に公開から3日の待機が明けることがあり、Miniflareだけを上げるPRは版がずれて必須チェックが落ちる（#2326）。パッチ・マイナーは3つの更新がそろうまでPRを作らない。メジャーは別のPRになりそろわないことがあるので含めない",
+      "matchPackageNames": [
+        "wrangler",
+        "@cloudflare/vitest-plugin",
+        "miniflare"
+      ],
+      "matchUpdateTypes": ["patch", "minor"],
+      "minimumGroupSize": 3
     },
     {
       "description": "Wranglerが同梱するMiniflareはnpmのbetaタグで公開され、latestは更新の止まった4のまま。既定ではbeta間の更新PRが出ないため、betaにも追従する。Miniflare 5のbetaは版の形（5.<日付>.<n>-beta）でパッチ・マイナーを表すので、Wranglerと同じく必須チェックの成功後に取り込む",

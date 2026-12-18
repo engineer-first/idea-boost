@@ -14,6 +14,7 @@ type PackageRule = {
   ignoreUnstable?: boolean;
   respectLatest?: boolean;
   allowedVersions?: string;
+  minimumGroupSize?: number;
   schedule?: string[];
 };
 
@@ -24,7 +25,7 @@ type RenovateConfig = {
   schedule?: string[];
   major?: { dependencyDashboardApproval?: boolean; automerge?: boolean };
   packageRules?: PackageRule[];
-  vulnerabilityAlerts?: { enabled?: boolean };
+  vulnerabilityAlerts?: { enabled?: boolean; minimumGroupSize?: number };
   platformAutomerge?: boolean;
   prHourlyLimit?: number;
   minimumReleaseAge?: string;
@@ -275,6 +276,20 @@ describe("Renovateの更新方針 (#395)", () => {
     );
     expect(groups[0]).toBeTruthy();
     expect(new Set(groups).size).toBe(1);
+  });
+
+  it("Wrangler・Vitest plugin・Miniflareは、パッチ・マイナーの更新が3つそろってからPRを作る (#2326)", () => {
+    // 公開から3日の待機は部品ごとに明けるので、Miniflareだけが先に明けると版がずれたPRになる
+    for (const name of ["wrangler", "@cloudflare/vitest-plugin", "miniflare"]) {
+      for (const type of ["patch", "minor"])
+        expect(resolve(devDep(name, type)).minimumGroupSize, name).toBe(3);
+      // メジャーは別のブランチになり、3つそろわないことがあるので待たせない
+      expect(resolve(devDep(name, "major")).minimumGroupSize).toBeUndefined();
+    }
+  });
+
+  it("脆弱性の修正PRは1部品だけで出るので、3つそろうのを待たせない (#2326)", () => {
+    expect(config.vulnerabilityAlerts?.minimumGroupSize).toBe(1);
   });
 
   it("Wranglerが同梱するMiniflareはbetaタグの版なので、beta間の更新にも追従する (#739)", () => {
