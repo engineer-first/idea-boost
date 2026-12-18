@@ -28,6 +28,16 @@ describe("PhaseStepTrail", () => {
     }
   });
 
+  it("フェーズのボタンの名前は、見えているフェーズ名から始め、今のフェーズと押した結果を足す", () => {
+    render(<PhaseStepTrail phase={buildPhaseStep(3, 2)} />);
+
+    const button = screen.getByTestId("phase-step-trail-phase");
+    expect(button).not.toHaveAttribute("aria-label");
+    expect(button).toHaveAccessibleName(
+      "課題・問い・アイデア（今は②問い）：全体の流れを開く",
+    );
+  });
+
   it("アイデアから始めた部屋では、通らないフェーズを並べない", () => {
     render(
       <StartPhaseProvider startPhase={3}>
@@ -105,7 +115,7 @@ describe("PhaseStepTrail", () => {
     );
 
     const phaseButton = screen.getByRole("button", {
-      name: "②問い：全体の流れを開く",
+      name: "課題・問い・アイデア（今は②問い）：全体の流れを開く",
     });
     expect(phaseButton).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(phaseButton);
@@ -125,7 +135,9 @@ describe("PhaseStepTrail", () => {
       <PhaseStepTrail phase={buildPhaseStep(5, 1)} onOpenGuide={vi.fn()} />,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "①課題：全体の流れを開く" }),
+      screen.getByRole("button", {
+        name: "課題・問い・アイデア（今は①課題）：全体の流れを開く",
+      }),
     );
     expect(
       screen.getByRole("region", { name: "全体の流れと手順" }),
@@ -145,7 +157,9 @@ describe("PhaseStepTrail", () => {
       <PhaseStepTrail phase={buildPhaseStep(4, 1)} onOpenGuide={vi.fn()} />,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "①課題：全体の流れを開く" }),
+      screen.getByRole("button", {
+        name: "課題・問い・アイデア（今は①課題）：全体の流れを開く",
+      }),
     );
     rerender(
       <PhaseStepTrail phase={buildPhaseStep(5, 1)} onOpenGuide={vi.fn()} />,

@@ -7181,7 +7181,9 @@ describe("フリーボード", () => {
     session();
     fireEvent.click(screen.getByRole("button", { name: "投票を始める" }));
     expect(
-      screen.getByRole("button", { name: "タイマー・投票・決定、投票中" }),
+      screen.getByRole("button", {
+        name: "タイマー・投票・決定、05:00、投票中",
+      }),
     ).toBeInTheDocument();
     const palette = within(screen.getByTestId("vote-palette-hud")).getByRole(
       "region",
@@ -7210,7 +7212,9 @@ describe("フリーボード", () => {
     ]);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "タイマー・投票・決定、投票中" }),
+      screen.getByRole("button", {
+        name: "タイマー・投票・決定、05:00、投票中",
+      }),
     );
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
@@ -7237,7 +7241,9 @@ describe("フリーボード", () => {
       }),
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: "タイマー・投票・決定、投票中" }),
+      screen.getByRole("button", {
+        name: "タイマー・投票・決定、05:00、投票中",
+      }),
     ).toBeInTheDocument();
   });
 

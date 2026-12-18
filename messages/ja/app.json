@@ -430,7 +430,7 @@
       "3-4": "ドット投票",
       "3-5": "アイデアを決定"
     },
-    "trailOpenFlow": "{phase}：全体の流れを開く",
+    "trailOpenFlow": "（今は{phase}）：全体の流れを開く",
     "trailSteps": "{phase}のステップ",
     "openGuide": "「{step}」の進め方を開く",
     "guideTitle": "このステップの進め方を見る",
