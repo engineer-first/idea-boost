@@ -29,10 +29,13 @@ describe("1 画面目の実演", () => {
     },
   );
 
-  it("参加者に AI の席を並べ、AI が書いた付箋には名前も「AI」の文言も入れない", () => {
+  it("参加者に AI の席を並べ、AI が書いた付箋には名前も「AI」の文言も入れず、札を付箋の外に置く", () => {
     const { getByTestId } = render(<LandingHeroBoard locale="ja" />);
     const board = getByTestId("landing-hero-board");
-    expect(within(board).getByText("AI")).toBeTruthy();
+    // 参加者の並びの AI の席と、AI が書いた付箋の外に置く札
+    const aiLabels = within(board).getAllByText("AI");
+    expect(aiLabels).toHaveLength(2);
+    for (const label of aiLabels) expect(label.closest("p")).toBeNull();
     const ideas = getLandingContent("ja").landingCopy.flowStory.art.ideas;
     for (const idea of ideas) {
       const note = within(board).getByText(idea[0]).closest("p");

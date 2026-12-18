@@ -950,6 +950,32 @@
     scale: 0.92;
   }
 }
+.demoIdea {
+  position: relative;
+}
+/* AI の席の札。付箋には入れず、人のカーソルの名札と同じ大きさで付箋の右下の外に置く */
+.demoAiTag {
+  position: absolute;
+  right: -1cqw;
+  bottom: -2.6cqw;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border: 1.5px solid var(--ib-color-ai-seat);
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-ai-seat-soft);
+  color: var(--ib-color-ai-seat);
+  font-size: clamp(10px, 2.2cqw, 13px);
+  font-weight: 700;
+}
+.demoAiTag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  rotate: 45deg;
+}
 /* 決まったあと、選ばれなかった案を退かせて、決まった 1 枚を主役にする */
 .demoDim {
   opacity: 0.4;

@@ -130,55 +130,65 @@ export function LandingHeroBoard({ locale = "ja" }: { locale?: AppLocale }) {
           </p>
           <div className={styles.demoIdeas}>
             {art.ideas.map((idea, index) => (
-              <div
-                key={idea.join("")}
-                className={index === CHOSEN_IDEA ? undefined : styles.demoDim}
-                style={timing(STEP_AT[4])}
-              >
-                <p
-                  className={`${styles.demoNote} ${styles.demoIn} ${index === AI_IDEA ? styles.aiNote : ""}`}
-                  style={{
-                    ...timing(IDEA_AT + index * IDEA_STEP),
-                    ...(index === AI_IDEA
-                      ? {}
-                      : {
-                          background: `var(--lp-note-${NOTE_COLORS[index % NOTE_COLORS.length]})`,
-                        }),
-                  }}
+              <div key={idea.join("")} className={styles.demoIdea}>
+                <div
+                  className={index === CHOSEN_IDEA ? undefined : styles.demoDim}
+                  style={timing(STEP_AT[4])}
                 >
-                  <Phrases phrases={idea} locale={locale} />
-                  {VOTES[index] ? (
-                    <span className={styles.demoVotes}>
-                      {VOTES[index].map((voter) => {
-                        const at = VOTE_AT + voteOrder++ * VOTE_STEP;
-                        return (
-                          <i
-                            key={voter}
-                            className={
-                              voter === "ai"
-                                ? `${styles.demoVote} ${styles.demoAiVote}`
-                                : styles.demoVote
-                            }
-                            style={{
-                              ...timing(at),
-                              ...(voter === "ai"
-                                ? {}
-                                : { background: `var(--lp-note-${voter})` }),
-                            }}
-                          />
-                        );
-                      })}
-                    </span>
-                  ) : null}
-                  {index === CHOSEN_IDEA ? (
-                    <span
-                      className={`${styles.flowStamp} ${styles.demoStamp}`}
-                      style={timing(STEP_AT[4] + 0.2)}
-                    >
-                      {art.decided}
-                    </span>
-                  ) : null}
-                </p>
+                  <p
+                    className={`${styles.demoNote} ${styles.demoIn} ${index === AI_IDEA ? styles.aiNote : ""}`}
+                    style={{
+                      ...timing(IDEA_AT + index * IDEA_STEP),
+                      ...(index === AI_IDEA
+                        ? {}
+                        : {
+                            background: `var(--lp-note-${NOTE_COLORS[index % NOTE_COLORS.length]})`,
+                          }),
+                    }}
+                  >
+                    <Phrases phrases={idea} locale={locale} />
+                    {VOTES[index] ? (
+                      <span className={styles.demoVotes}>
+                        {VOTES[index].map((voter) => {
+                          const at = VOTE_AT + voteOrder++ * VOTE_STEP;
+                          return (
+                            <i
+                              key={voter}
+                              className={
+                                voter === "ai"
+                                  ? `${styles.demoVote} ${styles.demoAiVote}`
+                                  : styles.demoVote
+                              }
+                              style={{
+                                ...timing(at),
+                                ...(voter === "ai"
+                                  ? {}
+                                  : { background: `var(--lp-note-${voter})` }),
+                              }}
+                            />
+                          );
+                        })}
+                      </span>
+                    ) : null}
+                    {index === CHOSEN_IDEA ? (
+                      <span
+                        className={`${styles.flowStamp} ${styles.demoStamp}`}
+                        style={timing(STEP_AT[4] + 0.2)}
+                      >
+                        {art.decided}
+                      </span>
+                    ) : null}
+                  </p>
+                </div>
+                {/* 人のカーソルの名札と同じく、書いた AI の札は付箋の外に置く */}
+                {index === AI_IDEA ? (
+                  <span
+                    className={`${styles.demoAiTag} ${styles.demoIn}`}
+                    style={timing(IDEA_AT + index * IDEA_STEP + 0.15)}
+                  >
+                    {demo.ai}
+                  </span>
+                ) : null}
               </div>
             ))}
           </div>
