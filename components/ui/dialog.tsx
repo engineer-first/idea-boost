@@ -62,9 +62,10 @@ const DialogContent = React.forwardRef<
         {...props}
       >
         {children}
+        {/* 指で押す端末では、見た目の 16px 角はそのままに、押せる範囲を周りへ 44px 角まで広げる。 */}
         <DialogPrimitive.Close
           data-slot="dialog-close"
-          className="absolute right-4 top-4 rounded-lg opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none"
+          className="absolute right-4 top-4 rounded-lg opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none pointer-coarse:after:absolute pointer-coarse:after:-inset-3.5"
         >
           <X className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only">{t("close")}</span>
