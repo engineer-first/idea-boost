@@ -707,140 +707,354 @@
   padding-inline: 24px;
 }
 
-/* 仲間の付箋とカーソル。幅に合わせて付箋ごと縮むよう、中は cqw で組む */
+/* 1 画面目の実演（2026-12-19）。アプリの画面と同じ白い盤面に、ステップの並びと参加者を載せ、
+   困りごと → 問い → 案 → 投票 → 決定を一度だけ進めて「決定」で止める。
+   手本の Paco・Linear は、1 画面目で製品の画面そのものを見せて、何ができるかを読まずに分からせていた。
+   進みは要素ごとの --at（始まる秒）と --out（済む秒）で決め、JS の状態を通さない。
+   下地（アニメーションなし）の形を最後の形にしておき、reduced-motion ではそれをそのまま見せる。 */
 .heroBoard {
   position: relative;
-  container-type: inline-size;
   width: 100%;
-  max-width: 36rem;
-  aspect-ratio: 6 / 5;
+  max-width: 40rem;
   margin-inline: auto;
   pointer-events: none;
   user-select: none;
 }
-.heroNote {
+.demoWindow {
+  overflow: hidden;
+  border-radius: var(--ib-rounded-xl);
+  background: var(--lp-paper);
+  box-shadow:
+    0 1px 2px rgb(18 29 47 / 8%),
+    0 24px 48px -24px rgb(18 29 47 / 35%);
+}
+/* 上の帯。左にステップの並び（今のステップだけ塗る）、右に参加者と AI の席 */
+.demoBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  background: var(--lp-surface);
+}
+.demoSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.demoStep {
+  --demo-step-soft: color-mix(in srgb, var(--demo-step) 14%, var(--lp-paper));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--ib-rounded-full);
+  /* 下地は済んだ形 */
+  color: var(--lp-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation:
+    demoStepOn 0.3s var(--lp-ease) var(--at) both,
+    demoStepDone 0.3s var(--lp-ease) var(--out) forwards;
+}
+.demoStep::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--demo-step);
+}
+/* 最後のステップ（決定）は今のステップのまま止まる */
+.demoStep[data-last] {
+  background: var(--demo-step-soft);
+  color: var(--lp-ink);
+  font-weight: 700;
+  animation: demoStepOn 0.3s var(--lp-ease) var(--at) both;
+}
+@supports (color: oklch(from red l c h)) {
+  .demoStep {
+    --demo-step-soft: oklch(from var(--demo-step) 0.93 0.05 h);
+  }
+}
+@keyframes demoStepOn {
+  from {
+    background: transparent;
+    color: var(--lp-body);
+  }
+  to {
+    background: var(--demo-step-soft);
+    color: var(--lp-ink);
+  }
+}
+@keyframes demoStepDone {
+  from {
+    background: var(--demo-step-soft);
+  }
+  to {
+    background: transparent;
+  }
+}
+.demoSeats {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+.demoSeat,
+.demoAiSeat {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border: 2px solid var(--lp-surface);
+  border-radius: var(--ib-rounded-full);
+  font-size: 12px;
+  font-weight: 700;
+}
+.demoSeat {
+  width: 26px;
+  margin-left: -6px;
+  color: var(--lp-ink);
+}
+/* AI の席は、アプリの参加者一覧と同じ水色の丸に実線とひし形（DESIGN.md の ai-seat） */
+.demoAiSeat {
+  position: relative;
+  margin-left: 6px;
+  padding-inline: 9px;
+  border-color: var(--ib-color-ai-seat);
+  border-width: 1.5px;
+  background: var(--ib-color-ai-seat-soft);
+  color: var(--ib-color-ai-seat);
+}
+.demoAiSeat::after,
+.aiNote::after {
+  content: "";
   position: absolute;
-  width: 38cqw;
-  min-height: 20cqw;
-  padding: 3cqw 3.2cqw;
+  top: -4px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  background: var(--ib-color-ai-seat);
+  rotate: 45deg;
+}
+/* 盤面。アプリのボードと同じ点の格子。中は盤面の幅（cqw）で組み、幅に合わせて付箋ごと縮む */
+.demoBoard {
+  --demo-dot: #d6e0ef;
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 10 / 7;
+  background-image: radial-gradient(
+    circle,
+    var(--demo-dot) 1.2px,
+    transparent 1.7px
+  );
+  background-size: 22px 22px;
+}
+.demoNote {
+  position: relative;
+  padding: 2.2cqw 2.4cqw;
   border-radius: var(--ib-rounded-note);
-  font-size: clamp(13px, 3.4cqw, 19px);
+  font-size: clamp(11px, 2.4cqw, 16px);
   font-weight: 700;
   line-height: 1.5;
   box-shadow: var(--lp-paper-shadow);
-  transform: rotate(var(--tilt));
-  animation: heroNoteArrive 0.35s var(--lp-ease) both;
-  word-break: auto-phrase;
+  rotate: var(--tilt, 0deg);
 }
-.heroNote0 {
-  --tilt: 2deg;
-  left: 54%;
-  top: 4%;
-  animation-delay: 0.5s;
+/* AI の席が書いた付箋。紙の付箋と形で見分ける（水色の地・点線の枠・角の丸み・右上のひし形）。名前や「AI」は入れない */
+.aiNote {
+  border: 2px dashed var(--ib-color-ai-seat);
+  border-radius: 12px;
+  background: var(--ib-color-ai-seat-soft);
 }
-.heroNote1 {
-  --tilt: -2.5deg;
-  left: 6%;
-  top: 40%;
-  animation-delay: 1.4s;
+.demoIssue {
+  position: absolute;
+  width: 28cqw;
+  min-height: 15cqw;
+  /* 下地は済んだ形（問いに変わって消えている） */
+  opacity: 0;
+  animation: demoIssue calc(var(--out) - var(--at)) var(--lp-ease) var(--at)
+    both;
 }
-.heroNote2 {
+.demoIssue0 {
+  --tilt: -2deg;
+  left: 7cqw;
+  top: 12cqw;
+}
+.demoIssue1 {
   --tilt: 1.5deg;
-  left: 50%;
-  top: 62%;
-  animation-delay: 2.3s;
+  left: 37cqw;
+  top: 34cqw;
 }
-/* キャラの絵は LCP の要素になりうるので、透明から入る動きを付けず最初から出す */
-.heroCharacter {
+.demoIssue2 {
+  --tilt: -1deg;
+  left: 65cqw;
+  top: 14cqw;
+}
+@keyframes demoIssue {
+  0% {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.92;
+  }
+  20%,
+  85% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -8px;
+    scale: 0.96;
+  }
+}
+.demoQuestion {
   position: absolute;
-  width: 32cqw;
-}
-.heroCharacter img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.heroCharacterText {
-  position: absolute;
-  left: 28%;
-  top: 50%;
-  width: 44%;
-  height: 28%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(9px, 2.1cqw, 12px);
+  left: 12cqw;
+  right: 12cqw;
+  top: 5cqw;
+  padding: 1.8cqw 2.6cqw;
+  border-radius: var(--ib-rounded-lg);
+  background: var(--lp-paper);
+  box-shadow: var(--lp-paper-shadow);
+  font-size: clamp(12px, 2.6cqw, 18px);
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.5;
   text-align: center;
-  color: var(--lp-ink);
 }
-.heroCharactera {
-  --tilt: -8deg;
-  left: 4%;
-  top: 0;
-  transform: rotate(var(--tilt));
-}
-.heroCharacterb {
-  --tilt: 8deg;
-  right: 6%;
-  top: 33%;
-  transform: rotate(var(--tilt));
-}
-.heroCursor {
+.demoIdeas {
   position: absolute;
+  left: 6cqw;
+  right: 6cqw;
+  top: 19cqw;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4cqw 3.5cqw;
+}
+.demoIdeas .demoNote {
+  min-height: 15cqw;
+}
+.demoIdeas > :nth-child(odd) .demoNote {
+  --tilt: -1.5deg;
+}
+.demoIdeas > :nth-child(even) .demoNote {
+  --tilt: 1.2deg;
+}
+.demoIn {
+  animation: demoIn 0.35s var(--lp-ease) var(--at) both;
+}
+@keyframes demoIn {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.92;
+  }
+}
+/* 決まったあと、選ばれなかった案を退かせて、決まった 1 枚を主役にする */
+.demoDim {
+  opacity: 0.4;
+  animation: demoDim 0.3s var(--lp-ease) var(--at) both;
+}
+@keyframes demoDim {
+  from {
+    opacity: 1;
+  }
+}
+/* 票。人の票は人の色の丸、AI の票は白抜きの丸に ai-seat の線（DESIGN.md） */
+.demoVotes {
+  position: absolute;
+  left: 2cqw;
+  bottom: -1.4cqw;
+  display: flex;
+  gap: 0.8cqw;
+}
+.demoVote {
+  display: block;
+  width: max(12px, 2.6cqw);
+  height: max(12px, 2.6cqw);
+  border: 2px solid var(--lp-paper);
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(18 29 47 / 25%);
+  animation: flowStampIn 0.25s var(--lp-ease) var(--at) both;
+}
+.demoAiVote {
+  border-color: var(--ib-color-ai-seat);
+  background: var(--lp-paper);
+}
+/* 決定のはんこ。下の流れの場面 5 と同じ物・同じ動き（flowStampIn 0.25s）で、押す時刻だけを実演に合わせる */
+.demoStamp {
+  --stamp-offset: -2.4cqw;
+  --stamp-size: clamp(12px, 2.6cqw, 18px);
+  animation: flowStampIn 0.25s var(--lp-ease) var(--at) both;
+}
+/* 一緒に書いている仲間のカーソル（名前はカーソルにだけ出す）。書く → 問い → 案 → 票と、盤面の上を移る */
+.demoCursor {
+  position: absolute;
+  left: 0;
+  top: 0;
   display: flex;
   align-items: flex-start;
   color: var(--lp-accent);
-  animation: heroCursorDrift 9s cubic-bezier(0.83, 0, 0.17, 1) infinite;
+  animation: 7.2s cubic-bezier(0.65, 0, 0.35, 1) both;
 }
-.heroCursor svg {
-  width: clamp(16px, 4cqw, 24px);
+.demoCursor svg {
+  width: clamp(14px, 3.2cqw, 22px);
   height: auto;
   stroke: var(--lp-paper);
   stroke-width: 1.5;
 }
-.heroCursorName {
-  margin-top: 18px;
+.demoCursorName {
+  margin-top: 16px;
   margin-left: -4px;
-  padding: 2px 9px;
+  padding: 1px 8px;
   border-radius: var(--ib-rounded-full);
   background: var(--member-color);
   color: var(--lp-ink);
-  font-size: clamp(11px, 2.4cqw, 14px);
+  font-size: clamp(10px, 2.2cqw, 13px);
   font-weight: 700;
 }
-.heroCursor0 {
-  left: 40%;
-  top: 30%;
-  --drift-x: 9cqw;
-  --drift-y: -6cqw;
+.demoCursor0 {
+  --end: 30cqw 58cqw;
+  animation-name: demoCursor0;
+  translate: var(--end);
 }
-.heroCursor1 {
-  left: 34%;
-  top: 78%;
+.demoCursor1 {
+  --end: 66cqw 59cqw;
+  animation-name: demoCursor1;
   color: var(--lp-ink);
-  --drift-x: 10cqw;
-  --drift-y: -8cqw;
-  animation-delay: -4.5s;
+  translate: var(--end);
 }
-@keyframes heroNoteArrive {
-  from {
-    opacity: 0;
-    transform: rotate(var(--tilt)) translateY(12px) scale(0.92);
+@keyframes demoCursor0 {
+  0% {
+    translate: 22cqw 24cqw;
+  }
+  20% {
+    translate: 52cqw 44cqw;
+  }
+  40% {
+    translate: 50cqw 14cqw;
+  }
+  60% {
+    translate: 24cqw 40cqw;
+  }
+  80%,
+  100% {
+    translate: var(--end);
   }
 }
-@keyframes heroCursorDrift {
-  0%,
-  100% {
-    translate: 0 0;
+@keyframes demoCursor1 {
+  0% {
+    translate: 84cqw 28cqw;
+  }
+  25% {
+    translate: 76cqw 22cqw;
   }
   45% {
-    translate: calc(var(--drift-x) * 0.5) calc(var(--drift-y) * 0.5);
+    translate: 82cqw 40cqw;
   }
-  70% {
-    translate: calc(var(--drift-x) * 0.25) calc(var(--drift-y) * -0.2);
+  75%,
+  100% {
+    translate: var(--end);
   }
 }
 @media (min-width: 1024px) {
@@ -855,11 +1069,10 @@
     font-size: clamp(3rem, 1rem + 3.4vw, 4rem);
     white-space: nowrap;
   }
-  /* ボードは右の端まで伸ばし、ページの地とひと続きに見せる */
+  /* 実演の盤面は右の余白まで広げ、付箋の文字を読める大きさにする（画面の端からは 40px 離す） */
   .heroBoard {
     max-width: none;
-    width: calc(100% + max(40px, (100vw - 72rem) / 2 + 40px));
-    aspect-ratio: 7 / 6;
+    width: calc(100% + max(0px, (100vw - 72rem) / 2));
   }
 }
 @media (max-width: 639px) {
@@ -877,13 +1090,61 @@
   .issueSubmit {
     align-self: stretch;
   }
-  .heroCharacter {
-    width: 38cqw;
+  .demoBoard {
+    aspect-ratio: 1;
+  }
+  .demoNote {
+    font-size: clamp(11px, 3.4cqw, 15px);
+  }
+  .demoIssue {
+    width: 40cqw;
+    min-height: 20cqw;
+  }
+  .demoIssue0 {
+    left: 6cqw;
+    top: 10cqw;
+  }
+  .demoIssue1 {
+    left: 52cqw;
+    top: 30cqw;
+  }
+  .demoIssue2 {
+    left: 10cqw;
+    top: 56cqw;
+  }
+  .demoQuestion {
+    left: 6cqw;
+    right: 6cqw;
+    font-size: clamp(12px, 3.6cqw, 16px);
+  }
+  .demoIdeas {
+    top: 30cqw;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4.5cqw 5cqw;
+  }
+  .demoIdeas .demoNote {
+    min-height: 0;
+  }
+  .demoStep {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .demoCursor0 {
+    --end: 24cqw 86cqw;
+  }
+  .demoCursor1 {
+    --end: 62cqw 86cqw;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .heroNote,
-  .heroCursor {
+  .demoStep,
+  .demoStep[data-last],
+  .demoIssue,
+  .demoIn,
+  .demoDim,
+  .demoVote,
+  .demoStamp,
+  .demoCursor {
     animation: none;
   }
 }
@@ -931,28 +1192,13 @@
   --marker-color: var(--lp-brand-yellow);
 }
 
-/* 1 画面目の奥行き。スクロールに合わせて、点の格子（奥）・仲間の付箋（中）・カーソル（手前）をわずかに違う速さで動かす。
-   見出し・一言・入力の付箋は動かさない。値は CSS のスクロール連動だけで決め、JS の状態を通さない。
+/* 1 画面目の奥行き。スクロールに合わせて、点の格子をわずかに動かす。
+   値は CSS のスクロール連動だけで決め、JS の状態を通さない。
    スクロール連動に対応しない環境と reduced-motion では止めたまま見せる。 */
-.heroLayerMid,
-.heroLayerFront {
-  position: absolute;
-  inset: 0;
-}
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
     .hero {
       animation: heroDotsDepth linear both;
-      animation-timeline: scroll(nearest block);
-      animation-range: 0 100svh;
-    }
-    .heroLayerMid {
-      animation: heroMidDepth linear both;
-      animation-timeline: scroll(nearest block);
-      animation-range: 0 100svh;
-    }
-    .heroLayerFront {
-      animation: heroFrontDepth linear both;
       animation-timeline: scroll(nearest block);
       animation-range: 0 100svh;
     }
@@ -961,16 +1207,6 @@
 @keyframes heroDotsDepth {
   to {
     background-position: 12px 52px;
-  }
-}
-@keyframes heroMidDepth {
-  to {
-    translate: 0 -4%;
-  }
-}
-@keyframes heroFrontDepth {
-  to {
-    translate: 0 -10%;
   }
 }
 

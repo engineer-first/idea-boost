@@ -14,6 +14,9 @@ import styles from "./landing.module.css";
 
 const noteColors = ["yellow", "blue", "pink"] as const;
 
+/** 案の中で、参加者がつないだ AI の席が書いた付箋（ADR 0055）。1 画面目の実演と同じ 1 枚。 */
+const AI_IDEA = 4;
+
 /** 場面に入ったとき、物を順に出すための番号（CSS の --i）。動きを止める設定では使われない。 */
 function order(index: number): CSSProperties {
   return { "--i": index } as CSSProperties;
@@ -154,10 +157,14 @@ export function LandingFlowArt({
               {art.ideas.map((idea, index) => (
                 <p
                   key={idea.join("")}
-                  className={`${styles.flowNote} ${scene === 2 ? styles.flowPop : ""}`}
+                  className={`${styles.flowNote} ${scene === 2 ? styles.flowPop : ""} ${index === AI_IDEA ? styles.aiNote : ""}`}
                   style={{
                     ...order(index),
-                    background: `var(--lp-note-${noteColors[index % 3]})`,
+                    ...(index === AI_IDEA
+                      ? {}
+                      : {
+                          background: `var(--lp-note-${noteColors[index % 3]})`,
+                        }),
                   }}
                 >
                   <Phrases phrases={idea} locale={locale} />
