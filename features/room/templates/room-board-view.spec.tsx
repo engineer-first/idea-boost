@@ -5470,11 +5470,12 @@ describe("フェーズの変わり目の動きの間の fit HUD", () => {
     layer.getBoundingClientRect = () => new DOMRect(100, 50, 640, 400);
     const viewport = document.createElement("div");
     viewport.getBoundingClientRect = () => new DOMRect(100, 50, 640, 400);
-    // 盤面の中のはみ出しを切る箱も、盤面と一緒に縮んでいる。
+    // 盤面の中のはみ出しを切る箱も、盤面と一緒に縮んでいる。動き終えたときは (0, 0, 1280, 200) で、
+    // 今の（縮んだ）箱の下端 150 は HUD の動き終えたときの下端 152 より上にある。
     const clip = document.createElement("div");
     clip.style.overflowX = "hidden";
     clip.style.overflowY = "hidden";
-    clip.getBoundingClientRect = () => new DOMRect(100, 50, 640, 400);
+    clip.getBoundingClientRect = () => new DOMRect(100, 50, 640, 100);
     const hud = document.createElement("div");
     hud.dataset.boardFitEdge = "top";
     // 動き終えたときは (12, 12, 360, 140) の HUD。
