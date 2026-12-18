@@ -34,7 +34,7 @@ jobs:
         run: npm ci
 
       - name: Publish Storybook
-        uses: chromaui/action@eebcb78905f6b78acdca530daa021bce5502cb90 # v18.19.1
+        uses: chromaui/action@0d3e4f43ea1ef503ce91c195428961bf55e57300 # v19.0.0
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
           # 撮影停止はプロジェクト設定のUI Tests / UI Reviewを両方OFFにする。
@@ -44,3 +44,6 @@ jobs:
           # 公開完了で成功とする。ビルド・アップロード失敗は失敗として検知する。
           # 撮影停止用の設定ではなく、成功は画面比較の合格を意味しない。
           exitOnceUploaded: true
+          # chromatic 19 から TurboSnap が既定で有効になる。撮影は止めているので、
+          # 撮影対象を追跡せず、これまでどおり全体を公開する。
+          onlyChanged: false
