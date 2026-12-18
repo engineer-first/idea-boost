@@ -93,7 +93,7 @@ PR でテスト（`it`・`test`）が正味で減ると、CI の lint が止め�
 認可・可視性・セッションの純粋なロジックは、`npm run test:mutation`（[Stryker](https://stryker-mutator.io/)、[stryker.config.json](../../stryker.config.json)）でコードに小さな変異を入れ、テストが気づくかを測る。CI の unit の 1 つ目で毎 PR 回る（約 3 秒）。検出率が 90% を下回ると落ちる。
 
 - 生き残った変異は、守れていない振る舞いの印。その振る舞いを確かめるテストを足す。テストを足しても殺せない変異（結果が同じになる書き換え）は追わない。
-- 対象を足すときは、Workers の実行環境に頼らない純粋な関数とそのテストを `stryker.config.json` の `mutate` と [vitest.mutation.config.mts](../../vitest.mutation.config.mts) の `include` に足す。
+- 対象を足すときは、Workers の実行環境に頼らない純粋な関数とそのテストを `stryker.config.json` の `mutate` と [vitest.mutation.config.mts](../../vitest.mutation.config.mts) の `include` に足す。`contracts/`・`lib/`・`workers/` の外のファイルなら、`ignorePatterns` にも `!/<場所>` を足す（足さないと作業場所に写らず、テストが import できない）。
 
 ## 実行経路
 
@@ -134,6 +134,7 @@ PR の待ち時間を短くするため、重い検査は変更範囲で回す�
 | - | - | - | - |
 | lint・型 | 毎回 | 毎回 | 毎回 |
 | unit / DOM・build | 毎回（`docs/` の文書だけの PR は省く。`docs/site` は回す） | 毎回 | 毎回 |
+| ミューテーションテスト（認可・可視性・セッション） | unit と同じ（`unit (1/4)` の中、約 3 秒） | 毎回 | なし |
 | Worker / Preview / verification テスト | `workers/`・`contracts/`・`lib/`・`scripts/` 等の変更 | 毎回 | `test:workers` だけ |
 | browser（PC・iPad・スマホ幅） | 画面を変えた PR で関係する spec だけ（PC・iPad、1回再試行） | なし | 毎回（落ちたファイルを1回やり直す） |
 | smoke（本番構成の疎通・トップとログイン） | 依存・ツールの版、ビルド設定、Worker に入るコードの変更 | 毎回 | 毎回 |

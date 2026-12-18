@@ -60,30 +60,43 @@ export function judgeTestCount(
   };
 }
 
-// 1 行に収まった expect(対象).matcher(期待値)。対象と matcher（not・resolves・rejects を含む）が同じで
-// 期待値だけが違う、消した行と足した行の組を「期待値の書き換え」と数える。複数行の expect は見ない。
+// 1 行に収まった expect(対象).matcher(期待値)。同じ hunk の中で、対象と matcher（not・resolves・rejects を含む）が
+// 同じで期待値だけが違う、消した行と足した行の組を「期待値の書き換え」と数える。複数行の expect は見ない。
+// 別の hunk どうしは組にしない（離れた所でテストを消し、別のテストを足しただけの PR を止めない）。
 const EXPECTATION =
-  /^\s*(?:await\s+)?(expect(?:\.soft)?\(.*\)(?:\.(?:not|resolves|rejects))*\.to\w+)\((.*)\);?\s*$/;
+  /^\s*(?:await\s+)?(expect(?:\.soft)?\(.*\)(?:\.(?:not|resolves|rejects))*\.to\w+)\((.*)\);?\s*(?:\/\/.*)?$/;
 
-/** unified diff から、同じファイルの同じ expect で期待値だけを書き換えた所を挙げる。 */
+/** unified diff から、同じ hunk の同じ expect で期待値だけを書き換えた所を挙げる。 */
 export function rewrittenExpectations(diff: string): string[] {
   const rewrites: string[] = [];
   let file = "";
-  let removed = new Map<string, string>();
-  let added = new Map<string, string>();
+  // 対象と matcher ごとに、消した期待値と足した期待値を並べる（同じ expect が何行あってもよい）
+  let removed = new Map<string, string[]>();
+  let added = new Map<string, string[]>();
   const flush = () => {
-    for (const [key, before] of removed) {
-      const after = added.get(key);
-      if (after !== undefined && after !== before)
-        rewrites.push(`${file}: ${key}: ${before} → ${after}`);
+    for (const [key, befores] of removed) {
+      const afters = [...(added.get(key) ?? [])];
+      // 消して同じ値で足し直した行（字下げだけの変更など）は書き換えでない
+      const changed = befores.filter((before) => {
+        const index = afters.indexOf(before);
+        if (index === -1) return true;
+        afters.splice(index, 1);
+        return false;
+      });
+      changed.forEach((before, index) => {
+        const after = afters[index];
+        if (after !== undefined)
+          rewrites.push(`${file}: ${key}: ${before} → ${after}`);
+      });
     }
     removed = new Map();
     added = new Map();
   };
   for (const line of diff.split("\n")) {
-    if (line.startsWith("diff --git ")) {
+    if (line.startsWith("diff --git ") || line.startsWith("@@")) {
       flush();
-      file = line.replace(/^diff --git a\/\S+ b\//, "");
+      if (line.startsWith("diff --git "))
+        file = line.replace(/^diff --git a\/\S+ b\//, "");
       continue;
     }
     const sign = line[0];
@@ -91,7 +104,8 @@ export function rewrittenExpectations(diff: string): string[] {
       continue;
     const match = EXPECTATION.exec(line.slice(1));
     if (!match) continue;
-    (sign === "-" ? removed : added).set(match[1], match[2]);
+    const side = sign === "-" ? removed : added;
+    side.set(match[1], [...(side.get(match[1]) ?? []), match[2]]);
   }
   flush();
   return rewrites;

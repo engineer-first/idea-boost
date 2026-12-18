@@ -150,6 +150,44 @@ describe("rewrittenExpectations", () => {
     ).toEqual([]);
   });
 
+  it("同じ expect が並んでいても、値が変わった行だけを拾う（字下げの変更を含む）", () => {
+    expect(
+      rewrittenExpectations(
+        diff([
+          "@@ -1,2 +1,2 @@",
+          "-  expect(a).toBe(1);",
+          "-  expect(a).toBe(2);",
+          "+    expect(a).toBe(5);",
+          "+    expect(a).toBe(2);",
+        ]),
+      ),
+    ).toEqual(["x.spec.ts: expect(a).toBe: 1 → 5"]);
+  });
+
+  it("別の hunk で消したテストと足したテストは組にしない", () => {
+    expect(
+      rewrittenExpectations(
+        diff([
+          "@@ -10 +9,0 @@",
+          "-    expect(res.status).toBe(200);",
+          "@@ -40,0 +40 @@",
+          "+    expect(res.status).toBe(403);",
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("行末のコメントがあっても拾う", () => {
+    expect(
+      rewrittenExpectations(
+        diff([
+          "-    expect(a).toBe(1); // 前",
+          "+    expect(a).toBe(2); // 後",
+        ]),
+      ),
+    ).toEqual(["x.spec.ts: expect(a).toBe: 1 → 2"]);
+  });
+
   it("別のファイルの同じ形の expect は組にしない", () => {
     expect(
       rewrittenExpectations(
