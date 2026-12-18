@@ -136,9 +136,12 @@
     padding: 1rem;
   }
 
+  /* 枠の高さはスライドを送っても変えない。短いスライドで下に大きな空白が残らないよう、
+     中身は上下の中央に置く。収まらないときは上端からスクロールする（safe）。 */
   .slidePage {
     display: flex;
     flex-direction: column;
+    justify-content: safe center;
     overflow-y: auto;
   }
 
