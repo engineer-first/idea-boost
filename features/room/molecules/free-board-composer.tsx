@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import type { NoteStyle } from "@/contracts/note-style";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
+import { useKeyboardLift } from "../logic/use-keyboard-inset";
 import styles from "./free-board-composer.module.css";
 
 export type FreeBoardComposerProps = {
@@ -30,6 +31,10 @@ export function FreeBoardComposer({
   const t = useTranslations("app.freeBoard.composer");
   const [value, setValue] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  // スマホで書いている間は、キーボードに隠れないよう欄をキーボードのすぐ上へ持ち上げる。
+  const [writing, setWriting] = useState(false);
+  const lift = useKeyboardLift(form, writing);
   const inputId = useId();
   const content = value.trim();
   const sent = useRef<{ operationId: string; content: string } | null>(null);
@@ -57,8 +62,15 @@ export function FreeBoardComposer({
 
   return (
     <form
+      ref={form}
       className={`${styles.composer} board-hud`}
       data-testid="free-board-composer"
+      style={lift > 0 ? { transform: `translateY(${-lift}px)` } : undefined}
+      onFocus={() => setWriting(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setWriting(false);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         post();
@@ -93,6 +105,8 @@ export function FreeBoardComposer({
         className={styles.submit}
         aria-label={t("submit")}
         disabled={disabled || content === ""}
+        // 押しても書く欄からフォーカスを外さない。iOS ではキーボードが閉じず、欄も下がらない。
+        onMouseDown={(event) => event.preventDefault()}
       >
         <ArrowUp aria-hidden />
       </button>
