@@ -301,6 +301,17 @@ describe("filterVisible", () => {
     const notes = [note({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" })];
     expect(filterVisible({ viewerId: VIEWER }, notes)).toEqual(notes);
   });
+
+  it("他者の private 付箋をスナップショットから外す", () => {
+    const shared = note({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" });
+    const hidden = note({
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      visibility: "private",
+    });
+    expect(filterVisible({ viewerId: VIEWER }, [shared, hidden])).toEqual([
+      shared,
+    ]);
+  });
 });
 
 describe("projectNoteForViewer", () => {

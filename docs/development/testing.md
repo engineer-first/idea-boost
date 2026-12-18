@@ -81,10 +81,19 @@
 
 PR でテスト（`it`・`test`）が正味で減ると、CI の lint が止める（[check-test-count.mts](../../scripts/check-test-count.mts)。`skip`・`todo`・`skipIf`・`runIf`・`describe.skip` への書き換えも減ったと数える。`it.each` のデータを減らしたときは数えない）。整理で減らすときは、commit に `Tests-removed: <理由>` の行を書く。
 
+既にある `expect(...)` の期待値だけを書き換えた PR も、同じ検査が止める（対象と matcher が同じで、引数だけが違う 1 行の組）。落ちたテストの期待値を実装に合わせて通さず、実装か前提を疑う。仕様を変えたなど正当な書き換えなら、commit に `Tests-changed: <理由>` の行を書く。
+
 削除・統合する assertion が守っていた不具合を挙げ、残る検証先と対応づける。
 同じ保証がないなら振る舞いの検証を残すか補う。表示データ・表示条件・DOM の接続まで
 「表示のテスト」とまとめて削除しない。静的な文言や装飾だけの重複は、対応する story と
 レビュー方法を確認して整理する。件数削減やカバレッジ数値を目的にしない。
+
+## ミューテーションテスト
+
+認可・可視性・セッションの純粋なロジックは、`npm run test:mutation`（[Stryker](https://stryker-mutator.io/)、[stryker.config.json](../../stryker.config.json)）でコードに小さな変異を入れ、テストが気づくかを測る。CI の unit の 1 つ目で毎 PR 回る（約 3 秒）。検出率が 90% を下回ると落ちる。
+
+- 生き残った変異は、守れていない振る舞いの印。その振る舞いを確かめるテストを足す。テストを足しても殺せない変異（結果が同じになる書き換え）は追わない。
+- 対象を足すときは、Workers の実行環境に頼らない純粋な関数とそのテストを `stryker.config.json` の `mutate` と [vitest.mutation.config.mts](../../vitest.mutation.config.mts) の `include` に足す。
 
 ## 実行経路
 

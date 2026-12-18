@@ -101,3 +101,7 @@ __pycache__/
 # 企業ごとの専用環境の wrangler 設定（docs/operations/dedicated-environment.md）。アカウント ID・ドメインを公開しない。
 wrangler.*.dedicated.jsonc
 workers/wrangler.*.dedicated.jsonc
+
+# ミューテーションテストの作業場所と報告
+/.stryker-tmp
+/reports/mutation

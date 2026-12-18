@@ -34,7 +34,8 @@ AI と人の作業を機械で止める仕組み（柵）を、1 つ 1 行で並
 | - | - | - | - |
 | 必須チェック `lint`・`test`・`build`・`smoke` | 落ちた PR のマージ（develop の ruleset が求める） | リリース時の致命的な不具合を止める基準（[ADR 0030](../adr/0030-ci-release-fatal-bug-bar.md)）。ループが CI を待たず auto-merge するため（[ADR 0036](../adr/0036-loop-auto-merge-parallel-ci.md)） | 外さない（緩めるのはオーナーの判断） |
 | `Scan commits for secrets (gitleaks)` | commit に入った秘密の値 | 公開リポジトリで、秘密を書かない決まりが文だけだった（#2153） | 外さない |
-| `Check tests were not removed` | テストの正味の減少、`skip`・`todo` への書き換え（`Tests-removed: <理由>` で通す） | 落ちるテストを消して通すことを止める仕組みが無かった（#2153） | 外さない |
+| `Check tests were not removed or rewritten` | テストの正味の減少、`skip`・`todo` への書き換え（`Tests-removed: <理由>` で通す）。既存の expect の期待値だけの書き換え（`Tests-changed: <理由>` で通す） | 落ちるテストを消して通すことを止める仕組みが無かった（#2153）。期待値を実装に合わせて通すことは決まり文も検査も無かった（2026-12-18、デジタル庁の AI 駆動開発実践ガイドブック 2.2.7） | 外さない |
+| `Run mutation tests (authorization)`（unit の 1 つ目） | 認可・可視性・セッションの純粋なロジック（[stryker.config.json](../../stryker.config.json) の `mutate`）に入れた変異を、テストが 90% 未満しか見つけない PR | テストが通っても判定の誤りに気づけるかを測っていなかった。試しに回すと、`filterVisible` が全件を返しても落ちるテストが無かった（2026-12-18、同ガイドブック 1.6.3） | 約 3 秒を大きく超えたら毎 PR をやめて定期実行にする |
 | `Check guardrail ledger` | 柵を変えたのにこの台帳を変えていない PR（`Guardrail-ledger: <理由>` で通す。workflow の action の版の差し替えだけは見ない） | 背景のない柵が足され続けて無駄にきつくなるのを防ぐ（2026-12-17、オーナーの方針） | 柵の数が少なくなり、台帳を見なくても把握できるとき |
 | `Check agent skills and instruction docs`（`check:agent-harness`） | 共有スキルの配布のずれ、指示書が指す script・パス・リンクの不在、`AGENTS.md` より先に読まれる `.hermes.md`・`AGENTS.override.md` | 共有スキルの正本とリンクを手で確かめていた（#712）。消えたファイルを指す指示書があった（#2153） | 指示書の仕組みを変えたとき |
 | `Check ADR structure and index` | 形の崩れた ADR、索引の漏れ | ADR を採用根拠・判断・代償を追える形にそろえた（#914） | ADR をやめたとき |
