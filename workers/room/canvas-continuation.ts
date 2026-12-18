@@ -185,6 +185,11 @@ export function readContinuation(sql: SqlStorage): RoomContinuation | null {
   };
 }
 
+/** 続きのルームの元の成果のルーム ID。続きのルームでなければ null。 */
+export function continuationOriginOf(sql: SqlStorage): string | null {
+  return readContinuationRow(sql)?.origin_room_id ?? null;
+}
+
 export function isContinuationRoom(sql: SqlStorage): boolean {
   return readContinuationRow(sql) !== undefined;
 }

@@ -3,6 +3,7 @@ import type {
   SharedOutcomeSnapshot,
 } from "../../contracts/shared-outcomes";
 import { syncRoomAlarm } from "./alarms";
+import { continuationOriginOf } from "./canvas-continuation";
 import { discardPrivateNotes, getPhase } from "./phase";
 import { recordProgressTransition } from "./progress-history";
 import { deletionRecord, retentionMs } from "./retention";
@@ -151,6 +152,28 @@ export class SharedOutcomeStorage {
     await syncRoomAlarm(this.ctx.storage, this.sql);
   }
 
+  /**
+   * 続きのルームにしたときに、D1 の成果の行へ元の成果を写す（管理の概要で別の利用として数えない）。
+   * 写せなくてもルームには入れるようにし、次に成果を写すときに埋める。
+   */
+  async recordContinuationOrigin(): Promise<void> {
+    const row = readOutcomeState(this.sql);
+    const origin = continuationOriginOf(this.sql);
+    if (!row || !origin) return;
+    try {
+      await this.db
+        .prepare(
+          "UPDATE shared_outcomes SET continuation_of=? WHERE room_id=? AND continuation_of IS NULL",
+        )
+        .bind(origin, row.room_id)
+        .run();
+    } catch {
+      console.error("shared-outcome-continuation-origin-failed", {
+        roomId: row.room_id,
+      });
+    }
+  }
+
   async writeSharedOutcomeProjection(
     snapshot: SharedOutcomeSnapshot | null,
   ): Promise<void> {
@@ -160,15 +183,21 @@ export class SharedOutcomeStorage {
     if (!this.projectContent) {
       await db
         .prepare(
-          "INSERT INTO shared_outcomes(room_id,last_used_at,expires_at,snapshot_json,creation_visibility) VALUES(?,?,?,NULL,CASE WHEN EXISTS(SELECT 1 FROM rooms WHERE id=? AND creation_visibility='legacy') THEN 'legacy' ELSE 'hidden' END) ON CONFLICT(room_id) DO UPDATE SET last_used_at=excluded.last_used_at, expires_at=excluded.expires_at, snapshot_json=NULL",
+          "INSERT INTO shared_outcomes(room_id,last_used_at,expires_at,snapshot_json,creation_visibility,continuation_of) VALUES(?,?,?,NULL,CASE WHEN EXISTS(SELECT 1 FROM rooms WHERE id=? AND creation_visibility='legacy') THEN 'legacy' ELSE 'hidden' END,?) ON CONFLICT(room_id) DO UPDATE SET last_used_at=excluded.last_used_at, expires_at=excluded.expires_at, snapshot_json=NULL, continuation_of=COALESCE(excluded.continuation_of, shared_outcomes.continuation_of)",
         )
-        .bind(row.room_id, row.last_used_at, row.expires_at, row.room_id)
+        .bind(
+          row.room_id,
+          row.last_used_at,
+          row.expires_at,
+          row.room_id,
+          continuationOriginOf(this.sql),
+        )
         .run();
       return;
     }
     await db
       .prepare(
-        "INSERT INTO shared_outcomes(room_id,last_used_at,expires_at,snapshot_json,creation_visibility) VALUES(?,?,?,?,CASE WHEN EXISTS(SELECT 1 FROM rooms WHERE id=? AND creation_visibility='legacy') THEN 'legacy' ELSE 'hidden' END) ON CONFLICT(room_id) DO UPDATE SET last_used_at=excluded.last_used_at, expires_at=excluded.expires_at, snapshot_json=COALESCE(excluded.snapshot_json, shared_outcomes.snapshot_json)",
+        "INSERT INTO shared_outcomes(room_id,last_used_at,expires_at,snapshot_json,creation_visibility,continuation_of) VALUES(?,?,?,?,CASE WHEN EXISTS(SELECT 1 FROM rooms WHERE id=? AND creation_visibility='legacy') THEN 'legacy' ELSE 'hidden' END,?) ON CONFLICT(room_id) DO UPDATE SET last_used_at=excluded.last_used_at, expires_at=excluded.expires_at, snapshot_json=COALESCE(excluded.snapshot_json, shared_outcomes.snapshot_json), continuation_of=COALESCE(excluded.continuation_of, shared_outcomes.continuation_of)",
       )
       .bind(
         row.room_id,
@@ -176,6 +205,7 @@ export class SharedOutcomeStorage {
         row.expires_at,
         snapshot ? JSON.stringify(snapshot) : null,
         row.room_id,
+        continuationOriginOf(this.sql),
       )
       .run();
   }
