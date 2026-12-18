@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { useKeyboardInset } from "../logic/use-keyboard-inset";
 
 export type NoteEditCardProps = {
   noteId: string;
@@ -19,31 +20,6 @@ export type NoteEditCardProps = {
   /** 完了で閉じるときに、直した本文を渡す。 */
   onDone: (content: string) => void;
 };
-
-// 画面の下端から、キーボード（とブラウザの下のバー）が占める高さ。
-// visualViewport が無い環境では 0 として、画面の下端に置く。
-function useKeyboardInset(): number {
-  const [inset, setInset] = useState(0);
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const update = () =>
-      setInset(
-        Math.max(
-          0,
-          Math.round(window.innerHeight - viewport.height - viewport.offsetTop),
-        ),
-      );
-    update();
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
-    return () => {
-      viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
-    };
-  }, []);
-  return inset;
-}
 
 // スマホ縦で盤面の付箋を直すときの大きなカード（C1）。盤面の倍率に左右されず、
 // キーボードのすぐ上に 16px の文字で書ける。どの付箋かは作者色で示し、閉じると元の付箋に戻る。
