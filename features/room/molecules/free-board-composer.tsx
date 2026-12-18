@@ -105,6 +105,8 @@ export function FreeBoardComposer({
         className={styles.submit}
         aria-label={t("submit")}
         disabled={disabled || content === ""}
+        // 押しても書く欄からフォーカスを外さない。iOS ではキーボードが閉じず、欄も下がらない。
+        onMouseDown={(event) => event.preventDefault()}
       >
         <ArrowUp aria-hidden />
       </button>
