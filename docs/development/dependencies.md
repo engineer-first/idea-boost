@@ -4,7 +4,7 @@
 
 ## Node.jsとnpm
 
-開発端末・CI・ループは、`mise.toml` に書いた版のNodeとnpmを使う。Nodeは `node = "26"` で検証対象のLTSである26系の更新に追従し、npmは `"npm:npm" = "12.2.3"` で版を固定する。`packageManager` には同じnpmの版を書き、`npm ci` でlockfile v3を再現する。別のパッケージマネージャのlockfileを追加しない。2026-12-18の検証版はNode.js 26.15.1 / npm 12.2.3。
+開発端末・CI・ループは、`mise.toml` に書いた版のNodeとnpmを使う。Nodeは検証対象のLTSである26系の修正版を `node = "26.15.1"` のように版まで固定し、Renovateが修正版へ上げる。`node = "26"` のような範囲指定では、miseが導入済みの版や公開直後でない版を選び、`engines.node` の下限より古い版で `npm ci` が止まるため（2026-12-18、26.15.1の公開翌日にCIが26.15.0を使った）。npmは `"npm:npm" = "12.2.3"` で版を固定する。`packageManager` には同じnpmの版を書き、`npm ci` でlockfile v3を再現する。別のパッケージマネージャのlockfileを追加しない。2026-12-18の検証版はNode.js 26.15.1 / npm 12.2.3。
 
 npmの版は `mise.toml` と `packageManager` の2か所にあり、Renovateが同じPRで上げる。`packageManager` だけではnpmは切り替わらないため、実際に動くnpmはmiseが決める。miseは先に書いたツールの実行ファイルを優先するので、`"npm:npm"` は `node` より前に書き、Node同梱のnpmより前に置く。2か所の版の一致と並び順は `.github/scripts/renovate-config.spec.ts` で検査し、CIのunitでは実際に動いたnpmの版も確かめる。Claude CodeのBashは起動時のPATHを使い続けてディレクトリごとの `mise.toml` を読まないため、SessionStartフック（[.claude/hooks/mise-env.sh](../../.claude/hooks/mise-env.sh)）が `mise env` の結果を以後のBashへ渡す。miseを有効にしていない端末やシェルでは `mise exec -- npm ...` で実行する。
 

@@ -3,7 +3,9 @@
 # Node 同梱の npm ではなく、ここで固定した npm が使われる。版は package.json の packageManager とそろえる
 # （Renovate が 2 か所を同じ PR で上げる。docs/development/dependencies.md の Node.js と npm）
 "npm:npm" = "12.2.3"
-node = "26"
+# 26 系の修正版に固定する。"26" と書くと、mise は導入済みの版や公開直後でない版を選び、
+# 脆弱性の修正版（engines.node の下限）より古い版で動くことがある。修正版は Renovate が上げる
+node = "26.15.1"
 tbls = "1.97.0"
 # commit に秘密の値が混ざっていないかを pre-commit と CI で調べる（.gitleaks.toml）
 gitleaks = "8.30.1"
