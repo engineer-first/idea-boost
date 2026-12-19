@@ -5575,6 +5575,41 @@ describe("フェーズの変わり目の動きの間の fit HUD", () => {
       root.remove();
     }
   });
+
+  it("盤面と一緒に縮んで動いている盤面の中の HUD も、動き終えたときの位置で占有を数える", () => {
+    const root = document.createElement("div");
+    root.dataset.testid = "room-board-view-root";
+    const stage = document.createElement("div");
+    stage.dataset.phaseTransitionStage = "active";
+    stage.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 800);
+    const layer = document.createElement("div");
+    layer.dataset.phaseTransitionLayer = "active";
+    Object.defineProperty(layer, "offsetWidth", { value: 1280 });
+    // 引いたところ：盤面は半分の大きさで (100, 50) にある。
+    layer.getBoundingClientRect = () => new DOMRect(100, 50, 640, 400);
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(100, 50, 640, 400);
+    // 盤面の中のはみ出しを切る箱も、盤面と一緒に縮んでいる。動き終えたときは (0, 0, 1280, 200) で、
+    // 今の（縮んだ）箱の下端 150 は HUD の動き終えたときの下端 152 より上にある。
+    const clip = document.createElement("div");
+    clip.style.overflowX = "hidden";
+    clip.style.overflowY = "hidden";
+    clip.getBoundingClientRect = () => new DOMRect(100, 50, 640, 100);
+    const hud = document.createElement("div");
+    hud.dataset.boardFitEdge = "top";
+    // 動き終えたときは (12, 12, 360, 140) の HUD。
+    hud.getBoundingClientRect = () => new DOMRect(106, 56, 180, 70);
+    clip.append(hud);
+    layer.append(viewport, clip);
+    stage.append(layer);
+    root.append(stage);
+    document.body.append(root);
+    try {
+      expect(getBoardFitInsets(viewport).top).toBe(152);
+    } finally {
+      root.remove();
+    }
+  });
 });
 
 describe("fit HUDの押せない表示", () => {

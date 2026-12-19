@@ -199,6 +199,7 @@ const MIN_FIT_AREA_HEIGHT = 200;
 export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
   const root = viewport.closest('[data-testid="room-board-view-root"]');
   // フェーズの変わり目の動きの間も、動き終えたときの盤面の箱で HUD と比べる。
+  // 盤面の中で一緒に縮んで動いている HUD・はみ出しを切る箱も、動き終えたときの箱に直す。
   const area = getSettledRect(viewport);
   let top = 0;
   let rightInset = 0;
@@ -230,7 +231,7 @@ export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
         parent = parent.parentElement;
       }
       if (nested) continue;
-      const box = element.getBoundingClientRect();
+      const box = getSettledRect(element);
       let left = Math.max(area.left, box.left);
       let right = Math.min(area.right, box.right);
       let visibleTop = Math.max(area.top, box.top);
@@ -241,7 +242,7 @@ export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
         clip = clip.parentElement
       ) {
         const style = getComputedStyle(clip);
-        const rect = clip.getBoundingClientRect();
+        const rect = getSettledRect(clip);
         if (/hidden|clip|auto|scroll/.test(style.overflowX || style.overflow)) {
           left = Math.max(left, rect.left);
           right = Math.min(right, rect.right);
