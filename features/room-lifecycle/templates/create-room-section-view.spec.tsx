@@ -15,6 +15,7 @@ import {
 } from "@/lib/room-client/home-return-state";
 import en from "@/messages/en/app.json";
 import ja from "@/messages/ja/app.json";
+import { THEME_SET_COUNT } from "../logic/theme-examples";
 import { CreateRoomSectionView } from "./create-room-section-view";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
@@ -52,6 +53,10 @@ it("テーマの例はそのまま入力しても文字数上限に収まる", (
   );
   fireEvent.change(input, { target: { value: example } });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  for (const placeholder of Object.values(ja.createRoom.placeholders))
+    expect(placeholder.replace(/^例：/, "").length).toBeLessThanOrEqual(
+      ROOM_CREATION_NAME_MAX,
+    );
 });
 
 afterEach(() => sessionStorage.clear());
@@ -93,6 +98,25 @@ describe("押せるテーマの例", () => {
       `${first.textContent}（2年）`,
       "thorough",
     );
+  });
+
+  it("組ごとに、欄の薄い字と 3 つの例がどちらも別の題になる", () => {
+    const seen = new Set<string>();
+    for (let themeSet = 0; themeSet < THEME_SET_COUNT; themeSet++) {
+      render(<CreateRoomSectionView onSubmit={vi.fn()} themeSet={themeSet} />);
+      const buttons = within(
+        screen.getByRole("group", { name: "テーマの例" }),
+      ).getAllByRole("button");
+      expect(buttons).toHaveLength(3);
+      for (const button of buttons) seen.add(button.textContent ?? "");
+      seen.add(
+        screen
+          .getByRole("textbox", { name: "テーマ（任意）" })
+          .getAttribute("placeholder") ?? "",
+      );
+      cleanup();
+    }
+    expect(seen.size).toBe(THEME_SET_COUNT * 4);
   });
 
   it("どの例も、日本語でも英語でも文字数の上限に収まる", () => {

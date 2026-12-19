@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { ACCOUNT_LINK_RESULT_PARAM } from "@/contracts/account-link";
 import { getLoginPath, parseAccountLinkResult } from "@/features/auth";
+import { randomThemeSet } from "@/features/room-lifecycle";
 import { getCurrentUser } from "@/lib/session/current-user";
 import { isAuthConfigured } from "@/lib/session/env";
 import { HomeView } from "./home-view";
@@ -71,6 +72,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         // ほかの参加者にルームから外されて戻ったとき（use-room-connection が付ける）。
         notice={params.notice === "removed" ? "removed" : undefined}
         currentUserId={user.sub}
+        themeSet={randomThemeSet()}
         accountLinkStatus={user.kind === "guest" ? "guest" : "linked"}
         accountLinkResult={parseAccountLinkResult(
           params[ACCOUNT_LINK_RESULT_PARAM],
