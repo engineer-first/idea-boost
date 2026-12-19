@@ -62,6 +62,7 @@ import {
   RoomContinuationSchema,
 } from "./canvas-continuation";
 import { DemoNoteSetIdSchema } from "./demo-notes";
+import { DemoRoomSchema, DemoThemeIdSchema } from "./demo-room";
 import { FlowStepsSchema } from "./flow-steps";
 import {
   FreeInvestmentAmountSchema,
@@ -604,6 +605,16 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("room:start-phase"),
     startPhase: StartPhaseSchema,
     operationId: z.guid(),
+  }),
+  // 展示のデモのルームにする。開始待ちの間、ルームを作った人だけができる。
+  z.strictObject({
+    type: z.literal("demo:setup"),
+    theme: DemoThemeIdSchema,
+  }),
+  // デモの今のステップに、RoomDO が持つ見本を入れる。作った人だけができる。
+  z.strictObject({
+    type: z.literal("demo:fill"),
+    expectedPhaseRevision: z.int().nonnegative(),
   }),
   // 進め方（流れに沿う／フリーボード）を選ぶ。開始待ちの間、中の参加者なら誰でもできる（ADR 0025）。
   z.strictObject({
@@ -1526,6 +1537,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     boardMode: BoardModeSchema.optional(),
     // 始めるフェーズ。欠落は旧サーバーで、課題から始める（選べない）とする。
     startPhase: StartPhaseSchema.optional(),
+    // 展示のデモのルーム。欠落はふつうのルーム。
+    demo: DemoRoomSchema.optional(),
     // フリーボードで使う機能。欠落は旧サーバーで、既定のとおり使える（切り替えられない）。
     boardFeatures: BoardFeaturesStateSchema.optional(),
     // 盤面の付箋の形。欠落は旧サーバーで、付箋型のまま（選べない）。

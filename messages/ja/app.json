@@ -1982,6 +1982,27 @@
     "close": "閉じる",
     "apply": "これにする"
   },
+  "demoRoom": {
+    "title": "デモ",
+    "pick": "テーマを選ぶと始まります",
+    "starting": "準備しています…",
+    "themes": {
+      "lunch": "学食の昼休みを楽にするには",
+      "expo": "展示会をもっと楽しむには",
+      "cooking": "一人暮らしの自炊を続けるには"
+    },
+    "entry": "デモで試す",
+    "barLabel": "デモ",
+    "badge": "見本",
+    "openQr": "参加用の QR を出す",
+    "qrLabel": "参加用の QR コード",
+    "qrCaption": "読み取って参加",
+    "actions": {
+      "fill": "見本を入れる",
+      "next": "次へ",
+      "publish": "成果を見る"
+    }
+  },
   "demoNotes": {
     "label": "デモの付箋",
     "title": "デモの付箋を入れる",

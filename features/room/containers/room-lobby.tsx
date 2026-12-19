@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
+import type { DemoThemeId } from "@/contracts/demo-room";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import { defaultFlowSteps, type FlowSteps } from "@/contracts/flow-steps";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
@@ -56,6 +57,7 @@ import { applyRoomSetup } from "../logic/room-setup";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardMode } from "../logic/use-board-mode";
 import { useCharacterIntroduction } from "../logic/use-character-introduction";
+import { useDemoAnalyticsMark } from "../logic/use-demo-analytics-mark";
 import { useFlowSteps } from "../logic/use-flow-steps";
 import { useIdeaMapSettings } from "../logic/use-idea-map-settings";
 import { useLeaveRoom } from "../logic/use-leave-room";
@@ -309,6 +311,13 @@ export function RoomLobby({
     () => changeStartPhase(3),
     [changeStartPhase],
   );
+  const chooseDemo = useCallback(
+    (theme: DemoThemeId) => {
+      send({ type: "demo:setup", theme });
+    },
+    [send],
+  );
+  useDemoAnalyticsMark(roomState.demo);
   const recipeWaiting = useRoomRecipe({
     roomId,
     loaded: roomName.loaded,
@@ -341,6 +350,7 @@ export function RoomLobby({
       }),
     chooseFreeBoard,
     chooseIdeasOnly,
+    chooseDemo,
     skippedSteps: skippedSteps.skippedSteps,
     stepMinutes: stepMinutes.stepMinutes,
     replaceSkippedSteps: replaceSkips,
@@ -531,6 +541,7 @@ export function RoomLobby({
 
   return (
     <RoomLobbyView
+      demo={roomState.demo}
       aiSeatCount={roomState.aiSeats.length}
       onInviteAi={aiConnect ? () => aiConnect.open("lobby") : undefined}
       introduceCharacter={introduceCharacter}

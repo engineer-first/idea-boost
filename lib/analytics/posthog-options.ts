@@ -1,5 +1,6 @@
 import type { BeforeSendFn, PostHogConfig } from "posthog-js";
 import { sanitizeAnalyticsProperties } from "./analytics-privacy";
+import { isDemoSession } from "./demo-session";
 
 /**
  * PostHog の初期化設定。画面の閲覧・離脱と流入元だけを送る。
@@ -35,6 +36,8 @@ export function getPosthogOptions(host: string): Partial<PostHogConfig> {
 export const sanitizeBeforeSend: BeforeSendFn = (event) => {
   if (!event) return null;
   event.properties = sanitizeAnalyticsProperties(event.properties ?? {});
+  // 展示のデモで見て回った分は、流入・作成・完了の数字から外せるよう印を付ける。
+  if (isDemoSession()) event.properties.demo = true;
   if (event.$set) event.$set = sanitizeAnalyticsProperties(event.$set);
   if (event.$set_once) {
     event.$set_once = sanitizeAnalyticsProperties(event.$set_once);

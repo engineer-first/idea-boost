@@ -42,6 +42,7 @@ const ALL_TABLES = [
   "data_retention",
   "decisions",
   "deleted_notes",
+  "demo_room",
   "flow_steps",
   "free_investment_departed",
   "free_investment_eligible",

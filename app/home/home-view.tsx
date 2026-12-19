@@ -50,6 +50,7 @@ export function HomeView({
 }: HomeViewProps) {
   const t = useTranslations("app.home");
   const notifications = useTranslations("app.notifications");
+  const demo = useTranslations("app.demoRoom");
   return (
     <HomeScrollArea className={styles.home}>
       <div aria-hidden className={styles.art} />
@@ -104,6 +105,12 @@ export function HomeView({
           >
             <span className="underline underline-offset-4">{t("history")}</span>
             <ArrowRight className="size-4 shrink-0" aria-hidden />
+          </Link>
+          <Link
+            href="/demo"
+            className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            {demo("entry")}
           </Link>
         </nav>
         {/* 連携済みの人には困りごとが無いので、案内を出さない。連携の結果だけは知らせる。 */}

@@ -94,7 +94,7 @@ import {
   removeVoteSticker,
 } from "./votes";
 
-function broadcastVotingStatusIfChanged(
+export function broadcastVotingStatusIfChanged(
   ctx: HandlerCtx,
   wasComplete: boolean,
 ): void {

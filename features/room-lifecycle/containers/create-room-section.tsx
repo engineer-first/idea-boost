@@ -37,7 +37,7 @@ export function CreateRoomSection({
   const submit = (name: string, start: PendingRoomStart = "thorough") => {
     const from = takeHomeThemeDraftOrigin(name);
     void captureAnalyticsEvent("room_create_submitted", {
-      start: typeof start === "string" ? start : "custom",
+      start: typeof start === "string" ? start : start.kind,
       ...(from ? { from } : {}),
     });
     controls.onSubmit(name, start);

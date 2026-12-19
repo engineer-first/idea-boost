@@ -7,6 +7,7 @@ import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 import { Hint } from "@/components/ui/tooltip";
+import type { DemoRoom } from "@/contracts/demo-room";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
 import type { RecipeConsultCard } from "@/contracts/recipe-consult";
 import type { RoomRecipeId } from "@/contracts/room-recipes";
@@ -16,6 +17,7 @@ import {
   CopyInviteButton,
   InviteUrlActions,
 } from "@/features/invite";
+import { withDemoLinkMark } from "@/lib/analytics/demo-session";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { Member } from "../logic/room-reducer";
 import type { BoardModeControls } from "../logic/use-board-mode";
@@ -32,6 +34,7 @@ import type { StartPhaseControls } from "../logic/use-start-phase";
 import type { StepMinutesControls } from "../logic/use-step-minutes";
 import { BoardCharacter } from "../molecules/board-character";
 import { BoardFailureNotice } from "../molecules/board-failure-notice";
+import { DemoInviteQr } from "../molecules/demo-invite-qr";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
 import { LobbyFlowGuide } from "../molecules/lobby-flow-guide";
 import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
@@ -97,6 +100,8 @@ export type RoomLobbyViewProps = {
   aiSeatCount?: number;
   // キャラ（ひらめ）がこの端末で初めて名乗るとき。開始待ちのこの 1 回だけ名前を言う。
   introduceCharacter?: boolean;
+  // 展示のデモのルーム。進行役の画面に、来た人が入る QR を大きく出す。
+  demo?: DemoRoom | null;
   recipeConsult?: RecipeConsultControls & {
     apply: (
       recipeId: RoomRecipeId,
@@ -138,6 +143,7 @@ export function RoomLobbyView({
   onInviteAi,
   aiSeatCount = 0,
   introduceCharacter = false,
+  demo,
 }: RoomLobbyViewProps) {
   const locale = useLocale();
   const t = useTranslations("app.lobby");
@@ -354,81 +360,94 @@ export function RoomLobbyView({
         </section>
 
         {/* PC では左の列に置く。時間の打ち替えは開始より後でよいので、読み上げ・Tab の順も開始の後。 */}
-        <LobbyFlowGuide
-          className={styles.guide}
-          loading={!settingsLoaded}
-          stepMinutes={stepMinutes?.stepMinutes}
-          onStepMinutesChange={stepMinutes?.change}
-          stepMinutesDisabled={
-            !stepMinutes || stepMinutes.disabled || isStarting || isLeaving
-          }
-          ideaMapSettings={ideaMapSettings?.ideaMapSettings}
-          onIdeaMapSettingsChange={ideaMapSettings?.change}
-          ideaMapSettingsDisabled={
-            !ideaMapSettings ||
-            ideaMapSettings.disabled ||
-            isStarting ||
-            isLeaving
-          }
-          skippedSteps={skippedSteps?.skippedSteps}
-          onSkipToggle={skippedSteps?.toggle}
-          flowSteps={flowSteps?.flowSteps}
-          onArrange={flowSteps?.arrange}
-          skipDisabled={
-            !skippedSteps ||
-            skippedSteps.disabled ||
-            // 並べ替えを受け付けない旧サーバーでは、外す操作だけを見る。
-            (!!flowSteps?.flowSteps && flowSteps.disabled) ||
-            isStarting ||
-            isLeaving
-          }
-          boardMode={boardMode?.boardMode}
-          onBoardModeChange={boardMode?.change}
-          boardModeDisabled={
-            !boardMode || boardMode.disabled || isStarting || isLeaving
-          }
-          startPhase={startPhase?.startPhase}
-          onStartPhaseChange={startPhase?.change}
-          startPhaseDisabled={
-            !startPhase || startPhase.disabled || isStarting || isLeaving
-          }
-          noteStyle={noteStyle?.noteStyle}
-          onNoteStyleChange={noteStyle?.change}
-          noteStyleDisabled={
-            !noteStyle || noteStyle.disabled || isStarting || isLeaving
-          }
-          consult={
-            recipeConsult?.state &&
-            hasRecipeConsultContent({
-              ...recipeConsult,
-              state: recipeConsult.state,
-            }) ? (
-              <RecipeConsultPanel
-                state={recipeConsult.state}
-                pending={recipeConsult.pending}
-                failed={recipeConsult.failed}
-                disabled={recipeConsult.disabled}
-                applyDisabled={
-                  recipeConsult.applyDisabled || isStarting || isLeaving
-                }
-                currentRecipeId={recipeConsult.currentRecipeId}
-                onConsult={recipeConsult.consult}
-                onApply={recipeConsult.apply}
-              />
-            ) : null
-          }
-          recipes={
-            recipeConsult?.state ? (
-              <RecipeSampleChips
-                applyDisabled={
-                  recipeConsult.applyDisabled || isStarting || isLeaving
-                }
-                currentRecipeId={recipeConsult.currentRecipeId}
-                onApply={recipeConsult.apply}
-              />
-            ) : null
-          }
-        />
+        {demo ? (
+          // 展示のデモは流れが決まっているので、選ぶ欄の代わりに来た人が入る QR を大きく出す。
+          <div
+            className={`${styles.guide} ${styles.demoGuide}`}
+            data-facilitator={demo.isFacilitator}
+          >
+            <DemoInviteQr
+              inviteUrl={withDemoLinkMark(inviteUrl)}
+              className={styles.demoQr}
+            />
+          </div>
+        ) : (
+          <LobbyFlowGuide
+            className={styles.guide}
+            loading={!settingsLoaded}
+            stepMinutes={stepMinutes?.stepMinutes}
+            onStepMinutesChange={stepMinutes?.change}
+            stepMinutesDisabled={
+              !stepMinutes || stepMinutes.disabled || isStarting || isLeaving
+            }
+            ideaMapSettings={ideaMapSettings?.ideaMapSettings}
+            onIdeaMapSettingsChange={ideaMapSettings?.change}
+            ideaMapSettingsDisabled={
+              !ideaMapSettings ||
+              ideaMapSettings.disabled ||
+              isStarting ||
+              isLeaving
+            }
+            skippedSteps={skippedSteps?.skippedSteps}
+            onSkipToggle={skippedSteps?.toggle}
+            flowSteps={flowSteps?.flowSteps}
+            onArrange={flowSteps?.arrange}
+            skipDisabled={
+              !skippedSteps ||
+              skippedSteps.disabled ||
+              // 並べ替えを受け付けない旧サーバーでは、外す操作だけを見る。
+              (!!flowSteps?.flowSteps && flowSteps.disabled) ||
+              isStarting ||
+              isLeaving
+            }
+            boardMode={boardMode?.boardMode}
+            onBoardModeChange={boardMode?.change}
+            boardModeDisabled={
+              !boardMode || boardMode.disabled || isStarting || isLeaving
+            }
+            startPhase={startPhase?.startPhase}
+            onStartPhaseChange={startPhase?.change}
+            startPhaseDisabled={
+              !startPhase || startPhase.disabled || isStarting || isLeaving
+            }
+            noteStyle={noteStyle?.noteStyle}
+            onNoteStyleChange={noteStyle?.change}
+            noteStyleDisabled={
+              !noteStyle || noteStyle.disabled || isStarting || isLeaving
+            }
+            consult={
+              recipeConsult?.state &&
+              hasRecipeConsultContent({
+                ...recipeConsult,
+                state: recipeConsult.state,
+              }) ? (
+                <RecipeConsultPanel
+                  state={recipeConsult.state}
+                  pending={recipeConsult.pending}
+                  failed={recipeConsult.failed}
+                  disabled={recipeConsult.disabled}
+                  applyDisabled={
+                    recipeConsult.applyDisabled || isStarting || isLeaving
+                  }
+                  currentRecipeId={recipeConsult.currentRecipeId}
+                  onConsult={recipeConsult.consult}
+                  onApply={recipeConsult.apply}
+                />
+              ) : null
+            }
+            recipes={
+              recipeConsult?.state ? (
+                <RecipeSampleChips
+                  applyDisabled={
+                    recipeConsult.applyDisabled || isStarting || isLeaving
+                  }
+                  currentRecipeId={recipeConsult.currentRecipeId}
+                  onApply={recipeConsult.apply}
+                />
+              ) : null
+            }
+          />
+        )}
 
         <footer className={styles.footer}>
           <details className={styles.privacy}>

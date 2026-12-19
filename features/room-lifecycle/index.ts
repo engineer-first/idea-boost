@@ -1,6 +1,7 @@
 // room-lifecycle feature（ルームの作成・参加フロー）の公開境界。
 // Server Actions（createRoom / joinRoom）は
 // この feature のコンテナだけが使う内部実装なので公開しない。
+export { CreateDemoRoomSection } from "./containers/create-demo-room-section";
 export { CreateRoomSection } from "./containers/create-room-section";
 export { InviteCodeDialog } from "./containers/invite-code-dialog";
 export { JoinRoomSection } from "./containers/join-room-section";

@@ -215,6 +215,22 @@
   border-top: 1px solid var(--ib-color-line);
   padding-top: 16px;
 }
+/* 展示のデモの QR。離れた所からスマホで読み取れる大きさにする。 */
+.demoGuide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.demoQr {
+  width: min(100%, 400px);
+}
+/* 来た人のスマホでは、入った後なので QR を出さない。 */
+@media (max-width: 639px) {
+  .demoGuide[data-facilitator="false"] {
+    display: none;
+  }
+}
 .inviteUrl,
 .inviteCode {
   display: flex;
