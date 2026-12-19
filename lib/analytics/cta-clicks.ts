@@ -4,13 +4,15 @@ import { captureAnalyticsEvent } from "./capture-event";
 // 付けておき、ここで押されたことをまとめて拾う。送るのはページの種類・解説の slug・ボタンの種類だけ。
 
 export type AnalyticsPage =
-  | { page: "top" | "about" | "guides" | "other" }
+  | { page: "top" | "about" | "guides" | "video" | "other" }
   | { page: "guide"; guide: string };
 
 export function analyticsPageOf(pathname: string): AnalyticsPage {
   const path = pathname.replace(/^\/en(?=\/|$)/, "").replace(/\/+$/, "");
   if (path === "") return { page: "top" };
   if (path === "/about") return { page: "about" };
+  // 動画の紹介から来た人の入口（app/yt）。
+  if (path === "/yt") return { page: "video" };
   if (path === "/guides") return { page: "guides" };
   const guide = /^\/guides\/([a-z0-9-]+)$/.exec(path)?.[1];
   if (guide) return { page: "guide", guide };

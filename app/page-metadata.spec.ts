@@ -217,6 +217,7 @@ describe("LP 以外の画面の title", () => {
         (await import("./completed-rooms/[id]/page")).generateMetadata(),
     ],
     ["/privacy", async () => (await import("./privacy/page")).metadata],
+    ["/yt", async () => (await import("./yt/page")).metadata],
     ["/auth/resume", async () => (await import("./auth/resume/page")).metadata],
     [
       "/invite/[inviteCode]",
