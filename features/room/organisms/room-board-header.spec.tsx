@@ -1624,30 +1624,27 @@ describe("RoomBoardHeader", () => {
       expect(completion).toBeEnabled();
       expect(completion).toHaveAccessibleName("完了して成果を表示");
       fireEvent.click(completion);
-      expect(screen.getByRole("alertdialog")).toBeVisible();
-      expect(onPublishOutcome).not.toHaveBeenCalled();
+      expect(onPublishOutcome).toHaveBeenCalledOnce();
     });
 
-    it("最終完了はホスト・参加者とも確認と取消ができる（host=%s）", () => {
+    it("最終完了は確認の窓を挟まずに頼み、予告が出ている間はもう一度押せない", () => {
       const onPublishOutcome = vi.fn();
-      setup({
+      const props = setupProps({
         phase: buildPhaseStep(5, 3),
         hasFinalDecision: true,
         timer: { status: "ended", durationMs: 300_000 },
         onPublishOutcome,
       });
-      fireEvent.click(
-        screen.getByRole("button", { name: "完了して成果を表示" }),
-      );
-      expect(onPublishOutcome).not.toHaveBeenCalled();
-      expect(screen.getByRole("alertdialog")).toBeVisible();
-      fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
-      expect(onPublishOutcome).not.toHaveBeenCalled();
-      fireEvent.click(
-        screen.getByRole("button", { name: "完了して成果を表示" }),
-      );
-      fireEvent.click(screen.getByRole("button", { name: "完了する" }));
+      const { rerender } = render(<RoomBoardHeader {...props} />);
+      const completion = screen.getByRole("button", {
+        name: "完了して成果を表示",
+      });
+      fireEvent.click(completion);
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(onPublishOutcome).toHaveBeenCalledOnce();
+
+      rerender(<RoomBoardHeader {...props} advanceNoticeActive />);
+      expect(completion).toBeDisabled();
     });
 
     it.each([buildPhaseStep(5), buildPhaseStep(4, 2)])(

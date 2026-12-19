@@ -11,7 +11,7 @@ import type { RoomBroadcaster } from "./broadcast";
 export function getAdvanceNotice(sql: SqlStorage): AdvanceNotice | null {
   const row = sql
     .exec(
-      "SELECT notice_id, phase_revision, cause, initiator_user_id, ends_at FROM advance_notice WHERE id = 1",
+      "SELECT notice_id, phase_revision, cause, initiator_user_id, ends_at, completes FROM advance_notice WHERE id = 1",
     )
     .toArray()[0] as
     | {
@@ -20,6 +20,7 @@ export function getAdvanceNotice(sql: SqlStorage): AdvanceNotice | null {
         cause: AdvanceNotice["trigger"];
         initiator_user_id: string | null;
         ends_at: number;
+        completes: number;
       }
     | undefined;
   if (!row) return null;
@@ -34,6 +35,7 @@ export function getAdvanceNotice(sql: SqlStorage): AdvanceNotice | null {
     ...(listRunoffCandidateIds(sql).length > 0
       ? { runoff: true as const }
       : {}),
+    ...(row.completes === 1 ? { completes: true as const } : {}),
   };
 }
 
@@ -67,18 +69,20 @@ export function saveAdvanceNotice(
   sql.exec("DELETE FROM runoff_candidates");
   // duration_ms は予告ごとに長さを持っていた頃の列。NOT NULL なので定数を入れるが、読まない。
   sql.exec(
-    `INSERT INTO advance_notice (id, notice_id, phase_revision, cause, initiator_user_id, ends_at, duration_ms)
-     VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6)
+    `INSERT INTO advance_notice (id, notice_id, phase_revision, cause, initiator_user_id, ends_at, duration_ms, completes)
+     VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7)
      ON CONFLICT(id) DO UPDATE SET notice_id = excluded.notice_id,
        phase_revision = excluded.phase_revision, cause = excluded.cause,
        initiator_user_id = excluded.initiator_user_id,
-       ends_at = excluded.ends_at, duration_ms = excluded.duration_ms`,
+       ends_at = excluded.ends_at, duration_ms = excluded.duration_ms,
+       completes = excluded.completes`,
     notice.noticeId,
     notice.phaseRevision,
     notice.trigger,
     notice.initiatorUserId,
     notice.endsAt,
     ADVANCE_NOTICE_MS,
+    notice.completes ? 1 : 0,
   );
 }
 

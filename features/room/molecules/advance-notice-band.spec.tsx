@@ -261,6 +261,21 @@ describe("フリーボードからの予告", () => {
   });
 });
 
+describe("完了の予告", () => {
+  it("行き先を完成として示し、ステップの説明は出さない。止めるのは「まって！」", () => {
+    const props = setup({
+      phase: { kind: "step", phase: 3, step: 5 },
+      completes: true,
+      endsAt: Date.now() + 5000,
+    });
+    const band = screen.getByRole("status");
+    expect(band).toHaveTextContent("次はアイデアの完成");
+    expect(band).not.toHaveTextContent("3-5");
+    fireEvent.click(screen.getByRole("button", { name: "まって！" }));
+    expect(props.stop?.onStop).toHaveBeenCalledOnce();
+  });
+});
+
 describe("決選投票の予告", () => {
   beforeEach(() => {
     vi.useFakeTimers();

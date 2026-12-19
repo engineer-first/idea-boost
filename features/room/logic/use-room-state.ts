@@ -98,6 +98,8 @@ export type UseRoomStateResult = {
   rollbackRevision: number;
   decision: Decision | null;
   outcomePublished: boolean;
+  // この画面を開いている間に完了した（入り直しの snapshot では付かない）。
+  completedHere: boolean;
   ideaMap: IdeaMapClientState;
   carryovers: Carryover[];
   timer: TimerState;
@@ -161,6 +163,7 @@ export function useRoomState(options: {
   const [rollbackTarget, setRollbackTarget] = useState<RoomPhase | null>(null);
   const [decision, setDecision] = useState<Decision | null>(null);
   const [outcomePublished, setOutcomePublished] = useState(false);
+  const [completedHere, setCompletedHere] = useState(false);
   const [ideaMap, setIdeaMap] = useState<IdeaMapClientState>(
     INITIAL_IDEA_MAP_STATE,
   );
@@ -262,7 +265,10 @@ export function useRoomState(options: {
         )
           setRollbackRevision(message.rollbackRevision ?? 0);
       }
-      if (message.type === "outcome:published") setRollbackTarget(null);
+      if (message.type === "outcome:published") {
+        setRollbackTarget(null);
+        setCompletedHere(true);
+      }
       setDecision((current) => applyDecisionServerMessage(current, message));
       setOutcomePublished((current) =>
         applyOutcomePublishedServerMessage(current, message),
@@ -344,6 +350,7 @@ export function useRoomState(options: {
     rollbackRevision,
     decision,
     outcomePublished,
+    completedHere,
     ideaMap,
     carryovers,
     timer: timerState.timer,
