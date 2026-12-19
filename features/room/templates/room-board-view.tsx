@@ -3782,7 +3782,10 @@ export function RoomBoardView({
               {canSendSharingReaction(phase) && !outcomePublished
                 ? sharingReactionDisplay
                 : null}
-              <BoardAlert kind={boardAlert} />
+              <BoardAlert
+                kind={boardAlert}
+                isWriting={isPersonalWritingStep(phase)}
+              />
               {isAdoptMode && interactionTool === "hand" ? (
                 <p
                   role="status"

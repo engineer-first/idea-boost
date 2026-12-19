@@ -4311,6 +4311,11 @@ export function RoomBoardCanvas({
                 rollbackRevision={rollbackRevision}
                 notes={privateNotes}
                 exampleNotes={exampleNotes}
+                writesQuestion={
+                  isPersonalNoteEntryPhase &&
+                  phase.kind === "step" &&
+                  phase.phase === 2
+                }
                 workspaceAside={privateNotesWorkspaceAside}
                 disabled={isDisconnected}
                 canDeleteNote={

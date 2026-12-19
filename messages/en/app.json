@@ -461,6 +461,7 @@
     "inputHint": "Enter to add · Shift+Enter for a new line",
     "inputLabel": "Write a note",
     "placeholder": "Write a note",
+    "questionPlaceholder": "How might we …?",
     "collapse": "Collapse",
     "expand": "Expand",
     "openList": "{action} My notes",
@@ -1672,6 +1673,7 @@
   },
   "boardTimer": {
     "oneMinute": "1 minute left!",
+    "oneMinuteNudge": "Try one or two more",
     "timeUp": "Time is up!",
     "minuteSuffix": " min",
     "statusEnded": "Ended",

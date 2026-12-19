@@ -461,6 +461,7 @@
     "inputHint": "Enterで追加 · Shift+Enterで改行",
     "inputLabel": "付箋を書く",
     "placeholder": "付箋を書く",
+    "questionPlaceholder": "どうすれば、〜だろう？",
     "collapse": "縮める",
     "expand": "広げる",
     "openList": "マイ付箋を{action}",
@@ -1438,6 +1439,7 @@
   },
   "boardTimer": {
     "oneMinute": "あと1分！",
+    "oneMinuteNudge": "もう1〜2枚、書いてみよう",
     "timeUp": "時間になりました！",
     "minuteSuffix": "分",
     "statusEnded": "終了",
