@@ -39,7 +39,7 @@ AI と人の作業を機械で止める仕組み（柵）を、1 つ 1 行で並
 | `Check guardrail ledger` | 柵を変えたのにこの台帳を変えていない PR（`Guardrail-ledger: <理由>` で通す。workflow の action の版の差し替えだけは見ない） | 背景のない柵が足され続けて無駄にきつくなるのを防ぐ（2026-12-17、オーナーの方針） | 柵の数が少なくなり、台帳を見なくても把握できるとき |
 | `Check agent skills and instruction docs`（`check:agent-harness`） | 共有スキルの配布のずれ、指示書が指す script・パス・リンクの不在、`AGENTS.md` より先に読まれる `.hermes.md`・`AGENTS.override.md` | 共有スキルの正本とリンクを手で確かめていた（#712）。消えたファイルを指す指示書があった（#2153） | 指示書の仕組みを変えたとき |
 | `Check ADR structure and index` | 形の崩れた ADR、索引の漏れ | ADR を採用根拠・判断・代償を追える形にそろえた（#914） | ADR をやめたとき |
-| `Check import boundaries (ast-grep)`（`rules/ast-grep/`） | 境界を破る import | [ADR 0002](../adr/0002-feature-boundaries.md)（2026-07-07） | 境界の決まりをやめたとき |
+| `Check import boundaries (ast-grep)`（`rules/ast-grep/`） | 境界を破る import | [ADR 0002](../adr/0002-feature-boundaries.md)（2026-07-07）。2026-12-19、LP の実演をルームの実物の部品で見せるため（オーナーの依頼）、landing → room の公開境界だけを許した。逆向きは禁止のまま。LP が実物の部品を使わなくなったら、この許可を外す | 境界の決まりをやめたとき |
 | `Check feature directory layout` | 配置の決まり（フラットか 5 箱）を外れた feature | 配置規約を機械で確かめるため（2026-07-13） | 配置の決まりをやめたとき |
 | `Check generated design tokens`・`Lint DESIGN.md` | DESIGN.md と違う色・文字 | 色トークンをそろえた（#902、[ADR 0027](../adr/0027-color-tokens-and-lint.md)） | DESIGN.md をやめたとき |
 | `Check D1 migration numbers` | D1 migration の番号の重複 | 並行するブランチで同じ番号を使っても git が衝突せず、レビューで見落とされる（2026-07-09） | D1 をやめたとき |
