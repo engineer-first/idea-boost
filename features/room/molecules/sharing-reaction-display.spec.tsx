@@ -1,6 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { SharingReactionDisplay } from "./sharing-reaction-display";
+import { buildSharingReactionDisplayFixture } from "./sharing-reaction-display.fixture";
+
+const pictures = () =>
+  Array.from(document.querySelectorAll<HTMLImageElement>("[data-sprite]"));
 
 describe("SharingReactionDisplay", () => {
   it.each([
@@ -14,7 +18,7 @@ describe("SharingReactionDisplay", () => {
     (kind, label) => {
       render(
         <SharingReactionDisplay
-          reactions={[{ id: "received-reaction", kind, slot: 0 }]}
+          reactions={buildSharingReactionDisplayFixture(1, { kinds: [kind] })}
         />,
       );
       const reaction = screen.getByRole("img", { name: label });
@@ -24,4 +28,35 @@ describe("SharingReactionDisplay", () => {
       );
     },
   );
+
+  it("連打した回数だけ絵を並べ、読み上げは1度だけにする", () => {
+    render(
+      <SharingReactionDisplay
+        reactions={buildSharingReactionDisplayFixture(1, { count: 5 })}
+      />,
+    );
+    expect(pictures()).toHaveLength(5);
+    expect(screen.getAllByRole("img", { name: "いいね" })).toHaveLength(1);
+  });
+
+  it("どれだけ届いても、名前も回数も文字で出さない", () => {
+    render(
+      <SharingReactionDisplay
+        reactions={buildSharingReactionDisplayFixture(40, { count: 6 })}
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+    expect(screen.queryByTestId("avatar")).not.toBeInTheDocument();
+  });
+
+  it("数を増やせない分を、絵の大きさで出す", () => {
+    render(
+      <SharingReactionDisplay
+        reactions={buildSharingReactionDisplayFixture(40, { count: 6 })}
+      />,
+    );
+    expect(pictures()).toHaveLength(18);
+    for (const picture of pictures())
+      expect(Number(picture.style.scale)).toBeGreaterThan(1.2);
+  });
 });

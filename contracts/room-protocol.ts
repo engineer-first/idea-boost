@@ -88,7 +88,11 @@ import {
   RecipeConsultStateSchema,
 } from "./recipe-consult";
 import { RoomNameSchema } from "./room-name";
-import { SharingReactionKindSchema } from "./sharing-reactions";
+import {
+  SHARING_REACTION_FAIR_SHARE,
+  SharingReactionCountSchema,
+  SharingReactionKindSchema,
+} from "./sharing-reactions";
 import { SkippedStepsSchema } from "./skipped-steps";
 import { StartPhaseSchema } from "./start-phase";
 import {
@@ -562,6 +566,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("reaction:send"),
     kind: SharingReactionKindSchema,
+    // 連打をまとめた回数。1回なら省く。
+    count: SharingReactionCountSchema.optional(),
     phaseRevision: z.int().nonnegative(),
   }),
   z.strictObject({
@@ -1300,8 +1306,12 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("reaction:received"),
     id: z.guid(),
-    senderId: ProtocolUserIdSchema,
+    // 誰の反応かは載せない。送った人も受け取る人も、匿名のまま見る。
     kind: SharingReactionKindSchema,
+    // 連打をまとめた回数。1回なら省く。
+    count: SharingReactionCountSchema.optional(),
+    // 同じ人が直近3秒に押した回数（上限で止める。0なら省く）。1人の連打で、ほかの人の場所をふさがないために使う。
+    recent: z.int().min(1).max(SHARING_REACTION_FAIR_SHARE).optional(),
     phaseRevision: z.int().nonnegative(),
   }),
   z.object({

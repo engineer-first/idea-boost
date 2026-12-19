@@ -164,6 +164,7 @@ import {
 } from "../molecules/board-image-layer";
 import { BoardImageTool } from "../molecules/board-image-tool";
 import { BoardImageViewer } from "../molecules/board-image-viewer";
+import { DecisionCelebration } from "../molecules/decision-celebration";
 import { DemoAgainBar } from "../molecules/demo-again-bar";
 import { DemoBar } from "../molecules/demo-bar";
 import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
@@ -345,6 +346,11 @@ export function RoomBoard({
   }, [roomId, roomState.outcomePublished, router]);
   // 保存できない・上限・追加や移動の失敗は、直るか閉じるまで盤面の上の帯で出す。
   const [boardFailure, setBoardFailure] = useState<string | null>(null);
+  // いま届いた決定だけを祝う。入り直したときに残っている決定では広げない。
+  const [celebration, setCelebration] = useState<{
+    sequence: number;
+    noteId: string;
+  } | null>(null);
   const dismissBoardFailure = useCallback(() => setBoardFailure(null), []);
   // 待ちを過ぎて失敗と伝えた変更が後から通ったら、その失敗の帯だけ下ろす。
   const withdrawBoardFailure = useCallback(
@@ -953,6 +959,14 @@ export function RoomBoard({
       (message.type === "decision:updated" && message.decision !== null)
     )
       boardInteractions.cancelCurrentNoteDrag(true);
+    if (message.type === "decision:updated") {
+      const noteId = message.decision?.noteId;
+      if (noteId && noteId !== roomState.decision?.noteId)
+        setCelebration((current) => ({
+          sequence: (current?.sequence ?? 0) + 1,
+          noteId,
+        }));
+    }
     noteGroups.applyMessage(message);
     if (
       (message.type === "phase:updated" || message.type === "snapshot") &&
@@ -3320,6 +3334,13 @@ export function RoomBoard({
         </OutcomeHistoryRequestProvider>
       ) : null}
       {roomState.outcomePublished ? outcomeOpening : null}
+      {celebration ? (
+        <DecisionCelebration
+          key={celebration.sequence}
+          noteId={celebration.noteId}
+          colors={roomState.members.map((member) => member.color)}
+        />
+      ) : null}
     </RoomSharingReactions>
   );
 }

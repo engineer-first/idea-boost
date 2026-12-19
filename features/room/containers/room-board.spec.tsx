@@ -61,6 +61,7 @@ import { roomWebSocketUrl } from "@/lib/room-client/ws-url";
 import { outcomeItemRects } from "../logic/continuation-outcome-layout";
 import { continuationStackBounds } from "../logic/continuation-stack";
 import { nextPathTags, outcomeRimBounds } from "../logic/outcome-rim";
+import * as particleBurst from "../logic/particle-burst";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
 import { PHONE_BOARD_QUERY } from "../logic/use-wide-board";
@@ -1047,7 +1048,6 @@ it.each([1, 2, 3] as const)(
       socket.simulateServerMessage({
         type: "reaction:received",
         id: STICKER_ID,
-        senderId: "22222222-2222-4222-8222-222222222222",
         kind: "like",
         phaseRevision: 0,
       }),
@@ -1077,7 +1077,6 @@ it.each([
         socket.simulateServerMessage({
           type: "reaction:received",
           id: STICKER_ID,
-          senderId: OTHER_USER_ID,
           kind,
           phaseRevision: 0,
         }),
@@ -1089,7 +1088,7 @@ it.each([
       const choice = screen.getByRole("button", { name: sendLabel });
       fireEvent.click(choice);
       expectSent(socket, { type: "reaction:send", kind, phaseRevision: 0 });
-      expect(choice).toHaveAttribute("aria-disabled", "true");
+      expect(choice).toHaveAttribute("aria-disabled", "false");
       expect(noteCommitProbe.onRender).not.toHaveBeenCalled();
       act(() => vi.advanceTimersByTime(400));
       expect(choice).toHaveAttribute("aria-disabled", "false");
@@ -3174,6 +3173,41 @@ describe("サーバーメッセージ → 画面反映", () => {
       "data-adopt-mode",
     );
     expect(screen.getByRole("button", { name: "決定" })).toBeInTheDocument();
+  });
+
+  it("決定が届いた人の画面だけで祝い、入り直したときに残っている決定では祝わない", () => {
+    vi.useFakeTimers();
+    const burst = vi.spyOn(particleBurst, "emitParticles");
+    try {
+      const decision = {
+        phase: 1 as const,
+        noteId: NOTE_ID,
+        decidedBy: OTHER_USER_ID,
+      };
+      const { socket } = connectWithSnapshot([protocolNote()], {
+        phase: buildPhaseStep(5),
+        decision,
+      });
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(burst).not.toHaveBeenCalled();
+      const update = (next: typeof decision | null) => {
+        act(() =>
+          socket.simulateServerMessage({
+            type: "decision:updated",
+            decision: next,
+          }),
+        );
+        act(() => vi.advanceTimersByTime(1_000));
+      };
+      update(decision);
+      update(null);
+      expect(burst).not.toHaveBeenCalled();
+      update(decision);
+      expect(burst).toHaveBeenCalledTimes(1);
+    } finally {
+      burst.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("決定するモードのままの人は、ほかの人が決定して取り消すと、決定するモードで選び直せる", () => {

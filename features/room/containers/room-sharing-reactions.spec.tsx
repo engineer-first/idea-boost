@@ -59,7 +59,8 @@ describe("RoomSharingReactions", () => {
       kind: "question",
       phaseRevision: 3,
     });
-    expect(question).toHaveAttribute("aria-disabled", "true");
+    // 連打できるよう、送った直後もボタンを止めない。
+    expect(question).toHaveAttribute("aria-disabled", "false");
     act(() => {
       messageRef.current?.applyMessage(buildRoomSharingReactionEvent());
     });
@@ -71,6 +72,20 @@ describe("RoomSharingReactions", () => {
       screen.queryByRole("img", { name: "どうして？" }),
     ).not.toBeInTheDocument();
     expect(question).toBeVisible();
+  });
+
+  it("同じ種類が続けて届いても合わせず、名前も回数も出さない", () => {
+    const { messageRef } = setup();
+    act(() => {
+      for (let sequence = 1; sequence <= 3; sequence++)
+        messageRef.current?.applyMessage(
+          buildRoomSharingReactionEvent("clap", sequence),
+        );
+    });
+    expect(screen.getAllByRole("img", { name: "拍手" })).toHaveLength(3);
+    expect(
+      screen.getByRole("status", { name: "届いたリアクション" }),
+    ).toHaveTextContent(/^$/);
   });
 
   it.each([
@@ -160,7 +175,7 @@ describe("RoomSharingReactions", () => {
       name: "どうして？のリアクションを送る",
     });
     fireEvent.click(question);
-    expect(question).toHaveAttribute("aria-disabled", "true");
+    expect(question).toHaveAttribute("aria-disabled", "false");
     expect(drawBoard).toHaveBeenCalledTimes(1);
     act(() => vi.advanceTimersByTime(400));
     expect(question).toHaveAttribute("aria-disabled", "false");
