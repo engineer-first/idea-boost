@@ -11,13 +11,13 @@ import { landingCtaClass } from "../logic/landing-styles";
 const VIDEO_RECIPE: RoomRecipeId = "quick";
 
 /** 同じタブのホームに、選んだ流れを控えで渡す。ログインを挟んでも残る。ホームでいつでも選び直せる。 */
-export function VideoStartLink({ href }: { href: string }) {
+export function VideoStartLink({ href, cta }: { href: string; cta: string }) {
   return (
     <Link
       href={href}
       prefetch={landingLinkPrefetch(href)}
       className={`${landingCtaClass} gap-2 text-lg`}
-      data-analytics-cta="start"
+      data-analytics-cta={cta}
       onClick={() => saveHomeReturnState({ choice: VIDEO_RECIPE })}
     >
       今すぐ試す

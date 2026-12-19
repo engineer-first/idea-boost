@@ -34,6 +34,7 @@ export async function generateMetadata({
 // ログイン中はホームへ送る。ヘッダーのロゴ・メニューから来たとき（?view=lp）だけ LP を見せる。
 // クエリ付きの要求は公開ページのキャッシュに載らないので、ここで searchParams を読んでも別の人に混ざらない。
 // A/B テストの変種は、アプリの Worker が訪問者ごとに決めてヘッダーで渡す（workers/lib/landing-test.ts）。
+// YouTube から来た人には、変種の代わりにその印が入る。
 // 公開ページのキャッシュは変種ごとに分かれるので、ここで読んでも別の変種に混ざらない。
 export default async function RootPage({ searchParams }: RootPageProps) {
   // OpenNext で redirect() をエラーバウンダリに捕捉させないためにも、先に headers() を読む。

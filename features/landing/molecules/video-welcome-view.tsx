@@ -2,11 +2,10 @@ import { ChevronRight, ScrollText, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { landingLinkPrefetch } from "../logic/landing-entry";
 import { landingLinkClass, landingPaperStyle } from "../logic/landing-styles";
 import { TEAM_CHANNELS } from "../logic/team-channels";
 import landing from "./landing.module.css";
-import { VideoStartLink } from "./video-start-link";
+import { VideoEntryActions } from "./video-entry-actions";
 import styles from "./video-welcome.module.css";
 
 const PRODUCT_X_URL =
@@ -116,17 +115,7 @@ export function VideoWelcomeView({
             </span>
           </Scene>
         </ol>
-        <div className={styles.actions}>
-          <VideoStartLink href={startHref} />
-          <Link
-            href={demoHref}
-            prefetch={landingLinkPrefetch(demoHref)}
-            className={styles.demo}
-            data-analytics-cta="demo"
-          >
-            1人でデモを見る
-          </Link>
-        </div>
+        <VideoEntryActions startHref={startHref} demoHref={demoHref} />
         <p className={styles.free}>無料・ブラウザだけ</p>
       </div>
       <footer className={styles.footer}>

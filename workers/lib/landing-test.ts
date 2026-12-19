@@ -5,6 +5,7 @@
 import {
   isLandingTestRunning,
   isRetiredLandingVariantCookie,
+  LANDING_FROM_VIDEO,
   LANDING_TEST,
   LANDING_TEST_COOKIE,
   LANDING_VARIANT_HEADER,
@@ -30,6 +31,21 @@ export function isCrawler(userAgent: string | null): boolean {
   return CRAWLER.test(userAgent);
 }
 
+const YOUTUBE_HOSTS = /^(?:(?:www|m)\.)?youtube\.com$|^youtu\.be$/;
+/** Android の YouTube アプリから開いたときの参照元。 */
+const YOUTUBE_ANDROID_APP =
+  /^android-app:\/\/com\.google\.android\.youtube(?:\/|$)/;
+
+/** YouTube のリンク（参照元）か、utm_source=youtube の付いたリンクから来たか。 */
+function isFromYouTube(request: Request): boolean {
+  if (new URL(request.url).searchParams.get("utm_source") === "youtube")
+    return true;
+  const referer = request.headers.get("referer");
+  if (!referer) return false;
+  if (YOUTUBE_ANDROID_APP.test(referer)) return true;
+  return YOUTUBE_HOSTS.test(URL.parse(referer)?.hostname ?? "");
+}
+
 function hasSessionCookie(cookie: string | null): boolean {
   return (cookie ?? "")
     .split(";")
@@ -45,6 +61,7 @@ export type AssignedLandingVariant = {
 /**
  * 利用者が送ってきた同名のヘッダーは捨てる。LP の GET・HEAD で、ログインしていない人のブラウザなら
  * 覚えた変種か新しく選んだ変種を付ける。ログイン中の人はホームへ送られるので付けない。
+ * YouTube から来た人はテストに入れず、動画の人向けの 1 画面目の印を付ける（Cookie は渡さない）。
  */
 export function assignLandingVariant(
   request: Request,
@@ -58,12 +75,16 @@ export function assignLandingVariant(
     request: hadHeader ? new Request(request, { headers }) : request,
     setCookie: null,
   };
-  if (!isLandingTestRunning(test)) return untouched;
   if (request.method !== "GET" && request.method !== "HEAD") return untouched;
   if (new URL(request.url).pathname !== "/") return untouched;
   const cookie = request.headers.get("cookie");
   if (hasSessionCookie(cookie)) return untouched;
   if (isCrawler(request.headers.get("user-agent"))) return untouched;
+  if (isFromYouTube(request)) {
+    headers.set(LANDING_VARIANT_HEADER, LANDING_FROM_VIDEO);
+    return { request: new Request(request, { headers }), setCookie: null };
+  }
+  if (!isLandingTestRunning(test)) return untouched;
 
   const remembered = readLandingTestCookie(cookie, test);
   // 途中で外した挑戦者を覚えている人は対照に戻す。初めての人は同じ割合で選ぶ。
