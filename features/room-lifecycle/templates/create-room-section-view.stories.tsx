@@ -137,5 +137,5 @@ export const CustomFailure: Story = {
   parameters: { width: 680 },
 };
 
-// 開くたびに替わるテーマの例（別の組）。
-export const OtherThemeExamples: Story = { args: { themeSet: 1 } };
+// 開くたびに替わるテーマの例（別の始まり）。
+export const OtherThemeExamples: Story = { args: { themeStart: 1 } };

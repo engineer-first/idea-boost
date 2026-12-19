@@ -89,6 +89,9 @@
     "tooLong": "The topic must be {max} characters or fewer.",
     "placeholders": {
       "aiFeature": "e.g. How could we build AI features into our app?",
+      "festival": "e.g. How could our festival booth draw a line?",
+      "trip": "e.g. How could we plan a trip everyone enjoys?",
+      "meeting": "e.g. How could we keep meetings short?",
       "members": "e.g. How could our club attract more people?",
       "shoppingStreet": "e.g. How could we bring young people downtown?",
       "lostItems": "e.g. How could we stop losing things?",
@@ -98,21 +101,14 @@
       "label": "Topic examples",
       "lead": "e.g.",
       "items": {
-        "festival": "Our school festival booth",
-        "hackathon": "A hackathon project",
-        "team": "Better team meetings",
-        "lunch": "A more fun lunch break",
-        "welcome": "A welcome party",
-        "newFeature": "Our app's next feature",
-        "graduation": "A graduation project",
+        "aiFeature": "Our app's next feature",
+        "festival": "A festival booth",
         "trip": "Where to go together",
-        "event": "A local event",
-        "recruit": "Getting new club members",
-        "menu": "A new menu item",
         "meeting": "Shorter meetings",
-        "study": "Keeping up with study",
-        "chores": "Sharing the chores",
-        "morning": "Waking up on time"
+        "members": "Getting club members",
+        "shoppingStreet": "A livelier downtown",
+        "lostItems": "Lost items",
+        "iceBreak": "A welcome party"
       }
     },
     "pending": "Preparing…",
