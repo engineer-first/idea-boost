@@ -1305,7 +1305,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("reaction:received"),
     id: z.guid(),
-    senderId: ProtocolUserIdSchema,
+    // 誰の反応かは載せない。送った人も受け取る人も、匿名のまま見る。
     kind: SharingReactionKindSchema,
     // 連打をまとめた回数。1回なら省く。
     count: SharingReactionCountSchema.optional(),

@@ -181,7 +181,6 @@ describe("共有中のリアクション", () => {
       );
       expect(await nextOfType(owner, "reaction:received")).toMatchObject({
         kind: "question",
-        senderId: listener.sub,
       });
       await nextOfType(member, "reaction:received");
       other.ws.send(JSON.stringify({ type: "reaction:send", kind: "invalid" }));
@@ -383,7 +382,47 @@ describe("共有中のリアクション", () => {
       expect(await nextOfType(owner, "reaction:received")).toMatchObject({
         kind: "clap",
         count: 6,
-        senderId: listener.sub,
+      });
+    } finally {
+      owner.close();
+      member.close();
+    }
+  });
+
+  it("送った人が分かる値を、誰への配信にも載せない", async () => {
+    const { roomId, owner, member, revision } = await setup();
+    try {
+      await runInRoomDO(roomId, async (instance, state) => {
+        const sockets = state.getWebSockets();
+        const sender = sockets.find(
+          (ws) => ws.deserializeAttachment().userId === listener.sub,
+        );
+        if (!sender) throw new Error("テスト用ソケットがありません");
+        const wires = sockets.map((ws) => vi.spyOn(ws, "send"));
+        try {
+          await instance.webSocketMessage(
+            sender,
+            JSON.stringify({
+              type: "reaction:send",
+              kind: "clap",
+              count: 3,
+              phaseRevision: revision,
+            }),
+          );
+          expect(wires).toHaveLength(2);
+          for (const wire of wires) {
+            const [raw] = wire.mock.calls[0];
+            expect(Object.keys(JSON.parse(String(raw))).sort()).toEqual([
+              "count",
+              "id",
+              "kind",
+              "phaseRevision",
+              "type",
+            ]);
+          }
+        } finally {
+          for (const wire of wires) wire.mockRestore();
+        }
       });
     } finally {
       owner.close();
@@ -533,7 +572,6 @@ describe("共有中のリアクション", () => {
         expect(event).toEqual({
           type: "reaction:received",
           id: expect.any(String),
-          senderId: listener.sub,
           kind,
           phaseRevision: revision,
         });

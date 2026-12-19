@@ -13,7 +13,6 @@ import {
 import {
   buildRoomSharingReactionEvent,
   buildRoomSharingReactionsFixture,
-  reactionMembers,
 } from "./room-sharing-reactions.fixture";
 
 function setup(overrides: Partial<RoomSharingReactionsProps> = {}) {
@@ -26,10 +25,7 @@ function setup(overrides: Partial<RoomSharingReactionsProps> = {}) {
     children: (
       <>
         <RoomSharingReactionControls />
-        <RoomSharingReactionDisplay
-          members={reactionMembers}
-          currentUserId={reactionMembers[1].userId}
-        />
+        <RoomSharingReactionDisplay />
       </>
     ),
     ...overrides,
@@ -78,19 +74,18 @@ describe("RoomSharingReactions", () => {
     expect(question).toBeVisible();
   });
 
-  it("相手の名前は参加者の一覧から引き、自分は「あなた」と出す", () => {
+  it("同じ種類が続けて届いても合わせず、名前も回数も出さない", () => {
     const { messageRef } = setup();
-    const event = buildRoomSharingReactionEvent("like", 1);
-    act(() => messageRef.current?.applyMessage(event));
-    expect(screen.getByTestId("reaction-label")).toHaveTextContent("あおい");
-    act(() =>
-      messageRef.current?.applyMessage({
-        ...buildRoomSharingReactionEvent("clap", 2),
-        senderId: reactionMembers[1].userId,
-      }),
-    );
-    expect(screen.getByText("あなた")).toBeVisible();
-    expect(screen.queryByText("はると")).not.toBeInTheDocument();
+    act(() => {
+      for (let sequence = 1; sequence <= 3; sequence++)
+        messageRef.current?.applyMessage(
+          buildRoomSharingReactionEvent("clap", sequence),
+        );
+    });
+    expect(screen.getAllByRole("img", { name: "拍手" })).toHaveLength(3);
+    expect(
+      screen.getByRole("status", { name: "届いたリアクション" }),
+    ).toHaveTextContent(/^$/);
   });
 
   it.each([
@@ -165,10 +160,7 @@ describe("RoomSharingReactions", () => {
         <>
           <Board onRender={drawBoard} />
           <RoomSharingReactionControls />
-          <RoomSharingReactionDisplay
-            members={reactionMembers}
-            currentUserId={reactionMembers[1].userId}
-          />
+          <RoomSharingReactionDisplay />
         </>
       ),
     });

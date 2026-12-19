@@ -1833,7 +1833,6 @@
   "boardReaction": {
     "label": "Reactions",
     "choose": "Choose a reaction",
-    "you": "You",
     "received": "Reactions received",
     "like": "Like",
     "clap": "Clap",

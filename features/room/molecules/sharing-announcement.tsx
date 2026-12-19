@@ -145,7 +145,11 @@ export function SharingAnnouncement({
           {action}
         </div>
       ) : showsReactions ? (
-        <div className="pointer-events-auto flex shrink-0 items-center gap-0.5">
+        // 名前付きのカーソルがボタンの上に見えると、誰の反応かが分かってしまう。
+        <div
+          className="pointer-events-auto flex shrink-0 items-center gap-0.5"
+          data-cursor-private="true"
+        >
           {reactions}
         </div>
       ) : null}

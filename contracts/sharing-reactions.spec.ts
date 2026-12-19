@@ -64,20 +64,30 @@ describe("共有中のリアクションの送受信", () => {
       const event = {
         type: "reaction:received",
         id: "22222222-2222-4222-8222-222222222222",
-        senderId: "11111111-1111-4111-8111-111111111111",
         kind,
         phaseRevision: 3,
       };
       expect(ServerMessageSchema.parse(event)).toEqual(event);
       expect(
-        ServerMessageSchema.safeParse({ ...event, senderId: undefined })
-          .success,
-      ).toBe(false);
-      expect(
         ServerMessageSchema.safeParse({ ...event, kind: "applause" }).success,
       ).toBe(false);
     },
   );
+
+  it("配信に送った人の情報が混ざっても、画面へ渡さない", () => {
+    const event = {
+      type: "reaction:received",
+      id: "22222222-2222-4222-8222-222222222222",
+      kind: "like",
+      phaseRevision: 3,
+    };
+    expect(
+      ServerMessageSchema.parse({
+        ...event,
+        senderId: "11111111-1111-4111-8111-111111111111",
+      }),
+    ).toEqual(event);
+  });
 
   it("まとめた回数は、省略・1・上限まで受け付ける", () => {
     for (const count of [undefined, 1, 6])
@@ -96,7 +106,6 @@ describe("共有中のリアクションの送受信", () => {
         ServerMessageSchema.safeParse({
           type: "reaction:received",
           id: "22222222-2222-4222-8222-222222222222",
-          senderId: "11111111-1111-4111-8111-111111111111",
           kind: "like",
           phaseRevision: 3,
           count,

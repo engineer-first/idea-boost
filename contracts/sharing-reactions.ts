@@ -21,11 +21,6 @@ export const SharingReactionCountSchema = z
   .int()
   .min(1)
   .max(SHARING_REACTION_MAX_COUNT);
-/** 同じ種類がこの間に続いたら、1つのかたまりに合わせる。 */
-export const SHARING_REACTION_MERGE_MS = 1_500;
-/** 1つのかたまりに合わせ続ける長さの上限。押し続けても画面に居座らせない。 */
-export const SHARING_REACTION_MERGE_LIMIT_MS = 8_000;
-export const SHARING_REACTION_MAX_VISIBLE = 6;
 
 /** 課題・問い・アイデアの共有画面で、その場の反応だけをルーム全員へ届ける。 */
 export function canSendSharingReaction(phase: RoomPhase): boolean {

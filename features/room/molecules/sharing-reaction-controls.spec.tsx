@@ -101,6 +101,20 @@ describe("SharingReactionControls", () => {
     }
   });
 
+  it("入口と種類のボタンの上では、名前付きのカーソルを配信しない範囲にする", () => {
+    render(
+      <SharingReactionControls disabled={false} onSendReaction={vi.fn()} />,
+    );
+    const trigger = screen.getByRole("button", { name: "リアクション" });
+    expect(trigger.closest("[data-cursor-private='true']")).not.toBeNull();
+    fireEvent.click(trigger);
+    expect(
+      screen
+        .getByRole("button", { name: "拍手を送る" })
+        .closest("[data-cursor-private='true']"),
+    ).not.toBeNull();
+  });
+
   it("個別の画像へフォーカスしても文字Tooltipやtitleを出さず、送信しない", () => {
     vi.useFakeTimers();
     const onSendReaction = vi.fn();

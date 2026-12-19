@@ -1048,7 +1048,6 @@ it.each([1, 2, 3] as const)(
       socket.simulateServerMessage({
         type: "reaction:received",
         id: STICKER_ID,
-        senderId: "22222222-2222-4222-8222-222222222222",
         kind: "like",
         phaseRevision: 0,
       }),
@@ -1078,7 +1077,6 @@ it.each([
         socket.simulateServerMessage({
           type: "reaction:received",
           id: STICKER_ID,
-          senderId: OTHER_USER_ID,
           kind,
           phaseRevision: 0,
         }),
