@@ -7,6 +7,7 @@ import { isUuid } from "@/contracts/ids";
 import { RoomStartChoiceSchema } from "@/contracts/room-recipes";
 import { getLoginPath } from "@/features/auth";
 import { loadSavedRoomFlows } from "@/features/room";
+import { randomThemeSet } from "@/features/room-lifecycle";
 import { getCurrentUser } from "@/lib/session/current-user";
 import { isAuthConfigured } from "@/lib/session/env";
 import { HomeFlowView } from "./home-flow-view";
@@ -49,6 +50,7 @@ export default async function HomeFlowPage({
     <main className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <HomeFlowView
         currentUserId={user.sub}
+        themeSet={randomThemeSet()}
         base={base}
         savedFlow={savedFlow}
         savedFlowMissing={!!saved && !savedFlow}

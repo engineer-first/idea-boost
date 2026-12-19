@@ -87,14 +87,32 @@
   "createRoom": {
     "label": "Topic (optional)",
     "tooLong": "The topic must be {max} characters or fewer.",
-    "placeholder": "e.g. How could we build AI features into our app?",
+    "placeholders": {
+      "aiFeature": "e.g. How could we build AI features into our app?",
+      "members": "e.g. How could our club attract more people?",
+      "shoppingStreet": "e.g. How could we bring young people downtown?",
+      "lostItems": "e.g. How could we stop losing things?",
+      "iceBreak": "e.g. How could strangers warm up quickly?"
+    },
     "examples": {
       "label": "Topic examples",
       "lead": "e.g.",
       "items": {
         "festival": "Our school festival booth",
         "hackathon": "A hackathon project",
-        "team": "Better team meetings"
+        "team": "Better team meetings",
+        "lunch": "A more fun lunch break",
+        "welcome": "A welcome party",
+        "newFeature": "Our app's next feature",
+        "graduation": "A graduation project",
+        "trip": "Where to go together",
+        "event": "A local event",
+        "recruit": "Getting new club members",
+        "menu": "A new menu item",
+        "meeting": "Shorter meetings",
+        "study": "Keeping up with study",
+        "chores": "Sharing the chores",
+        "morning": "Waking up on time"
       }
     },
     "pending": "Preparing…",

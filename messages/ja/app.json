@@ -87,14 +87,32 @@
   "createRoom": {
     "label": "テーマ（任意）",
     "tooLong": "テーマは{max}文字以内で入力してください。",
-    "placeholder": "例：僕たちのアプリにAI機能を組み込むには",
+    "placeholders": {
+      "aiFeature": "例：僕たちのアプリにAI機能を組み込むには",
+      "members": "例：サークルにもっと人が集まるには",
+      "shoppingStreet": "例：商店街に若い人が来るには",
+      "lostItems": "例：忘れ物をなくすには",
+      "iceBreak": "例：初対面の人とすぐ打ち解けるには"
+    },
     "examples": {
       "label": "テーマの例",
       "lead": "例：",
       "items": {
         "festival": "文化祭の出し物を決める",
         "hackathon": "ハッカソンの題材",
-        "team": "チームの定例の見直し"
+        "team": "チームの定例の見直し",
+        "lunch": "昼休みをもっと楽しく",
+        "welcome": "新入生の歓迎会",
+        "newFeature": "アプリの次の機能",
+        "graduation": "卒業制作のテーマ",
+        "trip": "みんなで行く旅行先",
+        "event": "地域のイベント",
+        "recruit": "部活の新入部員を増やす",
+        "menu": "お店の新メニュー",
+        "meeting": "会議を短くする",
+        "study": "勉強を続ける工夫",
+        "chores": "家事の分担",
+        "morning": "朝の寝坊を減らす"
       }
     },
     "pending": "準備中…",

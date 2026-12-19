@@ -20,6 +20,8 @@ export type HomeFlowViewProps = {
   savedFlow?: SavedRoomFlow;
   // 残した流れから来たのに、消されていた・読めなかったとき。
   savedFlowMissing?: boolean;
+  // テーマの例の組の番号。ページが開くたびに選ぶ。
+  themeSet?: number;
 };
 
 export function HomeFlowView({
@@ -27,6 +29,7 @@ export function HomeFlowView({
   base,
   savedFlow,
   savedFlowMissing,
+  themeSet,
 }: HomeFlowViewProps) {
   const t = useTranslations("app.homeFlow");
   return (
@@ -46,6 +49,7 @@ export function HomeFlowView({
         )}
         <CreateRoomSection
           currentUserId={currentUserId}
+          themeSet={themeSet}
           variant="custom"
           recipePicker={
             <RoomFlowBuilder

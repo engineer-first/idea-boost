@@ -36,6 +36,8 @@ export type HomeViewProps = {
   accountLinkStatus: "guest" | "linked";
   accountLinkResult?: AccountLinkResult;
   notice?: "removed";
+  // テーマの例の組の番号。ページが開くたびに選ぶ。
+  themeSet?: number;
 };
 
 export function HomeView({
@@ -44,6 +46,7 @@ export function HomeView({
   accountLinkStatus,
   accountLinkResult,
   notice,
+  themeSet,
 }: HomeViewProps) {
   const t = useTranslations("app.home");
   const notifications = useTranslations("app.notifications");
@@ -70,6 +73,7 @@ export function HomeView({
             <div className={styles.side}>
               <CreateRoomSection
                 currentUserId={currentUserId}
+                themeSet={themeSet}
                 recipePicker={
                   <RoomRecipePicker
                     name="recipe"
