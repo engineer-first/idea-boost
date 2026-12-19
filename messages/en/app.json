@@ -2231,6 +2231,7 @@
     "openQr": "Show the QR code to join",
     "qrLabel": "QR code to join",
     "qrCaption": "Scan to join",
+    "again": "Next demo",
     "actions": {
       "fill": "Add samples",
       "next": "Next",

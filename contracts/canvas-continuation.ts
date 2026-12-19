@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CANVAS_COORDINATE_LIMIT } from "./board";
+import { DemoThemeIdSchema } from "./demo-room";
 import { GRAPH_CARDS_MAX, GraphCardIdSchema } from "./outcome-graph";
 
 // 成果の画面の「キャンバスで続ける」で作る、続きのルーム（ADR 0044）。
@@ -25,6 +26,8 @@ export type ContinuationCard = z.infer<typeof ContinuationCardSchema>;
 export const RoomContinuationSchema = z.object({
   originRoomId: z.guid(),
   cards: z.array(ContinuationCardSchema).max(3),
+  // 展示のデモの成果から続けたときの見本のテーマ。欠落はふつうのルーム。
+  demoTheme: DemoThemeIdSchema.optional(),
 });
 export type RoomContinuation = z.infer<typeof RoomContinuationSchema>;
 

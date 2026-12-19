@@ -31,6 +31,7 @@ import type {
   OutcomeItemKey,
   OutcomeItemPosition,
 } from "@/contracts/canvas-continuation";
+import { DEMO_NOTICE_MS } from "@/contracts/demo-room";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
@@ -75,6 +76,11 @@ import {
 } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
 import { continuationStack } from "../logic/continuation-stack";
+import {
+  DEMO_MOCKUP_IDS,
+  demoPrdOf,
+  loadDemoMockups,
+} from "../logic/demo-outcome";
 import { type DemoAction, nextDemoAction } from "../logic/demo-step";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
@@ -158,6 +164,7 @@ import {
 } from "../molecules/board-image-layer";
 import { BoardImageTool } from "../molecules/board-image-tool";
 import { BoardImageViewer } from "../molecules/board-image-viewer";
+import { DemoAgainBar } from "../molecules/demo-again-bar";
 import { DemoBar } from "../molecules/demo-bar";
 import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
@@ -2140,6 +2147,29 @@ export function RoomBoard({
     if (onFitToNotes(undefined, { smooth: true }) === false)
       onFitToNotes({ top: 0, right: 0, bottom: 0, left: 0 }, { smooth: true });
   };
+  // 展示のデモの成果から続けたルームでは、外の AI へ移らず、用意した見本をその場に置く。
+  const demoTheme = roomState.continuation?.demoTheme;
+  const [demoMockupsPlacing, setDemoMockupsPlacing] = useState(false);
+  const startMockup = (bounds: CanvasBounds | undefined) => {
+    if (!demoTheme || !bounds) {
+      stitchPrompt.setOpen(true);
+      return;
+    }
+    if (demoMockupsPlacing || mockupRects.length > 0) return;
+    setDemoMockupsPlacing(true);
+    void loadDemoMockups(demoTheme)
+      .then((sources) =>
+        addBoardImages(
+          sources,
+          bounds,
+          boardImageObstacles(),
+          "pick",
+          DEMO_MOCKUP_IDS,
+        ),
+      )
+      .catch(() => boardImages.showNotice("failed"))
+      .finally(() => setDemoMockupsPlacing(false));
+  };
   // 次の道の札。持って帰るは保存・共有を開き、ほかはその区画へ移って最初にすることを始める。
   const selectNextPath = (key: NextPathKey) => {
     if (key === "take") {
@@ -2150,7 +2180,7 @@ export function RoomBoard({
     setVisitedEmptyArea(null);
     if (key === "mockup") {
       if (area) setAreaFitAfterPanel(areaFitBounds(area.bounds, pathTags));
-      stitchPrompt.setOpen(true);
+      startMockup(area?.bounds);
       return;
     }
     if (area)
@@ -2229,7 +2259,7 @@ export function RoomBoard({
                 onStart={() => {
                   const { key, bounds } = emptyAreaToStart;
                   setVisitedEmptyArea(null);
-                  if (key === "mockup") stitchPrompt.setOpen(true);
+                  if (key === "mockup") startMockup(bounds);
                   else if (key === "prd") pressPrdTool();
                   else
                     continuationGraph.askFromRoot({
@@ -2244,6 +2274,7 @@ export function RoomBoard({
                 key={prdOrigin}
                 originRoomId={prdOrigin}
                 card={prdCard}
+                sample={demoPrdOf(demoTheme)}
                 // 横に並べられない幅になったら、横で開いていた PRD は全画面で開く。
                 view={
                   prdView === "side" && !prdSideAvailable ? "full" : prdView
@@ -2727,6 +2758,7 @@ export function RoomBoard({
               }
             />
           ) : null}
+          {demoTheme ? <DemoAgainBar /> : null}
           <div className="min-h-0 flex-1">
             <RoomBoardView
               outcomeFollowThrough={
@@ -3085,6 +3117,7 @@ export function RoomBoard({
               completedVoterIds={roomState.completedVoterIds}
               progress={roomState.progress}
               advanceNotice={roomState.advanceNotice}
+              advanceNoticeDurationMs={demo ? DEMO_NOTICE_MS : undefined}
               onHoldAdvanceNotice={handleHoldAdvanceNotice}
               nextEmphasized={heldPhaseRevision === roomState.phaseRevision}
               isNextPhasePending={isNextPhasePending}

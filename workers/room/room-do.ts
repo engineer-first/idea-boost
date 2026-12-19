@@ -201,7 +201,7 @@ import { canPublishOutcome, decisionHandlers } from "./decision-handlers";
 import { getCarryovers, getDecision, isDecisionLocked } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
 import { demoRoomHandlers } from "./demo-room";
-import { isDemoRoom, readDemoRoom } from "./demo-room-store";
+import { getDemoTheme, isDemoRoom, readDemoRoom } from "./demo-room-store";
 import { flowStepsHandlers, getFlowSteps } from "./flow-steps";
 import {
   broadcastInvestmentResult,
@@ -1711,6 +1711,7 @@ export class RoomDO extends DurableObject {
           content: decision.content,
         })),
       viewers: viewers.userIds,
+      demoTheme: getDemoTheme(this.sql) ?? undefined,
     };
   }
 

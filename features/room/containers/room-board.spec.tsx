@@ -119,6 +119,14 @@ const notifyMocks = vi.hoisted(() => ({
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
 
+// jsdom は画像を読めないので、縮めた後の形だけを返す。
+vi.mock("../logic/board-image-shrink", () => ({
+  shrinkBoardImage: vi.fn(async (blob: Blob) => ({
+    blob,
+    width: 780,
+    height: 1560,
+  })),
+}));
 vi.mock("../logic/room-notify", () => ({
   roomNotify: {
     roomDisbanded: notifyMocks.roomDisbanded,
@@ -2335,6 +2343,69 @@ describe("サーバーメッセージ → 画面反映", () => {
     fireEvent.keyDown(exportDialog, { key: "Escape" });
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "持って帰る" })).toHaveFocus(),
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    [
+      "展示のデモの成果では、「画面案を考える」で用意した絵を置き、外の AI へ渡す欄を開かない",
+      "lunch",
+    ],
+    [
+      "ふつうの成果では、「画面案を考える」で依頼文の欄を開き、見本の絵を置かない",
+      undefined,
+    ],
+  ] as const)("%s", async (_name, demoTheme) => {
+    const continuation = { ...buildRoomContinuation(), demoTheme };
+    const requested: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        requested.push(url);
+        if (url.startsWith("/demo/")) return new Response("webp");
+        return url.endsWith(`/api/completed-rooms/${continuation.originRoomId}`)
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 });
+      }),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: false,
+      stitchPrompt: { draft: null, examples: { status: "idle" } },
+    });
+    const dialog = await screen.findByRole("dialog", { name: "一区切り！" });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "画面案を考える" }),
+    );
+    const panel = () => screen.queryByRole("textbox", { name: /Stitch|画面/ });
+    if (demoTheme) {
+      await waitFor(() =>
+        expect(
+          requested.filter((url) => url.includes("/images?")).length,
+        ).toBeGreaterThan(0),
+      );
+      expect(requested.filter((url) => url.startsWith("/demo/"))).toEqual([
+        "/demo/lunch-1.webp",
+        "/demo/lunch-2.webp",
+        "/demo/lunch-3.webp",
+      ]);
+      expect(panel()).toBeNull();
+    } else {
+      await waitFor(() => expect(panel()).not.toBeNull());
+      expect(requested.filter((url) => url.startsWith("/demo/"))).toEqual([]);
+    }
+    expect(socket.sent.some((raw) => raw.includes("stitch-prompt:"))).toBe(
+      false,
+    );
+    // 展示では次の人へすぐ始め直せる。ふつうのルームには出さない。
+    expect(screen.queryAllByRole("link", { name: "次のデモ" })).toHaveLength(
+      demoTheme ? 1 : 0,
     );
     vi.unstubAllGlobals();
   });

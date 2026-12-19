@@ -69,10 +69,15 @@ function openAs(user: TestUser, roomId: string) {
     whenFree: true,
   });
 }
-async function complete() {
+async function complete(demoTheme?: "expo") {
   const room = await createRoomAs(host);
   await joinRoomAs(guest, room.inviteCode);
   await runInRoomDO(room.roomId, async (instance, state) => {
+    if (demoTheme)
+      state.storage.sql.exec(
+        "INSERT INTO demo_room(id,theme) VALUES(1,?)",
+        demoTheme,
+      );
     await instance.setPhase({ kind: "step", phase: 3, step: 5 }, host.sub);
     for (const phase of [1, 2, 3])
       state.storage.sql.exec(
@@ -158,6 +163,40 @@ describe("成果からキャンバスで続ける", () => {
           .exec("SELECT room_id FROM outcome_continuation")
           .toArray(),
       ).toEqual([{ room_id: first }]);
+    });
+  });
+
+  it.each([
+    [
+      "展示のデモの成果から続けたルームには見本のテーマを渡し、成果にデモの印を付ける",
+      "expo",
+      1,
+    ],
+    [
+      "ふつうの成果から続けたルームには、見本のテーマもデモの印も付けない",
+      undefined,
+      null,
+    ],
+  ] as const)("%s", async (_name, theme, flag) => {
+    const origin = await complete(theme);
+    const next = await readyRoomId(await continueAs(host, origin.roomId));
+    const socket = await connectRoomAs(host, next);
+    const snapshot = (await socket.next()) as {
+      continuation: { demoTheme?: string };
+    };
+    socket.close();
+    expect(snapshot.continuation.demoTheme).toBe(theme);
+    // 続きのルームは、見本を入れる帯の出るデモのルームにはしない。
+    expect(snapshot).not.toHaveProperty("demo");
+    // 管理の概要が数から除けるよう、D1 へ写す成果に印を残す（写すのは後のアラーム）。
+    await runInRoomDO(origin.roomId, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec(
+            "SELECT json_extract(COALESCE(pending_json,saved_json),'$.demo') AS demo FROM shared_outcome_state",
+          )
+          .one(),
+      ).toEqual({ demo: flag });
     });
   });
 

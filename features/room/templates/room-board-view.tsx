@@ -397,6 +397,8 @@ export type RoomBoardViewProps = {
   progress?: import("../logic/room-reducer").PhaseProgressState;
   // 次のステップへ進む前の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice?: import("../logic/room-reducer").AdvanceNoticeClientState;
+  /** 予告の長さ。展示のデモだけ短い。 */
+  advanceNoticeDurationMs?: number;
   // 予告を取り消す（「まって！」。押した本人も同じ文言）。
   onHoldAdvanceNotice?: () => void;
   // 自分が「まって！」で止めた後。準備ができたら自分で押すよう、次へを光らせる。
@@ -638,6 +640,7 @@ export function RoomBoardView({
   completedVoterIds = [],
   progress,
   advanceNotice,
+  advanceNoticeDurationMs,
   onHoldAdvanceNotice,
   nextEmphasized = false,
   isNextPhasePending,
@@ -4172,6 +4175,7 @@ export function RoomBoardView({
                       endsAt={shownAdvanceNotice.endsAt}
                       serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
                       soloVoting={soloVoting}
+                      durationMs={advanceNoticeDurationMs}
                       stop={
                         advanceNoticeStop === "extend"
                           ? {

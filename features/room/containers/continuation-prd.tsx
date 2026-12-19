@@ -15,6 +15,7 @@ import { PRD_SECTION_KEYS, type PrdSectionKey } from "@/contracts/outcome-prd";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import type { PrdBoardMaterials } from "@/contracts/prd-board-materials";
 import { claudeStartUrl } from "../logic/claude-start-url";
+import { type DemoPrd, showsDemoPrd } from "../logic/demo-outcome";
 import { prdBoardMaterialsText } from "../logic/prd-board-materials";
 import type { SizedPrdCard } from "../logic/prd-card-size";
 import type { PrdCaret } from "../logic/prd-caret";
@@ -62,6 +63,8 @@ export type ContinuationPrdProps = {
   /** 札を選んでいるか・見出しを押して選ぶ（選んだ物から AI に頼む）。 */
   selected?: boolean;
   onSelect?: (add: boolean, keyboard: boolean) => void;
+  /** 展示のデモで、まだ誰も書いていない節に入れる見本。 */
+  sample?: DemoPrd | null;
 };
 
 /** 雛形で最初から入れる節と、入れる決めた内容。 */
@@ -124,6 +127,7 @@ export function ContinuationPrd({
   ai,
   selected,
   onSelect,
+  sample = null,
 }: ContinuationPrdProps) {
   const t = useTranslations("app.outcomePrd");
   const tCard = useTranslations("app.prdCard");
@@ -165,13 +169,16 @@ export function ContinuationPrd({
     if (seeded.current || !data || !bodies || prdDoc.status !== "synced")
       return;
     seeded.current = true;
-    for (const [key, source] of TEMPLATE_SECTIONS) {
-      const body = data.source[source].trim();
+    const template: readonly (readonly [PrdSectionKey, string])[] = sample
+      ? PRD_SECTION_KEYS.map((key) => [key, sample[key]])
+      : TEMPLATE_SECTIONS.map(([key, source]) => [key, data.source[source]]);
+    for (const [key, source] of template) {
+      const body = source.trim();
       const section = data.sections.find((item) => item.key === key);
       if (!body || section?.revision !== 0 || bodies[key] !== "") continue;
       void write({ section: key, revision: 0, body });
     }
-  }, [data, bodies, prdDoc.status, write]);
+  }, [data, bodies, prdDoc.status, write, sample]);
 
   const sections = useMemo((): PrdBoardCardSection[] | null => {
     if (!data || !bodies) return null;
@@ -186,6 +193,7 @@ export function ContinuationPrd({
     });
   }, [data, bodies, t]);
 
+  const isSample = showsDemoPrd(sample, bodies);
   const current = materials();
   const continueAllowed =
     data?.connector !== null &&
@@ -229,6 +237,7 @@ export function ContinuationPrd({
       caret={restoreIn === at ? caret.current : null}
       onCaretChange={onCaretChange}
       compact={at === "board"}
+      sample={isSample}
     />
   );
   const unavailable = loadError !== null || prdDoc.status === "unreachable";
@@ -251,6 +260,7 @@ export function ContinuationPrd({
       selected={selected}
       onSelect={onSelect}
       peers={prdDoc.peers}
+      sample={isSample}
     >
       {/* 盤面が小さくて書けないときも同じ文書を出し、読むだけにする（盤面を拡大・縮小しても札の高さが変わらない）。 */}
       {/* 読み込めないときだけは、読むだけだと読み込み直せないので、札の案内に任せる。 */}

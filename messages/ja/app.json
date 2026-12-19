@@ -1997,6 +1997,7 @@
     "openQr": "参加用の QR を出す",
     "qrLabel": "参加用の QR コード",
     "qrCaption": "読み取って参加",
+    "again": "次のデモ",
     "actions": {
       "fill": "見本を入れる",
       "next": "次へ",

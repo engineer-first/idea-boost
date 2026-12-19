@@ -32,6 +32,7 @@ import {
   resizePrdCard,
 } from "../logic/prd-card-size";
 import type { PrdPeer } from "../logic/use-prd-doc";
+import { DemoSampleMark } from "./demo-sample-mark";
 import { graphCardSelectedClass } from "./graph-card-body";
 import { type PrdView, PrdViewSwitch } from "./prd-view-switch";
 
@@ -80,6 +81,8 @@ export type PrdBoardCardProps = {
   onSelect?: (add: boolean, keyboard: boolean) => void;
   /** いま一緒に書いている人。横・全画面で開いていて節の一覧を出している間に、名札で出す。 */
   peers?: readonly PrdPeer[];
+  /** 展示のデモの見本の文が残っている。 */
+  sample?: boolean;
 };
 
 // これより小さく動いたときは、押しただけとみなす（画面の px）。
@@ -135,6 +138,7 @@ export function PrdBoardCard({
   selected = false,
   onSelect,
   peers = [],
+  sample = false,
 }: PrdBoardCardProps) {
   const t = useTranslations("app.prdCard");
   const tPrd = useTranslations("app.outcomePrd");
@@ -449,6 +453,7 @@ export function PrdBoardCard({
             t("title")
           )}
         </h2>
+        {sample ? <DemoSampleMark /> : null}
         <div data-prd-card-views="" className="cursor-default">
           <PrdViewSwitch
             current="board"

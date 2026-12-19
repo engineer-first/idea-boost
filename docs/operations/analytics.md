@@ -33,7 +33,7 @@
 
 画面閲覧だけではボタンが押されたかが分からないため、改善を決める数に使う操作はカスタムイベントで数える（2026-12-09、オーナーの依頼で、押された回数・進み具合・成功失敗を足す方針にした）。足すのは定時まとめで使う数に絞り、クリックの自動収集は今後も使わない。
 
-展示のデモ（`/demo`・デモのルーム・その QR から来た端末）で見て回った分には、どのイベントにも `demo: true` が付く（`lib/analytics/demo-session.ts`）。印は同じタブの続きに残り、ホームへ戻るかふつうのルームを開くと外れる。流入・作成・完了を数えるときは `coalesce(toString(properties.demo), '') != 'true'` で除く。サーバーが記録した完了の数を見るときは、テーマが「デモ：」で始まるルームがデモ。
+展示のデモ（`/demo`・デモのルーム・その QR から来た端末）で見て回った分には、どのイベントにも `demo: true` が付く（`lib/analytics/demo-session.ts`）。印は同じタブの続きに残り、ホームへ戻るかふつうのルームを開くと外れる。流入・作成・完了を数えるときは `coalesce(toString(properties.demo), '') != 'true'` で除く。下の SQL にはこの条件を入れてある。PostHog の画面で作ったグラフには、同じ条件のフィルター（`demo` が `true` でない）を足す。管理の概要の利用の数は、D1 の成果の `snapshot_json.demo` でデモを除く（2026-12-19 より前に終えたデモには印が無く、テーマが「デモ：」で始まるルームがデモ）。
 
 カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない（例外は `video` の公開している YouTube の動画 ID だけ）。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`experiment`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
 
@@ -59,6 +59,7 @@ FROM events
 WHERE event LIKE 'voice_input_%'
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -90,6 +91,7 @@ WHERE event IN ('theme_example_used', 'room_customize_opened', 'room_preset_sele
     'room_flow_opened', 'room_flow_saved', 'room_create_submitted')
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -132,6 +134,7 @@ FROM (
     AND coalesce(toString(properties.kind), '') != 'free'
     AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
     AND distinct_id NOT IN (
       SELECT distinct_id FROM person_distinct_ids
       WHERE toString(person.properties.is_team) = 'true'
@@ -163,6 +166,7 @@ FROM (
     AND coalesce(toString(properties.kind), '') != 'free'
     AND timestamp >= now() - INTERVAL 7 DAY
     AND coalesce(toString(properties.is_team), '') != 'true'
+    AND coalesce(toString(properties.demo), '') != 'true'
     AND distinct_id NOT IN (
       SELECT distinct_id FROM person_distinct_ids
       WHERE toString(person.properties.is_team) = 'true'
@@ -196,6 +200,7 @@ FROM events
 WHERE event IN ('ai_requested', 'ai_finished')
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -243,6 +248,7 @@ FROM events
 WHERE event = 'cta_clicked'
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -267,6 +273,7 @@ FROM events
 WHERE event IN ('cta_clicked', 'room_create_submitted')
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -293,6 +300,7 @@ FROM events
 WHERE event = 'video_clicked'
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -374,6 +382,7 @@ WHERE event IN ('outcome_break_shown', 'outcome_break_chosen', 'board_ask_placed
     'free_board_shape_added', 'board_image_added', 'board_image_failed')
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -420,6 +429,7 @@ WHERE event = '$pageview'
   AND timestamp >= now() - INTERVAL 7 DAY
   -- 印を付けた後のイベント（super property）
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   -- 印を付ける前も含め、今 is_team が true の人のイベント
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
@@ -473,6 +483,7 @@ LEFT JOIN (
   WHERE event IN ('cta_clicked', 'room_create_submitted')
     AND timestamp >= now() - INTERVAL 30 DAY
     AND coalesce(toString(properties.is_team), '') != 'true'
+    AND coalesce(toString(properties.demo), '') != 'true'
 ) AS e ON e.distinct_id = visits.distinct_id
 WHERE visits.distinct_id NOT IN (
   SELECT distinct_id FROM person_distinct_ids
@@ -503,6 +514,7 @@ WITH visits AS (
   WHERE event = '$pageview' AND properties.$pathname = '/'
     AND toString(properties.lp_test) = 'hero-copy-1'
     AND coalesce(toString(properties.is_team), '') != 'true'
+    AND coalesce(toString(properties.demo), '') != 'true'
     -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
     AND distinct_id NOT IN (
       SELECT DISTINCT distinct_id FROM events
@@ -520,6 +532,7 @@ LEFT JOIN (
   WHERE event IN ('cta_clicked', 'room_create_submitted')
     AND toString(properties.lp_test) = 'hero-copy-1'
     AND coalesce(toString(properties.is_team), '') != 'true'
+    AND coalesce(toString(properties.demo), '') != 'true'
 ) AS e ON e.distinct_id = visits.distinct_id
 WHERE visits.distinct_id NOT IN (
   SELECT distinct_id FROM person_distinct_ids
