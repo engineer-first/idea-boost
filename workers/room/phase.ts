@@ -395,6 +395,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "phase:runoff":
     case "sharing:start":
     case "sharing:advance":
+    case "sharing:reclaim":
     case "timer:start":
     case "timer:pause":
     case "timer:resume":

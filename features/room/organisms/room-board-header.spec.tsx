@@ -7,7 +7,15 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
   buildMembers,
@@ -1837,6 +1845,70 @@ describe("共有の進行欄", () => {
       screen.getByRole("button", { name: "発表者と全体の順番を確認" }),
     );
     expect(screen.getAllByText("これから")).toHaveLength(2);
+  });
+  it("「次の人へ」を押した直後の本人にだけ「自分の番に戻す」を短い間出す", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = Date.now();
+    const onSharingReclaim = vi.fn();
+    const handed = {
+      ...sharing,
+      order: [...sharing.order].sort((a) => (a.userId === ME ? -1 : 1)),
+      currentIndex: 1,
+      results: ["done" as const],
+      startsAt: now + 2000,
+    };
+    const view = (
+      overrides: Partial<Parameters<typeof setupProps>[0]>,
+      state = handed,
+    ) => (
+      <RoomBoardHeader
+        {...setupProps({
+          phase: buildPhaseStep(2),
+          members: handed.order,
+          timer: { status: "idle" },
+          ...overrides,
+        })}
+        sharing={state}
+        onSharingStart={vi.fn()}
+        onSharingAdvance={vi.fn()}
+        onSharingReclaim={onSharingReclaim}
+      />
+    );
+    const button = () =>
+      screen.queryByRole("button", { name: "自分の番に戻す" });
+    const { rerender } = render(view({ currentUserId: ME }));
+    fireEvent.click(screen.getByRole("button", { name: "自分の番に戻す" }));
+    expect(onSharingReclaim).toHaveBeenCalledOnce();
+
+    // ほかの聞く人には出さない。
+    rerender(view({ currentUserId: handed.order[2].userId }));
+    expect(button()).toBeNull();
+
+    // 次の人の発表が始まってからも少しの間は出し、その後しまう。
+    rerender(
+      view(
+        {
+          currentUserId: ME,
+          timer: {
+            status: "running",
+            durationMs: 180_000,
+            endsAt: now + 180_000,
+          },
+        },
+        { ...handed, startsAt: null as unknown as number },
+      ),
+    );
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(button()).not.toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(button()).toBeNull();
   });
   it("交代中は顔と名前を表示し、計時と進行操作を待つ", () => {
     render(

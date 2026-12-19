@@ -1,5 +1,6 @@
 import { isSharingStep } from "../../contracts/phase";
 import type { SharingState } from "../../contracts/room-protocol";
+import { canReclaimSharingTurn } from "../../contracts/sharing-reclaim";
 import { armSharingDoneNotice } from "./advance-notice";
 import { syncRoomAlarm } from "./alarms";
 import {
@@ -32,6 +33,8 @@ export function broadcastSharing(
 function controllableState(
   ctx: HandlerCtx,
   revision: string,
+  // 交代の予告中（次の人の発表が始まる前）の操作も受けるか。
+  { allowsPending = false }: { allowsPending?: boolean } = {},
 ): SharingState | null {
   const phase = getPhase(ctx.sql);
   const state = getSharingState(ctx.sql);
@@ -44,7 +47,11 @@ function controllableState(
     return null;
   }
   // 認証済みメンバーの古い要求は権限判定より先に現在状態へ収束させる。
-  if (!state || state.revision !== revision || state.startsAt !== null) {
+  if (
+    !state ||
+    state.revision !== revision ||
+    (state.startsAt !== null && !allowsPending)
+  ) {
     if (state)
       ctx.reply({
         type: "sharing:updated",
@@ -137,7 +144,7 @@ async function commitTurn(
 }
 
 export const sharingHandlers: MessageHandlers<
-  "sharing:start" | "sharing:advance"
+  "sharing:start" | "sharing:advance" | "sharing:reclaim"
 > = {
   "sharing:start": async (ctx, message) => {
     const state = controllableState(ctx, message.revision);
@@ -152,6 +159,35 @@ export const sharingHandlers: MessageHandlers<
     if (state?.status !== "active") return;
     state.results.push(message.outcome);
     await commitTurn(ctx, state, message.outcome);
+  },
+  // 「次の人へ」を押し間違えた本人が、自分の番の予告からやり直す。
+  "sharing:reclaim": async (ctx, message) => {
+    const committed = await runAuthorizedMutationTransaction(ctx, async () => {
+      const state = controllableState(ctx, message.revision, {
+        allowsPending: true,
+      });
+      if (!state) return false;
+      if (
+        !canReclaimSharingTurn({
+          sharing: state,
+          timer: getTimerState(ctx.sql),
+          userId: ctx.userId,
+          now: Date.now(),
+        })
+      ) {
+        ctx.reply({
+          type: "error",
+          code: "forbidden",
+          message: "自分の番に戻せるのは、終えた直後の本人だけです。",
+        });
+        return false;
+      }
+      state.results.pop();
+      saveNextTurn(ctx.sql, state);
+      await syncRoomAlarm(ctx.storage, ctx.sql);
+      return true;
+    });
+    if (committed) broadcastSharing(ctx);
   },
 };
 
