@@ -141,7 +141,7 @@ export function LandingView({
         heroCopy={variant?.hero}
         videoEntry={variant?.videoEntry}
       />
-      {/* 節ごとに地の色を変えて、画面の端まで塗る（場面の色 → 濃い地のモットー → 空色 → 薄紫 → 白 → 締めの黄） */}
+      {/* 節ごとに地の色を変えて、画面の端まで塗る（場面の色 → 淡い地のモットー → 空色 → 薄紫 → 白 → 締めの黄） */}
       <LandingFlowStory
         locale={locale}
         after={<LandingFlowDetails locale={locale} entry={entry} />}

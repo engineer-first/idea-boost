@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import styles from "./landing.module.css";
 import { LandingMottoSection } from "./landing-motto-section";
 
-/** 今どの流儀かは LP のスクロール（data-testid="landing-scroll"）の中で決まるので、その形で包む。 */
+/** 実演が始まる時は LP のスクロール（data-testid="landing-scroll"）の中で決まるので、その形で包む。 */
 const meta = {
   title: "Landing/LandingMottoSection",
   component: LandingMottoSection,

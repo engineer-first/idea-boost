@@ -18,7 +18,7 @@ export {
   SavedRoomFlowBase,
   SavedRoomFlows,
 } from "./containers/saved-room-flows";
-// LP の実演（landing）は、ここにある盤面の見本・予告の帯・時計・リアクションをそのまま使う。
+// LP の実演（landing）は、ここにある盤面の見本・流れの絵・時計・リアクションをそのまま使う。
 export { boardSampleSceneAt } from "./logic/board-sample-scene";
 export { CHECK_IN_RETURN_PARAM } from "./logic/follow-through";
 export {
@@ -36,11 +36,11 @@ export { getRoomTimerDisplay } from "./logic/room-timer-display";
 export { loadSavedRoomFlows } from "./logic/saved-room-flow-actions";
 export { useDialogReturnFocus } from "./logic/use-dialog-return-focus";
 export { useOutcomeMapAlternatives } from "./logic/use-outcome-map-alternatives";
-export { AdvanceNoticeBand } from "./molecules/advance-notice-band";
 export {
   BOARD_SAMPLE_STAGE_WIDTH,
   BoardSampleStage,
 } from "./molecules/board-sample-stage";
+export { FlowStepTrack } from "./molecules/flow-step-track";
 export type { OutcomeMapAlternativesState } from "./molecules/outcome-map";
 export { RoomOutcomeView } from "./molecules/room-outcome-view";
 export { RoomRecipePicker } from "./molecules/room-recipe-picker";
