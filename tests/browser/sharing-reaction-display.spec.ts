@@ -111,3 +111,68 @@ test.each([
     }
   },
 );
+
+test.each(
+  byViewport(
+    { width: 1280, height: 800, story: "crowded" },
+    { width: 390, height: 844, story: "crowded-phone" },
+  ),
+)(
+  "$width × $height : 弾けた粒も左 1/3 から出ない",
+  async ({ story, ...viewport }) => {
+    const page = await browser.newPage({
+      viewport,
+      reducedMotion: "no-preference",
+    });
+    try {
+      // 粒を描く canvas を1コマごとに読み、左 1/3 の内と外に色が付いたかを記録する。
+      await page.addInitScript(() => {
+        const painted = { inside: 0, outside: 0 };
+        Object.assign(window, { painted });
+        const count = (canvas: HTMLCanvasElement, from: number, to: number) => {
+          const data = canvas
+            .getContext("2d")
+            ?.getImageData(from, 0, to - from, canvas.height).data;
+          let pixels = 0;
+          for (let i = 3; i < (data?.length ?? 0); i += 4)
+            if (data?.[i]) pixels++;
+          return pixels;
+        };
+        const read = () => {
+          const canvas = document.querySelector<HTMLCanvasElement>(
+            "canvas[data-particle-burst]",
+          );
+          if (canvas?.width && canvas.height) {
+            const edge = Math.ceil(canvas.width / 3) + 1;
+            painted.inside += count(canvas, 0, edge);
+            painted.outside += count(canvas, edge, canvas.width);
+          }
+          requestAnimationFrame(read);
+        };
+        requestAnimationFrame(read);
+      });
+      await open(page, story);
+      const painted = () =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                painted: { inside: number; outside: number };
+              }
+            ).painted,
+        );
+      await expect
+        .poll(async () => (await painted()).inside, { timeout: 8_000 })
+        .toBeGreaterThan(0);
+      await expect
+        .poll(() => page.locator("[data-particle-burst]").count(), {
+          timeout: 8_000,
+        })
+        .toBe(0);
+      expect((await painted()).outside).toBe(0);
+    } finally {
+      await page.close();
+    }
+  },
+  20_000,
+);

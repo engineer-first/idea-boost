@@ -1,4 +1,8 @@
-import { isCursorSharingAllowed, type RoomPhase } from "@/contracts/phase";
+import {
+  isCursorSharingAllowed,
+  isSharingStep,
+  type RoomPhase,
+} from "@/contracts/phase";
 import type { CursorPresence, ServerMessage } from "@/contracts/room-protocol";
 
 // 付箋の途中位置と同じ間隔で送り、他者の画面でカーソルと付箋をずらさない。
@@ -37,7 +41,9 @@ export function applyCursorPresenceMessage(
     return [];
   }
   if (message.type === "phase:updated") {
-    return isCursorSharingAllowed(message.phase)
+    // 共有では発表者のカーソルだけを見せるので、前のステップの位置を残さない。
+    return isCursorSharingAllowed(message.phase) &&
+      !isSharingStep(message.phase)
       ? cursors.map((cursor) => ({ ...cursor, draggingNoteId: null }))
       : [];
   }

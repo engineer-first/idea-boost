@@ -4585,7 +4585,7 @@ describe("RoomDO phase:next", () => {
     const stub = roomStub(roomName);
     await initializeTestRoom(stub, USER_A, "Host");
     await stub.upsertMember(USER_B, "Member");
-    await stub.setPhase(buildPhaseStep(2), USER_A);
+    await stub.setPhase(buildPhaseStep(3), USER_A);
     await runInRoomDO(roomName, (_instance, state) => {
       const now = new Date().toISOString();
       state.storage.sql.exec(

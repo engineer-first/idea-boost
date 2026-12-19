@@ -20,18 +20,20 @@ function receive(
   {
     kind = "clap",
     count,
+    recent,
     id = `event-${++sequence}`,
     layout = wide,
   }: {
     kind?: SharingReactionKind;
     count?: number;
+    recent?: number;
     id?: string;
     layout?: SharingReactionLayout;
   } = {},
 ) {
   return addSharingReaction(
     items,
-    { type: "reaction:received", id, kind, count, phaseRevision: 1 },
+    { type: "reaction:received", id, kind, count, recent, phaseRevision: 1 },
     now,
     layout,
   );
@@ -88,7 +90,7 @@ describe("リアクションの並べ方", () => {
     (_, layout, limit) => {
       let items: SharingReactionItem[] = [];
       for (let n = 0; n < 40; n++)
-        items = receive(items, n, { count: 6, layout });
+        items = receive(items, n, { count: 6, recent: 3, layout });
       expect(items).toHaveLength(limit);
       expect(totalWeight(items)).toBe(240);
       const weights = items.map(({ weight }) => weight);
@@ -109,6 +111,35 @@ describe("リアクションの並べ方", () => {
     expect(items.at(-1)?.kind).toBe("question");
     expect(items.map(({ id }) => id)).not.toContain(oldest);
   });
+
+  it.each([
+    ["広い画面", wide, 18],
+    ["スマホ", phone, 10],
+  ] as const)(
+    "%sで1人の連打が枠を埋めていても、ほかの人の反応は新しい絵で出す",
+    (_, layout, limit) => {
+      let items: SharingReactionItem[] = [];
+      for (let n = 0; n < 20; n++)
+        items = receive(items, n, {
+          count: 6,
+          recent: n === 0 ? undefined : 3,
+          layout,
+        });
+      expect(items).toHaveLength(limit);
+      // 同じ種類でも、連打した人の絵が大きくなるだけにしない。
+      for (const kind of ["clap", "question"] as const) {
+        const known = new Set(items.map(({ id }) => id));
+        items = receive(items, 100, { kind, layout });
+        const added = items.filter(({ id }) => !known.has(id));
+        expect(added).toMatchObject([{ kind, weight: 1, extra: false }]);
+        expect(items).toHaveLength(limit);
+      }
+      // 連打の続きは、ほかの人の絵と入れ替わらない。
+      const ids = items.map(({ id }) => id);
+      items = receive(items, 200, { count: 6, recent: 3, layout });
+      expect(items.map(({ id }) => id)).toEqual(ids);
+    },
+  );
 
   it("消えた分の場所は、次に届いたものが使う", () => {
     let items = receive([], 0, { count: 6 });

@@ -5,16 +5,18 @@ import {
   type SharingReactionItem,
 } from "../logic/sharing-reaction-crowd";
 
-/** 1通ずつ届いたときの並びを作る。count は1通にまとめた連打の回数。 */
+/** 1通ずつ届いたときの並びを作る。count は1通にまとめた連打の回数、recent は同じ人が直前に押した回数。 */
 export function buildSharingReactionDisplayFixture(
   messages = 1,
   {
     kinds = ["like"],
     count,
+    recent,
     layout = "wide",
   }: {
     kinds?: readonly SharingReactionKind[];
     count?: number;
+    recent?: number;
     layout?: keyof typeof SHARING_REACTION_LAYOUTS;
   } = {},
 ): SharingReactionItem[] {
@@ -27,6 +29,7 @@ export function buildSharingReactionDisplayFixture(
           id: `preview-reaction-${index}`,
           kind: kinds[index % kinds.length] ?? "like",
           count,
+          recent,
           phaseRevision: 1,
         },
         0,

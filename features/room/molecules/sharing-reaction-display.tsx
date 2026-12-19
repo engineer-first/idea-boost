@@ -91,6 +91,8 @@ function Reaction({
     const center = {
       x: box.left + box.width / 2,
       y: box.top + box.height / 2,
+      // 弾けた粒も、絵と同じ左 1/3 の中に収める。
+      maxX: window.innerWidth / 3,
     };
     emitParticles([
       ...createBurst({

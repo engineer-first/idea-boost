@@ -4,6 +4,7 @@
 import {
   isCursorSharingAllowed,
   isPresenterViewFollowStep,
+  isSharingStep,
 } from "../../contracts/phase";
 import type { SocketAttachment } from "./broadcast";
 import { currentFreePresenterId } from "./free-presentation";
@@ -17,7 +18,7 @@ import {
 } from "./move-operations";
 import { broadcastNoteUpdated, canEdit, findNote } from "./notes";
 import { getBoardMutationForbiddenMessage, getPhase } from "./phase";
-import { getSharingState } from "./sharing-state";
+import { getSharingState, isPresenting } from "./sharing-state";
 
 // 視点を中継し、フォローできる発表者。本流は課題・問いの共有のステップで、発表が始まった人
 // （切り替え待ちを除く）。フリーボードは発表（ADR 0048）の今の番の人。
@@ -152,6 +153,17 @@ export const presenceHandlers: MessageHandlers<
       (ctx.ws.deserializeAttachment() as SocketAttachment | null) ?? {
         userId: ctx.userId,
       };
+    // 共有の間、聞く人のカーソルは付箋を動かしているときだけ見せる。
+    if (
+      isSharingStep(phase) &&
+      !message.draggingNoteId &&
+      !attachment.activeDrag &&
+      !attachment.activeMoveOperationId &&
+      !isPresenting(ctx.sql, ctx.userId)
+    ) {
+      ctx.broadcaster.hideCursors((userId) => userId === ctx.userId);
+      return;
+    }
     ctx.ws.serializeAttachment({
       ...attachment,
       hasCursor: true,
