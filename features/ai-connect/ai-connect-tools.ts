@@ -6,7 +6,7 @@
  *   手で書く JSON は Copilot の .mcp.json・~/.copilot/mcp-config.json の mcpServers（古い .vscode/mcp.json の servers は使わない）
  * - Claude Code：code.claude.com/docs/en/mcp（claude mcp add --transport http <name> <url>）
  * - Codex：openai/codex の mcp_cmd（codex mcp add <name> --url <url>、ログインは codex mcp login <name>）
- * - Claude：support.claude.com の custom connectors（claude.ai/customize/connectors →「+」→ カスタムコネクタを追加）
+ * - Claude：support.claude.com の custom connectors（claude.ai/customize/connectors →「追加」→ カスタムコネクタを追加）
  * - ChatGPT：help.openai.com の custom MCP servers（chatgpt.com/plugins →「+」→ Add custom MCP server。Business・Enterprise・Edu の web だけ）
  * 追加の画面へ直接飛ぶリンクが公式に無い道具は、推測で作らず、コピーする 1 行にする。
  */

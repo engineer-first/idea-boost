@@ -2455,9 +2455,9 @@
       "claude": {
         "name": "Claude",
         "sub": "claude.ai · Desktop",
-        "next": "In Claude, choose + → Add custom connector, paste, add, then choose Allow",
+        "next": "In Claude, choose Add → Add custom connector, paste, add, then choose Allow",
         "step1": "Copy the connector URL below.",
-        "step2": "In Claude, open Customize → Connectors, choose + → Add custom connector, paste the URL, name it Idea Boost, and choose Add.",
+        "step2": "In Claude, open Customize → Connectors, choose Add → Add custom connector, paste the URL, name it Idea Boost, and choose Add.",
         "step3": "Sign in with Google on the Idea Boost page and choose Allow. On Team and Enterprise, an organization admin adds it first."
       },
       "claude-code": {
