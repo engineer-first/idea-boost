@@ -1909,6 +1909,41 @@ describe("共有の進行欄", () => {
       "次の人へ",
     );
   });
+  it("聞く人には発表者の案内の中にリアクションを並べ、発表者本人には出さない", () => {
+    const renderTurn = (presenterId: string) =>
+      render(
+        <RoomBoardHeader
+          {...setupProps({
+            phase: buildPhaseStep(2),
+            members: sharing.order,
+            progress: connectedProgress(sharing.order),
+          })}
+          sharing={{
+            ...sharing,
+            currentIndex: sharing.order.findIndex(
+              (member) => member.userId === presenterId,
+            ),
+          }}
+          onSharingAdvance={vi.fn()}
+          sharingReactionChoices={() => (
+            <button type="button">いいねを送る</button>
+          )}
+        />,
+      );
+    const other = sharing.order.find((member) => member.userId !== ME);
+    const { unmount } = renderTurn(other?.userId ?? "");
+    const banner = screen.getByTestId("sharing-current-presenter");
+    expect(
+      within(banner).getByRole("button", { name: "いいねを送る" }),
+    ).toBeEnabled();
+    // 交代の知らせの読み上げに、ボタンの名前を混ぜない。
+    expect(within(banner).getByRole("status")).not.toHaveTextContent(
+      "いいねを送る",
+    );
+    unmount();
+    renderTurn(ME);
+    expect(screen.queryByRole("button", { name: "いいねを送る" })).toBeNull();
+  });
   it("「次の人へ」を押して次の人の番に移っても、フォーカスを発表者の表示に残す", () => {
     const active = { ...sharing, status: "active" as const, currentIndex: 0 };
     const props = {
@@ -1929,6 +1964,9 @@ describe("共有の進行欄", () => {
       <RoomBoardHeader
         {...props}
         sharing={{ ...active, currentIndex: 1, startsAt: Date.now() + 2000 }}
+        sharingReactionChoices={() => (
+          <button type="button">いいねを送る</button>
+        )}
       />,
     );
     expect(document.activeElement).toBe(

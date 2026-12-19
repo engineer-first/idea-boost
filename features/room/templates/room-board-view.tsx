@@ -316,6 +316,8 @@ export type RoomBoardViewProps = {
   outcomeNextSteps?: readonly NextStep[];
   sharingReactionDisplay?: ReactNode;
   reactionControls?: (disabled: boolean) => ReactNode;
+  /** 発表者の案内の中に並べる、聞く人のリアクション。 */
+  reactionChoices?: (disabled: boolean) => ReactNode;
   feedback?: FeedbackControls;
   moveHistory?: MoveHistoryControlsProps;
   /** 整理のステップ（1-3）の「AI でグループ分け」。出さないときは undefined。 */
@@ -578,6 +580,7 @@ export function RoomBoardView({
   outcomeNextSteps,
   sharingReactionDisplay,
   reactionControls,
+  reactionChoices,
   feedback,
   moveHistory,
   autoGrouping,
@@ -3660,6 +3663,9 @@ export function RoomBoardView({
                 hasNoUnsharedNotes={hasNoUnsharedNotes}
                 onSharingStart={onSharingStart}
                 onSharingAdvance={onSharingAdvance}
+                sharingReactionChoices={
+                  canSendSharingReaction(phase) ? reactionChoices : undefined
+                }
                 timer={timer}
                 timerServerOffsetMs={timerServerOffsetMs}
                 timerUpdateVersion={timerUpdateVersion}

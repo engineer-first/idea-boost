@@ -25,11 +25,11 @@ import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { BoardBranchSide } from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
-import {
-  type ContinuationCard,
-  type GraphCardPosition,
-  type OutcomeItemKey,
-  type OutcomeItemPosition,
+import type {
+  ContinuationCard,
+  GraphCardPosition,
+  OutcomeItemKey,
+  OutcomeItemPosition,
 } from "@/contracts/canvas-continuation";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
@@ -176,6 +176,7 @@ import { OutcomeHistoryRequestProvider } from "./outcome-history-request";
 import { OutcomeMockup } from "./outcome-mockup";
 import { OutcomeReflection } from "./outcome-reflection";
 import {
+  RoomSharingReactionChoices,
   RoomSharingReactionControls,
   RoomSharingReactionDisplay,
   RoomSharingReactions,
@@ -194,6 +195,10 @@ import { useContinuationOutcome } from "./use-continuation-outcome";
 
 const renderSharingReactionControls = (disabled: boolean) => (
   <RoomSharingReactionControls disabled={disabled} />
+);
+
+const renderSharingReactionChoices = (disabled: boolean) => (
+  <RoomSharingReactionChoices disabled={disabled} />
 );
 
 export type RoomBoardProps = {
@@ -2699,6 +2704,7 @@ export function RoomBoard({
         isPrivateNotesHandoffPending={isPrivateNotesHandoffPending}
         sharingReactionDisplay={<RoomSharingReactionDisplay />}
         reactionControls={renderSharingReactionControls}
+        reactionChoices={renderSharingReactionChoices}
         loginReturnHref={`/rooms/${roomId}`}
         boardImages={imageBoard}
         freePresentation={
