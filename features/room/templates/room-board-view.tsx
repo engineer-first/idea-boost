@@ -4118,6 +4118,7 @@ export function RoomBoardView({
                     hasBeenShown={hmwHintNudge.hasBeenShown}
                     onHintOpen={hmwHintNudge.dismiss}
                     availableHeight={hmwHintAvailableHeight}
+                    initialGroupIndex={hmwHintNudge.wordGroupIndex}
                     onFadeOutComplete={hmwHintNudge.restart}
                     pending={noteCreationPending}
                     disabled={
