@@ -1702,8 +1702,6 @@
   },
   "boardIdeaGuide": {
     "heading": "Write ways to solve it",
-    "description": "Write one possible solution on each note.",
-    "hintDescription": "Selecting a hint creates one private note. Add your own idea to it.",
     "hint1": "Make it easier",
     "hint2": "Make it more fun",
     "hint3": "Automate it",
