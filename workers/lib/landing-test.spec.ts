@@ -2,7 +2,10 @@
 // 検索エンジンと AI のクローラーには、変種を付けず今の LP（対照）を返す。
 import { describe, expect, it } from "vitest";
 import type { LandingTest } from "../../contracts/landing-test";
-import { LANDING_VARIANT_HEADER } from "../../contracts/landing-test";
+import {
+  LANDING_FROM_VIDEO,
+  LANDING_VARIANT_HEADER,
+} from "../../contracts/landing-test";
 import { SESSION_COOKIE_NAME } from "../../contracts/session";
 import { assignLandingVariant, isCrawler } from "./landing-test";
 
@@ -154,5 +157,67 @@ describe("assignLandingVariant", () => {
       () => 0.7,
     );
     expect(request.headers.has(LANDING_VARIANT_HEADER)).toBe(false);
+  });
+});
+
+describe("YouTube から来た人", () => {
+  it.each([
+    ["/", "https://www.youtube.com/"],
+    ["/", "https://m.youtube.com/watch?v=x"],
+    ["/", "https://youtube.com/"],
+    ["/", "https://youtu.be/x"],
+    ["/", "android-app://com.google.android.youtube/"],
+    ["/?utm_source=youtube&utm_medium=video", ""],
+    ["/?utm_source=agent-check", "https://www.youtube.com/"],
+  ])(
+    "A/B テストに入れず、動画の人向けの 1 画面目にする（%s %s）",
+    (path, referer) => {
+      for (const test of [RUNNING, CONTROL_ONLY]) {
+        const { request, setCookie } = assignLandingVariant(
+          get(path, referer ? { referer } : {}),
+          test,
+          () => 0.7,
+        );
+        expect(request.headers.get(LANDING_VARIANT_HEADER)).toBe(
+          LANDING_FROM_VIDEO,
+        );
+        expect(setCookie).toBeNull();
+      }
+    },
+  );
+
+  it.each([
+    ["/", "https://www.google.com/"],
+    ["/", "https://youtube.com.example.com/"],
+    ["/", "https://notyoutube.com/"],
+    ["/", "https://example.com/?u=youtube.com"],
+    ["/", "not a url"],
+    ["/?utm_source=x", ""],
+  ])(
+    "ほかから来た人は今までどおり A/B テストに入れる（%s %s）",
+    (path, referer) => {
+      const { request } = assignLandingVariant(
+        get(path, referer ? { referer } : {}),
+        RUNNING,
+        () => 0.7,
+      );
+      expect(request.headers.get(LANDING_VARIANT_HEADER)).toBe("b");
+    },
+  );
+
+  it("クローラー・ログイン中・トップ以外には出さない", () => {
+    const referer = "https://www.youtube.com/";
+    for (const request of [
+      get("/", { referer, "user-agent": "Googlebot/2.1" }),
+      get("/?utm_source=youtube", { "user-agent": "Googlebot/2.1" }),
+      get("/", { referer, cookie: `${SESSION_COOKIE_NAME}=token` }),
+      get("/en", { referer }),
+      get("/guides", { referer }),
+    ])
+      expect(
+        assignLandingVariant(request, RUNNING).request.headers.has(
+          LANDING_VARIANT_HEADER,
+        ),
+      ).toBe(false);
   });
 });

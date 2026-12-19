@@ -239,7 +239,7 @@ ORDER BY requested DESC
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`（トップ）、`guide-start`（解説ページ）、`start`・`demo`・`x`（`/yt`）。`page`：`top`・`about`・`guides`・`guide`・`video`（`/yt`）・`other`、`guide`：解説の slug |
+| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`・`video-start`・`video-demo`（トップ。最後の 2 つは YouTube から来た人だけに出す）、`guide-start`（解説ページ）、`start`・`demo`・`x`（`/yt`）。`page`：`top`・`about`・`guides`・`guide`・`video`（`/yt`）・`other`、`guide`：解説の slug |
 
 ```sql
 -- 直近 7 日：どのページのどのボタンからアプリへ進んだか（運営チームの端末を除く）
@@ -595,6 +595,64 @@ WHERE visits.distinct_id NOT IN (
   WHERE toString(person.properties.is_team) = 'true'
 )
 GROUP BY campaign
+ORDER BY visited DESC
+```
+
+## YouTube から来た人（トップと /yt）
+
+外部の YouTube 動画の概要欄にはトップの URL が utm なしで貼られることがある。トップ（`/`）に YouTube から来た人（参照元が youtube.com・youtu.be・Android の YouTube アプリ、または `utm_source=youtube`）には、1 画面目の付箋の代わりに `/yt` と同じ「今すぐ試す」「1人でデモを見る」を出す。
+
+- 見分けるのはアプリの Worker（`workers/lib/landing-test.ts`）。クローラー・ログイン中の人・`/en` には出さない。見出し・title・description・構造化データは変えない。
+- トップの A/B には入れない（新しく変種を選ばず、Cookie も渡さない）。前に A/B の変種を見た人が YouTube から来たときは、その訪問にも前の変種が載る。
+- 参照元を送らないブラウザやアプリから来た人は見分けられず、今までどおりのトップになり、下の数にも入らない。
+- デモを開いた人は `/demo` の閲覧で数える。作成と決定（`room_completed`。最後の案が決まり、成果が公開された）からはデモを除く。新しいイベントは足していない。
+
+```sql
+-- 直近 30 日：YouTube から来た人 → デモを開いた → ルームを作った → 決定まで行った（端末の数。運営チームの端末を除く）
+WITH visits AS (
+  SELECT distinct_id, min(timestamp) AS first_at,
+    argMin(toString(properties.$pathname), timestamp) AS entry
+  FROM events
+  WHERE event = '$pageview'
+    AND (
+      match(toString(properties.$referring_domain), '^((www|m)\\.)?youtube\\.com$|^youtu\\.be$|^com\\.google\\.android\\.youtube$')
+      OR properties.utm_source = 'youtube'
+    )
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND coalesce(toString(properties.is_team), '') != 'true'
+    -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE properties.utm_source = 'agent-check'
+        AND timestamp >= now() - INTERVAL 90 DAY
+    )
+  GROUP BY distinct_id
+)
+SELECT visits.entry AS entry,
+  uniq(visits.distinct_id) AS visited,
+  uniqIf(e.distinct_id, e.kind = 'demo' AND e.timestamp >= visits.first_at) AS opened_demo,
+  uniqIf(e.distinct_id, e.kind = 'created' AND e.timestamp >= visits.first_at) AS created,
+  uniqIf(e.distinct_id, e.kind = 'decided' AND e.timestamp >= visits.first_at) AS decided
+FROM visits
+LEFT JOIN (
+  SELECT distinct_id, timestamp,
+    multiIf(
+      event = '$pageview' AND properties.$pathname = '/demo', 'demo',
+      coalesce(toString(properties.demo), '') = 'true', 'other',
+      event = 'room_create_submitted', 'created',
+      event = 'room_completed', 'decided',
+      'other'
+    ) AS kind
+  FROM events
+  WHERE event IN ('$pageview', 'room_create_submitted', 'room_completed')
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND coalesce(toString(properties.is_team), '') != 'true'
+) AS e ON e.distinct_id = visits.distinct_id
+WHERE visits.distinct_id NOT IN (
+  SELECT distinct_id FROM person_distinct_ids
+  WHERE toString(person.properties.is_team) = 'true'
+)
+GROUP BY entry
 ORDER BY visited DESC
 ```
 
