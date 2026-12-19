@@ -57,7 +57,7 @@ test.each(
         name: "最後に送ったリアクション",
       });
       for (const [index, [name, label, kind]] of choices.entries()) {
-        if (index > 0) await page.clock.runFor(index === 3 ? 2200 : 400);
+        if (index > 0) await page.clock.runFor(400);
         const button = bar.getByRole("button", { name, exact: true });
         if (index === 0) await button.focus();
         else await page.keyboard.press("Tab");
@@ -86,7 +86,7 @@ test.each(
         ).toBe(true);
         expect(await bar.getByRole("button").count()).toBe(5);
         expect(await bar.locator('button[aria-disabled="true"]').count()).toBe(
-          5,
+          0,
         );
       }
       await page.keyboard.press("Escape");
@@ -172,7 +172,7 @@ test.each(
 test.each(
   byViewport({ width: 1280, height: 800 }, { width: 375, height: 812 }),
 )(
-  "$width × $height : 送信待機中も通常カーソルとフォーカスを保ち、400ms後と3件上限の解除後に再送できる",
+  "$width × $height : 連打してもカーソルとフォーカスを保ち、間隔の中の分はまとめて1通で送る",
   async (viewport) => {
     const page = await browser.newPage({ viewport });
     try {
@@ -214,36 +214,17 @@ test.each(
       );
       expect(await sentCount.textContent()).toBe("1");
 
-      await page.clock.runFor(399);
-      await page.keyboard.press("Space");
+      await page.clock.runFor(299);
       expect(await sentCount.textContent()).toBe("1");
       await page.clock.runFor(1);
+      await expect.poll(() => sentCount.textContent()).toBe("2");
+      expect(await like.getAttribute("aria-disabled")).toBe("false");
       expect(
         await like.evaluate((element) => element === document.activeElement),
       ).toBe(true);
+      await page.clock.runFor(300);
       await page.keyboard.press("Enter");
-      expect(await sentCount.textContent()).toBe("2");
-      await page.clock.runFor(400);
-      await expect.poll(() => like.getAttribute("aria-disabled")).toBe("false");
-      await page.keyboard.press("Space");
       expect(await sentCount.textContent()).toBe("3");
-
-      await page.clock.runFor(400);
-      await page.keyboard.press("Enter");
-      await page.mouse.click(
-        bounds.x + bounds.width / 2,
-        bounds.y + bounds.height / 2,
-      );
-      expect(await sentCount.textContent()).toBe("3");
-      await page.clock.runFor(1_799);
-      await page.keyboard.press("Space");
-      expect(await sentCount.textContent()).toBe("3");
-      await page.clock.runFor(1);
-      expect(
-        await like.evaluate((element) => element === document.activeElement),
-      ).toBe(true);
-      await page.keyboard.press("Enter");
-      expect(await sentCount.textContent()).toBe("4");
       expect(await like.isVisible()).toBe(true);
       await page.keyboard.press("Escape");
       await like.waitFor({ state: "hidden" });

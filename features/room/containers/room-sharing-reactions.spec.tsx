@@ -13,6 +13,7 @@ import {
 import {
   buildRoomSharingReactionEvent,
   buildRoomSharingReactionsFixture,
+  reactionMembers,
 } from "./room-sharing-reactions.fixture";
 
 function setup(overrides: Partial<RoomSharingReactionsProps> = {}) {
@@ -25,7 +26,10 @@ function setup(overrides: Partial<RoomSharingReactionsProps> = {}) {
     children: (
       <>
         <RoomSharingReactionControls />
-        <RoomSharingReactionDisplay />
+        <RoomSharingReactionDisplay
+          members={reactionMembers}
+          currentUserId={reactionMembers[1].userId}
+        />
       </>
     ),
     ...overrides,
@@ -59,7 +63,8 @@ describe("RoomSharingReactions", () => {
       kind: "question",
       phaseRevision: 3,
     });
-    expect(question).toHaveAttribute("aria-disabled", "true");
+    // 連打できるよう、送った直後もボタンを止めない。
+    expect(question).toHaveAttribute("aria-disabled", "false");
     act(() => {
       messageRef.current?.applyMessage(buildRoomSharingReactionEvent());
     });
@@ -71,6 +76,21 @@ describe("RoomSharingReactions", () => {
       screen.queryByRole("img", { name: "どうして？" }),
     ).not.toBeInTheDocument();
     expect(question).toBeVisible();
+  });
+
+  it("相手の名前は参加者の一覧から引き、自分は「あなた」と出す", () => {
+    const { messageRef } = setup();
+    const event = buildRoomSharingReactionEvent("like", 1);
+    act(() => messageRef.current?.applyMessage(event));
+    expect(screen.getByTestId("reaction-label")).toHaveTextContent("あおい");
+    act(() =>
+      messageRef.current?.applyMessage({
+        ...buildRoomSharingReactionEvent("clap", 2),
+        senderId: reactionMembers[1].userId,
+      }),
+    );
+    expect(screen.getByText("あなた")).toBeVisible();
+    expect(screen.queryByText("はると")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -145,7 +165,10 @@ describe("RoomSharingReactions", () => {
         <>
           <Board onRender={drawBoard} />
           <RoomSharingReactionControls />
-          <RoomSharingReactionDisplay />
+          <RoomSharingReactionDisplay
+            members={reactionMembers}
+            currentUserId={reactionMembers[1].userId}
+          />
         </>
       ),
     });
@@ -160,7 +183,7 @@ describe("RoomSharingReactions", () => {
       name: "どうして？のリアクションを送る",
     });
     fireEvent.click(question);
-    expect(question).toHaveAttribute("aria-disabled", "true");
+    expect(question).toHaveAttribute("aria-disabled", "false");
     expect(drawBoard).toHaveBeenCalledTimes(1);
     act(() => vi.advanceTimersByTime(400));
     expect(question).toHaveAttribute("aria-disabled", "false");

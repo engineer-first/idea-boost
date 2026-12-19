@@ -54,181 +54,97 @@ describe("useSharingReactions", () => {
     },
   );
 
-  it("種類を切り替えても400ms間隔と3件上限を共通に適用する", () => {
+  function setup() {
     vi.useFakeTimers();
     const send = vi.fn<(message: ClientMessage) => boolean>(() => true);
-    const { result } = renderHook(() =>
-      useSharingReactions({
-        phase,
-        phaseRevision: 3,
-        connectionStatus: "open",
-        send,
-      }),
+    const view = renderHook(
+      ({
+        revision,
+        blocked,
+        connectionStatus,
+      }: {
+        revision: number;
+        blocked: boolean;
+        connectionStatus: "open" | "closed";
+      }) =>
+        useSharingReactions({
+          phase,
+          phaseRevision: revision,
+          blocked,
+          connectionStatus,
+          send,
+        }),
+      {
+        initialProps: { revision: 3, blocked: false, connectionStatus: "open" },
+      },
     );
-    act(() => result.current.sendReaction("like"));
-    act(() => vi.advanceTimersByTime(399));
-    act(() => result.current.sendReaction("question"));
-    expect(send).toHaveBeenCalledTimes(1);
-    act(() => vi.advanceTimersByTime(1));
-    act(() => result.current.sendReaction("question"));
-    act(() => vi.advanceTimersByTime(400));
-    act(() => result.current.sendReaction("clap"));
-    act(() => vi.advanceTimersByTime(400));
-    act(() => result.current.sendReaction("insight"));
-    expect(
-      send.mock.calls.map(([message]) =>
-        message.type === "reaction:send" ? message.kind : undefined,
-      ),
-    ).toEqual(["like", "question", "clap"]);
-    act(() => vi.advanceTimersByTime(1_800));
-    act(() => result.current.sendReaction("surprised"));
-    expect(send).toHaveBeenLastCalledWith({
-      type: "reaction:send",
-      kind: "surprised",
-      phaseRevision: 3,
-    });
-  });
+    return { send, ...view };
+  }
 
-  it("接続中の共有画面からいいねを送り、連打を短時間抑える", () => {
-    vi.useFakeTimers();
-    const send = vi.fn(() => true);
-    const { result } = renderHook(() =>
-      useSharingReactions({
-        phase,
-        phaseRevision: 3,
-        connectionStatus: "open",
-        send,
-      }),
-    );
+  it("最初の1回はすぐ送り、間隔の中の連打は1通にまとめて回数を送る", () => {
+    const { send, result } = setup();
     act(() => {
-      result.current.sendReaction("like");
-      result.current.sendReaction("like");
+      for (let n = 0; n < 4; n++) result.current.sendReaction("like");
     });
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith({
+    expect(send).toHaveBeenCalledExactlyOnceWith({
       type: "reaction:send",
       kind: "like",
       phaseRevision: 3,
     });
-    act(() => vi.advanceTimersByTime(400));
-    act(() => result.current.sendReaction("like"));
+    expect(result.current.canSendReaction).toBe(true);
+    act(() => vi.advanceTimersByTime(299));
+    expect(send).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(1));
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith({
+      type: "reaction:send",
+      kind: "like",
+      count: 3,
+      phaseRevision: 3,
+    });
+    act(() => vi.advanceTimersByTime(3_000));
     expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("3つ送ったら最初の表示が消えるまで4つ目を送らない", () => {
-    vi.useFakeTimers();
-    const send = vi.fn(() => true);
-    const { result } = renderHook(() =>
-      useSharingReactions({
-        phase,
-        phaseRevision: 3,
-        connectionStatus: "open",
-        send,
-      }),
-    );
-    act(() => result.current.sendReaction("like"));
-    for (let index = 0; index < 2; index++) {
-      act(() => vi.advanceTimersByTime(400));
-      act(() => result.current.sendReaction("like"));
-    }
-    expect(send).toHaveBeenCalledTimes(3);
-    expect(result.current.canSendReaction).toBe(false);
-    act(() => vi.advanceTimersByTime(400));
-    act(() => result.current.sendReaction("like"));
-    expect(send).toHaveBeenCalledTimes(3);
-    act(() => vi.advanceTimersByTime(1_800));
-    expect(result.current.canSendReaction).toBe(true);
-    act(() => result.current.sendReaction("like"));
-    expect(send).toHaveBeenCalledTimes(4);
-  });
-
-  it("工程が更新されて表示が消えたら、3つの送信上限も解除する", () => {
-    vi.useFakeTimers();
-    const send = vi.fn(() => true);
-    const { result, rerender } = renderHook(
-      ({ revision }) =>
-        useSharingReactions({
-          phase,
-          phaseRevision: revision,
-          connectionStatus: "open",
-          send,
-        }),
-      { initialProps: { revision: 3 } },
-    );
-    for (let index = 0; index < 3; index++) {
-      act(() => result.current.sendReaction("like"));
-      act(() => vi.advanceTimersByTime(400));
-    }
-    expect(result.current.canSendReaction).toBe(false);
-    rerender({ revision: 4 });
-    expect(result.current.canSendReaction).toBe(true);
-    act(() => result.current.sendReaction("like"));
-    expect(send).toHaveBeenCalledTimes(4);
-  });
-
-  it("工程更新後も直前の送信から400msは送信を待つ", () => {
-    vi.useFakeTimers();
-    const send = vi.fn(() => true);
-    const { result, rerender } = renderHook(
-      ({ revision }) =>
-        useSharingReactions({
-          phase,
-          phaseRevision: revision,
-          connectionStatus: "open",
-          send,
-        }),
-      { initialProps: { revision: 3 } },
-    );
-    act(() => result.current.sendReaction("like"));
-    act(() => vi.advanceTimersByTime(100));
-    act(() =>
-      result.current.applyMessage({
-        type: "phase:updated",
-        phase,
-        phaseRevision: 4,
-      } as ServerMessage),
-    );
-    rerender({ revision: 4 });
-    expect(result.current.canSendReaction).toBe(false);
-    act(() => result.current.sendReaction("like"));
-    expect(send).toHaveBeenCalledTimes(1);
-    act(() => vi.advanceTimersByTime(300));
-    expect(result.current.canSendReaction).toBe(true);
-    act(() => result.current.sendReaction("like"));
-    expect(send).toHaveBeenLastCalledWith({
-      type: "reaction:send",
-      kind: "like",
-      phaseRevision: 4,
+  it("種類を変えた連打も、押した順に間隔を空けて1通ずつ送る", () => {
+    const { send, result } = setup();
+    act(() => {
+      result.current.sendReaction("like");
+      result.current.sendReaction("question");
+      result.current.sendReaction("clap");
+      result.current.sendReaction("question");
     });
+    act(() => vi.advanceTimersByTime(300));
+    expect(send).toHaveBeenCalledTimes(2);
+    act(() => vi.advanceTimersByTime(300));
+    expect(send.mock.calls.map(([message]) => message)).toEqual([
+      { type: "reaction:send", kind: "like", phaseRevision: 3 },
+      { type: "reaction:send", kind: "question", count: 2, phaseRevision: 3 },
+      { type: "reaction:send", kind: "clap", phaseRevision: 3 },
+    ]);
   });
 
-  it.each(["操作停止", "再接続", "snapshot"] as const)(
-    "%sの後も同じ工程の3件上限を維持する",
+  it("どれだけ速く押しても、1通の回数は上限で止める", () => {
+    const { send, result } = setup();
+    act(() => {
+      for (let n = 0; n < 50; n++) result.current.sendReaction("like");
+    });
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ count: 6 }),
+    );
+  });
+
+  it.each(["工程更新", "操作停止", "切断", "snapshot"] as const)(
+    "%sで、まだ送っていない連打を捨てる",
     (interruption) => {
-      vi.useFakeTimers();
-      const send = vi.fn(() => true);
-      const { result, rerender } = renderHook(
-        ({
-          blocked,
-          connectionStatus,
-        }: {
-          blocked: boolean;
-          connectionStatus: "open" | "closed";
-        }) =>
-          useSharingReactions({
-            phase,
-            phaseRevision: 3,
-            blocked,
-            connectionStatus,
-            send,
-          }),
-        { initialProps: { blocked: false, connectionStatus: "open" } },
-      );
-      for (let index = 0; index < 3; index++) {
-        act(() => result.current.sendReaction("like"));
-        act(() => vi.advanceTimersByTime(400));
-      }
-      if (interruption === "snapshot") {
+      const { send, result, rerender } = setup();
+      act(() => {
+        result.current.sendReaction("like");
+        result.current.sendReaction("like");
+      });
+      if (interruption === "snapshot")
         act(() =>
           result.current.applyMessage({
             type: "snapshot",
@@ -236,48 +152,41 @@ describe("useSharingReactions", () => {
             phaseRevision: 3,
           } as ServerMessage),
         );
-      } else {
+      else
         rerender({
+          revision: interruption === "工程更新" ? 4 : 3,
           blocked: interruption === "操作停止",
-          connectionStatus: interruption === "再接続" ? "closed" : "open",
+          connectionStatus: interruption === "切断" ? "closed" : "open",
         });
-        rerender({ blocked: false, connectionStatus: "open" });
-      }
-      expect(result.current.canSendReaction).toBe(false);
-      act(() => result.current.sendReaction("like"));
-      expect(send).toHaveBeenCalledTimes(3);
-      act(() => vi.advanceTimersByTime(1_800));
-      expect(result.current.canSendReaction).toBe(true);
-      act(() => result.current.sendReaction("like"));
-      expect(send).toHaveBeenCalledTimes(4);
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(send).toHaveBeenCalledTimes(1);
     },
   );
 
-  it("同じ送信者のいいねは3つまで表示し、別の送信者の枠は残す", () => {
-    const { result } = renderHook(() =>
-      useSharingReactions({
-        phase,
-        phaseRevision: 3,
-        connectionStatus: "open",
-        send: vi.fn(),
-      }),
-    );
-    act(() => {
-      for (let index = 0; index < 4; index++)
-        result.current.applyMessage({ ...event, id: `reaction-${index}` });
-      result.current.applyMessage({
-        ...event,
-        id: "another-account",
-        senderId: "33333333-3333-4333-8333-333333333333",
-      });
+  it("工程更新後も直前の送信からの間隔を守り、新しい工程の世代で送る", () => {
+    const { send, result, rerender } = setup();
+    act(() => result.current.sendReaction("like"));
+    act(() => vi.advanceTimersByTime(100));
+    rerender({ revision: 4, blocked: false, connectionStatus: "open" });
+    act(() => result.current.sendReaction("like"));
+    expect(send).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(200));
+    expect(send).toHaveBeenLastCalledWith({
+      type: "reaction:send",
+      kind: "like",
+      phaseRevision: 4,
     });
-    expect(result.current.reactions).toHaveLength(4);
-    expect(result.current.reactions.map((reaction) => reaction.id)).toEqual([
-      "reaction-0",
-      "reaction-1",
-      "reaction-2",
-      "another-account",
-    ]);
+  });
+
+  it("画面を離れたら、まとめていた連打を送らない", () => {
+    const { send, result, unmount } = setup();
+    act(() => {
+      result.current.sendReaction("like");
+      result.current.sendReaction("like");
+    });
+    unmount();
+    vi.advanceTimersByTime(1_000);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("受信したいいねを3秒だけ表示し、同じイベントを重複表示しない", () => {
@@ -322,7 +231,7 @@ describe("useSharingReactions", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("大量に届いても直近の6件に絞り、工程更新で古い反応を消す", () => {
+  it("大量に届いても同じ種類は1つに合わせ、工程更新で古い反応を消す", () => {
     const { result } = renderHook(() =>
       useSharingReactions({
         phase,
@@ -339,7 +248,12 @@ describe("useSharingReactions", () => {
           senderId: `account-${n % 3}`,
         });
     });
-    expect(result.current.reactions).toHaveLength(6);
+    expect(result.current.reactions).toEqual([
+      expect.objectContaining({
+        count: 20,
+        senderIds: ["account-0", "account-1", "account-2"],
+      }),
+    ]);
     act(() =>
       result.current.applyMessage({
         type: "phase:updated",

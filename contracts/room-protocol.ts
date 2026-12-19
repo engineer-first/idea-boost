@@ -88,7 +88,10 @@ import {
   RecipeConsultStateSchema,
 } from "./recipe-consult";
 import { RoomNameSchema } from "./room-name";
-import { SharingReactionKindSchema } from "./sharing-reactions";
+import {
+  SharingReactionCountSchema,
+  SharingReactionKindSchema,
+} from "./sharing-reactions";
 import { SkippedStepsSchema } from "./skipped-steps";
 import { StartPhaseSchema } from "./start-phase";
 import {
@@ -562,6 +565,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("reaction:send"),
     kind: SharingReactionKindSchema,
+    // 連打をまとめた回数。1回なら省く。
+    count: SharingReactionCountSchema.optional(),
     phaseRevision: z.int().nonnegative(),
   }),
   z.strictObject({
@@ -1302,6 +1307,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     id: z.guid(),
     senderId: ProtocolUserIdSchema,
     kind: SharingReactionKindSchema,
+    // 連打をまとめた回数。1回なら省く。
+    count: SharingReactionCountSchema.optional(),
     phaseRevision: z.int().nonnegative(),
   }),
   z.object({

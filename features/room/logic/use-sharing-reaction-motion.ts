@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { createBurst, emitParticles } from "./particle-burst";
 
 type ActiveMotion = {
   button: HTMLButtonElement;
@@ -16,7 +17,8 @@ const previewFrames: Keyframe[] = [
 ];
 const pressFrames: Keyframe[] = [
   { transform: rest },
-  { transform: "translateY(0px) scale(0.94)" },
+  { transform: "translateY(0px) scale(0.78)", offset: 0.3 },
+  { transform: "translateY(-2px) scale(1.16)", offset: 0.65 },
   { transform: rest },
 ];
 
@@ -72,10 +74,26 @@ export function useSharingReactionMotion(disabled: boolean): {
     const image = button.querySelector("img");
     if (!image?.animate) return;
     const animation = image.animate(pressed ? pressFrames : previewFrames, {
-      duration: pressed ? 120 : 240,
+      duration: pressed ? 220 : 240,
       easing: "ease-out",
     });
     active.current = { button, animation, pressed };
+    if (pressed) {
+      // 配信の往復を待たず、押した手元ですぐ小さく跳ねさせる。
+      const box = image.getBoundingClientRect();
+      emitParticles(
+        createBurst({
+          x: box.left + box.width / 2,
+          y: box.top,
+          count: 2,
+          speed: 280,
+          size: 18,
+          life: 0.6,
+          upward: true,
+          shapes: [{ kind: "image", image }],
+        }),
+      );
+    }
     animation.onfinish = () => {
       if (active.current?.animation === animation) active.current = null;
     };
