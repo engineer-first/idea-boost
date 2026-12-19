@@ -11,7 +11,7 @@ import { LandingIssueStart } from "./landing-issue-start";
 
 /**
  * 1 画面目。ページの地をそのままボードにし、見出しの下の付箋に困りごとを書いて始める。
- * まわりでは仲間の付箋が出てきて、カーソルが動く（飾り。読み上げない）。
+ * 横では、アプリの盤面で困りごとが問い・案・票を経て 1 つに決まるまでを一度だけ実演する（飾り。読み上げない）。
  */
 export function LandingHeroSection({
   entry,
