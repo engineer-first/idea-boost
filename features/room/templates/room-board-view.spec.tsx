@@ -363,6 +363,36 @@ describe("2-1のキャラクターによる問いのヒント", () => {
     expect(props.onAddPrivateNote).toHaveBeenCalledExactlyOnceWith(question);
   });
 
+  it("問いのヒントを使った後に開くと、使った組の次の3語から始まる", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    setup({
+      phase: buildPhaseStep(1, 2),
+      hmwDecidedIssue: "睡眠不足で眠たい",
+    });
+    const openHints = () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "問いのヒントを開く" }),
+      );
+      return within(screen.getByRole("dialog", { name: "問いのヒント" }));
+    };
+
+    const first = openHints();
+    fireEvent.click(first.getByRole("button", { name: "別の3つ" }));
+    fireEvent.click(first.getByRole("button", { name: "減らす" }));
+    fireEvent.click(first.getByRole("button", { name: "この問いにする" }));
+    // 書き出しの演出が終わると、キャラクターは付け直される。
+    act(() => vi.advanceTimersByTime(2_000));
+
+    const second = openHints();
+    expect(second.getByRole("button", { name: "回避" })).toBeInTheDocument();
+    expect(
+      second.queryByRole("button", { name: "減らす" }),
+    ).not.toBeInTheDocument();
+  });
+
   it.each([buildPhaseStep(2, 2), buildPhaseStep(1, 3)])(
     "2-1以外の工程ではキャラクターの問いヒントを表示しない（%j）",
     (phase) => {

@@ -12,7 +12,9 @@ export type HmwHintNudge = {
   showNudge: boolean;
   hasBeenShown: boolean;
   cycle: number;
-  restart: () => void;
+  /** 次に開いたとき、最初に見せる3語の組。 */
+  wordGroupIndex: number;
+  restart: (nextWordGroupIndex?: number) => void;
   markActivity: () => void;
   setComposing: (composing: boolean) => void;
   dismiss: () => void;
@@ -45,6 +47,7 @@ export function useHmwHintNudge({
   const [notice, setNotice] = useState<string | null>(null);
   const [seenScope, setSeenScope] = useState<string | null>(null);
   const [cycle, setCycle] = useState(0);
+  const [wordGroupIndex, setWordGroupIndex] = useState(0);
 
   useEffect(() => {
     const storageKey = `hmw-hint-nudge:${scope}`;
@@ -126,29 +129,34 @@ export function useHmwHintNudge({
     }
   }, [scope]);
 
-  const restart = useCallback(() => {
-    clock.current = {
-      scope,
-      cycle: cycle + 1,
-      elapsed: 0,
-      idle: 0,
-      composing: clock.current.scope === scope && clock.current.composing,
-      seen: false,
-    };
-    setNotice(null);
-    setSeenScope(null);
-    try {
-      sessionStorage.removeItem(`hmw-hint-nudge:${scope}`);
-    } catch {
-      /* 保存できない場合も、この画面では次の呼びかけを待てる。 */
-    }
-    setCycle((current) => current + 1);
-  }, [scope, cycle]);
+  const restart = useCallback(
+    (nextWordGroupIndex = 0) => {
+      clock.current = {
+        scope,
+        cycle: cycle + 1,
+        elapsed: 0,
+        idle: 0,
+        composing: clock.current.scope === scope && clock.current.composing,
+        seen: false,
+      };
+      setNotice(null);
+      setSeenScope(null);
+      try {
+        sessionStorage.removeItem(`hmw-hint-nudge:${scope}`);
+      } catch {
+        /* 保存できない場合も、この画面では次の呼びかけを待てる。 */
+      }
+      setWordGroupIndex(nextWordGroupIndex);
+      setCycle((current) => current + 1);
+    },
+    [scope, cycle],
+  );
 
   return {
     showNudge: enabled && notice === scope,
     hasBeenShown: seenScope === scope,
     cycle,
+    wordGroupIndex,
     restart,
     markActivity,
     setComposing,
