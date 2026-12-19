@@ -3,6 +3,7 @@ import {
   getInitialIdeaMapSizeLevel,
   isIdeaValueFeasibilityMapCoordinate,
 } from "../../contracts/board";
+import { DEMO_NOTICE_MS } from "../../contracts/demo-room";
 import {
   firstFlowPhase,
   isGroupingLockedStep,
@@ -54,6 +55,7 @@ import { syncRoomAlarm } from "./alarms";
 import { getBoardMode } from "./board-mode-store";
 import { isRoomClosed } from "./completed-rooms";
 import { clearDecision, getDecision } from "./decisions";
+import { isDemoRoom, placeDemoIdeas } from "./demo-room-store";
 import { clearUsedNoteDragIds } from "./drag-operations";
 import {
   getFlowSteps,
@@ -380,6 +382,9 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "free-investment:close":
     case "room:board-mode":
     case "room:start-phase":
+    // デモの見本は、今のステップで入れてよいかを demo-room.ts が確かめる。
+    case "demo:setup":
+    case "demo:fill":
     case "room:board-features":
     case "room:note-style":
     case "member:rename":
@@ -834,13 +839,14 @@ async function startAdvanceNotice(
   runoffCandidateIds?: readonly string[],
 ): Promise<void> {
   // 予告の長さは、きっかけ・ステップ・移動先によらず ADVANCE_NOTICE_MS の 1 つだけ。
+  // 展示のデモだけは待ち時間を短くする。
   const now = Date.now();
   const notice: AdvanceNotice = {
     noticeId: crypto.randomUUID(),
     phaseRevision: getPhaseRevision(ctx.sql),
     trigger,
     initiatorUserId,
-    endsAt: now + ADVANCE_NOTICE_MS,
+    endsAt: now + (isDemoRoom(ctx.sql) ? DEMO_NOTICE_MS : ADVANCE_NOTICE_MS),
     durationMs: ADVANCE_NOTICE_MS,
     ...(runoffCandidateIds ? { runoff: true as const } : {}),
   };
@@ -915,6 +921,8 @@ export async function reconcileAdvanceNotice(
     return false;
   if (
     options.votesJustCompleted &&
+    // 展示のデモは、票が入ったところを見せてから進行役が進める。
+    !isDemoRoom(ctx.sql) &&
     isVotingStep(phase) &&
     !isVotesNoticeHeld(ctx.sql, getPhaseRevision(ctx.sql))
   ) {
@@ -943,7 +951,8 @@ export async function reconcileAdvanceNotice(
   )
     return false;
   // 共有の時間切れは発表者の交代に使う（sharing.ts）。工程は進めない。
-  if (timer.status === "ended" && !isSharingStep(phase))
+  // 展示のデモは、説明している間に勝手に進まないよう、時間切れでは進めない。
+  if (timer.status === "ended" && !isSharingStep(phase) && !isDemoRoom(ctx.sql))
     await startAdvanceNotice(ctx, "timer", null);
   return false;
 }
@@ -1123,9 +1132,17 @@ async function commitAdvance(
     // つないだ AI の付箋は発表を待たずに盤面へ出す（ADR 0055）。発表順には AI の席を入れない。
     // 参加者も接続中も 1 人のルームは、その人の付箋も発表なしで出し、一巡したことにする（ADR 0037）。
     if (isSharingStep(next) && !isSharingStep(current)) {
+      // 展示のデモは、全員の付箋を発表なしで出す。
       const soloUserId = getSoloUserId(ctx);
-      shareAiNotesOnStepEntry(ctx.sql, next, soloUserId);
-      if (soloUserId !== null) completeSharingWithoutTurns(ctx.sql);
+      const demo = isDemoRoom(ctx.sql);
+      const sharedUserIds = demo
+        ? listMembers(ctx.sql).map(({ userId }) => userId)
+        : soloUserId === null
+          ? []
+          : [soloUserId];
+      shareAiNotesOnStepEntry(ctx.sql, next, sharedUserIds);
+      if (demo && isIdeaSharingStep(next)) placeDemoIdeas(ctx.sql);
+      if (demo || soloUserId !== null) completeSharingWithoutTurns(ctx.sql);
     }
     if (crossesPhaseBoundary) {
       clearUsedNoteDragIds(ctx.sql);

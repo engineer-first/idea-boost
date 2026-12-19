@@ -20,6 +20,7 @@ import type {
   OutcomeItemPosition,
   RoomContinuation,
 } from "@/contracts/canvas-continuation";
+import type { DemoRoom } from "@/contracts/demo-room";
 import type { FlowSteps } from "@/contracts/flow-steps";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
@@ -113,6 +114,8 @@ export type UseRoomStateResult = {
   boardMode: BoardMode;
   // 始めるフェーズ（課題から／アイデアから）。
   startPhase: StartPhase;
+  // 展示のデモのルーム。ふつうのルームでは null、snapshot が届く前は undefined。
+  demo: DemoRoom | null | undefined;
   strokes: BoardStroke[];
   shapes: BoardShape[];
   images: BoardImage[];
@@ -171,6 +174,7 @@ export function useRoomState(options: {
   const [flowSteps, setFlowSteps] = useState<FlowSteps | null>(null);
   const [boardMode, setBoardMode] = useState<BoardMode>(DEFAULT_BOARD_MODE);
   const [startPhase, setStartPhase] = useState<StartPhase>(DEFAULT_START_PHASE);
+  const [demo, setDemo] = useState<DemoRoom | null>();
   const [strokes, setStrokes] = useState<BoardStroke[]>([]);
   const [shapes, setShapes] = useState<BoardShape[]>([]);
   const [images, setImages] = useState<BoardImage[]>([]);
@@ -285,6 +289,7 @@ export function useRoomState(options: {
       setStartPhase((current) =>
         applyStartPhaseServerMessage(current, message),
       );
+      if (message.type === "snapshot") setDemo(message.demo ?? null);
       setStrokes((current) => applyBoardStrokeServerMessage(current, message));
       setShapes((current) => applyBoardShapeServerMessage(current, message));
       setImages((current) => applyBoardImageServerMessage(current, message));
@@ -352,6 +357,7 @@ export function useRoomState(options: {
     flowSteps,
     boardMode,
     startPhase,
+    demo,
     strokes,
     shapes,
     images,

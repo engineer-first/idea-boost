@@ -3300,10 +3300,11 @@ export function RoomBoardView({
                     "calc(var(--board-mobile-phase-bottom) + var(--board-phase-hud-height, 0px) + 0.5rem)",
                   "--board-private-dock-top":
                     "max(16.5rem, calc(var(--board-timer-row-bottom, 0px) + var(--board-mobile-announcement-space, 0px)), calc(var(--board-connection-notice-bottom, 0px) + 3.5rem))",
+                  // 展示のデモの帯が上にある間は、そのぶん盤面が低い。
                   "--board-private-dock-height":
                     hasMoveHistory || connectionStatus === "open"
-                      ? "min(20rem, max(0px, calc(100dvh - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - var(--board-private-dock-top))))"
-                      : "min(20rem, max(10rem, calc(100dvh - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - 16.5rem)), max(0px, calc(100dvh - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - var(--board-private-dock-top))))",
+                      ? "min(20rem, max(0px, calc(100dvh - var(--demo-bar-height, 0px) - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - var(--board-private-dock-top))))"
+                      : "min(20rem, max(10rem, calc(100dvh - var(--demo-bar-height, 0px) - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - 16.5rem)), max(0px, calc(100dvh - var(--demo-bar-height, 0px) - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - var(--board-private-dock-top))))",
                 } as CSSProperties
               }
               // スマホ縦で下端に「引き上げて次へ」のつまみ（固定表示）を出す間は、盤面をつまみの高さだけ縮め、

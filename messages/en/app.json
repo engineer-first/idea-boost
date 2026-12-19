@@ -2216,6 +2216,27 @@
     "close": "Close",
     "apply": "Use this"
   },
+  "demoRoom": {
+    "title": "Demo",
+    "pick": "Pick a theme to start",
+    "starting": "Getting ready…",
+    "themes": {
+      "lunch": "Make campus lunch breaks easier",
+      "expo": "Make expos more fun",
+      "cooking": "Keep cooking while living alone"
+    },
+    "entry": "Try a demo",
+    "barLabel": "Demo",
+    "badge": "Sample",
+    "openQr": "Show the QR code to join",
+    "qrLabel": "QR code to join",
+    "qrCaption": "Scan to join",
+    "actions": {
+      "fill": "Add samples",
+      "next": "Next",
+      "publish": "See the outcome"
+    }
+  },
   "demoNotes": {
     "label": "Demo notes",
     "title": "Add demo notes",

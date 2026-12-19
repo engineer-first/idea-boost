@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { DemoThemeId } from "@/contracts/demo-room";
 import type { FlowSteps } from "@/contracts/flow-steps";
 import {
   getRoomRecipe,
@@ -41,6 +42,8 @@ type Options = {
   chooseFreeBoard: () => void;
   // 作るときにアイデアだけ出すを選んだ部屋で、アイデアのフェーズから始めるにする。
   chooseIdeasOnly: () => void;
+  // 展示のデモの入口から作った部屋を、デモのルームにする。
+  chooseDemo: (theme: DemoThemeId) => void;
 };
 
 // 部屋を作る画面で選んだ流れの見本（またはフリーボード）を、作った本人の開始待ちで 1 回だけ当てる。
@@ -61,6 +64,7 @@ export function useRoomRecipe({
   flowSteps,
   chooseFreeBoard,
   chooseIdeasOnly,
+  chooseDemo,
 }: Options): boolean {
   const applied = useRef(false);
   // 控えはタブのストレージにあり、サーバーの描画では読めない。読めるまでは「待っている」とする。
@@ -76,7 +80,8 @@ export function useRoomRecipe({
       !ready ||
       (!ideasOnlyReady && pending === ROOM_START_IDEAS_ONLY) ||
       (!customReady &&
-        (typeof pending === "object" || pending === ROOM_START_MIND_MAP));
+        ((typeof pending === "object" && pending.kind === "custom") ||
+          pending === ROOM_START_MIND_MAP));
     if (blocked) {
       // 状態が届いても当てられないなら、控えは残したまま、届いた設定を見せる。
       setWaiting(!loaded);
@@ -87,6 +92,10 @@ export function useRoomRecipe({
     setWaiting(false);
     const recipeId = takePendingRoomRecipe(roomId);
     if (!recipeId) return;
+    if (typeof recipeId === "object" && recipeId.kind === "demo") {
+      chooseDemo(recipeId.theme);
+      return;
+    }
     if (typeof recipeId === "object") {
       applyCustomSetup(recipeId.setup);
       return;
@@ -127,6 +136,7 @@ export function useRoomRecipe({
     flowSteps,
     chooseFreeBoard,
     chooseIdeasOnly,
+    chooseDemo,
   ]);
   return waiting;
 }

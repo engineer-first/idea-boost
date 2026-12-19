@@ -555,8 +555,9 @@ export function voteAiNote(
 export function shareAiNotesOnStepEntry(
   sql: SqlStorage,
   next: RoomPhase,
-  // 接続中が 1 人のルームでは、その人の手元の付箋も発表なしで一緒に出す（ADR 0037 の 1 人の例外）。
-  soloUserId: string | null = null,
+  // 手元の付箋も発表なしで一緒に出す人。接続中が 1 人のルームの本人（ADR 0037 の 1 人の例外）と、
+  // 展示のデモの全員。
+  sharedUserIds: readonly string[] = [],
 ): number {
   const notePhase = notePhaseOf(next);
   if (notePhase === null) return 0;
@@ -572,20 +573,19 @@ export function shareAiNotesOnStepEntry(
     )
     .toArray()
     .filter((row) => isAiSeatUsable(sql, row.owner_user_id, row.via));
-  const soloRows =
-    soloUserId === null
-      ? []
-      : sql
-          .exec<{ id: string; content: string }>(
-            `SELECT id, content FROM notes
-             WHERE phase = ?1 AND author_id = ?2 AND visibility = 'private' AND TRIM(content) <> ''
-             ORDER BY created_at, id`,
-            notePhase,
-            soloUserId,
-          )
-          .toArray();
+  const memberRows = sharedUserIds.flatMap((userId) =>
+    sql
+      .exec<{ id: string; content: string }>(
+        `SELECT id, content FROM notes
+         WHERE phase = ?1 AND author_id = ?2 AND visibility = 'private' AND TRIM(content) <> ''
+         ORDER BY created_at, id`,
+        notePhase,
+        userId,
+      )
+      .toArray(),
+  );
   // 人の付箋を先に置き、AI の付箋をその後に続ける。
-  const rows: { id: string; content: string }[] = [...soloRows, ...aiRows];
+  const rows: { id: string; content: string }[] = [...memberRows, ...aiRows];
   const updatedAt = new Date().toISOString();
   const map = isIdeaSharingStep(next);
   const footprints = map ? [] : listFreeBoardFootprints(sql, notePhase);
@@ -596,9 +596,10 @@ export function shareAiNotesOnStepEntry(
           .exec(
             `SELECT COUNT(*) AS count FROM notes n
              WHERE n.phase = ?1 AND n.visibility = 'shared'
-               AND (n.author_id = ?2 OR n.author_id IN (SELECT seat_id FROM ai_seats))`,
+               AND (n.author_id IN (SELECT value FROM json_each(?2))
+                 OR n.author_id IN (SELECT seat_id FROM ai_seats))`,
             notePhase,
-            soloUserId,
+            JSON.stringify(sharedUserIds),
           )
           .one().count,
       )

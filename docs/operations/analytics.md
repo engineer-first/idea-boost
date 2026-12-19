@@ -33,13 +33,15 @@
 
 画面閲覧だけではボタンが押されたかが分からないため、改善を決める数に使う操作はカスタムイベントで数える（2026-12-09、オーナーの依頼で、押された回数・進み具合・成功失敗を足す方針にした）。足すのは定時まとめで使う数に絞り、クリックの自動収集は今後も使わない。
 
+展示のデモ（`/demo`・デモのルーム・その QR から来た端末）で見て回った分には、どのイベントにも `demo: true` が付く（`lib/analytics/demo-session.ts`）。印は同じタブの続きに残り、ホームへ戻るかふつうのルームを開くと外れる。流入・作成・完了を数えるときは `coalesce(toString(properties.demo), '') != 'true'` で除く。サーバーが記録した完了の数を見るときは、テーマが「デモ：」で始まるルームがデモ。
+
 カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない（例外は `video` の公開している YouTube の動画 ID だけ）。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`experiment`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
 
 ルームの作り方と音声入力が使われているかを見るイベント：
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `room_create_submitted` | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`。LP の 1 画面目の付箋に書いた困りごとを書き換えずに作ったときだけ `from`：`landing`（同じタブの控えから 1 回だけ。ホームで書き換えたテーマでは付けない） |
+| `room_create_submitted` | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`・`demo`（展示のデモ）。LP の 1 画面目の付箋に書いた困りごとを書き換えずに作ったときだけ `from`：`landing`（同じタブの控えから 1 回だけ。ホームで書き換えたテーマでは付けない） |
 | `voice_input_pressed` | マイクのボタンを押した | `action`：`start`（聞き始める）・`stop`（止める）・`cancel`（認識データの取得中に取り消す） |
 | `voice_input_started` | マイクの許可が済み、聞き始めた | なし |
 | `voice_input_note_added` | 声で入力欄に足した文が残ったまま、付箋として出した | なし |
