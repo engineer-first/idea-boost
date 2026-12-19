@@ -1,11 +1,11 @@
 "use client";
 
 import { BookOpen, Lightbulb } from "lucide-react";
-import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { type Ref, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BoardSheet } from "./board-sheet";
+import { Hirame } from "./hirame";
 
 export type BoardHintButtonProps = {
   /** 先生のヒント（広い画面で吹き出しに出す文）。無いときは null。 */
@@ -78,15 +78,7 @@ export function BoardHintButton({
           }}
         >
           <div className="flex items-start gap-3">
-            <Image
-              src="/room/teacher.webp"
-              width={118}
-              height={139}
-              alt=""
-              aria-hidden="true"
-              className="h-auto w-12 shrink-0"
-              draggable={false}
-            />
+            <Hirame className="h-auto w-14 shrink-0" />
             <p className="min-w-0 flex-1 rounded-2xl rounded-tl-sm border bg-background px-3.5 py-2.5 text-base leading-snug">
               {message ?? t("empty")}
             </p>

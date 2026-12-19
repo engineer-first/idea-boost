@@ -1,9 +1,15 @@
 "use client";
 
 import { ArrowRight, Lightbulb, PencilLine, RefreshCw, X } from "lucide-react";
-import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
-import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -21,6 +27,8 @@ import {
 import styles from "./hmw-hint-character.module.css";
 
 export type HmwHintCharacterProps = {
+  /** ヒントを差し出すキャラクターの絵。盤面に 1 匹だけ居るよう、盤面側から渡す。 */
+  character?: ReactNode;
   decidedIssue: string | null;
   onUseQuestion: (question: string) => void;
   disabled?: boolean;
@@ -49,6 +57,7 @@ function ThoughtCloud() {
 }
 
 export function HmwHintCharacter({
+  character,
   decidedIssue,
   onUseQuestion,
   disabled = false,
@@ -130,14 +139,7 @@ export function HmwHintCharacter({
             className={styles.trigger}
           >
             <span className={styles.characterHalo} aria-hidden="true" />
-            <Image
-              src="/landing/mood-g.webp"
-              alt=""
-              width={80}
-              height={77}
-              className={styles.characterImage}
-              draggable={false}
-            />
+            <span className={styles.characterImage}>{character}</span>
           </button>
         </PopoverTrigger>
         <PopoverContent

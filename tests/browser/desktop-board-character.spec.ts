@@ -57,10 +57,12 @@ describe.each(sizes([1280, 800], [1024, 768], [768, 1024]))(
         await page.evaluate(() => document.fonts.ready);
         const bubble = page.getByTestId("board-character-bubble");
         await bubble.waitFor();
-        // 登場の拡大が終わってから測る。
+        // ひらめが飛び出して着地し、登場の拡大が終わってから測る（1秒ほどかかる）。
         await expect
-          .poll(() =>
-            bubble.evaluate((element) => getComputedStyle(element).transform),
+          .poll(
+            () =>
+              bubble.evaluate((element) => getComputedStyle(element).transform),
+            { timeout: 3000 },
           )
           .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
         await page.waitForTimeout(300);
@@ -99,8 +101,10 @@ describe.each(sizes([1280, 800], [1024, 768], [768, 1024]))(
         const bubble = page.getByTestId("board-character-bubble");
         await bubble.waitFor();
         await expect
-          .poll(() =>
-            bubble.evaluate((element) => getComputedStyle(element).transform),
+          .poll(
+            () =>
+              bubble.evaluate((element) => getComputedStyle(element).transform),
+            { timeout: 3000 },
           )
           .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
         await page.waitForTimeout(300);
@@ -135,8 +139,10 @@ describe.each(sizes([1280, 800], [1180, 820], [1024, 768], [768, 1024]))(
         const bubble = page.getByTestId("board-character-bubble");
         await bubble.waitFor();
         await expect
-          .poll(() =>
-            bubble.evaluate((element) => getComputedStyle(element).transform),
+          .poll(
+            () =>
+              bubble.evaluate((element) => getComputedStyle(element).transform),
+            { timeout: 3000 },
           )
           .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
         await page.waitForTimeout(300);
