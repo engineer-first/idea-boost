@@ -1,0 +1,227 @@
+/* LP のモットー。淡い地に、6 つの流儀を実演のカードで並べる。 */
+.band {
+  padding: 72px 24px 88px;
+  background: var(--lp-surface);
+}
+.inner {
+  max-width: 1072px;
+  margin: auto;
+}
+/* 見出しの最後の言葉は、キャラクターが 1 文字ずつ紙で持つ。紙の文字は前の言葉とほぼ同じ大きさにする */
+.heading {
+  --holder-size: min(210px, calc((100vw - 48px) / 3.2));
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.word {
+  display: flex;
+  margin-top: 12px;
+}
+.holder {
+  position: relative;
+  flex: none;
+  width: var(--holder-size);
+  margin-inline: calc(var(--holder-size) * -0.13);
+  rotate: -3deg;
+}
+.holder:nth-child(even) {
+  rotate: 3deg;
+}
+.holder[data-holder="b"] {
+  margin-inline: calc(var(--holder-size) * -0.03);
+}
+.letter {
+  position: absolute;
+  top: 64%;
+  left: 50%;
+  font-size: calc(var(--holder-size) * 0.32);
+  line-height: 1;
+  letter-spacing: 0;
+  translate: -50% -50%;
+}
+.holder[data-holder="c"] .letter {
+  top: 57%;
+}
+
+.grid {
+  display: grid;
+  gap: 48px 24px;
+  margin-top: 40px;
+}
+.title {
+  margin-top: 18px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  word-break: auto-phrase;
+}
+.prevents {
+  margin-top: 4px;
+  color: var(--lp-body);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* 実演の置き場。読み込む前から高さを取り、後から出ても下を動かさない。
+   盤面は枠からはみ出させ、見せたい所だけを大きく切り取る */
+.demo {
+  --demo-width: 136%;
+  --demo-left: 5%;
+  --demo-top: 7%;
+  position: relative;
+  aspect-ratio: 16 / 11;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--ib-color-primary-soft);
+  color: var(--ib-color-ink);
+}
+.demo [role="img"] {
+  text-align: left;
+}
+.demo[data-kind="react"] {
+  --demo-width: 112%;
+  --demo-left: 0%;
+}
+.demo[data-kind="decide"] {
+  --demo-width: 176%;
+  --demo-left: 8%;
+  --demo-top: 12%;
+}
+.demo[data-kind="deadline"] {
+  --demo-width: 100%;
+  --demo-left: 0%;
+  --demo-top: 8%;
+}
+.write,
+.react {
+  position: absolute;
+  inset: 0;
+}
+.question > div {
+  width: max-content;
+  container-type: normal;
+  zoom: 1.5;
+}
+/* 見本の盤面は自分の枠と地を持つので、カードの地に溶かす */
+.demo > div:has(> [data-shape]),
+.demo > div > div:has(> [data-shape]) {
+  position: absolute;
+  top: var(--demo-top);
+  left: var(--demo-left);
+  width: var(--demo-width);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* 1. 付箋は見ている前で 1 枚ずつ書かれる */
+.write[data-status="wait"] [data-slot="sticky-note"] {
+  opacity: 0;
+}
+.write[data-status="play"] [data-slot="sticky-note"] {
+  animation: motto-appear 0.35s var(--lp-ease) both;
+}
+.write[data-status="play"] [data-slot="sticky-note"]:nth-child(1) {
+  animation-delay: 0.3s;
+}
+.write[data-status="play"] [data-slot="sticky-note"]:nth-child(2) {
+  animation-delay: 1.2s;
+}
+.write[data-status="play"] [data-slot="sticky-note"]:nth-child(3) {
+  animation-delay: 2.1s;
+}
+@keyframes motto-appear {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* 2. 押せるリアクションは、縮めずに盤面の下へ置く */
+.choices {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+  box-shadow: var(--elevation-tool);
+  translate: -50% 0;
+}
+
+/* 4. 時計を、盤面と同じ倍率で重ねる */
+.overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.clock {
+  position: absolute;
+  right: 40px;
+  bottom: 32px;
+  display: grid;
+  justify-items: center;
+  zoom: 2.2;
+}
+.clockTime {
+  z-index: 1;
+  margin-top: -8px;
+  padding: 0 6px;
+  border: 1px solid var(--ib-color-ink);
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.clock[data-urgency="final"] .clockTime {
+  border-color: var(--ib-color-danger);
+  background: var(--ib-color-danger-soft);
+  color: var(--ib-color-danger-text);
+}
+
+/* 5. 流れの絵 */
+.question {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+@media (min-width: 640px) {
+  .heading {
+    font-size: 56px;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .band {
+    padding: 120px 40px 136px;
+  }
+  /* 1 行に並べ、1200px より狭い幅では文字とキャラクターを一緒に縮める */
+  .heading {
+    --holder-size: min(210px, calc((100vw - 140px) / 5.1));
+    display: flex;
+    align-items: flex-end;
+    gap: 36px;
+    font-size: calc(var(--holder-size) * 0.305);
+    white-space: pre;
+  }
+  .word {
+    margin-top: 0;
+  }
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 64px 24px;
+    margin-top: 64px;
+  }
+}

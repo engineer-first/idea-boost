@@ -21,10 +21,16 @@ export type SharingReactionDisplayProps = {
     slot: number;
     kind: SharingReactionKind;
   }>;
+  /**
+   * 浮かべる枠（position を持つ要素）。渡すと画面全体ではなくその中に収める（LP の実演）。
+   * 枠がまだ無い間は null を渡す。
+   */
+  container?: HTMLElement | null;
 };
 
 export function SharingReactionDisplay({
   reactions,
+  container,
 }: SharingReactionDisplayProps) {
   const t = useTranslations("app.boardReaction") as (key: string) => string;
   const displayRef = useRef<HTMLDivElement>(null);
@@ -79,12 +85,18 @@ export function SharingReactionDisplay({
       setPositions(next);
   }, [reactions, positions]);
 
-  if (reactions.length === 0 || typeof document === "undefined") return null;
+  if (
+    reactions.length === 0 ||
+    container === null ||
+    typeof document === "undefined"
+  )
+    return null;
 
   return createPortal(
     <div
       ref={displayRef}
       className={styles.display}
+      data-contained={container !== undefined || undefined}
       role="status"
       aria-label={t("received")}
       aria-live="polite"
@@ -123,6 +135,6 @@ export function SharingReactionDisplay({
         </span>
       ))}
     </div>,
-    document.body,
+    container ?? document.body,
   );
 }

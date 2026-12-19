@@ -24,4 +24,18 @@ describe("SharingReactionDisplay", () => {
       );
     },
   );
+
+  it("置き場を渡すと、画面全体ではなくその枠の中に浮かべる", () => {
+    const { container } = render(<div data-testid="frame" />);
+    const frame = screen.getByTestId("frame");
+    render(
+      <SharingReactionDisplay
+        container={frame}
+        reactions={[{ id: "in-frame", kind: "like", slot: 0 }]}
+      />,
+    );
+    expect(container).toContainElement(
+      screen.getByRole("img", { name: "いいね" }),
+    );
+  });
 });
