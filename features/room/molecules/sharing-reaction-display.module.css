@@ -14,6 +14,16 @@
   user-select: none;
 }
 
+/* 枠の中に浮かべるとき（LP の実演）。大きさと上る高さを、画面ではなく枠に合わせる。 */
+.display[data-contained] {
+  --reaction-size: 3.5rem;
+  --reaction-travel: 100cqh;
+  position: absolute;
+  left: 8px;
+  width: calc(100% - 16px);
+  container-type: size;
+}
+
 .reaction {
   --reaction-entry-angle: -10deg;
   --reaction-pop-angle: 8deg;
@@ -21,7 +31,7 @@
   --reaction-pop-scale: 1.1;
   --reaction-hop: -3px;
   --reaction-rise: calc(
-    50dvh -
+    var(--reaction-travel, 50dvh) -
     var(--reaction-envelope) /
     2 -
     8px -

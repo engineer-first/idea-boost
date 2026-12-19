@@ -1,0 +1,225 @@
+/* LP のモットー。前後の淡い節の間に濃い地を 1 つだけ挟み、白い盤面を浮かせる。 */
+.band {
+  padding: 88px 24px 96px;
+  background: var(--ib-color-ink);
+  color: var(--ib-color-surface);
+}
+.inner {
+  max-width: 1072px;
+  margin: auto;
+}
+.label {
+  color: var(--lp-brand-yellow);
+  font-size: 16px;
+  font-weight: 700;
+}
+.heading {
+  margin-top: 16px;
+  font-size: clamp(40px, 11vw, 96px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.phrase {
+  display: block;
+}
+.columns {
+  margin-top: 72px;
+}
+.toc {
+  display: none;
+}
+.list {
+  display: grid;
+  gap: 72px;
+}
+.itemTitle {
+  margin-bottom: 20px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: auto-phrase;
+}
+
+.item {
+  position: relative;
+}
+/* 実演の置き場。読み込む前から盤面（720:440）と下の行の高さを取り、後から出ても下の節を動かさない */
+.demo {
+  --demo-foot: 0px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  color: var(--ib-color-ink);
+}
+.demo[data-kind="share"] {
+  --demo-foot: 64px;
+}
+.demo[data-kind="vote"] {
+  --demo-foot: 60px;
+}
+.demo::before,
+.demo > * {
+  grid-area: 1 / 1;
+}
+.demo::before {
+  content: "";
+  padding-bottom: calc(440 / 720 * 100% + var(--demo-foot));
+}
+
+/* 1. 付箋は見ている前で 1 枚ずつ書かれる */
+.write[data-status="wait"] [data-slot="sticky-note"] {
+  opacity: 0;
+}
+.write[data-status="play"] [data-slot="sticky-note"] {
+  animation: motto-write 0.35s var(--lp-ease) both;
+}
+.write[data-status="play"] [data-slot="sticky-note"]:nth-child(1) {
+  animation-delay: 0.3s;
+}
+.write[data-status="play"] [data-slot="sticky-note"]:nth-child(2) {
+  animation-delay: 1.2s;
+}
+.write[data-status="play"] [data-slot="sticky-note"]:nth-child(3) {
+  animation-delay: 2.1s;
+}
+@keyframes motto-write {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* 2. リアクションは盤面の中だけに浮かべる */
+.reactions {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--ib-rounded-lg);
+}
+.choices {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin: 16px auto 0;
+  padding: 6px 12px;
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+}
+
+/* 3. 投票中か、終わったか */
+.voteState {
+  width: fit-content;
+  margin: 16px auto 0;
+  padding: 10px 20px;
+  border-radius: var(--ib-rounded-full);
+  background: color-mix(in srgb, var(--ib-color-surface) 16%, transparent);
+  color: var(--ib-color-surface);
+  font-weight: 700;
+  transition:
+    background-color 0.35s var(--lp-ease),
+    color 0.35s var(--lp-ease);
+}
+.voteState[data-done] {
+  background: var(--ib-color-surface);
+  color: var(--ib-color-ink);
+}
+
+/* 4. 時計と予告の帯を、盤面と同じ倍率で重ねる */
+.overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.notice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+}
+.clock {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  display: grid;
+  justify-items: center;
+  zoom: 1.5;
+}
+.clockTime {
+  margin-top: -8px;
+  padding: 0 6px;
+  border: 1px solid var(--ib-color-ink);
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  z-index: 1;
+}
+.clock[data-urgency="final"] .clockTime {
+  border-color: var(--ib-color-danger);
+  background: var(--ib-color-danger-soft);
+  color: var(--ib-color-danger-text);
+}
+
+@media (min-width: 1024px) {
+  .band {
+    padding: 144px 40px 160px;
+  }
+  .columns {
+    display: grid;
+    grid-template-columns: 364px minmax(0, 1fr);
+    gap: 48px;
+    margin-top: 112px;
+  }
+  /* 左の一覧を留め、今の 1 つだけを白く大きく見せる */
+  .toc {
+    position: sticky;
+    top: calc(50vh - 140px);
+    display: grid;
+    gap: 8px;
+    align-self: start;
+  }
+  .tocLink {
+    padding-block: 12px;
+    color: color-mix(in srgb, var(--ib-color-surface) 55%, var(--ib-color-ink));
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.4;
+    word-break: auto-phrase;
+    transition:
+      color 0.35s var(--lp-ease),
+      font-size 0.35s var(--lp-ease);
+  }
+  .tocLink:hover {
+    color: var(--ib-color-surface);
+  }
+  .tocLink[aria-current] {
+    color: var(--ib-color-surface);
+    font-size: 27px;
+  }
+  .tocLink:focus-visible {
+    outline: 2px solid var(--lp-brand-yellow);
+    outline-offset: 4px;
+  }
+  .list {
+    gap: 160px;
+  }
+  /* 見出しは左の一覧が見せる。読み上げには残す */
+  .itemTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tocLink,
+  .voteState {
+    transition: none;
+  }
+}

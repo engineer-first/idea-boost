@@ -27,6 +27,16 @@
       "error": "Enter the six-character code (letters and numbers).",
       "open": "Join with code"
     },
+    "motto": {
+      "label": "The Idea Boost motto",
+      "heading": ["The loudest voice", "doesn't win."],
+      "items": [
+        "Write alone first.",
+        "Share it. Cheer it on.",
+        "Votes stay anonymous.",
+        "Deadlines move you on."
+      ]
+    },
     "stepsHeading": ["Don't rush to ideas.", "Start with a question."],
     "flowStory": {
       "more": "More about the flow and features",
