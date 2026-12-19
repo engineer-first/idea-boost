@@ -1334,7 +1334,7 @@
     }
   },
   "boardFlow": {
-    "followingView": "あなたの視点がフォローされています",
+    "followingView": "みんなもこの画面を見ています",
     "followingPresenter": "{name}さんをフォロー中",
     "stopFollowing": "フォローを外す",
     "followPresenter": "発表者をフォロー",
