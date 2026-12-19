@@ -1714,7 +1714,6 @@ export function RoomBoardView({
       stepGuideSettled,
   });
   // 1 度に出す知らせは 1 枚。重なったら、今から動く人への「あなたの番です！」を出す。
-  const boardAlert = ownTurnAlert ? "yourTurn" : timerAlert;
   const voteRemaining = {
     subjective: Math.max(
       0,
@@ -1879,6 +1878,12 @@ export function RoomBoardView({
     advanceNotice.notice.phaseRevision === phaseRevision
       ? advanceNotice.notice
       : null;
+  // 時間切れの予告の帯は「時間になりました」も伝えるので、同じ知らせを中央に重ねて帯の文を隠さない。
+  const boardAlert = ownTurnAlert
+    ? "yourTurn"
+    : timerAlert === "timeUp" && shownAdvanceNotice !== null
+      ? null
+      : timerAlert;
   // 決選投票に回せる付箋（今のフェーズの共有の付箋。除外したものも選び直せる）。
   const runoffNotes = confirmedNotes.filter(
     (note) => note.visibility === "shared",

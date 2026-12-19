@@ -4362,6 +4362,44 @@ describe("RoomBoardView", () => {
       ).not.toBeInTheDocument();
     });
 
+    it("時間切れの予告が出ている間は、同じ知らせと「＋1分」を帯のほかに重ねて出さない", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const { props, rerender } = setup({
+        phase: buildPhaseStep(1),
+        phaseRevision: 3,
+        members,
+        timer: { status: "running", endsAt: 60_000, durationMs: 60_000 },
+      });
+      act(() => vi.advanceTimersByTime(60_000));
+      const ended = { status: "ended", durationMs: 60_000 } as const;
+      rerender(<TestBoardView {...props} timer={ended} />);
+      expect(screen.getByTestId("board-alert")).toBeInTheDocument();
+
+      rerender(
+        <TestBoardView
+          {...props}
+          timer={ended}
+          advanceNotice={{
+            notice: {
+              ...notice,
+              trigger: "timer",
+              initiatorUserId: null,
+              endsAt: 65_000,
+            },
+            serverOffsetMs: 0,
+          }}
+        />,
+      );
+      expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /[+＋]1分/ })).toHaveLength(
+        1,
+      );
+    });
+
     it("工程の更新番号が違う予告は出さない", () => {
       setup({
         phase: buildPhaseStep(2),

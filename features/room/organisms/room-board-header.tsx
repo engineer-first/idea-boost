@@ -909,6 +909,9 @@ export function RoomBoardHeader({
     !outcomePublished &&
     (phase.kind === "step" || phase.kind === "free") &&
     !canCompleteSharing;
+  // 時間切れの予告の帯にも「＋1分」があるので、右上のものは見えなくする。
+  // 下の書く欄がタイマーの高さを見て並ぶので、外さずに場所だけ残す。
+  const hidesTimer = advanceNoticeActive && timer.status === "ended";
   const timerProps = {
     timer,
     serverOffsetMs: timerServerOffsetMs,
@@ -1707,15 +1710,20 @@ export function RoomBoardHeader({
             </Popover>
           </fieldset>
           {showsTimer && phase.kind !== "free" ? (
-            isPhoneBoard ? (
-              <RoomTimerGauge {...timerProps} />
-            ) : (
-              <RoomTimer
-                {...timerProps}
-                // 2軸マップはボードの上にあり、全体表示で右上のタイマーの下へ入れない。
-                fitEdge={usesIdeaMapViewport ? "right" : undefined}
-              />
-            )
+            <div
+              className="contents"
+              style={hidesTimer ? { visibility: "hidden" } : undefined}
+            >
+              {isPhoneBoard ? (
+                <RoomTimerGauge {...timerProps} />
+              ) : (
+                <RoomTimer
+                  {...timerProps}
+                  // 2軸マップはボードの上にあり、全体表示で右上のタイマーの下へ入れない。
+                  fitEdge={usesIdeaMapViewport ? "right" : undefined}
+                />
+              )}
+            </div>
           ) : null}
           {/* 通常の接続案内1行を予約し、同期完了で個人入力を動かさない。 */}
           {connectionStatus !== "open" ||
