@@ -1,37 +1,37 @@
 import type { SharingReactionKind } from "@/contracts/sharing-reactions";
-import type { SharingReactionDisplayProps } from "./sharing-reaction-display";
+import {
+  addSharingReaction,
+  SHARING_REACTION_LAYOUTS,
+  type SharingReactionItem,
+} from "../logic/sharing-reaction-crowd";
 
-const SENDERS = [
-  { name: "あなた", color: "yellow" },
-  { name: "あおい", color: "blue" },
-  { name: "はると", color: "pink" },
-  { name: "ゆい", color: "green" },
-  { name: "そら", color: "purple" },
-  { name: "りん", color: "red" },
-] as const;
-
-export function buildReactionSenders(
-  count: number,
-  from = 0,
-): SharingReactionDisplayProps["reactions"][number]["senders"] {
-  return Array.from({ length: count }, (_, index) => {
-    const order = (from + index) % SENDERS.length;
-    return {
-      userId: `99999999-9999-4999-8999-00000000000${order}`,
-      ...SENDERS[order],
-    };
-  });
-}
-
+/** 1通ずつ届いたときの並びを作る。count は1通にまとめた連打の回数。 */
 export function buildSharingReactionDisplayFixture(
-  count = 1,
-  kinds: readonly SharingReactionKind[] = ["like"],
-): SharingReactionDisplayProps["reactions"] {
-  return Array.from({ length: count }, (_, slot) => ({
-    id: `preview-reaction-${slot}`,
-    slot,
-    count: 1,
-    senders: buildReactionSenders(1, slot),
-    kind: kinds[slot % kinds.length] ?? "like",
-  }));
+  messages = 1,
+  {
+    kinds = ["like"],
+    count,
+    layout = "wide",
+  }: {
+    kinds?: readonly SharingReactionKind[];
+    count?: number;
+    layout?: keyof typeof SHARING_REACTION_LAYOUTS;
+  } = {},
+): SharingReactionItem[] {
+  return Array.from({ length: messages }).reduce<SharingReactionItem[]>(
+    (items, _, index) =>
+      addSharingReaction(
+        items,
+        {
+          type: "reaction:received",
+          id: `preview-reaction-${index}`,
+          kind: kinds[index % kinds.length] ?? "like",
+          count,
+          phaseRevision: 1,
+        },
+        0,
+        SHARING_REACTION_LAYOUTS[layout],
+      ),
+    [],
+  );
 }

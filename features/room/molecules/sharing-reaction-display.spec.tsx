@@ -1,10 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { SharingReactionDisplay } from "./sharing-reaction-display";
-import {
-  buildReactionSenders,
-  buildSharingReactionDisplayFixture,
-} from "./sharing-reaction-display.fixture";
+import { buildSharingReactionDisplayFixture } from "./sharing-reaction-display.fixture";
+
+const pictures = () =>
+  Array.from(document.querySelectorAll<HTMLImageElement>("[data-sprite]"));
 
 describe("SharingReactionDisplay", () => {
   it.each([
@@ -18,7 +18,7 @@ describe("SharingReactionDisplay", () => {
     (kind, label) => {
       render(
         <SharingReactionDisplay
-          reactions={buildSharingReactionDisplayFixture(1, [kind])}
+          reactions={buildSharingReactionDisplayFixture(1, { kinds: [kind] })}
         />,
       );
       const reaction = screen.getByRole("img", { name: label });
@@ -29,46 +29,34 @@ describe("SharingReactionDisplay", () => {
     },
   );
 
-  const [reaction] = buildSharingReactionDisplayFixture();
-  const label = () => screen.getByTestId("reaction-label");
-
-  it("1人の反応には名前を出し、1回のうちは数を出さない", () => {
+  it("連打した回数だけ絵を並べ、読み上げは1度だけにする", () => {
     render(
       <SharingReactionDisplay
-        reactions={[{ ...reaction, senders: buildReactionSenders(1, 1) }]}
+        reactions={buildSharingReactionDisplayFixture(1, { count: 5 })}
       />,
     );
-    expect(label()).toHaveTextContent(/^あおい$/);
+    expect(pictures()).toHaveLength(5);
+    expect(screen.getAllByRole("img", { name: "いいね" })).toHaveLength(1);
   });
 
-  it("連打した数を名前の横に出す", () => {
+  it("どれだけ届いても、名前も回数も文字で出さない", () => {
     render(
       <SharingReactionDisplay
-        reactions={[
-          { ...reaction, count: 12, senders: buildReactionSenders(1, 1) },
-        ]}
+        reactions={buildSharingReactionDisplayFixture(40, { count: 6 })}
       />,
     );
-    expect(label()).toHaveTextContent("あおい×12");
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+    expect(screen.queryByTestId("avatar")).not.toBeInTheDocument();
   });
 
-  it("複数人が合わさったら、名前の代わりに3人までの顔と残りの人数を出す", () => {
+  it("数を増やせない分を、絵の大きさで出す", () => {
     render(
       <SharingReactionDisplay
-        reactions={[
-          { ...reaction, count: 6, senders: buildReactionSenders(6) },
-        ]}
+        reactions={buildSharingReactionDisplayFixture(40, { count: 6 })}
       />,
     );
-    expect(screen.getAllByTestId("avatar")).toHaveLength(3);
-    expect(label()).toHaveTextContent("+3×6");
-  });
-
-  it("送った人が退出していたら、名前を出さず反応だけを残す", () => {
-    render(
-      <SharingReactionDisplay reactions={[{ ...reaction, senders: [] }]} />,
-    );
-    expect(screen.getByRole("img", { name: "いいね" })).toBeVisible();
-    expect(screen.queryByTestId("reaction-label")).not.toBeInTheDocument();
+    expect(pictures()).toHaveLength(18);
+    for (const picture of pictures())
+      expect(Number(picture.style.scale)).toBeGreaterThan(1.2);
   });
 });

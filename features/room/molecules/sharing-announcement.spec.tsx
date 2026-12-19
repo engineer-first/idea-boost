@@ -59,3 +59,19 @@ describe("SharingAnnouncement の「パスする」を押した後のフォー�
     expect(document.activeElement).toBe(other);
   });
 });
+
+describe("SharingAnnouncement の中のリアクション", () => {
+  it("ボタンの上では、名前付きのカーソルを配信しない範囲にする", () => {
+    render(
+      <SharingAnnouncement
+        member={first}
+        reactions={<button type="button">拍手を送る</button>}
+      />,
+    );
+    expect(
+      screen
+        .getByRole("button", { name: "拍手を送る" })
+        .closest("[data-cursor-private='true']"),
+    ).not.toBeNull();
+  });
+});

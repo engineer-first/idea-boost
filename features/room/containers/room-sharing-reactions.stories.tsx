@@ -12,7 +12,6 @@ import {
 import {
   buildRoomSharingReactionEvent,
   buildRoomSharingReactionsFixture,
-  reactionMembers,
 } from "./room-sharing-reactions.fixture";
 
 type PreviewProps = Omit<
@@ -42,10 +41,7 @@ function RoomSharingReactionsPreview({ disabled, ...args }: PreviewProps) {
         <div className="absolute bottom-4 left-4 rounded-xl border bg-background p-1 shadow-lg shadow-black/5">
           <RoomSharingReactionControls disabled={disabled} />
         </div>
-        <RoomSharingReactionDisplay
-          members={reactionMembers}
-          currentUserId={reactionMembers[0].userId}
-        />
+        <RoomSharingReactionDisplay />
       </div>
     </RoomSharingReactions>
   );

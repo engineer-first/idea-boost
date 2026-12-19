@@ -47,6 +47,7 @@ import {
   NOTE_COMMENT_OTHERS_FIXTURE,
 } from "../molecules/note-comment.fixture";
 import { SharingReactionDisplay } from "../molecules/sharing-reaction-display";
+import { buildSharingReactionDisplayFixture } from "../molecules/sharing-reaction-display.fixture";
 import {
   getBoardFitInsets,
   RoomBoardView,
@@ -745,9 +746,7 @@ describe("共有中のいいねの表示", () => {
         phase: buildPhaseStep(2, phase),
         sharingReactionDisplay: (
           <SharingReactionDisplay
-            reactions={[
-              { id: ME, kind: "like", slot: 0, count: 1, senders: [] },
-            ]}
+            reactions={buildSharingReactionDisplayFixture()}
           />
         ),
       });
@@ -765,7 +764,7 @@ describe("共有中のいいねの表示", () => {
       phase: buildPhaseStep(2),
       sharingReactionDisplay: (
         <SharingReactionDisplay
-          reactions={[{ id: ME, kind: "like", slot: 0, count: 1, senders: [] }]}
+          reactions={buildSharingReactionDisplayFixture()}
         />
       ),
     });

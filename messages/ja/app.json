@@ -1598,7 +1598,6 @@
   "boardReaction": {
     "label": "リアクション",
     "choose": "リアクションを選ぶ",
-    "you": "あなた",
     "received": "届いたリアクション",
     "like": "いいね",
     "clap": "拍手",

@@ -14,49 +14,30 @@
   user-select: none;
 }
 
-/* 横 3 列 × 縦 2 段の置き場。大きく育っても隣と重ならない幅を 1 つずつ持つ。 */
+/* 1つずつ自分の列を上がり、上がりきった所で弾ける。位置 --x・--y は 0〜1。 */
 .reaction {
   --reaction-entry-angle: -10deg;
   --reaction-pop-angle: 8deg;
   --reaction-rebound-angle: -6deg;
   --reaction-pop-scale: 1.1;
   --reaction-hop: -3px;
-  --reaction-size: clamp(2.75rem, 19cqw, 5rem);
-  --column: 1;
-  --rest: 34dvh;
+  --reaction-size: clamp(2.125rem, 14cqw, 3.75rem);
+  /* いちばん大きいとき（1.6倍）でも、端の列が範囲からはみ出さない幅を両側に取る。 */
+  --reaction-inset: calc(var(--reaction-size) * 0.8);
+  /* 列ごとに弾ける高さを変え、横一列にそろえない。 */
+  --rise: calc(52dvh + 14dvh * var(--y) + 9dvh * sin(var(--x) * 9));
   position: absolute;
   bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  left: calc(100cqw / 3 * var(--column));
-  width: calc(100cqw / 3);
-  transform: translateY(calc(var(--rest) * -1));
-  animation: rise-reaction 1800ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
-}
-
-/* 付箋と道具の列にかかりにくい所から順に使う。 */
-.reaction[data-slot-index="1"],
-.reaction[data-slot-index="2"],
-.reaction[data-slot-index="3"] {
-  --rest: 57dvh;
-}
-
-.reaction[data-slot-index="2"],
-.reaction[data-slot-index="5"] {
-  --column: 0;
-}
-
-.reaction[data-slot-index="3"],
-.reaction[data-slot-index="4"] {
-  --column: 2;
-}
-
-/* スマホ幅では 3 列に割ると小さすぎるので、縦 1 列に積む。 */
-@container (max-width: 220px) {
-  .reaction,
-  .reaction[data-slot-index] {
-    --column: 0;
-    --rest: calc(16dvh + 12.5dvh * var(--slot));
-    width: 100cqw;
-  }
+  left: calc(
+    var(--reaction-inset) +
+    (100cqw - var(--reaction-inset) * 2) *
+    var(--x) -
+    var(--reaction-size) /
+    2
+  );
+  width: var(--reaction-size);
+  animation: rise-reaction 2800ms cubic-bezier(0.35, 0.5, 0.7, 0.85)
+    var(--delay) both;
 }
 
 .reaction[data-kind="clap"] {
@@ -90,17 +71,8 @@
   --reaction-hop: 0px;
 }
 
-.body {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-}
-
-/* 育ったときの高さを先に取り、名前の札を動かさない。 */
 .picture {
   display: grid;
-  width: calc(var(--reaction-size) * 1.6);
-  height: calc(var(--reaction-size) * 1.6);
   place-items: end center;
 }
 
@@ -109,60 +81,8 @@
   max-width: none;
   height: auto;
   transform-origin: bottom center;
-  animation: reaction-gesture 1400ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
-}
-
-.label {
-  display: inline-flex;
-  max-width: 100cqw;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--background);
-  box-shadow: var(--shadow-tool);
-  color: var(--foreground);
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-
-.name {
-  overflow: hidden;
-  max-width: min(6rem, calc(100cqw / 3 - 3.25rem));
-  text-overflow: ellipsis;
-}
-
-.avatars {
-  display: inline-flex;
-  align-items: center;
-}
-
-.avatars > * + * {
-  margin-left: -8px;
-}
-
-.avatars > .more {
-  margin-left: 2px;
-}
-
-.count {
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 1 列の幅が狭いとき、札が隣にかからないよう残りの人数を省く。 */
-@container (max-width: 380px) {
-  .avatars > .more {
-    display: none;
-  }
-}
-
-@container (max-width: 220px) {
-  .name {
-    max-width: calc(100cqw - 3.5rem);
-  }
+  animation: reaction-gesture 1400ms cubic-bezier(0.2, 0.7, 0.3, 1) var(--delay)
+    both;
 }
 
 @keyframes rise-reaction {
@@ -170,12 +90,16 @@
     opacity: 0;
     transform: translateY(0);
   }
-  14% {
+  8% {
     opacity: 1;
   }
-  100% {
+  94% {
     opacity: 1;
-    transform: translateY(calc(var(--rest) * -1));
+    transform: translateY(calc(var(--rise) * -1));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--rise) * -1)) scale(1.25);
   }
 }
 
@@ -201,15 +125,21 @@
   }
 }
 
-@keyframes fade-in-reaction {
-  from {
+@keyframes fade-reaction {
+  0%,
+  100% {
     opacity: 0;
+  }
+  8%,
+  88% {
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .reaction {
-    animation: fade-in-reaction 200ms ease-out both;
+    bottom: calc(8dvh + 62dvh * var(--y));
+    animation: fade-reaction 2800ms ease-out var(--delay) both;
   }
 
   .image {

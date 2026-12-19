@@ -24,13 +24,11 @@ export const sharingReactionHandlers: MessageHandlers<"reaction:send"> = {
       return;
     }
     if (!ctx.broadcaster.reserveReaction(ctx.ws)) return;
-    // 本文・票・座標・表示名を含めず、保存・再送しない。
-    // 上限の判定に使う送信者IDは、クライアント要求ではなく認証済みの値を使う。
+    // 匿名にするため、送った人を示す値は何も載せない。本文・票・座標も含めず、保存・再送しない。
     ctx.broadcaster.broadcastReaction(
       {
         type: "reaction:received",
         id: crypto.randomUUID(),
-        senderId: ctx.userId,
         kind: message.kind,
         ...(message.count === undefined ? {} : { count: message.count }),
         phaseRevision: message.phaseRevision,

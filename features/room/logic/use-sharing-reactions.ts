@@ -18,8 +18,10 @@ import {
 import type { RoomScreenConnectionStatus } from "./connection-status";
 import {
   addSharingReaction,
-  type SharingReactionStack,
-} from "./sharing-reaction-stacks";
+  SHARING_REACTION_LAYOUTS,
+  type SharingReactionItem,
+} from "./sharing-reaction-crowd";
+import { usePhoneBoard } from "./use-wide-board";
 
 export type SharingReactionControls = {
   disabled: boolean;
@@ -27,7 +29,7 @@ export type SharingReactionControls = {
 };
 
 export type UseSharingReactionsResult = {
-  reactions: SharingReactionStack[];
+  reactions: SharingReactionItem[];
   canSendReaction: boolean;
   sendReaction: (kind: SharingReactionKind) => void;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -46,7 +48,8 @@ export function useSharingReactions({
   blocked?: boolean;
   send: (message: ClientMessage) => boolean | undefined;
 }): UseSharingReactionsResult {
-  const [reactions, setReactions] = useState<SharingReactionStack[]>([]);
+  const [reactions, setReactions] = useState<SharingReactionItem[]>([]);
+  const layout = SHARING_REACTION_LAYOUTS[usePhoneBoard() ? "phone" : "wide"];
   // 間隔の中で押した分。種類ごとに数をまとめ、押した順に1通ずつ送る。
   const pendingRef = useRef(new Map<SharingReactionKind, number>());
   const lastSentAtRef = useRef<number | null>(null);
@@ -178,10 +181,10 @@ export function useSharingReactions({
       )
         return;
       setReactions((current) =>
-        addSharingReaction(current, message, receivedAt),
+        addSharingReaction(current, message, receivedAt, layout),
       );
     },
-    [dropPending],
+    [dropPending, layout],
   );
 
   return {

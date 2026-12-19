@@ -7,7 +7,6 @@ const phase = { kind: "step", phase: 1, step: 2 } as const;
 const event = {
   type: "reaction:received",
   id: "11111111-1111-4111-8111-111111111111",
-  senderId: "22222222-2222-4222-8222-222222222222",
   kind: "like",
   phaseRevision: 3,
 } as const;
@@ -231,7 +230,7 @@ describe("useSharingReactions", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("大量に届いても同じ種類は1つに合わせ、工程更新で古い反応を消す", () => {
+  it("大量に届いても上限の数で止め、工程更新で古い反応を消す", () => {
     const { result } = renderHook(() =>
       useSharingReactions({
         phase,
@@ -245,15 +244,9 @@ describe("useSharingReactions", () => {
         result.current.applyMessage({
           ...event,
           id: `reaction-${n}`,
-          senderId: `account-${n % 3}`,
         });
     });
-    expect(result.current.reactions).toEqual([
-      expect.objectContaining({
-        count: 20,
-        senderIds: ["account-0", "account-1", "account-2"],
-      }),
-    ]);
+    expect(result.current.reactions).toHaveLength(18);
     act(() =>
       result.current.applyMessage({
         type: "phase:updated",
