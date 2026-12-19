@@ -22,6 +22,11 @@ type Story = StoryObj<typeof meta>;
 // スマホ縦には ⌘V で貼る操作が無いので出さない（欄の一文で「画像」へ案内する）。
 export const Default: Story = { name: "戻ってきた盤面" };
 
+export const Placing: Story = {
+  name: "貼った画面を置いている",
+  args: { placing: true },
+};
+
 export const WithPanel: Story = {
   name: "依頼文の欄を開いたまま",
   args: { panelOpen: true },

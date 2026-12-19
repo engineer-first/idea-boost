@@ -3146,6 +3146,7 @@ export function RoomBoard({
       {freeBoardPhase && stitchPrompt.pasteGuide && !isPhoneBoard ? (
         <StitchPasteGuide
           panelOpen={stitchPrompt.open}
+          placing={boardImages.pending > 0}
           onDismiss={stitchPrompt.dismissPasteGuide}
         />
       ) : null}
