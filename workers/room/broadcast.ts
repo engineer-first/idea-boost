@@ -14,11 +14,7 @@ import {
   WS_CLOSE_AUTH_REQUIRED_REASON,
 } from "../../contracts/room-protocol";
 import { SessionExpiresAtSchema } from "../../contracts/session";
-import {
-  SHARING_REACTION_DURATION_MS,
-  SHARING_REACTION_INTERVAL_MS,
-  SHARING_REACTION_MAX_PER_ACCOUNT,
-} from "../../contracts/sharing-reactions";
+import { SHARING_REACTION_MIN_GAP_MS } from "../../contracts/sharing-reactions";
 import { visibleTo } from "../visibility";
 
 // WS 接続ごとに serializeAttachment で永続化する状態。
@@ -43,14 +39,8 @@ export type ActiveDragOwner = {
 };
 
 export class RoomBroadcaster {
-  // 再接続で制限が消えないよう、3秒以内の送信履歴を接続ではなく本人に紐づける。
-  private readonly reactionsByUser = new Map<
-    string,
-    {
-      lastReactionAt: number;
-      activeReactions: { sentAt: number; phaseRevision: number }[];
-    }
-  >();
+  // 再接続や別のタブで制限が消えないよう、最後に送った時刻を接続ではなく本人に紐づける。
+  private readonly lastReactionAtByUser = new Map<string, number>();
 
   // 最後に中継した発表者の視点。入り直した接続へ、発表者が動かすのを待たずに渡す。
   // ハイバネーションで消えてもよい（その時は発表者が次に動かしたときに届く）。
@@ -352,33 +342,15 @@ export class RoomBroadcaster {
     });
   }
 
-  reserveReaction(socket: WebSocket, phaseRevision: number): boolean {
+  reserveReaction(socket: WebSocket): boolean {
     const now = Date.now();
     const sender = socket.deserializeAttachment() as SocketAttachment;
-    for (const [userId, history] of this.reactionsByUser) {
-      history.activeReactions = history.activeReactions.filter(
-        (reaction) => reaction.sentAt + SHARING_REACTION_DURATION_MS > now,
-      );
-      if (
-        history.activeReactions.length === 0 &&
-        now - history.lastReactionAt >= SHARING_REACTION_INTERVAL_MS
-      )
-        this.reactionsByUser.delete(userId);
+    for (const [userId, sentAt] of this.lastReactionAtByUser) {
+      if (now - sentAt >= SHARING_REACTION_MIN_GAP_MS)
+        this.lastReactionAtByUser.delete(userId);
     }
-    const history = this.reactionsByUser.get(sender.userId);
-    const activeReactions = (history?.activeReactions ?? []).filter(
-      (reaction) => reaction.phaseRevision === phaseRevision,
-    );
-    if (
-      activeReactions.length >= SHARING_REACTION_MAX_PER_ACCOUNT ||
-      (history !== undefined &&
-        now - history.lastReactionAt < SHARING_REACTION_INTERVAL_MS)
-    )
-      return false;
-    this.reactionsByUser.set(sender.userId, {
-      lastReactionAt: now,
-      activeReactions: [...activeReactions, { sentAt: now, phaseRevision }],
-    });
+    if (this.lastReactionAtByUser.has(sender.userId)) return false;
+    this.lastReactionAtByUser.set(sender.userId, now);
     return true;
   }
 

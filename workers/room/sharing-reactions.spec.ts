@@ -196,7 +196,7 @@ describe("共有中のリアクション", () => {
     }
   });
 
-  it("種類を変えて複数接続から送っても4件目は配信せず、3秒後に再び送れる", async () => {
+  it("種類や接続を変えても200ms以内の続きは配信せず、間隔を空ければ何度でも送れる", async () => {
     const { roomId, owner, member, revision } = await setup();
     const second = await connectRoomAs(listener, roomId);
     await second.next();
@@ -230,15 +230,19 @@ describe("共有中のリアクション", () => {
         try {
           const kinds = ["like", "question", "clap", "insight"];
           for (let index = 0; index < kinds.length; index++) {
-            vi.setSystemTime(start + index * 400);
+            vi.setSystemTime(start + index * 200);
             await send(senders[index % 2], kinds[index]);
           }
-          expect(count()).toBe(3);
-          await send(recipient);
           expect(count()).toBe(4);
-          vi.setSystemTime(start + 3_000);
+          vi.setSystemTime(start + 799);
           await send(senders[0], "surprised");
+          await send(senders[1], "surprised");
+          expect(count()).toBe(4);
+          await send(recipient);
           expect(count()).toBe(5);
+          vi.setSystemTime(start + 800);
+          await send(senders[0], "surprised");
+          expect(count()).toBe(6);
         } finally {
           wire.mockRestore();
           vi.useRealTimers();
@@ -252,17 +256,12 @@ describe("共有中のリアクション", () => {
   });
 
   it.each([
+    { limit: "200ms間隔", sentAt: [0], reconnectAt: 199, availableAt: 200 },
     {
-      limit: "400ms間隔",
-      sentAt: [0],
-      reconnectAt: 100,
-      availableAt: 400,
-    },
-    {
-      limit: "同時3件",
-      sentAt: [0, 400, 800],
-      reconnectAt: 1_200,
-      availableAt: 3_000,
+      limit: "続けて送った後の200ms間隔",
+      sentAt: [0, 200, 400],
+      reconnectAt: 599,
+      availableAt: 600,
     },
   ])("切断して再接続しても「$limit」の制限を維持する", async (scenario) => {
     const { roomId, owner, member, revision } = await setup();
@@ -363,7 +362,36 @@ describe("共有中のリアクション", () => {
     }
   });
 
-  it("工程変更で同時表示件数をリセットし、400msの送信間隔は維持する", async () => {
+  it("まとめた回数を全員へそのまま届け、上限を超える回数は断る", async () => {
+    const { owner, member, revision } = await setup();
+    try {
+      const send = (count: number) =>
+        member.ws.send(
+          JSON.stringify({
+            type: "reaction:send",
+            kind: "clap",
+            count,
+            phaseRevision: revision,
+          }),
+        );
+      send(7);
+      expect(await member.next()).toMatchObject({
+        type: "error",
+        code: "invalid-message",
+      });
+      send(6);
+      expect(await nextOfType(owner, "reaction:received")).toMatchObject({
+        kind: "clap",
+        count: 6,
+        senderId: listener.sub,
+      });
+    } finally {
+      owner.close();
+      member.close();
+    }
+  });
+
+  it("工程を変えても、直前の送信からの間隔は維持する", async () => {
     const { roomId, owner, member, revision } = await setup();
     try {
       await runInRoomDO(roomId, async (instance, state) => {
@@ -393,7 +421,7 @@ describe("共有中のリアクション", () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         try {
           for (let index = 0; index < 3; index++) {
-            vi.setSystemTime(start + index * 400);
+            vi.setSystemTime(start + index * 200);
             await send(revision);
           }
           expect(count()).toBe(3);
@@ -406,10 +434,10 @@ describe("共有中のリアクション", () => {
               .exec("SELECT phase_revision FROM room_state WHERE id=1")
               .one().phase_revision,
           );
-          vi.setSystemTime(start + 1_199);
+          vi.setSystemTime(start + 599);
           await send(nextRevision);
           expect(count()).toBe(3);
-          vi.setSystemTime(start + 1_200);
+          vi.setSystemTime(start + 600);
           await send(nextRevision);
           expect(count()).toBe(4);
         } finally {

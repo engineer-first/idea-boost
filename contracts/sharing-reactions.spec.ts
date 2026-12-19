@@ -78,4 +78,30 @@ describe("共有中のリアクションの送受信", () => {
       ).toBe(false);
     },
   );
+
+  it("まとめた回数は、省略・1・上限まで受け付ける", () => {
+    for (const count of [undefined, 1, 6])
+      expect(ClientMessageSchema.safeParse({ ...request, count }).success).toBe(
+        true,
+      );
+  });
+
+  it.each([0, -1, 1.5, 7, 1_000_000, "3", null])(
+    "回数に %s は送れず、配信でも受け取らない",
+    (count) => {
+      expect(ClientMessageSchema.safeParse({ ...request, count }).success).toBe(
+        false,
+      );
+      expect(
+        ServerMessageSchema.safeParse({
+          type: "reaction:received",
+          id: "22222222-2222-4222-8222-222222222222",
+          senderId: "11111111-1111-4111-8111-111111111111",
+          kind: "like",
+          phaseRevision: 3,
+          count,
+        }).success,
+      ).toBe(false);
+    },
+  );
 });

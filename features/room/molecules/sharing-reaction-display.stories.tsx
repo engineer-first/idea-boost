@@ -6,7 +6,10 @@ import {
   SHARING_REACTION_MAX_VISIBLE,
 } from "@/contracts/sharing-reactions";
 import { SharingReactionDisplay } from "./sharing-reaction-display";
-import { buildSharingReactionDisplayFixture } from "./sharing-reaction-display.fixture";
+import {
+  buildReactionSenders,
+  buildSharingReactionDisplayFixture,
+} from "./sharing-reaction-display.fixture";
 
 const meta = {
   title: "Room/SharingReactionDisplay",
@@ -60,6 +63,64 @@ export const AllKinds: Story = {
 
 export const SingleQuestion: Story = {
   args: { reactions: buildSharingReactionDisplayFixture(1, ["question"]) },
+};
+
+const [single] = buildSharingReactionDisplayFixture();
+
+/** 1人が押し続けて育った形。 */
+export const Combo: Story = {
+  args: { reactions: [{ ...single, count: 24 }] },
+};
+
+/** 6人の拍手が合わさった形。 */
+export const ManyPeople: Story = {
+  args: {
+    reactions: [
+      {
+        ...single,
+        kind: "clap",
+        count: 18,
+        senders: buildReactionSenders(6),
+      },
+    ],
+  },
+};
+
+/** 全種類が最大まで育っても、隣と重ならない。 */
+export const AllGrown: Story = {
+  args: {
+    reactions: buildSharingReactionDisplayFixture(
+      SHARING_REACTION_MAX_VISIBLE,
+      SHARING_REACTION_KINDS,
+    ).map((reaction) => ({
+      ...reaction,
+      count: 99,
+      senders: buildReactionSenders(6),
+    })),
+  },
+};
+
+/** 押すたびに弾む・しぶきが飛ぶ動き。 */
+export const Growing: Story = {
+  render: function Growing() {
+    const [count, setCount] = useState(1);
+    return (
+      <div className="p-4">
+        <Button onClick={() => setCount((current) => current + 1)}>
+          重ねる
+        </Button>
+        <SharingReactionDisplay
+          reactions={[
+            {
+              ...single,
+              count,
+              senders: buildReactionSenders(Math.min(6, Math.ceil(count / 3))),
+            },
+          ]}
+        />
+      </div>
+    );
+  },
 };
 
 export const Empty: Story = {

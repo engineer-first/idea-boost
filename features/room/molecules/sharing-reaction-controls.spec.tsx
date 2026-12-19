@@ -201,50 +201,28 @@ describe("SharingReactionControls", () => {
     expect(onSendReaction).toHaveBeenCalledTimes(2);
   });
 
-  it("400ms以内と3件上限の待機中は送らず、解除後は同じバーから再送できる", () => {
+  it("連打してもボタンを止めず、まとめて送った後も同じバーから続けられる", () => {
     vi.useFakeTimers();
     const send = vi.fn(() => true);
     render(<ControlsWithSendLimit send={send} />);
     fireEvent.click(screen.getByRole("button", { name: "リアクション" }));
     const like = screen.getByRole("button", { name: "いいねを送る" });
     act(() => like.focus());
-    fireEvent.click(like);
+    for (let n = 0; n < 3; n++) fireEvent.click(like);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(like).toBeEnabled();
-    expect(like).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(like);
-    expect(send).toHaveBeenCalledTimes(1);
-
-    act(() => vi.advanceTimersByTime(399));
-    fireEvent.click(like);
-    expect(send).toHaveBeenCalledTimes(1);
-    act(() => vi.advanceTimersByTime(1));
+    expect(like).toHaveAttribute("aria-disabled", "false");
     expect(like).toHaveFocus();
-    fireEvent.click(like);
+    act(() => vi.advanceTimersByTime(300));
     expect(send).toHaveBeenCalledTimes(2);
-    act(() => vi.advanceTimersByTime(400));
-    fireEvent.click(like);
-    expect(send).toHaveBeenCalledTimes(3);
-
-    act(() => vi.advanceTimersByTime(400));
-    fireEvent.click(like);
-    expect(send).toHaveBeenCalledTimes(3);
-    act(() => vi.advanceTimersByTime(1_799));
-    fireEvent.click(like);
-    expect(send).toHaveBeenCalledTimes(3);
-    act(() => vi.advanceTimersByTime(1));
-    expect(like).toHaveFocus();
-    fireEvent.click(like);
-    expect(send).toHaveBeenCalledTimes(4);
     expect(send).toHaveBeenLastCalledWith({
       type: "reaction:send",
       kind: "like",
+      count: 2,
       phaseRevision: 3,
     });
-    fireEvent.keyDown(like, { key: "Escape" });
-    expect(
-      screen.queryByRole("button", { name: "いいねを送る" }),
-    ).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.click(like);
+    expect(send).toHaveBeenCalledTimes(3);
   });
 
   it("送信できないときはバーを開いて送信できない", () => {

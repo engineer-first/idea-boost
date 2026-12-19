@@ -11,21 +11,15 @@ import type { RoomPhase } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import {
   canSendSharingReaction,
-  SHARING_REACTION_DURATION_MS,
   SHARING_REACTION_INTERVAL_MS,
-  SHARING_REACTION_MAX_PER_ACCOUNT,
-  SHARING_REACTION_MAX_VISIBLE,
+  SHARING_REACTION_MAX_COUNT,
   type SharingReactionKind,
 } from "@/contracts/sharing-reactions";
 import type { RoomScreenConnectionStatus } from "./connection-status";
-
-export type SharingReaction = {
-  id: string;
-  senderId: string;
-  kind: SharingReactionKind;
-  slot: number;
-  expiresAt: number;
-};
+import {
+  addSharingReaction,
+  type SharingReactionStack,
+} from "./sharing-reaction-stacks";
 
 export type SharingReactionControls = {
   disabled: boolean;
@@ -33,7 +27,7 @@ export type SharingReactionControls = {
 };
 
 export type UseSharingReactionsResult = {
-  reactions: SharingReaction[];
+  reactions: SharingReactionStack[];
   canSendReaction: boolean;
   sendReaction: (kind: SharingReactionKind) => void;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
@@ -52,13 +46,11 @@ export function useSharingReactions({
   blocked?: boolean;
   send: (message: ClientMessage) => boolean | undefined;
 }): UseSharingReactionsResult {
-  const [reactions, setReactions] = useState<SharingReaction[]>([]);
-  const [coolingDown, setCoolingDown] = useState(false);
-  const nextSlotRef = useRef(0);
-  const sentAtRef = useRef<number[]>([]);
-  const cooldownUntilRef = useRef(0);
+  const [reactions, setReactions] = useState<SharingReactionStack[]>([]);
+  // 間隔の中で押した分。種類ごとに数をまとめ、押した順に1通ずつ送る。
+  const pendingRef = useRef(new Map<SharingReactionKind, number>());
   const lastSentAtRef = useRef<number | null>(null);
-  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const contextRef = useRef({
     phase,
     phaseRevision,
@@ -68,34 +60,44 @@ export function useSharingReactions({
   const phaseKey =
     phase.kind === "step" ? `${phase.phase}-${phase.step}` : phase.kind;
 
-  const refreshSendLimit = useCallback((resetCount = false): void => {
-    const now = Date.now();
-    sentAtRef.current = resetCount
-      ? []
-      : sentAtRef.current.filter(
-          (sentAt) => sentAt + SHARING_REACTION_DURATION_MS > now,
-        );
-    // 工程変更では表示件数だけ解除し、サーバーと同じ400ms間隔を維持する。
-    cooldownUntilRef.current = Math.max(
-      lastSentAtRef.current === null
-        ? now
-        : lastSentAtRef.current + SHARING_REACTION_INTERVAL_MS,
-      sentAtRef.current.length >= SHARING_REACTION_MAX_PER_ACCOUNT
-        ? sentAtRef.current[0] + SHARING_REACTION_DURATION_MS
-        : now,
-    );
-    if (cooldownTimerRef.current !== null) {
-      clearTimeout(cooldownTimerRef.current);
-      cooldownTimerRef.current = null;
-    }
-    const remaining = cooldownUntilRef.current - now;
-    setCoolingDown(remaining > 0);
-    if (remaining > 0)
-      cooldownTimerRef.current = setTimeout(
-        () => setCoolingDown(false),
-        remaining,
-      );
+  const dropPending = useCallback((): void => {
+    pendingRef.current.clear();
+    if (flushTimerRef.current !== null) clearTimeout(flushTimerRef.current);
+    flushTimerRef.current = null;
   }, []);
+
+  const flush = useCallback((): void => {
+    if (flushTimerRef.current !== null) return;
+    const next = pendingRef.current.entries().next().value;
+    if (next === undefined) return;
+    const now = Date.now();
+    const wait =
+      lastSentAtRef.current === null
+        ? 0
+        : lastSentAtRef.current + SHARING_REACTION_INTERVAL_MS - now;
+    if (wait <= 0) {
+      const [kind, count] = next;
+      pendingRef.current.delete(kind);
+      if (
+        send({
+          type: "reaction:send",
+          kind,
+          ...(count > 1 ? { count } : {}),
+          phaseRevision: contextRef.current.phaseRevision,
+        }) === false
+      )
+        return;
+      lastSentAtRef.current = now;
+    }
+    if (pendingRef.current.size > 0)
+      flushTimerRef.current = setTimeout(
+        () => {
+          flushTimerRef.current = null;
+          flush();
+        },
+        wait > 0 ? wait : SHARING_REACTION_INTERVAL_MS,
+      );
+  }, [send]);
 
   useLayoutEffect(() => {
     const previous = contextRef.current;
@@ -110,19 +112,10 @@ export function useSharingReactions({
       connectionStatus !== "open" ||
       blocked
     ) {
-      refreshSendLimit(
-        previousKey !== phaseKey || previous.phaseRevision !== phaseRevision,
-      );
+      dropPending();
       setReactions((current) => (current.length === 0 ? current : []));
     }
-  }, [
-    phase,
-    phaseKey,
-    phaseRevision,
-    connectionStatus,
-    blocked,
-    refreshSendLimit,
-  ]);
+  }, [phase, phaseKey, phaseRevision, connectionStatus, blocked, dropPending]);
 
   useEffect(() => {
     if (reactions.length === 0) return;
@@ -140,56 +133,33 @@ export function useSharingReactions({
     return () => clearTimeout(timer);
   }, [reactions]);
 
-  useEffect(
-    () => () => {
-      if (cooldownTimerRef.current !== null)
-        clearTimeout(cooldownTimerRef.current);
-    },
-    [],
-  );
+  useEffect(() => dropPending, [dropPending]);
 
   const sendReaction = useCallback(
     (kind: SharingReactionKind): void => {
       const current = contextRef.current;
-      const now = Date.now();
-      const recentSends = sentAtRef.current.filter(
-        (sentAt) => sentAt + SHARING_REACTION_DURATION_MS > now,
-      );
       if (
         current.connectionStatus !== "open" ||
         current.blocked ||
-        !canSendSharingReaction(current.phase) ||
-        now < cooldownUntilRef.current ||
-        recentSends.length >= SHARING_REACTION_MAX_PER_ACCOUNT
+        !canSendSharingReaction(current.phase)
       )
         return;
-      if (
-        send({
-          type: "reaction:send",
-          kind,
-          phaseRevision: current.phaseRevision,
-        }) === false
-      )
-        return;
-      sentAtRef.current = [...recentSends, now];
-      lastSentAtRef.current = now;
-      refreshSendLimit();
+      pendingRef.current.set(
+        kind,
+        Math.min(
+          SHARING_REACTION_MAX_COUNT,
+          (pendingRef.current.get(kind) ?? 0) + 1,
+        ),
+      );
+      flush();
     },
-    [send, refreshSendLimit],
+    [flush],
   );
 
   const applyMessage = useCallback(
     (message: ServerMessage, receivedAt = Date.now()): void => {
       if (message.type === "snapshot" || message.type === "phase:updated") {
-        const previous = contextRef.current;
-        refreshSendLimit(
-          previous.phaseRevision !== (message.phaseRevision ?? 0) ||
-            previous.phase.kind !== message.phase.kind ||
-            (previous.phase.kind === "step" &&
-              message.phase.kind === "step" &&
-              (previous.phase.phase !== message.phase.phase ||
-                previous.phase.step !== message.phase.step)),
-        );
+        dropPending();
         contextRef.current = {
           ...contextRef.current,
           phase: message.phase,
@@ -207,34 +177,17 @@ export function useSharingReactions({
         message.phaseRevision !== context.phaseRevision
       )
         return;
-      const reaction: SharingReaction = {
-        id: message.id,
-        senderId: message.senderId,
-        kind: message.kind,
-        slot: nextSlotRef.current++ % SHARING_REACTION_MAX_VISIBLE,
-        expiresAt: receivedAt + SHARING_REACTION_DURATION_MS,
-      };
-      setReactions((current) => {
-        if (current.some((item) => item.id === reaction.id)) return current;
-        const visible = current.filter((item) => item.expiresAt > receivedAt);
-        if (
-          visible.filter((item) => item.senderId === reaction.senderId)
-            .length >= SHARING_REACTION_MAX_PER_ACCOUNT
-        )
-          return visible;
-        return [...visible, reaction].slice(-SHARING_REACTION_MAX_VISIBLE);
-      });
+      setReactions((current) =>
+        addSharingReaction(current, message, receivedAt),
+      );
     },
-    [refreshSendLimit],
+    [dropPending],
   );
 
   return {
     reactions,
     canSendReaction:
-      connectionStatus === "open" &&
-      !blocked &&
-      !coolingDown &&
-      canSendSharingReaction(phase),
+      connectionStatus === "open" && !blocked && canSendSharingReaction(phase),
     sendReaction,
     applyMessage,
   };

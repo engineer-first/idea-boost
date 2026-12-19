@@ -745,7 +745,9 @@ describe("共有中のいいねの表示", () => {
         phase: buildPhaseStep(2, phase),
         sharingReactionDisplay: (
           <SharingReactionDisplay
-            reactions={[{ id: ME, kind: "like", slot: 0 }]}
+            reactions={[
+              { id: ME, kind: "like", slot: 0, count: 1, senders: [] },
+            ]}
           />
         ),
       });
@@ -763,7 +765,7 @@ describe("共有中のいいねの表示", () => {
       phase: buildPhaseStep(2),
       sharingReactionDisplay: (
         <SharingReactionDisplay
-          reactions={[{ id: ME, kind: "like", slot: 0 }]}
+          reactions={[{ id: ME, kind: "like", slot: 0, count: 1, senders: [] }]}
         />
       ),
     });

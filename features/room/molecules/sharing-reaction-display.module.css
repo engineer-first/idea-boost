@@ -1,6 +1,5 @@
+/* 盤面を見る邪魔をしないよう、画面の左 1/3 だけに出し、操作は下へ通す。 */
 .display {
-  --reaction-size: clamp(3.5rem, 6.25vw, 5rem);
-  --reaction-envelope: calc(var(--reaction-size) * 1.3);
   position: fixed;
   top: 0;
   bottom: 0;
@@ -10,33 +9,54 @@
     calc(100% / 3 - max(8px, env(safe-area-inset-left, 0px)) - 8px)
   );
   z-index: 40;
+  container-type: inline-size;
   pointer-events: none;
   user-select: none;
 }
 
+/* 横 3 列 × 縦 2 段の置き場。大きく育っても隣と重ならない幅を 1 つずつ持つ。 */
 .reaction {
   --reaction-entry-angle: -10deg;
   --reaction-pop-angle: 8deg;
   --reaction-rebound-angle: -6deg;
   --reaction-pop-scale: 1.1;
   --reaction-hop: -3px;
-  --reaction-rise: calc(
-    50dvh -
-    var(--reaction-envelope) /
-    2 -
-    8px -
-    env(safe-area-inset-bottom, 0px)
-  );
+  --reaction-size: clamp(2.75rem, 19cqw, 5rem);
+  --column: 1;
+  --rest: 34dvh;
   position: absolute;
   bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  left: calc((100% - var(--reaction-envelope)) * var(--reaction-position));
-  display: grid;
-  width: var(--reaction-envelope);
-  height: var(--reaction-envelope);
-  place-items: center;
-  animation-name: float-reaction;
-  animation-timing-function: linear;
-  animation-fill-mode: both;
+  left: calc(100cqw / 3 * var(--column));
+  width: calc(100cqw / 3);
+  transform: translateY(calc(var(--rest) * -1));
+  animation: rise-reaction 1800ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+/* 付箋と道具の列にかかりにくい所から順に使う。 */
+.reaction[data-slot-index="1"],
+.reaction[data-slot-index="2"],
+.reaction[data-slot-index="3"] {
+  --rest: 57dvh;
+}
+
+.reaction[data-slot-index="2"],
+.reaction[data-slot-index="5"] {
+  --column: 0;
+}
+
+.reaction[data-slot-index="3"],
+.reaction[data-slot-index="4"] {
+  --column: 2;
+}
+
+/* スマホ幅では 3 列に割ると小さすぎるので、縦 1 列に積む。 */
+@container (max-width: 220px) {
+  .reaction,
+  .reaction[data-slot-index] {
+    --column: 0;
+    --rest: calc(16dvh + 12.5dvh * var(--slot));
+    width: 100cqw;
+  }
 }
 
 .reaction[data-kind="clap"] {
@@ -70,41 +90,92 @@
   --reaction-hop: 0px;
 }
 
+.body {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+/* 育ったときの高さを先に取り、名前の札を動かさない。 */
+.picture {
+  display: grid;
+  width: calc(var(--reaction-size) * 1.6);
+  height: calc(var(--reaction-size) * 1.6);
+  place-items: end center;
+}
+
 .image {
   width: var(--reaction-size);
   max-width: none;
   height: auto;
+  transform-origin: bottom center;
   animation: reaction-gesture 1400ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
-.reaction[data-positioned="false"] .image {
-  animation-name: none;
+.label {
+  display: inline-flex;
+  max-width: 100cqw;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--background);
+  box-shadow: var(--shadow-tool);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
-@keyframes float-reaction {
+.name {
+  overflow: hidden;
+  max-width: min(6rem, calc(100cqw / 3 - 3.25rem));
+  text-overflow: ellipsis;
+}
+
+.avatars {
+  display: inline-flex;
+  align-items: center;
+}
+
+.avatars > * + * {
+  margin-left: -8px;
+}
+
+.avatars > .more {
+  margin-left: 2px;
+}
+
+.count {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1 列の幅が狭いとき、札が隣にかからないよう残りの人数を省く。 */
+@container (max-width: 380px) {
+  .avatars > .more {
+    display: none;
+  }
+}
+
+@container (max-width: 220px) {
+  .name {
+    max-width: calc(100cqw - 3.5rem);
+  }
+}
+
+@keyframes rise-reaction {
   0% {
     opacity: 0;
     transform: translateY(0);
   }
-  12% {
+  14% {
     opacity: 1;
-    transform: translateY(calc(var(--reaction-rise) * -0.12));
-  }
-  36% {
-    opacity: 1;
-    transform: translateY(calc(var(--reaction-rise) * -0.46));
-  }
-  60% {
-    opacity: 1;
-    transform: translateY(calc(var(--reaction-rise) * -0.84));
-  }
-  72% {
-    opacity: 1;
-    transform: translateY(calc(var(--reaction-rise) * -1));
   }
   100% {
-    opacity: 0;
-    transform: translateY(calc(var(--reaction-rise) * -1));
+    opacity: 1;
+    transform: translateY(calc(var(--rest) * -1));
   }
 }
 
@@ -130,27 +201,18 @@
   }
 }
 
-@keyframes fade-reaction {
-  0% {
-    opacity: 0;
-  }
-  12%,
-  72% {
-    opacity: 1;
-  }
-  100% {
+@keyframes fade-in-reaction {
+  from {
     opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .reaction {
-    bottom: calc(50% - var(--reaction-envelope) / 2);
-    animation-name: fade-reaction;
+    animation: fade-in-reaction 200ms ease-out both;
   }
 
   .image {
     animation: none;
-    transform: none;
   }
 }

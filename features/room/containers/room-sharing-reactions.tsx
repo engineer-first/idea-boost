@@ -1,14 +1,20 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   createContext,
   type ReactNode,
   type Ref,
   useContext,
   useImperativeHandle,
+  useMemo,
 } from "react";
 import type { RoomPhase } from "@/contracts/phase";
-import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
+import type {
+  ClientMessage,
+  ProtocolMember,
+  ServerMessage,
+} from "@/contracts/room-protocol";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import {
   type UseSharingReactionsResult,
@@ -99,7 +105,31 @@ export function RoomSharingReactionChoices({
   );
 }
 
-export function RoomSharingReactionDisplay() {
+export type RoomSharingReactionDisplayProps = {
+  members: readonly ProtocolMember[];
+  currentUserId: string;
+};
+
+export function RoomSharingReactionDisplay({
+  members,
+  currentUserId,
+}: RoomSharingReactionDisplayProps) {
+  const t = useTranslations("app.boardReaction");
   const { reactions } = useRoomSharingReactions();
-  return <SharingReactionDisplay reactions={reactions} />;
+  // 名前は配信に載せず、手元の参加者の一覧から引く。退出した人は出さない。
+  const shown = useMemo(
+    () =>
+      reactions.map((reaction) => ({
+        ...reaction,
+        senders: reaction.senderIds.flatMap((senderId) => {
+          const member = members.find(({ userId }) => userId === senderId);
+          if (!member) return [];
+          return [
+            senderId === currentUserId ? { ...member, name: t("you") } : member,
+          ];
+        }),
+      })),
+    [reactions, members, currentUserId, t],
+  );
+  return <SharingReactionDisplay reactions={shown} />;
 }
