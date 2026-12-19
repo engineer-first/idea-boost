@@ -1567,7 +1567,7 @@
     }
   },
   "boardFlow": {
-    "followingView": "Your view is being followed",
+    "followingView": "Everyone is seeing this view",
     "followingPresenter": "Following {name}",
     "stopFollowing": "Stop following",
     "followPresenter": "Follow presenter",
