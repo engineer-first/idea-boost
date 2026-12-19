@@ -11,7 +11,14 @@ export const DOCUMENT_LANG_HEADER = "x-ideaboost-document-lang";
 const ENGLISH_PREFIX = "/en";
 
 /** 日本語だけで公開しているページ。下の階層も含むものは末尾に / を付けない。 */
-const JAPANESE_PAGES = ["/", "/about", "/terms", "/privacy", "/security"];
+const JAPANESE_PAGES = [
+  "/",
+  "/about",
+  "/terms",
+  "/privacy",
+  "/security",
+  "/yt",
+];
 const JAPANESE_SECTIONS = ["/guides"];
 
 function isUnder(pathname: string, prefix: string): boolean {

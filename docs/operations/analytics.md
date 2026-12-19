@@ -239,7 +239,7 @@ ORDER BY requested DESC
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`（トップ）、`guide-start`（解説ページ）。`page`：`top`・`about`・`guides`・`guide`・`other`、`guide`：解説の slug |
+| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`（トップ）、`guide-start`（解説ページ）、`start`・`demo`・`x`（`/yt`）。`page`：`top`・`about`・`guides`・`guide`・`video`（`/yt`）・`other`、`guide`：解説の slug |
 
 ```sql
 -- 直近 7 日：どのページのどのボタンからアプリへ進んだか（運営チームの端末を除く）
@@ -540,6 +540,62 @@ WHERE visits.distinct_id NOT IN (
 )
 GROUP BY variant
 ORDER BY variant
+```
+
+## 動画から来た人（/yt）
+
+動画の概要欄・固定コメントには、動画から来た人専用の入口 `/yt` を貼る。検索には出さず（noindex）、sitemap と llms.txt にも載せない。
+
+- 貼るリンク：`https://ideaboost.dev/yt?utm_source=youtube&utm_medium=video&utm_campaign=<動画の名前>`。`utm_campaign` は動画ごとに変える（例：`review-2026-12`）。声や画面で伝えるときは `ideaboost.dev/yt` だけでよい（utm が無くても、パスで数えられる。下の SQL では `(なし)` の行になる）。
+- 数え方：utm は流入したページのイベントにしか付かないので、`/yt` を見た端末（`distinct_id`）ごとに後のイベントへつなぐ。「デモを見る」で始めた分は `demo` の列に分け、`created`・`completed` には入れない。
+- 別の端末で続きをした人（スマホで見て、PC で作った人）はつながらないので、`created` は実際より少なめに出る。
+- トップの A/B には混ざらない。変種は `/` を開いたときだけ選ばれ、`/yt` からトップへのリンクは置いていない（前にトップを見た人が `/yt` で押した分は、どの変種にも同じように入る）。
+
+```sql
+-- 直近 30 日：動画ごとの 訪問 → 押した → デモ → 作成 → 完了（端末の数。運営チームの端末を除く）
+WITH visits AS (
+  SELECT distinct_id, min(timestamp) AS first_at,
+    coalesce(nullIf(argMin(coalesce(toString(properties.utm_campaign), ''), timestamp), ''), '(なし)') AS campaign
+  FROM events
+  WHERE event = '$pageview' AND properties.$pathname = '/yt'
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND coalesce(toString(properties.is_team), '') != 'true'
+    -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE properties.utm_source = 'agent-check'
+        AND timestamp >= now() - INTERVAL 90 DAY
+    )
+  GROUP BY distinct_id
+)
+SELECT visits.campaign AS campaign,
+  uniq(visits.distinct_id) AS visited,
+  uniqIf(e.distinct_id, e.kind = 'start' AND e.timestamp >= visits.first_at) AS pressed_start,
+  uniqIf(e.distinct_id, e.kind = 'demo' AND e.timestamp >= visits.first_at) AS demo,
+  uniqIf(e.distinct_id, e.kind = 'created' AND e.timestamp >= visits.first_at) AS created,
+  uniqIf(e.distinct_id, e.kind = 'completed' AND e.timestamp >= visits.first_at) AS completed
+FROM visits
+LEFT JOIN (
+  SELECT distinct_id, timestamp,
+    multiIf(
+      event = 'cta_clicked' AND properties.page = 'video' AND properties.cta = 'start', 'start',
+      event = 'room_create_submitted' AND properties.start = 'demo', 'demo',
+      coalesce(toString(properties.demo), '') = 'true', 'other',
+      event = 'room_create_submitted', 'created',
+      event = 'room_completed', 'completed',
+      'other'
+    ) AS kind
+  FROM events
+  WHERE event IN ('cta_clicked', 'room_create_submitted', 'room_completed')
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND coalesce(toString(properties.is_team), '') != 'true'
+) AS e ON e.distinct_id = visits.distinct_id
+WHERE visits.distinct_id NOT IN (
+  SELECT distinct_id FROM person_distinct_ids
+  WHERE toString(person.properties.is_team) = 'true'
+)
+GROUP BY campaign
+ORDER BY visited DESC
 ```
 
 ## UTM の付け方

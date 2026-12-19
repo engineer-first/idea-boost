@@ -26,6 +26,7 @@ describe("documentLangForPath", () => {
     "/terms",
     "/privacy",
     "/security",
+    "/yt",
   ])("日本語だけの公開ページ %s は ja", (path) => {
     expect(documentLangForPath(path)).toBe("ja");
   });
