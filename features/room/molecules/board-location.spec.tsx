@@ -67,6 +67,29 @@ describe("現在地カード", () => {
   });
 });
 
+// 音声操作で、見えている文字を言って押せるようにする（WCAG 2.5.3）。見える文字は幅で変わるので、
+// 名前は aria-label で固定せず、ボタンの中身から作る。
+describe("現在地ボタンの名前", () => {
+  it("見えているフェーズとステップを含み、正式なステップ名と押した結果を足す", () => {
+    render(<BoardLocation phase={buildPhaseStep(5, 3)} />);
+    const trigger = screen.getByTestId("board-location-trigger");
+    expect(trigger).not.toHaveAttribute("aria-label");
+    expect(trigger).toHaveAccessibleName(
+      /^現在地：\s*③\s*アイデア\s*決定.*（アイデア決定・アイデアを決定）。全体の流れを開く$/,
+    );
+
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAccessibleName(/全体の流れを閉じる$/);
+  });
+
+  it("開始待ちでは、見えている「開始待ち」を含む", () => {
+    render(<BoardLocation phase={{ kind: "lobby" }} />);
+    expect(screen.getByTestId("board-location-trigger")).toHaveAccessibleName(
+      /^現在地：\s*開始待ち\s*。全体の流れを開く$/,
+    );
+  });
+});
+
 describe("開始待ちで軸の名前を変えた部屋", () => {
   it("3-3 の現在地と全体の流れを、選んだ軸の名前で示す", () => {
     render(

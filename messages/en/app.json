@@ -375,8 +375,9 @@
   },
   "boardLocation": {
     "currentLocation": "Current step",
-    "currentLocationToggle": "Current step: {phase} · {step}. {action} the full roadmap",
-    "currentLocationLobby": "Current step: {phase}. {action} the full roadmap",
+    "currentLocationPrefix": "Current step: ",
+    "currentLocationToggle": " ({phase} · {step}). {action} the full roadmap",
+    "currentLocationLobby": ". {action} the full roadmap",
     "open": "open",
     "close": "close",
     "next": "Next: ",

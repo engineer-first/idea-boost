@@ -554,9 +554,7 @@ test("最後の発表者が「次の人へ」を押した後に上部から次�
         .isVisible(),
     ).toBe(true);
     expect(
-      await page
-        .getByTestId("board-location-trigger")
-        .getAttribute("aria-label"),
+      await page.getByTestId("board-location-trigger").textContent(),
     ).toContain("課題共有");
     expect(await page.getByTestId("timer-floating").count()).toBe(0);
   } finally {
