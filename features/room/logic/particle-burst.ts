@@ -23,6 +23,8 @@ export type Particle = {
   life: number;
   gravity: number;
   drag: number;
+  /** 粒の右端が越えない位置（px）。当たったら跳ね返る。 */
+  maxX?: number;
 };
 
 export type BurstOptions = {
@@ -37,6 +39,7 @@ export type BurstOptions = {
   gravity?: number;
   /** 上へだけ飛ばす。 */
   upward?: boolean;
+  maxX?: number;
 };
 
 export function createBurst(
@@ -63,6 +66,7 @@ export function createBurst(
       life: between(options.life * 0.7, options.life),
       gravity: options.gravity ?? 500,
       drag: 2,
+      maxX: options.maxX,
     };
   });
 }
@@ -98,15 +102,22 @@ export function stepParticles(
     const age = particle.age + seconds;
     if (age >= particle.life) return [];
     const slow = Math.exp(-particle.drag * seconds);
-    const vx = particle.vx * slow;
+    let vx = particle.vx * slow;
     const vy = particle.vy * slow + particle.gravity * seconds;
+    let x = particle.x + vx * seconds;
+    // 回っても角がはみ出さないよう、対角線の半分（0.71倍）を空ける。
+    const limit = (particle.maxX ?? Infinity) - particle.size * 0.71;
+    if (x > limit) {
+      x = limit;
+      vx = -Math.abs(vx);
+    }
     return [
       {
         ...particle,
         age,
         vx,
         vy,
-        x: particle.x + vx * seconds,
+        x,
         y: particle.y + vy * seconds,
         rotation: particle.rotation + particle.spin * seconds,
       },

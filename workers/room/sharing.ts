@@ -12,6 +12,7 @@ import { isMember } from "./members";
 import { getPhase } from "./phase";
 import {
   getSharingState,
+  isPresenting,
   passDepartedPresenters,
   saveSharingState,
 } from "./sharing-state";
@@ -21,6 +22,9 @@ export function broadcastSharing(
   ctx: Pick<HandlerCtx, "sql" | "broadcaster">,
 ): void {
   const sharing = getSharingState(ctx.sql);
+  // 番が終わって聞く人に戻った人のカーソルを、次に動くのを待たずに消す。
+  if (isSharingStep(getPhase(ctx.sql)))
+    ctx.broadcaster.hideCursors((userId) => !isPresenting(ctx.sql, userId));
   if (sharing)
     ctx.broadcaster.broadcastToAll({
       type: "sharing:updated",

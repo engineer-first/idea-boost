@@ -55,6 +55,28 @@ describe("しぶきと紙吹雪", () => {
     expect(particles.every(({ vy }) => vy < 0)).toBe(true);
   });
 
+  it("右の端を決めると、どの粒も角まで越えずに跳ね返る", () => {
+    let particles = createBurst({
+      x: 95,
+      y: 0,
+      count: 60,
+      speed: 900,
+      size: 20,
+      life: 1,
+      maxX: 100,
+      shapes: [{ kind: "paper", color: "red" }],
+    });
+    let bounced = false;
+    for (let frame = 0; frame < 60; frame++) {
+      particles = stepParticles(particles, 1 / 60);
+      for (const { x, vx, size } of particles) {
+        expect(x + size * Math.SQRT1_2).toBeLessThanOrEqual(100);
+        bounced ||= vx < 0;
+      }
+    }
+    expect(bounced).toBe(true);
+  });
+
   it("何度重ねても、同時に描く粒は上限を超えず、新しい粒を残す", () => {
     const ring = createRing(0, 0, 10, "blue");
     const particles = appendParticles(burst(PARTICLE_LIMIT * 3), [ring]);

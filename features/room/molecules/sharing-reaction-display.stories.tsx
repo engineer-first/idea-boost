@@ -66,6 +66,7 @@ export const Crowded: Story = {
     reactions: buildSharingReactionDisplayFixture(120, {
       kinds: SHARING_REACTION_KINDS,
       count: 6,
+      recent: 3,
     }),
   },
 };
@@ -76,6 +77,7 @@ export const CrowdedPhone: Story = {
     reactions: buildSharingReactionDisplayFixture(120, {
       kinds: SHARING_REACTION_KINDS,
       count: 6,
+      recent: 3,
       layout: "phone",
     }),
   },

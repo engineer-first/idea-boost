@@ -1,6 +1,7 @@
 import type { ServerMessage } from "@/contracts/room-protocol";
 import {
   SHARING_REACTION_DURATION_MS,
+  SHARING_REACTION_FAIR_SHARE,
   SHARING_REACTION_INTERVAL_MS,
   type SharingReactionKind,
 } from "@/contracts/sharing-reactions";
@@ -21,6 +22,8 @@ export type SharingReactionItem = {
   delay: number;
   /** 連打の2つ目からは読み上げない。 */
   announced: boolean;
+  /** 1人が3秒の間に押した4つ目から。混んだら、ほかの人の反応に場所をゆずる。 */
+  extra: boolean;
   eventIds: string[];
   expiresAt: number;
 };
@@ -41,6 +44,7 @@ type ReceivedReaction = Extract<ServerMessage, { type: "reaction:received" }>;
 /**
  * 届いた反応を、ほかの人の分とも連打の分とも合わせず、1つずつ足す。
  * 上限の 2/3 を超えたら1通を1つにまとめ、上限に届いたら出ている同じ種類を大きくする。
+ * ただし1人の連打で埋まっているときは、その分と入れ替えて、ほかの人の反応を新しく出す。
  */
 export function addSharingReaction(
   items: SharingReactionItem[],
@@ -51,11 +55,16 @@ export function addSharingReaction(
   if (items.some((item) => item.eventIds.includes(event.id))) return items;
   const limit = layout.laneOrder.length * layout.rows;
   const count = event.count ?? 1;
+  const recent = event.recent ?? 0;
   let visible = items.filter((item) => item.expiresAt > now);
 
   if (visible.length >= limit) {
+    const extras =
+      recent < SHARING_REACTION_FAIR_SHARE
+        ? visible.filter((item) => item.extra)
+        : [];
     const same = visible.filter((item) => item.kind === event.kind);
-    if (same.length > 0) {
+    if (extras.length === 0 && same.length > 0) {
       // いちばん小さいもの（同じなら長く残るもの）から育て、1つだけを大きくしない。
       const target = same.reduce((best, item) =>
         item.weight < best.weight ||
@@ -73,8 +82,8 @@ export function addSharingReaction(
           : item,
       );
     }
-    const oldest = visible.reduce((best, item) =>
-      item.expiresAt < best.expiresAt ? item : best,
+    const oldest = (extras.length > 0 ? extras : visible).reduce(
+      (best, item) => (item.expiresAt < best.expiresAt ? item : best),
     );
     visible = visible.filter((item) => item !== oldest);
   }
@@ -91,6 +100,7 @@ export function addSharingReaction(
       ...findPlace(next, layout),
       delay,
       announced: index === 0,
+      extra: recent + index >= SHARING_REACTION_FAIR_SHARE,
       eventIds: [event.id],
       expiresAt: now + delay + SHARING_REACTION_DURATION_MS,
     });

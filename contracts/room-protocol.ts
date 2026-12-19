@@ -89,6 +89,7 @@ import {
 } from "./recipe-consult";
 import { RoomNameSchema } from "./room-name";
 import {
+  SHARING_REACTION_FAIR_SHARE,
   SharingReactionCountSchema,
   SharingReactionKindSchema,
 } from "./sharing-reactions";
@@ -1309,6 +1310,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     kind: SharingReactionKindSchema,
     // 連打をまとめた回数。1回なら省く。
     count: SharingReactionCountSchema.optional(),
+    // 同じ人が直近3秒に押した回数（上限で止める。0なら省く）。1人の連打で、ほかの人の場所をふさがないために使う。
+    recent: z.int().min(1).max(SHARING_REACTION_FAIR_SHARE).optional(),
     phaseRevision: z.int().nonnegative(),
   }),
   z.object({

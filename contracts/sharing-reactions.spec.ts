@@ -96,6 +96,31 @@ describe("共有中のリアクションの送受信", () => {
       );
   });
 
+  it.each([
+    [undefined, true],
+    [1, true],
+    [3, true],
+    [0, false],
+    [4, false],
+    [1.5, false],
+    ["2", false],
+  ])("直近に押した回数が %s の配信を受け取るか: %s", (recent, accepted) => {
+    expect(
+      ServerMessageSchema.safeParse({
+        type: "reaction:received",
+        id: "22222222-2222-4222-8222-222222222222",
+        kind: "like",
+        phaseRevision: 3,
+        recent,
+      }).success,
+    ).toBe(accepted);
+    // 数えるのはサーバーだけ。送る側は申告できない。
+    if (recent !== undefined)
+      expect(
+        ClientMessageSchema.safeParse({ ...request, recent }).success,
+      ).toBe(false);
+  });
+
   it.each([0, -1, 1.5, 7, 1_000_000, "3", null])(
     "回数に %s は送れず、配信でも受け取らない",
     (count) => {
