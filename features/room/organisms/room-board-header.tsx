@@ -13,6 +13,7 @@ import {
   MessageSquare,
   MoreHorizontal,
   Pencil,
+  Undo2,
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
@@ -85,6 +86,7 @@ import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
 import { getStepTimerDurationMs } from "../logic/step-minutes";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
+import { useSharingReclaim } from "../logic/use-sharing-reclaim";
 import { useStepBarFolded } from "../logic/use-step-bar-folded";
 import {
   usePhoneBoard,
@@ -161,6 +163,8 @@ export type RoomBoardHeaderProps = {
   hasNoUnsharedNotes?: boolean;
   onSharingStart?: (durationMs: number) => void;
   onSharingAdvance?: (outcome: "done" | "passed") => void;
+  /** 「次の人へ」を押し間違えた本人が、自分の番に戻す。 */
+  onSharingReclaim?: () => void;
   /** 発表者の案内の中に並べる、聞く人のリアクション。 */
   sharingReactionChoices?: (disabled: boolean) => ReactNode;
   timer: TimerState;
@@ -270,6 +274,7 @@ export function RoomBoardHeader({
   hasNoUnsharedNotes = false,
   onSharingStart,
   onSharingAdvance,
+  onSharingReclaim,
   sharingReactionChoices,
   timer,
   timerServerOffsetMs,
@@ -879,6 +884,26 @@ export function RoomBoardHeader({
       </Button>
     </Hint>
   );
+  // 「次の人へ」を押し間違えたときの戻し方。押した直後の本人にだけ、同じ場所へ短い間出す。
+  const canReclaimTurn = useSharingReclaim({
+    sharing: activeSharing,
+    timer,
+    serverOffsetMs: timerServerOffsetMs,
+    userId: currentUserId,
+  });
+  const reclaimButton =
+    canReclaimTurn && onSharingReclaim ? (
+      <Button
+        type="button"
+        variant="outline"
+        className="pointer-events-auto h-10 shrink-0 px-3 text-sm"
+        disabled={roomActionDisabled}
+        onClick={onSharingReclaim}
+      >
+        <Undo2 aria-hidden="true" />
+        {t("reclaimTurn")}
+      </Button>
+    ) : null;
   // フリーボードでも出す。流れが無いので自動では始めず、押した人が長さを選んで始め、時間切れの後も始め直せる。
   const showsTimer =
     !outcomePublished &&
@@ -909,9 +934,11 @@ export function RoomBoardHeader({
       <SharingAnnouncement
         member={presenter}
         action={
-          handOffInAnnouncement && presenter.userId === currentUserId
-            ? handOffButton
-            : undefined
+          !handOffInAnnouncement
+            ? undefined
+            : presenter.userId === currentUserId
+              ? handOffButton
+              : (reclaimButton ?? undefined)
         }
         reactions={
           // スマホ縦は案内の幅が足りないので、道具の列のリアクションだけにする。
@@ -1117,7 +1144,7 @@ export function RoomBoardHeader({
           >
             {activeSharing && !canCompleteSharing ? (
               handOffInAnnouncement ? null : (
-                handOffButton
+                (reclaimButton ?? handOffButton)
               )
             ) : showVotingCompletion ? (
               <span

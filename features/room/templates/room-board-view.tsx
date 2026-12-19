@@ -352,6 +352,7 @@ export type RoomBoardViewProps = {
   sharing?: SharingState | null;
   onSharingStart?: (durationMs: number) => void;
   onSharingAdvance?: (outcome: "done" | "passed") => void;
+  onSharingReclaim?: () => void;
   timer: TimerState;
   timerServerOffsetMs: number;
   timerUpdateVersion?: number;
@@ -612,6 +613,7 @@ export function RoomBoardView({
   sharing = null,
   onSharingStart,
   onSharingAdvance,
+  onSharingReclaim,
   timer,
   timerServerOffsetMs,
   timerUpdateVersion = 0,
@@ -3678,6 +3680,7 @@ export function RoomBoardView({
                 hasNoUnsharedNotes={hasNoUnsharedNotes}
                 onSharingStart={onSharingStart}
                 onSharingAdvance={onSharingAdvance}
+                onSharingReclaim={onSharingReclaim}
                 sharingReactionChoices={
                   canSendSharingReaction(phase) ? reactionChoices : undefined
                 }

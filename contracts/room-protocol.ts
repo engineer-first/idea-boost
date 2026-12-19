@@ -822,6 +822,11 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     revision: z.guid(),
     outcome: z.enum(["done", "passed"]),
   }),
+  // 「次の人へ」を押し間違えた発表者が、自分の番に戻す（条件は sharing-reclaim.ts）。
+  z.strictObject({
+    type: z.literal("sharing:reclaim"),
+    revision: z.guid(),
+  }),
   z.object({
     type: z.literal("cursor:update"),
     // マップ表示中は左下原点の百分率。余白は0〜100の外も許可し、

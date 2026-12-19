@@ -2988,6 +2988,13 @@ export function RoomBoard({
               outcome,
             });
         }}
+        onSharingReclaim={() => {
+          if (roomState.sharing)
+            send({
+              type: "sharing:reclaim",
+              revision: roomState.sharing.revision,
+            });
+        }}
         timer={roomState.timer}
         timerServerOffsetMs={roomState.timerServerOffsetMs}
         stepMinutes={roomState.stepMinutes}
