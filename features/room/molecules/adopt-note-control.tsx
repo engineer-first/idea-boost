@@ -55,7 +55,7 @@ export function AdoptNoteControl({
     return (
       <section
         aria-label={t("selected", { target: targetLabel })}
-        className="pointer-events-auto flex h-14 max-w-xl items-center gap-3 rounded-xl border border-state-decided/40 bg-background p-1.5 pl-4 shadow-tool"
+        className="pointer-events-auto flex h-14 min-w-0 max-w-xl items-center gap-3 rounded-xl border border-state-decided/40 bg-background p-1.5 pl-4 shadow-tool"
       >
         <CheckCircle2
           aria-hidden="true"

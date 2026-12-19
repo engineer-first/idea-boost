@@ -4239,7 +4239,8 @@ export function RoomBoardView({
                   }
                   data-board-fit-edge="bottom"
                 >
-                  <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
+                  {/* 長い決定内容の全長で広がらず、画面の幅で切れるように縮められる箱にする。 */}
+                  <div className="pointer-events-auto flex min-w-0 flex-wrap items-center justify-center gap-2">
                     {bottomPresenterViewStatusControl}
                     {!isIdeaMapWorkspaceStep ? phaseLoopControls : null}
                     {progressBarControls}

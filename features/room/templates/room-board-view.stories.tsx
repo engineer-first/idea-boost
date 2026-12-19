@@ -755,6 +755,18 @@ export const Decided: Story = {
   },
 };
 
+// 決めた内容が長いとき。確定済みの帯は画面の幅に収め、本文を省略記号で切る。
+export const DecidedLongContent: Story = {
+  args: {
+    ...Decided.args,
+    notes: Decided.args?.notes?.map((note) => ({
+      ...note,
+      content:
+        "授業のグループワークで、発言する人がいつも同じになり、ほかの人の考えが出ないまま決まってしまう",
+    })),
+  },
+};
+
 // 1-5 の案内動画（public/onboarding/step-1-5.webm）の撮影用。架空の付箋・グループ・票の盤面で、
 // 開いた直後から決定するモードになり、はんこのカーソルで押すとはんこが落ちるまでを撮る。
 const DECIDE_GUIDE_NOTES = [
