@@ -244,6 +244,21 @@ describe("共有で自分の番になった知らせ", () => {
   });
 });
 
+describe("個人で書く欄の薄い字", () => {
+  it.each([
+    [1, "付箋を書く"],
+    [2, "どうすれば、〜だろう？"],
+    [3, "付箋を書く"],
+  ] as const)("フェーズ %s では「%s」を出す", (phase, placeholder) => {
+    setup({ phase: buildPhaseStep(1, phase) });
+    expect(
+      within(screen.getByTestId("private-notes-toolbar")).getByRole("textbox", {
+        name: "付箋を書く",
+      }),
+    ).toHaveAttribute("placeholder", placeholder);
+  });
+});
+
 describe("時間切れの通知と未開始のタイマー", () => {
   it("延長後の自動進行で未開始に戻っても、時間切れの通知を出し切った後に中央へ案内を重ねない", () => {
     vi.useFakeTimers();

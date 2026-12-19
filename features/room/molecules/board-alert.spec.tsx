@@ -27,6 +27,22 @@ describe("画面中央の短い知らせ", () => {
     expect(status).toBeEmptyDOMElement();
   });
 
+  it("個人で書いている間の残り1分だけ、もう少し書く誘いを添える", () => {
+    const { rerender } = render(<BoardAlert kind="oneMinute" isWriting />);
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
+      "あと1分！もう1〜2枚、書いてみよう",
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "もう1〜2枚、書いてみよう",
+    );
+    rerender(<BoardAlert kind="oneMinute" />);
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(/^あと1分！$/);
+    rerender(<BoardAlert kind="timeUp" isWriting />);
+    expect(screen.getByTestId("board-alert")).toHaveTextContent(
+      /^時間になりました！$/,
+    );
+  });
+
   it("自分の番の知らせは「あなたの番です！」だけを中央に出し、読み上げにも伝える", () => {
     const { rerender } = render(<BoardAlert kind={null} />);
     const status = screen.getByRole("status");

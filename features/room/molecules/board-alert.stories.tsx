@@ -19,5 +19,8 @@ type Story = StoryObj<typeof meta>;
 // 通信しないローカルUIなので loading / error は持たない。
 export const Hidden: Story = {};
 export const OneMinute: Story = { args: { kind: "oneMinute" } };
+export const OneMinuteWriting: Story = {
+  args: { kind: "oneMinute", isWriting: true },
+};
 export const TimeUp: Story = { args: { kind: "timeUp" } };
 export const YourTurn: Story = { args: { kind: "yourTurn" } };
