@@ -34,6 +34,7 @@ import {
 import type { Note } from "@/features/notes";
 import { buildRoomNameControls } from "../logic/room-name.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
+import { AUTO_GROUP_INTRODUCED_STORAGE_KEY } from "../logic/use-auto-group-entrance";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useBoardShapes } from "../logic/use-board-shapes";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
@@ -473,6 +474,7 @@ function setup(
   };
 
   if (!options.showOnboarding) {
+    window.localStorage.setItem(AUTO_GROUP_INTRODUCED_STORAGE_KEY, "1");
     for (const step of ["1-2", "1-3", "1-4", "1-5", "2-1", "3-1", "3-3"])
       localStorage.setItem(
         stepGuideSeenStorageKey(resolvedProps.currentUserId, step),
@@ -564,6 +566,40 @@ describe("「AI の学習に使われません」の吹き出し", () => {
       vi.advanceTimersByTime(0);
     });
     expect(noTrainingBubble()).toBeDefined();
+  });
+});
+
+describe("「AI でグループ分け」の登場", () => {
+  it("初めての整理では、進め方の案内を閉じてから登場の動きを見せる", async () => {
+    setup(
+      {
+        phase: buildPhaseStep(3),
+        timer: { status: "idle" },
+        autoGrouping: {
+          status: "ready",
+          reason: null,
+          pending: false,
+          connected: true,
+          open: false,
+          previewing: false,
+          proposal: null,
+          proposalError: null,
+          onPreview: vi.fn(),
+          onClose: vi.fn(),
+          onApply: vi.fn(),
+        },
+      },
+      { showOnboarding: true },
+    );
+    const bar = () =>
+      screen
+        .getByRole("button", { name: "AI でグループ分け", hidden: true })
+        .closest("[data-entering]");
+    const guide = await screen.findByRole("dialog");
+    expect(bar()).toBeNull();
+
+    fireEvent.click(within(guide).getByRole("button", { name: "閉じる" }));
+    await waitFor(() => expect(bar()).not.toBeNull());
   });
 });
 

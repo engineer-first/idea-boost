@@ -211,6 +211,28 @@ describe("AutoGroupButton", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
+  it("案内に覆われて見えない間は吹き出しを待たせ、見えて動きが終わってから数秒だけ出す", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { rerender } = render(
+      <AutoGroupButton {...base} introReady={false} introDelayMs={1000} />,
+    );
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+    rerender(<AutoGroupButton {...base} introReady introDelayMs={1000} />);
+    act(() => vi.advanceTimersByTime(900));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(100));
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "AI の学習に使われません",
+    );
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
   it("読み上げでは、ボタンの説明に AI の学習に使われないことを含める", () => {
     render(<AutoGroupButton {...base} />);
     expect(trigger()).toHaveAccessibleDescription(/AI の学習に使われません/);
