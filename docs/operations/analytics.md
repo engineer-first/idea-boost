@@ -76,7 +76,7 @@ WHERE event LIKE 'voice_input_%'
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `theme_example_used` | ホームのテーマの例を押した | `example`：例の種類（`festival`・`lunch` など 15 種。`features/room-lifecycle/logic/theme-examples.ts`） |
+| `theme_example_used` | ホームのテーマの例を押した | `example`：例の種類（`festival`・`trip` など 8 種。`features/room-lifecycle/logic/theme-examples.ts`） |
 | `room_customize_opened` | ホームの「自分でカスタマイズ」を開いた | なし |
 | `room_preset_selected` | 開いた中でプリセットを選んだ | `preset`：`thorough`・`ideas-only`・`quick`・`free-board` |
 | `room_flow_opened` | 「自分でカスタム」か残した流れを押して、組み立ての画面へ進んだ | `source`：`custom`・`saved` |

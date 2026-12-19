@@ -89,6 +89,9 @@
     "tooLong": "テーマは{max}文字以内で入力してください。",
     "placeholders": {
       "aiFeature": "例：僕たちのアプリにAI機能を組み込むには",
+      "festival": "例：文化祭の出し物で行列をつくるには",
+      "trip": "例：みんなが楽しめる旅行にするには",
+      "meeting": "例：会議を短くするには",
       "members": "例：サークルにもっと人が集まるには",
       "shoppingStreet": "例：商店街に若い人が来るには",
       "lostItems": "例：忘れ物をなくすには",
@@ -98,21 +101,14 @@
       "label": "テーマの例",
       "lead": "例：",
       "items": {
+        "aiFeature": "アプリの次の機能",
         "festival": "文化祭の出し物を決める",
-        "hackathon": "ハッカソンの題材",
-        "team": "チームの定例の見直し",
-        "lunch": "昼休みをもっと楽しく",
-        "welcome": "新入生の歓迎会",
-        "newFeature": "アプリの次の機能",
-        "graduation": "卒業制作のテーマ",
         "trip": "みんなで行く旅行先",
-        "event": "地域のイベント",
-        "recruit": "部活の新入部員を増やす",
-        "menu": "お店の新メニュー",
         "meeting": "会議を短くする",
-        "study": "勉強を続ける工夫",
-        "chores": "家事の分担",
-        "morning": "朝の寝坊を減らす"
+        "members": "サークルの仲間集め",
+        "shoppingStreet": "商店街のにぎわい",
+        "lostItems": "忘れ物を減らす",
+        "iceBreak": "新入生の歓迎会"
       }
     },
     "pending": "準備中…",

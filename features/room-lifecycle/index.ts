@@ -15,7 +15,7 @@ export { RoomOperationResume } from "./containers/room-operation-resume";
 export { RoomReauthentication } from "./containers/room-reauthentication";
 export { inviteMetadata } from "./logic/invite-metadata";
 export { readParticipationRecovery } from "./logic/participation-recovery";
-export { randomThemeSet } from "./logic/theme-examples";
+export { randomThemeStart } from "./logic/theme-examples";
 export { GuestIdentityUnavailable } from "./molecules/guest-identity-unavailable";
 export { OpeningBoardView } from "./molecules/opening-board-view";
 export { CreateRoomSectionView } from "./templates/create-room-section-view";
