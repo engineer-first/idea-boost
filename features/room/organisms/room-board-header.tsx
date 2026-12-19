@@ -161,6 +161,8 @@ export type RoomBoardHeaderProps = {
   hasNoUnsharedNotes?: boolean;
   onSharingStart?: (durationMs: number) => void;
   onSharingAdvance?: (outcome: "done" | "passed") => void;
+  /** 発表者の案内の中に並べる、聞く人のリアクション。 */
+  sharingReactionChoices?: (disabled: boolean) => ReactNode;
   timer: TimerState;
   timerServerOffsetMs: number;
   timerUpdateVersion?: number;
@@ -268,6 +270,7 @@ export function RoomBoardHeader({
   hasNoUnsharedNotes = false,
   onSharingStart,
   onSharingAdvance,
+  sharingReactionChoices,
   timer,
   timerServerOffsetMs,
   timerUpdateVersion = 0,
@@ -908,6 +911,12 @@ export function RoomBoardHeader({
         action={
           handOffInAnnouncement && presenter.userId === currentUserId
             ? handOffButton
+            : undefined
+        }
+        reactions={
+          // スマホ縦は案内の幅が足りないので、道具の列のリアクションだけにする。
+          handOffInAnnouncement
+            ? sharingReactionChoices?.(isDisconnected)
             : undefined
         }
         isSelf={presenter.userId === currentUserId}

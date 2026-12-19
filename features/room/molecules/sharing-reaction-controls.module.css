@@ -13,6 +13,11 @@
   transition-property: background-color, color, border-color;
 }
 
+.large {
+  width: 36px;
+  height: 36px;
+}
+
 .choice:focus-visible {
   background: var(--muted);
 }

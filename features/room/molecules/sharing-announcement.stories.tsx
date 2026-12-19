@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { buildSharingState } from "@/contracts/room-protocol.fixture";
 import { SharingAnnouncement } from "./sharing-announcement";
+import { SharingReactionChoices } from "./sharing-reaction-choices";
 
 const meta = {
   title: "Room/SharingAnnouncement",
@@ -31,6 +32,18 @@ export const SelfWithHandOff: Story = {
       <Button type="button" variant="outline" className="h-10 px-3 text-sm">
         次の人へ
       </Button>
+    ),
+  },
+};
+/** 聞く人。「リアクションを送ろう」の右で、そのまま送れる。 */
+export const ListenerWithReactions: Story = {
+  args: {
+    reactions: (
+      <SharingReactionChoices
+        disabled={false}
+        onSendReaction={() => {}}
+        large
+      />
     ),
   },
 };

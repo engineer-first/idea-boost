@@ -14,6 +14,7 @@ import {
   type UseSharingReactionsResult,
   useSharingReactions,
 } from "../logic/use-sharing-reactions";
+import { SharingReactionChoices } from "../molecules/sharing-reaction-choices";
 import { SharingReactionControls } from "../molecules/sharing-reaction-controls";
 import { SharingReactionDisplay } from "../molecules/sharing-reaction-display";
 
@@ -80,6 +81,20 @@ export function RoomSharingReactionControls({
     <SharingReactionControls
       disabled={disabled || !canSendReaction}
       onSendReaction={sendReaction}
+    />
+  );
+}
+
+/** 発表者の案内の中に並べる、聞く人のリアクション。 */
+export function RoomSharingReactionChoices({
+  disabled = false,
+}: RoomSharingReactionControlsProps) {
+  const { canSendReaction, sendReaction } = useRoomSharingReactions();
+  return (
+    <SharingReactionChoices
+      disabled={disabled || !canSendReaction}
+      onSendReaction={sendReaction}
+      large
     />
   );
 }
