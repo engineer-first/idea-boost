@@ -3116,12 +3116,13 @@ export function RoomBoardView({
             "--board-private-expanded-top",
             `${Math.ceil(headerBottom + 12)}px`,
           );
-          // デスクトップの2-1・3-1では、左上の決定事項のカードが枠の左上角に
-          // かからないよう、枠の左端をカードの右から始める。ヒントの開閉では動かさない。
+          // デスクトップの2-1・3-1では、左の参照の列（決定事項とヒント）の右から枠を始める。
+          // 枠の中に参照を避けた空白を残さず、1-1 と同じく書く欄だけを枠に入れる（#2054）。
+          // ヒントは列の内側で開くので、開閉しても枠と付箋は動かない。
           const panelLeft =
             isDesktop && reservesContextColumn
-              ? (visibleBounds('[data-testid="board-context-references"]')
-                  ?.right ?? 0)
+              ? (visibleBounds('[data-testid="board-context-column"]')?.right ??
+                0)
               : 0;
           setVariable(
             "--board-private-panel-left",

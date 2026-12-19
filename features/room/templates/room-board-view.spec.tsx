@@ -2746,6 +2746,33 @@ describe("RoomBoardView", () => {
     },
   );
 
+  it.each([
+    ["開いた", true],
+    ["閉じた", false],
+  ])(
+    "640px以上の3-1で考えるヒントを%sときも、マイ付箋の枠を決定事項ではなく左の列の右端から12px離して始める",
+    (_label, isOpen) => {
+      mockPersonalWorkspaceGeometry({
+        helpPanel: isOpen
+          ? new DOMRect(12, 372, 320, 330)
+          : new DOMRect(12, 372, 200, 36),
+        contextColumn: new DOMRect(12, 110, 360, 590),
+      });
+      setup({
+        phase: buildPhaseStep(1, 3),
+        hmwDecidedIssue: "決定した課題",
+        decidedHmw: "決定した問い",
+        help: { ...openIdeaHelp, isOpen },
+      });
+
+      const root = screen.getByTestId("room-board-view-root");
+      // 左の列の右端372px + 12px。決定事項（右端215px）の幅には合わせず、開閉で変えない。
+      expect(root.style.getPropertyValue("--board-private-panel-left")).toBe(
+        "384px",
+      );
+    },
+  );
+
   it("640px未満の3-1で考えるヒントを開くと、ヒントの下からマイ付箋エリアを始める", () => {
     const width = vi.spyOn(window, "innerWidth", "get").mockReturnValue(390);
     try {

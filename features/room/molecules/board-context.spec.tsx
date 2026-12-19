@@ -7,7 +7,7 @@ import { BoardContext } from "./board-context";
 
 describe("現在地と補足情報", () => {
   it.each(["issue", "hmw"] as const)(
-    "%s の参照付箋は『採用済み』のはんこだけを表示し、決定済みを二重に読み上げない",
+    "%s の参照は付箋の形やはんこにせず、決定した本文を参照の本文として出す",
     (reference) => {
       render(
         <BoardContext
@@ -17,14 +17,17 @@ describe("現在地と補足情報", () => {
           decidedHmw="決定した問い"
         />,
       );
-      const stamp = screen.getByRole("status", { name: "採用済み" });
-      expect(stamp).toHaveTextContent("決定");
+      const card = screen.getByTestId(`board-reference-${reference}`);
       expect(
-        screen.queryByRole("status", { name: "取り組む課題に決定済み" }),
+        card.querySelector('[data-slot="sticky-note"]'),
       ).not.toBeInTheDocument();
-      expect(stamp.closest('[data-slot="sticky-note"]')).toHaveAttribute(
-        "data-decision-presentation",
-        "reference",
+      expect(
+        screen.queryByRole("status", { name: "採用済み" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByTestId(`board-reference-${reference}-content`),
+      ).toHaveTextContent(
+        reference === "issue" ? "決定した課題" : "決定した問い",
       );
     },
   );
@@ -301,7 +304,7 @@ describe("現在地と補足情報", () => {
   });
 
   it.each([2, 3, 4, 5])(
-    "3-%iの展開した付箋をレイアウト外に表示する",
+    "3-%iの展開した参照カードをレイアウト外に表示する",
     (step) => {
       render(
         <BoardContext
@@ -321,14 +324,16 @@ describe("現在地と補足情報", () => {
 
         const content = screen.getByTestId(`board-reference-${id}-content`);
         const popover = screen.getByTestId(`board-reference-${id}-popover`);
-        const note = popover.querySelector<HTMLElement>(
-          '[data-slot="sticky-note"]',
-        );
         expect(popover).toBeInTheDocument();
         expect(hud).not.toContainElement(popover);
         expect(popover).toContainElement(content);
-        expect(note).not.toBeNull();
-        expect(note).toHaveStyle({ width: "200px" });
+        // 開いた参照も付箋の形にせず、ステップ1と同じ参照カードで出す。
+        expect(
+          popover.querySelector('[data-slot="sticky-note"]'),
+        ).not.toBeInTheDocument();
+        expect(
+          screen.getByTestId(`board-reference-${id}-summary`),
+        ).toBeVisible();
         expect(content).toBeVisible();
         fireEvent.click(trigger);
       }
@@ -432,7 +437,7 @@ it("閉じた参照を同一フェーズのステップ・データ更新で開�
   expect(issue).toHaveAttribute("aria-expanded", "false");
 });
 
-it("採用時の本文・文字サイズと集計票を表示し、参照から編集や投票を提供しない", () => {
+it("採用時の本文と集計票を小さな参照の文字で表示し、参照から編集や投票を提供しない", () => {
   const reference = buildCarryover({
     content: "採用時の本文",
     color: "pink",
@@ -449,7 +454,9 @@ it("採用時の本文・文字サイズと集計票を表示し、参照から�
   );
   const body = screen.getByRole("region", { name: "決定した課題の本文" });
   expect(body).toHaveTextContent(reference.content);
-  expect(body).toHaveStyle({ fontSize: "20px" });
+  // 付箋の文字の大きさは持ち込まず、主役のマイ付箋より小さい参照の文字にそろえる。
+  expect(body).not.toHaveStyle({ fontSize: "20px" });
+  expect(body.querySelector("p")).toHaveClass("text-sm");
   expect(screen.getByRole("img", { name: /イチオシ！.*7票/ })).toBeVisible();
   expect(screen.getByRole("img", { name: /いいね.*3票/ })).toBeVisible();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();

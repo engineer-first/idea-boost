@@ -265,7 +265,7 @@ for (const [phase, reference] of [
   [2, "issue"],
   [3, "hmw"],
 ] as const) {
-  test(`${phase}-1の広い画面では入力欄を中央に置き、付箋を左から右へ並べる`, async () => {
+  test(`${phase}-1の広い画面では入力欄を枠の中央に置き、付箋を入力欄の左端から右へ並べる`, async () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await openStory(`room-roomboardlayout--phase-${phase}-step-1`);
 
@@ -281,11 +281,19 @@ for (const [phase, reference] of [
     const second = await cards.nth(1).boundingBox();
     if (!panel || !composer || !first || !second)
       throw new Error("入力欄または付箋がありません");
-    expect(composer.x + composer.width / 2).toBeCloseTo(
-      panel.x + panel.width / 2,
-      0,
-    );
-    expect(first.x).toBeLessThan(composer.x);
+    // 入力欄は付箋の並びとそろえるので、スクロールバーを除いた付箋の欄の中央に置く。
+    const center = await workspace
+      .getByTestId("private-notes-scroll")
+      .evaluate(
+        (scroll) =>
+          scroll.getBoundingClientRect().left +
+          scroll.clientLeft +
+          scroll.clientWidth / 2,
+      );
+    expect(
+      Math.abs(composer.x + composer.width / 2 - center),
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(first.x - composer.x)).toBeLessThanOrEqual(2);
     expect(first.y).toBeGreaterThan(composer.y + composer.height);
     expect(second.x).toBeGreaterThan(first.x + first.width);
     expect(second.y).toBeCloseTo(first.y, 0);
@@ -1375,56 +1383,33 @@ test.each(widths(1280, 768))(
       exact: true,
     });
     const body = page.getByTestId("board-reference-hmw-content");
-    const note = page
-      .locator('[data-slot="sticky-note"]')
-      .filter({ has: body });
+    const note = page.getByTestId("board-reference-hmw-summary");
     expect((await body.locator("p").textContent())?.length).toBe(2000);
     expect(await trigger.getAttribute("aria-expanded")).toBe("true");
-    const bounds = await note.boundingBox();
-    expect(bounds?.width).toBe(200);
-    expect(bounds?.height).toBeLessThanOrEqual(width <= 639 ? 150 : 240);
-    const contentBounds = await note
-      .locator('[data-slot="sticky-note-content"]')
-      .boundingBox();
-    expect.soft(contentBounds?.width).toBeCloseTo(bounds?.width ?? 0);
+    // 長い本文でも参照カードは伸び切らず、本文の中だけをスクロールする。
     const geometry = await note.evaluate((element) => {
-      const stamp = element.querySelector<HTMLElement>(".sticky-note-stamp");
-      const paper = element.querySelector('[data-slot="sticky-note-paper"]');
       const body = element.querySelector("section");
-      if (!stamp || !paper || !body) throw new Error("参照付箋がありません");
+      if (!body) throw new Error("参照カードの本文がありません");
       const rect = element.getBoundingClientRect();
-      const s = stamp.getBoundingClientRect();
       const b = body.getBoundingClientRect();
       const overlaps = (r: DOMRect) =>
-        Math.min(r.right, s.right) > Math.max(r.left, s.left) &&
-        Math.min(r.bottom, s.bottom) > Math.max(r.top, s.top);
+        Math.min(r.right, b.right) > Math.max(r.left, b.left) &&
+        Math.min(r.bottom, b.bottom) > Math.max(r.top, b.top);
       return {
-        size: stamp.offsetWidth,
-        fontSize: parseFloat(getComputedStyle(stamp).fontSize),
-        inside:
-          s.left >= rect.left &&
-          s.right <= rect.right &&
-          s.top >= rect.top &&
-          s.bottom <= rect.bottom,
+        scrollsBody: body.scrollHeight > body.clientHeight,
         viewport:
-          s.left >= 0 &&
-          s.right <= innerWidth &&
-          s.top >= 0 &&
-          s.bottom <= innerHeight,
-        paperWidth: paper.getBoundingClientRect().width,
-        overlapsBody: overlaps(b),
+          rect.left >= 0 &&
+          rect.right <= innerWidth &&
+          rect.top >= 0 &&
+          rect.bottom <= innerHeight,
         overlapsVotes: [...element.querySelectorAll('[role="img"]')].some(
           (vote) => overlaps(vote.getBoundingClientRect()),
         ),
       };
     });
     expect(geometry).toEqual({
-      size: 44,
-      fontSize: 14,
-      inside: true,
+      scrollsBody: true,
       viewport: true,
-      paperWidth: 200,
-      overlapsBody: false,
       overlapsVotes: false,
     });
     await body.focus();
@@ -1439,9 +1424,6 @@ test.each(widths(1280, 768))(
     );
     expect(
       await note.getByRole("img", { name: /イチオシ！.*8票/ }).isVisible(),
-    ).toBe(true);
-    expect(
-      await note.getByRole("status", { name: "採用済み" }).isVisible(),
     ).toBe(true);
     await trigger.focus();
     await trigger.press("Enter");

@@ -665,7 +665,7 @@ test.each(
     { phase: "3-5", width: 1280, height: 720, open: openResultMap },
   ),
 )(
-  "$phase / （$width×$height）で展開した決定事項の付箋を切らずに表示する",
+  "$phase / （$width×$height）で展開した決定事項の参照カードを切らずに表示する",
   async ({ width, height, open }) => {
     const page = await browser.newPage({ viewport: { width, height } });
     try {
@@ -683,26 +683,18 @@ test.each(
 
         await trigger.click();
         const popover = page.getByTestId(`board-reference-${id}-popover`);
-        const note = popover.locator('[data-slot="sticky-note"]');
+        const note = popover.getByTestId(`board-reference-${id}-summary`);
         const content = page.getByTestId(`board-reference-${id}-content`);
         await expect.poll(() => popover.isVisible()).toBe(true);
         await expect.poll(() => note.isVisible()).toBe(true);
         await expect.poll(() => content.isVisible()).toBe(true);
-        await expect
-          .poll(() =>
-            popover.getByRole("status", { name: "採用済み" }).isVisible(),
-          )
-          .toBe(true);
-        expect(
-          await note.evaluate((element) => getComputedStyle(element).width),
-        ).toBe("200px");
 
         // 開く際のscale補間中に別フレームの矩形を引くと余白が縮んで見える。
         await waitForLayoutAnimations(popover);
         const { popupBounds, noteBounds } = await popover.evaluate(
           (element) => {
-            const note = element.querySelector('[data-slot="sticky-note"]');
-            if (!note) throw new Error("決定事項の付箋がありません");
+            const note = element.querySelector('[data-testid$="-summary"]');
+            if (!note) throw new Error("決定事項の参照カードがありません");
             const bounds = (target: Element) => {
               if (!target.checkVisibility({ checkVisibilityCSS: true }))
                 throw new Error("決定事項の展開内容が表示されていません");
