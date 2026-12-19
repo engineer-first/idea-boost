@@ -34,47 +34,24 @@ export function IdeaGuidePanel({
       className={cn("w-64 shadow-tool", className)}
     >
       <CardContent className="flex flex-col gap-3 p-4">
-        <div className="flex flex-col gap-1.5">
-          <p className="font-semibold text-base">{t("heading")}</p>
-          <p className="text-muted-foreground text-xs">{t("description")}</p>
-        </div>
-
-        <div className="rounded-lg bg-muted/50 p-3">
-          <p className="mb-2 text-muted-foreground text-xs">{t("example")}</p>
-          <dl className="space-y-2 text-base">
-            <div>
-              <dt className="text-muted-foreground text-xs">{t("question")}</dt>
-              <dd>{t("sampleQuestion")}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-xs">{t("idea")}</dt>
-              <dd>{t("sampleIdea")}</dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <span className="text-muted-foreground text-xs">
-            {t("selectWrite")}
-          </span>
-          <p className="text-muted-foreground text-xs">
-            {t("hintDescription")}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {hints.map((hint) => (
-              <Button
-                key={hint}
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                onClick={() => onHintSelect(hint)}
-              >
-                {hint}
-              </Button>
-            ))}
-          </div>
-        </div>
+        {/* 短い時間で読み切れるよう、最初は押せる書き出しだけにし、例と考え方はたたむ。 */}
+        <p className="font-semibold text-base">{t("heading")}</p>
+        <fieldset
+          aria-label={t("selectWrite")}
+          className="flex min-w-0 flex-wrap gap-2"
+        >
+          {hints.map((hint) => (
+            <Button
+              key={hint}
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              onClick={() => onHintSelect(hint)}
+            >
+              {hint}
+            </Button>
+          ))}
+        </fieldset>
 
         <div className="flex flex-col gap-1.5">
           <Button
@@ -93,17 +70,36 @@ export function IdeaGuidePanel({
               <ChevronDown aria-hidden="true" />
             )}
           </Button>
-          <ul
+          <div
             id={examplesId}
             hidden={!examplesOpen}
-            className={examplesOpen ? "flex flex-col gap-1" : "hidden"}
+            className={examplesOpen ? "flex flex-col gap-3" : "hidden"}
           >
-            {examples.map((example) => (
-              <li key={example} className="text-base leading-relaxed">
-                {example}
-              </li>
-            ))}
-          </ul>
+            <ul className="flex flex-col gap-1">
+              {examples.map((example) => (
+                <li key={example} className="text-base leading-relaxed">
+                  {example}
+                </li>
+              ))}
+            </ul>
+            <div className="rounded-lg bg-muted/50 p-3">
+              <p className="mb-2 text-muted-foreground text-xs">
+                {t("example")}
+              </p>
+              <dl className="space-y-2 text-base">
+                <div>
+                  <dt className="text-muted-foreground text-xs">
+                    {t("question")}
+                  </dt>
+                  <dd>{t("sampleQuestion")}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground text-xs">{t("idea")}</dt>
+                  <dd>{t("sampleIdea")}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
         </div>
       </CardContent>
     </Card>
