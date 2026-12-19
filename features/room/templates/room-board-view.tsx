@@ -128,6 +128,7 @@ import {
   useCanvasSelection,
 } from "../logic/use-canvas-selection";
 import { useCharacterHint } from "../logic/use-character-hint";
+import { useDecisionSmile } from "../logic/use-decision-smile";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
 import { useOwnTurnAlert } from "../logic/use-own-turn-alert";
@@ -162,6 +163,8 @@ import {
   FreeBoardToolOfferActions,
   useFreeBoardToolOfferMessage,
 } from "../molecules/free-board-tool-offer-actions";
+import { Hirame } from "../molecules/hirame";
+import { HiramePeek } from "../molecules/hirame-peek";
 import { IdeaMapCardDeck } from "../molecules/idea-map-card-deck";
 import { IdeaMapSettingsProvider } from "../molecules/idea-map-settings-context";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
@@ -1807,6 +1810,9 @@ export function RoomBoardView({
     freeNoteCount,
   );
   const characterMessage = characterHint.message ?? freeToolOfferMessage;
+  // キャラがふだんのぞいている所。話すときはここから飛び出し、話し終えると戻る。
+  const characterPerchRef = useRef<HTMLDivElement>(null);
+  const decisionSmile = useDecisionSmile({ phaseKey, decidedNoteId });
   const [freeToolRequest, setFreeToolRequest] = useState<{
     tool: FreeBoardTool;
     key: number;
@@ -3654,6 +3660,16 @@ export function RoomBoardView({
               <RoomBoardHeader
                 failureNotice={failureNotice}
                 characterMessage={characterHint.message}
+                stepBarPeek={
+                  // 2-1 では左下のヒントに居るので、のぞかせない。
+                  isHmwWriting ? null : (
+                    <HiramePeek
+                      ref={characterPerchRef}
+                      away={characterMessage !== null}
+                      happy={decisionSmile}
+                    />
+                  )
+                }
                 roomName={roomName?.name}
                 roomNameLoaded={roomName?.loaded}
                 onRenameRoom={roomName?.request}
@@ -3966,6 +3982,8 @@ export function RoomBoardView({
                     isPhoneBoard ? null : (
                       <BoardCharacter
                         message={characterMessage}
+                        happy={decisionSmile}
+                        perchRef={characterPerchRef}
                         actions={
                           freeToolOfferMessage && freeToolOffer.offer ? (
                             <FreeBoardToolOfferActions
@@ -4116,6 +4134,16 @@ export function RoomBoardView({
                   data-board-fit-edge="bottom"
                 >
                   <HmwHintCharacter
+                    // 左上で話している間は、左下の絵を隠していつも 1 匹だけにする。
+                    character={
+                      <Hirame
+                        className={`h-auto w-full ${
+                          characterMessage !== null && !isPhoneBoard
+                            ? "invisible"
+                            : ""
+                        }`}
+                      />
+                    }
                     key={`${inviteCode}:${currentUserId}:${phaseRevision}:${hmwDecidedIssue}:${hmwHintNudge.cycle}`}
                     decidedIssue={hmwDecidedIssue}
                     showNudge={hmwHintNudge.showNudge}

@@ -8135,6 +8135,38 @@ describe("スマホ縦の上段（ヒントくんと進め方をシートへ）"
     ).not.toBeInTheDocument();
   });
 
+  it("広い幅では、ひらめはステップの裏からのぞき、話す間はそこを離れていつも1匹だけにする", () => {
+    const visibleHirame = () =>
+      screen
+        .getAllByTestId("hirame")
+        .filter((fish) => !fish.closest('[data-state="away"]'));
+    setup({ phase: buildPhaseStep(1), timer: running() });
+    const bar = within(screen.getByTestId("board-step-bar"));
+    expect(bar.getByTestId("hirame-peek")).toHaveAttribute(
+      "data-state",
+      "away",
+    );
+    expect(visibleHirame()).toHaveLength(1);
+  });
+
+  it("誰かが発表している間は、発表者の案内と重なるのでのぞかせない", () => {
+    setup({
+      phase: buildPhaseStep(2),
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+    });
+    expect(screen.getByTestId("board-step-bar")).toBeInTheDocument();
+    expect(screen.queryByTestId("hirame-peek")).not.toBeInTheDocument();
+  });
+
+  it("フェーズ2の最初の個人のステップでは、左下のヒントに居るのでのぞかせない", () => {
+    setup({ phase: buildPhaseStep(1, 2), timer: { status: "idle" } });
+    expect(screen.getByTestId("board-step-bar")).toBeInTheDocument();
+    expect(screen.queryByTestId("hirame-peek")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("hmw-hint-hud")).getByTestId("hirame"),
+    ).toBeInTheDocument();
+  });
+
   it("スマホ縦では、先生を現在地の右の小さなボタンにし、押すとヒントと進め方をシートで出す", async () => {
     mockPhoneWidth();
     setup({ phase: buildPhaseStep(1), timer: running() });
