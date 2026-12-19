@@ -150,6 +150,8 @@ export function useBoardImages({
       area: BoardRect,
       obstacles: readonly BoardRect[],
       via: BoardImageVia = "pick",
+      // 決まった画面を 1 組だけ置くときの ID。同じ ID がもう板にあれば、置かずに次へ進む。
+      ids?: readonly string[],
     ): Promise<void> => {
       if (!latest.current.enabled || sources.length === 0) return;
       const entry = boardImageEntry(via, sources);
@@ -208,7 +210,7 @@ export function useBoardImages({
           const rect = rects[index];
           if (!rect) continue;
           const query = new URLSearchParams({
-            id: crypto.randomUUID(),
+            id: ids?.[index] ?? crypto.randomUUID(),
             kind: item.kind,
             x: String(Math.round(rect.x)),
             y: String(Math.round(rect.y)),
@@ -233,6 +235,7 @@ export function useBoardImages({
           } catch {
             rejection = "failed";
           }
+          if (rejection === "unavailable" && ids) continue;
           if (rejection) {
             fail(rejection);
             return;

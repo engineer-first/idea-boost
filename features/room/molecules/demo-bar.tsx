@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/popover";
 import type { DemoAction } from "../logic/demo-step";
 import { DemoInviteQr } from "./demo-invite-qr";
+import { DemoSampleMark } from "./demo-sample-mark";
 
 export type DemoBarProps = {
   // 進行役が次に押すこと。来た人の画面と、押すことが無いときは null。
@@ -35,9 +36,7 @@ export function DemoBar({
       // スマホ縦は画面のいちばん上にタイマーの帯が固定で出るので、その高さを空ける。
       className="flex shrink-0 items-center justify-end gap-3 border-b border-border bg-card px-3 py-1 max-[639px]:h-[var(--demo-bar-height)] max-[639px]:pt-9"
     >
-      <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
-        {t("badge")}
-      </span>
+      <DemoSampleMark />
       <div className="flex items-center gap-2">
         {inviteUrl ? (
           <Popover>

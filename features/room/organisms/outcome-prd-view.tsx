@@ -21,6 +21,7 @@ import {
   prdCaretSelection,
 } from "../logic/prd-caret";
 import type { PrdDocStatus, PrdPeer } from "../logic/use-prd-doc";
+import { DemoSampleMark } from "../molecules/demo-sample-mark";
 import {
   PrdSectionEditor,
   type PrdSlashSource,
@@ -58,6 +59,8 @@ export type OutcomePrdViewProps = {
   onCaretChange?: (caret: PrdCaret) => void;
   /** 盤面の札の中に置く。余白と文字を詰める。 */
   compact?: boolean;
+  /** 展示のデモの見本の文が残っている。盤面の札では、札の見出しが印を出す。 */
+  sample?: boolean;
 };
 
 export type PrdAiAsk = {
@@ -95,6 +98,7 @@ export function OutcomePrdView({
   caret,
   onCaretChange,
   compact = false,
+  sample = false,
 }: OutcomePrdViewProps) {
   const t = useTranslations("app.outcomePrd");
   // 「/」から入れる、このルームで決めた内容。
@@ -168,6 +172,7 @@ export function OutcomePrdView({
       ) : null}
       {ready ? (
         <>
+          {sample && !compact ? <DemoSampleMark /> : null}
           {peers.length > 0 ? (
             <ul aria-label={t("peers")} className="flex flex-wrap gap-2">
               {peers.map((peer) => (

@@ -14,7 +14,6 @@ import { stepNameKeyAt, useBoardFlowSteps } from "./skipped-steps-context";
 
 // 次のステップへ進む前に、全員の画面の中央へ出す予告の帯（ADR 0037）。
 // 残り時間の真実は RoomDO にあり、ここは配られた終了時刻を数えて見せるだけ。
-// 予告の長さはどの予告も同じ（ADVANCE_NOTICE_MS）なので、props では受け取らない。
 // 強弱は4段：なぜ出たか（極小）→ 次のステップ（大）→ そこでやること（中）→
 // いまの目安（小）。残り秒と止めるボタンは「大」と同じ強さにする。
 
@@ -42,15 +41,22 @@ export type AdvanceNoticeBandProps = {
   runoff?: boolean;
   // 接続中が 1 人の投票のステップ。1 票でそろったとみなすので、いまの目安も 1 票にする。
   soloVoting?: boolean;
+  // 予告の長さ。展示のデモだけ短い。輪はこの長さで満杯になる。
+  durationMs?: number;
 };
 
 const TICK_MS = 200;
 
-// 輪に残す割合。満杯はどの予告でも同じ長さ（ADVANCE_NOTICE_MS）。
-function leftRatioAt(endsAt: number, serverOffsetMs: number, now: number) {
+// 輪に残す割合。
+function leftRatioAt(
+  endsAt: number,
+  serverOffsetMs: number,
+  now: number,
+  durationMs: number,
+) {
   return Math.min(
     1,
-    Math.max(0, (endsAt - (now + serverOffsetMs)) / ADVANCE_NOTICE_MS),
+    Math.max(0, (endsAt - (now + serverOffsetMs)) / durationMs),
   );
 }
 
@@ -73,6 +79,7 @@ export function AdvanceNoticeBand({
   stop,
   soloVoting = false,
   runoff = false,
+  durationMs = ADVANCE_NOTICE_MS,
 }: AdvanceNoticeBandProps) {
   const t = useTranslations("app.boardAdvanceNotice");
   const stepNames = useTranslations("app.boardLocation");
@@ -105,13 +112,18 @@ export function AdvanceNoticeBand({
     if (!count) return;
     let frame = 0;
     const draw = () => {
-      const leftRatio = leftRatioAt(endsAt, serverOffsetMs, Date.now());
+      const leftRatio = leftRatioAt(
+        endsAt,
+        serverOffsetMs,
+        Date.now(),
+        durationMs,
+      );
       count.style.setProperty("--left-ratio", String(leftRatio));
       if (leftRatio > 0) frame = requestAnimationFrame(draw);
     };
     draw();
     return () => cancelAnimationFrame(frame);
-  }, [endsAt, serverOffsetMs]);
+  }, [endsAt, serverOffsetMs, durationMs]);
   // 全員に同じ行き先を示す（ADR 0037）。外したステップは RoomDO と同じく飛ばす。
   const next = nextFlowStepOf(phase, flowSteps);
   const nextKind = next

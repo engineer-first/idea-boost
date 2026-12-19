@@ -95,6 +95,30 @@ describe("useBoardImages", () => {
     expect(hook.result.current.notice).toBeNull();
   });
 
+  it("決まった ID で置く画面が、もう板にあれば置かずに次へ進む（二人が同時に押しても 1 組）", async () => {
+    const { upload, hook } = setup([]);
+    mocks.shrink.mockResolvedValue({
+      blob: new Blob(["x"], { type: "image/webp" }),
+      width: 780,
+      height: 1560,
+    });
+    upload.mockResolvedValueOnce(
+      Response.json({ ok: false, reason: "unavailable" }),
+    );
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    const source = { kind: "image", blob: new Blob(["a"]) } as const;
+    await act(() =>
+      hook.result.current.add([source, source], area, [], "pick", ids),
+    );
+    const calls = upload.mock.calls as unknown as [string][];
+    expect(
+      calls.map(([url]) =>
+        new URL(url, "https://app.test").searchParams.get("id"),
+      ),
+    ).toEqual(ids);
+    expect(hook.result.current.notice).toBeNull();
+  });
+
   it("画面の HTML は、焼き固めた HTML として、描く窓の縦横の比で横 1 列に並べて送る", async () => {
     const { upload, hook } = setup([]);
     const html =

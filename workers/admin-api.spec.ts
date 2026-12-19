@@ -182,6 +182,31 @@ describe("管理画面の概要 /api/admin/overview", () => {
     expect(body.usage?.byHour[21]).toBe(1);
   });
 
+  it("展示のデモのルームは、利用の数にも期限の近い数にも入れない", async () => {
+    await grant(PERMISSIONS.readSharedOutcomes);
+    const normal = decided({
+      lastUsedAt: MONDAY_1030_JST,
+      expiresAt: Date.now() + 5 * DAY,
+    });
+    const demo = decided({
+      lastUsedAt: MONDAY_1030_JST,
+      expiresAt: Date.now() + 5 * DAY,
+    });
+    await seedOutcome(normal);
+    await seedOutcome({
+      ...demo,
+      snapshot: demo.snapshot && { ...demo.snapshot, demo: true },
+    });
+    const body = await (
+      await call("/api/admin/overview?from=2026-03-01&to=2026-03-31", admin)
+    ).json<AdminOverview>();
+    expect(body.usage).toMatchObject({
+      rooms: 1,
+      decidedRooms: 1,
+      expiringSoon: 1,
+    });
+  });
+
   it("完了後に作られた続きのルームは、元のルームと別の利用として数えない", async () => {
     await grant(PERMISSIONS.readSharedOutcomes);
     const origin = decided({
