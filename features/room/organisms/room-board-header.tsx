@@ -127,6 +127,8 @@ export type RoomBoardHeaderProps = {
   children?: ReactNode;
   /** 先生のヒント。スマホ縦では吹き出しでなく、現在地の右のボタンからシートで出す。 */
   characterMessage?: string | null;
+  /** 中央のステップの部品の裏からのぞくキャラクター。部品をたたんでいる間・誰かが発表している間は出さない。 */
+  stepBarPeek?: ReactNode;
   hasMoveHistory?: boolean;
   onOpenFeedback?: (returnFocusTo: HTMLButtonElement | null) => void;
   hmwDecidedIssue: string | null;
@@ -244,6 +246,7 @@ export function RoomBoardHeader({
   aiSeatCount = 0,
   hasCastVote = false,
   characterMessage,
+  stepBarPeek,
   hasMoveHistory = false,
   onOpenFeedback,
   hmwDecidedIssue,
@@ -1010,11 +1013,15 @@ export function RoomBoardHeader({
             右上の操作欄を避けて決める（--board-step-bar-*）。狭い画面では左上の現在地で示す。 */}
         {phase.kind === "step" && isWideBoard ? (
           <div
-            className="pointer-events-none absolute top-[var(--board-step-bar-top,4.25rem)] left-[var(--board-step-bar-left,calc(50%-16rem))] flex flex-col items-center gap-1 max-[900px]:hidden"
+            className="pointer-events-none isolate absolute top-[var(--board-step-bar-top,4.25rem)] left-[var(--board-step-bar-left,calc(50%-16rem))] flex flex-col items-center gap-1 max-[900px]:hidden"
             data-testid="board-step-bar"
             data-board-fit-edge="top"
             data-board-fit-occupy="true"
           >
+            {/* 発表者の案内は部品の真下に出て目を半分隠すので、誰かが発表している間はのぞかせない。 */}
+            {stepBarFolded || announcedPresenterId !== null
+              ? null
+              : stepBarPeek}
             {stepBarFolded ? (
               // たたんだ間は、上端から下がる小さなつまみだけを残す（開く）。
               // 帯の今のステップの代わりに、進め方を閉じたときの戻り先にもする。

@@ -40,7 +40,7 @@ describe("ボードのキャラクター", () => {
       "残り30秒",
     );
     expect(
-      screen.getByTestId("board-character").querySelector("img"),
+      screen.getByTestId("board-character").querySelector("svg"),
     ).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     rerender(<BoardCharacter message={null} />);
@@ -73,6 +73,39 @@ describe("ボードのキャラクター", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       /^次は投票だよ👨‍👩‍👧$/,
     );
+  });
+
+  it("のぞいていた所があれば、そこから飛び出す分の距離を絵に渡す。戻るときの距離ものぞく側へ渡す", () => {
+    const perch = document.createElement("div");
+    perch.getClientRects = () => [new DOMRect()] as unknown as DOMRectList;
+    perch.getBoundingClientRect = () => new DOMRect(400, 60, 72, 56);
+    render(<BoardCharacter message="残り30秒" perchRef={{ current: perch }} />);
+    const actor = screen.getByTestId("board-character-actor");
+    expect(actor).toHaveAttribute("data-entrance", "fly");
+    expect(actor.style.getPropertyValue("--fly-x")).toBe("436px");
+    expect(actor.style.getPropertyValue("--fly-y")).toBe("88px");
+    expect(perch.style.getPropertyValue("--fly-x")).toBe("-436px");
+    expect(perch.style.getPropertyValue("--fly-y")).toBe("-88px");
+  });
+  it("のぞいている所が画面に無ければ、その場に出る", () => {
+    const perch = document.createElement("div");
+    render(<BoardCharacter message="残り30秒" perchRef={{ current: perch }} />);
+    expect(screen.getByTestId("board-character-actor")).toHaveAttribute(
+      "data-entrance",
+      "pop",
+    );
+  });
+  it("話している間に決まったときも、目がにっこりする", () => {
+    render(<BoardCharacter message="残り30秒" happy />);
+    expect(screen.getByTestId("hirame")).toHaveAttribute("data-mood", "happy");
+  });
+  it("一言が続けて替わるときは、絵を出し直さず吹き出しだけを替える", () => {
+    const { rerender } = render(<BoardCharacter message="残り30秒" />);
+    const actor = screen.getByTestId("board-character-actor");
+    const bubble = screen.getByTestId("board-character-bubble");
+    rerender(<BoardCharacter message="時間になったよ" />);
+    expect(screen.getByTestId("board-character-actor")).toBe(actor);
+    expect(screen.getByTestId("board-character-bubble")).not.toBe(bubble);
   });
 
   describe("Intl.Segmenter がない古いブラウザ", () => {

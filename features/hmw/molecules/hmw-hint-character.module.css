@@ -49,9 +49,10 @@
 }
 
 .characterImage {
+  display: flex;
   width: 72px;
   height: 68px;
-  object-fit: contain;
+  align-items: flex-end;
   transform-origin: 50% 90%;
   transition: transform 240ms;
 }

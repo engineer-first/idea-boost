@@ -16,6 +16,8 @@ const meta = {
     ),
   ],
   args: {
+    // 実際の絵は盤面側から渡す。ここでは同じ大きさの形で代える。
+    character: <span className="h-14 w-full rounded-full bg-primary/40" />,
     decidedIssue: "睡眠不足で眠たい",
     onUseQuestion: fn(),
     showNudge: true,
