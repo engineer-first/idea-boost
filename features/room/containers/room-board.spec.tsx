@@ -5093,7 +5093,7 @@ describe("保存待ちを伴わない工程進行", () => {
       }),
     );
     expect(
-      screen.getByRole("button", { name: /現在地：① 課題整理・課題共有/ }),
+      screen.getByRole("button", { name: /現在地：.*課題整理・課題共有/ }),
     ).toBeVisible();
     expect(
       screen.getByRole("button", { name: "次のステップへ" }),

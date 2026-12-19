@@ -191,18 +191,6 @@ export function BoardLocation({
           <button
             ref={trigger}
             type="button"
-            aria-label={
-              phase.kind === "step"
-                ? t("currentLocationToggle", {
-                    phase: `${PHASE_MARKERS[phase.phase]} ${title}`,
-                    step: fullStepLabel,
-                    action: t(state === "compact" ? "open" : "close"),
-                  })
-                : t("currentLocationLobby", {
-                    phase: title,
-                    action: t(state === "compact" ? "open" : "close"),
-                  })
-            }
             aria-expanded={state !== "compact"}
             aria-controls={`${id}-detail`}
             data-testid="board-location-trigger"
@@ -215,6 +203,8 @@ export function BoardLocation({
               setRequest({ phaseKey, state: "expanded" });
             }}
           >
+            {/* 見える文字は幅で変わるので、名前は中身から作り、音声操作で見えている文字を言えば押せるようにする。 */}
+            <span className="sr-only">{t("currentLocationPrefix")}</span>
             <span className={styles.currentAction}>
               {phase.kind === "step" ? (
                 <>
@@ -244,6 +234,17 @@ export function BoardLocation({
                   {translate(`nextLabels.${nextLabelKeyOf(phase, flowSteps)}`)}
                 </span>
               )}
+            </span>
+            <span className="sr-only">
+              {phase.kind === "step"
+                ? t("currentLocationToggle", {
+                    phase: title,
+                    step: fullStepLabel,
+                    action: t(state === "compact" ? "open" : "close"),
+                  })
+                : t("currentLocationLobby", {
+                    action: t(state === "compact" ? "open" : "close"),
+                  })}
             </span>
             <svg
               aria-hidden="true"

@@ -1122,7 +1122,7 @@ describe("RoomBoardHeader", () => {
 
   it("参加者の一覧の各行に、その人の付箋の色見本を色の名前つきで出す", () => {
     setup({ onSelectMember: vi.fn() });
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
     const members = buildMembers(2, ME);
     for (const member of members) {
       expect(
@@ -1135,11 +1135,20 @@ describe("RoomBoardHeader", () => {
     ).toHaveAccessibleDescription(`付箋の色：${NOTE_COLOR_NAMES[other.color]}`);
   });
 
+  it("参加者のボタンの名前に、見えている「+2」も含める（音声操作で見えている文字を言って押せる）", () => {
+    setup({ members: buildMembers(3, ME) });
+    const button = screen
+      .getByTestId("member-overflow-indicator")
+      .closest("button");
+    expect(button).not.toHaveAttribute("aria-label");
+    expect(button).toHaveAccessibleName(/^参加者 3人.*\+2$/);
+  });
+
   it("AI の席は人の数に入れず、一覧に名前も持ち主も出さずに並べる", () => {
     setup({ aiSeatCount: 2 });
 
     expect(screen.getByTestId("member-ai-seat-marks").children).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人・AI 2" }));
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人・AI 2/ }));
     const rows = screen.getAllByTestId("ai-seat-row");
     expect(rows).toHaveLength(2);
     for (const row of rows) {
@@ -1152,7 +1161,9 @@ describe("RoomBoardHeader", () => {
     setup();
 
     expect(screen.queryByTestId("member-ai-seat-marks")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^参加者 2人(?!・AI)/ }),
+    );
     expect(screen.queryByTestId("ai-seat-row")).toBeNull();
   });
 
@@ -1169,7 +1180,7 @@ describe("RoomBoardHeader", () => {
       "max-[900px]:max-w-[426px]",
       "max-[900px]:flex-wrap",
     );
-    expect(screen.getByRole("button", { name: "参加者 2人" })).toHaveClass(
+    expect(screen.getByRole("button", { name: /^参加者 2人/ })).toHaveClass(
       "max-[900px]:w-[52px]",
     );
   });
@@ -1362,7 +1373,7 @@ describe("RoomBoardHeader", () => {
     setup({});
     const controls = screen.getByRole("group", { name: "ルームの操作" });
     expect(
-      within(controls).getByRole("button", { name: "参加者 2人" }),
+      within(controls).getByRole("button", { name: /^参加者 2人/ }),
     ).toBeVisible();
     expect(screen.getByTestId("timer-floating")).toBeVisible();
     expect(controls).not.toContainElement(screen.getByTestId("timer-floating"));
@@ -1380,7 +1391,7 @@ describe("RoomBoardHeader", () => {
       progress: connectedProgress(members),
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
 
     expect(
       screen.queryByTestId("member-voting-complete"),
@@ -1405,7 +1416,7 @@ describe("RoomBoardHeader", () => {
           screen.getByText("全員の投票が完了しました"),
         ).toBeInTheDocument();
         expect(indicator.nextElementSibling).toBe(
-          screen.getByRole("button", { name: "参加者 4人" }),
+          screen.getByRole("button", { name: /^参加者 4人/ }),
         );
       },
     );
@@ -1800,16 +1811,16 @@ describe("RoomBoardHeader", () => {
     });
 
     expect(
-      screen.getByRole("button", { name: "参加者 2人" }),
+      screen.getByRole("button", { name: /^参加者 2人/ }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
     expect(screen.getByText("Yuki Tanaka")).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveTextContent("00:30");
   });
 
   it("参加者一覧はアバターのリング分の余白を確保する", () => {
     setup();
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
 
     expect(
       screen
@@ -2371,7 +2382,7 @@ it("成果公開後は本人の編集案内と鉛筆を消し、編集を実行�
   const onEditSelf = vi.fn();
   const props = setupProps({ onEditSelf });
   const { rerender } = render(<RoomBoardHeader {...props} />);
-  fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+  fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
   const row = screen.getByTestId(`member-row-${ME}`);
   expect(
     within(row).getByRole("button", { name: /表示名を変更/ }),
@@ -2391,7 +2402,7 @@ it("参加者一覧のほかの人の行は、押すとルームから外す確�
   const other = members.find((member) => member.userId !== ME);
   if (!other) throw new Error("ほかの参加者がいない");
   render(<RoomBoardHeader {...setupProps({ members, onSelectMember })} />);
-  fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+  fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
   fireEvent.click(
     screen.getByRole("button", { name: `${other.name}：ルームから外す` }),
   );

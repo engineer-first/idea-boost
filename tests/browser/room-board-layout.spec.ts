@@ -866,14 +866,11 @@ test.each([1280, 1024, 768])(
     await page.setViewportSize({ width, height: 720 });
     await openStory("room-roomboardlayout--phase-3-step-1");
     const members = page.getByRole("button", {
-      name: "参加者 12人",
-      exact: true,
+      name: /^参加者 12人/,
     });
     expect(
       await members
-        .locator(
-          ':scope > span[aria-hidden="true"] > span:not([data-testid="member-overflow-indicator"]):visible',
-        )
+        .locator(':scope > span > span[aria-hidden="true"] > span:visible')
         .count(),
     ).toBe(width >= 1280 ? 10 : width >= 1024 ? 3 : 1);
     const more = members.getByTestId("member-overflow-indicator");
@@ -983,7 +980,7 @@ test("決定内容を参照したまま発想支援の3項目目へ到達でき�
 test("参加者が全員表示される幅では省略マークを出さない", async () => {
   await page.setViewportSize({ width: 1024, height: 720 });
   await openStory("room-roomboardview--with-notes");
-  const members = page.getByRole("button", { name: "参加者 3人", exact: true });
+  const members = page.getByRole("button", { name: /^参加者 3人/ });
   await members.waitFor();
   expect(
     await members.getByTestId("member-overflow-indicator").isVisible(),

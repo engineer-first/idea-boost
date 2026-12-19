@@ -1197,52 +1197,52 @@ export function RoomBoardHeader({
                       type="button"
                       variant="ghost"
                       className="text-sm h-10 gap-2 px-2 max-[900px]:w-[52px] max-[900px]:gap-0 max-[900px]:px-0"
-                      aria-label={
-                        aiSeatCount > 0
+                      data-member-menu-origin
+                    >
+                      {/* 「+2」も名前に含め、音声操作で見えている文字を言えば押せるようにする（人数は幅で変わる）。 */}
+                      <span className="sr-only">
+                        {aiSeatCount > 0
                           ? t("participantsCountWithAi", {
                               count: members.length,
                               ai: aiSeatCount,
                             })
-                          : t("participantsCount", { count: members.length })
-                      }
-                      data-member-menu-origin
-                    >
-                      <span
-                        className="flex items-center pl-2 max-[900px]:pl-0"
-                        aria-hidden="true"
-                      >
-                        {hudMembers.slice(0, 10).map((member, index) => (
-                          <span
-                            key={member.userId}
-                            className={`relative ${
-                              index >= 3
-                                ? "hidden xl:inline-flex"
-                                : index >= 1
-                                  ? "hidden lg:inline-flex"
-                                  : "inline-flex"
-                            } ${index > 0 ? "-ml-2" : ""}`}
-                            style={{ zIndex: 10 - index }}
-                          >
-                            <MemberAvatar
-                              name={member.name}
-                              avatarId={member.avatarId}
-                              color={member.color}
-                              size={28}
-                              isMe={member.userId === currentUserId}
-                              isVotingComplete={completedMemberIds.includes(
-                                member.userId,
-                              )}
-                              completionLabel={completionLabel}
-                              isConnected={
-                                progress.progressRevision > 0
-                                  ? progress.connectedUserIds.includes(
-                                      member.userId,
-                                    )
-                                  : undefined
-                              }
-                            />
-                          </span>
-                        ))}
+                          : t("participantsCount", { count: members.length })}
+                      </span>
+                      <span className="flex items-center pl-2 max-[900px]:pl-0">
+                        <span className="contents" aria-hidden="true">
+                          {hudMembers.slice(0, 10).map((member, index) => (
+                            <span
+                              key={member.userId}
+                              className={`relative ${
+                                index >= 3
+                                  ? "hidden xl:inline-flex"
+                                  : index >= 1
+                                    ? "hidden lg:inline-flex"
+                                    : "inline-flex"
+                              } ${index > 0 ? "-ml-2" : ""}`}
+                              style={{ zIndex: 10 - index }}
+                            >
+                              <MemberAvatar
+                                name={member.name}
+                                avatarId={member.avatarId}
+                                color={member.color}
+                                size={28}
+                                isMe={member.userId === currentUserId}
+                                isVotingComplete={completedMemberIds.includes(
+                                  member.userId,
+                                )}
+                                completionLabel={completionLabel}
+                                isConnected={
+                                  progress.progressRevision > 0
+                                    ? progress.connectedUserIds.includes(
+                                        member.userId,
+                                      )
+                                    : undefined
+                                }
+                              />
+                            </span>
+                          ))}
+                        </span>
                         <span
                           data-testid="member-overflow-indicator"
                           className={`relative z-20 -ml-1 size-7 shrink-0 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold tabular-nums text-foreground ${

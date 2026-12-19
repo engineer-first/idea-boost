@@ -375,8 +375,9 @@
   },
   "boardLocation": {
     "currentLocation": "現在地",
-    "currentLocationToggle": "現在地：{phase}・{step}。全体の流れを{action}",
-    "currentLocationLobby": "現在地：{phase}。全体の流れを{action}",
+    "currentLocationPrefix": "現在地：",
+    "currentLocationToggle": "（{phase}・{step}）。全体の流れを{action}",
+    "currentLocationLobby": "。全体の流れを{action}",
     "open": "開く",
     "close": "閉じる",
     "next": "次：",

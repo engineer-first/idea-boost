@@ -109,8 +109,7 @@ test.each(widths(390, 1280))(
         `${origin}/iframe.html?id=room-activeroomflow--success&viewMode=story`,
       );
       const members = page.getByRole("button", {
-        name: "参加者 2人",
-        exact: true,
+        name: /^参加者 2人/,
       });
       await members.waitFor();
       await page.evaluate(() => document.fonts.ready);

@@ -4275,7 +4275,7 @@ describe("RoomBoardView", () => {
               screen.getByRole("button", { name: actionName(false) }),
             ).toBeDisabled();
         };
-        fireEvent.click(screen.getByRole("button", { name: "参加者 3人" }));
+        fireEvent.click(screen.getByRole("button", { name: /^参加者 3人/ }));
         assertProgress(false);
         rerender(
           <TestBoardView
@@ -4852,7 +4852,7 @@ describe("参加者 HUD", () => {
   it("10人を超えても HUD は最大10アバターと合計人数で折り返さない", () => {
     setup({ members: buildMembers(13) });
     expect(
-      screen.getByRole("button", { name: "参加者 13人" }),
+      screen.getByRole("button", { name: /^参加者 13人/ }),
     ).toBeInTheDocument();
     expect(screen.getAllByTestId("avatar")).toHaveLength(10);
   });
