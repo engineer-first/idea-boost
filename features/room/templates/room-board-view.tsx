@@ -4172,6 +4172,7 @@ export function RoomBoardView({
                       }
                       phase={phase}
                       runoff={shownAdvanceNotice.runoff === true}
+                      completes={shownAdvanceNotice.completes === true}
                       endsAt={shownAdvanceNotice.endsAt}
                       serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
                       soloVoting={soloVoting}

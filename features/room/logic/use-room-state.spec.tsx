@@ -61,6 +61,34 @@ describe("useRoomState", () => {
     ]);
   });
 
+  it("この画面で完了した時だけ completedHere が付き、完了の後に入った snapshot では付かない", () => {
+    const { result } = setup();
+    act(() =>
+      result.current.applyMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        phase: buildPhaseStep(5, 3),
+        decision: buildDecision({ phase: 3 }),
+        outcomePublished: true,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: 1_000,
+      }),
+    );
+    expect(result.current.outcomePublished).toBe(true);
+    expect(result.current.completedHere).toBe(false);
+    act(() =>
+      result.current.applyMessage({
+        type: "outcome:published",
+        published: true,
+      }),
+    );
+    expect(result.current.completedHere).toBe(true);
+  });
+
   it("採用案の決定だけでは成果を公開せず、公開通知と再接続 snapshot を反映する", () => {
     const { result } = setup();
     act(() =>

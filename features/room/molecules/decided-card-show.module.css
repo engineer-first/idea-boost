@@ -1,0 +1,355 @@
+/* 決まったアイデアのカード。盤面の付箋が集まり、封を切るとカードが出る。 */
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    rgb(241 247 255) 0%,
+    rgb(215 231 253) 72%
+  );
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.note {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  will-change: transform, opacity;
+}
+.flush {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgb(255 255 255 / 95%),
+    rgb(255 236 170 / 55%) 28%,
+    rgb(255 255 255 / 0%) 62%
+  );
+}
+.spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  pointer-events: none;
+  clip-path: polygon(
+    50% 0,
+    62% 38%,
+    100% 50%,
+    62% 62%,
+    50% 100%,
+    38% 62%,
+    0 50%,
+    38% 38%
+  );
+}
+
+/* 券と封は同じ真ん中に置く。大きさは画面の形で決める（--w / --h はコンポーネントが渡す）。 */
+.center {
+  position: absolute;
+  top: calc(50% - 36px);
+  left: 50%;
+  width: calc(var(--w) * 1px);
+  height: calc(var(--h) * 1px);
+  translate: -50% -50%;
+  perspective: 1200px;
+}
+.cardWrap {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.card {
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  --hov: 0;
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style: preserve-3d;
+  touch-action: none;
+}
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border-radius: inherit;
+  box-shadow: 0 18px 40px 12px rgb(18 29 47 / 26%);
+  transform: translateZ(-6px);
+}
+/* 紙の厚み。傾けると縁が見える。 */
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(10 62 154);
+  transform: translateZ(-5px);
+}
+.face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+/* 厚みと光も、絵と同じ半円で抜く。 */
+.card::before,
+.face {
+  --hole: rgb(0 0 0 / 0%) calc(var(--notch) - 0.5px), rgb(0 0 0) var(--notch);
+  mask-composite: intersect;
+  mask-image:
+    radial-gradient(circle at var(--split) 0, var(--hole)),
+    radial-gradient(circle at var(--split) 100%, var(--hole));
+}
+.stage[data-shape="portrait"] .card::before,
+.stage[data-shape="portrait"] .face {
+  mask-image:
+    radial-gradient(circle at 0 var(--split), var(--hole)),
+    radial-gradient(circle at 100% var(--split), var(--hole));
+}
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.foil,
+.glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.foil {
+  background: repeating-linear-gradient(
+    110deg,
+    hsl(350 95% 72%) 0%,
+    hsl(45 100% 70%) 7%,
+    hsl(150 85% 66%) 14%,
+    hsl(200 95% 70%) 21%,
+    hsl(270 90% 74%) 28%,
+    hsl(350 95% 72%) 35%
+  );
+  background-position: var(--mx) var(--my);
+  background-size: 400% 400%;
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.05 + var(--hov) * 0.22);
+}
+.glare {
+  background: radial-gradient(
+    farthest-corner circle at var(--mx) var(--my),
+    rgb(255 255 255 / 80%) 0%,
+    rgb(255 255 255 / 18%) 28%,
+    rgb(255 255 255 / 0%) 58%
+  );
+  mix-blend-mode: overlay;
+  opacity: calc(0.15 + var(--hov) * 0.65);
+}
+.sweep {
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+  width: 42%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0%),
+    rgb(255 255 255 / 90%) 48%,
+    rgb(255 255 255 / 0%)
+  );
+  mix-blend-mode: overlay;
+  opacity: 0;
+}
+
+/* 封。--cut（0〜1）が切れた割合で、切れるほど光が漏れる。 */
+.pack {
+  --cut: 0;
+  --rx: 0deg;
+  --ry: 0deg;
+  position: absolute;
+  inset: -34px -26px -18px;
+  border-radius: 14px;
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+}
+.packBody {
+  position: absolute;
+  inset: 0;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  animation: breathe 2.4s ease-in-out infinite;
+}
+.front {
+  position: absolute;
+  inset: 46px 0 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  overflow: hidden;
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(
+    160deg,
+    rgb(47 124 245),
+    rgb(10 79 196) 70%,
+    rgb(8 62 156)
+  );
+  box-shadow: 0 22px 44px rgb(8 62 156 / 35%);
+  color: var(--primary-foreground);
+}
+.pack:focus-visible .front {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
+}
+.front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      farthest-corner circle at var(--mx, 50%) var(--my, 50%),
+      rgb(255 255 255 / 30%),
+      rgb(255 255 255 / 0%) 45%
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgb(255 255 255 / 5%) 0 10px,
+      rgb(255 255 255 / 0%) 10px 20px
+    );
+}
+.logo {
+  font-size: clamp(30px, 7vw, 42px);
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+/* 集まった付箋の色。 */
+.chips {
+  display: flex;
+  max-width: 220px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+.chips i {
+  width: 18px;
+  height: 14px;
+  border-radius: 2px;
+}
+.light {
+  position: absolute;
+  top: 12px;
+  right: -8%;
+  left: -8%;
+  height: 72px;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgb(255 255 255),
+    rgb(255 236 170 / 75%) 35%,
+    rgb(120 180 255 / 0%) 70%
+  );
+  opacity: calc(var(--cut) * 0.9);
+  transform: scaleX(calc(0.3 + var(--cut) * 0.7));
+}
+.strip {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 50px;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(180deg, rgb(74 146 251), rgb(36 112 236));
+  transform-origin: 100% 100%;
+}
+.strip::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 4px;
+  border-bottom: 2px dashed rgb(255 255 255 / 60%);
+}
+.cutLine {
+  position: absolute;
+  top: 43px;
+  right: 0;
+  left: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 30%),
+    rgb(255 255 255) 70%,
+    rgb(255 245 200)
+  );
+  box-shadow: 0 0 14px 4px rgb(255 240 180 / 90%);
+  opacity: min(1, var(--cut) * 20);
+  transform: scaleX(var(--cut));
+  transform-origin: 0 50%;
+}
+.handle {
+  position: absolute;
+  top: 24px;
+  left: calc(12px + var(--cut) * (100% - 68px));
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--background);
+  color: var(--primary);
+}
+.handle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 70%);
+  animation: ripple 1.4s ease-out infinite;
+  z-index: -1;
+}
+@keyframes ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@keyframes breathe {
+  50% {
+    translate: 0 -6px;
+  }
+}
+
+.actions {
+  position: absolute;
+  top: calc(50% - 36px + var(--h) * 0.5px + 28px);
+  right: 16px;
+  left: 16px;
+}
+.skip {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion: reduce) {
+  .packBody,
+  .handle::before {
+    animation: none;
+  }
+}

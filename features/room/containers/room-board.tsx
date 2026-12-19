@@ -125,6 +125,7 @@ import { useBoardShapes } from "../logic/use-board-shapes";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
+import { useDecidedCard } from "../logic/use-decided-card";
 import { useDemoAnalyticsMark } from "../logic/use-demo-analytics-mark";
 import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
 import { useFirstNoteAnalytics } from "../logic/use-first-note-analytics";
@@ -164,6 +165,10 @@ import {
 } from "../molecules/board-image-layer";
 import { BoardImageTool } from "../molecules/board-image-tool";
 import { BoardImageViewer } from "../molecules/board-image-viewer";
+import {
+  LazyDecidedCardShow,
+  usePreloadDecidedCard,
+} from "../molecules/decided-card-show-lazy";
 import { DemoAgainBar } from "../molecules/demo-again-bar";
 import { DemoBar } from "../molecules/demo-bar";
 import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
@@ -334,15 +339,6 @@ export function RoomBoard({
   const privateNotesHandoffCleanupRef = useRef<(() => void) | null>(null);
 
   const roomState = useRoomState({ initialMembers, initialPhase });
-  // ルーム完了後は、既存の成果詳細画面へ移動する。
-  useEffect(() => {
-    if (!roomState.outcomePublished) return;
-    if (completionNavigationStarted.current) return;
-
-    completionNavigationStarted.current = true;
-
-    router.replace(`/completed-rooms/${encodeURIComponent(roomId)}`);
-  }, [roomId, roomState.outcomePublished, router]);
   // 保存できない・上限・追加や移動の失敗は、直るか閉じるまで盤面の上の帯で出す。
   const [boardFailure, setBoardFailure] = useState<string | null>(null);
   const dismissBoardFailure = useCallback(() => setBoardFailure(null), []);
@@ -990,6 +986,24 @@ export function RoomBoard({
     roomState.phase,
     roomState.phaseRevision,
   ]);
+
+  // 完了した瞬間に、決まったアイデアのカードを見せる。見ている間は盤面を残し、見終えたら
+  // 既存の成果詳細画面へ移動する。
+  const { card: decidedCard, finish: finishDecidedCard } = useDecidedCard({
+    completedHere: roomState.completedHere,
+    decidedNoteId: roomState.decision?.noteId ?? null,
+    notes: notes.notes,
+  });
+  usePreloadDecidedCard(roomState.advanceNotice.notice?.completes === true);
+  const outcomePublished = roomState.outcomePublished && decidedCard === null;
+  useEffect(() => {
+    if (!outcomePublished) return;
+    if (completionNavigationStarted.current) return;
+
+    completionNavigationStarted.current = true;
+
+    router.replace(`/completed-rooms/${encodeURIComponent(roomId)}`);
+  }, [roomId, outcomePublished, router]);
 
   // 展示のデモ：進行役は同じ位置のボタンを押していくだけで、最後まで進められる。
   const demo = roomState.demo;
@@ -3106,7 +3120,7 @@ export function RoomBoard({
               entryLock={entryLock}
               memberRemoval={memberRemoval}
               decision={roomState.decision}
-              outcomePublished={roomState.outcomePublished}
+              outcomePublished={outcomePublished}
               connectionStatus={connectionStatus}
               failureNotice={failureNotice}
               draggingNoteId={notes.frontNoteId}
@@ -3319,7 +3333,16 @@ export function RoomBoard({
           {outcomeHistory}
         </OutcomeHistoryRequestProvider>
       ) : null}
-      {roomState.outcomePublished ? outcomeOpening : null}
+      {decidedCard ? (
+        <LazyDecidedCardShow
+          idea={decidedCard.idea}
+          theme={roomName.name}
+          memberCount={roomState.members.length}
+          notes={decidedCard.notes}
+          onDone={finishDecidedCard}
+        />
+      ) : null}
+      {outcomePublished ? outcomeOpening : null}
     </RoomSharingReactions>
   );
 }

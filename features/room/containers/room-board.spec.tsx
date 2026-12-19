@@ -274,6 +274,17 @@ function expectSent(socket: FakeWebSocket, expected: object): void {
   );
 }
 
+// 完了した瞬間のカードを飛ばし、見終えて成果へ進む。
+async function finishDecidedCard(): Promise<void> {
+  const show = await screen.findByRole("dialog", { name: "アイデアの完成" });
+  // 見ている間は盤面を残し、成果へ移らない。
+  expect(screen.getByTestId("room-board-view-root")).toBeInTheDocument();
+  expect(navigationMocks.replace).not.toHaveBeenCalled();
+  const skip = within(show).queryByRole("button", { name: "スキップ" });
+  if (skip) fireEvent.click(skip);
+  fireEvent.click(within(show).getByRole("button", { name: "次へ" }));
+}
+
 function advancePhase(): void {
   fireEvent.click(screen.getByRole("button", { name: "次のステップへ" }));
 }
@@ -3088,7 +3099,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(start).toBeDisabled();
   });
 
-  it("最終案の決定後もボードを保ち、ホストの完了操作と公開通知で成果を表示する", () => {
+  it("最終案の決定後もボードを保ち、ホストの完了操作と公開通知で成果を表示する", async () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5, 3),
 
@@ -3101,13 +3112,6 @@ describe("サーバーメッセージ → 画面反映", () => {
     });
     expect(screen.getByTestId("room-board-view-root")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "完了して成果を表示" }));
-    expect(socket.sent).toEqual([]);
-    const confirmation = screen.getByRole("alertdialog", {
-      name: "完了して成果を表示しますか？",
-    });
-    fireEvent.click(
-      within(confirmation).getByRole("button", { name: "完了する" }),
-    );
     expectSent(socket, { type: "outcome:publish" });
     expect(screen.getByTestId("room-board-view-root")).toBeVisible();
     act(() =>
@@ -3116,6 +3120,7 @@ describe("サーバーメッセージ → 画面反映", () => {
         published: true,
       }),
     );
+    await finishDecidedCard();
     expect(
       screen.getByRole("heading", { name: "チームで決めた成果" }),
     ).toBeVisible();
@@ -7016,7 +7021,7 @@ describe("整理のステップの AI でグループ分け", () => {
 });
 
 describe("フリーボード", () => {
-  it("工程を進めずに、右上の「タイマー・投票・決定」から決定するモードに入り、付箋を押して決め、完了して成果を表示できる", () => {
+  it("工程を進めずに、右上の「タイマー・投票・決定」から決定するモードに入り、付箋を押して決め、完了して成果を表示できる", async () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: { kind: "free" },
       timer: { status: "idle" },
@@ -7045,13 +7050,6 @@ describe("フリーボード", () => {
     expect(screen.queryByText("決定するモード")).toBeNull();
     expect(screen.getByPlaceholderText("付箋を書く")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "完了して成果を表示" }));
-    fireEvent.click(
-      within(
-        screen.getByRole("alertdialog", {
-          name: "完了して成果を表示しますか？",
-        }),
-      ).getByRole("button", { name: "完了する" }),
-    );
     expectSent(socket, { type: "outcome:publish" });
     act(() =>
       socket.simulateServerMessage({
@@ -7059,6 +7057,7 @@ describe("フリーボード", () => {
         published: true,
       }),
     );
+    await finishDecidedCard();
     expect(
       screen.getByRole("heading", { name: "チームで決めた成果" }),
     ).toBeVisible();
@@ -7112,7 +7111,7 @@ describe("フリーボード", () => {
     ).toEqual(["投票", "決定"]);
   });
 
-  it("フリーボードから進んで決めた後も、通常の部屋と同じ確認で完了して成果を表示できる", () => {
+  it("フリーボードから進んで決めた後も、通常の部屋と同じ操作で完了して成果を表示できる", async () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5, 3),
       boardMode: "free",
@@ -7121,14 +7120,6 @@ describe("フリーボード", () => {
     });
     expect(screen.getByText("アイデアを1件確定済み")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "完了して成果を表示" }));
-    expect(socket.sent).toEqual([]);
-    fireEvent.click(
-      within(
-        screen.getByRole("alertdialog", {
-          name: "完了して成果を表示しますか？",
-        }),
-      ).getByRole("button", { name: "完了する" }),
-    );
     expectSent(socket, { type: "outcome:publish" });
     act(() =>
       socket.simulateServerMessage({
@@ -7136,6 +7127,7 @@ describe("フリーボード", () => {
         published: true,
       }),
     );
+    await finishDecidedCard();
     // 成果は決めたアイデアだけで組み立て、課題・問いの欄を空で出さない。
     expect(
       screen.getByRole("heading", { name: "チームで決めた成果" }),
