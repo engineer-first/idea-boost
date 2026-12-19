@@ -113,6 +113,10 @@ import type { Decision, Member } from "../logic/room-reducer";
 import { getSettledRect } from "../logic/settled-rect";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
 import { getStepGuideSlides } from "../logic/step-guide-copy";
+import {
+  AUTO_GROUP_ENTRANCE_MS,
+  useAutoGroupEntrance,
+} from "../logic/use-auto-group-entrance";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
@@ -142,6 +146,7 @@ import {
   AutoGroupButton,
   type AutoGroupButtonProps,
 } from "../molecules/auto-group-button";
+import autoGroupEntranceStyles from "../molecules/auto-group-entrance.module.css";
 import { BoardAlert } from "../molecules/board-alert";
 import { BoardCharacter } from "../molecules/board-character";
 import { DecideNoteSheet } from "../molecules/decide-note-sheet";
@@ -1963,11 +1968,16 @@ export function RoomBoardView({
   // 発表者の帯（共有中だけ出る）の出入りと交代で、上部の置き場所を測り直すための値。
   const sharingPresenterIndex =
     sharing?.status === "active" ? sharing.currentIndex : null;
-  const autoGroupControl =
-    autoGrouping &&
+  const showsAutoGroup =
+    autoGrouping !== undefined &&
     !isIdeaMapWorkspaceStep &&
     phase.kind !== "free" &&
-    !groupingLocked ? (
+    !groupingLocked;
+  const autoGroupEntrance = useAutoGroupEntrance(
+    showsAutoGroup && stepGuideSettled ? phaseKey : null,
+  );
+  const autoGroupControl =
+    autoGrouping && showsAutoGroup ? (
       // ステップが変わったら付け直し、「AI の学習に使われません」の吹き出しをまた出す。
       <AutoGroupButton
         key={phaseKey}
@@ -1975,6 +1985,8 @@ export function RoomBoardView({
         connected={
           autoGrouping.connected && !isDisconnected && !boardInteractionBlocked
         }
+        introReady={autoGroupEntrance.ready}
+        introDelayMs={autoGroupEntrance.entering ? AUTO_GROUP_ENTRANCE_MS : 0}
       />
     ) : null;
   const demoNotesControl = demoNotes ? (
@@ -2040,7 +2052,10 @@ export function RoomBoardView({
     (autoGroupControl !== null || demoNotesControl !== null ? (
       // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
       // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
-      <div className="pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch">
+      <div
+        className={`pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch ${autoGroupEntrance.entering ? autoGroupEntranceStyles.entrance : ""}`}
+        data-entering={autoGroupEntrance.entering || undefined}
+      >
         {demoNotesControl}
         {autoGroupControl}
       </div>

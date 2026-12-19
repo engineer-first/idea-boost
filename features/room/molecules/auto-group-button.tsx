@@ -43,6 +43,10 @@ export type AutoGroupButtonProps = {
   triggerClassName?: string;
   // カードを開く向き。道具欄（左の縦の列）からは右に開く。
   side?: "top" | "right";
+  // ボタンが見えているか。進め方の案内が覆っている間は false を渡し、吹き出しを待たせる。
+  introReady?: boolean;
+  // 見えてから吹き出しを出すまでの間（登場の動きが終わるのを待つ）。
+  introDelayMs?: number;
 };
 
 // 「AI の学習に使われません」を、ボタンが現れたときに吹き出しで出しておく長さ。
@@ -50,16 +54,27 @@ const NO_TRAINING_INTRO_MS = 4000;
 
 // ボタンが現れるたびに（部品が付いたときに）、数秒の間 true を返す。
 // 同じステップにいる間の状態の変化（計算中 → 完了など）では出し直さない。
-// enabled は出すかどうかだけを決め、時計は付いたときから数える（あとから添えられても、付いてから数秒の間だけ出す）。
-function useNoTrainingIntro(enabled: boolean): {
+// enabled は出すかどうかだけを決め、時計は見えるようになったとき（ready）から数える
+// （あとから添えられても、見えてから数秒の間だけ出す）。
+function useNoTrainingIntro(
+  enabled: boolean,
+  ready: boolean,
+  delayMs: number,
+): {
   visible: boolean;
   dismiss: () => void;
 } {
   const [visible, setVisible] = useState(false);
   // サーバーの描画では出さず、画面に付いてから出す。
   useEffect(() => {
-    setVisible(true);
-  }, []);
+    if (!ready) return;
+    if (delayMs === 0) {
+      setVisible(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(true), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [ready, delayMs]);
   // 消す時計は出ている間だけ持つ。効果が付け直されても出たままにならない。
   useEffect(() => {
     if (!visible) return;
@@ -94,6 +109,8 @@ export function AutoGroupButton({
   variant = "bar",
   triggerClassName,
   side = "top",
+  introReady = true,
+  introDelayMs = 0,
 }: AutoGroupButtonProps) {
   const t = useTranslations("app.autoGrouping");
   const noTraining = useTranslations("app.aiNoTraining");
@@ -112,7 +129,11 @@ export function AutoGroupButton({
   // AI を使わない環境では、AI に送らないので添えない。
   const mentionsNoTraining = !(unavailable && reason === "disabled");
   // 進行バーの形では常設せず、ボタンが現れたときに数秒だけ吹き出しで出し、あとは指したときのヒントに含める。
-  const intro = useNoTrainingIntro(variant === "bar" && mentionsNoTraining);
+  const intro = useNoTrainingIntro(
+    variant === "bar" && mentionsNoTraining,
+    introReady,
+    introDelayMs,
+  );
   const [hintOpen, setHintOpen] = useState(false);
   const noTrainingLine = (
     <span className="inline-flex items-center gap-1">
