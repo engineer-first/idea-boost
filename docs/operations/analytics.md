@@ -366,6 +366,8 @@ ORDER BY clicks DESC
 
 | イベント | いつ | 値 |
 | - | - | - |
+| `decided_card_opened` | 完了した瞬間に出るアイデアのカードを開いた（画面ごとに 1 度） | `via`：`tear`（封を切った）・`skip`（飛ばした）・`reduced`（動きを減らす設定で最初から出た） |
+| `decided_card_shared` | アイデアのカードのシェアを押した | `to`：`sheet`（端末の共有シート）・`x`・`copy`・`save` |
 | `outcome_break_shown` | 完了後に「一区切り！」の札が出た（画面ごとに 1 度） | なし |
 | `outcome_break_chosen` | 札で次の道を押した・閉じた | `path`：`take`（持って帰る）・`mockup`（モックアップを考える）・`prd`（PRD を作る・開く）・`close`（盤面を見る・×・Escape） |
 | `board_ask_placed` | 頼む欄で「置く」を押した | `from`：`card`（AI のカードだけを選んで）・`picks`（付箋・画面・PRD などほかの物も選んで）・`root`（空いた AI の区画から、決めた内容の先に）、`count`（`root` 以外）：選んだ数の帯 `1`・`2-4`・`5-plus`、`kind`：`prompt`（AI に頼む）・`note`（文脈を足す） |
@@ -543,5 +545,7 @@ ORDER BY variant
 ```
 
 ## UTM の付け方
+
+アイデアのカードから貼られるリンクには `utm_source`（`x`・`share-sheet`）・`utm_medium=social`・`utm_campaign=decided-card` が付く。共有シートの先でどのアプリを選んだかは分からない。
 
 施策ごとに `utm_source`（例：`youtube`・`x`・`note`・`hackathon`）と `utm_campaign`（例：`kobe-student-hack-2027`）を LP の URL に付ける。決まりは #1043 で決める。

@@ -1078,7 +1078,7 @@ describe("時間切れの予告", () => {
 });
 
 describe("最終ステップ（3-5）の成果の公開", () => {
-  it("採用が決まっていれば、タイマーが動作中でも outcome:publish を受理する", async () => {
+  async function setupDecided(): Promise<string> {
     const roomId = await setup(step(3, 5));
     await runInRoomDO(roomId, (_room, state) => {
       for (const phase of [1, 2, 3])
@@ -1091,13 +1091,111 @@ describe("最終ステップ（3-5）の成果の公開", () => {
           new Date().toISOString(),
         );
     });
+    return roomId;
+  }
+  const publish = (socket: RoomSocket) =>
+    socket.ws.send(JSON.stringify({ type: "outcome:publish" }));
+  const isPublished = (roomId: string) =>
+    runInRoomDO(
+      roomId,
+      (_room, state) =>
+        state.storage.sql
+          .exec("SELECT outcome_published FROM room_state WHERE id = 1")
+          .one().outcome_published === 1,
+    );
+
+  it("採用が決まっていれば、タイマーが動作中でも完了の予告を全員へ配り、時間が過ぎたら公開する", async () => {
+    const roomId = await setupDecided();
     const [a, b] = await connectBoth(roomId);
     try {
-      b.ws.send(JSON.stringify({ type: "outcome:publish" }));
-      expect(await nextOfType(a, "outcome:published")).toMatchObject({
-        published: true,
-      });
+      publish(b);
+      for (const socket of [a, b]) {
+        const { notice, serverNow } = await nextOfType(socket, "phase:notice");
+        expect(notice).toMatchObject({
+          trigger: "member",
+          initiatorUserId: member.sub,
+          completes: true,
+        });
+        expect(notice?.endsAt).toBe(serverNow + ADVANCE_NOTICE_MS);
+      }
+      expect(await isPublished(roomId)).toBe(false);
+
+      await elapseAdvanceNoticeForTest(roomId);
+      for (const socket of [a, b])
+        expect(await nextOfType(socket, "outcome:published")).toMatchObject({
+          published: true,
+        });
+      expect(await isPublished(roomId)).toBe(true);
       expect(await noticeRows(roomId)).toEqual([]);
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
+  it("「まって！」で止めると公開せず、もう一度押せば予告を出し直す", async () => {
+    const roomId = await setupDecided();
+    const [a, b] = await connectBoth(roomId);
+    try {
+      publish(b);
+      const { notice } = await nextOfType(a, "phase:notice");
+      a.ws.send(
+        JSON.stringify({ type: "phase:hold", noticeId: notice?.noticeId }),
+      );
+      expect(await nextOfType(a, "phase:notice")).toMatchObject({
+        notice: null,
+        reason: "held",
+      });
+      await elapseAdvanceNoticeForTest(roomId);
+      expect(await isPublished(roomId)).toBe(false);
+      publish(a);
+      expect((await nextOfType(a, "phase:notice")).notice).toMatchObject({
+        completes: true,
+        initiatorUserId: host.sub,
+      });
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
+  it("予告の間に 2 回目が届いても、残り時間を延ばさない", async () => {
+    const roomId = await setupDecided();
+    const [a, b] = await connectBoth(roomId);
+    try {
+      publish(a);
+      await nextOfType(a, "phase:notice");
+      const before = await noticeRows(roomId);
+      publish(b);
+      publish(b);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(await noticeRows(roomId)).toEqual(before);
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
+  it("予告の間に決定を取り消したら、予告を消して公開しない", async () => {
+    const roomId = await setupDecided();
+    const [a, b] = await connectBoth(roomId);
+    try {
+      publish(a);
+      await nextOfType(b, "phase:notice");
+      const noteId = await runInRoomDO(roomId, (_room, state) =>
+        String(
+          state.storage.sql
+            .exec("SELECT note_id FROM decisions WHERE phase = 3")
+            .one().note_id,
+        ),
+      );
+      b.ws.send(JSON.stringify({ type: "decision:clear", noteId }));
+      expect(await nextOfType(b, "phase:notice")).toMatchObject({
+        notice: null,
+        reason: "unmet",
+      });
+      await elapseAdvanceNoticeForTest(roomId);
+      expect(await isPublished(roomId)).toBe(false);
     } finally {
       a.close();
       b.close();

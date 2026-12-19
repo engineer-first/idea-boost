@@ -1349,7 +1349,15 @@ describe("2人・全14工程のRoomDO完走統合テスト", () => {
     );
 
     // 採用が決まれば、タイマーの動作中でも参加者の誰でも成果を公開できる。
+    // 完了も次のステップと同じ予告を経る（ADR 0072）。
     memberClient.send({ type: "outcome:publish" });
+    for (const { notice } of await Promise.all(
+      [hostClient, memberClient].map((client) =>
+        client.waitFor("phase:notice", (m) => m.notice !== null),
+      ),
+    ))
+      expect(notice).toMatchObject({ trigger: "member", completes: true });
+    await elapseAdvanceNoticeForTest(roomId);
     await Promise.all([
       hostClient.waitFor("outcome:published"),
       memberClient.waitFor("outcome:published"),

@@ -101,11 +101,9 @@ for (const width of widths(1280, 375)) {
       expect(await page.locator("[data-adopt-target]").count()).toBe(0);
       if (phase === "3-5") {
         expect(await complete.isEnabled()).toBe(true);
+        // 完了は確認の窓を挟まず、ほかのステップと同じ予告で止める（ADR 0072）。
         await complete.click();
-        await page.getByRole("alertdialog").waitFor();
-        await page
-          .getByRole("button", { name: "キャンセル", exact: true })
-          .click();
+        expect(await page.getByRole("alertdialog").count()).toBe(0);
         expect(await decision.textContent()).toContain(content);
       }
       await page.screenshot({

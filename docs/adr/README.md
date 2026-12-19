@@ -114,6 +114,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0069](0069-advance-without-waiting-for-votes.md) | 投票の完了を待たず、誰でも次のステップへ進められるようにする |
 | [0070](0070-anonymous-note-comments.md) | 付箋のコメントは RoomDO に持ち、書き手を配らずに付箋に載せて届ける |
 | [0071](0071-admin-origin-behind-access.md) | 管理の画面と API は、公開とは別のオリジン・別の Worker に置き、手前に Cloudflare Access を置く |
+| [0072](0072-complete-with-advance-notice.md) | 最後の完了も予告で進め、全員の画面で同時に完成を見せる |
 
 ## 検証
 

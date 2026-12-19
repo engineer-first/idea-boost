@@ -102,8 +102,12 @@ export function applyAdvanceNoticeServerMessage(
     if (notice === null && state.notice === null) return state;
     return { notice, serverOffsetMs: message.serverNow - receivedAt };
   }
-  // 進んだときサーバーは phase:updated だけを配る。工程が変われば予告は終わり。
-  if (message.type === "phase:updated" && state.notice !== null)
+  // 進んだときは phase:updated、完了したときは outcome:published だけが配られる。どちらでも予告は終わり。
+  if (
+    (message.type === "phase:updated" ||
+      message.type === "outcome:published") &&
+    state.notice !== null
+  )
     return { ...state, notice: null };
   return state;
 }
