@@ -38,6 +38,9 @@ export function DependencyDiagram({
           theme: "neutral",
           layout: "dagre",
           look: "classic",
+          // 既定の上限（50,000 文字）は外部入力から守るためのもの。
+          // ここの入力はリポジトリ内の生成物だけで、room の図が超えるため外す
+          maxTextSize: Number.MAX_SAFE_INTEGER,
         });
         // mermaid.render は描画用の一時 DOM 要素を id で作るため、
         // useId の区切り文字（:）を除いた安全な id を渡す

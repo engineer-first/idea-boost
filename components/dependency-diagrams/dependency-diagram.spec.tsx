@@ -6,10 +6,11 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DependencyDiagram } from "./dependency-diagram";
 
+const mermaidInitialize = vi.fn();
 const mermaidRender = vi.fn();
 vi.mock("mermaid", () => ({
   default: {
-    initialize: vi.fn(),
+    initialize: (...args: unknown[]) => mermaidInitialize(...args),
     render: (...args: unknown[]) => mermaidRender(...args),
   },
 }));
@@ -21,6 +22,7 @@ function stubFetch(implementation: () => Promise<Response>): void {
 describe("DependencyDiagram", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    mermaidInitialize.mockReset();
     mermaidRender.mockReset();
   });
 
@@ -58,6 +60,25 @@ describe("DependencyDiagram", () => {
     expect(
       screen.getByTestId("dependency-diagram-svg").querySelector("svg"),
     ).not.toBeNull();
+  });
+
+  // room の図は mermaid の既定の上限（50,000 文字）を超える（#2362）。
+  it("大きい feature の図も描けるよう、文字数の上限を外して初期化する", async () => {
+    stubFetch(async () => new Response("flowchart LR", { status: 200 }));
+    mermaidRender.mockResolvedValue({ svg: "<svg></svg>" });
+    render(
+      <DependencyDiagram
+        title="room"
+        description="d"
+        src="/x/feature-room.mmd"
+      />,
+    );
+    await waitFor(() => {
+      expect(mermaidRender).toHaveBeenCalled();
+    });
+    expect(mermaidInitialize).toHaveBeenCalledWith(
+      expect.objectContaining({ maxTextSize: Number.MAX_SAFE_INTEGER }),
+    );
   });
 
   it("fetch が失敗したらエラーを表示する", async () => {
