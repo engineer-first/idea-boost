@@ -40,6 +40,8 @@ const STORIES = [
   "guide-phase-2-step-2",
   "guide-phase-3-step-2",
   "guide-phase-3-step-3",
+  // 英語の一言は幅の上限より長い。
+  "guide-phase-3-step-5-english",
 ] as const;
 
 describe.each(sizes([1280, 800], [1024, 768], [768, 1024]))(
