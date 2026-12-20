@@ -849,6 +849,11 @@
     transparent 1.7px
   );
   background-size: 22px 22px;
+  transition: opacity 0.35s var(--lp-ease);
+}
+/* 1 周の終わりに盤面を薄くし、最初の形へ切り替わるところを見せない */
+.heroBoard[data-fading] .demoBoard {
+  opacity: 0;
 }
 .demoNote {
   position: relative;
@@ -1021,7 +1026,9 @@
   display: flex;
   align-items: flex-start;
   color: var(--lp-accent);
-  animation: 7.2s cubic-bezier(0.65, 0, 0.35, 1) both;
+  animation-duration: 7.2s;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  animation-fill-mode: both;
 }
 .demoCursor svg {
   width: clamp(14px, 3.2cqw, 22px);

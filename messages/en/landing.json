@@ -14,7 +14,7 @@
       "No facilitator needed."
     ],
     "issueStart": {
-      "submit": "Start with this problem"
+      "submit": "Start for free"
     },
     "login": "Log in",
     "home": "Home",
@@ -28,25 +28,71 @@
       "open": "Join with code"
     },
     "motto": {
-      "heading": { "lead": "The Idea Boost ", "word": "way" },
+      "heading": {
+        "lead": "The Idea Boost ",
+        "word": "way"
+      },
+      "theme": "Don’t let the loudest voice win.",
       "items": [
         {
           "title": "Write alone, then share",
-          "prevents": "No one steers your thinking"
+          "prevents": "No one steers your thinking",
+          "evidence": {
+            "finding": "People thinking alone and pooling their ideas came up with more, and better, than people talking in a group.",
+            "source": "Mullen et al. (1991)",
+            "url": "https://doi.org/10.1207/s15324834basp1201_1"
+          }
         },
         {
           "title": "Cheer with anonymous reactions",
           "prevents": "No awkward silence"
         },
-        { "title": "Vote on your own", "prevents": "No following the crowd" },
-        { "title": "Work to a deadline", "prevents": "No dragging on" },
+        {
+          "title": "Vote on your own",
+          "prevents": "No following the crowd",
+          "evidence": {
+            "finding": "Seeing other people’s answers narrowed the range of opinions without making the group more accurate.",
+            "source": "Lorenz et al. (2011)",
+            "url": "https://doi.org/10.1073/pnas.1008636108"
+          }
+        }
+      ]
+    },
+    "grouping": {
+      "heading": ["Move notes close.", "They become a group."],
+      "usual": {
+        "label": "In most tools",
+        "steps": ["Draw a frame", "Put notes in", "Name it"]
+      },
+      "here": {
+        "label": "In Idea Boost",
+        "steps": ["Move them close"]
+      }
+    },
+    "why": {
+      "heading": ["Why you end up", "with good ideas."],
+      "items": [
         {
           "title": "Find the question, then ideas",
-          "prevents": "No jumping to solutions"
+          "prevents": "No jumping to solutions",
+          "evidence": {
+            "finding": "The better people framed the problem, the better their solutions were.",
+            "source": "Arreola & Reiter-Palmon (2016)",
+            "url": "https://doi.org/10.1037/a0040389"
+          }
+        },
+        {
+          "title": "Work to a deadline",
+          "prevents": "No dragging on",
+          "evidence": {
+            "finding": "People whose thinking time was set in advance did better than those who decided when to stop.",
+            "source": "Kagan et al. (2018)",
+            "url": "https://doi.org/10.1287/mnsc.2016.2709"
+          }
         },
         {
           "title": "End with one decision",
-          "prevents": "No “let's talk again”"
+          "prevents": "No “let’s talk again”"
         }
       ]
     },

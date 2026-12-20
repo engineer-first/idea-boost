@@ -32,9 +32,7 @@ export const Written: Story = {
       canvas.getByRole("textbox", { name: "最近、何に困ってる？" }),
       "作業の切り上げどきが分からない",
     );
-    await userEvent.click(
-      canvas.getByRole("button", { name: "この困りごとで始める" }),
-    );
+    await userEvent.click(canvas.getByRole("button", { name: "無料で始める" }));
     await expect(args.navigate).toHaveBeenCalledWith(args.entry.href);
   },
 };

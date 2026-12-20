@@ -14,7 +14,7 @@
       "進行役はもう要らない。"
     ],
     "issueStart": {
-      "submit": "この困りごとで始める"
+      "submit": "無料で始める"
     },
     "login": "ログイン",
     "home": "ホーム",
@@ -28,23 +28,72 @@
       "open": "コードで参加"
     },
     "motto": {
-      "heading": { "lead": "Idea Boost の", "word": "モットー" },
+      "heading": {
+        "lead": "Idea Boost の",
+        "word": "モットー"
+      },
+      "theme": "声の大きい人に、流されない。",
       "items": [
         {
           "title": "個人で書き出してから共有する",
-          "prevents": "誰かの意見に引っ張られない"
+          "prevents": "誰かの意見に引っ張られない",
+          "evidence": {
+            "finding": "集まって話すより、ひとりずつ考えて合わせたほうが、案が多く、質も高かった。",
+            "source": "Mullen ほか (1991)",
+            "url": "https://doi.org/10.1207/s15324834basp1201_1"
+          }
         },
         {
           "title": "匿名のリアクションで盛り上がる",
           "prevents": "しーんとしない"
         },
-        { "title": "自分だけで投票する", "prevents": "人の票に流されない" },
-        { "title": "締め切りを決めて作業する", "prevents": "だらだら続かない" },
+        {
+          "title": "自分だけで投票する",
+          "prevents": "人の票に流されない",
+          "evidence": {
+            "finding": "ほかの人の答えを見ると、意見の幅は狭まり、正確さは上がらなかった。",
+            "source": "Lorenz ほか (2011)",
+            "url": "https://doi.org/10.1073/pnas.1008636108"
+          }
+        }
+      ]
+    },
+    "grouping": {
+      "heading": ["寄せるだけで、", "グループになる。"],
+      "usual": {
+        "label": "ふつうのツールでは",
+        "steps": ["枠を作る", "付箋を入れる", "名前を付ける"]
+      },
+      "here": {
+        "label": "Idea Boost では",
+        "steps": ["近くに寄せる"]
+      }
+    },
+    "why": {
+      "heading": ["なぜ、", "いいアイデアが出るのか。"],
+      "items": [
         {
           "title": "問いを決めてからアイデアを出す",
-          "prevents": "いきなり解決策に飛びつかない"
+          "prevents": "いきなり解決策に飛びつかない",
+          "evidence": {
+            "finding": "問いの質が高い人ほど、解決策の質も高かった。",
+            "source": "Arreola & Reiter-Palmon (2016)",
+            "url": "https://doi.org/10.1037/a0040389"
+          }
         },
-        { "title": "1 つに決めて終わる", "prevents": "話しただけで終わらない" }
+        {
+          "title": "締め切りを決めて作業する",
+          "prevents": "だらだら続かない",
+          "evidence": {
+            "finding": "考える時間を先に区切られた人は、自分で切り上げた人より結果がよかった。",
+            "source": "Kagan ほか (2018)",
+            "url": "https://doi.org/10.1287/mnsc.2016.2709"
+          }
+        },
+        {
+          "title": "1 つに決めて終わる",
+          "prevents": "話しただけで終わらない"
+        }
       ]
     },
     "stepsHeading": ["案を急がず、", "問いから広げよう。"],

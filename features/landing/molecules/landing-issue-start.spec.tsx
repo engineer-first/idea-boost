@@ -28,9 +28,7 @@ it("困りごとを書いて押すと、ホームのテーマ欄へ引き継ぎ�
     screen.getByRole("textbox", { name: "最近、何に困ってる？" }),
     "朝、起きられない",
   );
-  await userEvent.click(
-    screen.getByRole("button", { name: "この困りごとで始める" }),
-  );
+  await userEvent.click(screen.getByRole("button", { name: "無料で始める" }));
   expect(navigate).toHaveBeenCalledWith(entry.href);
   expect(readHomeThemeDraft()).toBe("朝、起きられない");
   expect(takeHomeThemeDraftOrigin("朝、起きられない")).toBe("landing");
@@ -43,9 +41,7 @@ it("困りごとを書いて押すと、ホームのテーマ欄へ引き継ぎ�
 it("空のまま押すと、テーマを引き継がずに普通に始める", async () => {
   const navigate = vi.fn();
   render(<LandingIssueStart entry={entry} navigate={navigate} />);
-  await userEvent.click(
-    screen.getByRole("button", { name: "この困りごとで始める" }),
-  );
+  await userEvent.click(screen.getByRole("button", { name: "無料で始める" }));
   expect(navigate).toHaveBeenCalledWith(entry.href);
   expect(readHomeThemeDraft()).toBe("");
   expect(takeHomeThemeDraftOrigin("")).toBeNull();
