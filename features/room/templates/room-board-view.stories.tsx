@@ -49,6 +49,8 @@ import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { NOTE_COMMENTS_FIXTURE } from "../molecules/note-comment.fixture";
 import { PrdSidePanel } from "../molecules/prd-side-panel";
 import { SharingReactionControls } from "../molecules/sharing-reaction-controls";
+import { SharingReactionDisplay } from "../molecules/sharing-reaction-display";
+import { buildSharingReactionDisplayFixture } from "../molecules/sharing-reaction-display.fixture";
 import { BoardMinimap } from "../organisms/board-minimap";
 import {
   getBoardFitInsets,
@@ -949,6 +951,19 @@ export const Step1_2_Sharing: Story = {
       })),
     },
   },
+};
+
+/** 共有で反応が上限まで出ている。道具・ズーム・ステップの表示は隠れない。 */
+export const SharingReactionsUnderTools: Story = {
+  args: Step1_2_Sharing.args,
+  render: (args) => (
+    <>
+      <RoomBoardView {...args} />
+      <SharingReactionDisplay
+        reactions={buildSharingReactionDisplayFixture(18)}
+      />
+    </>
+  ),
 };
 
 export const SharingWaitingForContentSave: Story = {

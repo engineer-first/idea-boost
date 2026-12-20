@@ -3066,15 +3066,14 @@ describe("cursor presence（名前付きの一時同期）", () => {
     room.member.close();
   });
 
-  it.each([2, 3, 5])(
+  // 共有（3-2）は、付箋を動かしていないカーソルを中継しない。
+  it.each([3, 5])(
     "3-%iではマップ外カーソルを中継し、存在しない操作対象は中継しない",
     async (step) => {
       const room = await setupStartedRoom();
       await runInRoomDO(room.roomId, (instance) =>
         instance.setPhase(buildPhaseStep(step, 3), OWNER.sub),
       );
-      // 共有では発表者のカーソルだけが届く。
-      if (step === 2) await arrangeSharingPresenter(room.roomId, OWNER.sub);
       send(room.owner, { type: "cursor:update", x: 110, y: -10 });
       expect(
         (await expectType(room.member, "cursor:updated")).cursor,
@@ -3215,7 +3214,7 @@ describe("cursor presence（名前付きの一時同期）", () => {
 
   it("cursor:leave と WebSocket 切断を他メンバーへ通知する", async () => {
     const room = await setupStartedRoom();
-    await arrangeStep(room.owner, 2);
+    await arrangeStep(room.owner, 3);
 
     send(room.owner, { type: "cursor:update", x: 10, y: 20 });
     await expectType(room.member, "cursor:updated");
@@ -3293,7 +3292,7 @@ describe("cursor presence（名前付きの一時同期）", () => {
 
   it("同じユーザーの別接続にカーソルが残る間は切断を通知しない", async () => {
     const room = await setupStartedRoom();
-    await arrangeStep(room.owner, 2);
+    await arrangeStep(room.owner, 3);
     const anotherOwner = await connectRoomAs(OWNER, room.roomId);
     await expectType(anotherOwner, "snapshot");
 
@@ -3319,7 +3318,7 @@ describe("cursor presence（名前付きの一時同期）", () => {
 
   it("同じユーザーの別接続にカーソルが残る間は cursor:leave を通知しない", async () => {
     const room = await setupStartedRoom();
-    await arrangeStep(room.owner, 2);
+    await arrangeStep(room.owner, 3);
     const anotherOwner = await connectRoomAs(OWNER, room.roomId);
     await expectType(anotherOwner, "snapshot");
 
@@ -3349,6 +3348,7 @@ describe("cursor presence（名前付きの一時同期）", () => {
   it("別接続に通常カーソルが残る場合、active tab の leave はカーソルを残して drag だけ解除する", async () => {
     const room = await setupStartedRoom();
     const noteId = await createNote(room);
+    await arrangeStep(room.owner, 3);
     const anotherOwner = await connectRoomAs(OWNER, room.roomId);
     await expectType(anotherOwner, "snapshot");
     const dragId = "67676767-6767-4767-8767-676767676767";

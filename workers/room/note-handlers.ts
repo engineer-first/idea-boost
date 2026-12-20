@@ -18,6 +18,7 @@ import {
   isGroupingStep,
   isIdeaSharingStep,
   isPersonalWritingStep,
+  isSharingStep,
   isVotingStep,
   notePhaseOf,
 } from "../../contracts/phase";
@@ -392,6 +393,7 @@ export const noteHandlers: MessageHandlers<
     // 他フェーズでは従来どおり unpublish と同時にドラッグを終了する。
     if (owner?.socket === ctx.ws && !isIdeaMapVisiblePhase(phase)) {
       ctx.broadcaster.retireActiveDrag(ctx.ws);
+      if (isSharingStep(phase)) ctx.broadcaster.hideCursor(ctx.userId);
     }
     // shared の行を消す通知は、可視性を変える前に全メンバーへ送る。
     ctx.broadcaster.broadcast(
@@ -837,6 +839,7 @@ export const noteHandlers: MessageHandlers<
     const row = findNote(ctx.sql, message.noteId);
     const phase = getPhase(ctx.sql);
     ctx.broadcaster.retireActiveDrag(ctx.ws);
+    if (isSharingStep(phase)) ctx.broadcaster.hideCursor(ctx.userId);
     if (
       row?.visibility === "private" &&
       isIdeaSharingStep(phase) &&

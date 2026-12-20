@@ -102,6 +102,24 @@ describe("cursor presence reducer", () => {
     expect(enter(3)).toEqual([cursor]);
   });
 
+  it("共有では、付箋を置いた人のカーソルをすぐ消す", () => {
+    const cursor = {
+      ...update().cursor,
+      draggingNoteId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      lastSeenAt: 1_000,
+    };
+    const drop = (step: 2 | 3) =>
+      applyCursorPresenceMessage(
+        [cursor],
+        { type: "cursor:drag-ended", userId: cursor.userId },
+        ME,
+        buildPhaseStep(step),
+        2_000,
+      );
+    expect(drop(2)).toEqual([]);
+    expect(drop(3)).toEqual([{ ...cursor, draggingNoteId: null }]);
+  });
+
   it("再接続 snapshot は一時的なカーソル状態を復元しない", () => {
     const cursor: RemoteCursorPresence = {
       ...update().cursor,
@@ -143,7 +161,7 @@ describe("cursor presence reducer", () => {
         [cursor],
         { type: "cursor:drag-ended", userId: OTHER },
         ME,
-        buildPhaseStep(2),
+        buildPhaseStep(3),
         2_000,
       ),
     ).toEqual([{ ...cursor, draggingNoteId: null }]);

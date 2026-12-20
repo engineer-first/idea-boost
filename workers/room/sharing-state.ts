@@ -20,19 +20,6 @@ export function getSharingState(sql: SqlStorage): SharingState | null {
     : null;
 }
 
-/**
- * 共有のステップで、ほかの人にカーソルを見せる人か。今の発表者（交代の予告中を含む）だけ。
- * 聞く人のカーソルがリアクションのボタンへ向かう・消える動きから、誰が押したかが分かってしまうため。
- */
-export function isPresenting(sql: SqlStorage, userId: string): boolean {
-  const sharing = getSharingState(sql);
-  return (
-    sharing?.status === "active" &&
-    sharing.currentIndex !== null &&
-    sharing.order[sharing.currentIndex]?.userId === userId
-  );
-}
-
 export function saveSharingState(sql: SqlStorage, state: SharingState): void {
   sql.exec(
     "INSERT INTO sharing_state (id, state_json) VALUES (1, ?1) ON CONFLICT(id) DO UPDATE SET state_json = excluded.state_json",

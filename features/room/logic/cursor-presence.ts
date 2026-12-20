@@ -41,13 +41,15 @@ export function applyCursorPresenceMessage(
     return [];
   }
   if (message.type === "phase:updated") {
-    // 共有では発表者のカーソルだけを見せるので、前のステップの位置を残さない。
+    // 共有では付箋を動かしている人のカーソルだけを見せるので、前のステップの位置を残さない。
     return isCursorSharingAllowed(message.phase) &&
       !isSharingStep(message.phase)
       ? cursors.map((cursor) => ({ ...cursor, draggingNoteId: null }))
       : [];
   }
   if (message.type === "cursor:drag-ended") {
+    if (isSharingStep(currentPhase))
+      return cursors.filter((cursor) => cursor.userId !== message.userId);
     return cursors.map((cursor) =>
       cursor.userId === message.userId
         ? { ...cursor, draggingNoteId: null }

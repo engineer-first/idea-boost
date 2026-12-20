@@ -69,6 +69,58 @@ test.each(
   },
 );
 
+test.each(
+  byViewport({ width: 1280, height: 800 }, { width: 768, height: 1024 }),
+)("$width × $height : 反応が道具の上に重ならない", async (viewport) => {
+  const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
+  try {
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardview--sharing-reactions-under-tools&viewMode=story`,
+    );
+    await page.locator("[data-reaction]").first().waitFor();
+    // 反応も当たり判定に入れ、道具の上のすべての点で道具が手前にあることを見る。
+    await page.addStyleTag({
+      content:
+        "[data-reaction], [data-reaction] * { pointer-events: auto !important }",
+    });
+    const covered = await page
+      .locator('[data-testid="board-tools-hud"] button')
+      .evaluateAll((buttons) => {
+        const visible = buttons.filter(
+          (button) => button.getBoundingClientRect().width > 0,
+        );
+        return {
+          count: visible.length,
+          under: visible.filter((button) => {
+            const { left, right, top, bottom } = button.getBoundingClientRect();
+            return document
+              .elementFromPoint((left + right) / 2, (top + bottom) / 2)
+              ?.closest("[data-reaction]");
+          }).length,
+        };
+      });
+    expect(covered.count).toBeGreaterThan(0);
+    expect(covered.under).toBe(0);
+    if (viewport.width >= 1024) {
+      const tools = await page
+        .locator(
+          '[data-testid="board-tools-hud"] [data-sharing-reaction-anchor]',
+        )
+        .boundingBox();
+      const lefts = await page
+        .locator("[data-sprite]")
+        .evaluateAll((items) =>
+          items.map((item) => item.getBoundingClientRect().left),
+        );
+      expect(Math.min(...lefts)).toBeGreaterThanOrEqual(
+        (tools?.x ?? 0) + (tools?.width ?? 0),
+      );
+    }
+  } finally {
+    await page.close();
+  }
+});
+
 test.each([
   { reducedMotion: "no-preference", bursts: true },
   { reducedMotion: "reduce", bursts: false },

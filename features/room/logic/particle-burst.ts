@@ -157,9 +157,9 @@ export function emitParticles(added: readonly Particle[]): void {
   }
   surface.setAttribute("aria-hidden", "true");
   surface.dataset.particleBurst = "";
-  // 盤面の道具より上、ダイアログ（z-50）より下に置く。
+  // 付箋より上、盤面の道具（z-index 39 以上）より下に置く。
   surface.style.cssText =
-    "position:fixed;inset:0;width:100%;height:100%;z-index:45;pointer-events:none";
+    "position:fixed;inset:0;width:100%;height:100%;z-index:35;pointer-events:none";
   document.body.append(surface);
   canvas = surface;
   let previous = performance.now();
