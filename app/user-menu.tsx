@@ -54,7 +54,8 @@ export function UserMenu({
             aria-label={
               userName ? t("ariaWithName", { name: userName }) : t("aria")
             }
-            className="min-h-11 min-w-11 max-w-48 gap-1.5 px-2 sm:max-w-60"
+            // Button の既定は縮まない。狭い幅では名前の側を省略し、メニューの印を画面に残す。
+            className="min-h-11 min-w-11 max-w-48 shrink gap-1.5 px-2 sm:max-w-60"
           >
             {userName ? (
               <span
