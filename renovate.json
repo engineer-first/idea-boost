@@ -71,6 +71,11 @@
       "automerge": true
     },
     {
+      "description": "別名指定（npm:）の依存は lockfile だけの更新にせず、package.json の範囲ごと上げる。lockfile だけを更新するとき Renovate は行き先の名前で npm install するため、@typescript/native（npm:typescript）の更新がルートの typescript（6系の別名）を書き換え、npm ci が落ちた（#2386）。範囲ごと上げれば npm install を引数なしで回すので別名が保たれる",
+      "matchDepNames": ["@typescript/native", "typescript"],
+      "rangeStrategy": "bump"
+    },
+    {
       "description": "本番の成果物・デプロイ・実行環境に効く開発用の依存は、メジャーを自動で取り込まず、エージェントがレビューする（docs/development/dependencies.md のループが拾うPR）。名前は別名指定（npm:）の行き先で照合するため、@typescript/native は typescript、typescript は @typescript/typescript6 として書く",
       "matchDepTypes": ["devDependencies"],
       "matchPackageNames": [

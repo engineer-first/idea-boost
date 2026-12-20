@@ -80,7 +80,7 @@
     "gen:site-font": "node --no-warnings scripts/build-site-font.mts"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "1.4.2",
+    "@cloudflare/workers-oauth-provider": "1.5.0",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.3",
     "@xyflow/react": "13.1.0",
@@ -93,7 +93,7 @@
     "modern-screenshot": "4.7.0",
     "next": "16.5.3",
     "next-intl": "^4.15.1",
-    "posthog-js": "1.465.1",
+    "posthog-js": "1.466.2",
     "radix-ui": "^1.8.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -125,7 +125,7 @@
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@typescript/native": "npm:typescript@^7.0.2",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "@vitejs/plugin-react": "^6.1.2",
     "@vitest/coverage-v8": "^5.0.5",
     "chromatic": "^19.0.0",
