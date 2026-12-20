@@ -128,7 +128,22 @@ describe("AdvanceNoticeBand", () => {
     expect(screen.getByTestId("advance-notice-seconds")).toHaveTextContent("0");
   });
 
-  // 輪の減り方は、予告ごとの長さを受け取らず、どの予告でも同じ 5 秒（ADVANCE_NOTICE_MS）で出す。
+  it("短い予告（展示のデモ）の輪は、その長さを満杯として出す", () => {
+    setup({ endsAt: NOW + 3000, durationMs: 3000 });
+    const ratio = () =>
+      Number(
+        screen
+          .getByTestId("advance-notice-seconds")
+          .parentElement?.style.getPropertyValue("--left-ratio"),
+      );
+    expect(ratio()).toBe(1);
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(ratio()).toBeCloseTo(0.5, 1);
+  });
+
+  // 輪の減り方は、どの理由の予告でも同じ 5 秒（ADVANCE_NOTICE_MS）で出す。
   it.each(["member", "self", "votes", "timer"] as const)(
     "%s の予告の輪は、5 秒を満杯として残り時間の分だけ残す",
     (cause) => {

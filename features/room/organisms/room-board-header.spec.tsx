@@ -7,7 +7,15 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
   buildMembers,
@@ -1114,7 +1122,7 @@ describe("RoomBoardHeader", () => {
 
   it("参加者の一覧の各行に、その人の付箋の色見本を色の名前つきで出す", () => {
     setup({ onSelectMember: vi.fn() });
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
     const members = buildMembers(2, ME);
     for (const member of members) {
       expect(
@@ -1127,11 +1135,20 @@ describe("RoomBoardHeader", () => {
     ).toHaveAccessibleDescription(`付箋の色：${NOTE_COLOR_NAMES[other.color]}`);
   });
 
+  it("参加者のボタンの名前に、見えている「+2」も含める（音声操作で見えている文字を言って押せる）", () => {
+    setup({ members: buildMembers(3, ME) });
+    const button = screen
+      .getByTestId("member-overflow-indicator")
+      .closest("button");
+    expect(button).not.toHaveAttribute("aria-label");
+    expect(button).toHaveAccessibleName(/^参加者 3人.*\+2$/);
+  });
+
   it("AI の席は人の数に入れず、一覧に名前も持ち主も出さずに並べる", () => {
     setup({ aiSeatCount: 2 });
 
     expect(screen.getByTestId("member-ai-seat-marks").children).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人・AI 2" }));
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人・AI 2/ }));
     const rows = screen.getAllByTestId("ai-seat-row");
     expect(rows).toHaveLength(2);
     for (const row of rows) {
@@ -1144,7 +1161,9 @@ describe("RoomBoardHeader", () => {
     setup();
 
     expect(screen.queryByTestId("member-ai-seat-marks")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^参加者 2人(?!・AI)/ }),
+    );
     expect(screen.queryByTestId("ai-seat-row")).toBeNull();
   });
 
@@ -1161,7 +1180,7 @@ describe("RoomBoardHeader", () => {
       "max-[900px]:max-w-[426px]",
       "max-[900px]:flex-wrap",
     );
-    expect(screen.getByRole("button", { name: "参加者 2人" })).toHaveClass(
+    expect(screen.getByRole("button", { name: /^参加者 2人/ })).toHaveClass(
       "max-[900px]:w-[52px]",
     );
   });
@@ -1354,7 +1373,7 @@ describe("RoomBoardHeader", () => {
     setup({});
     const controls = screen.getByRole("group", { name: "ルームの操作" });
     expect(
-      within(controls).getByRole("button", { name: "参加者 2人" }),
+      within(controls).getByRole("button", { name: /^参加者 2人/ }),
     ).toBeVisible();
     expect(screen.getByTestId("timer-floating")).toBeVisible();
     expect(controls).not.toContainElement(screen.getByTestId("timer-floating"));
@@ -1372,7 +1391,7 @@ describe("RoomBoardHeader", () => {
       progress: connectedProgress(members),
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
 
     expect(
       screen.queryByTestId("member-voting-complete"),
@@ -1397,7 +1416,7 @@ describe("RoomBoardHeader", () => {
           screen.getByText("全員の投票が完了しました"),
         ).toBeInTheDocument();
         expect(indicator.nextElementSibling).toBe(
-          screen.getByRole("button", { name: "参加者 4人" }),
+          screen.getByRole("button", { name: /^参加者 4人/ }),
         );
       },
     );
@@ -1792,16 +1811,16 @@ describe("RoomBoardHeader", () => {
     });
 
     expect(
-      screen.getByRole("button", { name: "参加者 2人" }),
+      screen.getByRole("button", { name: /^参加者 2人/ }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
     expect(screen.getByText("Yuki Tanaka")).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveTextContent("00:30");
   });
 
   it("参加者一覧はアバターのリング分の余白を確保する", () => {
     setup();
-    fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
 
     expect(
       screen
@@ -1837,6 +1856,70 @@ describe("共有の進行欄", () => {
       screen.getByRole("button", { name: "発表者と全体の順番を確認" }),
     );
     expect(screen.getAllByText("これから")).toHaveLength(2);
+  });
+  it("「次の人へ」を押した直後の本人にだけ「自分の番に戻す」を短い間出す", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = Date.now();
+    const onSharingReclaim = vi.fn();
+    const handed = {
+      ...sharing,
+      order: [...sharing.order].sort((a) => (a.userId === ME ? -1 : 1)),
+      currentIndex: 1,
+      results: ["done" as const],
+      startsAt: now + 2000,
+    };
+    const view = (
+      overrides: Partial<Parameters<typeof setupProps>[0]>,
+      state = handed,
+    ) => (
+      <RoomBoardHeader
+        {...setupProps({
+          phase: buildPhaseStep(2),
+          members: handed.order,
+          timer: { status: "idle" },
+          ...overrides,
+        })}
+        sharing={state}
+        onSharingStart={vi.fn()}
+        onSharingAdvance={vi.fn()}
+        onSharingReclaim={onSharingReclaim}
+      />
+    );
+    const button = () =>
+      screen.queryByRole("button", { name: "自分の番に戻す" });
+    const { rerender } = render(view({ currentUserId: ME }));
+    fireEvent.click(screen.getByRole("button", { name: "自分の番に戻す" }));
+    expect(onSharingReclaim).toHaveBeenCalledOnce();
+
+    // ほかの聞く人には出さない。
+    rerender(view({ currentUserId: handed.order[2].userId }));
+    expect(button()).toBeNull();
+
+    // 次の人の発表が始まってからも少しの間は出し、その後しまう。
+    rerender(
+      view(
+        {
+          currentUserId: ME,
+          timer: {
+            status: "running",
+            durationMs: 180_000,
+            endsAt: now + 180_000,
+          },
+        },
+        { ...handed, startsAt: null as unknown as number },
+      ),
+    );
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(button()).not.toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(button()).toBeNull();
   });
   it("交代中は顔と名前を表示し、計時と進行操作を待つ", () => {
     render(
@@ -1909,6 +1992,41 @@ describe("共有の進行欄", () => {
       "次の人へ",
     );
   });
+  it("聞く人には発表者の案内の中にリアクションを並べ、発表者本人には出さない", () => {
+    const renderTurn = (presenterId: string) =>
+      render(
+        <RoomBoardHeader
+          {...setupProps({
+            phase: buildPhaseStep(2),
+            members: sharing.order,
+            progress: connectedProgress(sharing.order),
+          })}
+          sharing={{
+            ...sharing,
+            currentIndex: sharing.order.findIndex(
+              (member) => member.userId === presenterId,
+            ),
+          }}
+          onSharingAdvance={vi.fn()}
+          sharingReactionChoices={() => (
+            <button type="button">いいねを送る</button>
+          )}
+        />,
+      );
+    const other = sharing.order.find((member) => member.userId !== ME);
+    const { unmount } = renderTurn(other?.userId ?? "");
+    const banner = screen.getByTestId("sharing-current-presenter");
+    expect(
+      within(banner).getByRole("button", { name: "いいねを送る" }),
+    ).toBeEnabled();
+    // 交代の知らせの読み上げに、ボタンの名前を混ぜない。
+    expect(within(banner).getByRole("status")).not.toHaveTextContent(
+      "いいねを送る",
+    );
+    unmount();
+    renderTurn(ME);
+    expect(screen.queryByRole("button", { name: "いいねを送る" })).toBeNull();
+  });
   it("「次の人へ」を押して次の人の番に移っても、フォーカスを発表者の表示に残す", () => {
     const active = { ...sharing, status: "active" as const, currentIndex: 0 };
     const props = {
@@ -1929,6 +2047,9 @@ describe("共有の進行欄", () => {
       <RoomBoardHeader
         {...props}
         sharing={{ ...active, currentIndex: 1, startsAt: Date.now() + 2000 }}
+        sharingReactionChoices={() => (
+          <button type="button">いいねを送る</button>
+        )}
       />,
     );
     expect(document.activeElement).toBe(
@@ -2261,7 +2382,7 @@ it("成果公開後は本人の編集案内と鉛筆を消し、編集を実行�
   const onEditSelf = vi.fn();
   const props = setupProps({ onEditSelf });
   const { rerender } = render(<RoomBoardHeader {...props} />);
-  fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+  fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
   const row = screen.getByTestId(`member-row-${ME}`);
   expect(
     within(row).getByRole("button", { name: /表示名を変更/ }),
@@ -2281,7 +2402,7 @@ it("参加者一覧のほかの人の行は、押すとルームから外す確�
   const other = members.find((member) => member.userId !== ME);
   if (!other) throw new Error("ほかの参加者がいない");
   render(<RoomBoardHeader {...setupProps({ members, onSelectMember })} />);
-  fireEvent.click(screen.getByRole("button", { name: "参加者 2人" }));
+  fireEvent.click(screen.getByRole("button", { name: /^参加者 2人/ }));
   fireEvent.click(
     screen.getByRole("button", { name: `${other.name}：ルームから外す` }),
   );

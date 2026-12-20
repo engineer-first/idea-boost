@@ -87,14 +87,28 @@
   "createRoom": {
     "label": "Topic (optional)",
     "tooLong": "The topic must be {max} characters or fewer.",
-    "placeholder": "e.g. How could we build AI features into our app?",
+    "placeholders": {
+      "aiFeature": "e.g. How could we build AI features into our app?",
+      "festival": "e.g. How could our festival booth draw a line?",
+      "trip": "e.g. How could we plan a trip everyone enjoys?",
+      "meeting": "e.g. How could we keep meetings short?",
+      "members": "e.g. How could our club attract more people?",
+      "shoppingStreet": "e.g. How could we bring young people downtown?",
+      "lostItems": "e.g. How could we stop losing things?",
+      "iceBreak": "e.g. How could strangers warm up quickly?"
+    },
     "examples": {
       "label": "Topic examples",
       "lead": "e.g.",
       "items": {
-        "festival": "Our school festival booth",
-        "hackathon": "A hackathon project",
-        "team": "Better team meetings"
+        "aiFeature": "Our app's next feature",
+        "festival": "A festival booth",
+        "trip": "Where to go together",
+        "meeting": "Shorter meetings",
+        "members": "Getting club members",
+        "shoppingStreet": "A livelier downtown",
+        "lostItems": "Lost items",
+        "iceBreak": "A welcome party"
       }
     },
     "pending": "Preparing…",
@@ -324,6 +338,7 @@
     "leave": "Leave room",
     "roomControls": "Room controls",
     "handOff": "Next person",
+    "reclaimTurn": "Back to my turn",
     "finishPresentation": "Finish presenting and complete sharing",
     "passToNext": "Pass the turn to the next presenter",
     "allReady": "Everyone ready",
@@ -360,8 +375,9 @@
   },
   "boardLocation": {
     "currentLocation": "Current step",
-    "currentLocationToggle": "Current step: {phase} · {step}. {action} the full roadmap",
-    "currentLocationLobby": "Current step: {phase}. {action} the full roadmap",
+    "currentLocationPrefix": "Current step: ",
+    "currentLocationToggle": " ({phase} · {step}). {action} the full roadmap",
+    "currentLocationLobby": ". {action} the full roadmap",
     "open": "open",
     "close": "close",
     "next": "Next: ",
@@ -442,6 +458,7 @@
     "inputHint": "Enter to add · Shift+Enter for a new line",
     "inputLabel": "Write a note",
     "placeholder": "Write a note",
+    "questionPlaceholder": "How might we …?",
     "collapse": "Collapse",
     "expand": "Expand",
     "openList": "{action} My notes",
@@ -1549,7 +1566,7 @@
     }
   },
   "boardFlow": {
-    "followingView": "Your view is being followed",
+    "followingView": "Everyone is seeing this view",
     "followingPresenter": "Following {name}",
     "stopFollowing": "Stop following",
     "followPresenter": "Follow presenter",
@@ -1653,6 +1670,7 @@
   },
   "boardTimer": {
     "oneMinute": "1 minute left!",
+    "oneMinuteNudge": "Try one or two more",
     "timeUp": "Time is up!",
     "minuteSuffix": " min",
     "statusEnded": "Ended",
@@ -1681,8 +1699,6 @@
   },
   "boardIdeaGuide": {
     "heading": "Write ways to solve it",
-    "description": "Write one possible solution on each note.",
-    "hintDescription": "Selecting a hint creates one private note. Add your own idea to it.",
     "hint1": "Make it easier",
     "hint2": "Make it more fun",
     "hint3": "Automate it",
@@ -2197,6 +2213,28 @@
     "close": "Close",
     "apply": "Use this"
   },
+  "demoRoom": {
+    "title": "Demo",
+    "pick": "Pick a theme to start",
+    "starting": "Getting ready…",
+    "themes": {
+      "lunch": "Make campus lunch breaks easier",
+      "expo": "Make expos more fun",
+      "cooking": "Keep cooking while living alone"
+    },
+    "entry": "Try a demo",
+    "barLabel": "Demo",
+    "badge": "Sample",
+    "openQr": "Show the QR code to join",
+    "qrLabel": "QR code to join",
+    "qrCaption": "Scan to join",
+    "again": "Next demo",
+    "actions": {
+      "fill": "Add samples",
+      "next": "Next",
+      "publish": "See the outcome"
+    }
+  },
   "demoNotes": {
     "label": "Demo notes",
     "title": "Add demo notes",
@@ -2436,9 +2474,9 @@
       "claude": {
         "name": "Claude",
         "sub": "claude.ai · Desktop",
-        "next": "In Claude, choose + → Add custom connector, paste, add, then choose Allow",
+        "next": "In Claude, choose Add → Add custom connector, paste, add, then choose Allow",
         "step1": "Copy the connector URL below.",
-        "step2": "In Claude, open Customize → Connectors, choose + → Add custom connector, paste the URL, name it Idea Boost, and choose Add.",
+        "step2": "In Claude, open Customize → Connectors, choose Add → Add custom connector, paste the URL, name it Idea Boost, and choose Add.",
         "step3": "Sign in with Google on the Idea Boost page and choose Allow. On Team and Enterprise, an organization admin adds it first."
       },
       "claude-code": {

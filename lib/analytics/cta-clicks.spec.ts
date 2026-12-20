@@ -21,6 +21,7 @@ describe("analyticsPageOf", () => {
     ["/en/guides/", { page: "guides" }],
     ["/guides/crazy-8s", { page: "guide", guide: "crazy-8s" }],
     ["/en/guides/how-might-we", { page: "guide", guide: "how-might-we" }],
+    ["/yt", { page: "video" }],
     ["/home", { page: "other" }],
   ])("%s", (pathname, expected) => {
     expect(analyticsPageOf(pathname)).toEqual(expected);

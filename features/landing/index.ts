@@ -35,3 +35,4 @@ export { GuideArticleView } from "./molecules/guide-article-view";
 export { GuideIndexView } from "./molecules/guide-index-view";
 export { LandingView, type LandingViewProps } from "./molecules/landing-view";
 export { StructuredDataScript } from "./molecules/structured-data-script";
+export { VideoWelcomeView } from "./molecules/video-welcome-view";

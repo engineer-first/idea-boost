@@ -37,6 +37,8 @@ export const SharedOutcomeSnapshotSchema = z.object({
     }),
   ),
   ideaMapSizeLevel: z.number(),
+  // 展示のデモのルーム。欠落はふつうのルーム。利用の数から除く。
+  demo: z.literal(true).optional(),
 });
 export const SharedOutcomeSummarySchema = z.object({
   roomId: z.guid(),

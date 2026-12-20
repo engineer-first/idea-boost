@@ -8,6 +8,7 @@ import {
   expect,
   test,
 } from "vitest";
+import { boxOf } from "./geometry";
 import { widths } from "./viewports";
 
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
@@ -113,4 +114,30 @@ for (const width of widths(1280, 375)) {
       });
     });
   }
+}
+
+for (const width of widths(1280, 820, 390)) {
+  test(`${width}px: 決めた内容が長くても、確定済みの帯が画面に収まる`, async () => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardview--decided-long-content&viewMode=story`,
+    );
+    await page.getByTestId("phase-loop-hud").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const bar = page.getByRole("region", { name: "採用する付箋の確定状態" });
+    const content = bar.getByTitle("授業のグループワークで", { exact: false });
+    const undo = bar.getByRole("button", { name: "確定を取り消す" });
+    await page.screenshot({ path: `${output}/long-${width}.png` });
+    const barBox = await boxOf(bar);
+    expect(barBox.x).toBeGreaterThanOrEqual(0);
+    expect(barBox.x + barBox.width).toBeLessThanOrEqual(width);
+    // 本文は潰れず、書き出しが読める幅を残す。
+    expect((await boxOf(content)).width).toBeGreaterThanOrEqual(100);
+    const undoBox = await boxOf(undo);
+    expect(undoBox.x + undoBox.width).toBeLessThanOrEqual(
+      barBox.x + barBox.width,
+    );
+    // ほかの部品に隠れず、実際に押せる。
+    await undo.click({ trial: true });
+  });
 }

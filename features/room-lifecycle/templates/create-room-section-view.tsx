@@ -17,6 +17,8 @@ import {
   type PendingRoomStart,
   parseCustomRoomStart,
 } from "@/lib/room-client/pending-room-recipe";
+import { themesFrom } from "../logic/theme-examples";
+import { useExampleRotation } from "../logic/use-example-rotation";
 import { RoomEntryField } from "../molecules/room-entry-field";
 import styles from "./room-entry-section.module.css";
 
@@ -33,11 +35,9 @@ export type CreateRoomSectionViewProps = {
   sample?: ReactNode;
   // custom は「自分でカスタム」の画面。見出しは画面が持ち、組み立てる欄の後ろに作るボタンを置く。
   variant?: "home" | "custom";
+  // テーマの例の始まりの番号。開くたびに替わるよう、画面（app/）が選ぶ。
+  themeStart?: number;
 };
-
-// 学校・ハッカソン・チームの課題など、Idea Boost を使う場面の題。実在の会社名や人名は使わない。
-// 広い画面で 1 行に収まる長さにし、入力欄の下の余白から主ボタンを押し下げない。
-const EXAMPLE_KEYS = ["festival", "hackathon", "team"] as const;
 
 // 入力だけをviewに持ち、作成・再試行はcontainerの同じ操作へ渡す。
 export function CreateRoomSectionView({
@@ -48,6 +48,7 @@ export function CreateRoomSectionView({
   recipePicker,
   sample,
   variant = "home",
+  themeStart = 0,
 }: CreateRoomSectionViewProps) {
   const t = useTranslations("app.createRoom");
   const custom = variant === "custom";
@@ -69,13 +70,19 @@ export function CreateRoomSectionView({
     input.intentName === intentName ? input.value : (intentName ?? "");
   const tooLong = draft.trim().length > ROOM_CREATION_NAME_MAX;
   const inputRef = useRef<HTMLInputElement>(null);
+  // 一度でも欄に触れたら、書き始める人の邪魔をしないよう薄い字を替えない。
+  const [touched, setTouched] = useState(false);
+  const { step, fading } = useExampleRotation(
+    !touched && !draft && !pending && !message,
+  );
   const picker = recipePicker && (
     <fieldset disabled={pending} className={styles.recipe}>
       {recipePicker}
     </fieldset>
   );
   // 押せるテーマの例。押すと欄に入り、そのまま主ボタンで作れる。AI は呼ばない。
-  const examples = EXAMPLE_KEYS.map((key) => ({
+  const themes = themesFrom(themeStart);
+  const examples = themes.chips.map((key) => ({
     key,
     text: t(`examples.items.${key}`),
   }));
@@ -136,7 +143,11 @@ export function CreateRoomSectionView({
                 disabled={pending}
                 ref={inputRef}
                 value={draft}
-                placeholder={t("placeholder")}
+                placeholder={t(
+                  `placeholders.${themes.placeholders[step % themes.placeholders.length]}`,
+                )}
+                data-fading={fading || undefined}
+                onFocus={() => setTouched(true)}
                 // 作成中と、作成に失敗した後（「もう一度試す」だけを出す）は、別の題を勧めない。
                 hint={
                   !message &&

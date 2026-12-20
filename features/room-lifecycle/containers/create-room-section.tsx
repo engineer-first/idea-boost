@@ -20,6 +20,8 @@ export type CreateRoomSectionProps = {
   sample?: ReactNode;
   // 「自分でカスタム」の画面で使う形。
   variant?: "home" | "custom";
+  // テーマの例の始まりの番号。
+  themeStart?: number;
 };
 
 export function CreateRoomSection({
@@ -27,6 +29,7 @@ export function CreateRoomSection({
   recipePicker,
   sample,
   variant,
+  themeStart,
 }: CreateRoomSectionProps) {
   const controls = useRoomCreation(currentUserId);
   // 主ボタンだけで作ったか、どのプリセットか、自分で組み立てた流れかを数える。テーマも設定の中身も送らない。
@@ -34,7 +37,7 @@ export function CreateRoomSection({
   const submit = (name: string, start: PendingRoomStart = "thorough") => {
     const from = takeHomeThemeDraftOrigin(name);
     void captureAnalyticsEvent("room_create_submitted", {
-      start: typeof start === "string" ? start : "custom",
+      start: typeof start === "string" ? start : start.kind,
       ...(from ? { from } : {}),
     });
     controls.onSubmit(name, start);
@@ -48,6 +51,7 @@ export function CreateRoomSection({
         recipePicker={recipePicker}
         sample={sample}
         variant={variant}
+        themeStart={themeStart}
       />
       {controls.switching && (
         <ParticipationSwitch

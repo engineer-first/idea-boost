@@ -68,6 +68,16 @@ export function StartPhaseProvider({
   );
 }
 
+// ステップガイドを自動で開くか。展示のデモでは開かず、ボタンで進める流れを止めない。
+// ルームの状態が届く前は、デモかどうかが分からないので待つ。「進め方」からはいつでも開ける。
+export type StepGuideAutoOpen = "open" | "skip" | "wait";
+export const StepGuideAutoOpenContext =
+  createContext<StepGuideAutoOpen>("open");
+
+export function useStepGuideAutoOpen(): StepGuideAutoOpen {
+  return useContext(StepGuideAutoOpenContext);
+}
+
 export function useBoardStartPhase(): StartPhase {
   return useContext(StartPhaseContext);
 }

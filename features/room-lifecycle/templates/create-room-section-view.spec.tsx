@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -6,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { createPortal } from "react-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROOM_CREATION_NAME_MAX } from "@/contracts/room-creation";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/lib/room-client/home-return-state";
 import en from "@/messages/en/app.json";
 import ja from "@/messages/ja/app.json";
+import { THEME_COUNT } from "../logic/theme-examples";
 import { CreateRoomSectionView } from "./create-room-section-view";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
@@ -52,9 +54,83 @@ it("テーマの例はそのまま入力しても文字数上限に収まる", (
   );
   fireEvent.change(input, { target: { value: example } });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  for (const placeholder of Object.values(ja.createRoom.placeholders))
+    expect(placeholder.replace(/^例：/, "").length).toBeLessThanOrEqual(
+      ROOM_CREATION_NAME_MAX,
+    );
 });
 
+const themeInput = () =>
+  screen.getByRole<HTMLInputElement>("textbox", { name: "テーマ（任意）" });
+
 afterEach(() => sessionStorage.clear());
+
+describe("テーマの欄の薄い字の切り替え", () => {
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const setVisibility = (state: DocumentVisibilityState) => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("約 4 秒ごとに次の例へ替わり、同じ例も、下に並ぶ例と同じ題も続けて出ない", () => {
+    render(<CreateRoomSectionView onSubmit={vi.fn()} />);
+    const chips = screen.getByRole("group", { name: "テーマの例" }).textContent;
+    const seen = [themeInput().placeholder];
+    wait(3900);
+    expect(themeInput().placeholder).toBe(seen[0]);
+    wait(400);
+    for (let i = 0; i < 11; i++) {
+      seen.push(themeInput().placeholder);
+      expect(seen.at(-1)).not.toBe(seen.at(-2));
+      wait(4000);
+    }
+    expect(new Set(seen).size).toBe(THEME_COUNT - 3);
+    // 押す札は動かさない。
+    expect(screen.getByRole("group", { name: "テーマの例" }).textContent).toBe(
+      chips,
+    );
+  });
+
+  it("欄にフォーカスしたら止まり、離れても動き出さない。薄れている途中でも字は戻る", () => {
+    render(<CreateRoomSectionView onSubmit={vi.fn()} />);
+    const first = themeInput().placeholder;
+    wait(4050);
+    expect(themeInput()).toHaveAttribute("data-fading");
+    act(() => themeInput().focus());
+    expect(themeInput()).not.toHaveAttribute("data-fading");
+    wait(20000);
+    expect(themeInput().placeholder).toBe(first);
+    act(() => themeInput().blur());
+    wait(20000);
+    expect(themeInput().placeholder).toBe(first);
+  });
+
+  it("文字が入っている間は替わらない", () => {
+    render(<CreateRoomSectionView onSubmit={vi.fn()} intentName="書きかけ" />);
+    const first = themeInput().placeholder;
+    wait(20000);
+    expect(themeInput().placeholder).toBe(first);
+  });
+
+  it("タブが裏にある間は替わらず、戻ると続きから替わる", () => {
+    render(<CreateRoomSectionView onSubmit={vi.fn()} />);
+    const first = themeInput().placeholder;
+    setVisibility("hidden");
+    wait(20000);
+    expect(themeInput().placeholder).toBe(first);
+    setVisibility("visible");
+    expect(themeInput().placeholder).toBe(first);
+    wait(4300);
+    expect(themeInput().placeholder).not.toBe(first);
+  });
+});
 
 describe("押せるテーマの例", () => {
   it("例を押すとテーマの欄に入り、そのまま主ボタンでその題のルームを作れる", () => {
@@ -93,6 +169,28 @@ describe("押せるテーマの例", () => {
       `${first.textContent}（2年）`,
       "thorough",
     );
+  });
+
+  it("どこから始めても、欄の薄い字と 3 つの例が別の題になり、始まりの題は毎回違う", () => {
+    const starts = new Set<string>();
+    for (let themeStart = 0; themeStart < THEME_COUNT; themeStart++) {
+      render(
+        <CreateRoomSectionView onSubmit={vi.fn()} themeStart={themeStart} />,
+      );
+      const buttons = within(
+        screen.getByRole("group", { name: "テーマの例" }),
+      ).getAllByRole("button");
+      const placeholder = themeInput().placeholder;
+      const key = Object.entries(ja.createRoom.placeholders).find(
+        ([, text]) => text === placeholder,
+      )?.[0] as keyof typeof ja.createRoom.examples.items;
+      const texts = buttons.map((button) => button.textContent);
+      expect(new Set(texts).size).toBe(3);
+      expect(texts).not.toContain(ja.createRoom.examples.items[key]);
+      starts.add(placeholder);
+      cleanup();
+    }
+    expect(starts.size).toBe(THEME_COUNT);
   });
 
   it("どの例も、日本語でも英語でも文字数の上限に収まる", () => {

@@ -25,12 +25,13 @@ import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { BoardBranchSide } from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
-import {
-  type ContinuationCard,
-  type GraphCardPosition,
-  type OutcomeItemKey,
-  type OutcomeItemPosition,
+import type {
+  ContinuationCard,
+  GraphCardPosition,
+  OutcomeItemKey,
+  OutcomeItemPosition,
 } from "@/contracts/canvas-continuation";
+import { DEMO_NOTICE_MS } from "@/contracts/demo-room";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
@@ -58,6 +59,7 @@ import {
   useRoomNotes,
 } from "@/features/notes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { withDemoLinkMark } from "@/lib/analytics/demo-session";
 import { consumeCheckInReturn } from "@/lib/room-client/check-in-return-storage";
 import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
@@ -74,6 +76,12 @@ import {
 } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
 import { continuationStack } from "../logic/continuation-stack";
+import {
+  DEMO_MOCKUP_IDS,
+  demoPrdOf,
+  loadDemoMockups,
+} from "../logic/demo-outcome";
+import { type DemoAction, nextDemoAction } from "../logic/demo-step";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
@@ -117,6 +125,7 @@ import { useBoardShapes } from "../logic/use-board-shapes";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCursorPresence } from "../logic/use-cursor-presence";
+import { useDemoAnalyticsMark } from "../logic/use-demo-analytics-mark";
 import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
 import { useFirstNoteAnalytics } from "../logic/use-first-note-analytics";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
@@ -155,6 +164,8 @@ import {
 } from "../molecules/board-image-layer";
 import { BoardImageTool } from "../molecules/board-image-tool";
 import { BoardImageViewer } from "../molecules/board-image-viewer";
+import { DemoAgainBar } from "../molecules/demo-again-bar";
+import { DemoBar } from "../molecules/demo-bar";
 import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
@@ -165,6 +176,7 @@ import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
 import { OutcomeToolsDialog } from "../molecules/outcome-tools-dialog";
 import { PrdCardTool } from "../molecules/prd-card-tool";
 import type { PrdView } from "../molecules/prd-view-switch";
+import { StepGuideAutoOpenContext } from "../molecules/skipped-steps-context";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
 import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
@@ -176,6 +188,7 @@ import { OutcomeHistoryRequestProvider } from "./outcome-history-request";
 import { OutcomeMockup } from "./outcome-mockup";
 import { OutcomeReflection } from "./outcome-reflection";
 import {
+  RoomSharingReactionChoices,
   RoomSharingReactionControls,
   RoomSharingReactionDisplay,
   RoomSharingReactions,
@@ -194,6 +207,10 @@ import { useContinuationOutcome } from "./use-continuation-outcome";
 
 const renderSharingReactionControls = (disabled: boolean) => (
   <RoomSharingReactionControls disabled={disabled} />
+);
+
+const renderSharingReactionChoices = (disabled: boolean) => (
+  <RoomSharingReactionChoices disabled={disabled} />
 );
 
 export type RoomBoardProps = {
@@ -973,6 +990,36 @@ export function RoomBoard({
     roomState.phase,
     roomState.phaseRevision,
   ]);
+
+  // 展示のデモ：進行役は同じ位置のボタンを押していくだけで、最後まで進められる。
+  const demo = roomState.demo;
+  // 成果から続くキャンバスは別のルームだが、デモの続きなので印を変えない。
+  useDemoAnalyticsMark(roomState.continuation ? undefined : demo);
+  const demoAction = demo?.isFacilitator
+    ? nextDemoAction(demo, {
+        phase: roomState.phase,
+        ownContents: notes.notes
+          .filter((note) => note.authorId === currentUserId)
+          .map((note) => note.content),
+        hasVoted: roomState.completedVoterIds.includes(currentUserId),
+        hasDecision: roomState.decision !== null,
+      })
+    : null;
+  const showsDemoBar = !!demo && !roomState.outcomePublished;
+  const demoActionDisabled =
+    connectionStatus !== "open" ||
+    isNextPhasePending ||
+    isLeaving ||
+    roomState.advanceNotice.notice !== null;
+  const handleDemoAction = (action: DemoAction) => {
+    if (action === "fill")
+      send({
+        type: "demo:fill",
+        expectedPhaseRevision: roomState.phaseRevision,
+      });
+    else if (action === "next") handleNextPhase();
+    else send({ type: "outcome:publish" });
+  };
 
   // 予告を取り消す。誰が止めたかはサーバーが配らないので、自分で止めたことは手元で覚える。
   const currentAdvanceNotice = roomState.advanceNotice.notice;
@@ -2100,6 +2147,29 @@ export function RoomBoard({
     if (onFitToNotes(undefined, { smooth: true }) === false)
       onFitToNotes({ top: 0, right: 0, bottom: 0, left: 0 }, { smooth: true });
   };
+  // 展示のデモの成果から続けたルームでは、外の AI へ移らず、用意した見本をその場に置く。
+  const demoTheme = roomState.continuation?.demoTheme;
+  const [demoMockupsPlacing, setDemoMockupsPlacing] = useState(false);
+  const startMockup = (bounds: CanvasBounds | undefined) => {
+    if (!demoTheme || !bounds) {
+      stitchPrompt.setOpen(true);
+      return;
+    }
+    if (demoMockupsPlacing || mockupRects.length > 0) return;
+    setDemoMockupsPlacing(true);
+    void loadDemoMockups(demoTheme)
+      .then((sources) =>
+        addBoardImages(
+          sources,
+          bounds,
+          boardImageObstacles(),
+          "pick",
+          DEMO_MOCKUP_IDS,
+        ),
+      )
+      .catch(() => boardImages.showNotice("failed"))
+      .finally(() => setDemoMockupsPlacing(false));
+  };
   // 次の道の札。持って帰るは保存・共有を開き、ほかはその区画へ移って最初にすることを始める。
   const selectNextPath = (key: NextPathKey) => {
     if (key === "take") {
@@ -2110,7 +2180,7 @@ export function RoomBoard({
     setVisitedEmptyArea(null);
     if (key === "mockup") {
       if (area) setAreaFitAfterPanel(areaFitBounds(area.bounds, pathTags));
-      stitchPrompt.setOpen(true);
+      startMockup(area?.bounds);
       return;
     }
     if (area)
@@ -2189,7 +2259,7 @@ export function RoomBoard({
                 onStart={() => {
                   const { key, bounds } = emptyAreaToStart;
                   setVisitedEmptyArea(null);
-                  if (key === "mockup") stitchPrompt.setOpen(true);
+                  if (key === "mockup") startMockup(bounds);
                   else if (key === "prd") pressPrdTool();
                   else
                     continuationGraph.askFromRoot({
@@ -2204,6 +2274,7 @@ export function RoomBoard({
                 key={prdOrigin}
                 originRoomId={prdOrigin}
                 card={prdCard}
+                sample={demoPrdOf(demoTheme)}
                 // 横に並べられない幅になったら、横で開いていた PRD は全画面で開く。
                 view={
                   prdView === "side" && !prdSideAvailable ? "full" : prdView
@@ -2671,468 +2742,513 @@ export function RoomBoard({
       send={send}
       messageRef={sharingReactionMessageRef}
     >
-      <RoomBoardView
-        outcomeFollowThrough={
-          roomState.outcomePublished ? (
-            <OutcomeFollowThrough
-              key={`follow-through-${roomId}`}
-              roomId={roomId}
-              onStepsChange={setOutcomeNextSteps}
-            />
-          ) : undefined
-        }
-        outcomeNextSteps={outcomeNextSteps}
-        outcomeMockup={
-          roomState.outcomePublished ? (
-            <OutcomeMockup
-              key={`mockup-${roomId}`}
-              roomId={roomId}
-              handoff={aiFeatures}
-            />
-          ) : undefined
-        }
-        outcomeReflection={
-          roomState.outcomePublished && aiFeatures ? (
-            <OutcomeReflection key={`reflection-${roomId}`} roomId={roomId} />
-          ) : undefined
-        }
-        isPrivateNotesHandoffPending={isPrivateNotesHandoffPending}
-        sharingReactionDisplay={<RoomSharingReactionDisplay />}
-        reactionControls={renderSharingReactionControls}
-        loginReturnHref={`/rooms/${roomId}`}
-        boardImages={imageBoard}
-        freePresentation={
-          freeBoardPhase
-            ? {
-                presenting: freePresentation.presentation !== null,
-                investing: freePresentation.investing,
-                onStart: freePresentation.start,
-                onStop: freePresentation.stop,
-              }
-            : undefined
-        }
-        freePresentationStatus={
-          freeBoardPhase && freePresentation.presentation ? (
-            <FreePresentationStatus
-              presentation={freePresentation.presentation}
-              currentUserId={currentUserId}
-              members={roomState.members}
-              connectedUserIds={roomState.progress.connectedUserIds}
-              disabled={connectionStatus !== "open"}
-              onAdvance={freePresentation.advance}
-              onMove={freePresentation.move}
-              onStop={freePresentation.stop}
-              investment={
-                freePresentation.presentation.invest
-                  ? {
-                      mine: freePresentation.investment.mine,
-                      totals:
-                        investmentResult?.presentationId ===
-                        freePresentation.presentation.id
-                          ? investmentResult.totals
-                          : null,
-                      onClose: freePresentation.closeInvestment,
-                    }
-                  : undefined
+      <StepGuideAutoOpenContext
+        value={demo === undefined ? "wait" : demo ? "skip" : "open"}
+      >
+        <div
+          className={`flex h-full min-h-0 flex-col ${showsDemoBar ? (demo?.isFacilitator ? "max-[639px]:[--demo-bar-height:85px]" : "max-[639px]:[--demo-bar-height:65px]") : ""}`}
+        >
+          {demo && showsDemoBar ? (
+            <DemoBar
+              action={demoAction}
+              disabled={demoActionDisabled}
+              onAction={handleDemoAction}
+              inviteUrl={
+                demo.isFacilitator ? withDemoLinkMark(inviteUrl) : undefined
               }
             />
-          ) : shownInvestmentResult ? (
-            <FreeInvestmentResultPanel
-              result={shownInvestmentResult}
-              members={roomState.members}
-            />
-          ) : undefined
-        }
-        freeInvestmentControl={
-          investCase ? (
-            <FreeInvestmentStepper
-              investCase={investCase}
-              name={
-                investCaseMember?.name ||
-                investCase.presenter.name ||
-                tFreePresentation("formerMember")
-              }
-              disabled={connectionStatus !== "open"}
-              onChange={freePresentation.invest}
-            />
-          ) : undefined
-        }
-        sidePanel={
-          freeBoardPhase &&
-          !stitchPrompt.open &&
-          prdView === "side" &&
-          prdOrigin &&
-          prdCard &&
-          prdSideAvailable ? (
-            <div ref={setPrdSideHost} />
-          ) : freeBoardPhase && stitchPrompt.open ? (
-            <StitchPromptPanel
-              text={stitchPrompt.text}
-              openBlanks={stitchPrompt.openBlanks}
-              examples={stitchPrompt.examples}
-              requesting={stitchPrompt.requesting}
-              disabled={connectionStatus !== "open"}
-              copied={stitchPrompt.copied}
-              copyFailed={stitchPrompt.copyFailed}
-              openBlocked={stitchPrompt.openBlocked}
-              onTextChange={stitchPrompt.setText}
-              onSaveNow={stitchPrompt.saveNow}
-              onRequestExamples={stitchPrompt.requestExamples}
-              onFillBlank={stitchPrompt.fillBlank}
-              onCopyAndOpen={stitchPrompt.copyAndOpen}
-              onClose={() => stitchPrompt.setOpen(false)}
-              editorLocked={stitchAiPending}
-              assist={
-                aiRequests.available ? (
-                  <AiAssistThread
-                    listening={aiRequests.listening}
-                    requests={aiRequests.requests.filter(
-                      (request) => request.kind === "stitch-prompt",
-                    )}
-                    disabled={connectionStatus !== "open"}
-                    onSend={(message) => {
-                      stitchPrompt.saveNow();
-                      return aiRequests.ask({
-                        kind: "stitch-prompt",
-                        message,
-                        draft: stitchPrompt.text,
-                      });
-                    }}
-                    onCancel={aiRequests.cancel}
-                    onUndo={(request) => {
-                      if (request.kind !== "stitch-prompt") return;
-                      stitchPrompt.setText(request.before);
-                      stitchPrompt.saveNow();
-                    }}
-                    onConnect={() => aiConnect?.open("free-board")}
+          ) : null}
+          {demoTheme ? <DemoAgainBar /> : null}
+          <div className="min-h-0 flex-1">
+            <RoomBoardView
+              outcomeFollowThrough={
+                roomState.outcomePublished ? (
+                  <OutcomeFollowThrough
+                    key={`follow-through-${roomId}`}
+                    roomId={roomId}
+                    onStepsChange={setOutcomeNextSteps}
                   />
                 ) : undefined
               }
+              outcomeNextSteps={outcomeNextSteps}
+              outcomeMockup={
+                roomState.outcomePublished ? (
+                  <OutcomeMockup
+                    key={`mockup-${roomId}`}
+                    roomId={roomId}
+                    handoff={aiFeatures}
+                  />
+                ) : undefined
+              }
+              outcomeReflection={
+                roomState.outcomePublished && aiFeatures ? (
+                  <OutcomeReflection
+                    key={`reflection-${roomId}`}
+                    roomId={roomId}
+                  />
+                ) : undefined
+              }
+              isPrivateNotesHandoffPending={isPrivateNotesHandoffPending}
+              sharingReactionDisplay={<RoomSharingReactionDisplay />}
+              reactionControls={renderSharingReactionControls}
+              reactionChoices={renderSharingReactionChoices}
+              loginReturnHref={`/rooms/${roomId}`}
+              boardImages={imageBoard}
+              freePresentation={
+                freeBoardPhase
+                  ? {
+                      presenting: freePresentation.presentation !== null,
+                      investing: freePresentation.investing,
+                      onStart: freePresentation.start,
+                      onStop: freePresentation.stop,
+                    }
+                  : undefined
+              }
+              freePresentationStatus={
+                freeBoardPhase && freePresentation.presentation ? (
+                  <FreePresentationStatus
+                    presentation={freePresentation.presentation}
+                    currentUserId={currentUserId}
+                    members={roomState.members}
+                    connectedUserIds={roomState.progress.connectedUserIds}
+                    disabled={connectionStatus !== "open"}
+                    onAdvance={freePresentation.advance}
+                    onMove={freePresentation.move}
+                    onStop={freePresentation.stop}
+                    investment={
+                      freePresentation.presentation.invest
+                        ? {
+                            mine: freePresentation.investment.mine,
+                            totals:
+                              investmentResult?.presentationId ===
+                              freePresentation.presentation.id
+                                ? investmentResult.totals
+                                : null,
+                            onClose: freePresentation.closeInvestment,
+                          }
+                        : undefined
+                    }
+                  />
+                ) : shownInvestmentResult ? (
+                  <FreeInvestmentResultPanel
+                    result={shownInvestmentResult}
+                    members={roomState.members}
+                  />
+                ) : undefined
+              }
+              freeInvestmentControl={
+                investCase ? (
+                  <FreeInvestmentStepper
+                    investCase={investCase}
+                    name={
+                      investCaseMember?.name ||
+                      investCase.presenter.name ||
+                      tFreePresentation("formerMember")
+                    }
+                    disabled={connectionStatus !== "open"}
+                    onChange={freePresentation.invest}
+                  />
+                ) : undefined
+              }
+              sidePanel={
+                freeBoardPhase &&
+                !stitchPrompt.open &&
+                prdView === "side" &&
+                prdOrigin &&
+                prdCard &&
+                prdSideAvailable ? (
+                  <div ref={setPrdSideHost} />
+                ) : freeBoardPhase && stitchPrompt.open ? (
+                  <StitchPromptPanel
+                    text={stitchPrompt.text}
+                    openBlanks={stitchPrompt.openBlanks}
+                    examples={stitchPrompt.examples}
+                    requesting={stitchPrompt.requesting}
+                    disabled={connectionStatus !== "open"}
+                    copied={stitchPrompt.copied}
+                    copyFailed={stitchPrompt.copyFailed}
+                    openBlocked={stitchPrompt.openBlocked}
+                    onTextChange={stitchPrompt.setText}
+                    onSaveNow={stitchPrompt.saveNow}
+                    onRequestExamples={stitchPrompt.requestExamples}
+                    onFillBlank={stitchPrompt.fillBlank}
+                    onCopyAndOpen={stitchPrompt.copyAndOpen}
+                    onClose={() => stitchPrompt.setOpen(false)}
+                    editorLocked={stitchAiPending}
+                    assist={
+                      aiRequests.available ? (
+                        <AiAssistThread
+                          listening={aiRequests.listening}
+                          requests={aiRequests.requests.filter(
+                            (request) => request.kind === "stitch-prompt",
+                          )}
+                          disabled={connectionStatus !== "open"}
+                          onSend={(message) => {
+                            stitchPrompt.saveNow();
+                            return aiRequests.ask({
+                              kind: "stitch-prompt",
+                              message,
+                              draft: stitchPrompt.text,
+                            });
+                          }}
+                          onCancel={aiRequests.cancel}
+                          onUndo={(request) => {
+                            if (request.kind !== "stitch-prompt") return;
+                            stitchPrompt.setText(request.before);
+                            stitchPrompt.saveNow();
+                          }}
+                          onConnect={() => aiConnect?.open("free-board")}
+                        />
+                      ) : undefined
+                    }
+                  />
+                ) : undefined
+              }
+              promptTool={
+                freeBoardPhase && (stitchPrompt.available || prdOrigin)
+                  ? (buttonClassName, side) => (
+                      <>
+                        {stitchPrompt.available ? (
+                          <StitchPromptTool
+                            buttonClassName={buttonClassName}
+                            side={side}
+                            open={stitchPrompt.open}
+                            disabled={connectionStatus !== "open"}
+                            onToggle={() =>
+                              stitchPrompt.setOpen(!stitchPrompt.open)
+                            }
+                          />
+                        ) : null}
+                        {prdOrigin ? (
+                          <PrdCardTool
+                            buttonClassName={buttonClassName}
+                            side={side}
+                            disabled={connectionStatus !== "open"}
+                            onPress={pressPrdTool}
+                          />
+                        ) : null}
+                      </>
+                    )
+                  : undefined
+              }
+              moveHistory={withShapeHistory(
+                mindMapUndoFirst
+                  ? {
+                      undo: {
+                        label: mindMapMessages("undo"),
+                        reason: null,
+                        disabled: false,
+                      },
+                      redo: historyRedo.state,
+                      pending: mindMapHistory.pending,
+                      onUndo: undoFrom("map", mindMapHistory.undo),
+                      onRedo: historyRedo.run,
+                      ...historyRedo.names,
+                      undoName: notifications("undo"),
+                      undoDescription: mindMapMessages("undo"),
+                    }
+                  : // 最後の自分の操作が画面のカードなら、元に戻すで画面の操作を戻す。
+                    imageUndoFirst
+                    ? {
+                        undo: {
+                          label: boardImageMessages("undo"),
+                          reason: null,
+                          disabled: false,
+                        },
+                        redo: historyRedo.state,
+                        pending: false,
+                        onUndo: undoFrom("other", boardImages.undo),
+                        onRedo: historyRedo.run,
+                        ...historyRedo.names,
+                        undoName: notifications("undo"),
+                        undoDescription: boardImageMessages("undo"),
+                      }
+                    : // 戻せる移動が無く、消した付箋があれば、元に戻すで消した付箋を戻す。
+                      !moveHistory.hasUndoEntry &&
+                        !moveHistory.pending &&
+                        notes.draggingNoteId === null &&
+                        deleteUndo.canUndo
+                      ? {
+                          undo: {
+                            label: notifications("undeleteNotes", {
+                              count: deleteUndo.count,
+                            }),
+                            reason: null,
+                            disabled: false,
+                          },
+                          redo: historyRedo.state,
+                          pending: false,
+                          onUndo: undoFrom("other", () => undelete("history")),
+                          onRedo: historyRedo.run,
+                          ...historyRedo.names,
+                          undoName: notifications("undo"),
+                          undoDescription: notifications("undeleteDescription"),
+                        }
+                      : {
+                          undo: moveHistory.undoState,
+                          redo: historyRedo.state,
+                          pending: moveHistory.pending,
+                          onUndo: undoFrom("other", moveHistory.undo),
+                          onRedo: historyRedo.run,
+                          ...historyRedo.names,
+                        },
+              )}
+              autoGrouping={
+                autoGrouping.visible
+                  ? {
+                      status: autoGrouping.status,
+                      reason: autoGrouping.reason,
+                      pending: autoGrouping.pending,
+                      connected: connectionStatus === "open",
+                      open: autoGrouping.open,
+                      previewing: autoGrouping.previewing,
+                      proposal: autoGrouping.proposal,
+                      proposalError: autoGrouping.proposalError,
+                      onPreview: autoGrouping.preview,
+                      onClose: autoGrouping.close,
+                      onApply: autoGrouping.apply,
+                      style: autoGrouping.style,
+                      onStyleChange: autoGrouping.changeStyle,
+                    }
+                  : undefined
+              }
+              demoNotes={
+                demoNotes.visible
+                  ? {
+                      added: demoNotes.added,
+                      disabled: connectionStatus !== "open",
+                      onAdd: demoNotes.add,
+                    }
+                  : undefined
+              }
+              feedback={feedback}
+              notes={boardNotes}
+              movePreviews={notes.movePreviews}
+              exampleNotes={getPersonalNoteExamples(
+                roomState.phase,
+                locale === "en"
+                  ? (boardFlow.raw("hmwExamples") as readonly string[])
+                  : HMW_EXAMPLES,
+              )}
+              confirmedNotes={notes.notes.filter(
+                (note) => note.visibility === "shared",
+              )}
+              pendingCandidateNoteIds={candidates.pendingNoteIds}
+              isCandidatePending={candidates.isPending}
+              groups={noteGroups.groups}
+              hmwDecidedIssue={hmwDecidedIssue}
+              decidedHmw={decidedHmw}
+              issueReference={
+                currentPhase === 2 || currentPhase === 3
+                  ? (roomState.carryovers.find((item) => item.phase === 1) ??
+                    null)
+                  : null
+              }
+              hmwReference={
+                currentPhase === 3
+                  ? (roomState.carryovers.find((item) => item.phase === 2) ??
+                    null)
+                  : null
+              }
+              inviteCode={inviteCode}
+              inviteUrl={inviteUrl}
+              phase={roomState.phase}
+              phaseRevision={roomState.phaseRevision}
+              isAdditionalWriting={roomState.isAdditionalWriting}
+              rollbackTarget={roomState.rollbackTarget}
+              rollbackRevision={roomState.rollbackRevision}
+              onRollbackPhase={handleRollbackPhase}
+              ideaMapSizeLevel={roomState.ideaMap.sizeLevel}
+              ideaMapSizeInitialized={roomState.ideaMap.initialized}
+              ideaMapIsDragging={roomState.ideaMap.isDragging}
+              onIdeaMapResize={handleIdeaMapResize}
+              sharing={roomState.sharing}
+              onSharingStart={(durationMs) => {
+                if (roomState.sharing)
+                  send({
+                    type: "sharing:start",
+                    revision: roomState.sharing.revision,
+                    durationMs,
+                  });
+              }}
+              onSharingAdvance={(outcome) => {
+                if (roomState.sharing)
+                  send({
+                    type: "sharing:advance",
+                    revision: roomState.sharing.revision,
+                    outcome,
+                  });
+              }}
+              onSharingReclaim={() => {
+                if (roomState.sharing)
+                  send({
+                    type: "sharing:reclaim",
+                    revision: roomState.sharing.revision,
+                  });
+              }}
+              timer={roomState.timer}
+              timerServerOffsetMs={roomState.timerServerOffsetMs}
+              stepMinutes={roomState.stepMinutes}
+              ideaMapSettings={roomState.ideaMapSettings}
+              // フリーボードの部屋は流れの工程を通らないので、外した工程は見ない
+              // （フリーボードで貼った票を決定でも出す）。
+              skippedSteps={
+                roomState.boardMode === "free"
+                  ? undefined
+                  : roomState.skippedSteps
+              }
+              flowSteps={
+                roomState.boardMode === "free" ? null : roomState.flowSteps
+              }
+              timerUpdateVersion={roomState.timerUpdateVersion}
+              displayName={displayName}
+              roomName={roomName}
+              entryLock={entryLock}
+              memberRemoval={memberRemoval}
+              decision={roomState.decision}
+              outcomePublished={roomState.outcomePublished}
+              connectionStatus={connectionStatus}
+              failureNotice={failureNotice}
+              draggingNoteId={notes.frontNoteId}
+              members={roomState.members}
+              aiSeatCount={roomState.aiSeats.length}
+              writingInterviews={roomState.writingInterviews}
+              currentUserId={currentUserId}
+              completedVoterIds={roomState.completedVoterIds}
+              progress={roomState.progress}
+              advanceNotice={roomState.advanceNotice}
+              advanceNoticeDurationMs={demo ? DEMO_NOTICE_MS : undefined}
+              onHoldAdvanceNotice={handleHoldAdvanceNotice}
+              nextEmphasized={heldPhaseRevision === roomState.phaseRevision}
+              isNextPhasePending={isNextPhasePending}
+              // ドラッグ表示を適用する前の付箋を使い、共有の確定を待ってから案内する。
+              hasNoUnsharedNotes={
+                boardPrivateNotes.length === 0 && !notes.sharePending
+              }
+              isSavingBeforeShare={drafts.sharingSavePending}
+              signOutAction={signOutAction}
+              sessionKind={sessionKind}
+              interactions={boardInteractions}
+              help={help}
+              remoteCursorStore={cursorPresence.remoteCursorStore}
+              presenterView={remotePresenterView}
+              isFollowingPresenterView={
+                isFollowingPresenterView &&
+                displayPresenterId !== null &&
+                displayPresenterId !== currentUserId
+              }
+              canFollowPresenterView={
+                !isFollowingPresenterView && canFollowPresenterView
+              }
+              isPresenterViewOwner={isCurrentUserPresenter}
+              isPresenterViewFollowedByOthers={
+                presenterViewPresence.isFollowedByOthers
+              }
+              presenterViewName={displayPresenter?.name ?? null}
+              presenterViewColor={displayPresenter?.color ?? null}
+              onFollowPresenterView={() => setIsFollowingPresenterView(true)}
+              onUnfollowPresenterView={() => setIsFollowingPresenterView(false)}
+              onPresenterViewChange={
+                isCurrentUserPresenter
+                  ? presenterViewPresence.updateView
+                  : undefined
+              }
+              onManualPanStart={() => setIsFollowingPresenterView(false)}
+              pendingVoteOperations={notes.pendingVoteOperations}
+              voteFeedback={notes.voteFeedback}
+              onAddPrivateNote={handleAddPrivateNote}
+              noteCreationPending={notes.noteCreationPending}
+              noteCreationSupported={notes.noteCreationSupported}
+              noteCreationReceipt={notes.noteCreationReceipt ?? undefined}
+              continuation={roomState.continuation}
+              continuationPick={
+                continuationOrigin !== null ? boardAsk.decision : undefined
+              }
+              boardMap={boardMap}
+              boardPicks={boardAsk.boardPicks}
+              strokes={roomState.strokes}
+              onAddStroke={handleAddStroke}
+              onEraseStrokes={handleEraseStrokes}
+              onRestoreStrokes={handleRestoreStrokes}
+              shapeBoard={freeBoardPhase ? shapeBoard : undefined}
+              branches={shownBranches}
+              leftBranches={shownLeftBranches}
+              onGrowBranch={handleGrowBranch}
+              branchDraftColor={
+                roomState.members.find(
+                  (member) => member.userId === currentUserId,
+                )?.color
+              }
+              branchStartNoteId={mindMapCenterId}
+              onBranchStartHandled={handleBranchStartHandled}
+              onConnectBranch={handleConnectBranch}
+              onMindMapDropIntent={handleMindMapDropIntent}
+              onDisconnectBranch={handleDisconnectBranch}
+              onBranchToolUsed={handleBranchToolUsed}
+              onDuplicateNotes={handleDuplicateNotes}
+              onPlaceNotes={handlePlaceNotes}
+              onFreeBoardHoldChange={setFreeBoardHold}
+              boardFeatures={boardFeatures}
+              // 付箋の形はフリーボードで選ぶ。流れに沿う部屋は付箋型のまま。
+              noteStyle={
+                roomState.boardMode === "free" ? roomState.noteStyle : "sticky"
+              }
+              freeBoardRoom={roomState.boardMode === "free"}
+              startPhase={roomState.startPhase}
+              onPrivateNoteContentChange={drafts.blur}
+              onPrivateNoteDelete={notes.deleteNote}
+              onNextPhase={handleNextPhase}
+              onTimerStart={handleTimerStart}
+              onTimerPause={handleTimerPause}
+              onTimerResume={handleTimerResume}
+              onTimerExtend={handleTimerExtend}
+              onTimerStop={handleTimerStop}
+              onTimerReset={handleTimerReset}
+              onNoteContentChange={
+                freeBoardEditing ? freeRewrite.commit : drafts.blur
+              }
+              draftValue={boardDraftValue}
+              // フリーボードは打っている間の下書きを保存しない（確定したときに送る）。
+              onDraftChange={freeBoardEditing ? undefined : drafts.change}
+              onDraftCompositionStart={
+                freeBoardEditing ? undefined : drafts.compositionStart
+              }
+              onDraftCompositionEnd={
+                freeBoardEditing ? undefined : drafts.compositionEnd
+              }
+              onNoteDelete={notes.deleteNote}
+              onNoteBringToFront={notes.bringNoteToFront}
+              onNoteExclude={candidates.exclude}
+              onNoteRestore={candidates.restore}
+              onNoteCommentAdd={notes.addNoteComment}
+              onNoteCommentDelete={notes.deleteNoteComment}
+              onGroupCreate={handleGroupCreate}
+              onGroupUpdateName={noteGroups.renameGroup}
+              onGroupDelete={handleGroupDelete}
+              onGroupArrange={handleGroupArrange}
+              onNoteVote={notes.voteNote}
+              onNoteVoteRemove={notes.removeNoteVote}
+              onNoteVoteStickerRemove={notes.removeVoteSticker}
+              onVoteWithdrawOne={notes.withdrawLatestVoteOfKind}
+              onNoteVoteStickerMove={notes.moveVoteSticker}
+              onNoteDecide={handleNoteDecide}
+              onDecisionClear={handleDecisionClear}
+              onPublishOutcome={() => send({ type: "outcome:publish" })}
+              onRestartWriting={() => handleLoopPhase("phase:restart-writing")}
+              onRunoff={handleRunoff}
+              onLeave={leaveAgain}
+              leaveFailure={leaveFailureNotice}
+              isLeaving={isLeaving}
             />
-          ) : undefined
-        }
-        promptTool={
-          freeBoardPhase && (stitchPrompt.available || prdOrigin)
-            ? (buttonClassName, side) => (
-                <>
-                  {stitchPrompt.available ? (
-                    <StitchPromptTool
-                      buttonClassName={buttonClassName}
-                      side={side}
-                      open={stitchPrompt.open}
-                      disabled={connectionStatus !== "open"}
-                      onToggle={() => stitchPrompt.setOpen(!stitchPrompt.open)}
-                    />
-                  ) : null}
-                  {prdOrigin ? (
-                    <PrdCardTool
-                      buttonClassName={buttonClassName}
-                      side={side}
-                      disabled={connectionStatus !== "open"}
-                      onPress={pressPrdTool}
-                    />
-                  ) : null}
-                </>
-              )
-            : undefined
-        }
-        moveHistory={withShapeHistory(
-          mindMapUndoFirst
-            ? {
-                undo: {
-                  label: mindMapMessages("undo"),
-                  reason: null,
-                  disabled: false,
-                },
-                redo: historyRedo.state,
-                pending: mindMapHistory.pending,
-                onUndo: undoFrom("map", mindMapHistory.undo),
-                onRedo: historyRedo.run,
-                ...historyRedo.names,
-                undoName: notifications("undo"),
-                undoDescription: mindMapMessages("undo"),
-              }
-            : // 最後の自分の操作が画面のカードなら、元に戻すで画面の操作を戻す。
-              imageUndoFirst
-              ? {
-                  undo: {
-                    label: boardImageMessages("undo"),
-                    reason: null,
-                    disabled: false,
-                  },
-                  redo: historyRedo.state,
-                  pending: false,
-                  onUndo: undoFrom("other", boardImages.undo),
-                  onRedo: historyRedo.run,
-                  ...historyRedo.names,
-                  undoName: notifications("undo"),
-                  undoDescription: boardImageMessages("undo"),
-                }
-              : // 戻せる移動が無く、消した付箋があれば、元に戻すで消した付箋を戻す。
-                !moveHistory.hasUndoEntry &&
-                  !moveHistory.pending &&
-                  notes.draggingNoteId === null &&
-                  deleteUndo.canUndo
-                ? {
-                    undo: {
-                      label: notifications("undeleteNotes", {
-                        count: deleteUndo.count,
-                      }),
-                      reason: null,
-                      disabled: false,
-                    },
-                    redo: historyRedo.state,
-                    pending: false,
-                    onUndo: undoFrom("other", () => undelete("history")),
-                    onRedo: historyRedo.run,
-                    ...historyRedo.names,
-                    undoName: notifications("undo"),
-                    undoDescription: notifications("undeleteDescription"),
-                  }
-                : {
-                    undo: moveHistory.undoState,
-                    redo: historyRedo.state,
-                    pending: moveHistory.pending,
-                    onUndo: undoFrom("other", moveHistory.undo),
-                    onRedo: historyRedo.run,
-                    ...historyRedo.names,
-                  },
-        )}
-        autoGrouping={
-          autoGrouping.visible
-            ? {
-                status: autoGrouping.status,
-                reason: autoGrouping.reason,
-                pending: autoGrouping.pending,
-                connected: connectionStatus === "open",
-                open: autoGrouping.open,
-                previewing: autoGrouping.previewing,
-                proposal: autoGrouping.proposal,
-                proposalError: autoGrouping.proposalError,
-                onPreview: autoGrouping.preview,
-                onClose: autoGrouping.close,
-                onApply: autoGrouping.apply,
-                style: autoGrouping.style,
-                onStyleChange: autoGrouping.changeStyle,
-              }
-            : undefined
-        }
-        demoNotes={
-          demoNotes.visible
-            ? {
-                added: demoNotes.added,
-                disabled: connectionStatus !== "open",
-                onAdd: demoNotes.add,
-              }
-            : undefined
-        }
-        feedback={feedback}
-        notes={boardNotes}
-        movePreviews={notes.movePreviews}
-        exampleNotes={getPersonalNoteExamples(
-          roomState.phase,
-          locale === "en"
-            ? (boardFlow.raw("hmwExamples") as readonly string[])
-            : HMW_EXAMPLES,
-        )}
-        confirmedNotes={notes.notes.filter(
-          (note) => note.visibility === "shared",
-        )}
-        pendingCandidateNoteIds={candidates.pendingNoteIds}
-        isCandidatePending={candidates.isPending}
-        groups={noteGroups.groups}
-        hmwDecidedIssue={hmwDecidedIssue}
-        decidedHmw={decidedHmw}
-        issueReference={
-          currentPhase === 2 || currentPhase === 3
-            ? (roomState.carryovers.find((item) => item.phase === 1) ?? null)
-            : null
-        }
-        hmwReference={
-          currentPhase === 3
-            ? (roomState.carryovers.find((item) => item.phase === 2) ?? null)
-            : null
-        }
-        inviteCode={inviteCode}
-        inviteUrl={inviteUrl}
-        phase={roomState.phase}
-        phaseRevision={roomState.phaseRevision}
-        isAdditionalWriting={roomState.isAdditionalWriting}
-        rollbackTarget={roomState.rollbackTarget}
-        rollbackRevision={roomState.rollbackRevision}
-        onRollbackPhase={handleRollbackPhase}
-        ideaMapSizeLevel={roomState.ideaMap.sizeLevel}
-        ideaMapSizeInitialized={roomState.ideaMap.initialized}
-        ideaMapIsDragging={roomState.ideaMap.isDragging}
-        onIdeaMapResize={handleIdeaMapResize}
-        sharing={roomState.sharing}
-        onSharingStart={(durationMs) => {
-          if (roomState.sharing)
-            send({
-              type: "sharing:start",
-              revision: roomState.sharing.revision,
-              durationMs,
-            });
-        }}
-        onSharingAdvance={(outcome) => {
-          if (roomState.sharing)
-            send({
-              type: "sharing:advance",
-              revision: roomState.sharing.revision,
-              outcome,
-            });
-        }}
-        timer={roomState.timer}
-        timerServerOffsetMs={roomState.timerServerOffsetMs}
-        stepMinutes={roomState.stepMinutes}
-        ideaMapSettings={roomState.ideaMapSettings}
-        // フリーボードの部屋は流れの工程を通らないので、外した工程は見ない
-        // （フリーボードで貼った票を決定でも出す）。
-        skippedSteps={
-          roomState.boardMode === "free" ? undefined : roomState.skippedSteps
-        }
-        flowSteps={roomState.boardMode === "free" ? null : roomState.flowSteps}
-        timerUpdateVersion={roomState.timerUpdateVersion}
-        displayName={displayName}
-        roomName={roomName}
-        entryLock={entryLock}
-        memberRemoval={memberRemoval}
-        decision={roomState.decision}
-        outcomePublished={roomState.outcomePublished}
-        connectionStatus={connectionStatus}
-        failureNotice={failureNotice}
-        draggingNoteId={notes.frontNoteId}
-        members={roomState.members}
-        aiSeatCount={roomState.aiSeats.length}
-        writingInterviews={roomState.writingInterviews}
-        currentUserId={currentUserId}
-        completedVoterIds={roomState.completedVoterIds}
-        progress={roomState.progress}
-        advanceNotice={roomState.advanceNotice}
-        onHoldAdvanceNotice={handleHoldAdvanceNotice}
-        nextEmphasized={heldPhaseRevision === roomState.phaseRevision}
-        isNextPhasePending={isNextPhasePending}
-        // ドラッグ表示を適用する前の付箋を使い、共有の確定を待ってから案内する。
-        hasNoUnsharedNotes={
-          boardPrivateNotes.length === 0 && !notes.sharePending
-        }
-        isSavingBeforeShare={drafts.sharingSavePending}
-        signOutAction={signOutAction}
-        sessionKind={sessionKind}
-        interactions={boardInteractions}
-        help={help}
-        remoteCursorStore={cursorPresence.remoteCursorStore}
-        presenterView={remotePresenterView}
-        isFollowingPresenterView={
-          isFollowingPresenterView &&
-          displayPresenterId !== null &&
-          displayPresenterId !== currentUserId
-        }
-        canFollowPresenterView={
-          !isFollowingPresenterView && canFollowPresenterView
-        }
-        isPresenterViewOwner={isCurrentUserPresenter}
-        isPresenterViewFollowedByOthers={
-          presenterViewPresence.isFollowedByOthers
-        }
-        presenterViewName={displayPresenter?.name ?? null}
-        presenterViewColor={displayPresenter?.color ?? null}
-        onFollowPresenterView={() => setIsFollowingPresenterView(true)}
-        onUnfollowPresenterView={() => setIsFollowingPresenterView(false)}
-        onPresenterViewChange={
-          isCurrentUserPresenter ? presenterViewPresence.updateView : undefined
-        }
-        onManualPanStart={() => setIsFollowingPresenterView(false)}
-        pendingVoteOperations={notes.pendingVoteOperations}
-        voteFeedback={notes.voteFeedback}
-        onAddPrivateNote={handleAddPrivateNote}
-        noteCreationPending={notes.noteCreationPending}
-        noteCreationSupported={notes.noteCreationSupported}
-        noteCreationReceipt={notes.noteCreationReceipt ?? undefined}
-        continuation={roomState.continuation}
-        continuationPick={
-          continuationOrigin !== null ? boardAsk.decision : undefined
-        }
-        boardMap={boardMap}
-        boardPicks={boardAsk.boardPicks}
-        strokes={roomState.strokes}
-        onAddStroke={handleAddStroke}
-        onEraseStrokes={handleEraseStrokes}
-        onRestoreStrokes={handleRestoreStrokes}
-        shapeBoard={freeBoardPhase ? shapeBoard : undefined}
-        branches={shownBranches}
-        leftBranches={shownLeftBranches}
-        onGrowBranch={handleGrowBranch}
-        branchDraftColor={
-          roomState.members.find((member) => member.userId === currentUserId)
-            ?.color
-        }
-        branchStartNoteId={mindMapCenterId}
-        onBranchStartHandled={handleBranchStartHandled}
-        onConnectBranch={handleConnectBranch}
-        onMindMapDropIntent={handleMindMapDropIntent}
-        onDisconnectBranch={handleDisconnectBranch}
-        onBranchToolUsed={handleBranchToolUsed}
-        onDuplicateNotes={handleDuplicateNotes}
-        onPlaceNotes={handlePlaceNotes}
-        onFreeBoardHoldChange={setFreeBoardHold}
-        boardFeatures={boardFeatures}
-        // 付箋の形はフリーボードで選ぶ。流れに沿う部屋は付箋型のまま。
-        noteStyle={
-          roomState.boardMode === "free" ? roomState.noteStyle : "sticky"
-        }
-        freeBoardRoom={roomState.boardMode === "free"}
-        startPhase={roomState.startPhase}
-        onPrivateNoteContentChange={drafts.blur}
-        onPrivateNoteDelete={notes.deleteNote}
-        onNextPhase={handleNextPhase}
-        onTimerStart={handleTimerStart}
-        onTimerPause={handleTimerPause}
-        onTimerResume={handleTimerResume}
-        onTimerExtend={handleTimerExtend}
-        onTimerStop={handleTimerStop}
-        onTimerReset={handleTimerReset}
-        onNoteContentChange={
-          freeBoardEditing ? freeRewrite.commit : drafts.blur
-        }
-        draftValue={boardDraftValue}
-        // フリーボードは打っている間の下書きを保存しない（確定したときに送る）。
-        onDraftChange={freeBoardEditing ? undefined : drafts.change}
-        onDraftCompositionStart={
-          freeBoardEditing ? undefined : drafts.compositionStart
-        }
-        onDraftCompositionEnd={
-          freeBoardEditing ? undefined : drafts.compositionEnd
-        }
-        onNoteDelete={notes.deleteNote}
-        onNoteBringToFront={notes.bringNoteToFront}
-        onNoteExclude={candidates.exclude}
-        onNoteRestore={candidates.restore}
-        onNoteCommentAdd={notes.addNoteComment}
-        onNoteCommentDelete={notes.deleteNoteComment}
-        onGroupCreate={handleGroupCreate}
-        onGroupUpdateName={noteGroups.renameGroup}
-        onGroupDelete={handleGroupDelete}
-        onGroupArrange={handleGroupArrange}
-        onNoteVote={notes.voteNote}
-        onNoteVoteRemove={notes.removeNoteVote}
-        onNoteVoteStickerRemove={notes.removeVoteSticker}
-        onVoteWithdrawOne={notes.withdrawLatestVoteOfKind}
-        onNoteVoteStickerMove={notes.moveVoteSticker}
-        onNoteDecide={handleNoteDecide}
-        onDecisionClear={handleDecisionClear}
-        onPublishOutcome={() => send({ type: "outcome:publish" })}
-        onRestartWriting={() => handleLoopPhase("phase:restart-writing")}
-        onRunoff={handleRunoff}
-        onLeave={leaveAgain}
-        leaveFailure={leaveFailureNotice}
-        isLeaving={isLeaving}
-      />
+          </div>
+        </div>
+      </StepGuideAutoOpenContext>
       <NoteDraftRecovery items={drafts.recoveries} />
       {/* スマホ縦には ⌘V で貼る操作が無いので、貼る場所の案内は出さない（欄の一文で「画像」へ案内する）。 */}
       {freeBoardPhase && stitchPrompt.pasteGuide && !isPhoneBoard ? (
         <StitchPasteGuide
           panelOpen={stitchPrompt.open}
+          placing={boardImages.pending > 0}
           onDismiss={stitchPrompt.dismissPasteGuide}
         />
       ) : null}

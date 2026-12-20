@@ -34,6 +34,7 @@ import {
 import type { Note } from "@/features/notes";
 import { buildRoomNameControls } from "../logic/room-name.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
+import { AUTO_GROUP_INTRODUCED_STORAGE_KEY } from "../logic/use-auto-group-entrance";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useBoardShapes } from "../logic/use-board-shapes";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
@@ -243,6 +244,21 @@ describe("共有で自分の番になった知らせ", () => {
   });
 });
 
+describe("個人で書く欄の薄い字", () => {
+  it.each([
+    [1, "付箋を書く"],
+    [2, "どうすれば、〜だろう？"],
+    [3, "付箋を書く"],
+  ] as const)("フェーズ %s では「%s」を出す", (phase, placeholder) => {
+    setup({ phase: buildPhaseStep(1, phase) });
+    expect(
+      within(screen.getByTestId("private-notes-toolbar")).getByRole("textbox", {
+        name: "付箋を書く",
+      }),
+    ).toHaveAttribute("placeholder", placeholder);
+  });
+});
+
 describe("時間切れの通知と未開始のタイマー", () => {
   it("延長後の自動進行で未開始に戻っても、時間切れの通知を出し切った後に中央へ案内を重ねない", () => {
     vi.useFakeTimers();
@@ -345,6 +361,36 @@ describe("2-1のキャラクターによる問いのヒント", () => {
       within(dialog).getByRole("button", { name: "この問いにする" }),
     );
     expect(props.onAddPrivateNote).toHaveBeenCalledExactlyOnceWith(question);
+  });
+
+  it("問いのヒントを使った後に開くと、使った組の次の3語から始まる", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    setup({
+      phase: buildPhaseStep(1, 2),
+      hmwDecidedIssue: "睡眠不足で眠たい",
+    });
+    const openHints = () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "問いのヒントを開く" }),
+      );
+      return within(screen.getByRole("dialog", { name: "問いのヒント" }));
+    };
+
+    const first = openHints();
+    fireEvent.click(first.getByRole("button", { name: "別の3つ" }));
+    fireEvent.click(first.getByRole("button", { name: "減らす" }));
+    fireEvent.click(first.getByRole("button", { name: "この問いにする" }));
+    // 書き出しの演出が終わると、キャラクターは付け直される。
+    act(() => vi.advanceTimersByTime(2_000));
+
+    const second = openHints();
+    expect(second.getByRole("button", { name: "回避" })).toBeInTheDocument();
+    expect(
+      second.queryByRole("button", { name: "減らす" }),
+    ).not.toBeInTheDocument();
   });
 
   it.each([buildPhaseStep(2, 2), buildPhaseStep(1, 3)])(
@@ -473,6 +519,7 @@ function setup(
   };
 
   if (!options.showOnboarding) {
+    window.localStorage.setItem(AUTO_GROUP_INTRODUCED_STORAGE_KEY, "1");
     for (const step of ["1-2", "1-3", "1-4", "1-5", "2-1", "3-1", "3-3"])
       localStorage.setItem(
         stepGuideSeenStorageKey(resolvedProps.currentUserId, step),
@@ -564,6 +611,40 @@ describe("「AI の学習に使われません」の吹き出し", () => {
       vi.advanceTimersByTime(0);
     });
     expect(noTrainingBubble()).toBeDefined();
+  });
+});
+
+describe("「AI でグループ分け」の登場", () => {
+  it("初めての整理では、進め方の案内を閉じてから登場の動きを見せる", async () => {
+    setup(
+      {
+        phase: buildPhaseStep(3),
+        timer: { status: "idle" },
+        autoGrouping: {
+          status: "ready",
+          reason: null,
+          pending: false,
+          connected: true,
+          open: false,
+          previewing: false,
+          proposal: null,
+          proposalError: null,
+          onPreview: vi.fn(),
+          onClose: vi.fn(),
+          onApply: vi.fn(),
+        },
+      },
+      { showOnboarding: true },
+    );
+    const bar = () =>
+      screen
+        .getByRole("button", { name: "AI でグループ分け", hidden: true })
+        .closest("[data-entering]");
+    const guide = await screen.findByRole("dialog");
+    expect(bar()).toBeNull();
+
+    fireEvent.click(within(guide).getByRole("button", { name: "閉じる" }));
+    await waitFor(() => expect(bar()).not.toBeNull());
   });
 });
 
@@ -4194,7 +4275,7 @@ describe("RoomBoardView", () => {
               screen.getByRole("button", { name: actionName(false) }),
             ).toBeDisabled();
         };
-        fireEvent.click(screen.getByRole("button", { name: "参加者 3人" }));
+        fireEvent.click(screen.getByRole("button", { name: /^参加者 3人/ }));
         assertProgress(false);
         rerender(
           <TestBoardView
@@ -4309,6 +4390,44 @@ describe("RoomBoardView", () => {
           screen.getByRole("status", { name: "次のステップへ進む予告" }),
         ).queryByRole("button"),
       ).not.toBeInTheDocument();
+    });
+
+    it("時間切れの予告が出ている間は、同じ知らせと「＋1分」を帯のほかに重ねて出さない", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const { props, rerender } = setup({
+        phase: buildPhaseStep(1),
+        phaseRevision: 3,
+        members,
+        timer: { status: "running", endsAt: 60_000, durationMs: 60_000 },
+      });
+      act(() => vi.advanceTimersByTime(60_000));
+      const ended = { status: "ended", durationMs: 60_000 } as const;
+      rerender(<TestBoardView {...props} timer={ended} />);
+      expect(screen.getByTestId("board-alert")).toBeInTheDocument();
+
+      rerender(
+        <TestBoardView
+          {...props}
+          timer={ended}
+          advanceNotice={{
+            notice: {
+              ...notice,
+              trigger: "timer",
+              initiatorUserId: null,
+              endsAt: 65_000,
+            },
+            serverOffsetMs: 0,
+          }}
+        />,
+      );
+      expect(screen.queryByTestId("board-alert")).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /[+＋]1分/ })).toHaveLength(
+        1,
+      );
     });
 
     it("工程の更新番号が違う予告は出さない", () => {
@@ -4733,7 +4852,7 @@ describe("参加者 HUD", () => {
   it("10人を超えても HUD は最大10アバターと合計人数で折り返さない", () => {
     setup({ members: buildMembers(13) });
     expect(
-      screen.getByRole("button", { name: "参加者 13人" }),
+      screen.getByRole("button", { name: /^参加者 13人/ }),
     ).toBeInTheDocument();
     expect(screen.getAllByTestId("avatar")).toHaveLength(10);
   });

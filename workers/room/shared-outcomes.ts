@@ -9,6 +9,7 @@ import {
   SharedOutcomeSnapshotSchema,
 } from "../../contracts/shared-outcomes";
 import { filterVisible } from "../visibility";
+import { isDemoRoom } from "./demo-room-store";
 import { isFreeBoardGroupingOff, listVisibleGroups } from "./groups";
 import { getIdeaMapSizeState } from "./idea-map";
 import { listNotes, NULL_VIEWER_ID } from "./notes";
@@ -120,6 +121,7 @@ export function captureSharedOutcome(
           noteIds,
         })),
     ideaMapSizeLevel: getIdeaMapSizeState(sql).sizeLevel,
+    ...(isDemoRoom(sql) ? { demo: true as const } : {}),
   });
 }
 export function outcomeRecord(row: OutcomeState): SharedOutcomeRecord {

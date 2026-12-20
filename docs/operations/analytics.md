@@ -33,13 +33,15 @@
 
 画面閲覧だけではボタンが押されたかが分からないため、改善を決める数に使う操作はカスタムイベントで数える（2026-12-09、オーナーの依頼で、押された回数・進み具合・成功失敗を足す方針にした）。足すのは定時まとめで使う数に絞り、クリックの自動収集は今後も使わない。
 
+展示のデモ（`/demo`・デモのルーム・その QR から来た端末）で見て回った分には、どのイベントにも `demo: true` が付く（`lib/analytics/demo-session.ts`）。印は同じタブの続きに残り、ホームへ戻るかふつうのルームを開くと外れる。流入・作成・完了を数えるときは `coalesce(toString(properties.demo), '') != 'true'` で除く。下の SQL にはこの条件を入れてある。PostHog の画面で作ったグラフには、同じ条件のフィルター（`demo` が `true` でない）を足す。管理の概要の利用の数は、D1 の成果の `snapshot_json.demo` でデモを除く（2026-12-19 より前に終えたデモには印が無く、テーマが「デモ：」で始まるルームがデモ）。
+
 カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない（例外は `video` の公開している YouTube の動画 ID だけ）。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`experiment`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
 
 ルームの作り方と音声入力が使われているかを見るイベント：
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `room_create_submitted` | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`。LP の 1 画面目の付箋に書いた困りごとを書き換えずに作ったときだけ `from`：`landing`（同じタブの控えから 1 回だけ。ホームで書き換えたテーマでは付けない） |
+| `room_create_submitted` | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`・`demo`（展示のデモ）。LP の 1 画面目の付箋に書いた困りごとを書き換えずに作ったときだけ `from`：`landing`（同じタブの控えから 1 回だけ。ホームで書き換えたテーマでは付けない） |
 | `voice_input_pressed` | マイクのボタンを押した | `action`：`start`（聞き始める）・`stop`（止める）・`cancel`（認識データの取得中に取り消す） |
 | `voice_input_started` | マイクの許可が済み、聞き始めた | なし |
 | `voice_input_note_added` | 声で入力欄に足した文が残ったまま、付箋として出した | なし |
@@ -57,6 +59,7 @@ FROM events
 WHERE event LIKE 'voice_input_%'
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -73,7 +76,7 @@ WHERE event LIKE 'voice_input_%'
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `theme_example_used` | ホームのテーマの例を押した | `example`：`festival`・`hackathon`・`team` |
+| `theme_example_used` | ホームのテーマの例を押した | `example`：例の種類（`festival`・`trip` など 8 種。`features/room-lifecycle/logic/theme-examples.ts`） |
 | `room_customize_opened` | ホームの「自分でカスタマイズ」を開いた | なし |
 | `room_preset_selected` | 開いた中でプリセットを選んだ | `preset`：`thorough`・`ideas-only`・`quick`・`free-board` |
 | `room_flow_opened` | 「自分でカスタム」か残した流れを押して、組み立ての画面へ進んだ | `source`：`custom`・`saved` |
@@ -88,6 +91,7 @@ WHERE event IN ('theme_example_used', 'room_customize_opened', 'room_preset_sele
     'room_flow_opened', 'room_flow_saved', 'room_create_submitted')
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -130,6 +134,7 @@ FROM (
     AND coalesce(toString(properties.kind), '') != 'free'
     AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
     AND distinct_id NOT IN (
       SELECT distinct_id FROM person_distinct_ids
       WHERE toString(person.properties.is_team) = 'true'
@@ -161,6 +166,7 @@ FROM (
     AND coalesce(toString(properties.kind), '') != 'free'
     AND timestamp >= now() - INTERVAL 7 DAY
     AND coalesce(toString(properties.is_team), '') != 'true'
+    AND coalesce(toString(properties.demo), '') != 'true'
     AND distinct_id NOT IN (
       SELECT distinct_id FROM person_distinct_ids
       WHERE toString(person.properties.is_team) = 'true'
@@ -194,6 +200,7 @@ FROM events
 WHERE event IN ('ai_requested', 'ai_finished')
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -232,7 +239,7 @@ ORDER BY requested DESC
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`（トップ）、`guide-start`（解説ページ）。`page`：`top`・`about`・`guides`・`guide`・`other`、`guide`：解説の slug |
+| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`・`video-start`・`video-demo`（トップ。最後の 2 つは YouTube から来た人だけに出す）、`guide-start`（解説ページ）、`start`・`demo`・`x`（`/yt`）。`page`：`top`・`about`・`guides`・`guide`・`video`（`/yt`）・`other`、`guide`：解説の slug |
 
 ```sql
 -- 直近 7 日：どのページのどのボタンからアプリへ進んだか（運営チームの端末を除く）
@@ -241,6 +248,7 @@ FROM events
 WHERE event = 'cta_clicked'
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -265,6 +273,7 @@ FROM events
 WHERE event IN ('cta_clicked', 'room_create_submitted')
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -291,6 +300,7 @@ FROM events
 WHERE event = 'video_clicked'
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -372,6 +382,7 @@ WHERE event IN ('outcome_break_shown', 'outcome_break_chosen', 'board_ask_placed
     'free_board_shape_added', 'board_image_added', 'board_image_failed')
   AND timestamp >= now() - INTERVAL 7 DAY
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
@@ -418,6 +429,7 @@ WHERE event = '$pageview'
   AND timestamp >= now() - INTERVAL 7 DAY
   -- 印を付けた後のイベント（super property）
   AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
   -- 印を付ける前も含め、今 is_team が true の人のイベント
   AND distinct_id NOT IN (
     SELECT distinct_id FROM person_distinct_ids
@@ -471,6 +483,7 @@ LEFT JOIN (
   WHERE event IN ('cta_clicked', 'room_create_submitted')
     AND timestamp >= now() - INTERVAL 30 DAY
     AND coalesce(toString(properties.is_team), '') != 'true'
+    AND coalesce(toString(properties.demo), '') != 'true'
 ) AS e ON e.distinct_id = visits.distinct_id
 WHERE visits.distinct_id NOT IN (
   SELECT distinct_id FROM person_distinct_ids
@@ -501,6 +514,7 @@ WITH visits AS (
   WHERE event = '$pageview' AND properties.$pathname = '/'
     AND toString(properties.lp_test) = 'hero-copy-1'
     AND coalesce(toString(properties.is_team), '') != 'true'
+    AND coalesce(toString(properties.demo), '') != 'true'
     -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
     AND distinct_id NOT IN (
       SELECT DISTINCT distinct_id FROM events
@@ -518,6 +532,7 @@ LEFT JOIN (
   WHERE event IN ('cta_clicked', 'room_create_submitted')
     AND toString(properties.lp_test) = 'hero-copy-1'
     AND coalesce(toString(properties.is_team), '') != 'true'
+    AND coalesce(toString(properties.demo), '') != 'true'
 ) AS e ON e.distinct_id = visits.distinct_id
 WHERE visits.distinct_id NOT IN (
   SELECT distinct_id FROM person_distinct_ids
@@ -525,6 +540,120 @@ WHERE visits.distinct_id NOT IN (
 )
 GROUP BY variant
 ORDER BY variant
+```
+
+## 動画から来た人（/yt）
+
+動画の概要欄・固定コメントには、動画から来た人専用の入口 `/yt` を貼る。検索には出さず（noindex）、sitemap と llms.txt にも載せない。
+
+- 貼るリンク：`https://ideaboost.dev/yt?utm_source=youtube&utm_medium=video&utm_campaign=<動画の名前>`。`utm_campaign` は動画ごとに変える（例：`review-2026-12`）。声や画面で伝えるときは `ideaboost.dev/yt` だけでよい（utm が無くても、パスで数えられる。下の SQL では `(なし)` の行になる）。
+- 数え方：utm は流入したページのイベントにしか付かないので、`/yt` を見た端末（`distinct_id`）ごとに後のイベントへつなぐ。「デモを見る」で始めた分は `demo` の列に分け、`created`・`completed` には入れない。
+- 別の端末で続きをした人（スマホで見て、PC で作った人）はつながらないので、`created` は実際より少なめに出る。
+- トップの A/B には混ざらない。変種は `/` を開いたときだけ選ばれ、`/yt` からトップへのリンクは置いていない（前にトップを見た人が `/yt` で押した分は、どの変種にも同じように入る）。
+
+```sql
+-- 直近 30 日：動画ごとの 訪問 → 押した → デモ → 作成 → 完了（端末の数。運営チームの端末を除く）
+WITH visits AS (
+  SELECT distinct_id, min(timestamp) AS first_at,
+    coalesce(nullIf(argMin(coalesce(toString(properties.utm_campaign), ''), timestamp), ''), '(なし)') AS campaign
+  FROM events
+  WHERE event = '$pageview' AND properties.$pathname = '/yt'
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND coalesce(toString(properties.is_team), '') != 'true'
+    -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE properties.utm_source = 'agent-check'
+        AND timestamp >= now() - INTERVAL 90 DAY
+    )
+  GROUP BY distinct_id
+)
+SELECT visits.campaign AS campaign,
+  uniq(visits.distinct_id) AS visited,
+  uniqIf(e.distinct_id, e.kind = 'start' AND e.timestamp >= visits.first_at) AS pressed_start,
+  uniqIf(e.distinct_id, e.kind = 'demo' AND e.timestamp >= visits.first_at) AS demo,
+  uniqIf(e.distinct_id, e.kind = 'created' AND e.timestamp >= visits.first_at) AS created,
+  uniqIf(e.distinct_id, e.kind = 'completed' AND e.timestamp >= visits.first_at) AS completed
+FROM visits
+LEFT JOIN (
+  SELECT distinct_id, timestamp,
+    multiIf(
+      event = 'cta_clicked' AND properties.page = 'video' AND properties.cta = 'start', 'start',
+      event = 'room_create_submitted' AND properties.start = 'demo', 'demo',
+      coalesce(toString(properties.demo), '') = 'true', 'other',
+      event = 'room_create_submitted', 'created',
+      event = 'room_completed', 'completed',
+      'other'
+    ) AS kind
+  FROM events
+  WHERE event IN ('cta_clicked', 'room_create_submitted', 'room_completed')
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND coalesce(toString(properties.is_team), '') != 'true'
+) AS e ON e.distinct_id = visits.distinct_id
+WHERE visits.distinct_id NOT IN (
+  SELECT distinct_id FROM person_distinct_ids
+  WHERE toString(person.properties.is_team) = 'true'
+)
+GROUP BY campaign
+ORDER BY visited DESC
+```
+
+## YouTube から来た人（トップと /yt）
+
+外部の YouTube 動画の概要欄にはトップの URL が utm なしで貼られることがある。トップ（`/`）に YouTube から来た人（参照元が youtube.com・youtu.be・Android の YouTube アプリ、または `utm_source=youtube`）には、1 画面目の付箋の代わりに `/yt` と同じ「今すぐ試す」「1人でデモを見る」を出す。
+
+- 見分けるのはアプリの Worker（`workers/lib/landing-test.ts`）。クローラー・ログイン中の人・`/en` には出さない。見出し・title・description・構造化データは変えない。
+- トップの A/B には入れない（新しく変種を選ばず、Cookie も渡さない）。前に A/B の変種を見た人が YouTube から来たときは、その訪問にも前の変種が載る。
+- 参照元を送らないブラウザやアプリから来た人は見分けられず、今までどおりのトップになり、下の数にも入らない。
+- デモを開いた人は `/demo` の閲覧で数える。作成と決定（`room_completed`。最後の案が決まり、成果が公開された）からはデモを除く。新しいイベントは足していない。
+
+```sql
+-- 直近 30 日：YouTube から来た人 → デモを開いた → ルームを作った → 決定まで行った（端末の数。運営チームの端末を除く）
+WITH visits AS (
+  SELECT distinct_id, min(timestamp) AS first_at,
+    argMin(toString(properties.$pathname), timestamp) AS entry
+  FROM events
+  WHERE event = '$pageview'
+    AND (
+      match(toString(properties.$referring_domain), '^((www|m)\\.)?youtube\\.com$|^youtu\\.be$|^com\\.google\\.android\\.youtube$')
+      OR properties.utm_source = 'youtube'
+    )
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND coalesce(toString(properties.is_team), '') != 'true'
+    -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE properties.utm_source = 'agent-check'
+        AND timestamp >= now() - INTERVAL 90 DAY
+    )
+  GROUP BY distinct_id
+)
+SELECT visits.entry AS entry,
+  uniq(visits.distinct_id) AS visited,
+  uniqIf(e.distinct_id, e.kind = 'demo' AND e.timestamp >= visits.first_at) AS opened_demo,
+  uniqIf(e.distinct_id, e.kind = 'created' AND e.timestamp >= visits.first_at) AS created,
+  uniqIf(e.distinct_id, e.kind = 'decided' AND e.timestamp >= visits.first_at) AS decided
+FROM visits
+LEFT JOIN (
+  SELECT distinct_id, timestamp,
+    multiIf(
+      event = '$pageview' AND properties.$pathname = '/demo', 'demo',
+      coalesce(toString(properties.demo), '') = 'true', 'other',
+      event = 'room_create_submitted', 'created',
+      event = 'room_completed', 'decided',
+      'other'
+    ) AS kind
+  FROM events
+  WHERE event IN ('$pageview', 'room_create_submitted', 'room_completed')
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND coalesce(toString(properties.is_team), '') != 'true'
+) AS e ON e.distinct_id = visits.distinct_id
+WHERE visits.distinct_id NOT IN (
+  SELECT distinct_id FROM person_distinct_ids
+  WHERE toString(person.properties.is_team) = 'true'
+)
+GROUP BY entry
+ORDER BY visited DESC
 ```
 
 ## UTM の付け方

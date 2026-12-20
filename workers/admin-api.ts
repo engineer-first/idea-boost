@@ -30,6 +30,7 @@ import { operatorAuditStatement } from "./operator-audit";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const VISIBLE = "creation_visibility IN ('published','legacy')";
+const NOT_DEMO = "COALESCE(json_extract(snapshot_json,'$.demo'),0)=0";
 const PRIVATE_HEADERS = {
   "Cache-Control": "private, no-store, max-age=0",
   "Referrer-Policy": "no-referrer",
@@ -87,6 +88,7 @@ async function readUsage(
 ): Promise<AdminUsage> {
   // D1 にある投影だけで数える。ルームごとの RoomDO は呼ばない。
   // 完了後の続きのルーム（ADR 0044）は元のルームの続きなので、別の利用として数えない。
+  // 展示のデモのルームも、ふつうの利用ではないので数えない。
   const rows = await db
     .prepare(
       `SELECT s.last_used_at,
@@ -94,7 +96,7 @@ async function readUsage(
         EXISTS(SELECT 1 FROM json_each(s.snapshot_json,'$.decisions') d WHERE json_extract(d.value,'$.phase')=3) AS decided,
         (SELECT MIN(json_extract(p.snapshot_json,'$.capturedAt')) FROM progress_history_snapshots p WHERE p.room_id=s.room_id AND p.expires_at>?1) AS started_at
       FROM shared_outcomes s
-      WHERE s.${VISIBLE} AND s.continuation_of IS NULL AND s.expires_at>?1 AND s.last_used_at>=?2 AND s.last_used_at<?3`,
+      WHERE s.${VISIBLE} AND s.continuation_of IS NULL AND ${NOT_DEMO} AND s.expires_at>?1 AND s.last_used_at>=?2 AND s.last_used_at<?3`,
     )
     .bind(now, start, end)
     .all<{
@@ -127,7 +129,7 @@ async function readUsage(
   }
   const expiring = await db
     .prepare(
-      `SELECT COUNT(*) AS count FROM shared_outcomes WHERE ${VISIBLE} AND continuation_of IS NULL AND expires_at>? AND expires_at<=?`,
+      `SELECT COUNT(*) AS count FROM shared_outcomes WHERE ${VISIBLE} AND continuation_of IS NULL AND ${NOT_DEMO} AND expires_at>? AND expires_at<=?`,
     )
     .bind(now, now + ADMIN_EXPIRING_SOON_DAYS * DAY_MS)
     .first<{ count: number }>();

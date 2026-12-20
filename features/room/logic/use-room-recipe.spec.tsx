@@ -26,6 +26,7 @@ function setup(
   const changeStepMinutes = vi.fn();
   const chooseFreeBoard = vi.fn();
   const chooseIdeasOnly = vi.fn();
+  const chooseDemo = vi.fn();
   const applyCustomSetup = vi.fn();
   const arrange = vi.fn();
   const hook = renderHook(
@@ -54,6 +55,7 @@ function setup(
         flowSteps: { value: defaultFlowSteps([], 1), arrange },
         chooseFreeBoard,
         chooseIdeasOnly,
+        chooseDemo,
       }),
     {
       initialProps: { ready, ideasOnlyReady, customReady, loaded } as {
@@ -69,6 +71,7 @@ function setup(
     changeStepMinutes,
     chooseFreeBoard,
     chooseIdeasOnly,
+    chooseDemo,
     applyCustomSetup,
     arrange,
     ...hook,
@@ -113,6 +116,15 @@ describe("作るときに選んだ流れの見本を開始待ちで当てる", (
     expect(replaceSkippedSteps).not.toHaveBeenCalled();
     expect(changeStepMinutes).not.toHaveBeenCalled();
     expect(arrange).toHaveBeenCalledExactlyOnceWith(recommendedFlowSteps(1));
+  });
+
+  it("展示のデモで作った部屋は、選んだ見本のテーマだけを 1 回送る", () => {
+    savePendingRoomRecipe(roomId, { kind: "demo", theme: "expo" });
+    const hook = setup(true);
+    expect(hook.chooseDemo).toHaveBeenCalledExactlyOnceWith("expo");
+    expect(hook.applyCustomSetup).not.toHaveBeenCalled();
+    expect(hook.replaceSkippedSteps).not.toHaveBeenCalled();
+    expect(hook.arrange).not.toHaveBeenCalled();
   });
 
   it("整理を外した quick は、並びを送らない", () => {

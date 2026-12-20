@@ -113,6 +113,10 @@ import type { Decision, Member } from "../logic/room-reducer";
 import { getSettledRect } from "../logic/settled-rect";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
 import { getStepGuideSlides } from "../logic/step-guide-copy";
+import {
+  AUTO_GROUP_ENTRANCE_MS,
+  useAutoGroupEntrance,
+} from "../logic/use-auto-group-entrance";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
@@ -142,6 +146,7 @@ import {
   AutoGroupButton,
   type AutoGroupButtonProps,
 } from "../molecules/auto-group-button";
+import autoGroupEntranceStyles from "../molecules/auto-group-entrance.module.css";
 import { BoardAlert } from "../molecules/board-alert";
 import { BoardCharacter } from "../molecules/board-character";
 import { DecideNoteSheet } from "../molecules/decide-note-sheet";
@@ -316,6 +321,8 @@ export type RoomBoardViewProps = {
   outcomeNextSteps?: readonly NextStep[];
   sharingReactionDisplay?: ReactNode;
   reactionControls?: (disabled: boolean) => ReactNode;
+  /** 発表者の案内の中に並べる、聞く人のリアクション。 */
+  reactionChoices?: (disabled: boolean) => ReactNode;
   feedback?: FeedbackControls;
   moveHistory?: MoveHistoryControlsProps;
   /** 整理のステップ（1-3）の「AI でグループ分け」。出さないときは undefined。 */
@@ -345,6 +352,7 @@ export type RoomBoardViewProps = {
   sharing?: SharingState | null;
   onSharingStart?: (durationMs: number) => void;
   onSharingAdvance?: (outcome: "done" | "passed") => void;
+  onSharingReclaim?: () => void;
   timer: TimerState;
   timerServerOffsetMs: number;
   timerUpdateVersion?: number;
@@ -389,6 +397,8 @@ export type RoomBoardViewProps = {
   progress?: import("../logic/room-reducer").PhaseProgressState;
   // 次のステップへ進む前の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice?: import("../logic/room-reducer").AdvanceNoticeClientState;
+  /** 予告の長さ。展示のデモだけ短い。 */
+  advanceNoticeDurationMs?: number;
   // 予告を取り消す（「まって！」。押した本人も同じ文言）。
   onHoldAdvanceNotice?: () => void;
   // 自分が「まって！」で止めた後。準備ができたら自分で押すよう、次へを光らせる。
@@ -578,6 +588,7 @@ export function RoomBoardView({
   outcomeNextSteps,
   sharingReactionDisplay,
   reactionControls,
+  reactionChoices,
   feedback,
   moveHistory,
   autoGrouping,
@@ -604,6 +615,7 @@ export function RoomBoardView({
   sharing = null,
   onSharingStart,
   onSharingAdvance,
+  onSharingReclaim,
   timer,
   timerServerOffsetMs,
   timerUpdateVersion = 0,
@@ -628,6 +640,7 @@ export function RoomBoardView({
   completedVoterIds = [],
   progress,
   advanceNotice,
+  advanceNoticeDurationMs,
   onHoldAdvanceNotice,
   nextEmphasized = false,
   isNextPhasePending,
@@ -1704,7 +1717,6 @@ export function RoomBoardView({
       stepGuideSettled,
   });
   // 1 度に出す知らせは 1 枚。重なったら、今から動く人への「あなたの番です！」を出す。
-  const boardAlert = ownTurnAlert ? "yourTurn" : timerAlert;
   const voteRemaining = {
     subjective: Math.max(
       0,
@@ -1869,6 +1881,12 @@ export function RoomBoardView({
     advanceNotice.notice.phaseRevision === phaseRevision
       ? advanceNotice.notice
       : null;
+  // 時間切れの予告の帯は「時間になりました」も伝えるので、同じ知らせを中央に重ねて帯の文を隠さない。
+  const boardAlert = ownTurnAlert
+    ? "yourTurn"
+    : timerAlert === "timeUp" && shownAdvanceNotice !== null
+      ? null
+      : timerAlert;
   // 決選投票に回せる付箋（今のフェーズの共有の付箋。除外したものも選び直せる）。
   const runoffNotes = confirmedNotes.filter(
     (note) => note.visibility === "shared",
@@ -1963,11 +1981,16 @@ export function RoomBoardView({
   // 発表者の帯（共有中だけ出る）の出入りと交代で、上部の置き場所を測り直すための値。
   const sharingPresenterIndex =
     sharing?.status === "active" ? sharing.currentIndex : null;
-  const autoGroupControl =
-    autoGrouping &&
+  const showsAutoGroup =
+    autoGrouping !== undefined &&
     !isIdeaMapWorkspaceStep &&
     phase.kind !== "free" &&
-    !groupingLocked ? (
+    !groupingLocked;
+  const autoGroupEntrance = useAutoGroupEntrance(
+    showsAutoGroup && stepGuideSettled ? phaseKey : null,
+  );
+  const autoGroupControl =
+    autoGrouping && showsAutoGroup ? (
       // ステップが変わったら付け直し、「AI の学習に使われません」の吹き出しをまた出す。
       <AutoGroupButton
         key={phaseKey}
@@ -1975,6 +1998,8 @@ export function RoomBoardView({
         connected={
           autoGrouping.connected && !isDisconnected && !boardInteractionBlocked
         }
+        introReady={autoGroupEntrance.ready}
+        introDelayMs={autoGroupEntrance.entering ? AUTO_GROUP_ENTRANCE_MS : 0}
       />
     ) : null;
   const demoNotesControl = demoNotes ? (
@@ -2040,7 +2065,10 @@ export function RoomBoardView({
     (autoGroupControl !== null || demoNotesControl !== null ? (
       // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
       // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
-      <div className="pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch">
+      <div
+        className={`pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch ${autoGroupEntrance.entering ? autoGroupEntranceStyles.entrance : ""}`}
+        data-entering={autoGroupEntrance.entering || undefined}
+      >
         {demoNotesControl}
         {autoGroupControl}
       </div>
@@ -3275,10 +3303,11 @@ export function RoomBoardView({
                     "calc(var(--board-mobile-phase-bottom) + var(--board-phase-hud-height, 0px) + 0.5rem)",
                   "--board-private-dock-top":
                     "max(16.5rem, calc(var(--board-timer-row-bottom, 0px) + var(--board-mobile-announcement-space, 0px)), calc(var(--board-connection-notice-bottom, 0px) + 3.5rem))",
+                  // 展示のデモの帯が上にある間は、そのぶん盤面が低い。
                   "--board-private-dock-height":
                     hasMoveHistory || connectionStatus === "open"
-                      ? "min(20rem, max(0px, calc(100dvh - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - var(--board-private-dock-top))))"
-                      : "min(20rem, max(10rem, calc(100dvh - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - 16.5rem)), max(0px, calc(100dvh - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - var(--board-private-dock-top))))",
+                      ? "min(20rem, max(0px, calc(100dvh - var(--demo-bar-height, 0px) - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - var(--board-private-dock-top))))"
+                      : "min(20rem, max(10rem, calc(100dvh - var(--demo-bar-height, 0px) - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - 16.5rem)), max(0px, calc(100dvh - var(--demo-bar-height, 0px) - var(--board-pull-advance-space, 0px) - var(--board-private-dock-bottom) - var(--board-private-dock-top))))",
                 } as CSSProperties
               }
               // スマホ縦で下端に「引き上げて次へ」のつまみ（固定表示）を出す間は、盤面をつまみの高さだけ縮め、
@@ -3660,6 +3689,10 @@ export function RoomBoardView({
                 hasNoUnsharedNotes={hasNoUnsharedNotes}
                 onSharingStart={onSharingStart}
                 onSharingAdvance={onSharingAdvance}
+                onSharingReclaim={onSharingReclaim}
+                sharingReactionChoices={
+                  canSendSharingReaction(phase) ? reactionChoices : undefined
+                }
                 timer={timer}
                 timerServerOffsetMs={timerServerOffsetMs}
                 timerUpdateVersion={timerUpdateVersion}
@@ -3758,7 +3791,10 @@ export function RoomBoardView({
               {canSendSharingReaction(phase) && !outcomePublished
                 ? sharingReactionDisplay
                 : null}
-              <BoardAlert kind={boardAlert} />
+              <BoardAlert
+                kind={boardAlert}
+                isWriting={isPersonalWritingStep(phase)}
+              />
               {isAdoptMode && interactionTool === "hand" ? (
                 <p
                   role="status"
@@ -4086,6 +4122,7 @@ export function RoomBoardView({
                     hasBeenShown={hmwHintNudge.hasBeenShown}
                     onHintOpen={hmwHintNudge.dismiss}
                     availableHeight={hmwHintAvailableHeight}
+                    initialGroupIndex={hmwHintNudge.wordGroupIndex}
                     onFadeOutComplete={hmwHintNudge.restart}
                     pending={noteCreationPending}
                     disabled={
@@ -4138,6 +4175,7 @@ export function RoomBoardView({
                       endsAt={shownAdvanceNotice.endsAt}
                       serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
                       soloVoting={soloVoting}
+                      durationMs={advanceNoticeDurationMs}
                       stop={
                         advanceNoticeStop === "extend"
                           ? {
@@ -4201,7 +4239,8 @@ export function RoomBoardView({
                   }
                   data-board-fit-edge="bottom"
                 >
-                  <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
+                  {/* 長い決定内容の全長で広がらず、画面の幅で切れるように縮められる箱にする。 */}
+                  <div className="pointer-events-auto flex min-w-0 flex-wrap items-center justify-center gap-2">
                     {bottomPresenterViewStatusControl}
                     {!isIdeaMapWorkspaceStep ? phaseLoopControls : null}
                     {progressBarControls}

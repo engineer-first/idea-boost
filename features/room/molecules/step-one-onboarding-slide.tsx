@@ -32,6 +32,7 @@ import {
   isVotingSkippedInSteps,
   useBoardFlowSteps,
   useBoardStartPhase,
+  useStepGuideAutoOpen,
 } from "./skipped-steps-context";
 import { StepGuideIllustration } from "./step-guide-illustration";
 import styles from "./step-one-onboarding-slide.module.css";
@@ -331,6 +332,7 @@ export function StepOneOnboardingSlide({
   const [closingStyle, setClosingStyle] = useState<GuideClosingStyle | null>(
     null,
   );
+  const autoOpen = useStepGuideAutoOpen();
   const dialogRef = useRef<HTMLDivElement>(null);
   const guideButtonRef = useRef<HTMLButtonElement>(null);
   const openedFromRef = useRef<HTMLElement | null>(null);
@@ -393,9 +395,20 @@ export function StepOneOnboardingSlide({
     pendingSlideIndexRef.current = 0;
     setIsClosingToGuide(false);
     setClosingStyle(null);
-    if (!isReady || getStepGuideSlides(phaseKey).length === 0) {
+    if (
+      !isReady ||
+      autoOpen === "wait" ||
+      getStepGuideSlides(phaseKey).length === 0
+    ) {
       activeVisitRef.current = null;
       setOpen(false);
+      return;
+    }
+
+    if (autoOpen === "skip") {
+      activeVisitRef.current = null;
+      setOpen(false);
+      onReady?.();
       return;
     }
 
@@ -414,7 +427,7 @@ export function StepOneOnboardingSlide({
       // ストレージを使えない環境では、この表示中だけ一度表示する。
     }
     setOpen(true);
-  }, [isReady, phaseKey, userId, onReady]);
+  }, [isReady, autoOpen, phaseKey, userId, onReady]);
 
   useEffect(() => {
     if (open) {

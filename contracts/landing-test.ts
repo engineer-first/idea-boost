@@ -30,6 +30,12 @@ export const LANDING_TEST_COOKIE = "ib_lp";
 /** アプリの Worker が Next.js へ渡す、この要求で見せる変種。 */
 export const LANDING_VARIANT_HEADER = "x-ideaboost-lp-variant";
 
+/**
+ * 上のヘッダーに変種の代わりに入れる、YouTube から来た人の印。A/B テストには入れず、
+ * 1 画面目の入口だけを替える（features/landing/logic/landing-variants.ts）。
+ */
+export const LANDING_FROM_VIDEO = "from-video";
+
 export function isLandingTestRunning(test: LandingTest): boolean {
   return test.variants.length >= 2;
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DemoThemeIdSchema } from "@/contracts/demo-room";
 import {
   type RoomStartChoice,
   RoomStartChoiceSchema,
@@ -11,7 +12,14 @@ const CustomRoomStartSchema = z.strictObject({
   setup: RoomSetupSchema,
 });
 export type CustomRoomStart = z.infer<typeof CustomRoomStartSchema>;
-export type PendingRoomStart = RoomStartChoice | CustomRoomStart;
+// 展示のデモ。見本のテーマだけを控え、設定は RoomDO がまとめて入れる。
+const DemoRoomStartSchema = z.strictObject({
+  kind: z.literal("demo"),
+  theme: DemoThemeIdSchema,
+});
+export type DemoRoomStart = z.infer<typeof DemoRoomStartSchema>;
+export type PendingRoomStart =
+  RoomStartChoice | CustomRoomStart | DemoRoomStart;
 
 // 作成のフォームに載った、組み立てた流れの設定一式（JSON）を読む。形が合わなければ null。
 export function parseCustomRoomStart(value: unknown): CustomRoomStart | null {
@@ -29,8 +37,10 @@ function parsePendingRoomStart(saved: string | null): PendingRoomStart | null {
   const choice = RoomStartChoiceSchema.safeParse(saved);
   if (choice.success) return choice.data;
   try {
-    const custom = CustomRoomStartSchema.safeParse(JSON.parse(saved));
-    return custom.success ? custom.data : null;
+    const start = z
+      .discriminatedUnion("kind", [CustomRoomStartSchema, DemoRoomStartSchema])
+      .safeParse(JSON.parse(saved));
+    return start.success ? start.data : null;
   } catch {
     return null;
   }

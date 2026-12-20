@@ -87,14 +87,28 @@
   "createRoom": {
     "label": "テーマ（任意）",
     "tooLong": "テーマは{max}文字以内で入力してください。",
-    "placeholder": "例：僕たちのアプリにAI機能を組み込むには",
+    "placeholders": {
+      "aiFeature": "例：僕たちのアプリにAI機能を組み込むには",
+      "festival": "例：文化祭の出し物で行列をつくるには",
+      "trip": "例：みんなが楽しめる旅行にするには",
+      "meeting": "例：会議を短くするには",
+      "members": "例：サークルにもっと人が集まるには",
+      "shoppingStreet": "例：商店街に若い人が来るには",
+      "lostItems": "例：忘れ物をなくすには",
+      "iceBreak": "例：初対面の人とすぐ打ち解けるには"
+    },
     "examples": {
       "label": "テーマの例",
       "lead": "例：",
       "items": {
+        "aiFeature": "アプリの次の機能",
         "festival": "文化祭の出し物を決める",
-        "hackathon": "ハッカソンの題材",
-        "team": "チームの定例の見直し"
+        "trip": "みんなで行く旅行先",
+        "meeting": "会議を短くする",
+        "members": "サークルの仲間集め",
+        "shoppingStreet": "商店街のにぎわい",
+        "lostItems": "忘れ物を減らす",
+        "iceBreak": "新入生の歓迎会"
       }
     },
     "pending": "準備中…",
@@ -324,6 +338,7 @@
     "leave": "退出する",
     "roomControls": "ルームの操作",
     "handOff": "次の人へ",
+    "reclaimTurn": "自分の番に戻す",
     "finishPresentation": "発表を終えて共有を完了します",
     "passToNext": "次の人の発表へバトンタッチします",
     "allReady": "全員OK",
@@ -360,8 +375,9 @@
   },
   "boardLocation": {
     "currentLocation": "現在地",
-    "currentLocationToggle": "現在地：{phase}・{step}。全体の流れを{action}",
-    "currentLocationLobby": "現在地：{phase}。全体の流れを{action}",
+    "currentLocationPrefix": "現在地：",
+    "currentLocationToggle": "（{phase}・{step}）。全体の流れを{action}",
+    "currentLocationLobby": "。全体の流れを{action}",
     "open": "開く",
     "close": "閉じる",
     "next": "次：",
@@ -442,6 +458,7 @@
     "inputHint": "Enterで追加 · Shift+Enterで改行",
     "inputLabel": "付箋を書く",
     "placeholder": "付箋を書く",
+    "questionPlaceholder": "どうすれば、〜だろう？",
     "collapse": "縮める",
     "expand": "広げる",
     "openList": "マイ付箋を{action}",
@@ -1315,7 +1332,7 @@
     }
   },
   "boardFlow": {
-    "followingView": "あなたの視点がフォローされています",
+    "followingView": "みんなもこの画面を見ています",
     "followingPresenter": "{name}さんをフォロー中",
     "stopFollowing": "フォローを外す",
     "followPresenter": "発表者をフォロー",
@@ -1419,6 +1436,7 @@
   },
   "boardTimer": {
     "oneMinute": "あと1分！",
+    "oneMinuteNudge": "もう1〜2枚、書いてみよう",
     "timeUp": "時間になりました！",
     "minuteSuffix": "分",
     "statusEnded": "終了",
@@ -1447,8 +1465,6 @@
   },
   "boardIdeaGuide": {
     "heading": "解決する方法を書こう",
-    "description": "思いついた方法を、1枚に1つ。",
-    "hintDescription": "選ぶとマイ付箋を1枚作ります。続きに自分の方法を書こう。",
     "hint1": "もっと簡単に",
     "hint2": "もっと楽しく",
     "hint3": "自動化する",
@@ -1963,6 +1979,28 @@
     "close": "閉じる",
     "apply": "これにする"
   },
+  "demoRoom": {
+    "title": "デモ",
+    "pick": "テーマを選ぶと始まります",
+    "starting": "準備しています…",
+    "themes": {
+      "lunch": "学食の昼休みを楽にするには",
+      "expo": "展示会をもっと楽しむには",
+      "cooking": "一人暮らしの自炊を続けるには"
+    },
+    "entry": "デモで試す",
+    "barLabel": "デモ",
+    "badge": "見本",
+    "openQr": "参加用の QR を出す",
+    "qrLabel": "参加用の QR コード",
+    "qrCaption": "読み取って参加",
+    "again": "次のデモ",
+    "actions": {
+      "fill": "見本を入れる",
+      "next": "次へ",
+      "publish": "成果を見る"
+    }
+  },
   "demoNotes": {
     "label": "デモの付箋",
     "title": "デモの付箋を入れる",
@@ -2202,9 +2240,9 @@
       "claude": {
         "name": "Claude",
         "sub": "claude.ai・デスクトップ",
-        "next": "Claude の「+」→「カスタムコネクタを追加」に貼って追加し、「許可する」を押す",
+        "next": "Claude の「追加」→「カスタムコネクタを追加」に貼って追加し、「許可する」を押す",
         "step1": "下のつなぐ URL をコピーします。",
-        "step2": "Claude の「カスタマイズ」→「コネクタ」で「+」→「カスタムコネクタを追加」を選び、URL を貼って名前を Idea Boost にし、「追加」を押します。",
+        "step2": "Claude の「カスタマイズ」→「コネクタ」で「追加」→「カスタムコネクタを追加」を選び、URL を貼って名前を Idea Boost にし、「追加」を押します。",
         "step3": "Idea Boost のログイン画面で Google でログインし、「許可する」を押します。Team・Enterprise では、組織の管理者が先に追加します。"
       },
       "claude-code": {

@@ -51,7 +51,7 @@ Renovateが管理する版の指定は次のとおり。ここに無い場所へ
 | 本番で動く依存のメジャーと0.x | 部品ごとのPR。ループ（next・react・class-variance-authority など） |
 | 開発用でも本番の成果物・デプロイ・実行環境に効く依存のメジャー | ループ。対象は `renovate.json` に名前で列挙（Wrangler・Miniflare・Vitest plugin・OpenNext・Tailwind・TypeScript・Node/React の型） |
 | Node | 偶数のLTSだけを候補にし（奇数版のPRは作らない）、`mise.toml` と `engines.node` を同じPRで上げる。LTSのメジャー移行はループ |
-| Wrangler・Vitest plugin・Miniflare | 3つを1つのPRにまとめる。直接のMiniflareはbetaの版にも追従する（下の「Miniflareの版」） |
+| Wrangler・Vitest plugin・Miniflare | 3つを1つのPRにまとめる。パッチ・マイナーは3つの更新がそろうまでPRを作らない（`minimumGroupSize: 3`。3日の待機が部品ごとに明け、Miniflareだけが先に上がるのを防ぐ）。直接のMiniflareはbetaの版にも追従する（下の「Miniflareの版」） |
 | `overrides` の固定版 | まとめに混ぜない個別のPR。lockfileの別の版と比べてパッチと誤判定されるため自動マージせず、ループが下の「限定override」の条件で確かめる |
 | 脆弱性の修正 | Dependabotのアラートを元にRenovateが3日を待たずにPRを作る。Dependabot security updatesは二重PRを避けるため無効のまま。npmが新しすぎる版を拒んでCIが落ちたらループが拾い、その版だけ `--min-release-age=0` で解決してPRに理由を書く |
 

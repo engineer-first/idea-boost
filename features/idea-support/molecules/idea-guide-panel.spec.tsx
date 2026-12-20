@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -11,6 +11,21 @@ describe("IdeaGuidePanel", () => {
   it("見出しは問いに答える方法を書くよう促す", () => {
     render(<IdeaGuidePanel onHintSelect={vi.fn()} />);
     expect(screen.getByText("解決する方法を書こう")).toBeVisible();
+  });
+
+  it("最初は見出しと押せる書き出しだけを見せ、問いとアイデアの例は補足を開くまで出さない", async () => {
+    render(<IdeaGuidePanel onHintSelect={vi.fn()} />);
+    expect(
+      within(
+        screen.getByRole("group", { name: "書き出しを選ぶ" }),
+      ).getAllByRole("button"),
+    ).toHaveLength(IDEA_GUIDE_HINTS.length);
+    const sample = screen.getByText("出かける前に持ち物を通知するアプリ");
+    expect(sample).not.toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "ほかの考え方を見る" }),
+    );
+    expect(sample).toBeVisible();
   });
 
   it("補足を開いたときだけ考え方の例を表示し、開閉では付箋を作らない", async () => {

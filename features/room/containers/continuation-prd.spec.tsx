@@ -11,6 +11,7 @@ import {
 } from "@/contracts/outcome-prd.fixture";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import { prdBoardMaterialsFixture } from "@/contracts/prd-board-materials.fixture";
+import { demoPrdOf } from "../logic/demo-outcome";
 import type { PrdDocConnection } from "../logic/use-prd-doc";
 import { ContinuationPrd } from "./continuation-prd";
 
@@ -138,6 +139,28 @@ it("まだ誰も書いていない課題・解決策にだけ、決めた課題�
     { section: "problem", revision: 0, body: data.source.issue },
     { section: "solution", revision: 0, body: data.source.idea },
   ]);
+});
+
+it("展示のデモでは、用意した見本を全部の節に入れて印を出し、書き換えると印が消える", async () => {
+  const data = emptyPrdResponseFixture();
+  const posts = stubPrdApi(data);
+  const sample = demoPrdOf("lunch");
+  const { fake } = renderCard({ sample });
+  await vi.waitFor(() =>
+    expect(posts).toEqual(
+      data.sections.map(({ key }) => ({
+        section: key,
+        revision: 0,
+        body: sample?.[key],
+      })),
+    ),
+  );
+  const card = await screen.findByRole("region", { name: "企画書" });
+  expect(within(card).queryByText("見本")).toBeNull();
+  act(() => fake.text("users").insert(0, sample?.users ?? ""));
+  expect(await within(card).findByText("見本")).toBeVisible();
+  act(() => fake.text("users").insert(0, "書き換えた"));
+  await vi.waitFor(() => expect(within(card).queryByText("見本")).toBeNull());
 });
 
 it("人や AI がすでに書いた節には、決めた内容を入れない", async () => {

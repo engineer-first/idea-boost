@@ -13,6 +13,7 @@ import {
   MessageSquare,
   MoreHorizontal,
   Pencil,
+  Undo2,
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
@@ -85,6 +86,7 @@ import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
 import { getStepTimerDurationMs } from "../logic/step-minutes";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
+import { useSharingReclaim } from "../logic/use-sharing-reclaim";
 import { useStepBarFolded } from "../logic/use-step-bar-folded";
 import {
   usePhoneBoard,
@@ -161,6 +163,10 @@ export type RoomBoardHeaderProps = {
   hasNoUnsharedNotes?: boolean;
   onSharingStart?: (durationMs: number) => void;
   onSharingAdvance?: (outcome: "done" | "passed") => void;
+  /** 「次の人へ」を押し間違えた本人が、自分の番に戻す。 */
+  onSharingReclaim?: () => void;
+  /** 発表者の案内の中に並べる、聞く人のリアクション。 */
+  sharingReactionChoices?: (disabled: boolean) => ReactNode;
   timer: TimerState;
   timerServerOffsetMs: number;
   timerUpdateVersion?: number;
@@ -268,6 +274,8 @@ export function RoomBoardHeader({
   hasNoUnsharedNotes = false,
   onSharingStart,
   onSharingAdvance,
+  onSharingReclaim,
+  sharingReactionChoices,
   timer,
   timerServerOffsetMs,
   timerUpdateVersion = 0,
@@ -876,11 +884,34 @@ export function RoomBoardHeader({
       </Button>
     </Hint>
   );
+  // 「次の人へ」を押し間違えたときの戻し方。押した直後の本人にだけ、同じ場所へ短い間出す。
+  const canReclaimTurn = useSharingReclaim({
+    sharing: activeSharing,
+    timer,
+    serverOffsetMs: timerServerOffsetMs,
+    userId: currentUserId,
+  });
+  const reclaimButton =
+    canReclaimTurn && onSharingReclaim ? (
+      <Button
+        type="button"
+        variant="outline"
+        className="pointer-events-auto h-10 shrink-0 px-3 text-sm"
+        disabled={roomActionDisabled}
+        onClick={onSharingReclaim}
+      >
+        <Undo2 aria-hidden="true" />
+        {t("reclaimTurn")}
+      </Button>
+    ) : null;
   // フリーボードでも出す。流れが無いので自動では始めず、押した人が長さを選んで始め、時間切れの後も始め直せる。
   const showsTimer =
     !outcomePublished &&
     (phase.kind === "step" || phase.kind === "free") &&
     !canCompleteSharing;
+  // 時間切れの予告の帯にも「＋1分」があるので、右上のものは見えなくする。
+  // 下の書く欄がタイマーの高さを見て並ぶので、外さずに場所だけ残す。
+  const hidesTimer = advanceNoticeActive && timer.status === "ended";
   const timerProps = {
     timer,
     serverOffsetMs: timerServerOffsetMs,
@@ -906,8 +937,16 @@ export function RoomBoardHeader({
       <SharingAnnouncement
         member={presenter}
         action={
-          handOffInAnnouncement && presenter.userId === currentUserId
-            ? handOffButton
+          !handOffInAnnouncement
+            ? undefined
+            : presenter.userId === currentUserId
+              ? handOffButton
+              : (reclaimButton ?? undefined)
+        }
+        reactions={
+          // スマホ縦は案内の幅が足りないので、道具の列のリアクションだけにする。
+          handOffInAnnouncement
+            ? sharingReactionChoices?.(isDisconnected)
             : undefined
         }
         isSelf={presenter.userId === currentUserId}
@@ -1108,7 +1147,7 @@ export function RoomBoardHeader({
           >
             {activeSharing && !canCompleteSharing ? (
               handOffInAnnouncement ? null : (
-                handOffButton
+                (reclaimButton ?? handOffButton)
               )
             ) : showVotingCompletion ? (
               <span
@@ -1158,52 +1197,52 @@ export function RoomBoardHeader({
                       type="button"
                       variant="ghost"
                       className="text-sm h-10 gap-2 px-2 max-[900px]:w-[52px] max-[900px]:gap-0 max-[900px]:px-0"
-                      aria-label={
-                        aiSeatCount > 0
+                      data-member-menu-origin
+                    >
+                      {/* 「+2」も名前に含め、音声操作で見えている文字を言えば押せるようにする（人数は幅で変わる）。 */}
+                      <span className="sr-only">
+                        {aiSeatCount > 0
                           ? t("participantsCountWithAi", {
                               count: members.length,
                               ai: aiSeatCount,
                             })
-                          : t("participantsCount", { count: members.length })
-                      }
-                      data-member-menu-origin
-                    >
-                      <span
-                        className="flex items-center pl-2 max-[900px]:pl-0"
-                        aria-hidden="true"
-                      >
-                        {hudMembers.slice(0, 10).map((member, index) => (
-                          <span
-                            key={member.userId}
-                            className={`relative ${
-                              index >= 3
-                                ? "hidden xl:inline-flex"
-                                : index >= 1
-                                  ? "hidden lg:inline-flex"
-                                  : "inline-flex"
-                            } ${index > 0 ? "-ml-2" : ""}`}
-                            style={{ zIndex: 10 - index }}
-                          >
-                            <MemberAvatar
-                              name={member.name}
-                              avatarId={member.avatarId}
-                              color={member.color}
-                              size={28}
-                              isMe={member.userId === currentUserId}
-                              isVotingComplete={completedMemberIds.includes(
-                                member.userId,
-                              )}
-                              completionLabel={completionLabel}
-                              isConnected={
-                                progress.progressRevision > 0
-                                  ? progress.connectedUserIds.includes(
-                                      member.userId,
-                                    )
-                                  : undefined
-                              }
-                            />
-                          </span>
-                        ))}
+                          : t("participantsCount", { count: members.length })}
+                      </span>
+                      <span className="flex items-center pl-2 max-[900px]:pl-0">
+                        <span className="contents" aria-hidden="true">
+                          {hudMembers.slice(0, 10).map((member, index) => (
+                            <span
+                              key={member.userId}
+                              className={`relative ${
+                                index >= 3
+                                  ? "hidden xl:inline-flex"
+                                  : index >= 1
+                                    ? "hidden lg:inline-flex"
+                                    : "inline-flex"
+                              } ${index > 0 ? "-ml-2" : ""}`}
+                              style={{ zIndex: 10 - index }}
+                            >
+                              <MemberAvatar
+                                name={member.name}
+                                avatarId={member.avatarId}
+                                color={member.color}
+                                size={28}
+                                isMe={member.userId === currentUserId}
+                                isVotingComplete={completedMemberIds.includes(
+                                  member.userId,
+                                )}
+                                completionLabel={completionLabel}
+                                isConnected={
+                                  progress.progressRevision > 0
+                                    ? progress.connectedUserIds.includes(
+                                        member.userId,
+                                      )
+                                    : undefined
+                                }
+                              />
+                            </span>
+                          ))}
+                        </span>
                         <span
                           data-testid="member-overflow-indicator"
                           className={`relative z-20 -ml-1 size-7 shrink-0 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold tabular-nums text-foreground ${
@@ -1671,15 +1710,20 @@ export function RoomBoardHeader({
             </Popover>
           </fieldset>
           {showsTimer && phase.kind !== "free" ? (
-            isPhoneBoard ? (
-              <RoomTimerGauge {...timerProps} />
-            ) : (
-              <RoomTimer
-                {...timerProps}
-                // 2軸マップはボードの上にあり、全体表示で右上のタイマーの下へ入れない。
-                fitEdge={usesIdeaMapViewport ? "right" : undefined}
-              />
-            )
+            <div
+              className="contents"
+              style={hidesTimer ? { visibility: "hidden" } : undefined}
+            >
+              {isPhoneBoard ? (
+                <RoomTimerGauge {...timerProps} />
+              ) : (
+                <RoomTimer
+                  {...timerProps}
+                  // 2軸マップはボードの上にあり、全体表示で右上のタイマーの下へ入れない。
+                  fitEdge={usesIdeaMapViewport ? "right" : undefined}
+                />
+              )}
+            </div>
           ) : null}
           {/* 通常の接続案内1行を予約し、同期完了で個人入力を動かさない。 */}
           {connectionStatus !== "open" ||

@@ -14,6 +14,7 @@ import {
   ContinuationCardSchema,
   type RoomContinuation,
 } from "../../contracts/canvas-continuation";
+import { type DemoThemeId, DemoThemeIdSchema } from "../../contracts/demo-room";
 import {
   FREE_BOARD_GAP,
   FREE_BOARD_ORIGIN,
@@ -30,6 +31,8 @@ export type ContinuationSeed = {
   name: string;
   cards: { phase: ContinuationCardPhase; content: string }[];
   viewers: string[];
+  // 展示のデモの成果なら、見本のテーマ。
+  demoTheme?: DemoThemeId;
 };
 
 export type ContinuationClaim =
@@ -162,12 +165,13 @@ type ContinuationRow = {
   origin_room_id: string;
   origin_expires_at: number;
   cards_json: string;
+  demo_theme: string | null;
 };
 
 function readContinuationRow(sql: SqlStorage): ContinuationRow | undefined {
   return sql
     .exec<ContinuationRow>(
-      "SELECT origin_room_id,origin_expires_at,cards_json FROM room_continuation WHERE id=1",
+      "SELECT origin_room_id,origin_expires_at,cards_json,demo_theme FROM room_continuation WHERE id=1",
     )
     .toArray()[0];
 }
@@ -179,9 +183,11 @@ export function readContinuation(sql: SqlStorage): RoomContinuation | null {
   const parsed = ContinuationCardSchema.array().safeParse(
     JSON.parse(row.cards_json),
   );
+  const demoTheme = DemoThemeIdSchema.safeParse(row.demo_theme);
   return {
     originRoomId: row.origin_room_id,
     cards: parsed.success ? parsed.data : [],
+    ...(demoTheme.success ? { demoTheme: demoTheme.data } : {}),
   };
 }
 
@@ -227,10 +233,11 @@ export function writeContinuation(
     .toArray();
   if (present.some((row) => !viewers.has(row.user_id))) return false;
   sql.exec(
-    "INSERT INTO room_continuation(id,origin_room_id,origin_expires_at,cards_json) VALUES(1,?,?,?)",
+    "INSERT INTO room_continuation(id,origin_room_id,origin_expires_at,cards_json,demo_theme) VALUES(1,?,?,?,?)",
     seed.originRoomId,
     seed.originExpiresAt,
     JSON.stringify(placeContinuationCards(seed.cards)),
+    seed.demoTheme ?? null,
   );
   for (const viewer of seed.viewers)
     sql.exec(

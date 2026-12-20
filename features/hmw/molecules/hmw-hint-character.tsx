@@ -29,7 +29,9 @@ export type HmwHintCharacterProps = {
   hasBeenShown?: boolean;
   onHintOpen?: () => void;
   availableHeight?: number;
-  onFadeOutComplete?: () => void;
+  /** 最初に見せる3語の組。付け直されても、使った組の続きから見せるために受け取る。 */
+  initialGroupIndex?: number;
+  onFadeOutComplete?: (nextGroupIndex: number) => void;
 };
 
 // 文章量に合わせて伸びても、ふくらみのある雲の輪郭を保つ。
@@ -54,13 +56,14 @@ export function HmwHintCharacter({
   showNudge = false,
   onHintOpen,
   availableHeight,
+  initialGroupIndex = 0,
   onFadeOutComplete,
 }: HmwHintCharacterProps) {
   const t = useTranslations("app.hmwHint");
   const locale = useLocale() === "en" ? "en" : "ja";
   const titleId = useId();
   const [open, setOpen] = useState(false);
-  const [groupIndex, setGroupIndex] = useState(0);
+  const [groupIndex, setGroupIndex] = useState(initialGroupIndex);
   const [selection, setSelection] = useState<{
     issue: string | null;
     question: string;
@@ -86,15 +89,18 @@ export function HmwHintCharacter({
     if (!writing || pending) return;
     const timeout = window.setTimeout(() => {
       setWriting(false);
-      onFadeOutComplete?.();
+      onFadeOutComplete?.(groupIndex);
     }, 1400);
     return () => window.clearTimeout(timeout);
-  }, [writing, pending, onFadeOutComplete]);
+  }, [writing, pending, groupIndex, onFadeOutComplete]);
   useEffect(() => {
     if (!open) return;
     const target = question ? questionRef.current : firstWordRef.current;
     target?.focus({ preventScroll: true });
   }, [open, question]);
+
+  const showNextWords = () =>
+    setGroupIndex((index) => (index + 1) % HMW_HINT_GROUPS.length);
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
@@ -265,6 +271,7 @@ export function HmwHintCharacter({
                     queuedQuestion.current = question;
                     setSubmitting(true);
                     setWriting(true);
+                    showNextWords();
                     setOpen(false);
                   }}
                 >
@@ -288,9 +295,7 @@ export function HmwHintCharacter({
                 size="sm"
                 className={styles.otherWords}
                 onClick={() => {
-                  setGroupIndex(
-                    (index) => (index + 1) % HMW_HINT_GROUPS.length,
-                  );
+                  showNextWords();
                   setSelection(null);
                 }}
               >

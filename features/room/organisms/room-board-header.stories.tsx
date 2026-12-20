@@ -370,6 +370,23 @@ export const PresentingMember: Story = {
   },
 };
 
+/** 「次の人へ」を押した直後の本人。リアクションの代わりに「自分の番に戻す」を短い間出す。 */
+export const SharingJustHandedOff: Story = {
+  args: {
+    phase: buildPhaseStep(2),
+    currentUserId: SHARING_MEMBERS[0].userId,
+    sharing: buildSharingState({
+      order: SHARING_MEMBERS,
+      status: "active",
+      currentIndex: 1,
+      results: ["done"],
+      startsAt: Date.now() + 2000,
+    }),
+    onSharingAdvance: fn(),
+    onSharingReclaim: fn(),
+  },
+};
+
 export const SharingCompletionCue: Story = {
   args: {
     phase: buildPhaseStep(2, 1),

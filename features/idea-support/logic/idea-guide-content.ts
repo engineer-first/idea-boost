@@ -1,7 +1,5 @@
 export const IDEA_GUIDE_HEADING = "解決する方法を書こう";
 
-export const IDEA_GUIDE_DESCRIPTION = "思いついた方法を、1枚に1つ。";
-
 export const IDEA_GUIDE_HINTS = [
   "もっと簡単に",
   "もっと楽しく",
@@ -17,9 +15,6 @@ export const IDEA_GUIDE_EXAMPLES = [
   "誰かと一緒なら続けられない？",
   "当たり前を逆にしたらどうなる？",
 ] as const;
-
-export const IDEA_HINT_DESCRIPTION =
-  "選ぶとマイ付箋を1枚作ります。続きに自分の方法を書こう。";
 
 export const IDEA_GUIDE_SAMPLE = {
   question: "どうすれば、忘れ物を減らせる？",

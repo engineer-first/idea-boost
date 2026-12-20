@@ -57,6 +57,8 @@ export type PrivateNotesToolbarProps = {
   rollbackRevision?: number;
   notes: Note[];
   exampleNotes?: readonly string[];
+  /** 問いを書くステップ。書く欄の薄い字を、問いの形の誘いにする。 */
+  writesQuestion?: boolean;
   /** 書く欄（workspace）の付箋の並びの上に置くもの。インタビュー（ADR 0056）など。 */
   workspaceAside?: ReactNode;
   disabled: boolean;
@@ -309,6 +311,7 @@ export function PrivateNotesToolbar({
   rollbackRevision = 0,
   notes,
   exampleNotes = [],
+  writesQuestion = false,
   workspaceAside,
   disabled,
   editingDisabled = false,
@@ -998,7 +1001,7 @@ export function PrivateNotesToolbar({
           flushPendingVoiceTexts();
         }}
         onKeyDown={handleComposerKeyDown}
-        placeholder={t("placeholder")}
+        placeholder={t(writesQuestion ? "questionPlaceholder" : "placeholder")}
         rows={1}
         value={composerValue}
         className={cn(

@@ -1,4 +1,5 @@
 import {
+  LANDING_FROM_VIDEO,
   LANDING_TEST,
   type LandingVariantId,
   readLandingVariant,
@@ -16,7 +17,14 @@ export type LandingHeroCopy = {
  * A/B テストの変種ごとに、今の LP から替えるもの。空なら今の LP（対照）。
  * コピー以外を比べるときは、ここに項目を足し、LandingView で読む。
  */
-export type LandingVariant = { hero?: LandingHeroCopy };
+export type LandingVariant = {
+  hero?: LandingHeroCopy;
+  /** 1 画面目の付箋の代わりに、「今すぐ試す」と「1人でデモを見る」を出す。 */
+  videoEntry?: boolean;
+};
+
+/** YouTube から来た人のトップ。A/B テストの変種ではなく、見出しは今の LP のまま。 */
+const FROM_VIDEO: LandingVariant = { videoEntry: true };
 
 /** contracts/landing-test.ts の変種ごとの中身。変種を足すとここが型で求められる。 */
 export const LANDING_VARIANTS: Record<LandingVariantId, LandingVariant> = {
@@ -54,10 +62,11 @@ export const LANDING_VARIANTS: Record<LandingVariantId, LandingVariant> = {
   },
 };
 
-/** アプリの Worker が付けた変種（ヘッダーの値）から中身を引く。テスト外・不明なら null（今の LP）。 */
+/** アプリの Worker が付けた値（A/B テストの変種か、YouTube から来た印）から中身を引く。テスト外・不明なら null（今の LP）。 */
 export function getLandingVariant(
   headerValue: string | null,
 ): LandingVariant | null {
+  if (headerValue === LANDING_FROM_VIDEO) return FROM_VIDEO;
   const id = readLandingVariant(headerValue, LANDING_TEST);
   return id ? LANDING_VARIANTS[id as LandingVariantId] : null;
 }

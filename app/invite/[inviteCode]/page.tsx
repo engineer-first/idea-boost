@@ -10,6 +10,10 @@ import {
   InviteStatusView,
   inviteMetadata,
 } from "@/features/room-lifecycle";
+import {
+  hasDemoLinkMark,
+  withDemoLinkMark,
+} from "@/lib/analytics/demo-session";
 import { lookupRoomByInviteCode } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/session/current-user";
 
@@ -18,9 +22,13 @@ export const metadata: Metadata = inviteMetadata;
 
 type InvitePageProps = {
   params: Promise<{ inviteCode: string }>;
+  searchParams?: Promise<{ from?: string | string[] }>;
 };
 
-export default async function InvitePage({ params }: InvitePageProps) {
+export default async function InvitePage({
+  params,
+  searchParams,
+}: InvitePageProps) {
   const { inviteCode: raw } = await params;
   const code = normalizeInviteCode(raw);
   if (!isValidInviteCode(code)) {
@@ -30,7 +38,10 @@ export default async function InvitePage({ params }: InvitePageProps) {
   const user = await getCurrentUser();
   if (!user) {
     // 照会APIはセッション必須（未認証は401）のため、not_found / ended は選択画面から戻った後に表示する。
-    redirect(getLoginPath(`/invite/${code}`));
+    // 展示のデモの QR から来た印は、計測で見分けられるようログインの後まで残す。
+    const path = `/invite/${code}`;
+    const fromDemo = hasDemoLinkMark((await searchParams)?.from);
+    redirect(getLoginPath(fromDemo ? withDemoLinkMark(path) : path));
   }
 
   const lookup = await lookupRoomByInviteCode(code);

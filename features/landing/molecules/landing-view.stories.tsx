@@ -18,6 +18,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Guest: Story = {};
+/** YouTube から来た人。1 画面目で「今すぐ試す」か「1人でデモを見る」を選ぶ。 */
+export const GuestFromVideo: Story = {
+  args: { variant: { videoEntry: true } },
+};
 /** 英語を望むブラウザで日本語の LP を開くと、英語版への案内を出す。 */
 export const GuestWithEnglishBrowser: Story = {
   args: { browserLocale: "en" },

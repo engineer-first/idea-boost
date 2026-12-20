@@ -200,6 +200,8 @@ import {
 import { canPublishOutcome, decisionHandlers } from "./decision-handlers";
 import { getCarryovers, getDecision, isDecisionLocked } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
+import { demoRoomHandlers } from "./demo-room";
+import { getDemoTheme, isDemoRoom, readDemoRoom } from "./demo-room-store";
 import { flowStepsHandlers, getFlowSteps } from "./flow-steps";
 import {
   broadcastInvestmentResult,
@@ -298,6 +300,7 @@ import {
 import { sharingReactionHandlers } from "./sharing-reactions";
 import {
   appendSharingMember,
+  completeSharingWithoutTurns,
   getSharingState,
   resetSharingForPhase,
 } from "./sharing-state";
@@ -370,6 +373,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...autoGroupingHandlers,
   ...groupArrangeHandlers,
   ...demoNoteHandlers,
+  ...demoRoomHandlers,
   ...ideaMapHandlers,
   ...phaseHandlers,
   ...rollbackHandlers,
@@ -623,8 +627,12 @@ export class RoomDO extends DurableObject {
     if (!this.isJoinable()) return { ok: false, reason: "room-closed" };
     const result = upsertMember(this.sql, this.broadcaster, userId, name);
     const member = result.ok ? findMember(this.sql, userId) : null;
-    if (member && appendSharingMember(this.sql, member))
+    if (member && appendSharingMember(this.sql, member)) {
+      // 展示のデモは発表の番を作らない。途中で入った人がいても、次へ進めるままにする。
+      if (isDemoRoom(this.sql) && isSharingStep(getPhase(this.sql)))
+        completeSharingWithoutTurns(this.sql);
       broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
+    }
     if (member)
       appendFreePresentationMember(this.sql, this.broadcaster, member);
     return result;
@@ -1703,6 +1711,7 @@ export class RoomDO extends DurableObject {
           content: decision.content,
         })),
       viewers: viewers.userIds,
+      demoTheme: getDemoTheme(this.sql) ?? undefined,
     };
   }
 
@@ -2892,7 +2901,7 @@ export class RoomDO extends DurableObject {
       return;
     }
     const affectsOutcome =
-      isBoardMutation(message) &&
+      (isBoardMutation(message) || message.type === "demo:fill") &&
       !message.type.startsWith("note:drag:") &&
       (!message.type.startsWith("note:move:") ||
         message.type === "note:move:commit" ||
@@ -2932,6 +2941,7 @@ export class RoomDO extends DurableObject {
     // 1 人のルームで書いた枚数がそろったら、インタビューを 1 回作る（ADR 0056）。
     if (
       !rejected &&
+      !isDemoRoom(this.sql) &&
       (message.type === "note:create" || message.type === "note:update-content")
     )
       this.writingInterviews.maybeGenerate(ctx.userId);
@@ -2945,7 +2955,10 @@ export class RoomDO extends DurableObject {
           votingProgressBefore
       );
     })();
-    if (!rejected && message.type.startsWith("note:vote")) {
+    if (
+      !rejected &&
+      (message.type.startsWith("note:vote") || message.type === "demo:fill")
+    ) {
       const currentProgressPhase = getPhase(this.sql);
       if (
         currentProgressPhase.kind === "step" &&
@@ -3083,6 +3096,7 @@ export class RoomDO extends DurableObject {
       flowSteps: getFlowSteps(this.sql),
       boardMode: getBoardMode(this.sql),
       startPhase: getStartPhase(this.sql),
+      demo: readDemoRoom(this.sql, userId) ?? undefined,
       boardFeatures: getBoardFeatures(this.sql),
       noteStyle: getNoteStyle(this.sql),
       strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,

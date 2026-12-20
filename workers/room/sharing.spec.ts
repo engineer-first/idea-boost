@@ -556,6 +556,110 @@ describe("共有の遷移と同期", () => {
   });
 });
 
+describe("押し間違えた発表者が自分の番に戻す", () => {
+  // 1 人目（host）が「次の人へ」を押し、2 人目（guest）の予告に入った所から始める。
+  async function handedOff() {
+    const room = await setup();
+    await enterSharing(room.owner, room.roomId);
+    await makeTurnDue(room.roomId);
+    const before = await currentSnapshot(room.roomId);
+    room.owner.ws.send(
+      JSON.stringify({
+        type: "sharing:advance",
+        outcome: "done",
+        revision: before.sharing.revision,
+      }),
+    );
+    await vi.waitFor(async () =>
+      expect((await currentSnapshot(room.roomId)).sharing.currentIndex).toBe(1),
+    );
+    return { ...room, handed: (await currentSnapshot(room.roomId)).sharing };
+  }
+  const reclaim = (socket: RoomSocket, revision: string) =>
+    socket.ws.send(JSON.stringify({ type: "sharing:reclaim", revision }));
+  // 拒否されたことは、後から送った要求の返事が届いた時点で状態が変わっていないことで確かめる。
+  async function expectUnchanged(
+    socket: RoomSocket,
+    roomId: string,
+    revision: string,
+  ) {
+    socket.ws.send(
+      JSON.stringify({
+        type: "sharing:start",
+        durationMs: 30000,
+        revision: crypto.randomUUID(),
+      }),
+    );
+    await nextOfType(socket, "sharing:updated");
+    expect((await currentSnapshot(roomId)).sharing.revision).toBe(revision);
+  }
+
+  it("次の人の予告中に戻すと、自分の番の予告からやり直し、全員へ届く", async () => {
+    const { owner, member, roomId, handed } = await handedOff();
+    reclaim(owner, handed.revision);
+    await vi.waitFor(async () =>
+      expect(await currentSnapshot(roomId)).toMatchObject({
+        timer: { status: "idle" },
+        sharing: {
+          status: "active",
+          currentIndex: 0,
+          results: [],
+          startsAt: expect.any(Number),
+        },
+      }),
+    );
+    await makeTurnDue(roomId);
+    expect(await currentSnapshot(roomId)).toMatchObject({
+      timer: { status: "running", durationMs: 180000 },
+      sharing: { currentIndex: 0, startsAt: null },
+    });
+    owner.close();
+    member.close();
+  });
+
+  it("次の人が始まってすぐは戻せ、しばらくたつと戻せない", async () => {
+    const { owner, member, roomId, handed } = await handedOff();
+    await makeTurnDue(roomId);
+    await runInRoomDO(roomId, (_, state) => {
+      state.storage.sql.exec(
+        "UPDATE timer_state SET ends_at = ends_at - 8000 WHERE id = 1",
+      );
+    });
+    reclaim(owner, handed.revision);
+    await expectUnchanged(owner, roomId, handed.revision);
+    await runInRoomDO(roomId, (_, state) => {
+      state.storage.sql.exec(
+        "UPDATE timer_state SET ends_at = ends_at + 7000 WHERE id = 1",
+      );
+    });
+    reclaim(owner, handed.revision);
+    await vi.waitFor(async () =>
+      expect((await currentSnapshot(roomId)).sharing).toMatchObject({
+        currentIndex: 0,
+        results: [],
+      }),
+    );
+    owner.close();
+    member.close();
+  });
+
+  it("次の発表者は、前の人の番に戻せない", async () => {
+    const { owner, member, roomId, handed } = await handedOff();
+    reclaim(member, handed.revision);
+    await expectUnchanged(member, roomId, handed.revision);
+    owner.close();
+    member.close();
+  });
+
+  it("古い版では戻せない", async () => {
+    const { owner, member, roomId, handed } = await handedOff();
+    reclaim(owner, crypto.randomUUID());
+    await expectUnchanged(owner, roomId, handed.revision);
+    owner.close();
+    member.close();
+  });
+});
+
 it("計時予約の保存に失敗したら発表者もタイマーも変更しない", async () => {
   const { owner, member, roomId } = await setup();
   const ready = await prepareLegacySharing(owner, roomId);
