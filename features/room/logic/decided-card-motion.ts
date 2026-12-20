@@ -44,9 +44,23 @@ type GatherPiece = {
   decided: boolean;
 };
 
+// 2 軸マップや縮めた盤面では、付箋の本文を大きな字の 1 行だけにして省いている（note-card の
+// note-card-clamped-body）。決めた 1 枚は真ん中で大きく見せるので、等倍の字で書き直して読めるようにする。
+const READABLE_LINES = 5;
+function showWholeText(copy: HTMLElement) {
+  for (const body of copy.querySelectorAll<HTMLElement>(
+    '[data-testid="note-card-clamped-body"]',
+  )) {
+    body.style.fontSize = "16px";
+    body.style.lineHeight = "24px";
+    body.style.setProperty("-webkit-line-clamp", String(READABLE_LINES));
+  }
+}
+
 // 盤面に見えている付箋の写しを、同じ位置・同じ大きさで重ねる。
-function copyOfBoardNote(source: HTMLElement): HTMLElement {
+function copyOfBoardNote(source: HTMLElement, decided: boolean): HTMLElement {
   const copy = source.cloneNode(true) as HTMLElement;
+  if (decided) showWholeText(copy);
   for (const node of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) {
     for (const name of ["id", "data-testid", "data-note-id"])
       node.removeAttribute(name);
@@ -106,7 +120,7 @@ function buildPieces(
       transform: `translate(${x}px, ${y}px) scale(${scale})`,
     });
     if (visible && source) {
-      element.append(copyOfBoardNote(source));
+      element.append(copyOfBoardNote(source, note.decided));
       source.style.visibility = "hidden";
       hidden.push(source);
     } else element.style.backgroundColor = note.color;
