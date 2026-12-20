@@ -58,7 +58,10 @@ describe("DecidedCardShow", () => {
   it("付箋が集まるとパックになり、押すと開いてカードが出る", async () => {
     stubMedia("none");
     const { onDone } = await setup();
-    const pack = await screen.findByRole("button", { name: "カードを開ける" });
+    const pack = await screen.findByRole("button", { name: /カードを開ける$/ });
+    // 音声操作で、見えている文字を言って押せるようにする（WCAG 2.5.3）。
+    expect(pack).not.toHaveAttribute("aria-label");
+    expect(pack).toHaveAccessibleName(/^Idea Boost\s*カードを開ける$/);
     fireEvent.click(pack);
     await screen.findByRole("button", { name: "次へ" });
     expect(
@@ -78,7 +81,9 @@ describe("DecidedCardShow", () => {
     stubMedia("none");
     const { onDone } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "スキップ" }));
-    expect(screen.queryByRole("button", { name: "カードを開ける" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /カードを開ける$/ }),
+    ).toBeNull();
     expect(captureAnalyticsEvent.mock.calls).toEqual([
       ["decided_card_opened", { via: "skip" }],
     ]);

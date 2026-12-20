@@ -118,7 +118,7 @@ export const OrderWithColorChips: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", {
-        name: "発表者と全体の順番を確認",
+        name: /発表者と全体の順番を確認$/,
       }),
     );
   },

@@ -23,17 +23,38 @@ describe("SharingPresenter", () => {
           <SharingPresenter sharing={sharing} />
         </TooltipProvider>,
       );
-      const trigger = screen.getByRole("button", {
-        name: "発表者と全体の順番を確認",
-      });
-      expect(trigger).toHaveAccessibleDescription(
-        `${expected}：${sharing.order[1].name}`,
+      // 音声操作で、見えている文字を言って押せるようにする（WCAG 2.5.3）。
+      const trigger = screen.getByRole("button");
+      expect(trigger).not.toHaveAttribute("aria-label");
+      expect(trigger).toHaveAccessibleName(
+        new RegExp(
+          `^${expected}\\s*${sharing.order[1].name}\\s*：発表者と全体の順番を確認$`,
+        ),
       );
       expect(screen.getByTestId("sharing-order")).toBeInTheDocument();
       expect(screen.getAllByTestId("avatar")).toHaveLength(3);
       expect(screen.getAllByTestId("member-voting-complete")).toHaveLength(1);
       expect(screen.getByText(expected)).toBeVisible();
       expect(screen.getByText(sharing.order[1].name)).toBeVisible();
+    },
+  );
+
+  it.each([
+    { status: "ready" as const, expected: "一人ずつ共有します" },
+    { status: "complete" as const, expected: "共有完了" },
+  ])(
+    "発表者がいない間は、ボタンの名前で共有の様子を伝える ($status)",
+    ({ status, expected }) => {
+      render(
+        <TooltipProvider>
+          <SharingPresenter
+            sharing={buildSharingState({ status, currentIndex: null })}
+          />
+        </TooltipProvider>,
+      );
+      expect(screen.getByRole("button")).toHaveAccessibleName(
+        `${expected}：発表者と全体の順番を確認`,
+      );
     },
   );
 });
@@ -58,7 +79,7 @@ it("共有順に含まれない途中参加者も選べ、退出者は選べな�
     </TooltipProvider>,
   );
   fireEvent.click(
-    screen.getByRole("button", { name: "発表者と全体の順番を確認" }),
+    screen.getByRole("button", { name: /発表者と全体の順番を確認$/ }),
   );
   expect(
     screen.queryByRole("button", {
@@ -84,7 +105,7 @@ it("共有中も在籍者の切断を示し、共有順だけに残る退出者�
   );
   expect(screen.getAllByTestId("member-disconnected")).toHaveLength(1);
   fireEvent.click(
-    screen.getByRole("button", { name: "発表者と全体の順番を確認" }),
+    screen.getByRole("button", { name: /発表者と全体の順番を確認$/ }),
   );
   expect(screen.getAllByTestId("member-disconnected")).toHaveLength(2);
   expect(screen.getByText("退出済み")).toBeVisible();
@@ -116,16 +137,16 @@ describe("今の発表者のパス", () => {
       </TooltipProvider>,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "発表者と全体の順番を確認" }),
+      screen.getByRole("button", { name: /発表者と全体の順番を確認$/ }),
     );
     return { ...view, onPassPresenter, onSelectMember };
   }
 
   it("発表中の行にだけパスを出し、切断中の発表者は確認なしでパスする", () => {
     const { onPassPresenter } = renderPresenter();
-    const passButtons = screen.getAllByRole("button", { name: /パス$/ });
+    const passButtons = screen.getAllByRole("button", { name: /をパスする$/ });
     expect(passButtons).toHaveLength(1);
-    expect(passButtons[0]).toHaveAccessibleName(`${presenter.name}をパス`);
+    expect(passButtons[0]).toHaveAccessibleName(`${presenter.name}をパスする`);
     fireEvent.click(passButtons[0]);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(onPassPresenter).toHaveBeenCalledOnce();
@@ -136,7 +157,7 @@ describe("今の発表者のパス", () => {
       connectedUserIds: active.order.map((member) => member.userId),
     });
     fireEvent.click(
-      screen.getByRole("button", { name: `${presenter.name}をパス` }),
+      screen.getByRole("button", { name: `${presenter.name}をパスする` }),
     );
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
       `${presenter.name}さんの番をパスしますか？`,
@@ -144,10 +165,10 @@ describe("今の発表者のパス", () => {
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
     expect(onPassPresenter).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole("button", { name: "発表者と全体の順番を確認" }),
+      screen.getByRole("button", { name: /発表者と全体の順番を確認$/ }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: `${presenter.name}をパス` }),
+      screen.getByRole("button", { name: `${presenter.name}をパスする` }),
     );
     fireEvent.click(screen.getByRole("button", { name: "パスする" }));
     expect(onPassPresenter).toHaveBeenCalledOnce();
@@ -165,14 +186,14 @@ describe("今の発表者のパス", () => {
   it("自分が発表者のときはパスを出さない", () => {
     renderPresenter({ currentUserId: presenter.userId });
     expect(
-      screen.queryByRole("button", { name: /パス$/ }),
+      screen.queryByRole("button", { name: /をパスする$/ }),
     ).not.toBeInTheDocument();
   });
 
   it("交代の準備中や操作できない間はパスを押せない", () => {
     renderPresenter({ passDisabled: true });
     expect(
-      screen.getByRole("button", { name: `${presenter.name}をパス` }),
+      screen.getByRole("button", { name: `${presenter.name}をパスする` }),
     ).toBeDisabled();
   });
 
@@ -180,7 +201,7 @@ describe("今の発表者のパス", () => {
     const connectedUserIds = active.order.map((member) => member.userId);
     const { rerender, onPassPresenter } = renderPresenter({ connectedUserIds });
     fireEvent.click(
-      screen.getByRole("button", { name: `${presenter.name}をパス` }),
+      screen.getByRole("button", { name: `${presenter.name}をパスする` }),
     );
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     rerender(
@@ -222,7 +243,7 @@ it("共有する順番の各行に、その人の付箋の色見本を色の名�
     </TooltipProvider>,
   );
   fireEvent.click(
-    screen.getByRole("button", { name: "発表者と全体の順番を確認" }),
+    screen.getByRole("button", { name: /発表者と全体の順番を確認$/ }),
   );
   const self = sharing.order[0];
   expect(

@@ -68,7 +68,7 @@ describe("共有HUD", () => {
           "さんの接続が切れています",
         );
         // 押せない層の上に重なる他の表示に遮られず、実際の操作で届くことを確かめる。
-        await notice.getByRole("button", { name: /をパス$/ }).click();
+        await notice.getByRole("button", { name: /をパスする$/ }).click();
       } finally {
         await page.close();
       }
@@ -80,7 +80,7 @@ describe("共有HUD", () => {
       await page.goto(
         `${origin}/iframe.html?id=room-sharingannouncement--presenter-disconnected-passed&viewMode=story`,
       );
-      const pass = page.getByRole("button", { name: /をパス$/ });
+      const pass = page.getByRole("button", { name: /をパスする$/ });
       await pass.focus();
       const focused = () =>
         page.evaluate(

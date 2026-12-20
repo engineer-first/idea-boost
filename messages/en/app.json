@@ -1585,7 +1585,7 @@
     "memberDisconnected": "{name}’s connection was lost",
     "startingSoon": "Starting soon",
     "presenting": "Presenting",
-    "presenterOrderAria": "Check the presenter and the order of turns",
+    "presenterOrderAria": ": check the presenter and the order of turns",
     "presented": "Presented",
     "passAria": "Pass",
     "sharingComplete": "Sharing complete",
