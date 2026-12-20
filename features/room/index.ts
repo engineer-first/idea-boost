@@ -18,6 +18,8 @@ export {
   SavedRoomFlowBase,
   SavedRoomFlows,
 } from "./containers/saved-room-flows";
+// LP の実演（landing）は、ここにある盤面の見本・流れの絵・時計・リアクションをそのまま使う。
+export { boardSampleSceneAt } from "./logic/board-sample-scene";
 export { CHECK_IN_RETURN_PARAM } from "./logic/follow-through";
 export {
   localizeIdeaMapSettings,
@@ -30,15 +32,29 @@ export {
 } from "./logic/outcome-map";
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
 export { roomSetupOf } from "./logic/room-setup";
+export { getRoomTimerDisplay } from "./logic/room-timer-display";
 export { loadSavedRoomFlows } from "./logic/saved-room-flow-actions";
+export {
+  addSharingReaction,
+  SHARING_REACTION_LAYOUTS,
+  type SharingReactionItem,
+} from "./logic/sharing-reaction-crowd";
 export { useDialogReturnFocus } from "./logic/use-dialog-return-focus";
 export { useOutcomeMapAlternatives } from "./logic/use-outcome-map-alternatives";
+export {
+  BOARD_SAMPLE_STAGE_WIDTH,
+  BoardSampleStage,
+} from "./molecules/board-sample-stage";
+export { FlowStepTrack } from "./molecules/flow-step-track";
 export type { OutcomeMapAlternativesState } from "./molecules/outcome-map";
 export { RoomOutcomeView } from "./molecules/room-outcome-view";
 export { RoomRecipePicker } from "./molecules/room-recipe-picker";
 export { RoomSetupBuilder } from "./molecules/room-setup-builder";
 export { RoomStartChoiceProvider } from "./molecules/room-start-choice-provider";
 export { RoomStartSample } from "./molecules/room-start-sample";
+export { SharingReactionChoices } from "./molecules/sharing-reaction-choices";
+export { SharingReactionDisplay } from "./molecules/sharing-reaction-display";
+export { TimerClockFace } from "./molecules/timer-clock-face";
 export { OutcomeFollowThroughView } from "./organisms/outcome-follow-through-view";
 
 export { RoomEntryPreview } from "./templates/room-entry-preview";

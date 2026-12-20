@@ -64,6 +64,8 @@ const VOTES: readonly (readonly ("subjective" | "objective")[])[] = [
   ["objective"],
   [],
 ];
+// 投票の途中に見える、自分の票。VOTES の 1 枚目の付箋の主観の票のうちの 1 つ。
+const OWN_VOTES: (typeof VOTES)[number] = ["subjective"];
 const NOTE_COUNT = SHARED.length;
 
 // フリーボード：流れを決めず、色の違う付箋を散らす。
@@ -96,6 +98,8 @@ export type BoardSampleStageProps = {
   // 絵の読み上げの名前。
   label: string;
   testId?: string;
+  // 投票の途中。盤面と同じく、ほかの人の票と数を出さず、自分の 1 票だけを見せる。
+  voting?: boolean;
   // 盤面の上に重ねるもの（予告の帯など）。盤面と同じ倍率を渡す。
   overlay?: (scale: number) => ReactNode;
   // 絵の外側（role="img" の要素）に付ける data 属性。
@@ -106,6 +110,7 @@ export function BoardSampleStage({
   picture,
   label,
   testId,
+  voting = false,
   overlay,
   data,
 }: BoardSampleStageProps) {
@@ -229,6 +234,7 @@ export function BoardSampleStage({
         ) : scene ? (
           <FlowScene
             scene={scene}
+            voting={voting}
             isStamped={isStamped}
             t={t}
             locale={locale}
@@ -242,11 +248,13 @@ export function BoardSampleStage({
 
 function FlowScene({
   scene,
+  voting,
   isStamped,
   t,
   locale,
 }: {
   scene: BoardSampleScene;
+  voting: boolean;
   isStamped: boolean;
   t: ReturnType<typeof useTranslations<"app.boardSample">>;
   locale: string;
@@ -306,7 +314,13 @@ function FlowScene({
         : null}
       {Array.from({ length: NOTE_COUNT }, (_, index) => {
         const position = positions[index];
-        const votes = scene.voted ? VOTES[index] : [];
+        const votes = !scene.voted
+          ? []
+          : voting
+            ? index === 0
+              ? OWN_VOTES
+              : []
+            : VOTES[index];
         return (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: 見本の付箋は順番が鍵。
@@ -326,16 +340,18 @@ function FlowScene({
               voteBadge={
                 votes.length > 0 ? (
                   <span className={styles.votes}>
-                    {(["subjective", "objective"] as const).map((kind) => (
-                      <DotVoteSticker
-                        key={kind}
-                        kind={kind}
-                        phase={3}
-                        count={votes.filter((vote) => vote === kind).length}
-                        state="result"
-                        jitterSeed={`board-sample-${index}`}
-                      />
-                    ))}
+                    {(["subjective", "objective"] as const)
+                      .filter((kind) => votes.includes(kind))
+                      .map((kind) => (
+                        <DotVoteSticker
+                          key={kind}
+                          kind={kind}
+                          phase={3}
+                          count={votes.filter((vote) => vote === kind).length}
+                          state={voting ? "confirmed" : "result"}
+                          jitterSeed={`board-sample-${index}`}
+                        />
+                      ))}
                   </span>
                 ) : null
               }

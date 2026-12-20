@@ -27,6 +27,29 @@
       "error": "Enter the six-character code (letters and numbers).",
       "open": "Join with code"
     },
+    "motto": {
+      "heading": { "lead": "The Idea Boost ", "word": "way" },
+      "items": [
+        {
+          "title": "Write alone, then share",
+          "prevents": "No one steers your thinking"
+        },
+        {
+          "title": "Cheer with anonymous reactions",
+          "prevents": "No awkward silence"
+        },
+        { "title": "Vote on your own", "prevents": "No following the crowd" },
+        { "title": "Work to a deadline", "prevents": "No dragging on" },
+        {
+          "title": "Find the question, then ideas",
+          "prevents": "No jumping to solutions"
+        },
+        {
+          "title": "End with one decision",
+          "prevents": "No “let's talk again”"
+        }
+      ]
+    },
     "stepsHeading": ["Don't rush to ideas.", "Start with a question."],
     "flowStory": {
       "more": "More about the flow and features",

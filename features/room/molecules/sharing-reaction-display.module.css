@@ -14,6 +14,14 @@
   user-select: none;
 }
 
+/* 枠の中に浮かべるとき（LP の実演）。大きさと上る高さを、画面ではなく枠に合わせる。 */
+.display[data-contained] {
+  position: absolute;
+  left: 8px;
+  width: calc(100% - 16px);
+  container-type: size;
+}
+
 /* 1つずつ自分の列を上がり、上がりきった所で弾ける。位置 --x・--y は 0〜1。 */
 .reaction {
   --reaction-entry-angle: -10deg;
@@ -83,6 +91,11 @@
   transform-origin: bottom center;
   animation: reaction-gesture 1400ms cubic-bezier(0.2, 0.7, 0.3, 1) var(--delay)
     both;
+}
+
+.display[data-contained] .reaction {
+  --reaction-size: 3rem;
+  --rise: calc(48cqh + 14cqh * var(--y) + 9cqh * sin(var(--x) * 9));
 }
 
 @keyframes rise-reaction {
