@@ -399,6 +399,33 @@ GROUP BY event, kind, detail
 ORDER BY event, n DESC
 ```
 
+達成カード（完了した瞬間に出るアイデアのカード）が開かれ、シェアされているか：
+
+```sql
+-- 直近 7 日：達成カード。完了 → 開いた（開き方）→ シェア（行き先）
+-- （端末ごとに数える。運営チーム・デモ・確認用の端末を除く）
+SELECT event,
+  coalesce(toString(properties.via), toString(properties.to), '') AS kind,
+  count() AS n, count(DISTINCT distinct_id) AS people
+FROM events
+WHERE event IN ('room_completed', 'decided_card_opened', 'decided_card_shared')
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
+GROUP BY event, kind
+ORDER BY event, n DESC
+```
+
 成果の PRD（盤面の PRD の札・横の欄・全画面）の入力欄で「/」の呼び出しが使われているか、どの項目が選ばれたか、表を広げているかを見るイベント（本文・入れた文は送らない）：
 
 | イベント | いつ | 値 |
@@ -457,6 +484,8 @@ WHERE event = '$pageview'
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 ```
+
+計測が届くかを確かめるときは、Orca 内蔵ブラウザか普段のブラウザで操作する。Playwright などの自動操作のブラウザ（`navigator.webdriver` が `true`、または UA に `HeadlessChrome`）のイベントは、posthog-js が bot とみなして送る前に捨てるため、作りが正しくても 0 件になる（コンソールに `Events are being dropped because the user agent looks like a bot` と出る）。送ったイベントは数秒〜数分で読める。
 
 ## リンクカードの A/B
 
