@@ -28,6 +28,10 @@
   font-weight: 700;
   line-height: 1.45;
 }
+/* 英語の問いは 4 行になる。文字の大きさと付箋の高さを変えず、行間だけ詰めて最後の行まで収める。 */
+.noteBody:lang(en) {
+  line-height: 1.2;
+}
 /* 票の札は付箋の右下の角から、横へ 8px・縦へ 20px（内側へ 8px だけ入れる）はみ出す（note-card と同じ）。 */
 .votes {
   position: absolute;
