@@ -1,0 +1,43 @@
+.peek[data-state="away"] {
+  visibility: hidden;
+}
+
+/* 話し終えたら、普通の向きから回りながら部品の裏へ戻る。--fly-x / --fly-y は話していた所までの距離。 */
+@keyframes fly-back {
+  0% {
+    translate: var(--fly-x, 0) var(--fly-y, 0);
+    rotate: -540deg;
+  }
+  70% {
+    translate: 0 2.25rem;
+    rotate: -60deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+}
+
+/* ときどき裏へ引っ込んで、また顔を出す。 */
+@keyframes duck {
+  0%,
+  90%,
+  100% {
+    transform: translateY(0);
+  }
+  92%,
+  96% {
+    transform: translateY(-2.25rem);
+  }
+}
+
+/* 動きを減らす設定では、のぞいたまま動かさない。 */
+@media (prefers-reduced-motion: no-preference) {
+  .peek[data-state="returning"] .flight {
+    animation: fly-back 800ms cubic-bezier(0.45, 0, 0.25, 1) both;
+  }
+
+  .peek:not([data-state="away"], [data-happy]) .duck {
+    animation: duck 14s ease-in-out infinite;
+  }
+}
