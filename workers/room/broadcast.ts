@@ -15,9 +15,9 @@ import {
 } from "../../contracts/room-protocol";
 import { SessionExpiresAtSchema } from "../../contracts/session";
 import {
+  SHARING_REACTION_BURST,
   SHARING_REACTION_DURATION_MS,
-  SHARING_REACTION_INTERVAL_MS,
-  SHARING_REACTION_MAX_PER_ACCOUNT,
+  SHARING_REACTION_MIN_GAP_MS,
 } from "../../contracts/sharing-reactions";
 import { visibleTo } from "../visibility";
 
@@ -43,13 +43,11 @@ export type ActiveDragOwner = {
 };
 
 export class RoomBroadcaster {
-  // 再接続で制限が消えないよう、3秒以内の送信履歴を接続ではなく本人に紐づける。
-  private readonly reactionsByUser = new Map<
+  // 再接続や別のタブで制限が消えないよう、接続ではなく本人に紐づける。
+  // freeAt は、受け付けた分を MIN_GAP ずつ並べたときに空く時刻。
+  private readonly reactionUsageByUser = new Map<
     string,
-    {
-      lastReactionAt: number;
-      activeReactions: { sentAt: number; phaseRevision: number }[];
-    }
+    { freeAt: number; presses: { at: number; count: number }[] }
   >();
 
   // 最後に中継した発表者の視点。入り直した接続へ、発表者が動かすのを待たずに渡す。
@@ -352,34 +350,33 @@ export class RoomBroadcaster {
     });
   }
 
-  reserveReaction(socket: WebSocket, phaseRevision: number): boolean {
+  /**
+   * 1人の送りすぎを止める。受け付けたら、その人が直近3秒に押していた回数を返す。
+   * ならすと MIN_GAP ごとに1通。通信が詰まってまとめて届いた分は BURST まで受け付ける。
+   */
+  reserveReaction(socket: WebSocket, count: number): { recent: number } | null {
     const now = Date.now();
-    const sender = socket.deserializeAttachment() as SocketAttachment;
-    for (const [userId, history] of this.reactionsByUser) {
-      history.activeReactions = history.activeReactions.filter(
-        (reaction) => reaction.sentAt + SHARING_REACTION_DURATION_MS > now,
+    const { userId } = socket.deserializeAttachment() as SocketAttachment;
+    for (const [id, usage] of this.reactionUsageByUser) {
+      usage.presses = usage.presses.filter(
+        ({ at }) => now - at < SHARING_REACTION_DURATION_MS,
       );
-      if (
-        history.activeReactions.length === 0 &&
-        now - history.lastReactionAt >= SHARING_REACTION_INTERVAL_MS
-      )
-        this.reactionsByUser.delete(userId);
+      if (usage.presses.length === 0 && usage.freeAt <= now)
+        this.reactionUsageByUser.delete(id);
     }
-    const history = this.reactionsByUser.get(sender.userId);
-    const activeReactions = (history?.activeReactions ?? []).filter(
-      (reaction) => reaction.phaseRevision === phaseRevision,
-    );
-    if (
-      activeReactions.length >= SHARING_REACTION_MAX_PER_ACCOUNT ||
-      (history !== undefined &&
-        now - history.lastReactionAt < SHARING_REACTION_INTERVAL_MS)
-    )
-      return false;
-    this.reactionsByUser.set(sender.userId, {
-      lastReactionAt: now,
-      activeReactions: [...activeReactions, { sentAt: now, phaseRevision }],
+    const usage = this.reactionUsageByUser.get(userId) ?? {
+      freeAt: now,
+      presses: [],
+    };
+    const freeAt = Math.max(usage.freeAt, now) + SHARING_REACTION_MIN_GAP_MS;
+    if (freeAt - now > SHARING_REACTION_BURST * SHARING_REACTION_MIN_GAP_MS)
+      return null;
+    const recent = usage.presses.reduce((sum, press) => sum + press.count, 0);
+    this.reactionUsageByUser.set(userId, {
+      freeAt,
+      presses: [...usage.presses, { at: now, count }],
     });
-    return true;
+    return { recent };
   }
 
   // リアクションは共有工程の全員共有情報。失効した在籍者には配信しない。
@@ -422,6 +419,30 @@ export class RoomBroadcaster {
         socket.deserializeAttachment() as SocketAttachment | null;
       if (!attachment || attachment.userId === exceptUserId) continue;
       this.trySend(socket, payload);
+    }
+  }
+
+  /** 選んだ人のカーソルを、ほかの人の画面から消す。付箋を動かしている間は消さない。 */
+  hideCursors(shouldHide: (userId: string) => boolean): void {
+    for (const socket of this.connections.getWebSockets()) {
+      const attachment =
+        socket.deserializeAttachment() as SocketAttachment | null;
+      if (
+        !attachment?.hasCursor ||
+        attachment.activeDrag ||
+        attachment.activeMoveOperationId ||
+        !shouldHide(attachment.userId)
+      )
+        continue;
+      socket.serializeAttachment({
+        ...attachment,
+        hasCursor: false,
+      } satisfies SocketAttachment);
+      if (!this.hasOtherPresenceForUser(attachment.userId, socket))
+        this.broadcastToAllExcept(
+          { type: "cursor:left", userId: attachment.userId },
+          attachment.userId,
+        );
     }
   }
 

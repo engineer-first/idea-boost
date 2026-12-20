@@ -84,6 +84,24 @@ describe("cursor presence reducer", () => {
     ).toEqual([]);
   });
 
+  it("共有へ入るときは、前のステップで見えていたカーソルを残さない", () => {
+    const cursor = { ...update().cursor, lastSeenAt: 1_000 };
+    const enter = (step: 2 | 3) =>
+      applyCursorPresenceMessage(
+        [cursor],
+        {
+          type: "phase:updated",
+          phaseRevision: 0,
+          phase: buildPhaseStep(step),
+        },
+        ME,
+        buildPhaseStep(step),
+        2_000,
+      );
+    expect(enter(2)).toEqual([]);
+    expect(enter(3)).toEqual([cursor]);
+  });
+
   it("再接続 snapshot は一時的なカーソル状態を復元しない", () => {
     const cursor: RemoteCursorPresence = {
       ...update().cursor,

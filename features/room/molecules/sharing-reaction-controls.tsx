@@ -76,6 +76,7 @@ export function SharingReactionControls({
               size="icon-sm"
               aria-label={t("label")}
               aria-disabled={disabled}
+              data-cursor-private="true"
               className={`${toolMotion.button} aria-disabled:opacity-50 aria-disabled:hover:bg-transparent`}
             >
               <Smile aria-hidden="true" />
@@ -86,6 +87,8 @@ export function SharingReactionControls({
           side={side}
           align={side === "top" ? "start" : "end"}
           aria-label={t("choose")}
+          // 名前付きのカーソルがボタンの上に見えると、誰の反応かが分かってしまう。
+          data-cursor-private="true"
           className={`${styles.bar} flex w-max items-center justify-center border-border bg-background shadow-tool`}
         >
           <SharingReactionChoices

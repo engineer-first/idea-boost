@@ -28,7 +28,6 @@ export function buildRoomSharingReactionEvent(
   return {
     type: "reaction:received",
     id: `11111111-1111-4111-8111-${String(sequence).padStart(12, "0")}`,
-    senderId: "22222222-2222-4222-8222-222222222222",
     kind,
     phaseRevision,
   };

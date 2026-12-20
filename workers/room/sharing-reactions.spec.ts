@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { RoomPhase } from "../../contracts/phase";
 import { parseServerMessage } from "../../contracts/room-protocol";
 import {
+  arrangeSharingPresenter,
   connectRoomAs,
   createRoomAs,
   currentPhaseExpectation,
@@ -11,7 +12,10 @@ import {
   type RoomSocket,
   runInRoomDO,
   sessionCookieFor,
+  startTimerForTest,
 } from "../test-helpers";
+import type { RoomBroadcaster } from "./broadcast";
+import { broadcastSharing } from "./sharing";
 
 const host = {
   sub: "11111111-1111-4111-8111-111111111111",
@@ -181,7 +185,6 @@ describe("共有中のリアクション", () => {
       );
       expect(await nextOfType(owner, "reaction:received")).toMatchObject({
         kind: "question",
-        senderId: listener.sub,
       });
       await nextOfType(member, "reaction:received");
       other.ws.send(JSON.stringify({ type: "reaction:send", kind: "invalid" }));
@@ -196,7 +199,7 @@ describe("共有中のリアクション", () => {
     }
   });
 
-  it("種類を変えて複数接続から送っても4件目は配信せず、3秒後に再び送れる", async () => {
+  it("詰まって一度に届いた10通は捨てず、超えた分は種類や接続を変えても断り、200msごとに1通ずつ戻る", async () => {
     const { roomId, owner, member, revision } = await setup();
     const second = await connectRoomAs(listener, roomId);
     await second.next();
@@ -229,16 +232,22 @@ describe("共有中のリアクション", () => {
           );
         try {
           const kinds = ["like", "question", "clap", "insight"];
-          for (let index = 0; index < kinds.length; index++) {
-            vi.setSystemTime(start + index * 400);
-            await send(senders[index % 2], kinds[index]);
-          }
-          expect(count()).toBe(3);
-          await send(recipient);
-          expect(count()).toBe(4);
-          vi.setSystemTime(start + 3_000);
+          // 通信が詰まると、約3秒ぶんが同じ時刻に届く。
+          vi.setSystemTime(start);
+          for (let index = 0; index < 10; index++)
+            await send(senders[index % 2], kinds[index % kinds.length]);
+          expect(count()).toBe(10);
           await send(senders[0], "surprised");
-          expect(count()).toBe(5);
+          await send(senders[1], "surprised");
+          expect(count()).toBe(10);
+          await send(recipient);
+          expect(count()).toBe(11);
+          vi.setSystemTime(start + 199);
+          await send(senders[1], "surprised");
+          expect(count()).toBe(11);
+          vi.setSystemTime(start + 200);
+          await send(senders[0], "surprised");
+          expect(count()).toBe(12);
         } finally {
           wire.mockRestore();
           vi.useRealTimers();
@@ -253,16 +262,16 @@ describe("共有中のリアクション", () => {
 
   it.each([
     {
-      limit: "400ms間隔",
-      sentAt: [0],
-      reconnectAt: 100,
-      availableAt: 400,
+      limit: "一度に10通",
+      sentAt: Array<number>(10).fill(0),
+      reconnectAt: 199,
+      availableAt: 200,
     },
     {
-      limit: "同時3件",
-      sentAt: [0, 400, 800],
-      reconnectAt: 1_200,
-      availableAt: 3_000,
+      limit: "使い切った後の200ms間隔",
+      sentAt: [...Array<number>(10).fill(0), 200, 400],
+      reconnectAt: 599,
+      availableAt: 600,
     },
   ])("切断して再接続しても「$limit」の制限を維持する", async (scenario) => {
     const { roomId, owner, member, revision } = await setup();
@@ -287,7 +296,7 @@ describe("共有中のリアクション", () => {
               sender,
               JSON.stringify({
                 type: "reaction:send",
-                kind: ["like", "clap", "question"][index],
+                kind: ["like", "clap", "question"][index % 3],
                 phaseRevision: revision,
               }),
             );
@@ -363,7 +372,76 @@ describe("共有中のリアクション", () => {
     }
   });
 
-  it("工程変更で同時表示件数をリセットし、400msの送信間隔は維持する", async () => {
+  it("まとめた回数を全員へそのまま届け、上限を超える回数は断る", async () => {
+    const { owner, member, revision } = await setup();
+    try {
+      const send = (count: number) =>
+        member.ws.send(
+          JSON.stringify({
+            type: "reaction:send",
+            kind: "clap",
+            count,
+            phaseRevision: revision,
+          }),
+        );
+      send(7);
+      expect(await member.next()).toMatchObject({
+        type: "error",
+        code: "invalid-message",
+      });
+      send(6);
+      expect(await nextOfType(owner, "reaction:received")).toMatchObject({
+        kind: "clap",
+        count: 6,
+      });
+    } finally {
+      owner.close();
+      member.close();
+    }
+  });
+
+  it("送った人が分かる値を、誰への配信にも載せない", async () => {
+    const { roomId, owner, member, revision } = await setup();
+    try {
+      await runInRoomDO(roomId, async (instance, state) => {
+        const sockets = state.getWebSockets();
+        const sender = sockets.find(
+          (ws) => ws.deserializeAttachment().userId === listener.sub,
+        );
+        if (!sender) throw new Error("テスト用ソケットがありません");
+        const wires = sockets.map((ws) => vi.spyOn(ws, "send"));
+        try {
+          await instance.webSocketMessage(
+            sender,
+            JSON.stringify({
+              type: "reaction:send",
+              kind: "clap",
+              count: 3,
+              phaseRevision: revision,
+            }),
+          );
+          expect(wires).toHaveLength(2);
+          for (const wire of wires) {
+            const [raw] = wire.mock.calls[0];
+            expect(Object.keys(JSON.parse(String(raw))).sort()).toEqual([
+              "count",
+              "id",
+              "kind",
+              "phaseRevision",
+              "type",
+            ]);
+          }
+        } finally {
+          for (const wire of wires) wire.mockRestore();
+        }
+      });
+    } finally {
+      owner.close();
+      member.close();
+    }
+  });
+
+  it("工程を変えても、使い切った送信の制限は維持する", async () => {
     const { roomId, owner, member, revision } = await setup();
     try {
       await runInRoomDO(roomId, async (instance, state) => {
@@ -392,11 +470,9 @@ describe("共有中のリアクション", () => {
         const start = Date.now();
         vi.useFakeTimers({ toFake: ["Date"] });
         try {
-          for (let index = 0; index < 3; index++) {
-            vi.setSystemTime(start + index * 400);
-            await send(revision);
-          }
-          expect(count()).toBe(3);
+          vi.setSystemTime(start);
+          for (let index = 0; index < 10; index++) await send(revision);
+          expect(count()).toBe(10);
           await instance.setPhase(
             { kind: "step", phase: 2, step: 2 },
             host.sub,
@@ -406,12 +482,111 @@ describe("共有中のリアクション", () => {
               .exec("SELECT phase_revision FROM room_state WHERE id=1")
               .one().phase_revision,
           );
-          vi.setSystemTime(start + 1_199);
+          vi.setSystemTime(start + 199);
           await send(nextRevision);
-          expect(count()).toBe(3);
-          vi.setSystemTime(start + 1_200);
+          expect(count()).toBe(10);
+          vi.setSystemTime(start + 200);
           await send(nextRevision);
-          expect(count()).toBe(4);
+          expect(count()).toBe(11);
+        } finally {
+          wire.mockRestore();
+          vi.useRealTimers();
+        }
+      });
+    } finally {
+      owner.close();
+      member.close();
+    }
+  });
+
+  it("画面と同じ300msごとの連打は、届く間隔が揺れても1通も捨てない", async () => {
+    const { roomId, owner, member, revision } = await setup();
+    try {
+      await runInRoomDO(roomId, async (instance, state) => {
+        const socketOf = (userId: string) => {
+          const socket = state
+            .getWebSockets()
+            .find((ws) => ws.deserializeAttachment().userId === userId);
+          if (!socket) throw new Error("テスト用ソケットがありません");
+          return socket;
+        };
+        const wire = vi.spyOn(socketOf(host.sub), "send");
+        const start = Date.now();
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          const delays = [0, 250, 40, 900, 600, 300, 0, 2_000, 1_700, 1_400];
+          let arrivedAt = start;
+          for (let index = 0; index < 60; index++) {
+            // WebSocket は順番どおりに届くので、前の1通より早くは届かない。
+            arrivedAt = Math.max(
+              arrivedAt,
+              start + index * 300 + delays[index % delays.length],
+            );
+            vi.setSystemTime(arrivedAt);
+            await instance.webSocketMessage(
+              socketOf(listener.sub),
+              JSON.stringify({
+                type: "reaction:send",
+                kind: "clap",
+                count: 2,
+                phaseRevision: revision,
+              }),
+            );
+          }
+          expect(
+            wire.mock.calls.filter(
+              ([raw]) => parseServerMessage(raw)?.type === "reaction:received",
+            ),
+          ).toHaveLength(60);
+        } finally {
+          wire.mockRestore();
+          vi.useRealTimers();
+        }
+      });
+    } finally {
+      owner.close();
+      member.close();
+    }
+  });
+
+  it("同じ人が直近3秒に押した回数を3で止めて載せ、ほかの人の分は数えない", async () => {
+    const { roomId, owner, member, revision } = await setup();
+    try {
+      await runInRoomDO(roomId, async (instance, state) => {
+        const sockets = state.getWebSockets();
+        const socketOf = (userId: string) => {
+          const socket = sockets.find(
+            (ws) => ws.deserializeAttachment().userId === userId,
+          );
+          if (!socket) throw new Error("テスト用ソケットがありません");
+          return socket;
+        };
+        const wire = vi.spyOn(socketOf(host.sub), "send");
+        const start = Date.now();
+        vi.useFakeTimers({ toFake: ["Date"] });
+        const send = async (userId: string, at: number, count?: number) => {
+          vi.setSystemTime(start + at);
+          await instance.webSocketMessage(
+            socketOf(userId),
+            JSON.stringify({
+              type: "reaction:send",
+              kind: "clap",
+              count,
+              phaseRevision: revision,
+            }),
+          );
+          const message = parseServerMessage(wire.mock.lastCall?.[0]);
+          if (message?.type !== "reaction:received")
+            throw new Error("配信されていません");
+          return message.recent;
+        };
+        try {
+          expect(await send(listener.sub, 0)).toBeUndefined();
+          expect(await send(listener.sub, 300)).toBe(1);
+          expect(await send(listener.sub, 600, 6)).toBe(2);
+          expect(await send(listener.sub, 900)).toBe(3);
+          expect(await send(host.sub, 900)).toBeUndefined();
+          expect(await send(listener.sub, 3_900)).toBeUndefined();
         } finally {
           wire.mockRestore();
           vi.useRealTimers();
@@ -505,7 +680,6 @@ describe("共有中のリアクション", () => {
         expect(event).toEqual({
           type: "reaction:received",
           id: expect.any(String),
-          senderId: listener.sub,
           kind,
           phaseRevision: revision,
         });
@@ -522,4 +696,145 @@ describe("共有中のリアクション", () => {
       }
     },
   );
+});
+
+// 聞く人のカーソルがボタンへ向かう・消える動きは、誰が押したかの手がかりになる。
+describe("共有中のカーソル", () => {
+  const move = (socket: RoomSocket, x: number, draggingNoteId?: string) =>
+    socket.ws.send(
+      JSON.stringify({ type: "cursor:update", x, y: 10, draggingNoteId }),
+    );
+  const leave = (socket: RoomSocket) =>
+    socket.ws.send(JSON.stringify({ type: "cursor:leave" }));
+  /** 直前までの操作で何も届いていないことを、後から送った印が最初に届くことで確かめる。 */
+  async function expectNothingBefore(
+    observer: RoomSocket,
+    sender: RoomSocket,
+    revision: number,
+  ) {
+    sender.ws.send(
+      JSON.stringify({
+        type: "reaction:send",
+        kind: "like",
+        phaseRevision: revision,
+      }),
+    );
+    expect(await observer.next()).toMatchObject({ type: "reaction:received" });
+  }
+
+  it.each([1, 2, 3] as const)(
+    "%i-2では、聞く人のカーソルは動いても離れても届かない",
+    async (phase) => {
+      const { roomId, owner, member, revision } = await setup({
+        kind: "step",
+        phase,
+        step: 2,
+      });
+      try {
+        await arrangeSharingPresenter(roomId, host.sub);
+        move(member, 30);
+        leave(member);
+        move(member, 40);
+        await expectNothingBefore(owner, member, revision);
+      } finally {
+        owner.close();
+        member.close();
+      }
+    },
+  );
+
+  it("発表者のカーソルは届く", async () => {
+    const { roomId, owner, member } = await setup();
+    try {
+      await arrangeSharingPresenter(roomId, host.sub);
+      move(owner, 30);
+      expect(await member.next()).toMatchObject({
+        type: "cursor:updated",
+        cursor: { userId: host.sub, x: 30 },
+      });
+    } finally {
+      owner.close();
+      member.close();
+    }
+  });
+
+  it("番が移ったら、前の発表者のカーソルを次に動くのを待たずに消す", async () => {
+    const { roomId, owner, member, revision } = await setup();
+    try {
+      await arrangeSharingPresenter(roomId, host.sub);
+      move(owner, 30);
+      await nextOfType(member, "cursor:updated");
+      await arrangeSharingPresenter(roomId, listener.sub);
+      await runInRoomDO(roomId, (instance, state) => {
+        broadcastSharing({
+          sql: state.storage.sql,
+          broadcaster: (instance as unknown as { broadcaster: RoomBroadcaster })
+            .broadcaster,
+        });
+      });
+      expect(await member.next()).toEqual({
+        type: "cursor:left",
+        userId: host.sub,
+      });
+      await nextOfType(member, "sharing:updated");
+      move(owner, 50);
+      await expectNothingBefore(member, owner, revision);
+    } finally {
+      owner.close();
+      member.close();
+    }
+  });
+
+  it("聞く人が共有の付箋を動かす間だけカーソルを見せ、終わったら消す", async () => {
+    const { roomId, owner, member, revision } = await setup({
+      kind: "step",
+      phase: 3,
+      step: 2,
+    });
+    const noteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const dragId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    try {
+      await startTimerForTest(roomId);
+      await arrangeSharingPresenter(roomId, host.sub);
+      await runInRoomDO(roomId, (_, state) => {
+        const now = new Date().toISOString();
+        state.storage.sql.exec(
+          `INSERT INTO notes
+             (id, author_id, content, visibility, color, x, y, created_at, updated_at, phase)
+           VALUES (?1, ?2, '共有付箋', 'shared', 'yellow', 50, 50, ?3, ?3, 3)`,
+          noteId,
+          listener.sub,
+          now,
+        );
+      });
+      member.ws.send(
+        JSON.stringify({ type: "note:drag:start", noteId, dragId }),
+      );
+      expect(await nextOfType(member, "note:drag:result")).toMatchObject({
+        accepted: true,
+      });
+      move(member, 60, noteId);
+      expect(await nextOfType(owner, "cursor:updated")).toMatchObject({
+        cursor: { userId: listener.sub, draggingNoteId: noteId },
+      });
+      member.ws.send(
+        JSON.stringify({
+          type: "note:drag:end",
+          noteId,
+          dragId,
+          position: { x: 60, y: 50 },
+        }),
+      );
+      move(member, 70);
+      expect(await nextOfType(owner, "cursor:left")).toEqual({
+        type: "cursor:left",
+        userId: listener.sub,
+      });
+      move(member, 80);
+      await expectNothingBefore(owner, member, revision);
+    } finally {
+      owner.close();
+      member.close();
+    }
+  });
 });

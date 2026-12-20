@@ -3073,6 +3073,8 @@ describe("cursor presence（名前付きの一時同期）", () => {
       await runInRoomDO(room.roomId, (instance) =>
         instance.setPhase(buildPhaseStep(step, 3), OWNER.sub),
       );
+      // 共有では発表者のカーソルだけが届く。
+      if (step === 2) await arrangeSharingPresenter(room.roomId, OWNER.sub);
       send(room.owner, { type: "cursor:update", x: 110, y: -10 });
       expect(
         (await expectType(room.member, "cursor:updated")).cursor,
