@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { NextIntlClientProvider } from "next-intl";
 import { listFlowSteps } from "@/contracts/room-flow";
+import appEn from "@/messages/en/app.json";
 import { boardSampleSceneAt } from "../logic/board-sample-scene";
 import {
   type BoardSamplePicture,
@@ -33,6 +35,20 @@ type Story = StoryObj<typeof meta>;
 export const Write: Story = { name: "書く" };
 // 共有：盤面に付箋が並ぶ。
 export const Share: Story = { name: "共有", args: { picture: flow("1-2") } };
+// 英語の問い：4 行になる文も、最後の行まで付箋に収まる。
+export const ShareQuestionsEnglish: Story = {
+  name: "共有（英語の問い）",
+  args: { picture: flow("2-2") },
+  decorators: [
+    (Story) => (
+      <div lang="en">
+        <NextIntlClientProvider locale="en" messages={{ app: appEn }}>
+          <Story />
+        </NextIntlClientProvider>
+      </div>
+    ),
+  ],
+};
 // グループ化：枠と名前が付く。
 export const Group: Story = {
   name: "グループ化",
