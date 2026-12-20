@@ -394,7 +394,6 @@ function DecidedCardStage({
           <button
             ref={packRef}
             type="button"
-            aria-label={t("open")}
             className={styles.pack}
             onPointerDown={(event) => {
               dragRef.current = event.pointerId;
@@ -433,6 +432,8 @@ function DecidedCardStage({
                 </span>
               ) : null}
             </span>
+            {/* 名前は中身から作り、音声操作で見えている「Idea Boost」を言えば押せるようにする。 */}
+            <span className="sr-only">{t("open")}</span>
           </button>
         ) : null}
       </div>

@@ -54,7 +54,6 @@ export function SharingPresenter({
 }: SharingPresenterProps) {
   const t = useTranslations("app.boardSharing");
   const headerMessages = useTranslations("app.boardHeader");
-  const descriptionId = useId();
   const colorChipIdPrefix = useId();
   const presentIds = new Set(members.map((member) => member.userId));
   const orderRef = useRef<HTMLSpanElement>(null);
@@ -116,13 +115,22 @@ export function SharingPresenter({
       <PopoverTrigger asChild>
         <Button
           variant="outline"
-          aria-label={t("presenterOrderAria")}
           data-member-menu-origin
-          aria-describedby={descriptionId}
           // 発表中は交代で幅が動かないよう固定し、全員の発表が終わったら中身の幅に縮めて
           // 右上の操作欄に余白を残さない（#1680）。
           className={`h-11 ${isActive ? "w-[250px]" : "w-auto max-w-[250px]"} min-w-0 shrink-0 gap-2 rounded-lg border-border bg-primary-soft px-2 text-left hover:bg-muted max-[900px]:min-w-[220px] max-[900px]:flex-1 max-[639px]:min-w-0`}
         >
+          {/* 名前は中身から作り、音声操作で見えている文字（発表中と名前）を言えば押せるようにする。
+              発表者がいない間は見える文字が無いので、共有の様子を読み上げだけに足す。 */}
+          {isActive ? null : (
+            <span className="sr-only">
+              {t(
+                sharing.status === "complete"
+                  ? "sharingComplete"
+                  : "sharingOneByOne",
+              )}
+            </span>
+          )}
           {/* ボタンの中はフォーカスを置けないので、手で送るスクロール領域にしない。
               はみ出す分は隠し、今の発表者へは scrollIntoView で寄せる。全員は押して開く一覧で見る。 */}
           <span
@@ -146,6 +154,7 @@ export function SharingPresenter({
                   ) : null}
                   <span
                     className="relative flex shrink-0 items-center"
+                    aria-hidden="true"
                     data-current={isCurrent ? "true" : undefined}
                     data-user-id={member.userId}
                     data-sharing-result={result ?? undefined}
@@ -187,13 +196,7 @@ export function SharingPresenter({
               );
             })}
           </span>
-          <span id={descriptionId} className="sr-only">
-            {sharing.status === "complete"
-              ? t("sharingComplete")
-              : sharing.status === "ready"
-                ? t("sharingOneByOne")
-                : `${currentStatusLabel}：${current?.name ?? ""}`}
-          </span>
+          <span className="sr-only">{t("presenterOrderAria")}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent

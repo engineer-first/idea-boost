@@ -1850,7 +1850,7 @@ describe("共有の進行欄", () => {
     );
     expect(screen.getByRole("button", { name: "次の人へ" })).toBeEnabled();
     fireEvent.click(
-      screen.getByRole("button", { name: "発表者と全体の順番を確認" }),
+      screen.getByRole("button", { name: /発表者と全体の順番を確認$/ }),
     );
     expect(screen.getAllByText("これから")).toHaveLength(2);
   });
@@ -2246,10 +2246,10 @@ it("発表者以外は完了を押せず、計時中でも順番メニューか�
     screen.queryByRole("button", { name: "今回はパス" }),
   ).not.toBeInTheDocument();
   fireEvent.click(
-    screen.getByRole("button", { name: "発表者と全体の順番を確認" }),
+    screen.getByRole("button", { name: /発表者と全体の順番を確認$/ }),
   );
   fireEvent.click(
-    screen.getByRole("button", { name: `${sharing.order[1].name}をパス` }),
+    screen.getByRole("button", { name: `${sharing.order[1].name}をパスする` }),
   );
   fireEvent.click(screen.getByRole("button", { name: "パスする" }));
   expect(onSharingAdvance).toHaveBeenCalledExactlyOnceWith("passed");
@@ -2537,7 +2537,7 @@ describe("発表者の接続が切れたときの中央の表示（#1431）", ()
     expect(banner).not.toHaveTextContent("話を聞いて、リアクションを送ろう");
     fireEvent.click(
       within(banner).getByRole("button", {
-        name: `${presenter.name}をパス`,
+        name: `${presenter.name}をパスする`,
       }),
     );
     expect(onSharingAdvance).toHaveBeenCalledExactlyOnceWith("passed");

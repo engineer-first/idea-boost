@@ -23,7 +23,7 @@ describe("SharingAnnouncement の「パスする」を押した後のフォー�
         <SharingAnnouncement member={first} isDisconnected onPass={onPass} />
       </TooltipProvider>,
     );
-    const pass = screen.getByRole("button", { name: /をパス/ });
+    const pass = screen.getByRole("button", { name: /をパスする$/ });
     pass.focus();
     fireEvent.click(pass);
 
