@@ -74,9 +74,14 @@ import {
   type SkippedStepsControls,
   useSkippedSteps,
 } from "../logic/use-skipped-steps";
+import { useSoloDemo } from "../logic/use-solo-demo";
 import { useStartPhase } from "../logic/use-start-phase";
 import { useStepMinutes } from "../logic/use-step-minutes";
+import { SoloDemoStarting } from "../molecules/solo-demo-starting";
 import { RoomLobbyView } from "../templates/room-lobby-view";
+
+// 1 人で見るデモで、盤面へ移れないときに開始待ちへ戻すまでの間。
+const SOLO_DEMO_START_LIMIT_MS = 10_000;
 
 export type RoomLobbyProps = {
   roomId: string;
@@ -318,6 +323,7 @@ export function RoomLobby({
     [send],
   );
   useDemoAnalyticsMark(roomState.demo);
+  const soloDemo = useSoloDemo(roomId);
   const recipeWaiting = useRoomRecipe({
     roomId,
     loaded: roomName.loaded,
@@ -528,6 +534,26 @@ export function RoomLobby({
     memberRemoval.isPending,
   ]);
 
+  // 1 人で見るデモは、招待する相手がいないので開始待ちを見せずに始める。
+  // 始められないまま時間が過ぎたら、ふつうの開始待ちに戻して自分で押せるようにする。
+  const [soloStartFailed, setSoloStartFailed] = useState(false);
+  const soloStartSent = useRef(false);
+  const soloDemoReady =
+    soloDemo && !!roomState.demo?.isFacilitator && connectionStatus === "open";
+  useEffect(() => {
+    if (!soloDemoReady || soloStartSent.current) return;
+    soloStartSent.current = true;
+    handleStart();
+  }, [soloDemoReady, handleStart]);
+  useEffect(() => {
+    if (!soloDemo) return;
+    const timer = setTimeout(
+      () => setSoloStartFailed(true),
+      SOLO_DEMO_START_LIMIT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [soloDemo]);
+
   // 右下の「スタート」「退出する」を通知で隠さないよう、開始待ちの画面にいる間は上中央に出す。
   // 入室確認の背景に描く同じ画面（押せる操作が無い）では替えない。
   useToasterPosition("top-center");
@@ -538,6 +564,9 @@ export function RoomLobby({
     roomState.aiSeats.map(({ seatId }) => seatId).join(","),
   );
   const introduceCharacter = useCharacterIntroduction();
+
+  if (soloDemo && !soloStartFailed && !lobbyFailure)
+    return <SoloDemoStarting />;
 
   return (
     <RoomLobbyView

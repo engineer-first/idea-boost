@@ -155,6 +155,7 @@ export default async function StartPage({
       sessionKind={user.kind}
       fallback={
         <RoomEntryPreview
+          roomId={id}
           phase={parsed.data.phase}
           members={initialMembers}
           currentUserId={user.sub}

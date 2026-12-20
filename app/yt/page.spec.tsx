@@ -11,13 +11,14 @@ import {
 } from "@/contracts/room-recipes";
 import { getLandingLlmsText } from "@/features/landing";
 import { readHomeReturnState } from "@/lib/room-client/home-return-state";
+import { peekSoloDemoRequest } from "@/lib/room-client/solo-demo";
 import sitemap from "../sitemap";
 import VideoWelcomePage from "./page";
 
 beforeEach(() => sessionStorage.clear());
 afterEach(cleanup);
 
-it("「今すぐ試す」はログインからホームへ、デモはログインからデモへ進む", async () => {
+it("「今すぐ試す」はログインからホームへ、デモはログインを挟まずに進む", async () => {
   mocks.user.mockResolvedValue(null);
   render(await VideoWelcomePage());
   expect(screen.getByRole("link", { name: "今すぐ試す" })).toHaveAttribute(
@@ -26,7 +27,7 @@ it("「今すぐ試す」はログインからホームへ、デモはログイ�
   );
   expect(screen.getByRole("link", { name: "1人でデモを見る" })).toHaveAttribute(
     "href",
-    "/login?next=%2Fdemo",
+    "/demo?solo",
   );
 });
 
@@ -39,8 +40,18 @@ it("ログイン中なら、ログインを挟まずに進む", async () => {
   );
   expect(screen.getByRole("link", { name: "1人でデモを見る" })).toHaveAttribute(
     "href",
-    "/demo",
+    "/demo?solo",
   );
+});
+
+it("「1人でデモを見る」を押すと、デモをすぐ始める合図が残る", async () => {
+  mocks.user.mockResolvedValue(null);
+  render(await VideoWelcomePage());
+  expect(peekSoloDemoRequest()).toBeNull();
+  const link = screen.getByRole("link", { name: "1人でデモを見る" });
+  link.addEventListener("click", (event) => event.preventDefault());
+  fireEvent.click(link);
+  expect(peekSoloDemoRequest()).toBe("lunch");
 });
 
 it("「今すぐ試す」を押すと、見出しどおり約30分の流れを選んだホームになる", async () => {

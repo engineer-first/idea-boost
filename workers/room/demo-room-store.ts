@@ -1,3 +1,4 @@
+import { getNoteHeight, NOTE_WIDTH } from "../../contracts/board";
 import {
   DEMO_IDEA_POSITIONS,
   DEMO_THEMES,
@@ -5,6 +6,7 @@ import {
   type DemoThemeId,
   DemoThemeIdSchema,
 } from "../../contracts/demo-room";
+import { listSharedNotes } from "./notes";
 
 // 展示のデモのルームか。行が無いルームはふつうのルーム。
 export function getDemoTheme(sql: SqlStorage): DemoThemeId | null {
@@ -48,4 +50,33 @@ export function placeDemoIdeas(sql: SqlStorage): void {
         content,
       );
   });
+}
+
+const SOLO_COLUMNS = 2;
+const SOLO_GAP = 24;
+
+// 1 人で見ているデモの共有：ふつうは横 1 列に並び、スマホでは縮んで読めない。2 列に並べ直す。
+// 来た人がいるときは、ほかの人の付箋と重ねないよう今までの並びのままにする。
+export function placeSoloDemoNotes(sql: SqlStorage, phase: 1 | 2): void {
+  const notes = listSharedNotes(sql, phase).sort(
+    (a, b) => a.y - b.y || a.x - b.x,
+  );
+  if (notes.length === 0) return;
+  const left = Math.min(...notes.map(({ x }) => x));
+  let top = Math.min(...notes.map(({ y }) => y));
+  for (let start = 0; start < notes.length; start += SOLO_COLUMNS) {
+    const row = notes.slice(start, start + SOLO_COLUMNS);
+    row.forEach((note, column) => {
+      sql.exec(
+        "UPDATE notes SET x = ?1, y = ?2 WHERE id = ?3",
+        left + column * (NOTE_WIDTH + SOLO_GAP),
+        top,
+        note.id,
+      );
+    });
+    top +=
+      Math.max(
+        ...row.map(({ content, fontSize }) => getNoteHeight(content, fontSize)),
+      ) + SOLO_GAP;
+  }
 }

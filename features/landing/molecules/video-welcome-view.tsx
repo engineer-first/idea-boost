@@ -36,17 +36,13 @@ function Scene({ label, children }: { label: string; children: ReactNode }) {
 
 export type VideoWelcomeViewProps = {
   startHref: string;
-  demoHref: string;
 };
 
 /**
  * 動画の紹介から来た人の入口。多くはスマホなので、390px の 1 画面に
  * 何が得られるか（付箋 → 1 つに決まる → 企画書の下書き）と 2 つの入口を収める。日本語だけ。
  */
-export function VideoWelcomeView({
-  startHref,
-  demoHref,
-}: VideoWelcomeViewProps) {
+export function VideoWelcomeView({ startHref }: VideoWelcomeViewProps) {
   return (
     <main
       lang="ja"
@@ -115,7 +111,7 @@ export function VideoWelcomeView({
             </span>
           </Scene>
         </ol>
-        <VideoEntryActions startHref={startHref} demoHref={demoHref} />
+        <VideoEntryActions startHref={startHref} />
         <p className={styles.free}>無料・ブラウザだけ</p>
       </div>
       <footer className={styles.footer}>

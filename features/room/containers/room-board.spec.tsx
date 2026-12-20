@@ -14,6 +14,7 @@ import {
 } from "@/contracts/canvas-continuation";
 import { buildRoomContinuation } from "@/contracts/canvas-continuation.fixture";
 import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
+import type { DemoRoom } from "@/contracts/demo-room";
 import type { FlowStepItem } from "@/contracts/flow-steps";
 import { graphResponseFixture } from "@/contracts/outcome-graph.fixture";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
@@ -57,6 +58,7 @@ import {
   discardEarlyRoomSockets,
   openRoomSocketEarly,
 } from "@/lib/room-client/room-client";
+import { rememberSoloDemoRoom } from "@/lib/room-client/solo-demo";
 import { roomWebSocketUrl } from "@/lib/room-client/ws-url";
 import { outcomeItemRects } from "../logic/continuation-outcome-layout";
 import { continuationStackBounds } from "../logic/continuation-stack";
@@ -64,7 +66,9 @@ import { nextPathTags, outcomeRimBounds } from "../logic/outcome-rim";
 import * as particleBurst from "../logic/particle-burst";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
+import { SOLO_FILL_DELAY_MS } from "../logic/use-solo-demo";
 import { PHONE_BOARD_QUERY } from "../logic/use-wide-board";
+import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
 
 const noteCommitProbe = vi.hoisted(() => ({
   enabled: false,
@@ -387,6 +391,7 @@ function connectWithSnapshot(
     prdCardWidth?: number;
     aiRequests?: AiRequestsState;
     flowSteps?: FlowStepItem[];
+    demo?: DemoRoom;
   },
   beforeSnapshot?: () => void,
 ) {
@@ -415,6 +420,7 @@ function connectWithSnapshot(
       ...(options?.boardMode ? { boardMode: options.boardMode } : {}),
       ...(options?.skippedSteps ? { skippedSteps: options.skippedSteps } : {}),
       ...(options?.flowSteps ? { flowSteps: options.flowSteps } : {}),
+      ...(options?.demo ? { demo: options.demo } : {}),
       ...(options?.continuation ? { continuation: options.continuation } : {}),
       ...(options?.stitchPrompt ? { stitchPrompt: options.stitchPrompt } : {}),
       ...(options?.outcomeBreakSeen === undefined
@@ -9941,5 +9947,98 @@ describe("移る前に張った接続の引き継ぎ", () => {
     await mountAfterEarlySnapshot(4_000);
 
     expect(screen.getByRole("timer")).toHaveTextContent("00:56");
+  });
+});
+
+describe("1 人で見るデモの盤面", () => {
+  const demo: DemoRoom = { theme: "lunch", isFacilitator: true };
+  const fills = (socket: FakeWebSocket) =>
+    socket.sent.filter((data) => JSON.parse(data).type === "demo:fill").length;
+  afterEach(() => {
+    sessionStorage.clear();
+    vi.useRealTimers();
+  });
+
+  it("見本が自動で入り、押すのは「次へ」だけ。招待の QR は出さない", () => {
+    vi.useFakeTimers();
+    rememberSoloDemoRoom(ROOM_ID);
+    const { socket } = connectWithSnapshot([], { demo });
+    const bar = within(screen.getByRole("region", { name: "デモ" }));
+    expect(bar.getByRole("button", { name: "次へ" })).toBeDisabled();
+    expect(bar.queryByRole("button", { name: /QR/ })).toBeNull();
+    act(() => vi.advanceTimersByTime(SOLO_FILL_DELAY_MS));
+    expect(fills(socket)).toBe(1);
+  });
+
+  it("展示のデモは、今までどおり自分で見本を入れ、QR も出す", () => {
+    vi.useFakeTimers();
+    const { socket } = connectWithSnapshot([], { demo });
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(fills(socket)).toBe(0);
+    const bar = within(screen.getByRole("region", { name: "デモ" }));
+    expect(bar.getByRole("button", { name: "見本を入れる" })).toBeEnabled();
+    expect(bar.getByRole("button", { name: /QR/ })).toBeVisible();
+  });
+
+  it.each([
+    ["1 人で見るデモでは、進む操作を上の「次へ」だけにする", true],
+    ["展示のデモでは、下端のつまみからも進める", false],
+  ])("スマホ縦の%s", (_name, solo) => {
+    mockPhoneWidth();
+    if (solo) rememberSoloDemoRoom(ROOM_ID);
+    connectWithSnapshot([], { demo });
+    expect(screen.queryAllByTestId("pull-to-advance")).toHaveLength(
+      solo ? 0 : 1,
+    );
+  });
+
+  it("スマホ縦の共有では、2 列の付箋を読める大きさで幅いっぱいに出す", async () => {
+    mockPhoneWidth();
+    // 最初に収めるのは描いた直後なので、盤面の大きさは描く前に決めておく。
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(() => new DOMRect(0, 0, 390, 640));
+    onTestFinished(() => rect.mockRestore());
+    rememberSoloDemoRoom(ROOM_ID);
+    const notes = [0, 1, 2, 3, 4, 5, 6, 7].map((index) =>
+      protocolNote({
+        id: `00000000-0000-4000-8000-00000000010${index}`,
+        x: 1000 + (index % 2) * 224,
+        y: 1000 + Math.floor(index / 2) * 174,
+      }),
+    );
+    connectWithSnapshot(notes, {
+      demo,
+      phase: { kind: "step", phase: 1, step: 2 },
+    });
+    const canvas = screen.getByTestId("board-canvas");
+    const camera = () =>
+      (canvas.style.transform.match(/-?[\d.]+(?=px|\))/g) ?? []).map(Number);
+    await waitFor(() => {
+      const [x = 0, , , zoom = 0] = camera();
+      const left = 1000 * zoom + x;
+      const right = 1424 * zoom + x;
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(390);
+      expect(right - left).toBeGreaterThan(390 * 0.75);
+    });
+  });
+
+  it.each([
+    ["1 人で見るデモの成果からは、自分のテーマで始められる", true],
+    ["展示のデモの成果からは、次のデモを始められる", false],
+  ])("%s", (_name, solo) => {
+    const continuation = {
+      ...buildRoomContinuation(),
+      demoTheme: "lunch" as const,
+    };
+    if (solo) rememberSoloDemoRoom(continuation.originRoomId);
+    connectWithSnapshot([], { phase: { kind: "free" }, continuation });
+    expect(
+      screen.getByRole("link", {
+        name: solo ? "自分のテーマで試す" : "次のデモ",
+        hidden: true,
+      }),
+    ).toHaveAttribute("href", solo ? "/home" : "/demo");
   });
 });

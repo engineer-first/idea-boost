@@ -1,5 +1,6 @@
 // 展示のデモのルーム：作った人が「見本を入れる」「次へ」だけで最後まで進められ、ほかのルームは変わらない。
 import { afterEach, describe, expect, it } from "vitest";
+import { NOTE_HEIGHT, NOTE_WIDTH } from "../../contracts/board";
 import {
   DEMO_NOTICE_MS,
   DEMO_SKIPPED_STEPS,
@@ -273,6 +274,47 @@ describe("demo:fill", () => {
             .one().content,
       ),
     ).toBe(DEMO_THEMES.lunch.notes[3][0]);
+  });
+
+  it("1 人だけのときは、スマホでも読めるよう共有した付箋を重ねずに 2 列で並べる", async () => {
+    const { roomId } = await createRoomAs(creator);
+    const a = await connectRoomAs(creator, roomId, { notices: "deliver" });
+    sockets.push(a);
+    await nextOfType(a, "snapshot");
+    send(a, { type: "demo:setup", theme: "lunch" });
+    await nextOfType(a, "snapshot");
+    await start(a);
+    send(a, { type: "note:create", content: "自分で書いた付箋" });
+    const samples = DEMO_THEMES.lunch.notes[1];
+    await fill(a, roomId, () =>
+      inspect(roomId, (sql) => allContents(sql).length === samples.length + 1),
+    );
+    await advance(a, roomId);
+    const notes = await inspect(roomId, (sql) => listSharedNotes(sql, 1));
+    expect(notes).toHaveLength(samples.length + 1);
+    const columns = [...new Set(notes.map(({ x }) => x))].sort((l, r) => l - r);
+    expect(columns).toHaveLength(2);
+    expect((columns[1] ?? 0) - (columns[0] ?? 0)).toBeGreaterThan(NOTE_WIDTH);
+    expect(new Set(notes.map(({ x, y }) => `${x},${y}`)).size).toBe(
+      notes.length,
+    );
+    const rows = [...new Set(notes.map(({ y }) => y))].sort((l, r) => l - r);
+    expect(rows).toHaveLength(3);
+    for (const [index, y] of rows.slice(1).entries())
+      expect(y - (rows[index] ?? 0)).toBeGreaterThanOrEqual(NOTE_HEIGHT);
+  });
+
+  it("来た人がいるときは、共有した付箋を 2 列に並べ直さない", async () => {
+    const { roomId, a } = await openRoom();
+    await start(a);
+    const samples = DEMO_THEMES.lunch.notes[1];
+    await fill(a, roomId, () =>
+      inspect(roomId, (sql) => allContents(sql).length === samples.length),
+    );
+    await advance(a, roomId);
+    const notes = await inspect(roomId, (sql) => listSharedNotes(sql, 1));
+    expect(notes).toHaveLength(samples.length);
+    expect(new Set(notes.map(({ x }) => x)).size).toBeGreaterThan(2);
   });
 
   it("説明している間に時間が切れても、次のステップへ進めない", async () => {

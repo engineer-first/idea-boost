@@ -5,6 +5,8 @@ const STORAGE_KEY = "idea-boost:demo-session";
 const DEMO_LINK_QUERY = "from=demo";
 
 export const DEMO_PATH = "/demo";
+/** 1 人で見るデモ。パスは同じなので、デモを開いた数（/demo の閲覧）に入る。 */
+export const SOLO_DEMO_PATH = `${DEMO_PATH}?solo`;
 
 export function withDemoLinkMark(url: string): string {
   return `${url}${url.includes("?") ? "&" : "?"}${DEMO_LINK_QUERY}`;
@@ -34,6 +36,7 @@ export function isDemoSession(): boolean {
     pathname === DEMO_PATH ||
     query.get("from") === "demo" ||
     next === DEMO_PATH ||
+    next === SOLO_DEMO_PATH ||
     next.includes(DEMO_LINK_QUERY)
   )
     markDemoSession(true);

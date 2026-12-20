@@ -219,6 +219,7 @@ export type RoomBoardHeaderProps = {
   onPublishOutcome: () => void;
   onLeaveClick: () => void;
   onNextPhase: () => void;
+  hidesPullToAdvance?: boolean;
   onTimerStart: (durationMs: number) => void;
   onTimerPause: () => void;
   onTimerResume: () => void;
@@ -304,6 +305,7 @@ export function RoomBoardHeader({
   onPublishOutcome,
   onLeaveClick,
   onNextPhase,
+  hidesPullToAdvance = false,
   onTimerStart,
   onTimerPause,
   onTimerResume,
@@ -1728,6 +1730,7 @@ export function RoomBoardHeader({
       </div>
       {/* スマホ縦は右上のボタンの代わりに、画面の下端のつまみを引き上げて進む（案 B）。 */}
       {isPhoneBoard &&
+      !hidesPullToAdvance &&
       phase.kind === "step" &&
       showsNextStep &&
       !showsFinalCompletion ? (
