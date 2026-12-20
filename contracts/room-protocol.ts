@@ -394,6 +394,8 @@ export const AdvanceNoticeSchema = z.object({
   durationMs: TimerMillisecondsSchema.optional(),
   // 決選投票へ戻る予告。次のステップへ進む予告と同じ帯と「まって！」で止められる。
   runoff: z.literal(true).optional(),
+  // 完了（outcome:publish）の予告。時間が過ぎたら、次のステップへ進まずにアイデアの決定で終える（ADR 0072）。
+  completes: z.literal(true).optional(),
 });
 export type AdvanceNotice = z.infer<typeof AdvanceNoticeSchema>;
 

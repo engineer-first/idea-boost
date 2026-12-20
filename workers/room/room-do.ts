@@ -120,6 +120,7 @@ import {
   type DotVoteKind,
   type ProtocolMember,
   parseClientMessage,
+  type ServerMessage,
   type TimerState,
   WS_CLOSE_AUTH_REQUIRED,
   WS_CLOSE_AUTH_REQUIRED_REASON,
@@ -142,7 +143,7 @@ import {
 } from "../room-do-migrations";
 import { filterVisible, projectNoteForViewer } from "../visibility";
 import { adoptionFocusHandlers } from "./adoption-focus-handlers";
-import { getAdvanceNotice } from "./advance-notice";
+import { broadcastAdvanceNotice, getAdvanceNotice } from "./advance-notice";
 import {
   detachAiSeat,
   forgetAiSeatOwner,
@@ -197,7 +198,7 @@ import {
   isRoomClosed,
   readCompletion,
 } from "./completed-rooms";
-import { canPublishOutcome, decisionHandlers } from "./decision-handlers";
+import { decisionHandlers } from "./decision-handlers";
 import { getCarryovers, getDecision, isDecisionLocked } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
 import { demoRoomHandlers } from "./demo-room";
@@ -257,6 +258,7 @@ import { getNoteStyle } from "./note-style-store";
 import { noteUndeleteHandlers } from "./note-undelete";
 import { broadcastNoteUpdated, findNote, listNotes } from "./notes";
 import { outcomeBreakHandlers, outcomeBreakSeenFor } from "./outcome-break";
+import { canPublishOutcome } from "./outcome-publish";
 import {
   completeDueAdvanceNotice,
   completeExpiredPhaseTransition,
@@ -269,6 +271,8 @@ import {
   phaseHandlers,
   reconcileAdvanceNotice,
   savePhase,
+  startCompletionNotice,
+  takeDueCompletionNotice,
 } from "./phase";
 import { getRollbackTarget, rollbackHandlers } from "./phase-rollback";
 import { presenceHandlers } from "./presence";
@@ -458,6 +462,14 @@ const GROUPING_LOCKED_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set([
 const TRANSIENT_PRESENCE_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set(
   ["note:move:preview", "cursor:update", "view:update"],
 );
+
+const OUTCOME_PRESERVE_FAILED = {
+  type: "error",
+  code: "invalid-message",
+  kind: "failure",
+  message:
+    "完了時点の内容を保全できませんでした。接続を確認してもう一度お試しください。",
+} as const satisfies ServerMessage;
 
 export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
@@ -2557,6 +2569,17 @@ export class RoomDO extends DurableObject {
       authorizeMutation: undefined,
       reply: () => {},
     };
+    const completion = await takeDueCompletionNotice(internalCtx);
+    if (completion) {
+      if (await this.publishOutcome()) return;
+      // 保全できなかったときは予告だけが消え、もう一度押せる。理由は押した人にだけ返す。
+      broadcastAdvanceNotice(this.broadcaster, null, "unmet");
+      if (completion.initiatorUserId)
+        this.broadcaster.sendToUser(
+          completion.initiatorUserId,
+          OUTCOME_PRESERVE_FAILED,
+        );
+    }
     if (await completeDueAdvanceNotice(internalCtx)) await this.recordAdvance();
     await handleTimerAlarm(this.sql, this.broadcaster);
     await this.advanceSharingAfterExtendedTimer();
@@ -2581,6 +2604,21 @@ export class RoomDO extends DurableObject {
     );
     if (advanced) await this.recordAdvance();
     return advanced;
+  }
+
+  // 同じ瞬間の盤面と再試行情報を永続化してから、完了を全員へ配る。保全できなければ false。
+  private async publishOutcome(): Promise<boolean> {
+    try {
+      await this.preserveSharedOutcome(true, Date.now(), true);
+    } catch {
+      return false;
+    }
+    syncMovePresence(this.sql, this.broadcaster);
+    this.broadcaster.broadcastToAll({
+      type: "outcome:published",
+      published: true,
+    });
+    return true;
   }
 
   // 工程が進んだ後の、共有の活動の記録と成果の保全。
@@ -2868,7 +2906,7 @@ export class RoomDO extends DurableObject {
       ctx: HandlerCtx,
       message: ClientMessage,
     ) => void | Promise<void>;
-    // 完了の成功通知より先に、同じ瞬間の盤面と再試行情報を永続化する。
+    // 完了も、次のステップへ進むときと同じ予告を出してから確定する（alarm の takeDueCompletionNotice）。
     if (
       message.type === "outcome:publish" &&
       canPublishOutcome(this.sql, phase)
@@ -2881,23 +2919,8 @@ export class RoomDO extends DurableObject {
         ctx.reply({ type: "outcome:published", published: true });
         return;
       }
-      try {
-        await this.preserveSharedOutcome(true, Date.now(), true);
-      } catch {
-        ctx.reply({
-          type: "error",
-          code: "invalid-message",
-          kind: "failure",
-          message:
-            "完了時点の内容を保全できませんでした。接続を確認してもう一度お試しください。",
-        });
-        return;
-      }
-      syncMovePresence(this.sql, this.broadcaster);
-      this.broadcaster.broadcastToAll({
-        type: "outcome:published",
-        published: true,
-      });
+      if (await startCompletionNotice(ctx)) return;
+      if (!(await this.publishOutcome())) ctx.reply(OUTCOME_PRESERVE_FAILED);
       return;
     }
     const affectsOutcome =

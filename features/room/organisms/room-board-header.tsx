@@ -27,16 +27,6 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -474,7 +464,8 @@ export function RoomBoardHeader({
     hasFinalDecision &&
     !isDisconnected &&
     !isRemovingMember &&
-    !isNextPhasePending;
+    !isNextPhasePending &&
+    !advanceNoticeActive;
   // 共有で発表者が交代する「次の人へ」。発表者本人だけが押せる。
   const handOffDisabled = roomActionDisabled || sharingCompletionDisabled;
   const sharingTurnKey =
@@ -733,62 +724,35 @@ export function RoomBoardHeader({
         {t("viewOutcome")}
       </Button>
     ) : (
-      <AlertDialog
-        key={`${phaseRevision}:${isDisconnected}:${isRemovingMember}`}
+      // 確認の窓は挟まず、ほかのステップと同じ予告で止められるようにする（ADR 0072）。
+      <Button
+        type="button"
+        className={
+          appearance === "band"
+            ? `h-10 shrink-0 gap-1.5 rounded-full pr-4 pl-3 text-sm font-bold ${styles.finalCompletion}`
+            : `text-sm h-10 shrink-0 gap-1.5 px-3 font-bold max-[900px]:px-2 max-[639px]:w-[116px] max-[639px]:whitespace-normal max-[639px]:leading-tight ${styles.finalCompletion}`
+        }
+        // 通信が戻るのを待つ間は、矢印と同じく「再接続中…」と出す。
+        aria-label={
+          appearance === "band" && !isDisconnected
+            ? t("publishOutcome")
+            : undefined
+        }
+        data-final-completion="true"
+        disabled={!canPublishOutcome}
+        onClick={onPublishOutcome}
       >
-        <AlertDialogTrigger asChild>
-          {appearance === "band" ? (
-            <Button
-              type="button"
-              className={`h-10 shrink-0 gap-1.5 rounded-full pr-4 pl-3 text-sm font-bold ${styles.finalCompletion}`}
-              // 通信が戻るのを待つ間は、矢印と同じく「再接続中…」と出す。
-              aria-label={isDisconnected ? undefined : t("publishOutcome")}
-              data-final-completion="true"
-              disabled={!canPublishOutcome}
-            >
-              <Flag aria-hidden="true" className="size-4" strokeWidth={2.5} />
-              {isDisconnected
-                ? nextPhaseMessages("reconnecting")
-                : t("finalComplete")}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              className={`text-sm h-10 shrink-0 gap-1.5 px-3 font-bold max-[900px]:px-2 max-[639px]:w-[116px] max-[639px]:whitespace-normal max-[639px]:leading-tight ${styles.finalCompletion}`}
-              data-final-completion="true"
-              disabled={!canPublishOutcome}
-            >
-              <Flag
-                aria-hidden="true"
-                className="size-4 max-[639px]:hidden"
-                strokeWidth={2.5}
-              />
-              {isDisconnected
-                ? nextPhaseMessages("reconnecting")
-                : t("publishOutcome")}
-            </Button>
-          )}
-        </AlertDialogTrigger>
-        <AlertDialogContent aria-describedby={undefined}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("completeSprint")}</AlertDialogTitle>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={
-                isDisconnected ||
-                isRemovingMember ||
-                isNextPhasePending ||
-                !hasFinalDecision
-              }
-              onClick={onPublishOutcome}
-            >
-              {t("complete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        <Flag
+          aria-hidden="true"
+          className={
+            appearance === "band" ? "size-4" : "size-4 max-[639px]:hidden"
+          }
+          strokeWidth={2.5}
+        />
+        {isDisconnected
+          ? nextPhaseMessages("reconnecting")
+          : t(appearance === "band" ? "finalComplete" : "publishOutcome")}
+      </Button>
     );
   // 広い画面の発表者の案内は中央のステップの部品の真下に置き、左の列（決定事項・ヒント・左上の
   // ヒントくん）にかかるときは右へずらす（#1680）。案内と左の列はどちらもこの見出しが持つので、ここで測る。

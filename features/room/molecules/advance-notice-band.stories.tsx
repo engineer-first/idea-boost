@@ -120,3 +120,13 @@ export const Runoff: Story = {
     ).toBeEnabled();
   },
 };
+
+// 最後の完了の予告。行き先は「アイデアの完成」だけを出し、止めるのは同じ「まって！」。
+export const Completes: Story = {
+  args: { phase: { kind: "step", phase: 3, step: 5 }, completes: true },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole("status")).toHaveTextContent(
+      "アイデアの完成",
+    );
+  },
+};
