@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { NextIntlClientProvider } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
@@ -24,6 +25,7 @@ import {
 } from "@/contracts/room-protocol.fixture";
 import { useFeedback } from "@/features/feedback";
 import { NoteDraftRecovery } from "@/features/notes";
+import appEn from "@/messages/en/app.json";
 import { placeAskCard } from "../logic/board-ask";
 import { boardAreas } from "../logic/board-minimap";
 import {
@@ -459,6 +461,20 @@ export const GuidePhase3Step2: Story = guideStory(3, 2);
 export const GuidePhase3Step3: Story = guideStory(3, 3);
 export const GuidePhase3Step4: Story = guideStory(3, 4);
 export const GuidePhase3Step5: Story = guideStory(3, 5);
+// 英語の一言は吹き出しの幅の上限より長いので、折り返して収める。
+export const GuidePhase3Step5English: Story = {
+  name: "フェーズ3 Step 5 / 投票なし・英語",
+  args: { ...guideStory(3, 5).args, skippedSteps: ["3-4"] },
+  decorators: [
+    (Story) => (
+      <div lang="en" className="contents">
+        <NextIntlClientProvider locale="en" messages={{ app: appEn }}>
+          <Story />
+        </NextIntlClientProvider>
+      </div>
+    ),
+  ],
+};
 // 共有のステップに入った直後。ヒントくんの吹き出しと発表者の帯が同時に出る（#1705）。
 // 2-2 は聞く人の画面（「◯さんの順番です」）、3-2 は発表者本人の画面（「次の人へ」つき）。
 export const GuidePhase2Step2Sharing: Story = {
