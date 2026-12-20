@@ -4,6 +4,7 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
 import { landingPaperStyle } from "../logic/landing-styles";
 import styles from "./landing.module.css";
+import { LandingReplay } from "./landing-replay";
 
 const NOTE_COLORS = ["yellow", "blue", "pink"] as const;
 
@@ -18,9 +19,10 @@ const STEP_COLORS = [
 
 /**
  * 実演の進み（秒）。ステップ i は STEP_AT[i] に始まり、次のステップの始まりで済む。
- * 最後の「決定」で止まり、繰り返さない（読む間は動かさない）。
+ * 最後の「決定」で 4 秒ほど止め、最初へ戻って繰り返す（LOOP_MS）。
  */
 const STEP_AT = [0, 2.4, 3.2, 5.2, 6.8] as const;
+const LOOP_MS = 11_200;
 const ISSUE_AT = [0.3, 0.8, 1.3] as const;
 const QUESTION_AT = 2.6;
 const IDEA_AT = 3.4;
@@ -61,7 +63,7 @@ function Phrases({
 }
 
 /**
- * 1 画面目の実演。アプリの盤面で、仲間と AI が書いた困りごとが問い・案・票を経て 1 つに決まるまでを一度だけ進める。
+ * 1 画面目の実演。アプリの盤面で、仲間と AI が書いた困りごとが問い・案・票を経て 1 つに決まるまでを繰り返す。
  * 何のアプリで、使うと何が手に入るか（決まった 1 案）を、読まずに見て分かるようにする（2026-12-19、手本は Paco・Linear の 1 画面目の製品画面）。
  * 付箋に名前は入れない（カーソルにだけ名前を出す）。動きは CSS だけで、reduced-motion では最後の形（決定）を見せる。読み上げない。
  */
@@ -71,7 +73,8 @@ export function LandingHeroBoard({ locale = "ja" }: { locale?: AppLocale }) {
   const demo = landingCopy.heroDemo;
   let voteOrder = 0;
   return (
-    <div
+    <LandingReplay
+      periodMs={LOOP_MS}
       style={landingPaperStyle}
       className={styles.heroBoard}
       aria-hidden="true"
@@ -208,6 +211,6 @@ export function LandingHeroBoard({ locale = "ja" }: { locale?: AppLocale }) {
           ))}
         </div>
       </div>
-    </div>
+    </LandingReplay>
   );
 }

@@ -122,7 +122,7 @@ it("通常開始の 1 画面目では、付箋に困りごとを書いて始め�
     screen.getByRole("textbox", { name: "最近、何に困ってる？" }),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("button", { name: "この困りごとで始める" }),
+    screen.getByRole("button", { name: "無料で始める" }),
   ).toBeInTheDocument();
 });
 

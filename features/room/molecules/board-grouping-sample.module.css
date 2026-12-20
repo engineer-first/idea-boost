@@ -1,0 +1,29 @@
+/* 寄せるだけでグループになる見本。盤面の論理的な大きさを、枠の幅に合わせて縮める。 */
+.frame {
+  position: relative;
+  aspect-ratio: 800 / 500;
+  overflow: hidden;
+}
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.note,
+.cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.noteBody {
+  padding: 18px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.cursor {
+  color: var(--ib-color-ink);
+  fill: currentColor;
+  stroke: var(--ib-color-surface);
+}

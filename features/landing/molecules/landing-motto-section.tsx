@@ -1,33 +1,17 @@
 import Image from "next/image";
-import { NextIntlClientProvider } from "next-intl";
 import type { AppLocale } from "@/lib/i18n/locale";
-import appEn from "@/messages/en/app.json";
-import appJa from "@/messages/ja/app.json";
 import { getLandingContent } from "../logic/landing-content";
-import styles from "./landing-motto.module.css";
-import { LandingMottoGrid } from "./landing-motto-grid";
-
-/**
- * 実演に使うルームの部品が読む文言だけを渡す。画面全体の文言はブラウザの言語で決まるので、
- * 日本語のブラウザで /en を開いても、部品の文言がページの言語にそろうようにする。
- */
-function roomMessages(locale: AppLocale) {
-  const app = locale === "ja" ? appJa : appEn;
-  return {
-    app: {
-      boardLocation: app.boardLocation,
-      boardReaction: app.boardReaction,
-      boardSample: app.boardSample,
-      boardStickyNote: app.boardStickyNote,
-    },
-  };
-}
+import styles from "./landing-demo.module.css";
+import { LandingDemoCard } from "./landing-demo-card";
+import { LandingRoomMessages } from "./landing-room-messages";
 
 // 紙を持つキャラクター。見出しの最後の言葉を 1 文字ずつ持たせる。
 const HOLDERS = ["a", "b", "c"] as const;
+/** 文言（motto.items）と同じ順番。 */
+const KINDS = ["write", "react", "vote"] as const;
 
 /**
- * Idea Boost のモットー。6 つの流儀を、動く盤面・やり方・それが防ぐ問題の組で並べる。
+ * Idea Boost のモットー。「声の大きい人に流されない」につながる流儀だけを、動く盤面と組で並べる。
  * 載せるのはアプリが実際にそう動く物だけ。
  */
 export function LandingMottoSection({ locale = "ja" }: { locale?: AppLocale }) {
@@ -64,9 +48,18 @@ export function LandingMottoSection({ locale = "ja" }: { locale?: AppLocale }) {
             })}
           </span>
         </h2>
-        <NextIntlClientProvider locale={locale} messages={roomMessages(locale)}>
-          <LandingMottoGrid items={motto.items} />
-        </NextIntlClientProvider>
+        <p className={styles.theme}>{motto.theme}</p>
+        <LandingRoomMessages locale={locale}>
+          <ul className={styles.grid}>
+            {motto.items.map((item, index) => (
+              <LandingDemoCard
+                key={item.title}
+                kind={KINDS[index]}
+                item={item}
+              />
+            ))}
+          </ul>
+        </LandingRoomMessages>
       </div>
     </section>
   );

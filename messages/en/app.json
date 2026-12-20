@@ -2565,6 +2565,10 @@
         "Add a weekly tea break"
       ]
     },
+    "autoGroups": {
+      "a": "Group A",
+      "b": "Group B"
+    },
     "groups": {
       "a": "Meetings",
       "b": "People"
