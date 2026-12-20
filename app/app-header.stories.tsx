@@ -24,6 +24,12 @@ type Story = StoryObj<typeof meta>;
 export const SavedName: Story = {};
 export const Unset: Story = { args: { userName: "" } };
 export const LongName: Story = { args: { userName: "あ".repeat(40) } };
+/** 表示名の上限（15文字）。スマホ縦でもメニューの印まで画面に収まる。 */
+export const MaxLengthName: Story = {
+  args: { userName: "ながいなまえのじぶんのなまえだ" },
+  // 実際の画面と同じく、ヘッダーを画面の幅いっぱいに置く。
+  parameters: { layout: "fullscreen" },
+};
 export const Lobby: Story = {
   parameters: {
     nextjs: {
