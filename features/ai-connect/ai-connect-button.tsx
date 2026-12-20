@@ -19,6 +19,7 @@ export type AiConnectButtonProps = {
 /**
  * 「自分の AI をつなぐ」の入口。どの画面でも同じアイコンと言葉にする。
  * AI の機能なのでアイコンだけにせず、言葉を添える。開くダイアログは AiConnectProvider が持つ。
+ * 名前は中身から作り、音声操作で見えている文字を言えば押せるようにする（「AI」だけの幅でも、読み上げは短い言葉のまま）。
  */
 export function AiConnectButton({
   from,
@@ -39,7 +40,6 @@ export function AiConnectButton({
           : "min-h-11 gap-2 px-3",
         className,
       )}
-      aria-label={label}
       aria-haspopup="dialog"
       data-testid="ai-connect-entry"
       onClick={() => connect.open(from)}
@@ -47,8 +47,10 @@ export function AiConnectButton({
       <Plug aria-hidden="true" />
       {variant === "hud" ? (
         <>
-          <span className="max-[639px]:hidden">{t("short")}</span>
-          <span className="min-[640px]:hidden">{t("narrow")}</span>
+          <span className="max-[639px]:sr-only">{t("short")}</span>
+          <span className="min-[640px]:hidden" aria-hidden="true">
+            {t("narrow")}
+          </span>
         </>
       ) : variant === "header" ? (
         <>

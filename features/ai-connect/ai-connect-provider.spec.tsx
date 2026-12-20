@@ -37,7 +37,7 @@ function renderWith(
 }
 
 async function openDialog() {
-  fireEvent.click(screen.getByRole("button", { name: "自分の AI をつなぐ" }));
+  fireEvent.click(screen.getByRole("button", { name: /^自分の AI をつなぐ/ }));
   return screen.findByRole("dialog", { name: "自分の AI をつなぐ" });
 }
 
@@ -66,7 +66,7 @@ function Removable({ hidden = false }: { hidden?: boolean }) {
 describe("自分の AI をつなぐ", () => {
   it("閉じたら、開いたボタンにフォーカスを戻す（Esc でも × でも）", async () => {
     renderWith(async () => empty);
-    const entry = screen.getByRole("button", { name: "自分の AI をつなぐ" });
+    const entry = screen.getByRole("button", { name: /^自分の AI をつなぐ/ });
     entry.focus();
     let dialog = await openDialog();
     fireEvent.keyDown(dialog, { key: "Escape" });
@@ -84,7 +84,7 @@ describe("自分の AI をつなぐ", () => {
         <Removable />
       </AiConnectProvider>,
     );
-    const entry = screen.getByRole("button", { name: "自分の AI をつなぐ" });
+    const entry = screen.getByRole("button", { name: /^自分の AI をつなぐ/ });
     entry.focus();
     const dialog = await openDialog();
     view.rerender(
@@ -99,7 +99,7 @@ describe("自分の AI をつなぐ", () => {
 
   it("提供元の無い画面（ログイン前）には入口を出さない", () => {
     render(<AiConnectButton from="home" />);
-    expect(screen.queryByRole("button", { name: "自分の AI をつなぐ" })).toBe(
+    expect(screen.queryByRole("button", { name: /^自分の AI をつなぐ/ })).toBe(
       null,
     );
   });
