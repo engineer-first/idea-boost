@@ -4,7 +4,7 @@
 #   room → notes / dot-vote / vote-totaling / room-members / invite / hmw
 #          / idea-support / auth / ai-connect（盤面・成果画面の「自分の AI をつなぐ」）
 #   room-lifecycle → auth（再認証と入室継続）
-#   landing → auth（戻り先の安全化とログインURL）
+#   landing → auth（戻り先の安全化とログインURL） / room（LP の実演に使う、ルームの盤面の見本と部品）
 #   notes → dot-vote / room-members
 #   shared-outcomes → room-members（保存済みの付箋色の表示）
 #
@@ -470,13 +470,13 @@ rule:
           regex: '^"@/features/auth"$'
 
 ---
-# landing → auth の戻り先ヘルパーのみ。auth からの逆依存は禁止のまま。
+# landing → auth（戻り先ヘルパー）と room（実演に使う実物の部品）のみ。auth・room からの逆依存は禁止のまま。
 id: landing-feature-allowed-edges
 language: typescript
 severity: error
 files:
   - features/landing/**
-message: landing は auth の公開境界だけを共有する
+message: landing は auth と room の公開境界だけを共有する
 rule:
   all:
     - any:
@@ -488,16 +488,16 @@ rule:
     - not:
         has:
           field: source
-          regex: '^"@/features/auth"$'
+          regex: '^"@/features/(auth|room)"$'
 
 ---
-# landing → auth の戻り先ヘルパーのみ。auth からの逆依存は禁止のまま。
+# landing → auth（戻り先ヘルパー）と room（実演に使う実物の部品）のみ。auth・room からの逆依存は禁止のまま。
 id: landing-feature-allowed-edges-tsx
 language: tsx
 severity: error
 files:
   - features/landing/**
-message: landing は auth の公開境界だけを共有する
+message: landing は auth と room の公開境界だけを共有する
 rule:
   all:
     - any:
@@ -509,4 +509,4 @@ rule:
     - not:
         has:
           field: source
-          regex: '^"@/features/auth"$'
+          regex: '^"@/features/(auth|room)"$'

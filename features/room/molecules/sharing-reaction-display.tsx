@@ -31,17 +31,29 @@ export type SharingReactionDisplayProps = {
       "id" | "kind" | "weight" | "x" | "y" | "delay" | "announced"
     >
   >;
+  /**
+   * 浮かべる枠（position を持つ要素）。渡すと画面の左 1/3 ではなくその中に収める（LP の実演）。
+   * 枠がまだ無い間は null を渡す。
+   */
+  container?: HTMLElement | null;
 };
 
 export function SharingReactionDisplay({
   reactions,
+  container,
 }: SharingReactionDisplayProps) {
   const t = useTranslations("app.boardReaction");
-  if (reactions.length === 0 || typeof document === "undefined") return null;
+  if (
+    reactions.length === 0 ||
+    container === null ||
+    typeof document === "undefined"
+  )
+    return null;
 
   return createPortal(
     <div
       className={styles.display}
+      data-contained={container !== undefined || undefined}
       role="status"
       aria-label={t("received")}
       aria-live="polite"
@@ -49,10 +61,10 @@ export function SharingReactionDisplay({
       aria-relevant="additions"
     >
       {reactions.map((reaction) => (
-        <Reaction key={reaction.id} {...reaction} />
+        <Reaction key={reaction.id} {...reaction} container={container} />
       ))}
     </div>,
-    document.body,
+    container ?? document.body,
   );
 }
 
@@ -63,7 +75,9 @@ function Reaction({
   y,
   delay,
   announced,
-}: SharingReactionDisplayProps["reactions"][number]) {
+  container,
+}: SharingReactionDisplayProps["reactions"][number] &
+  Pick<SharingReactionDisplayProps, "container">) {
   const t = useTranslations("app.boardReaction") as (key: string) => string;
   const imageRef = useRef<HTMLImageElement>(null);
   const previousWeight = useRef(weight);
@@ -91,8 +105,8 @@ function Reaction({
     const center = {
       x: box.left + box.width / 2,
       y: box.top + box.height / 2,
-      // 弾けた粒も、絵と同じ左 1/3 の中に収める。
-      maxX: window.innerWidth / 3,
+      // 弾けた粒も、絵と同じ範囲（左 1/3 か、渡された枠）の中に収める。
+      maxX: container?.getBoundingClientRect().right ?? window.innerWidth / 3,
     };
     emitParticles([
       ...createBurst({

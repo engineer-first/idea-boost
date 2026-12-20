@@ -49,6 +49,21 @@ describe("SharingReactionDisplay", () => {
     expect(screen.queryByTestId("avatar")).not.toBeInTheDocument();
   });
 
+  it("枠を渡すと、画面全体ではなくその中に浮かべる", () => {
+    const frame = document.createElement("div");
+    document.body.append(frame);
+    const reactions = buildSharingReactionDisplayFixture(1);
+    const { rerender } = render(
+      <SharingReactionDisplay container={null} reactions={reactions} />,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    rerender(
+      <SharingReactionDisplay container={frame} reactions={reactions} />,
+    );
+    expect(within(frame).getByRole("status")).toBeInTheDocument();
+    frame.remove();
+  });
+
   it("数を増やせない分を、絵の大きさで出す", () => {
     render(
       <SharingReactionDisplay
