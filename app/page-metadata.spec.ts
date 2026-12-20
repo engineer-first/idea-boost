@@ -2,7 +2,7 @@
 // 検索・共有に出す画面の境界（#993）。LP と解説ページを検索に出し、
 // ほかの画面は noindex にして画面ごとの title を付ける。
 import type { Metadata } from "next";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/font/google", () => ({
   Noto_Sans_JP: () => ({ variable: "noto" }),
@@ -224,6 +224,12 @@ describe("LP 以外の画面の title", () => {
       async () => (await import("./invite/[inviteCode]/page")).metadata,
     ],
   ];
+
+  // 最初に開く画面が共通の部品をまとめて読み込む。その時間を、title を確かめるテストの持ち時間に含めない。
+  beforeAll(async () => {
+    await import("./home/page");
+    await import("./rooms/[id]/page");
+  }, 30_000);
 
   it.each(pages)(
     "%s は画面名の title を持ち、noindex になる",
