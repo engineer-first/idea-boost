@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 
 type PackageRule = {
   matchPackageNames?: string[];
+  matchDepNames?: string[];
+  rangeStrategy?: string;
   matchUpdateTypes?: string[];
   matchDepTypes?: string[];
   matchManagers?: string[];
@@ -179,6 +181,29 @@ describe("Renovateの更新方針 (#395)", () => {
       "@typescript/typescript6",
     ]) {
       expect(resolve(devDep(name, "major")).automerge, name).toBe(false);
+    }
+  });
+
+  it("別名指定（npm:）の依存は lockfile だけの更新にせず、package.json の範囲ごと上げる", () => {
+    // lockfile だけを更新するとき、Renovate は行き先の名前で npm install する（@typescript/native → typescript@7.1.2）。
+    // それがルートの typescript（6系の別名）を書き換え、lockfile が package.json と食い違って npm ci が落ちた（#2386）
+    const pkg = JSON.parse(read("package.json"));
+    const aliases = Object.entries<string>({
+      ...pkg.dependencies,
+      ...pkg.devDependencies,
+    })
+      .filter(([, spec]) => spec.startsWith("npm:"))
+      .map(([name]) => name);
+    expect(aliases.length).toBeGreaterThan(0);
+    for (const name of aliases) {
+      const bumped = rules.some(
+        (r) =>
+          r.matchDepNames?.includes(name) &&
+          !r.matchPackageNames &&
+          !r.matchUpdateTypes &&
+          r.rangeStrategy === "bump",
+      );
+      expect(bumped, name).toBe(true);
     }
   });
 
