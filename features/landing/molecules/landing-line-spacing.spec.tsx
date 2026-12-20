@@ -13,8 +13,6 @@ function lineGroups(locale: AppLocale): string[][] {
   return [
     copy.heading,
     copy.subheading,
-    ...content.landingMoodCharacters.map((character) => character.text),
-    ...content.landingHeroNotes,
     copy.background.comparison.timeNote,
     copy.scenes.heading,
     copy.stepsHeading,

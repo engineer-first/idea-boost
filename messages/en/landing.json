@@ -323,6 +323,10 @@
         "Log in to return to the previous page",
         "Return to the previous page"
       ]
+    },
+    "heroDemo": {
+      "steps": ["Problems", "Question", "Ideas", "Vote", "Decide"],
+      "ai": "AI"
     }
   },
   "landingBoardCopy": {
@@ -345,20 +349,5 @@
       "color": "pink"
     }
   ],
-  "landingMoodCharacters": [
-    {
-      "id": "a",
-      "text": ["In the morning,", "I can't wake up"]
-    },
-    {
-      "id": "b",
-      "text": ["Our schedules", "don't match"]
-    }
-  ],
-  "landingMoodPrompt": "What's been bothering you lately?",
-  "landingHeroNotes": [
-    ["Not sure what", "to build for", "the hackathon"],
-    ["Can't pick", "our festival", "booth"],
-    ["Team meetings", "never reach", "a decision"]
-  ]
+  "landingMoodPrompt": "What's been bothering you lately?"
 }
