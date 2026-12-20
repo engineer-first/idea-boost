@@ -68,6 +68,7 @@ import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
 import { SOLO_FILL_DELAY_MS } from "../logic/use-solo-demo";
 import { PHONE_BOARD_QUERY } from "../logic/use-wide-board";
+import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
 
 const noteCommitProbe = vi.hoisted(() => ({
   enabled: false,
@@ -9977,6 +9978,50 @@ describe("1 人で見るデモの盤面", () => {
     const bar = within(screen.getByRole("region", { name: "デモ" }));
     expect(bar.getByRole("button", { name: "見本を入れる" })).toBeEnabled();
     expect(bar.getByRole("button", { name: /QR/ })).toBeVisible();
+  });
+
+  it.each([
+    ["1 人で見るデモでは、進む操作を上の「次へ」だけにする", true],
+    ["展示のデモでは、下端のつまみからも進める", false],
+  ])("スマホ縦の%s", (_name, solo) => {
+    mockPhoneWidth();
+    if (solo) rememberSoloDemoRoom(ROOM_ID);
+    connectWithSnapshot([], { demo });
+    expect(screen.queryAllByTestId("pull-to-advance")).toHaveLength(
+      solo ? 0 : 1,
+    );
+  });
+
+  it("スマホ縦の共有では、2 列の付箋を読める大きさで幅いっぱいに出す", async () => {
+    mockPhoneWidth();
+    // 最初に収めるのは描いた直後なので、盤面の大きさは描く前に決めておく。
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(() => new DOMRect(0, 0, 390, 640));
+    onTestFinished(() => rect.mockRestore());
+    rememberSoloDemoRoom(ROOM_ID);
+    const notes = [0, 1, 2, 3, 4, 5, 6, 7].map((index) =>
+      protocolNote({
+        id: `00000000-0000-4000-8000-00000000010${index}`,
+        x: 1000 + (index % 2) * 224,
+        y: 1000 + Math.floor(index / 2) * 174,
+      }),
+    );
+    connectWithSnapshot(notes, {
+      demo,
+      phase: { kind: "step", phase: 1, step: 2 },
+    });
+    const canvas = screen.getByTestId("board-canvas");
+    const camera = () =>
+      (canvas.style.transform.match(/-?[\d.]+(?=px|\))/g) ?? []).map(Number);
+    await waitFor(() => {
+      const [x = 0, , , zoom = 0] = camera();
+      const left = 1000 * zoom + x;
+      const right = 1424 * zoom + x;
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(390);
+      expect(right - left).toBeGreaterThan(390 * 0.75);
+    });
   });
 
   it.each([

@@ -42,6 +42,11 @@ export function useSoloDemoFill({
   const onFillRef = useRef(onFill);
   onFillRef.current = onFill;
   const waiting = solo && action === "fill" && manualRevision !== phaseRevision;
+  // 見本が入った状態で入り直したとき（再読み込み・前のステップへ戻る）も、もう入れたものとして扱う。
+  useEffect(() => {
+    if (solo && action !== null && action !== "fill")
+      filledRevision.current = phaseRevision;
+  }, [solo, action, phaseRevision]);
   useEffect(() => {
     if (!waiting || disabled) return;
     if (filledRevision.current === phaseRevision) {

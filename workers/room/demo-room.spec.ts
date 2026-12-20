@@ -304,6 +304,19 @@ describe("demo:fill", () => {
       expect(y - (rows[index] ?? 0)).toBeGreaterThanOrEqual(NOTE_HEIGHT);
   });
 
+  it("来た人がいるときは、共有した付箋を 2 列に並べ直さない", async () => {
+    const { roomId, a } = await openRoom();
+    await start(a);
+    const samples = DEMO_THEMES.lunch.notes[1];
+    await fill(a, roomId, () =>
+      inspect(roomId, (sql) => allContents(sql).length === samples.length),
+    );
+    await advance(a, roomId);
+    const notes = await inspect(roomId, (sql) => listSharedNotes(sql, 1));
+    expect(notes).toHaveLength(samples.length);
+    expect(new Set(notes.map(({ x }) => x)).size).toBeGreaterThan(2);
+  });
+
   it("説明している間に時間が切れても、次のステップへ進めない", async () => {
     const { roomId, a } = await openRoom();
     await start(a);

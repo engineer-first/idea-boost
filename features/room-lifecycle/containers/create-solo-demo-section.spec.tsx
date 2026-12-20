@@ -1,6 +1,6 @@
 // 1 人で見るデモの入口。押して来た人は、名前もテーマも聞かずにルームを作る。
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   prepare: vi.fn(),
@@ -87,5 +87,17 @@ it("ルームを作れなかったら、理由とテーマを出す", () => {
   requestSoloDemo("lunch");
   render(<CreateSoloDemoSection currentUserId={USER} />);
   expect(screen.getByRole("alert")).toHaveTextContent("ルームを開けません");
+  expect(screen.getByRole("button", { name: /学食/ })).toBeEnabled();
+});
+
+it("ゲストになっても本人が届かなければ、待たせ続けずテーマを選べる画面に戻す", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  requestSoloDemo("lunch");
+  render(<CreateSoloDemoSection />);
+  await act(async () => {});
+  expect(screen.queryByRole("alert")).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(screen.getByRole("alert")).toBeVisible();
   expect(screen.getByRole("button", { name: /学食/ })).toBeEnabled();
 });

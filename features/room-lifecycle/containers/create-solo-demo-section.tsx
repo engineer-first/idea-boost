@@ -21,6 +21,9 @@ import { DemoThemePicker } from "../molecules/demo-theme-picker";
 import { ParticipationSwitch } from "./participation-switch";
 import { RoomReauthentication } from "./room-reauthentication";
 
+// 本人が決まらないまま（Cookie を保存できないブラウザなど）待たせ続けず、選び直せる画面へ戻すまでの間。
+const GUEST_LIMIT_MS = 10_000;
+
 // 1 人で見るデモの入口。「1人でデモを見る」を押して来た人は、名前もテーマも聞かずに始める。
 // ログインしていない人はゲストにする（名前は見せる相手がいないので聞かない。後から変えられる）。
 export function CreateSoloDemoSection({
@@ -45,17 +48,19 @@ export function CreateSoloDemoSection({
   const onSubmitRef = useRef(onSubmit);
   onSubmitRef.current = onSubmit;
 
+  const fail = (message: string) => {
+    preparing.current = false;
+    takeSoloDemoRequest();
+    setGuestFailure(message);
+    setStage("picking");
+  };
+  const failRef = useRef(fail);
+  failRef.current = fail;
   const prepareGuestRef = useRef(() => {});
   prepareGuestRef.current = () => {
     if (preparing.current) return;
     preparing.current = true;
     setGuestFailure(undefined);
-    const fail = (message: string) => {
-      preparing.current = false;
-      takeSoloDemoRequest();
-      setGuestFailure(message);
-      setStage("picking");
-    };
     void prepareGuestIdentity({ name: t("guestName") })
       .then((result) => {
         // 作るのはサーバーから本人が届いてから。本人が決まると共通ヘッダーが付き、この画面は作り直される。
@@ -90,6 +95,17 @@ export function CreateSoloDemoSection({
       solo: true,
     });
   }, [currentUserId, pending, attempt]);
+
+  const waitsForGuest = stage === "starting" && !currentUserId;
+  const failedMessage = t("failed");
+  useEffect(() => {
+    if (!waitsForGuest) return;
+    const timer = setTimeout(
+      () => failRef.current(failedMessage),
+      GUEST_LIMIT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [waitsForGuest, failedMessage]);
 
   const message = guestFailure ?? controls.message;
   const showsPicker = stage === "picking" || message !== undefined;

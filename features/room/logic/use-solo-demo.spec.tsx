@@ -70,3 +70,15 @@ it("予告中・切断中は入れず、展示のデモでは自動で入れな�
   expect(booth.onFill).not.toHaveBeenCalled();
   expect(booth.result.current).toBe(false);
 });
+
+it.each([
+  ["再読み込みした後", 1],
+  ["前のステップへ戻った後", 2],
+])("%sに見本を取り消しても、勝手に入れ直さない", (_name, phaseRevision) => {
+  const { result, rerender, onFill, base } = setup({ action: "next" });
+  rerender({ ...base, action: "next", phaseRevision });
+  rerender({ ...base, action: "fill", phaseRevision });
+  expect(result.current).toBe(false);
+  tick(10_000);
+  expect(onFill).not.toHaveBeenCalled();
+});
