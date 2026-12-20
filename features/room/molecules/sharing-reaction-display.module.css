@@ -8,10 +8,19 @@
     0px,
     calc(100% / 3 - max(8px, env(safe-area-inset-left, 0px)) - 8px)
   );
-  z-index: 40;
+  /* 道具・ズーム・ステップの表示（z-index 39 以上）の下、付箋の上を通す。 */
+  z-index: 35;
   container-type: inline-size;
   pointer-events: none;
   user-select: none;
+}
+
+/* 左端の道具の列の右から出し、絵が列の裏に隠れないようにする。 */
+@media (min-width: 1024px) {
+  .display:not([data-contained]) {
+    left: 5rem;
+    width: calc(100% / 3 - 5rem - 8px);
+  }
 }
 
 /* 枠の中に浮かべるとき（LP の実演）。大きさと上る高さを、画面ではなく枠に合わせる。 */
@@ -151,7 +160,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .reaction {
-    bottom: calc(8dvh + 62dvh * var(--y));
+    /* いちばん下の段も、ズームの表示（高さ約5rem）より上に置く。 */
+    bottom: calc(max(8dvh, 5.25rem) + 62dvh * var(--y));
     animation: fade-reaction 2800ms ease-out var(--delay) both;
   }
 

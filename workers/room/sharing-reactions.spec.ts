@@ -15,7 +15,6 @@ import {
   startTimerForTest,
 } from "../test-helpers";
 import type { RoomBroadcaster } from "./broadcast";
-import { broadcastSharing } from "./sharing";
 
 const host = {
   sub: "11111111-1111-4111-8111-111111111111",
@@ -698,7 +697,7 @@ describe("共有中のリアクション", () => {
   );
 });
 
-// 聞く人のカーソルがボタンへ向かう・消える動きは、誰が押したかの手がかりになる。
+// カーソルがボタンへ向かう・消える動きは、誰が押したかの手がかりになる。発表者も例外にしない。
 describe("共有中のカーソル", () => {
   const move = (socket: RoomSocket, x: number, draggingNoteId?: string) =>
     socket.ws.send(
@@ -722,16 +721,21 @@ describe("共有中のカーソル", () => {
     expect(await observer.next()).toMatchObject({ type: "reaction:received" });
   }
 
-  it.each([1, 2, 3] as const)(
-    "%i-2では、聞く人のカーソルは動いても離れても届かない",
-    async (phase) => {
+  it.each(
+    ([1, 2, 3] as const).flatMap((phase) => [
+      { phase, who: "聞く人", presenter: host.sub },
+      { phase, who: "発表者", presenter: listener.sub },
+    ]),
+  )(
+    "$phase-2では、$who のカーソルは動いても離れても届かない",
+    async ({ phase, presenter }) => {
       const { roomId, owner, member, revision } = await setup({
         kind: "step",
         phase,
         step: 2,
       });
       try {
-        await arrangeSharingPresenter(roomId, host.sub);
+        await arrangeSharingPresenter(roomId, presenter);
         move(member, 30);
         leave(member);
         move(member, 40);
@@ -743,98 +747,63 @@ describe("共有中のカーソル", () => {
     },
   );
 
-  it("発表者のカーソルは届く", async () => {
-    const { roomId, owner, member } = await setup();
-    try {
-      await arrangeSharingPresenter(roomId, host.sub);
-      move(owner, 30);
-      expect(await member.next()).toMatchObject({
-        type: "cursor:updated",
-        cursor: { userId: host.sub, x: 30 },
+  it.each([
+    { who: "聞く人", presenter: host.sub },
+    { who: "発表者", presenter: listener.sub },
+  ])(
+    "$who が共有の付箋を動かす間だけカーソルを見せ、置いたら次に動くのを待たずに消す",
+    async ({ presenter }) => {
+      const { roomId, owner, member, revision } = await setup({
+        kind: "step",
+        phase: 3,
+        step: 2,
       });
-    } finally {
-      owner.close();
-      member.close();
-    }
-  });
-
-  it("番が移ったら、前の発表者のカーソルを次に動くのを待たずに消す", async () => {
-    const { roomId, owner, member, revision } = await setup();
-    try {
-      await arrangeSharingPresenter(roomId, host.sub);
-      move(owner, 30);
-      await nextOfType(member, "cursor:updated");
-      await arrangeSharingPresenter(roomId, listener.sub);
-      await runInRoomDO(roomId, (instance, state) => {
-        broadcastSharing({
-          sql: state.storage.sql,
-          broadcaster: (instance as unknown as { broadcaster: RoomBroadcaster })
-            .broadcaster,
-        });
-      });
-      expect(await member.next()).toEqual({
-        type: "cursor:left",
-        userId: host.sub,
-      });
-      await nextOfType(member, "sharing:updated");
-      move(owner, 50);
-      await expectNothingBefore(member, owner, revision);
-    } finally {
-      owner.close();
-      member.close();
-    }
-  });
-
-  it("聞く人が共有の付箋を動かす間だけカーソルを見せ、終わったら消す", async () => {
-    const { roomId, owner, member, revision } = await setup({
-      kind: "step",
-      phase: 3,
-      step: 2,
-    });
-    const noteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    const dragId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-    try {
-      await startTimerForTest(roomId);
-      await arrangeSharingPresenter(roomId, host.sub);
-      await runInRoomDO(roomId, (_, state) => {
-        const now = new Date().toISOString();
-        state.storage.sql.exec(
-          `INSERT INTO notes
+      const noteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+      const dragId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+      try {
+        await startTimerForTest(roomId);
+        await arrangeSharingPresenter(roomId, presenter);
+        await runInRoomDO(roomId, (_, state) => {
+          const now = new Date().toISOString();
+          state.storage.sql.exec(
+            `INSERT INTO notes
              (id, author_id, content, visibility, color, x, y, created_at, updated_at, phase)
            VALUES (?1, ?2, '共有付箋', 'shared', 'yellow', 50, 50, ?3, ?3, 3)`,
-          noteId,
-          listener.sub,
-          now,
+            noteId,
+            listener.sub,
+            now,
+          );
+        });
+        member.ws.send(
+          JSON.stringify({ type: "note:drag:start", noteId, dragId }),
         );
-      });
-      member.ws.send(
-        JSON.stringify({ type: "note:drag:start", noteId, dragId }),
-      );
-      expect(await nextOfType(member, "note:drag:result")).toMatchObject({
-        accepted: true,
-      });
-      move(member, 60, noteId);
-      expect(await nextOfType(owner, "cursor:updated")).toMatchObject({
-        cursor: { userId: listener.sub, draggingNoteId: noteId },
-      });
-      member.ws.send(
-        JSON.stringify({
-          type: "note:drag:end",
-          noteId,
-          dragId,
-          position: { x: 60, y: 50 },
-        }),
-      );
-      move(member, 70);
-      expect(await nextOfType(owner, "cursor:left")).toEqual({
-        type: "cursor:left",
-        userId: listener.sub,
-      });
-      move(member, 80);
-      await expectNothingBefore(owner, member, revision);
-    } finally {
-      owner.close();
-      member.close();
-    }
-  });
+        expect(await nextOfType(member, "note:drag:result")).toMatchObject({
+          accepted: true,
+        });
+        move(member, 60, noteId);
+        expect(await nextOfType(owner, "cursor:updated")).toMatchObject({
+          cursor: { userId: listener.sub, draggingNoteId: noteId },
+        });
+        member.ws.send(
+          JSON.stringify({
+            type: "note:drag:end",
+            noteId,
+            dragId,
+            position: { x: 60, y: 50 },
+          }),
+        );
+        expect(await nextOfType(owner, "cursor:left")).toEqual({
+          type: "cursor:left",
+          userId: listener.sub,
+        });
+        await nextOfType(owner, "note:updated");
+        await nextOfType(owner, "idea-map:state");
+        move(member, 80);
+        await expectNothingBefore(owner, member, revision);
+      } finally {
+        owner.close();
+        member.close();
+      }
+    },
+  );
 });

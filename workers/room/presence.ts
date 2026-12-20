@@ -18,7 +18,7 @@ import {
 } from "./move-operations";
 import { broadcastNoteUpdated, canEdit, findNote } from "./notes";
 import { getBoardMutationForbiddenMessage, getPhase } from "./phase";
-import { getSharingState, isPresenting } from "./sharing-state";
+import { getSharingState } from "./sharing-state";
 
 // 視点を中継し、フォローできる発表者。本流は課題・問いの共有のステップで、発表が始まった人
 // （切り替え待ちを除く）。フリーボードは発表（ADR 0048）の今の番の人。
@@ -153,15 +153,15 @@ export const presenceHandlers: MessageHandlers<
       (ctx.ws.deserializeAttachment() as SocketAttachment | null) ?? {
         userId: ctx.userId,
       };
-    // 共有の間、聞く人のカーソルは付箋を動かしているときだけ見せる。
+    // 共有の間、カーソルは発表者も含めて付箋を動かしているときだけ見せる。
+    // リアクションのボタンへ向かう・消える動きから、誰が押したかが分かってしまうため。
     if (
       isSharingStep(phase) &&
       !message.draggingNoteId &&
       !attachment.activeDrag &&
-      !attachment.activeMoveOperationId &&
-      !isPresenting(ctx.sql, ctx.userId)
+      !attachment.activeMoveOperationId
     ) {
-      ctx.broadcaster.hideCursors((userId) => userId === ctx.userId);
+      ctx.broadcaster.hideCursor(ctx.userId);
       return;
     }
     ctx.ws.serializeAttachment({

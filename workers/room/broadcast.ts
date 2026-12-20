@@ -423,7 +423,7 @@ export class RoomBroadcaster {
   }
 
   /** 選んだ人のカーソルを、ほかの人の画面から消す。付箋を動かしている間は消さない。 */
-  hideCursors(shouldHide: (userId: string) => boolean): void {
+  hideCursor(userId: string): void {
     for (const socket of this.connections.getWebSockets()) {
       const attachment =
         socket.deserializeAttachment() as SocketAttachment | null;
@@ -431,7 +431,7 @@ export class RoomBroadcaster {
         !attachment?.hasCursor ||
         attachment.activeDrag ||
         attachment.activeMoveOperationId ||
-        !shouldHide(attachment.userId)
+        attachment.userId !== userId
       )
         continue;
       socket.serializeAttachment({
