@@ -1881,3 +1881,63 @@ describe("選んだ進み方が決まる前に、別の進み方の画面を描�
     expect(takePendingRoomRecipe(ROOM_ID)).toBe("ideas-only");
   });
 });
+
+describe("1 人で見るデモの開始待ち", () => {
+  const demoSnapshot = {
+    type: "snapshot",
+    phaseRevision: 0,
+    notes: [],
+    members: [{ userId: HOST_ID, name: "ゲスト", color: "yellow" }],
+    phase: buildLobbyPhase(),
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: Date.now(),
+    demo: { theme: "lunch", isFacilitator: true },
+  };
+  const startCount = (socket: FakeWebSocket) =>
+    socket.sent.filter((data) => JSON.parse(data).type === "start_phase")
+      .length;
+  afterEach(() => {
+    sessionStorage.clear();
+    vi.useRealTimers();
+  });
+
+  it("招待と「スタート」を見せず、デモの準備ができたら 1 回だけ始める", () => {
+    savePendingRoomRecipe(ROOM_ID, {
+      kind: "demo",
+      theme: "lunch",
+      solo: true,
+    });
+    const { socket } = renderStart();
+    expect(screen.getByRole("status")).toHaveTextContent("準備しています");
+    expect(screen.queryByTestId("room-lobby-view")).toBeNull();
+    // デモの印が届くまでは始めない。ふつうの流れで始まってしまうため。
+    expect(startCount(socket)).toBe(0);
+    act(() => socket.simulateServerMessage(demoSnapshot));
+    act(() => socket.simulateServerMessage(demoSnapshot));
+    expect(startCount(socket)).toBe(1);
+  });
+
+  it("始められないまま時間が過ぎたら、自分で押せる開始待ちに戻す", () => {
+    vi.useFakeTimers();
+    savePendingRoomRecipe(ROOM_ID, {
+      kind: "demo",
+      theme: "lunch",
+      solo: true,
+    });
+    const { socket } = renderStart();
+    act(() => socket.simulateServerMessage(demoSnapshot));
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.getByTestId("start-phase-button")).toBeEnabled();
+  });
+
+  it("展示のデモは、今までどおり開始待ちで人を待つ", () => {
+    savePendingRoomRecipe(ROOM_ID, { kind: "demo", theme: "lunch" });
+    const { socket } = renderStart();
+    act(() => socket.simulateServerMessage(demoSnapshot));
+    expect(startCount(socket)).toBe(0);
+    expect(screen.getByTestId("start-phase-button")).toBeInTheDocument();
+  });
+});

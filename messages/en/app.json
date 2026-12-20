@@ -2227,6 +2227,9 @@
     "qrLabel": "QR code to join",
     "qrCaption": "Scan to join",
     "again": "Next demo",
+    "tryOwn": "Try your own theme",
+    "guestName": "Guest",
+    "failed": "We couldn't start the demo. Please try again.",
     "actions": {
       "fill": "Add samples",
       "next": "Next",

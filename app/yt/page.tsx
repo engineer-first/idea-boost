@@ -3,7 +3,6 @@
 import type { Metadata } from "next";
 import { getLoginPath } from "@/features/auth";
 import { VideoWelcomeView } from "@/features/landing";
-import { DEMO_PATH } from "@/lib/analytics/demo-session";
 import { getCurrentUser } from "@/lib/session/current-user";
 import { SHARE_IMAGE } from "@/lib/share-image";
 
@@ -37,7 +36,6 @@ export default async function VideoWelcomePage() {
   return (
     <VideoWelcomeView
       startHref={isLoggedIn ? "/home" : getLoginPath("/home")}
-      demoHref={isLoggedIn ? DEMO_PATH : getLoginPath(DEMO_PATH)}
     />
   );
 }

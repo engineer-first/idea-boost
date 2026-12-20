@@ -1,7 +1,5 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { getLoginPath } from "@/features/auth";
-import { DEMO_PATH } from "@/lib/analytics/demo-session";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
 import { type LandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
@@ -68,11 +66,7 @@ export function LandingHeroSection({
           {/* 招待・戻り先の文脈では行き先が決まっているので、付箋ではなくその行き先のボタンを出す。 */}
           {videoEntry ? (
             <div className="mt-10 max-sm:mt-7">
-              <VideoEntryActions
-                startHref={entry.href}
-                demoHref={getLoginPath(DEMO_PATH)}
-                ctaPrefix="video-"
-              />
+              <VideoEntryActions startHref={entry.href} ctaPrefix="video-" />
             </div>
           ) : entry.showCodeEntry ? (
             <LandingIssueStart entry={entry} locale={locale} />

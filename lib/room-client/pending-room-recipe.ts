@@ -5,6 +5,7 @@ import {
   RoomStartChoiceSchema,
 } from "@/contracts/room-recipes";
 import { RoomSetupSchema } from "@/contracts/room-setup";
+import { rememberSoloDemoRoom } from "./solo-demo";
 
 // 控える中身。プリセットはその ID、自分で組み立てた流れは設定一式。
 const CustomRoomStartSchema = z.strictObject({
@@ -16,6 +17,8 @@ export type CustomRoomStart = z.infer<typeof CustomRoomStartSchema>;
 const DemoRoomStartSchema = z.strictObject({
   kind: z.literal("demo"),
   theme: DemoThemeIdSchema,
+  // 1 人で見るデモ。作った本人のタブが、開始待ちを挟まず見本を自動で入れて進める。
+  solo: z.literal(true).optional(),
 });
 export type DemoRoomStart = z.infer<typeof DemoRoomStartSchema>;
 export type PendingRoomStart =
@@ -54,6 +57,8 @@ export function savePendingRoomRecipe(
   roomId: string,
   start: PendingRoomStart,
 ): void {
+  if (typeof start === "object" && start.kind === "demo" && start.solo)
+    rememberSoloDemoRoom(roomId);
   try {
     sessionStorage.setItem(
       keyOf(roomId),

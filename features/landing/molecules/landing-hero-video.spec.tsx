@@ -27,7 +27,7 @@ it("付箋の代わりに「今すぐ試す」と「1人でデモを見る」を
   const start = screen.getByRole("link", { name: "今すぐ試す" });
   const demo = screen.getByRole("link", { name: "1人でデモを見る" });
   expect(start).toHaveAttribute("href", "/login?next=%2Fhome");
-  expect(demo).toHaveAttribute("href", "/login?next=%2Fdemo");
+  expect(demo).toHaveAttribute("href", "/demo?solo");
   // トップにはもともと start の印があるので、分けて数える。
   expect(start).toHaveAttribute("data-analytics-cta", "video-start");
   expect(demo).toHaveAttribute("data-analytics-cta", "video-demo");

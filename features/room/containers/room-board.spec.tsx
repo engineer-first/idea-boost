@@ -14,6 +14,7 @@ import {
 } from "@/contracts/canvas-continuation";
 import { buildRoomContinuation } from "@/contracts/canvas-continuation.fixture";
 import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
+import type { DemoRoom } from "@/contracts/demo-room";
 import type { FlowStepItem } from "@/contracts/flow-steps";
 import { graphResponseFixture } from "@/contracts/outcome-graph.fixture";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
@@ -57,6 +58,7 @@ import {
   discardEarlyRoomSockets,
   openRoomSocketEarly,
 } from "@/lib/room-client/room-client";
+import { rememberSoloDemoRoom } from "@/lib/room-client/solo-demo";
 import { roomWebSocketUrl } from "@/lib/room-client/ws-url";
 import { outcomeItemRects } from "../logic/continuation-outcome-layout";
 import { continuationStackBounds } from "../logic/continuation-stack";
@@ -64,6 +66,7 @@ import { nextPathTags, outcomeRimBounds } from "../logic/outcome-rim";
 import * as particleBurst from "../logic/particle-burst";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
+import { SOLO_FILL_DELAY_MS } from "../logic/use-solo-demo";
 import { PHONE_BOARD_QUERY } from "../logic/use-wide-board";
 
 const noteCommitProbe = vi.hoisted(() => ({
@@ -387,6 +390,7 @@ function connectWithSnapshot(
     prdCardWidth?: number;
     aiRequests?: AiRequestsState;
     flowSteps?: FlowStepItem[];
+    demo?: DemoRoom;
   },
   beforeSnapshot?: () => void,
 ) {
@@ -415,6 +419,7 @@ function connectWithSnapshot(
       ...(options?.boardMode ? { boardMode: options.boardMode } : {}),
       ...(options?.skippedSteps ? { skippedSteps: options.skippedSteps } : {}),
       ...(options?.flowSteps ? { flowSteps: options.flowSteps } : {}),
+      ...(options?.demo ? { demo: options.demo } : {}),
       ...(options?.continuation ? { continuation: options.continuation } : {}),
       ...(options?.stitchPrompt ? { stitchPrompt: options.stitchPrompt } : {}),
       ...(options?.outcomeBreakSeen === undefined
@@ -9941,5 +9946,54 @@ describe("移る前に張った接続の引き継ぎ", () => {
     await mountAfterEarlySnapshot(4_000);
 
     expect(screen.getByRole("timer")).toHaveTextContent("00:56");
+  });
+});
+
+describe("1 人で見るデモの盤面", () => {
+  const demo: DemoRoom = { theme: "lunch", isFacilitator: true };
+  const fills = (socket: FakeWebSocket) =>
+    socket.sent.filter((data) => JSON.parse(data).type === "demo:fill").length;
+  afterEach(() => {
+    sessionStorage.clear();
+    vi.useRealTimers();
+  });
+
+  it("見本が自動で入り、押すのは「次へ」だけ。招待の QR は出さない", () => {
+    vi.useFakeTimers();
+    rememberSoloDemoRoom(ROOM_ID);
+    const { socket } = connectWithSnapshot([], { demo });
+    const bar = within(screen.getByRole("region", { name: "デモ" }));
+    expect(bar.getByRole("button", { name: "次へ" })).toBeDisabled();
+    expect(bar.queryByRole("button", { name: /QR/ })).toBeNull();
+    act(() => vi.advanceTimersByTime(SOLO_FILL_DELAY_MS));
+    expect(fills(socket)).toBe(1);
+  });
+
+  it("展示のデモは、今までどおり自分で見本を入れ、QR も出す", () => {
+    vi.useFakeTimers();
+    const { socket } = connectWithSnapshot([], { demo });
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(fills(socket)).toBe(0);
+    const bar = within(screen.getByRole("region", { name: "デモ" }));
+    expect(bar.getByRole("button", { name: "見本を入れる" })).toBeEnabled();
+    expect(bar.getByRole("button", { name: /QR/ })).toBeVisible();
+  });
+
+  it.each([
+    ["1 人で見るデモの成果からは、自分のテーマで始められる", true],
+    ["展示のデモの成果からは、次のデモを始められる", false],
+  ])("%s", (_name, solo) => {
+    const continuation = {
+      ...buildRoomContinuation(),
+      demoTheme: "lunch" as const,
+    };
+    if (solo) rememberSoloDemoRoom(continuation.originRoomId);
+    connectWithSnapshot([], { phase: { kind: "free" }, continuation });
+    expect(
+      screen.getByRole("link", {
+        name: solo ? "自分のテーマで試す" : "次のデモ",
+        hidden: true,
+      }),
+    ).toHaveAttribute("href", solo ? "/home" : "/demo");
   });
 });

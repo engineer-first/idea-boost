@@ -27,7 +27,7 @@
 | 切断・再接続・除外 | J6 | 回線を切って戻る、ルームメニューから参加者を除外 | 2 つの使い捨てのプロファイルで同じルーム | [connection-recovery](../../../tests/browser/connection-recovery.spec.ts)、[member-removal](../../../tests/browser/member-removal.spec.ts)、[member-removal](../../../workers/room/member-removal.spec.ts) |
 | 運営の管理画面 | — | `/admin`（運営の権限がある人だけ） | — | [admin-nav](../../../tests/browser/admin-nav.spec.ts)、[admin-api](../../../workers/admin-api.spec.ts) |
 | ご意見 | — | `/feedback` | — | [feedback](../../../tests/browser/feedback.spec.ts)、[feedback](../../../workers/feedback.spec.ts) |
-| 動画から来た人の入口 | J0 | `/yt` →「今すぐ試す」→ `/home`（「投票だけで決める」が選ばれている）、「1人でデモを見る」→ `/demo`。YouTube から `/` に来た人の 1 画面目にも同じ 2 つを出す | — | [page](../../../app/yt/page.spec.tsx)、[video-welcome](../../../tests/browser/video-welcome.spec.ts) |
+| 動画から来た人の入口 | J0 | `/yt` →「今すぐ試す」→ `/home`（「投票だけで決める」が選ばれている）、「1人でデモを見る」→ `/demo?solo` → すぐ 1-1（見本は自動で入り、「次へ」だけで成果まで。終わりに「自分のテーマで試す」）。展示用の `/demo` はテーマ・QR・「見本を入れる」のまま。YouTube から `/` に来た人の 1 画面目にも同じ 2 つを出す | — | [page](../../../app/yt/page.spec.tsx)、[video-welcome](../../../tests/browser/video-welcome.spec.ts)、[create-solo-demo-section](../../../features/room-lifecycle/containers/create-solo-demo-section.spec.tsx)、[demo-room](../../../workers/room/demo-room.spec.ts) |
 | LP・ガイド | — | `/`（ログインなし）、`/guides` | — | [landing](../../../tests/browser/landing.spec.ts) |
 
 機能を足す・消す・行き方を変えた PR では、この表の行も同じ PR で直す。テストのファイルを動かしたら、リンク切れを `npm run check:agent-harness` が止める。

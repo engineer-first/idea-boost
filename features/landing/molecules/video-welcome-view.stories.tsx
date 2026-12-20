@@ -14,7 +14,6 @@ const meta = {
   ],
   args: {
     startHref: "/login?next=%2Fhome",
-    demoHref: "/login?next=%2Fdemo",
   },
 } satisfies Meta<typeof VideoWelcomeView>;
 export default meta;

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   isDemoSession,
   markDemoSession,
+  SOLO_DEMO_PATH,
   withDemoLinkMark,
 } from "./demo-session";
 import { sanitizeBeforeSend } from "./posthog-options";
@@ -18,6 +19,8 @@ describe("展示のデモの計測の印", () => {
     for (const url of [
       "/demo",
       "/login?next=%2Fdemo",
+      SOLO_DEMO_PATH,
+      `/login?next=${encodeURIComponent(SOLO_DEMO_PATH)}`,
       withDemoLinkMark("/invite/ABC234"),
       `/login?next=${encodeURIComponent(withDemoLinkMark("/invite/ABC234"))}`,
     ]) {

@@ -151,6 +151,7 @@ import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
+import { useSoloDemo, useSoloDemoFill } from "../logic/use-solo-demo";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
@@ -183,6 +184,7 @@ import { OutcomeToolsDialog } from "../molecules/outcome-tools-dialog";
 import { PrdCardTool } from "../molecules/prd-card-tool";
 import type { PrdView } from "../molecules/prd-view-switch";
 import { StepGuideAutoOpenContext } from "../molecules/skipped-steps-context";
+import { SoloDemoTryBar } from "../molecules/solo-demo-try-bar";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
 import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
@@ -218,6 +220,8 @@ const renderSharingReactionControls = (disabled: boolean) => (
 const renderSharingReactionChoices = (disabled: boolean) => (
   <RoomSharingReactionChoices disabled={disabled} />
 );
+
+const SOLO_DEMO_HEADROOM = 56;
 
 export type RoomBoardProps = {
   roomId: string;
@@ -1048,6 +1052,15 @@ export function RoomBoard({
     else if (action === "next") handleNextPhase();
     else send({ type: "outcome:publish" });
   };
+  // 1 人で見るデモでは見本が自動で入り、押すのは「次へ」だけにする。
+  const soloDemo = useSoloDemo(roomState.continuation?.originRoomId ?? roomId);
+  const fillsDemo = useSoloDemoFill({
+    solo: soloDemo && showsDemoBar,
+    action: demoAction,
+    disabled: demoActionDisabled,
+    phaseRevision: roomState.phaseRevision,
+    onFill: () => handleDemoAction("fill"),
+  });
 
   // 予告を取り消す。誰が止めたかはサーバーが配らないので、自分で止めたことは手元で覚える。
   const currentAdvanceNotice = roomState.advanceNotice.notice;
@@ -1661,6 +1674,23 @@ export function RoomBoard({
     pathTags,
     isPhoneBoard,
   ]);
+  // 1 人で見るデモのスマホ縦では、全体を収めると付箋の文が読めない。2 列に並んだ付箋を幅いっぱいに出す。
+  const soloDemoFit = useMemo(
+    () =>
+      soloDemo &&
+      isPhoneBoard &&
+      roomState.phase.kind === "step" &&
+      roomState.phase.phase !== 3 &&
+      boardNotes.length > 0
+        ? boardNotes.map(({ x, y, content, fontSize }) => ({
+            x,
+            // 決定の印と「決定した課題」の札が重ならないよう、上を空ける。
+            y: y - SOLO_DEMO_HEADROOM,
+            height: getNoteHeight(content, fontSize) + SOLO_DEMO_HEADROOM,
+          }))
+        : undefined,
+    [soloDemo, isPhoneBoard, roomState.phase, boardNotes],
+  );
   // 並べる部屋で掴んだ付箋を離したとき。子の付箋は置いた位置を保存せず（並びの場所へ戻る）、
   // 盤面が見せていた並べ替え・つなぎ直しを送る。別の付箋へつなぐ根も、つないだ先の並びに入るので保存しない。
   const mindMapDropContextRef = useRef({
@@ -1781,7 +1811,7 @@ export function RoomBoard({
     extraFitAreas: boardFitAreas,
     // 入った直後は成果の区画（決めた札・まとめマップ・次に試すこと）だけを収める（一区切り）。
     // スマホ縦では全体を収めると読めないので、決めた札の台紙を幅いっぱいに出す。
-    initialFitAreas: outcomeInitialFit,
+    initialFitAreas: soloDemoFit ?? outcomeInitialFit,
     initialFitToWidth: isPhoneBoard,
     isDecided: roomState.decision !== null,
     privateNotes: boardPrivateNotes,
@@ -2778,15 +2808,17 @@ export function RoomBoard({
         >
           {demo && showsDemoBar ? (
             <DemoBar
-              action={demoAction}
-              disabled={demoActionDisabled}
+              action={fillsDemo ? "next" : demoAction}
+              disabled={demoActionDisabled || fillsDemo}
               onAction={handleDemoAction}
               inviteUrl={
-                demo.isFacilitator ? withDemoLinkMark(inviteUrl) : undefined
+                demo.isFacilitator && !soloDemo
+                  ? withDemoLinkMark(inviteUrl)
+                  : undefined
               }
             />
           ) : null}
-          {demoTheme ? <DemoAgainBar /> : null}
+          {demoTheme ? soloDemo ? <SoloDemoTryBar /> : <DemoAgainBar /> : null}
           <div className="min-h-0 flex-1">
             <RoomBoardView
               outcomeFollowThrough={
@@ -3226,6 +3258,7 @@ export function RoomBoard({
               onPrivateNoteContentChange={drafts.blur}
               onPrivateNoteDelete={notes.deleteNote}
               onNextPhase={handleNextPhase}
+              hidesPullToAdvance={soloDemo && showsDemoBar}
               onTimerStart={handleTimerStart}
               onTimerPause={handleTimerPause}
               onTimerResume={handleTimerResume}

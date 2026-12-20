@@ -559,6 +559,8 @@ export type RoomBoardViewProps = {
   isLeaving: boolean;
   // 次のステップへ。工程固有の条件を満たしていれば、参加者の誰でも操作する。
   onNextPhase: () => void;
+  /** 上の帯に「次へ」がある画面で、スマホの下端のつまみを重ねて出さない。 */
+  hidesPullToAdvance?: boolean;
   onTimerStart: (durationMs: number) => void;
   onTimerPause: () => void;
   onTimerResume: () => void;
@@ -740,6 +742,7 @@ export function RoomBoardView({
   leaveFailure,
   isLeaving,
   onNextPhase,
+  hidesPullToAdvance = false,
   onTimerStart,
   onTimerPause,
   onTimerResume,
@@ -3745,6 +3748,7 @@ export function RoomBoardView({
                 isLeaving={isLeaving}
                 onLeaveClick={() => setLeaveDialogOpen(true)}
                 onNextPhase={onNextPhase}
+                hidesPullToAdvance={hidesPullToAdvance}
                 onTimerStart={onTimerStart}
                 onTimerPause={onTimerPause}
                 onTimerResume={onTimerResume}

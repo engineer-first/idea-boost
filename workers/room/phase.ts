@@ -55,7 +55,11 @@ import { syncRoomAlarm } from "./alarms";
 import { getBoardMode } from "./board-mode-store";
 import { isRoomClosed } from "./completed-rooms";
 import { clearDecision, getDecision } from "./decisions";
-import { isDemoRoom, placeDemoIdeas } from "./demo-room-store";
+import {
+  isDemoRoom,
+  placeDemoIdeas,
+  placeSoloDemoNotes,
+} from "./demo-room-store";
 import { clearUsedNoteDragIds } from "./drag-operations";
 import {
   getFlowSteps,
@@ -1184,6 +1188,13 @@ async function commitAdvance(
           : [soloUserId];
       shareAiNotesOnStepEntry(ctx.sql, next, sharedUserIds);
       if (demo && isIdeaSharingStep(next)) placeDemoIdeas(ctx.sql);
+      else if (
+        demo &&
+        sharedUserIds.length === 1 &&
+        next.kind === "step" &&
+        next.phase !== 3
+      )
+        placeSoloDemoNotes(ctx.sql, next.phase);
       if (demo || soloUserId !== null) completeSharingWithoutTurns(ctx.sql);
     }
     if (crossesPhaseBoundary) {

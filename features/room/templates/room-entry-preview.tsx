@@ -4,11 +4,14 @@ import { Hand, Minus, MousePointer2, Plus, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { RoomPhase } from "@/contracts/phase";
 import type { ProtocolMember } from "@/contracts/room-protocol";
+import { useSoloDemo } from "../logic/use-solo-demo";
 import { BoardContext } from "../molecules/board-context";
 import { SkippedStepsProvider } from "../molecules/skipped-steps-context";
+import { SoloDemoStarting } from "../molecules/solo-demo-starting";
 import { RoomLobbyView } from "./room-lobby-view";
 
 export type RoomEntryPreviewProps = {
+  roomId?: string;
   phase: RoomPhase;
   members: ProtocolMember[];
   currentUserId: string;
@@ -18,8 +21,11 @@ export type RoomEntryPreviewProps = {
 const noop = (): void => {};
 
 // 入室確認前の背景。表示専用で、WS接続・本文取得・共有操作を行わない。
-export function RoomEntryPreview(props: RoomEntryPreviewProps) {
+export function RoomEntryPreview({ roomId, ...props }: RoomEntryPreviewProps) {
   const t = useTranslations("app.roomEntryPreview");
+  // 1 人で見るデモは開始待ちを見せないので、その前の背景にも描かない。
+  const soloDemo = useSoloDemo(roomId);
+  if (soloDemo && props.phase.kind === "lobby") return <SoloDemoStarting />;
   return (
     <div
       inert
