@@ -133,7 +133,7 @@
     "esbuild": "0.28.2",
     "jsdom": "^31.0.1",
     "mermaid": "^13.0.0",
-    "miniflare": "5.20261210.1",
+    "miniflare": "5.20261216.0",
     "msw": "^3.0.3",
     "playwright": "^1.64.1",
     "remark-cjk-friendly": "^2.3.2",
