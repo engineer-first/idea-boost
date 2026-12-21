@@ -27,21 +27,22 @@ test.each(widths(1280, 390))(
         exact: true,
       });
       await complete.waitFor();
-      // スマホ縦は発表の順番の帯を出さず、今の発表者は案内で示す（案 B）。
-      const presenter =
-        width < 640
-          ? page.getByTestId("sharing-current-presenter")
-          : page.getByRole("button", {
-              name: "発表者と全体の順番を確認",
-            });
-      const first = await presenter.textContent();
+      // スマホ縦は発表の順番の帯も順番の案内も出さない（案 B）。
+      const presenter = page.getByRole("button", {
+        name: "発表者と全体の順番を確認",
+      });
+      if (width < 640)
+        expect(
+          await page.getByTestId("sharing-current-presenter").count(),
+        ).toBe(0);
+      const first = width < 640 ? null : await presenter.textContent();
       expect(
         await page
           .getByRole("button", { name: /共有を終える|次のステップへ/ })
           .count(),
       ).toBe(0);
       await complete.click();
-      // この Story は自分を発表者にし続けるので、案内の文は変わらない。交代は順番の帯で見る。
+      // この Story は自分を発表者にし続けるので、交代は順番の帯で見る。
       if (width >= 640)
         await expect.poll(() => presenter.textContent()).not.toBe(first);
       expect(await complete.isEnabled()).toBe(true);

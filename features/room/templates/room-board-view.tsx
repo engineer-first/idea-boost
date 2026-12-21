@@ -752,6 +752,7 @@ export function RoomBoardView({
   onTimerReset,
 }: RoomBoardViewProps) {
   const t = useTranslations("app.boardFlow");
+  const isPhoneBoardWidth = usePhoneBoard();
   const locale = useLocale() === "en" ? "en" : "ja";
   // 候補の軸は、見る人の言語の名前でボード全体に出す。
   const ideaMapSettings = useMemo(
@@ -764,68 +765,82 @@ export function RoomBoardView({
   const phaseKey =
     phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby";
 
-  const presenterViewStatusControl =
-    isPresenterViewOwner &&
-    isPresenterViewFollowedByOthers &&
-    presenterViewColor ? (
-      <div
-        role="status"
-        className="pointer-events-auto flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-tool"
-        style={{
-          borderColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-        }}
-      >
-        <span
-          aria-hidden="true"
-          className="size-2 shrink-0 rounded-full"
-          style={{
-            backgroundColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-          }}
-        />
-        <span>{t("followingView")}</span>
-      </div>
-    ) : isFollowingPresenterView &&
-      !isPresenterViewOwner &&
-      presenterViewName &&
-      presenterViewColor ? (
-      <div
-        className="pointer-events-auto flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-tool"
-        style={{
-          borderColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-        }}
-      >
-        <span
-          aria-hidden="true"
-          className="size-2 shrink-0 rounded-full"
-          style={{
-            backgroundColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-          }}
-        />
-        <span className="whitespace-nowrap">
-          {t("followingPresenter", { name: presenterViewName })}
-        </span>
-        <button
-          type="button"
-          className="whitespace-nowrap rounded-lg px-2 py-1 hover:bg-muted"
-          onClick={onUnfollowPresenterView}
-        >
-          {t("stopFollowing")}
-        </button>
-      </div>
-    ) : !isPresenterViewOwner && canFollowPresenterView ? (
+  // スマホ縦のステップは、フォロー中の帯を出さない。盤面を自分で動かして外れたときだけ、
+  // 「発表に戻る」を出す（案 B）。フリーボードは今のまま。
+  const isPhoneStepBoard = isPhoneBoardWidth && phase.kind === "step";
+  const presenterViewStatusControl = isPhoneStepBoard ? (
+    !isPresenterViewOwner &&
+    canFollowPresenterView &&
+    !isFollowingPresenterView ? (
       <button
         type="button"
-        className="pointer-events-auto rounded-lg border bg-background px-3 py-2 text-sm font-medium shadow-tool hover:bg-muted"
-        style={{
-          borderColor: presenterViewColor
-            ? NOTE_COLOR_STYLES[presenterViewColor].accentColor
-            : undefined,
-        }}
+        className="pointer-events-auto h-10 rounded-lg border bg-background px-3 text-sm font-medium shadow-tool hover:bg-muted"
         onClick={onFollowPresenterView}
       >
-        {t("followPresenter")}
+        {t("returnToPresentation")}
       </button>
-    ) : null;
+    ) : null
+  ) : isPresenterViewOwner &&
+    isPresenterViewFollowedByOthers &&
+    presenterViewColor ? (
+    <div
+      role="status"
+      className="pointer-events-auto flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-tool"
+      style={{
+        borderColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className="size-2 shrink-0 rounded-full"
+        style={{
+          backgroundColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
+        }}
+      />
+      <span>{t("followingView")}</span>
+    </div>
+  ) : isFollowingPresenterView &&
+    !isPresenterViewOwner &&
+    presenterViewName &&
+    presenterViewColor ? (
+    <div
+      className="pointer-events-auto flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-tool"
+      style={{
+        borderColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className="size-2 shrink-0 rounded-full"
+        style={{
+          backgroundColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
+        }}
+      />
+      <span className="whitespace-nowrap">
+        {t("followingPresenter", { name: presenterViewName })}
+      </span>
+      <button
+        type="button"
+        className="whitespace-nowrap rounded-lg px-2 py-1 hover:bg-muted"
+        onClick={onUnfollowPresenterView}
+      >
+        {t("stopFollowing")}
+      </button>
+    </div>
+  ) : !isPresenterViewOwner && canFollowPresenterView ? (
+    <button
+      type="button"
+      className="pointer-events-auto rounded-lg border bg-background px-3 py-2 text-sm font-medium shadow-tool hover:bg-muted"
+      style={{
+        borderColor: presenterViewColor
+          ? NOTE_COLOR_STYLES[presenterViewColor].accentColor
+          : undefined,
+      }}
+      onClick={onFollowPresenterView}
+    >
+      {t("followPresenter")}
+    </button>
+  ) : null;
   // フリーボードは下に書く欄があるので、フォローの帯はその上（盤面の下の列）に積む。
   const bottomPresenterViewStatusControl =
     phase.kind === "free" ? null : presenterViewStatusControl;

@@ -86,8 +86,17 @@ describe.skipIf(!includeMobile).each([
     expect(await page.getByTestId("timer-floating").count()).toBe(0);
     const timer = await box("timer-gauge");
     expect(timer.y + timer.height).toBeLessThanOrEqual(hud.y);
-    const announcement = await box("sharing-current-presenter");
-    expect(overlaps(timer, announcement)).toBe(false);
+    // 順番の案内は出さず、今の発表者は上の帯の右端で示す（案 B）。
+    expect(await page.getByTestId("sharing-current-presenter").count()).toBe(0);
+    // ステップが 5 つ並んでも、右端の「次の人へ」は画面の中に収まる（対応するスマホ縦は 390px から）。
+    if (width >= 390) {
+      const next = await boxOf(
+        page
+          .getByTestId("board-phone-step-bar")
+          .getByRole("button", { name: "次の人へ" }),
+      );
+      expect(next.x + next.width).toBeLessThanOrEqual(width - 12);
+    }
     for (const chip of await page
       .getByTestId("board-context-references")
       .getByRole("button")

@@ -1568,6 +1568,7 @@
     "followingPresenter": "Following {name}",
     "stopFollowing": "Stop following",
     "followPresenter": "Follow presenter",
+    "returnToPresentation": "Back to presentation",
     "moveUndoBlocked": "Release the voting sticker or clear your selection to undo the move.",
     "moveRedoBlocked": "Release the voting sticker or clear your selection to redo the move.",
     "selectedContent": "Selected content",

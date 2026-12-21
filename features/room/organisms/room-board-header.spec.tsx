@@ -2867,6 +2867,49 @@ describe("スマホ縦の上の帯（案 B）", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("聞く番は、右端に発表者の顔だけを出し、順番の案内は出さない", () => {
+    mockPhoneWidth();
+    const active = buildSharingState({ status: "active", currentIndex: 1 });
+    setup({ phase: buildPhaseStep(2), sharing: active });
+    const bar = screen.getByTestId("board-phone-step-bar");
+    expect(
+      within(bar).getByRole("img", {
+        name: `${active.order[1].name}さんの順番です`,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(bar).queryByRole("button", { name: "次のステップへ" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("sharing-current-presenter"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("自分の発表の番も、順番の案内は出さない", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(2),
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+    });
+    expect(
+      screen.queryByTestId("sharing-current-presenter"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("発表者の接続が切れたときは、パスできる案内を出す", () => {
+    mockPhoneWidth();
+    const active = buildSharingState({ status: "active", currentIndex: 1 });
+    setup({
+      phase: buildPhaseStep(2),
+      sharing: active,
+      progress: { progressRevision: 2, connectedUserIds: [ME] },
+      onSharingAdvance: vi.fn(),
+    });
+    expect(screen.getByTestId("sharing-current-presenter")).toHaveTextContent(
+      "接続が切れています",
+    );
+  });
+
   it("広い幅では上の帯を出さない", () => {
     setup({ phase: buildPhaseStep(3, 3) });
     expect(

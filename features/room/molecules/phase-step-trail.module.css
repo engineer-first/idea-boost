@@ -291,13 +291,17 @@
   }
 }
 
-/* スマホ縦の上の帯（案 B）は、右端の「→」「次の人へ」の分だけステップの間を詰める。 */
+/* スマホ縦の上の帯（案 B）は、右端の「→」「次の人へ」の分だけステップの間を詰める。
+   押せない絵のタイル（今のステップ以外）は幅も詰め、5 つ並んでも 390px で「次の人へ」が切れないようにする。 */
 @media (width < 640px) {
   .embedded .steps {
-    gap: 8px;
+    gap: 6px;
   }
   .embedded .step + .step::before {
-    left: -10px;
-    width: 8px;
+    left: -8px;
+    width: 6px;
+  }
+  .embedded .step:not([data-state="current"]) {
+    min-width: 32px;
   }
 }

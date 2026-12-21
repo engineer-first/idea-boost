@@ -320,6 +320,7 @@ export function RoomBoardHeader({
   const t = useTranslations("app.boardHeader");
   const nextPhaseMessages = useTranslations("app.boardNextPhase");
   const contextMessages = useTranslations("app.boardContext");
+  const sharingMessages = useTranslations("app.boardSharing");
   const locale = useLocale() === "en" ? "en" : "ja";
   const controlsAreaRef = useRef<HTMLDivElement>(null);
   const isIdeaMapWorkspaceStep =
@@ -903,8 +904,13 @@ export function RoomBoardHeader({
     isPhoneBoard && showsTimer && phase.kind !== "free"
       ? "max-[639px]:top-11"
       : "";
+  // スマホ縦は順番の案内を出さず、今の発表者は上の帯の右端の顔で示す（案 B）。
+  // 発表者の接続が切れたときだけは、聞く人がパスできるよう案内を出す。
   const sharingAnnouncement =
-    activeSharing?.status === "active" && presenter ? (
+    activeSharing?.status === "active" &&
+    presenter &&
+    (!usesPhoneStepBar ||
+      (isPresenterDisconnected && presenter.userId !== currentUserId)) ? (
       <SharingAnnouncement
         member={presenter}
         action={
@@ -1150,9 +1156,25 @@ export function RoomBoardHeader({
                 {/* 自分の発表の番は、「→」の場所に「次の人へ」を出す（案 B）。 */}
                 {activeSharing && !canCompleteSharing && !handOffInAnnouncement
                   ? (reclaimButton ??
-                    (presenter?.userId === currentUserId
-                      ? handOffButton
-                      : null))
+                    (presenter?.userId === currentUserId ? (
+                      handOffButton
+                    ) : presenter && activeSharing.status === "active" ? (
+                      <span
+                        role="img"
+                        aria-label={sharingMessages("memberTurn", {
+                          name: presenter.name,
+                        })}
+                        className="flex size-10 items-center justify-center"
+                        data-testid="board-phone-presenter"
+                      >
+                        <MemberAvatar
+                          name={presenter.name}
+                          avatarId={presenter.avatarId}
+                          color={presenter.color}
+                          size={32}
+                        />
+                      </span>
+                    ) : null))
                   : showsNextStep
                     ? nextStepButton("arrow")
                     : showsFinalCompletion

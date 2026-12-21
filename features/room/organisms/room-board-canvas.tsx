@@ -2055,11 +2055,13 @@ export function RoomBoardCanvas({
     : undefined;
   const zoomOut = onZoomOut;
 
+  // スマホ縦のステップは画面のふちの色を出さない（案 B）。
   const showPresenterViewFrame =
-    (isFollowingPresenterView &&
+    !(isPhoneBoard && phase.kind === "step") &&
+    ((isFollowingPresenterView &&
       !isPresenterViewOwner &&
       presenterViewName !== null) ||
-    (isPresenterViewOwner && isPresenterViewFollowedByOthers);
+      (isPresenterViewOwner && isPresenterViewFollowedByOthers));
 
   const waitingTurnHint = sharingTurnOver
     ? canvasMessages("sharingFinished")
@@ -3006,6 +3008,7 @@ export function RoomBoardCanvas({
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 z-[41] overflow-hidden"
+            data-testid="presenter-view-frame"
           >
             <div
               className="absolute inset-[7px] rounded-lg"

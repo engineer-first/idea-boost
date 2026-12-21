@@ -1334,6 +1334,7 @@
     "followingPresenter": "{name}さんをフォロー中",
     "stopFollowing": "フォローを外す",
     "followPresenter": "発表者をフォロー",
+    "returnToPresentation": "発表に戻る",
     "moveUndoBlocked": "投票シールを離すか、選択を解除すると移動を元に戻せます。",
     "moveRedoBlocked": "投票シールを離すか、選択を解除すると移動をやり直せます。",
     "selectedContent": "確定した内容",

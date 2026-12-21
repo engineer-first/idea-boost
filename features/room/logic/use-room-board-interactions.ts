@@ -31,10 +31,15 @@ import {
   getIdeaMapNoteDisplayMetrics,
   getIdeaMapNoteGeometry,
   getIdeaMapViewportNotePointFromClientPosition,
+  getIdeaMapWorldLayout,
   getIdeaValueFeasibilityMapPointFromClientPosition,
   isIdeaMapViewportStep,
 } from "./idea-value-feasibility-map";
 import type { LiveCamera } from "./live-camera";
+import {
+  findNewlyPresentedNote,
+  ideaMapNoteWorldCenter,
+} from "./presented-note";
 import { type BoardDrag, useBoardDrag } from "./use-board-drag";
 import { type CanvasFitArea, useCanvasCamera } from "./use-canvas-camera";
 import type { CanvasTool } from "./use-canvas-selection";
@@ -390,6 +395,50 @@ export function useRoomBoardInteractions({
     cancelFollowAnimation,
     presenterView,
   ]);
+  // スマホ縦の 2 軸マップの共有では、発表者の視点を追わない代わりに、出た付箋へ読める倍率で寄る。
+  // 自分で盤面を動かすと止まり、「発表に戻る」で最後に出た付箋へ戻る（案 B）。
+  const followsPresentedNotes =
+    isPhoneBoard && usesIdeaMapViewport && sharing?.status === "active";
+  const knownNoteIdsRef = useRef<Set<string> | null>(null);
+  const lastPresentedNoteIdRef = useRef<string | null>(null);
+  const wasFollowingPresentedRef = useRef(isFollowingPresenter);
+  const revealPresentedNote = useCallback(
+    (note: Note) => {
+      followWorldCenter(
+        ideaMapNoteWorldCenter(
+          note,
+          getIdeaMapWorldLayout(ideaMapSizeLevel).plane,
+        ),
+        Math.max(
+          cameraRef.current.zoom,
+          PHONE_READABLE_NOTE_WIDTH / NOTE_WIDTH,
+        ),
+      );
+    },
+    [followWorldCenter, ideaMapSizeLevel, cameraRef],
+  );
+  useEffect(() => {
+    if (!followsPresentedNotes) {
+      knownNoteIdsRef.current = null;
+      lastPresentedNoteIdRef.current = null;
+      return;
+    }
+    const known = knownNoteIdsRef.current;
+    knownNoteIdsRef.current = new Set(notes.map(({ id }) => id));
+    // 入った時点で盤面にある付箋には寄らない。
+    if (known === null) return;
+    const note = findNewlyPresentedNote(known, notes, currentUserId);
+    if (!note) return;
+    lastPresentedNoteIdRef.current = note.id;
+    if (isFollowingPresenterRef.current) revealPresentedNote(note);
+  }, [followsPresentedNotes, notes, currentUserId, revealPresentedNote]);
+  useEffect(() => {
+    const resumed = isFollowingPresenter && !wasFollowingPresentedRef.current;
+    wasFollowingPresentedRef.current = isFollowingPresenter;
+    if (!resumed || !followsPresentedNotes) return;
+    const note = notes.find(({ id }) => id === lastPresentedNoteIdRef.current);
+    if (note) revealPresentedNote(note);
+  }, [isFollowingPresenter, followsPresentedNotes, notes, revealPresentedNote]);
   // フリーボードでは置き場所をアプリが決めるので、書いた付箋が画面の外や書く欄の下に出ることがある。
   // 書いた本人の視点だけを、その付箋が見える所へ 1 回動かす。届く前に受け取りが来ても、届いてから動かす。
   const revealedNoteIdRef = useRef<string | null>(null);
