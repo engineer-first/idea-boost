@@ -19,6 +19,7 @@ import {
 import { ScrollRegion } from "@/components/ui/scroll-region";
 import { getNoteHeight, NOTE_DEFAULT_FONT_SIZE } from "@/contracts/board";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   buildHmwHintQuestion,
   HMW_HINT_GROUPS,
@@ -118,6 +119,7 @@ export function HmwHintCharacter({
       setSubmitting(false);
       setWriting(false);
       onHintOpen?.();
+      if (!open) captureHint("open");
     }
   };
 
@@ -232,6 +234,7 @@ export function HmwHintCharacter({
                             type="button"
                             className={styles.word}
                             onClick={() => {
+                              captureHint("word", hint.id);
                               const text = buildHmwHintQuestion(
                                 decidedIssue,
                                 hint,
@@ -270,6 +273,7 @@ export function HmwHintCharacter({
                   disabled={disabled || pending || submitting || tooLong}
                   onClick={() => {
                     if (submitting) return;
+                    captureHint("use");
                     queuedQuestion.current = question;
                     setSubmitting(true);
                     setWriting(true);
@@ -336,4 +340,13 @@ export function HmwHintCharacter({
       ) : null}
     </div>
   );
+}
+
+/** 問いのヒントを使った数。ワードは種類名（id）だけを送り、課題や問いの文は送らない。 */
+function captureHint(action: "open" | "word" | "use", starter?: string): void {
+  void captureAnalyticsEvent("writing_hint_used", {
+    hint: "hmw-character",
+    action,
+    ...(starter === undefined ? {} : { starter }),
+  });
 }

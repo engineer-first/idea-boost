@@ -1,15 +1,28 @@
 import type { PostHog } from "posthog-js";
-import { getAnalyticsSettings } from "./analytics-config";
+import { getAnalyticsSettings, isAnalyticsHost } from "./analytics-config";
 
 let started: Promise<PostHog | null> | undefined;
+let markStarted: (posthog: PostHog | null) => void = () => {};
+// 始める処理が終わったこと（始まらなかったときも含む）。始める前に起きた操作の計測は、これを待って送る。
+const startedSignal = new Promise<PostHog | null>((resolve) => {
+  markStarted = resolve;
+});
+
+/** 計測を始める処理（startAnalytics）が終わるのを待つ。始まらなかったときは null。 */
+export function analyticsStarted(): Promise<PostHog | null> {
+  return startedSignal;
+}
 
 /**
- * 本番で PostHog のキーが設定されているときだけ、計測を読み込んで始める。
+ * 本番で PostHog のキーが設定されているときだけ、計測を読み込んで始める。管理の画面では始めない。
  * キーが無いビルドでは posthog-js を読み込まない。
  * 何度呼んでも初期化は 1 回で、始めた PostHog（計測しないビルドでは null）を返す。
  */
 export function startAnalytics(): Promise<PostHog | null> {
-  started ??= start();
+  started ??= start().then((posthog) => {
+    markStarted(posthog);
+    return posthog;
+  });
   return started;
 }
 
@@ -20,6 +33,7 @@ async function start(): Promise<PostHog | null> {
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
   });
   if (!settings) return null;
+  if (!isAnalyticsHost(globalThis.location?.hostname ?? "")) return null;
   try {
     const [
       { default: posthog },

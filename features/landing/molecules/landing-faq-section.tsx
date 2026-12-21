@@ -12,6 +12,7 @@ export function LandingFaqSection({ locale = "ja" }: { locale?: AppLocale }) {
     <section
       className={`${styles.theme} py-20 sm:py-28`}
       aria-labelledby="landing-faq"
+      data-analytics-section="faq"
     >
       <h2 id="landing-faq" className={landingHeadingClass}>
         {copy.faq.heading.map((phrase, index) => (

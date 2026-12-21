@@ -21,6 +21,7 @@ import {
   type ServerMessage,
   type ShareReceipt,
 } from "@/contracts/room-protocol";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   addVoteStickerLocally,
   applyServerMessage,
@@ -670,14 +671,18 @@ export function useRoomNotes({
   );
 
   // コメントは楽観しない。書いた中身は付箋の更新（note:updated）で、全員と同じ形で届く。
+  // 書いた数だけを数える（本文・付箋は送らない）。
   const addNoteComment = useCallback(
-    (noteId: string, body: string) =>
-      send({
+    (noteId: string, body: string) => {
+      const sent = send({
         type: "note:comment:add",
         noteId,
         commentId: crypto.randomUUID(),
         body,
-      }),
+      });
+      if (sent !== false) void captureAnalyticsEvent("note_comment_added", {});
+      return sent;
+    },
     [send],
   );
   const deleteNoteComment = useCallback(

@@ -33,6 +33,7 @@ export function LandingHeroSection({
     <section
       className={`${styles.theme} ${styles.hero}`}
       aria-labelledby="landing-heading"
+      data-analytics-section="hero"
     >
       <div className={styles.heroInner}>
         <div className={styles.heroCopy}>

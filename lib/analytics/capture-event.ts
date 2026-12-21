@@ -1,4 +1,5 @@
 import { getAnalyticsSettings } from "./analytics-config";
+import { analyticsStarted } from "./start-analytics";
 
 /** イベントの値に許す形。選んだ項目の種類（英小文字・数字・ハイフン）だけで、本文や名前は通さない。 */
 const TOKEN = /^[a-z0-9-]{1,40}$/;
@@ -20,7 +21,7 @@ export function pickEventProperties(
 
 /**
  * 画面閲覧のほかに、どの操作が選ばれたかを数える。
- * 計測が有効なビルドで、すでに計測が始まっているときだけ送る（キーが無ければ posthog-js を読み込まない）。
+ * 計測が有効なビルドで、計測が始まったら送る（キーが無ければ posthog-js を読み込まない）。
  * 付箋の本文・名前・ID は渡さない。値は pickEventProperties で種類だけに絞る。
  */
 export async function captureAnalyticsEvent(
@@ -35,6 +36,10 @@ export async function captureAnalyticsEvent(
   if (!settings) return;
   try {
     const { default: posthog } = await import("posthog-js");
+    // 計測の読み込みはページの load か 3 秒後（instrumentation-client.ts）。それより前に起きた操作
+    // （LP の 1 画面目・すぐ押されるログインなど）は、読み込みを待ってから送る。
+    // 読み込んでも始まらない（Do Not Track・管理の画面など）ときは送らない。
+    if (!posthog.__loaded) await analyticsStarted();
     if (!posthog.__loaded) return;
     posthog.capture(event, pickEventProperties(properties));
   } catch (error) {

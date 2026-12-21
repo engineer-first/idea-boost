@@ -4,6 +4,7 @@
 // 「props in、コールバック out」だけでデータ層に依存しない。
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 import {
   HMW_GUIDE_HEADING,
@@ -36,14 +37,22 @@ export function HmwTemplatePanel({
             {HMW_TEMPLATE_DESCRIPTION}
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {HMW_TEMPLATES.map((template) => (
+            {HMW_TEMPLATES.map((template, index) => (
               <Button
                 key={template}
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={disabled}
-                onClick={() => onTemplateSelect(template)}
+                onClick={() => {
+                  // 押した数を、何番目の書き出しかだけで数える（文言は送らない）。
+                  void captureAnalyticsEvent("writing_hint_used", {
+                    hint: "hmw-starter",
+                    action: "pick",
+                    starter: `template-${index + 1}`,
+                  });
+                  onTemplateSelect(template);
+                }}
               >
                 {template}
               </Button>

@@ -205,3 +205,29 @@ it("A/B テストの変種がヒーローのコピーを持つときは、見出
   expect(screen.getByText("付箋を出して、")).toBeInTheDocument();
   expect(screen.queryByText(copy.heading[0])).toBeNull();
 });
+
+it("どの場面まで見られたかを数えるため、場面ごとに種類の印を付ける", () => {
+  const { container } = render(
+    <LandingView
+      locale="ja"
+      isLoggedIn={false}
+      entry={getLandingEntry(false)}
+    />,
+  );
+  expect(
+    Array.from(
+      container.querySelectorAll<HTMLElement>("[data-analytics-section]"),
+      (element) => element.dataset.analyticsSection,
+    ),
+  ).toEqual([
+    "hero",
+    "flow",
+    "motto",
+    "grouping",
+    "why",
+    "outcomes",
+    "background",
+    "faq",
+    "closing",
+  ]);
+});

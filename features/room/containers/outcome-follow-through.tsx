@@ -35,18 +35,9 @@ import {
   OutcomeFollowThroughView,
 } from "../organisms/outcome-follow-through-view";
 
-/** 計測するイベント名。本文は送らず、どの欄を保存したかだけを数える。 */
-const SAVE_EVENTS = {
-  steps: "next_step_saved",
-  hypothesis: "hypothesis_saved",
-  "test-card": "test_card_saved",
-  learning: "learning_card_saved",
-  "check-in": "check_in_saved",
-  assumptions: "assumption_map_saved",
-  premortem: "premortem_saved",
-  experiment: "mini_experiment_saved",
-  storyboard: "storyboard_saved",
-} as const satisfies Record<FollowThroughSection, string>;
+/** 保存を数えるイベント名。本文は送らず、どの欄を保存したか（section）だけを数える。
+ * 欄ごとに分けていた（next_step_saved など）が、どれも使われ方が少ないので 1 つにまとめた。 */
+const SAVE_EVENT = "follow_through_saved";
 
 function sameSection(
   a: FollowThroughPlan,
@@ -198,7 +189,7 @@ export function OutcomeFollowThrough({
       }
       accept(attempt.value);
       setFeedback({ section, kind: "saved" });
-      void captureAnalyticsEvent(SAVE_EVENTS[section], { section });
+      void captureAnalyticsEvent(SAVE_EVENT, { section });
       return true;
     } catch {
       setFeedback({ section, kind: "error" });

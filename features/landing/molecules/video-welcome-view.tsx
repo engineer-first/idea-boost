@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { landingLinkClass, landingPaperStyle } from "../logic/landing-styles";
 import { TEAM_CHANNELS } from "../logic/team-channels";
 import landing from "./landing.module.css";
+import { LandingSectionAnalytics } from "./landing-section-analytics";
 import { VideoEntryActions } from "./video-entry-actions";
 import styles from "./video-welcome.module.css";
 
@@ -59,7 +60,7 @@ export function VideoWelcomeView({ startHref }: VideoWelcomeViewProps) {
         />
         Idea Boost
       </p>
-      <div className={styles.body}>
+      <div className={styles.body} data-analytics-section="hero">
         <h1 className={styles.heading}>
           <span className="block">約30分で、</span>
           <span className="block">
@@ -114,7 +115,7 @@ export function VideoWelcomeView({ startHref }: VideoWelcomeViewProps) {
         <VideoEntryActions startHref={startHref} />
         <p className={styles.free}>無料・ブラウザだけ</p>
       </div>
-      <footer className={styles.footer}>
+      <footer className={styles.footer} data-analytics-section="footer">
         <a
           href={PRODUCT_X_URL}
           target="_blank"
@@ -128,6 +129,7 @@ export function VideoWelcomeView({ startHref }: VideoWelcomeViewProps) {
           プライバシー
         </Link>
       </footer>
+      <LandingSectionAnalytics />
     </main>
   );
 }

@@ -16,6 +16,11 @@ import { buildNote } from "@/contracts/room-protocol.fixture";
 import { applyMovePreviewPositions } from "./use-peer-note-moves";
 import { useRoomNotes } from "./use-room-notes";
 
+const { captureAnalyticsEvent } = vi.hoisted(() => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 // 盤面に出る付箋。ほかの人の移動の途中位置は、盤面が購読して確定の付箋へ重ねる。
 function shownNotes(current: ReturnType<typeof useRoomNotes>) {
   return applyMovePreviewPositions(current.notes, current.movePreviews.get());
@@ -622,6 +627,11 @@ describe("useRoomNotes", () => {
       commentId: expect.stringMatching(/^[0-9a-f-]{36}$/),
       body: "補足です",
     });
+    // 書いた数だけを数え、本文は送らない。
+    expect(captureAnalyticsEvent).toHaveBeenCalledExactlyOnceWith(
+      "note_comment_added",
+      {},
+    );
     act(() => result.current.deleteNoteComment(STICKER_ID));
     expect(send).toHaveBeenLastCalledWith({
       type: "note:comment:delete",

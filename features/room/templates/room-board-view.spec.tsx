@@ -19,6 +19,12 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
+
+const { captureAnalyticsEvent } = vi.hoisted(() => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 import { Toaster } from "@/components/ui/sonner";
 import { getNoteHeight } from "@/contracts/board";
 import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
@@ -8725,6 +8731,27 @@ describe("付箋のコメント", () => {
     expect(remove).toHaveLength(1);
     fireEvent.click(remove[0] as HTMLElement);
     expect(props.onNoteCommentDelete).toHaveBeenCalledExactlyOnceWith(MINE.id);
+  });
+
+  it("コメントを開いた数を、読むために開いたか書くために開いたかだけで数える（本文は送らない）", () => {
+    captureAnalyticsEvent.mockClear();
+    setupComments();
+    fireEvent.click(screen.getByRole("button", { name: "コメント 2 件" }));
+    expect(captureAnalyticsEvent).toHaveBeenCalledExactlyOnceWith(
+      "note_comment_opened",
+      { mode: "read" },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "コメント" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "付箋 2 にコメントを書く" }),
+    );
+    expect(captureAnalyticsEvent).toHaveBeenLastCalledWith(
+      "note_comment_opened",
+      { mode: "write" },
+    );
+    expect(JSON.stringify(captureAnalyticsEvent.mock.calls)).not.toContain(
+      "通学中の話です",
+    );
   });
 
   it("印から開いて書く欄に入ったあとでも、同じ印を押すと閉じる", () => {

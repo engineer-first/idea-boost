@@ -5,6 +5,11 @@ import { getNoteHeight, NOTE_DEFAULT_FONT_SIZE } from "@/contracts/board";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { HmwHintCharacter } from "./hmw-hint-character";
 
+const { captureAnalyticsEvent } = vi.hoisted(() => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 async function openHints() {
   await userEvent.click(
     screen.getByRole("button", { name: "問いのヒントを開く" }),
@@ -294,5 +299,35 @@ describe("キャラクターの問いヒント", () => {
     expect(
       within(dialog).getByRole("button", { name: "この問いにする" }),
     ).toBeDisabled();
+  });
+
+  it("開いた・ワードを選んだ・使ったを数え、ワードは種類名だけで、課題や問いの文は送らない", async () => {
+    captureAnalyticsEvent.mockClear();
+    render(
+      <HmwHintCharacter
+        decidedIssue="忘れ物が多い"
+        onUseQuestion={vi.fn()}
+        showNudge
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "問いのヒント" }));
+    const dialog = screen.getByRole("dialog", { name: "問いのヒント" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "楽しみ" }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /この問いにする/ }),
+    );
+    expect(captureAnalyticsEvent.mock.calls).toEqual([
+      ["writing_hint_used", { hint: "hmw-character", action: "open" }],
+      [
+        "writing_hint_used",
+        { hint: "hmw-character", action: "word", starter: "enjoy" },
+      ],
+      ["writing_hint_used", { hint: "hmw-character", action: "use" }],
+    ]);
+    expect(JSON.stringify(captureAnalyticsEvent.mock.calls)).not.toContain(
+      "忘れ物",
+    );
   });
 });

@@ -12,7 +12,11 @@ const KINDS = ["question", "deadline", "decide"] as const;
 export function LandingWhySection({ locale = "ja" }: { locale?: AppLocale }) {
   const { why } = getLandingContent(locale).landingCopy;
   return (
-    <section className={styles.whyBand} aria-labelledby="landing-why">
+    <section
+      className={styles.whyBand}
+      aria-labelledby="landing-why"
+      data-analytics-section="why"
+    >
       <div className={styles.inner}>
         <h2 id="landing-why" className={styles.sectionHeading}>
           <LandingPhrases phrases={why.heading} locale={locale} />

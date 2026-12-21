@@ -7,6 +7,11 @@ import {
 } from "../logic/idea-guide-content";
 import { IdeaGuidePanel } from "./idea-guide-panel";
 
+const { captureAnalyticsEvent } = vi.hoisted(() => ({
+  captureAnalyticsEvent: vi.fn(),
+}));
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 describe("IdeaGuidePanel", () => {
   it("見出しは問いに答える方法を書くよう促す", () => {
     render(<IdeaGuidePanel onHintSelect={vi.fn()} />);
@@ -70,5 +75,19 @@ describe("IdeaGuidePanel", () => {
     );
     expect(screen.getByText(IDEA_GUIDE_EXAMPLES[0])).toBeVisible();
     expect(onHintSelect).not.toHaveBeenCalled();
+  });
+
+  it("書き出しを押した数を、何番目の書き出しかだけで数える（入れた文は送らない）", async () => {
+    captureAnalyticsEvent.mockClear();
+    render(<IdeaGuidePanel onHintSelect={vi.fn()} />);
+    await userEvent.click(
+      within(
+        screen.getByRole("group", { name: "書き出しを選ぶ" }),
+      ).getAllByRole("button")[1] as HTMLElement,
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledExactlyOnceWith(
+      "writing_hint_used",
+      { hint: "idea-starter", action: "pick", starter: "hint-2" },
+    );
   });
 });

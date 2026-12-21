@@ -35,6 +35,8 @@ export type LoginCardProps = {
   isConfigured: boolean;
   showDevAuth: boolean;
   googleAction: (formData: FormData) => void | Promise<void>;
+  /** 入り方（Google・ゲスト）を押したとき。計測に使う。 */
+  onMethodChoose?: (method: "google" | "guest") => void;
   passwordAction: (
     previousState: DevAuthState,
     formData: FormData,
@@ -55,6 +57,7 @@ export function LoginCard({
   showDevAuth,
   googleAction,
   passwordAction,
+  onMethodChoose,
 }: LoginCardProps) {
   const t = useTranslations("app.login");
   const [step, setStep] = useState<"choice" | "guest">("choice");
@@ -129,7 +132,10 @@ export function LoginCard({
 
         {step === "choice" ? (
           <div className="space-y-4">
-            <form action={googleAction}>
+            <form
+              action={googleAction}
+              onSubmit={() => onMethodChoose?.("google")}
+            >
               <button
                 type="submit"
                 disabled={!isConfigured}
@@ -158,7 +164,10 @@ export function LoginCard({
                   disabled={!isConfigured}
                   className={startButtonClassName}
                   ref={guestButtonRef}
-                  onClick={() => setStep("guest")}
+                  onClick={() => {
+                    onMethodChoose?.("guest");
+                    setStep("guest");
+                  }}
                 >
                   <UserRound
                     aria-hidden="true"

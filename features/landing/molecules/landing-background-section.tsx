@@ -19,6 +19,7 @@ export function LandingBackgroundSection({
     <section
       className={`${styles.theme} ${styles.background}`}
       aria-labelledby="landing-background"
+      data-analytics-section="background"
     >
       <h2 id="landing-background" className={landingHeadingClass}>
         {background.heading}

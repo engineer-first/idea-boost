@@ -215,7 +215,7 @@ export function useRoomState(options: {
   // ref を同期更新して、連続メッセージ（再レンダー前）でも最新 members を
   // 引けるようにする（member_left の名前解決に必要）。
   const membersRef = useRef<Member[]>(options.initialMembers);
-  // 計測で同じステップを2度数えないよう、最後に見たステップを持つ（入り直しの snapshot でも合わせる）。
+  // 計測で同じステップを2度数えないよう、最後に数えたステップ（phase:updated で知ったもの）を持つ。
   const stepKeyRef = useRef(roomStepKey(options.initialPhase));
   // 完了は1つの画面で1度だけ数える（同時に押すと公開の知らせが2通届くことがある）。
   const completedCountedRef = useRef(false);
@@ -226,9 +226,9 @@ export function useRoomState(options: {
       const nextMembers = applyMemberServerMessage(membersRef.current, message);
       membersRef.current = nextMembers;
       setMembers(nextMembers);
-      // どのステップまで進んだか・完了したかを数える。入り直し（snapshot）は数えず、今のステップだけ合わせる。
-      if (message.type === "snapshot")
-        stepKeyRef.current = roomStepKey(message.phase);
+      // どのステップまで進んだか・完了したかを数える。入り直し（snapshot）は数えない。
+      // snapshot で鍵を合わせてはいけない。サーバーはステップを進めるとき、新しいステップの snapshot を
+      // 送り直してから phase:updated を配るため、合わせると進行がすべて「同じステップ」に見えて数えられない。
       if (message.type === "phase:updated") {
         const key = roomStepKey(message.phase);
         if (key !== stepKeyRef.current) {

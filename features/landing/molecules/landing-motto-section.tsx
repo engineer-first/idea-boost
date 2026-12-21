@@ -17,7 +17,11 @@ const KINDS = ["write", "react", "vote"] as const;
 export function LandingMottoSection({ locale = "ja" }: { locale?: AppLocale }) {
   const { motto } = getLandingContent(locale).landingCopy;
   return (
-    <section className={styles.band} aria-labelledby="landing-motto">
+    <section
+      className={styles.band}
+      aria-labelledby="landing-motto"
+      data-analytics-section="motto"
+    >
       <div className={styles.inner}>
         <h2
           id="landing-motto"
