@@ -2814,73 +2814,64 @@ describe("狭い画面の次へ", () => {
   });
 });
 
-describe("スマホ縦の「次のステップへ」（引き上げて進む）", () => {
-  beforeEach(() => {
-    window.localStorage.setItem("gesture-hint-seen:pull-advance", "1");
-  });
-  afterEach(() => {
-    window.localStorage.removeItem("gesture-hint-seen:pull-advance");
-  });
-
-  it("右上のボタンの代わりに、下端のつまみに「次へ」と出し、引き上げると進める", () => {
+describe("スマホ縦の上の帯（案 B）", () => {
+  it("PC と同じステップの並びと右端の「→」を上に置き、押すと確かめずに進める", () => {
     mockPhoneWidth();
     const onNextPhase = vi.fn();
     setup({ phase: buildPhaseStep(3, 3), onNextPhase });
-    expect(
-      within(screen.getByTestId("board-control-hud")).queryByRole("button", {
-        name: "次のステップへ",
-      }),
-    ).not.toBeInTheDocument();
-    const handle = screen.getByRole("button", {
-      name: "次のステップへ",
-    });
-    expect(handle).toHaveTextContent("引き上げて 次へ");
-    fireEvent.pointerDown(handle, {
-      pointerId: 1,
-      button: 0,
-      clientX: 200,
-      clientY: 840,
-    });
-    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 200, clientY: 740 });
-    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 200, clientY: 740 });
+    const bar = screen.getByTestId("board-phone-step-bar");
+    expect(within(bar).getByTestId("phase-step-trail")).toBeInTheDocument();
+    fireEvent.click(
+      within(bar).getByRole("button", { name: "次のステップへ" }),
+    );
     expect(onNextPhase).toHaveBeenCalledOnce();
+    expect(screen.queryByText("引き上げて 次へ")).not.toBeInTheDocument();
   });
 
-  it("つまみを押すと確かめてから進める", () => {
+  it("参加者の顔と自分の AI の入口は出さない", () => {
     mockPhoneWidth();
-    const onNextPhase = vi.fn();
-    setup({ phase: buildPhaseStep(3, 3), onNextPhase });
-    fireEvent.click(screen.getByRole("button", { name: "次のステップへ" }));
-    expect(onNextPhase).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "進む" }));
-    expect(onNextPhase).toHaveBeenCalledOnce();
-  });
-
-  it("予告の間は、つまみを引いても進めない", () => {
-    mockPhoneWidth();
-    const onNextPhase = vi.fn();
-    setup({
-      phase: buildPhaseStep(3, 3),
-      onNextPhase,
-      advanceNoticeActive: true,
-    });
-    const handle = screen.getByRole("button", {
-      name: "次のステップへ",
-    });
-    fireEvent.pointerDown(handle, {
-      pointerId: 1,
-      button: 0,
-      clientX: 200,
-      clientY: 840,
-    });
-    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 200, clientY: 740 });
-    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 200, clientY: 740 });
-    expect(onNextPhase).not.toHaveBeenCalled();
-  });
-
-  it("広い幅ではつまみを出さない", () => {
     setup({ phase: buildPhaseStep(3, 3) });
-    expect(screen.queryByTestId("pull-to-advance")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /参加者/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /AI をつなぐ/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("参加者一覧は「…」のメニューから開ける", async () => {
+    mockPhoneWidth();
+    setup({ phase: buildPhaseStep(3, 3) });
+    fireEvent.click(
+      screen.getByRole("button", { name: "ルームメニューを開く" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /^参加者 / }));
+    expect(
+      await screen.findByRole("dialog", { name: "参加者一覧" }),
+    ).toBeInTheDocument();
+  });
+
+  it("自分の発表の番は、「→」の場所に「次の人へ」を出し、発表の順番の帯は出さない", () => {
+    mockPhoneWidth();
+    const onSharingAdvance = vi.fn();
+    setup({
+      phase: buildPhaseStep(2),
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+      onSharingAdvance,
+    });
+    const bar = screen.getByTestId("board-phone-step-bar");
+    fireEvent.click(within(bar).getByRole("button", { name: /次の人へ/ }));
+    expect(onSharingAdvance).toHaveBeenCalledWith("done");
+    expect(
+      screen.queryByRole("button", { name: "発表者と全体の順番を確認" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("広い幅では上の帯を出さない", () => {
+    setup({ phase: buildPhaseStep(3, 3) });
+    expect(
+      screen.queryByTestId("board-phone-step-bar"),
+    ).not.toBeInTheDocument();
   });
 });
 

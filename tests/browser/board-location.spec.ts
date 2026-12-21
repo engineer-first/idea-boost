@@ -8,7 +8,7 @@ import {
   expect,
   test,
 } from "vitest";
-import { checksWidth, includeMobile, sizes, widths } from "./viewports";
+import { checksWidth, sizes, widths } from "./viewports";
 
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;
@@ -100,7 +100,8 @@ test.each([
   },
 );
 
-test.each(sizes([768, 1024], [390, 844]))(
+// スマホ縦は現在地の札を出さず、上の帯にステップの並びを出す（案 B）ので、札の検査は 640px 以上で回す。
+test.each(sizes([768, 1024]))(
   "%i×%iで全14工程とも表示幅ごとの高さを保ち、進み具合の線を出さない",
   async (width, height) => {
     await page.setViewportSize({ width, height });
@@ -116,47 +117,8 @@ test.each(sizes([768, 1024], [390, 844]))(
         const trigger = page.getByTestId("board-location-trigger");
         // 左上の現在地カードの下段にあった全工程の進み具合の線は出さない（2026-12-17 オーナーの指摘）。
         expect(await trigger.getByRole("progressbar").count()).toBe(0);
-        if (width < 640) {
-          // スマホ縦は画面の上端をタイマーのゲージに使う。
-          const gauge = await page.getByTestId("timer-gauge").boundingBox();
-          expect(gauge?.y).toBe(0);
-          expect(gauge?.width).toBe(width);
-        }
       }
     }
-  },
-);
-
-test.each(sizes([542, 618], [390, 844]))(
-  "%i×%iでも現在地の位置と幅を保って直下に手順を開く",
-  async (width, height) => {
-    await page.setViewportSize({ width, height });
-    await open("room-roomboardlayout--phase-2-step-1");
-    const trigger = page.getByRole("button", { name: /現在地/ });
-    const card = page.getByTestId("board-location-card");
-    // スマホ縦の札は開くと流れを読める幅に広がるので、入口の位置（左上）だけを保つ。
-    const place = async () => {
-      const box = await trigger.boundingBox();
-      return width < 640 ? { x: box?.x, y: box?.y } : box;
-    };
-    const before = await trigger.boundingBox();
-    const beforePlace = await place();
-    await trigger.click();
-    expect(await place()).toEqual(beforePlace);
-    const expanded = await card.boundingBox();
-    expect(expanded).not.toBeNull();
-    expect(expanded?.y).toBe((before?.y ?? 0) - 1);
-    expect(expanded?.height).toBeGreaterThan(before?.height ?? 0);
-    await page.getByRole("tab", { name: /アイデア/ }).click();
-    await reachable(
-      page
-        .getByRole("list", { name: "このフェーズの全手順" })
-        .locator("li")
-        .last(),
-    );
-    expect(await place()).toEqual(beforePlace);
-    await trigger.click();
-    expect(await trigger.boundingBox()).toEqual(before);
   },
 );
 
@@ -165,7 +127,7 @@ test("画面を狭めても現在地は横に広がらず、開いた詳細も�
   const card = page.getByTestId("board-location-card");
   const trigger = page.getByRole("button", { name: /現在地/ });
   let previousWidth = Number.POSITIVE_INFINITY;
-  for (const width of widths(899, 768, 640, 639, 637, 542, 390)) {
+  for (const width of widths(899, 768, 640)) {
     await page.setViewportSize({ width, height: 618 });
     const compact = await card.boundingBox();
     expect(compact).not.toBeNull();
@@ -174,26 +136,14 @@ test("画面を狭めても現在地は横に広がらず、開いた詳細も�
     await reachable(trigger);
     const before = await trigger.boundingBox();
     await trigger.click();
-    if (width < 640) {
-      // スマホ縦の札は小さいので、開いた流れは読める幅に広げ、入口の位置だけを保つ。
-      const opened = await trigger.boundingBox();
-      expect({ x: opened?.x, y: opened?.y }).toEqual({
-        x: before?.x,
-        y: before?.y,
-      });
-      expect((await card.boundingBox())?.width).toBeGreaterThanOrEqual(
-        previousWidth,
-      );
-    } else {
-      expect(await trigger.boundingBox()).toEqual(before);
-      expect((await card.boundingBox())?.width).toBe(previousWidth);
-    }
+    expect(await trigger.boundingBox()).toEqual(before);
+    expect((await card.boundingBox())?.width).toBe(previousWidth);
     await reachable(page.getByTestId("board-current-step"));
     await trigger.click();
   }
 });
 
-test.each(sizes([768, 1024], [390, 844]))(
+test.each(sizes([768, 1024]))(
   "%i×%iで2状態・3フェーズ・長い作業名・一覧・閉じた後の操作へ到達できる",
   async (width, height) => {
     await page.setViewportSize({ width, height });
@@ -257,13 +207,8 @@ test.each(sizes([768, 1024], [390, 844]))(
       true,
     );
     expect(await page.getByTestId("step-guide").count()).toBe(0);
-    // スマホ縦は右上のボタンの代わりに、下端のつまみで進む。
     await reachable(
-      width < 640
-        ? page
-            .getByTestId("pull-to-advance")
-            .getByRole("button", { name: "次のステップへ" })
-        : page.getByRole("button", { name: "次のステップへ", exact: true }),
+      page.getByRole("button", { name: "次のステップへ", exact: true }),
     );
     await open("room-roomboardlayout--phase-3-step-1");
     const hint = page.getByRole("button", {
@@ -335,48 +280,10 @@ test("キーボードで3フェーズを直接閲覧し、上の入口とEscape�
   expect(await trigger.getAttribute("aria-expanded")).toBe("false");
 });
 
-test.skipIf(!includeMobile)(
-  "手順一覧にキーボードフォーカスが見え、短い画面でも末尾までスクロールできる",
-  async () => {
-    await page.setViewportSize({ width: 360, height: 320 });
-    await open("room-roomboardlayout--phase-3-step-3");
-    const trigger = page.getByRole("button", { name: /現在地/ });
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    const panel = page.getByRole("tabpanel");
-    expect(await panel.evaluate((el) => el === document.activeElement)).toBe(
-      true,
-    );
-    const outline = await panel.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return {
-        style: style.outlineStyle,
-        width: parseFloat(style.outlineWidth),
-      };
-    });
-    expect(outline.style).toBe("solid");
-    expect(outline.width).toBeGreaterThanOrEqual(2);
-    await page.keyboard.press("End");
-    await expect
-      .poll(() => panel.evaluate((el) => el.scrollTop))
-      .toBeGreaterThan(0);
-    await reachable(panel.getByRole("listitem").last());
-    await page.keyboard.press("Escape");
-    expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(
-      true,
-    );
-  },
-);
-
 test.each(
-  (
-    [
-      [768, 1024, "auth-required"],
-      [390, 844, "auth-required"],
-    ] as const
-  ).filter(([width]) => checksWidth(width)),
+  ([[768, 1024, "auth-required"]] as const).filter(([width]) =>
+    checksWidth(width),
+  ),
 )(
   "%i×%iの%sでも接続案内とマイ付箋を保って現在地と全手順へ到達できる",
   async (width, height, state) => {
@@ -477,26 +384,6 @@ test.each(sizes([768, 1024]))(
   },
 );
 
-// 高さが小さいときも、展開中のタブと上の閉じる入口を下部HUDが覆わない。
-test.skipIf(!includeMobile).each([3, 4, 5])(
-  "360×320の3-%iでも現在地の直下の手順と上の開閉操作へ到達できる",
-  async (step) => {
-    await page.setViewportSize({ width: 360, height: 320 });
-    await open(`room-roomboardlayout--phase-3-step-${step}`);
-    const trigger = page.getByRole("button", { name: /現在地/ });
-    await trigger.click();
-    for (const tab of await page.getByRole("tab").all()) await reachable(tab);
-    await reachable(
-      page
-        .getByRole("list", { name: "このフェーズの全手順" })
-        .locator("li")
-        .last(),
-    );
-    await reachable(trigger);
-    await trigger.click();
-  },
-);
-
 const nextLabels = [
   ["共有", "整理", "投票", "決定", "問い"],
   ["共有", "投票", "決定", "アイデア"],
@@ -582,7 +469,9 @@ test.each(sizes([1280, 800], [768, 1024], [390, 844]))(
     await page.evaluate(() => document.fonts.ready);
     const restart = page
       .getByTestId(
-        width >= 900 ? "phase-step-trail-restart" : "board-location-restart",
+        width >= 900 || width < 640
+          ? "phase-step-trail-restart"
+          : "board-location-restart",
       )
       .first();
     await restart.waitFor();
@@ -602,7 +491,7 @@ test.each(sizes([1280, 800], [768, 1024], [390, 844]))(
     expect(await colors()).toEqual({
       background: "rgb(255, 255, 255)",
       border: primary,
-      borderWidth: width >= 900 ? "2px" : "1px",
+      borderWidth: width >= 900 || width < 640 ? "2px" : "1px",
       color: primary,
       icon: primary,
     });

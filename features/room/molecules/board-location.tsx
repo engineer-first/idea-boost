@@ -30,6 +30,8 @@ export type BoardLocationProps = {
   // 中央のステップバーが出る広い画面（900px 以上）では、現在のステップ・全体の流れ・進め方を
   // ステップバーから開けるので、重ねて示さないよう現在地カードごと出さない。
   narrowOnly?: boolean;
+  /** スマホ縦の上の帯（案 B）は、ステップの並びを帯に出すので、ここはヒントのボタンだけにする。 */
+  actionOnly?: boolean;
   // 渡したときは、現在地ボタンの左に「↶ 個人」を並べ、押して個人に戻って書き足せる（確認つき）。
   // 広い画面のステップバーの「↶ 個人」と同じ操作を、ステップバーを出さない画面で上部に置く（#2036）。
   restartWriting?: PhaseStepTrailRestartWriting;
@@ -40,6 +42,7 @@ export function BoardLocation({
   outcomePublished = false,
   action,
   narrowOnly = false,
+  actionOnly = false,
   restartWriting,
 }: BoardLocationProps) {
   const t = useTranslations("app.boardLocation");
@@ -134,6 +137,16 @@ export function BoardLocation({
       : title;
   // フリーボードは 3 つのフェーズを通らず、名前だけの札は役に立たないので出さない（2026-12-12 のオーナーの指摘）。
   if (phase.kind === "free") return null;
+  if (actionOnly)
+    return action ? (
+      <div className={styles.slot} data-testid="board-location-slot">
+        <div className={`${styles.card} board-hud`} data-state="compact">
+          <div className={`${styles.row} h-full`}>
+            <span className={styles.action}>{action}</span>
+          </div>
+        </div>
+      </div>
+    ) : null;
   return (
     <div
       className={styles.slot}

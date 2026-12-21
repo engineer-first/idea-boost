@@ -6,7 +6,6 @@ import { buildPhaseStep } from "@/contracts/phase.fixture";
 import { AdvanceNoticeBand } from "./advance-notice-band";
 import { BoardFlowSteps } from "./board-flow-steps";
 import { BoardLocation } from "./board-location";
-import { DecideNoteSheet } from "./decide-note-sheet";
 import { PhaseStepTrail } from "./phase-step-trail";
 import { RunoffStartButton } from "./runoff-start-button";
 import { SkippedStepsProvider } from "./skipped-steps-context";
@@ -93,31 +92,6 @@ describe("外したステップのボード上の扱い", () => {
       ),
     );
     expect(screen.getByRole("button", { name: "決選投票" })).toBeEnabled();
-  });
-
-  it("スマホの決定のシートでも、投票を外したフェーズでは票の数を出さない", () => {
-    const sheet = (
-      <DecideNoteSheet
-        phaseNumber={1}
-        votePhase={1}
-        note={{
-          color: "yellow",
-          content: "課題",
-          subjectiveCount: 0,
-          objectiveCount: 0,
-        }}
-        disabled={false}
-        onDecide={vi.fn()}
-        onClose={vi.fn()}
-      />
-    );
-    const { unmount } = render(sheet);
-    expect(screen.getByTestId("decide-note-sheet-votes")).toBeInTheDocument();
-    unmount();
-    render(withSkipped(sheet));
-    expect(
-      screen.queryByTestId("decide-note-sheet-votes"),
-    ).not.toBeInTheDocument();
   });
 
   it("投票を外したフェーズの決め方の図は、見本の付箋に票の数を出さない", () => {

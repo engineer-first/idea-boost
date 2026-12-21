@@ -1971,7 +1971,7 @@ export function RoomBoardCanvas({
   // マウスで重ねている候補。タッチの pointerenter はタップの瞬間だけなので、はんこのカーソルは出さない。
   const [adoptionHoverIsTouch, setAdoptionHoverIsTouch] = useState(false);
   // タブレット（スマホ縦より広いタッチ）は重ねて見る手段が無いので、1 回目のタップで
-  // はんこを置いて示し、同じ付箋をもう一度タップすると決める。スマホ縦は下のシートで決める。
+  // はんこを置いて示し、同じ付箋をもう一度タップすると決める。スマホ縦は PC と同じく 1 回のタップで決める。
   const [touchArmedNoteId, setTouchArmedNoteId] = useState<string | null>(null);
   // 置いた付箋が除外された・道具を手のひらにした・切断したなど、押せなくなったら置いた状態を捨てる。
   // 戻ったときに 1 回のタップで決まらないよう、表示を隠すだけでなく状態ごと消す。

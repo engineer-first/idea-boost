@@ -54,7 +54,7 @@ describe.skipIf(!includeMobile).each([
   [430, 932],
 ])("%i×%i", (width, height) => {
   test.each(STEPS)(
-    "フェーズ%i Step %i で先生は現在地の右の小さなボタンになり、タイマーが現在地・決定事項に重ならない",
+    "フェーズ%i Step %i でヒントは上の帯の下の小さなボタンになり、タイマーが上の帯・決定事項に重ならない",
     async (phase, step) => {
       await page.setViewportSize({ width, height });
       await page.goto(
@@ -65,13 +65,14 @@ describe.skipIf(!includeMobile).each([
       await page.evaluate(() => document.fonts.ready);
       // スマホ縦では盤面の上に吹き出しの段を作らず、ヒントと進め方はボタンからシートで出す。
       expect(await page.getByTestId("board-character").count()).toBe(0);
+      // スマホ縦は現在地の札の代わりに、PC と同じステップの並びを上の帯に出す（案 B）。
       const hint = await box("board-hint-button");
-      const location = await box("board-location-card");
-      expect(hint.x + hint.width).toBeLessThanOrEqual(
-        location.x + location.width + 1,
-      );
+      const stepBar = await box("board-phone-step-bar");
+      expect(overlaps(hint, stepBar), "hint").toBe(false);
+      expect(hint.x).toBeGreaterThanOrEqual(0);
+      expect(hint.x + hint.width).toBeLessThanOrEqual(width);
       const timer = await box("timer-gauge");
-      expect(overlaps(timer, location), "location").toBe(false);
+      expect(overlaps(timer, stepBar), "step bar").toBe(false);
       const references = page.getByTestId("board-context-references");
       if (await references.count()) {
         for (const chip of await references.locator(":scope > *").all()) {

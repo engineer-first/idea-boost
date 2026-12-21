@@ -290,3 +290,14 @@
     animation: none;
   }
 }
+
+/* スマホ縦の上の帯（案 B）は、右端の「→」「次の人へ」の分だけステップの間を詰める。 */
+@media (width < 640px) {
+  .embedded .steps {
+    gap: 8px;
+  }
+  .embedded .step + .step::before {
+    left: -10px;
+    width: 8px;
+  }
+}

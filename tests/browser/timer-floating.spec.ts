@@ -439,8 +439,13 @@ test.each(widths(1280, 900, 640, 390))(
       const controls = page.getByTestId("board-control-hud");
       // 戻る操作は上部に置く。広い画面はステップバーの「個人」、ステップバーを出さない
       // 狭い画面は左上の現在地の左端の「個人」（#2036）。下部には出さない。
+      // スマホ縦は上の帯のステップの並び（案 B）。
       const progress = page.getByTestId(
-        width >= 900 ? "board-step-bar" : "board-location-card",
+        width >= 900
+          ? "board-step-bar"
+          : width < 640
+            ? "board-phone-step-bar"
+            : "board-location-card",
       );
       expect(
         await page
@@ -451,11 +456,11 @@ test.each(widths(1280, 900, 640, 390))(
       await controls.waitFor();
       expect(await page.getByTestId("timer-floating").count()).toBe(0);
       // 次へは、広い画面では中央のステップの部品の矢印に置く（#1680）。
-      // スマホ縦は右上のボタンの代わりに、下端のつまみで進む。
+      // スマホ縦は上の帯の右端の「→」で進む（案 B）。
       const next =
         width < 640
           ? page
-              .getByTestId("pull-to-advance")
+              .getByTestId("board-phone-step-bar")
               .getByRole("button", { name: "次のステップへ" })
           : (width >= 900
               ? page.getByTestId("board-step-bar")
@@ -472,7 +477,7 @@ test.each(widths(1280, 900, 640, 390))(
         const r = await b.boundingBox();
         // ステップバーの「個人」は、ほかのステップと同じ高さ（30px）のまま押せるようにする。
         expect(r?.height).toBeGreaterThanOrEqual(
-          width >= 900 && b !== next ? 30 : 40,
+          (width >= 900 || width < 640) && b !== next ? 30 : 40,
         );
         expect(r?.x).toBeGreaterThanOrEqual(0);
         expect(r ? r.x + r.width : Infinity).toBeLessThanOrEqual(width);

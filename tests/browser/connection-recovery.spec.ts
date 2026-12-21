@@ -216,12 +216,21 @@ for (const width of widths(390, 640, 768, 900, 1024, 1280, 1440)) {
       );
       expect(await notice.textContent()).toContain("再接続中");
       const noticeBox = await notice.boundingBox();
+      // スマホ縦は上の帯（ステップの並びと「→」）の下に案内を出し、「…」はその下の段に置く（案 B）。
       const controlsBox = await page
-        .getByTestId("board-control-hud")
+        .getByTestId(width < 640 ? "board-phone-step-bar" : "board-control-hud")
         .boundingBox();
       expect(noticeBox?.y).toBeGreaterThanOrEqual(
         (controlsBox?.y ?? Infinity) + (controlsBox?.height ?? 0),
       );
+      if (width < 640) {
+        const menuBox = await page
+          .getByTestId("board-control-hud")
+          .boundingBox();
+        expect(menuBox?.y).toBeGreaterThanOrEqual(
+          (noticeBox?.y ?? Infinity) + (noticeBox?.height ?? 0),
+        );
+      }
       expect(noticeBox?.x).toBeGreaterThanOrEqual(0);
       expect(
         (noticeBox?.x ?? Infinity) + (noticeBox?.width ?? 0),

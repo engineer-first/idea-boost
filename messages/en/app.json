@@ -2278,16 +2278,6 @@
     "later": "Later",
     "hint": "Drag the card and its shadow on the map moves the same distance. Let go to place it there. Flick down to leave it for later."
   },
-  "pullToAdvance": {
-    "label": "Pull up for next step",
-    "release": "Release for next step",
-    "name": "Next step",
-    "confirmTitle": "Move on to the next step?",
-    "confirmDescription": "Everyone will see a {seconds}-second notice before the room moves on.",
-    "confirm": "Move on",
-    "cancel": "Cancel",
-    "hint": "↑ Pull up, or tap to confirm"
-  },
   "freeBoard": {
     "mindMap": {
       "center": "Theme",
