@@ -7413,33 +7413,52 @@ describe("スマホ縦のマイ付箋（下のシートと「出す」）", () =
     clickNote(within(list).getByTestId("note-card"));
   }
 
-  it("自分の番に選んだマイ付箋を「この付箋を出す」で盤面へ出す", () => {
+  it("自分の番は、シートの代わりに下へ並べた自分の付箋を押すと盤面へ出す（案 B）", () => {
     mockPhoneWidth();
     const onPublish = setupOwnTurn();
-    expect(
-      screen.queryByRole("button", { name: "この付箋を出す" }),
-    ).not.toBeInTheDocument();
-    selectPrivateNote();
-    fireEvent.click(screen.getByRole("button", { name: "この付箋を出す" }));
+    expect(screen.queryByTestId("private-notes-dock")).not.toBeInTheDocument();
+    expect(screen.queryByText("自分だけに表示")).not.toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByTestId("phone-own-notes-strip")).getByRole("button", {
+        name: "「出したい付箋」を出す",
+      }),
+    );
     expect(onPublish).toHaveBeenCalledWith("private-1");
-    // 出した付箋を選んだままにせず、盤面の付箋の操作シートを重ねて開かない。
+  });
+
+  it("聞く番は自分の付箋もシートも出さない（案 B）", () => {
+    mockPhoneWidth();
+    setupOwnTurn(vi.fn(), 1);
+    expect(screen.queryByTestId("private-notes-dock")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "この付箋を出す" }),
+      screen.queryByTestId("phone-own-notes-strip"),
     ).not.toBeInTheDocument();
   });
 
-  it("自分の番でなければ「この付箋を出す」を出さない", () => {
+  // 2 軸マップの共有（3-2）の自分の番は、置き先を選ぶので今のまま下のシートで見る。
+  function setupMapOwnTurn() {
+    setup({
+      phase: buildPhaseStep(2, 3),
+      notes: [],
+      interactions: buildInteractions([], [privateNote]),
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+    });
+  }
+
+  it("2 軸マップの共有（3-2）も、聞く番はマイ付箋のシートを出さない", () => {
     mockPhoneWidth();
-    setupOwnTurn(vi.fn(), 1);
-    selectPrivateNote();
-    expect(
-      screen.queryByRole("button", { name: "この付箋を出す" }),
-    ).not.toBeInTheDocument();
+    setup({
+      phase: buildPhaseStep(2, 3),
+      notes: [],
+      interactions: buildInteractions([], [privateNote]),
+      sharing: buildSharingState({ status: "active", currentIndex: 1 }),
+    });
+    expect(screen.queryByTestId("private-notes-dock")).not.toBeInTheDocument();
   });
 
   it("マイ付箋の欄は下のシートになり、少しだけ見せる・全部見せるを切り替えられる", () => {
     mockPhoneWidth();
-    setupOwnTurn();
+    setupMapOwnTurn();
     const toolbar = screen.getByTestId("private-notes-toolbar");
     expect(toolbar).toHaveAttribute("data-sheet", "true");
     const toggle = within(toolbar).getByRole("button", {
@@ -7456,7 +7475,7 @@ describe("スマホ縦のマイ付箋（下のシートと「出す」）", () =
 
   it("つまみを指で引き上げると全部見せ、引き下げると少しだけ見せる", () => {
     mockPhoneWidth();
-    setupOwnTurn();
+    setupMapOwnTurn();
     const toolbar = screen.getByTestId("private-notes-toolbar");
     const toggle = within(toolbar).getByRole("button", {
       name: "マイ付箋を全部見る",
@@ -7495,7 +7514,7 @@ describe("スマホ縦のマイ付箋（下のシートと「出す」）", () =
     expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("タイマーが止まっている間は「この付箋を出す」を出さない", () => {
+  it("タイマーが止まっている間は、自分の付箋を押しても出さない", () => {
     mockPhoneWidth();
     setup({
       phase: buildPhaseStep(2),
@@ -7507,10 +7526,9 @@ describe("スマホ縦のマイ付箋（下のシートと「出す」）", () =
       sharing: buildSharingState({ status: "active", currentIndex: 0 }),
       timer: { status: "paused", remainingMs: 30_000, durationMs: 60_000 },
     });
-    selectPrivateNote();
     expect(
-      screen.queryByRole("button", { name: "この付箋を出す" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "「出したい付箋」を出す" }),
+    ).toBeDisabled();
   });
 
   it.each([

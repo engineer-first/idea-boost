@@ -12,9 +12,8 @@ import {
 import { overlaps } from "./geometry";
 import { includeMobile } from "./viewports";
 
-// スマホ縦のマイ付箋（B1）。共有のステップでは、マイ付箋を右の欄ではなく画面下のシートに出し、
-// 少しだけ見せる・全部見せるを切り替える。自分の番には、選んだ付箋を「この付箋を出す」で
-// 見えている盤面へ出せる。盤面へドラッグして出す操作も残る。
+// スマホ縦の共有の自分の番（案 B）。出していない自分の付箋を画面の下に横 1 列で並べ、
+// 押すか上へはらうと、見えている盤面へ出す。横へ送っても出さない。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 const output = "test-results/mobile-my-notes";
 let browser: Browser;
@@ -46,128 +45,18 @@ describe.skipIf(!includeMobile).each([
     await page.goto(
       `${origin}/iframe.html?id=room-roomboardview--share-my-notes-on-phone&viewMode=story`,
     );
-    await page.getByTestId("private-notes-toolbar").waitFor();
+    await page.getByTestId("phone-own-notes-strip").waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.keyboard.press("Escape");
   });
 
-  test("マイ付箋は画面下のシートで、少しだけ見せる・全部見せるを切り替える", async () => {
-    const toolbar = page.getByTestId("private-notes-toolbar");
-    expect(await toolbar.getAttribute("data-sheet")).toBe("true");
-    const sheet = await toolbar.boundingBox();
-    if (!sheet) throw new Error("シートの位置が取れません");
-    // 左右いっぱいで、盤面の下半分に収まる。下の道具の段には重ならない。
-    expect(sheet.width).toBeGreaterThan(width - 40);
-    expect(sheet.y).toBeGreaterThan(height / 2);
-    const tools = await page.getByTestId("canvas-zoom-hud").boundingBox();
-    if (tools) expect(overlaps(sheet, tools)).toBe(false);
-    // 少しだけ見せる間も、付箋は 1 枚見えている。
-    const firstNote = page
-      .getByTestId("private-notes-list")
-      .getByTestId("note-card")
-      .first();
-    expect(await firstNote.isVisible()).toBe(true);
-    await page.screenshot({ path: `${output}/${width}-peek.png` });
+  const stripNote = (index: number) =>
+    page.getByTestId("phone-own-notes-strip").getByRole("button").nth(index);
 
-    const toggle = page.getByRole("button", { name: "マイ付箋を全部見る" });
-    await toggle.tap();
-    await expect.poll(() => toggle.getAttribute("aria-expanded")).toBe("true");
-    const expanded = await toolbar.boundingBox();
-    expect(expanded?.height ?? 0).toBeGreaterThan(sheet.height);
-    // 全部見せても、上の帯には重ならない（スマホ縦は順番の案内を出さない。案 B）。
-    expect(await page.getByTestId("sharing-current-presenter").count()).toBe(0);
-    const bar = await page.getByTestId("board-phone-step-bar").boundingBox();
-    if (bar && expanded) expect(overlaps(expanded, bar)).toBe(false);
-    await page.screenshot({ path: `${output}/${width}-full.png` });
-  });
-
-  test("つまみを指で引き上げると全部見せ、引き下げると少しだけ見せる。盤面は動かない", async () => {
-    const toolbar = page.getByTestId("private-notes-toolbar");
-    const handle = toolbar.getByRole("button", { name: "マイ付箋を全部見る" });
-    const box = await handle.boundingBox();
-    if (!box) throw new Error("つまみの位置が取れません");
-    const camera = () =>
-      page.getByTestId("board-canvas").evaluate(async (element) => {
-        // カメラは rAF で反映するため、遅れて動く場合も待つ。
-        await new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        );
-        return element.style.transform;
-      });
-    const before = await camera();
-    const cdp = await page.context().newCDPSession(page);
-    const swipe = async (fromY: number, toY: number) => {
-      const x = box.x + box.width / 2;
-      const touch = (
-        type: "touchStart" | "touchMove" | "touchEnd",
-        y: number,
-      ) =>
-        cdp.send("Input.dispatchTouchEvent", {
-          type,
-          touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }],
-        });
-      await touch("touchStart", fromY);
-      for (let step = 1; step <= 8; step += 1)
-        await touch("touchMove", fromY + ((toY - fromY) * step) / 8);
-      await touch("touchEnd", toY);
-    };
-    const y = box.y + box.height / 2;
-    await swipe(y, y - 120);
-    await expect.poll(() => toolbar.getAttribute("data-expanded")).toBe("true");
-    await page.screenshot({ path: `${output}/${width}-swipe-up.png` });
-    const expanded = await handle.boundingBox();
-    if (!expanded) throw new Error("つまみの位置が取れません");
-    const top = expanded.y + expanded.height / 2;
-    await swipe(top, top + 120);
-    await expect
-      .poll(() => toolbar.getAttribute("data-expanded"))
-      .toBe("false");
-    // つまみを引いても、盤面のパンやピンチにはならない。
-    expect(await camera()).toBe(before);
-  });
-
-  test("選んだマイ付箋を「この付箋を出す」で、見えている盤面へ出す", async () => {
-    const list = page.getByTestId("private-notes-list");
-    const firstNote = list.getByTestId("note-card").first();
-    const noteId = await firstNote.getAttribute("data-note-id");
-    const box = await firstNote.boundingBox();
-    if (!box || !noteId) throw new Error("マイ付箋が取れません");
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + 40);
-    const publish = page.getByRole("button", { name: "この付箋を出す" });
-    await publish.waitFor();
-    expect((await publish.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
-      44,
-    );
-    await publish.tap();
-
-    const shared = page.getByTestId(`board-note-${noteId}`);
-    await shared.waitFor();
-    const placed = await shared.boundingBox();
-    const sheet = await page.getByTestId("private-notes-toolbar").boundingBox();
-    if (!placed || !sheet) throw new Error("位置が取れません");
-    // 出した付箋は画面の中で、シートにも発表の案内にも隠れない。
-    expect(placed.y).toBeGreaterThanOrEqual(0);
-    expect(placed.y + placed.height).toBeLessThanOrEqual(sheet.y);
-    const bar = await page.getByTestId("board-phone-step-bar").boundingBox();
-    if (bar) expect(overlaps(placed, bar)).toBe(false);
-    // 出した付箋を選んだままにせず、盤面の付箋の操作シートを重ねない。
-    expect(await page.getByRole("dialog", { name: "選んだ付箋" }).count()).toBe(
-      0,
-    );
-    await page.screenshot({ path: `${output}/${width}-published.png` });
-  });
-
-  test("1 段だけ見せているシートから、指で盤面へ引き出して出せる", async () => {
-    const firstNote = page
-      .getByTestId("private-notes-list")
-      .getByTestId("note-card")
-      .first();
-    const noteId = await firstNote.getAttribute("data-note-id");
-    const box = await firstNote.boundingBox();
-    const sheet = await page.getByTestId("private-notes-toolbar").boundingBox();
-    if (!box || !noteId || !sheet) throw new Error("位置が取れません");
-    const start = { x: box.x + box.width / 2, y: box.y + 40 };
-    const end = { x: width / 2, y: sheet.y - 120 };
+  async function touchPath(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+  ) {
     const cdp = await page.context().newCDPSession(page);
     const touch = (
       type: "touchStart" | "touchMove" | "touchEnd",
@@ -178,14 +67,74 @@ describe.skipIf(!includeMobile).each([
         type,
         touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }],
       });
-    await touch("touchStart", start.x, start.y);
-    for (let step = 1; step <= 12; step += 1)
+    await touch("touchStart", from.x, from.y);
+    for (let step = 1; step <= 8; step += 1)
       await touch(
         "touchMove",
-        start.x + ((end.x - start.x) * step) / 12,
-        start.y + ((end.y - start.y) * step) / 12,
+        from.x + ((to.x - from.x) * step) / 8,
+        from.y + ((to.y - from.y) * step) / 8,
       );
-    await touch("touchEnd", 0, 0);
-    await page.getByTestId(`board-note-${noteId}`).waitFor();
+    await touch("touchEnd", to.x, to.y);
+  }
+
+  test("自分の付箋は画面の下に並び、シートと説明の文は出さない", async () => {
+    const strip = await page.getByTestId("phone-own-notes-strip").boundingBox();
+    if (!strip) throw new Error("帯の位置が取れません");
+    expect(strip.y + strip.height).toBeLessThanOrEqual(height);
+    expect(strip.y).toBeGreaterThan(height / 2);
+    const note = await stripNote(0).boundingBox();
+    expect(note?.width ?? 0).toBeGreaterThanOrEqual(140);
+    expect(await page.getByTestId("private-notes-toolbar").count()).toBe(0);
+    expect(await page.getByText("自分だけに表示").count()).toBe(0);
+    await page.screenshot({ path: `${output}/${width}-strip.png` });
+  });
+
+  test("付箋を押すと、見えている盤面へ出す", async () => {
+    const noteId = await stripNote(0).getAttribute("data-note-id");
+    if (!noteId) throw new Error("付箋が取れません");
+    await stripNote(0).tap();
+    const shared = page.getByTestId(`board-note-${noteId}`);
+    await shared.waitFor();
+    const placed = await shared.boundingBox();
+    const strip = await page.getByTestId("phone-own-notes-strip").boundingBox();
+    if (!placed || !strip) throw new Error("位置が取れません");
+    // 出した付箋は画面の中で、下の帯にも上の帯にも隠れない。
+    expect(placed.y).toBeGreaterThanOrEqual(0);
+    expect(placed.y + placed.height).toBeLessThanOrEqual(strip.y);
+    const bar = await page.getByTestId("board-phone-step-bar").boundingBox();
+    if (bar) expect(overlaps(placed, bar)).toBe(false);
+    // 出した付箋は帯から消え、盤面の付箋の操作シートを重ねない。
+    await expect
+      .poll(() =>
+        page
+          .getByTestId("phone-own-notes-strip")
+          .locator(`[data-note-id="${noteId}"]`)
+          .count(),
+      )
+      .toBe(0);
+    expect(await page.getByRole("dialog", { name: "選んだ付箋" }).count()).toBe(
+      0,
+    );
+    await page.screenshot({ path: `${output}/${width}-published.png` });
+  });
+
+  test("付箋を上へはらっても出し、横へ送っても出さない", async () => {
+    const center = async (index: number) => {
+      const note = stripNote(index);
+      const id = await note.getAttribute("data-note-id");
+      const box = await note.boundingBox();
+      if (!box || !id) throw new Error("付箋が取れません");
+      return { id, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const first = await center(0);
+    await touchPath(first, { x: first.x, y: first.y - 90 });
+    await page.getByTestId(`board-note-${first.id}`).waitFor();
+
+    // 出した付箋が帯から消えた後の、先頭の付箋を横へ送る。
+    await expect.poll(async () => (await center(0)).id).not.toBe(first.id);
+    const next = await center(0);
+    await touchPath(next, { x: next.x - 120, y: next.y });
+    await page.waitForTimeout(300);
+    expect(await page.getByTestId(`board-note-${next.id}`).count()).toBe(0);
   });
 });

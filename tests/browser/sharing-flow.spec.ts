@@ -182,10 +182,11 @@ describe("共有する人の表示", () => {
         );
         const notice = page.getByTestId("sharing-current-presenter");
         await notice.waitFor();
+        // スマホ縦の聞く番はマイ付箋の欄を出さない（案 B）。
         const targetTestIds = [
           "board-context-hud",
           "board-control-hud",
-          "private-notes-dock",
+          ...(width >= 640 ? ["private-notes-dock"] : []),
         ];
         // 案内の位置は中央のステップの部品と案内の幅から ResizeObserver で決まり、幅は Google Fonts から
         // 文字の範囲ごとに遅れて届く文字で変わる。読み込み中の文字が無くなり、置き直しが反映された

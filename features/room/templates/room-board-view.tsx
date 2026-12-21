@@ -3844,6 +3844,11 @@ export function RoomBoardView({
                     !boardInteractionBlocked &&
                     canPublishNoteInTurn(phase, sharing, currentUserId)
                   }
+                  isOwnSharingTurn={canPublishNoteInTurn(
+                    phase,
+                    sharing,
+                    currentUserId,
+                  )}
                   privateNotePublishBlocked={privateNotePublishBlocked}
                   sharingTurnOver={isOwnSharingTurnOver(sharing, currentUserId)}
                   expandPrivateNotesRequest={expandPrivateNotesRequest}

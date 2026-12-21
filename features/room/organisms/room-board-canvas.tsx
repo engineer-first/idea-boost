@@ -215,6 +215,7 @@ import {
 } from "../molecules/note-stamp-target";
 import { PenSurface } from "../molecules/pen-surface";
 import { PenToolOptions } from "../molecules/pen-tool-options";
+import { PhoneOwnNotesStrip } from "../molecules/phone-own-notes-strip";
 import { RemoteCursor } from "../molecules/remote-cursor";
 import { SelectionActions } from "../molecules/selection-actions";
 import { ShapeSurface } from "../molecules/shape-surface";
@@ -390,6 +391,8 @@ export type RoomBoardCanvasProps = {
   onDecisionClear?: () => void;
   privateNotes: Note[];
   canPublishPrivateNote?: boolean;
+  /** 共有ステップで今が自分の発表の番のとき true（止めている間も含む）。スマホ縦の自分の付箋の帯を出す。 */
+  isOwnSharingTurn?: boolean;
   /** 自分の番でない人がマイ付箋を一覧の外へ運ぼうとしている間 true。 */
   privateNotePublishBlocked?: boolean;
   /** 共有ステップで自分にもう番が来ない（全員の発表が終わった、自分が発表し終えた・パスされた）とき true。番を待つ案内を出さない。 */
@@ -639,6 +642,7 @@ export function RoomBoardCanvas({
   exampleNotes = [],
   privateNotesWorkspaceAside,
   canPublishPrivateNote = false,
+  isOwnSharingTurn = false,
   privateNotePublishBlocked = false,
   sharingTurnOver = false,
   isSavingBeforeShare = false,
@@ -1930,6 +1934,14 @@ export function RoomBoardCanvas({
   // 2 軸マップ（3-2）も、右の欄でマップを左へ押し込まないよう下のシートにする（E1）。
   const usesPrivateNotesSheet =
     isPhoneBoard && !isPersonalNoteEntryPhase && !isAdditionalWritingStep;
+  // スマホ縦の共有は、マイ付箋のシートを出さない。自分の番だけ、出していない付箋を下に 1 列で並べ、
+  // 押す・上へはらうと出す。聞く番は自分の付箋を出さない（案 B）。2 軸マップ（3-2）は置き先を選ぶので、
+  // 自分の番は今のシートのまま。
+  const isPhoneSharingStep = usesPrivateNotesSheet && isSharingStep(phase);
+  const showsOwnNotesStrip =
+    isPhoneSharingStep && !isIdeaMapWorkspaceStep && isOwnSharingTurn;
+  const hidesPrivateNotesDock =
+    isPhoneSharingStep && (!isIdeaMapWorkspaceStep || !isOwnSharingTurn);
   const canPublishFromSheet =
     usesPrivateNotesSheet &&
     canPublishPrivateNote &&
@@ -4277,7 +4289,16 @@ export function RoomBoardCanvas({
             )}
           </div>
         ) : null}
-        {permissions.showPrivateToolbar ? (
+        {showsOwnNotesStrip && onPrivateNotePublishToView ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30">
+            <PhoneOwnNotesStrip
+              notes={privateNotes}
+              disabled={!canPublishFromSheet}
+              onPublish={onPrivateNotePublishToView}
+            />
+          </div>
+        ) : null}
+        {permissions.showPrivateToolbar && !hidesPrivateNotesDock ? (
           <ViewTransition
             name="private-notes-area"
             default="none"
