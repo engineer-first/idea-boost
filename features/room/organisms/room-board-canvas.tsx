@@ -414,6 +414,8 @@ export type RoomBoardCanvasProps = {
   ideaMapSettings?: IdeaMapSettings;
   ideaMapSizeInitialized?: boolean;
   ideaMapSizeControls?: ReactNode;
+  // 盤面の見えている範囲に重ねる表示（スマホ縦の 2 軸マップの軸の名前など）。盤面の左上が原点。
+  viewportOverlay?: ReactNode;
   ideaMapIsDragging?: boolean;
   onIdeaMapResize?: (sizeLevel: number) => void;
   isPresenterViewOwner?: boolean;
@@ -656,6 +658,7 @@ export function RoomBoardCanvas({
   ideaMapSettings,
   ideaMapSizeInitialized = false,
   ideaMapSizeControls,
+  viewportOverlay,
   ideaMapIsDragging = false,
   onIdeaMapResize = () => undefined,
   voteRemaining,
@@ -4088,6 +4091,7 @@ export function RoomBoardCanvas({
               </RemoteCursorsView>
             ) : null}
           </div>
+          {viewportOverlay}
         </div>
         {dragPreview && typeof document !== "undefined"
           ? createPortal(

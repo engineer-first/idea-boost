@@ -12,6 +12,7 @@ import {
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
 import {
   IDEA_MAP_FIT_PADDING,
+  IDEA_MAP_READABLE_MARGIN,
   PINCH_ZOOM_BOOST,
   useCanvasCamera,
 } from "./use-canvas-camera";
@@ -570,6 +571,60 @@ it("ボード上の2軸マップは付箋座標ではなく、軸まで含めた
   const { bounds } = getIdeaMapWorldLayout(0);
   expect(result.current.camera).toEqual(
     fitCanvasCamera(bounds, { width: 1000, height: 800 }, IDEA_MAP_FIT_PADDING),
+  );
+});
+
+it("スマホ縦の2軸マップは、付箋が読める倍率で右上（実現しやすく価値が高い側）から見せ、全体表示はマップ全体に合わせる", () => {
+  const viewport = document.createElement("div");
+  viewport.getBoundingClientRect = () => new DOMRect(0, 0, 402, 700);
+  const insets = { top: 120, right: 0, bottom: 80, left: 0 };
+  const { result } = renderHook(() =>
+    useCanvasCamera({
+      viewportRef: { current: viewport },
+      notes: buildNotes(2),
+      fitViewport: true,
+      ideaMapReadableZoom: 0.8,
+      getFitInsets: () => insets,
+    }),
+  );
+  const { plane, bounds } = getIdeaMapWorldLayout(0);
+  const camera = result.current.camera;
+  expect(camera.zoom).toBe(0.8);
+  // マップ面の右端と上端を、余白を残して画面の右上に合わせる。
+  expect(camera.x + (plane.x + plane.width) * camera.zoom).toBeCloseTo(
+    402 - IDEA_MAP_READABLE_MARGIN,
+  );
+  expect(camera.y + plane.y * camera.zoom).toBeCloseTo(
+    insets.top + IDEA_MAP_READABLE_MARGIN,
+  );
+  act(() => result.current.fitToNotes());
+  expect(result.current.camera).toEqual(
+    fitCanvasCamera(
+      bounds,
+      { width: 402, height: 700 },
+      IDEA_MAP_FIT_PADDING,
+      insets,
+    ),
+  );
+});
+
+it("読める倍率より全体表示のほうが大きい画面では、全体表示のまま見せる", () => {
+  const viewport = document.createElement("div");
+  viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1454, 900);
+  const { result } = renderHook(() =>
+    useCanvasCamera({
+      viewportRef: { current: viewport },
+      notes: buildNotes(1),
+      fitViewport: true,
+      ideaMapReadableZoom: 0.5,
+    }),
+  );
+  expect(result.current.camera).toEqual(
+    fitCanvasCamera(
+      getIdeaMapWorldLayout(0).bounds,
+      { width: 1454, height: 900 },
+      IDEA_MAP_FIT_PADDING,
+    ),
   );
 });
 

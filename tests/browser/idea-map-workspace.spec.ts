@@ -46,6 +46,15 @@ async function openResultMap(page: Page): Promise<void> {
   await openStory(page, "room-roomboardview--idea-map-result");
 }
 
+// スマホ縦は付箋が読める倍率から始まる（案 B）。全体表示を見る検査は「全体を表示」を押してから測る。
+async function showWholeMapOnPhone(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1280) >= 640) return;
+  await page.getByRole("button", { name: "全体を表示" }).click();
+  await expect
+    .poll(() => page.getByTestId("idea-map-edge-labels").count())
+    .toBe(0);
+}
+
 async function readBounds(page: Page, testId: string) {
   const bounds = await page.getByTestId(testId).boundingBox();
   if (!bounds) throw new Error(`${testId} が表示されていません`);
@@ -794,7 +803,9 @@ test.each(widths(390))(
     const page = await browser.newPage({ viewport: { width, height: 844 } });
     try {
       await openWorkspace(page);
+      await showWholeMapOnPhone(page);
       const plane = page.getByTestId("idea-value-feasibility-map-plane");
+      await waitForLayoutAnimations(plane);
       const before = await plane.boundingBox();
       if (!before) throw new Error("評価マップがありません");
       // マップ面は画面の中に収まる（全体表示が縦横とも画面からはみ出させない）。
@@ -857,6 +868,7 @@ test.each([
     const page = await browser.newPage({ viewport });
     try {
       await openVotingMap(page);
+      await showWholeMapOnPhone(page);
       const plane = page.getByTestId("idea-value-feasibility-map-plane");
       await waitForLayoutAnimations(plane);
       const palette = await readBounds(page, "vote-palette-hud");

@@ -164,7 +164,7 @@ import {
 } from "../molecules/free-board-tool-offer-actions";
 import { Hirame } from "../molecules/hirame";
 import { HiramePeek } from "../molecules/hirame-peek";
-import { IdeaMapCardDeck } from "../molecules/idea-map-card-deck";
+import { IdeaMapEdgeLabels } from "../molecules/idea-map-edge-labels";
 import { IdeaMapSettingsProvider } from "../molecules/idea-map-settings-context";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { LeaveConfirmDialog } from "../molecules/leave-confirm-dialog";
@@ -2038,41 +2038,8 @@ export function RoomBoardView({
           />
         )
       : undefined;
-  // スマホ縦の 3-3 では、マップの小さな付箋を指で狙わずに、下のカードで 1 枚ずつ大きく読み、
-  // 指で動かして置く（案 B）。マップの付箋を選んで置き先のシートや直すカードを開いている間は出さない。
-  const mapCardDeckNotes =
-    usesPhoneMapPlacement &&
-    isIdeaMappingStep(phase) &&
-    permissions.canMoveNote &&
-    selectedNoteSheet === null &&
-    editCardNote === null
-      ? confirmedNotes
-          .filter((note) => note.visibility === "shared" && !note.excluded)
-          .map((note) => ({
-            id: note.id,
-            color: note.color,
-            content: draftValue?.(note.id) ?? note.content,
-            feasibility: note.x,
-            value: note.y,
-          }))
-      : [];
-  const mapCardDeck =
-    mapCardDeckNotes.length > 0 ? (
-      <IdeaMapCardDeck
-        notes={mapCardDeckNotes}
-        getPlaneRect={() =>
-          interactions.ideaMapPlaneRef.current?.getBoundingClientRect() ?? null
-        }
-        onPlace={(noteId, clientX, clientY) =>
-          interactions.onNotePlaceOnMap?.(noteId, clientX, clientY) ?? false
-        }
-        disabled={isDisconnected || boardInteractionBlocked}
-        settings={ideaMapSettings}
-      />
-    ) : null;
   const progressBarControls =
-    mapCardDeck ??
-    (autoGroupControl !== null || demoNotesControl !== null ? (
+    autoGroupControl !== null || demoNotesControl !== null ? (
       // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
       // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
       <div
@@ -2082,7 +2049,7 @@ export function RoomBoardView({
         {demoNotesControl}
         {autoGroupControl}
       </div>
-    ) : null);
+    ) : null;
   const showPhaseLoopHud =
     !isIdeaMapWorkspaceStep || progressBarControls !== null;
 
@@ -3943,6 +3910,30 @@ export function RoomBoardView({
                   sharedNoteInlineEditing={!isPhoneBoard}
                   ideaMapSizeLevel={ideaMapSizeLevel}
                   ideaMapSizeInitialized={ideaMapSizeInitialized}
+                  viewportOverlay={
+                    // スマホ縦の 2 軸マップは読める倍率から始まるので、外れた軸の名前を画面の端に残す（案 B）。
+                    isPhoneBoard &&
+                    isIdeaMapViewportStep(phase, freeBoardRoom) ? (
+                      <IdeaMapEdgeLabels
+                        live={liveCamera}
+                        camera={camera}
+                        sizeLevel={ideaMapSizeLevel}
+                        settings={ideaMapSettings}
+                        getArea={() => {
+                          const viewport = boardScrollerRef.current;
+                          if (!viewport) return null;
+                          const insets = getBoardFitInsets(viewport);
+                          return {
+                            left: insets.left,
+                            top: insets.top,
+                            right: viewport.clientWidth - insets.right,
+                            bottom: viewport.clientHeight - insets.bottom,
+                          };
+                        }}
+                        onFitAll={() => fitToNotes()}
+                      />
+                    ) : undefined
+                  }
                   ideaMapSizeControls={
                     isIdeaMapWorkspaceStep ? (
                       <IdeaMapSizeControls
@@ -4250,7 +4241,7 @@ export function RoomBoardView({
                   // ズームの列の上へ逃がす。2 軸マップの書き足しは、上へ逃がすと横軸の名前を
                   // 隠すので右下へ寄せる（フォローの帯があるときは帯ごと上へ逃がす）。
                   // 上へ逃がすと左の道具の列と同じ高さになるので、道具の列の幅だけ左を空ける。
-                  className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${mapCardDeck !== null || isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${bottomPresenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
+                  className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${bottomPresenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
                   data-testid={
                     showPhaseLoopHud ? "phase-loop-hud" : "presenter-view-hud"
                   }

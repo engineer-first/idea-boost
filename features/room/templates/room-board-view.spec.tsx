@@ -7570,86 +7570,25 @@ describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", (
     ).not.toBeInTheDocument();
   });
 
-  it("3-3 では下のカードで付箋を 1 枚ずつ見せ、動かして離すと影の位置へ置く", () => {
+  it("スマホ縦の 3-3 も PC と同じマップの形で、下のカード（何枚目・あとで）を出さない", () => {
     mockPhoneWidth();
-    window.localStorage.setItem("gesture-hint-seen:map-card", "1");
-    onTestFinished(() => window.localStorage.clear());
-    const onNotePlaceOnMap = vi.fn(() => true);
     const notes = [
       buildNote({ id: "note-1", content: "科目別の匿名質問箱", x: 50, y: 50 }),
       buildNote({ id: "note-2", content: "朝の5分で振り返る" }),
-      buildNote({ id: "note-3", content: "除外した案", excluded: true }),
     ];
-    setup({
-      phase: buildPhaseStep(3, 3),
-      notes,
-      interactions: { ...buildInteractions(notes, []), onNotePlaceOnMap },
-    });
-    expect(
-      screen.queryByRole("button", { name: "付箋を一覧から選ぶ" }),
-    ).not.toBeInTheDocument();
-    const deck = screen.getByTestId("idea-map-card-deck");
-    // 動かせる付箋だけを数え、本文で見せる。名前は出さない。
-    expect(deck).toHaveTextContent("1 / 2 枚目");
-    const card = within(deck).getByRole("button", {
-      name: /科目別の匿名質問箱/,
-    });
-    screen.getByTestId(
-      "idea-value-feasibility-map-plane",
-    ).getBoundingClientRect = () => new DOMRect(20, 100, 200, 200);
-    fireEvent.pointerDown(card, {
-      pointerId: 7,
-      button: 0,
-      clientX: 200,
-      clientY: 700,
-    });
-    fireEvent.pointerMove(card, { pointerId: 7, clientX: 230, clientY: 660 });
-    fireEvent.pointerUp(card, { pointerId: 7, clientX: 230, clientY: 660 });
-    // 実現 50・価値 50 はマップ面の中央（120, 200）。指と同じだけ動かした所へ置く。
-    expect(onNotePlaceOnMap).toHaveBeenCalledExactlyOnceWith(
-      "note-1",
-      150,
-      160,
-    );
-    expect(deck).toHaveTextContent("朝の5分で振り返る");
-  });
-
-  it("3-3 でマップの付箋を選んで置き先のシートを開いている間は、下のカードを出さない", () => {
-    mockPhoneWidth();
-    const note = buildNote({ id: "note-1" });
-    setup({
-      phase: buildPhaseStep(3, 3),
-      notes: [note],
-      interactions: buildInteractions([note], []),
-    });
-    expect(screen.getByTestId("idea-map-card-deck")).toBeInTheDocument();
-    clickNote(screen.getByTestId("note-card"));
-    expect(
-      screen.getByRole("dialog", { name: "置き先を選ぶ" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId("idea-map-card-deck")).not.toBeInTheDocument();
-  });
-
-  it("3-3 で接続が切れている間は、下のカードを出さない", () => {
-    mockPhoneWidth();
-    const note = buildNote({ id: "note-1" });
-    setup({
-      phase: buildPhaseStep(3, 3),
-      notes: [note],
-      interactions: buildInteractions([note], []),
-      connectionStatus: "reconnecting",
-    });
-    expect(screen.queryByTestId("idea-map-card-deck")).not.toBeInTheDocument();
-  });
-
-  it("広い幅の 3-3 には下のカードを出さない", () => {
-    const notes = [buildNote({ id: "note-1" })];
     setup({
       phase: buildPhaseStep(3, 3),
       notes,
       interactions: buildInteractions(notes, []),
     });
+    expect(
+      screen.getByTestId("idea-value-feasibility-map-plane"),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId("idea-map-card-deck")).not.toBeInTheDocument();
+    expect(screen.queryByText(/枚目/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "あとで" }),
+    ).not.toBeInTheDocument();
   });
 
   it("指で押した背景のタップは、パンの開始として扱われても、動かさずに離せば置き先にする", () => {

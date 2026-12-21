@@ -1738,7 +1738,10 @@
     "feasibilityScaleAriaLabel": "実現のしやすさ: 左ほどしにくく、右ほどしやすい",
     "customAriaLabel": "{y}と{x}の2軸マップ",
     "customYScaleAriaLabel": "{axis}: 低から高",
-    "customXScaleAriaLabel": "{axis}: 左ほど低く、右ほど高い"
+    "customXScaleAriaLabel": "{axis}: 左ほど低く、右ほど高い",
+    "edgeHigh": "{axis}が高い",
+    "edgeLow": "{axis}が低い",
+    "feasibilityHighEdge": "実現しやすい"
   },
   "ideaMapSettings": {
     "open": "2軸の軸と背景を変える（いま：{y} × {x}）",
@@ -2032,17 +2035,6 @@
     "title": "ヒント",
     "guide": "進め方を見る",
     "empty": "困ったら、進め方を見てみよう。"
-  },
-  "mapCardDeck": {
-    "label": "2軸マップに置くカード",
-    "roleDescription": "動かせるカード",
-    "count": "{current} / {total} 枚目",
-    "card": "カード：{content}",
-    "axes": "↑ 価値が高い　→ しやすい",
-    "axesCustom": "↑ {y}　→ {x}",
-    "keyboard": "矢印キーで盤面の影を動かし、Enter で置きます。",
-    "later": "あとで",
-    "hint": "カードを指で動かすと、マップの影が同じだけ動きます。離すとそこに置けます。下へはらうと「あとで」。"
   },
   "freeBoard": {
     "mindMap": {

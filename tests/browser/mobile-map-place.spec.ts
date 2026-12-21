@@ -6,7 +6,7 @@ import { includeMobile } from "./viewports";
 
 // スマホ縦の 2 軸マップ（E1）。付箋を選んでからマップの置きたい所をタップすると、
 // 3-2 の自分の番はマイ付箋を出し、3-3 は共有の付箋をそこへ動かす。指で引く操作も残る。
-// 3-3 は下のカードを指で動かしても置ける（案 B）。
+// スマホ縦の 2 軸マップは PC と同じ形のまま、付箋が読める倍率で始まり、外れた軸の名前を画面の端に残す（案 B）。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 const output = "test-results/mobile-map-place";
 let browser: Browser;
@@ -66,14 +66,29 @@ async function emptyMapPoint(map: {
   bottom: number;
 }): Promise<{ x: number; y: number }> {
   const point = await page.evaluate(({ x, width, top, bottom }) => {
+    // マップは読める倍率で画面からはみ出すので、画面に見えている所だけから探す。
+    const left = Math.max(x, 0);
+    const right = Math.min(x + width, window.innerWidth);
+    // 指の当たりで付箋に触れないよう、周りにも付箋が無い所を選ぶ。
+    const empty = (px: number, py: number) => {
+      const target = document.elementFromPoint(px, py);
+      return Boolean(
+        target?.closest("[data-testid='idea-value-feasibility-map-plane']") &&
+          !target.closest("[data-note-id]"),
+      );
+    };
     for (let row = 1; row < 6; row += 1)
       for (let column = 1; column < 8; column += 1) {
-        const px = x + (width * column) / 8;
+        const px = left + ((right - left) * column) / 8;
         const py = top + ((bottom - top) * row) / 6;
-        const target = document.elementFromPoint(px, py);
         if (
-          target?.closest("[data-testid='idea-value-feasibility-map-plane']") &&
-          !target.closest("[data-note-id]")
+          [
+            [0, 0],
+            [-16, 0],
+            [16, 0],
+            [0, -16],
+            [0, 16],
+          ].every(([dx, dy]) => empty(px + dx, py + dy))
         )
           return { x: px, y: py };
       }
@@ -126,6 +141,11 @@ describe.skipIf(!includeMobile).each([
 
   test("3-3 は、マップの付箋を選んで置き先をタップすると動かし、指で引いても動かせる", async () => {
     await open(width, height, "idea-map-only");
+    // マップ全体を見てから置き先を選ぶ。
+    await page.getByRole("button", { name: "全体を表示" }).tap();
+    await expect
+      .poll(() => page.getByTestId("idea-map-edge-labels").count())
+      .toBe(0);
     const noteId = "map-workspace-placed";
     const start = await mapPosition(noteId);
     const note = await box(`idea-value-feasibility-map-note-${noteId}`);
@@ -174,83 +194,39 @@ describe.skipIf(!includeMobile).each([
       .poll(async () => (await mapPosition(noteId))?.x ?? 0)
       .toBeGreaterThan((tapped?.x ?? 0) + 20);
   });
-  test("3-3 は、下のカードを指で動かすと盤面の影が同じだけ動き、離すとそこへ置いて次のカードへ進む", async () => {
+  test("3-3 は、付箋が読める倍率で始まり、軸の名前を画面の端に残す。「全体を表示」でマップ全体へ戻る", async () => {
     await open(width, height, "idea-map-only");
-    const deck = page.getByTestId("idea-map-card-deck");
-    const card = deck.getByTestId("idea-map-card");
-    // カードは指で押せる大きさで、画面の中に収まる。
-    const cardBox = await card.boundingBox();
-    if (!cardBox) throw new Error("カードが見つかりません");
-    expect(cardBox.height).toBeGreaterThanOrEqual(44);
-    expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(height);
-    const count = await deck.getByText(/枚目/).textContent();
-    // カードの本文から、盤面の同じ付箋を探す。
-    const content = (await card.textContent()) ?? "";
-    const mapNote = page
+    // 下のカード（何枚目・あとで）は出さない。
+    expect(await page.getByText(/枚目/).count()).toBe(0);
+    // 見えている付箋は、本文が読める幅（画面で 150px 以上）で出る。
+    const widths = await page
       .locator("[data-testid^='idea-value-feasibility-map-note-']")
-      .filter({ has: page.locator(`textarea:text-is("${content}")`) });
-    const noteId = (await mapNote.getAttribute("data-testid"))?.replace(
-      "idea-value-feasibility-map-note-",
-      "",
-    );
-    if (!noteId) throw new Error("カードの付箋が盤面に見つかりません");
-    const start = await mapPosition(noteId);
-    if (!start) throw new Error("付箋のマップの位置が取れません");
-    // 影がマップの端で止まらないよう、マップの中央へ向かって動かす。
-    const sx = start.x > 50 ? -1 : 1;
-    const sy = start.y > 50 ? 1 : -1;
+      .evaluateAll((notes) =>
+        notes
+          .map((note) => note.getBoundingClientRect())
+          .filter((r) => r.right > 0 && r.left < window.innerWidth)
+          .map((r) => r.width),
+      );
+    expect(widths.length).toBeGreaterThan(0);
+    for (const w of widths) expect(w).toBeGreaterThanOrEqual(150);
+    // 軸の名前は、上の帯と重ならず、画面の中に 4 つとも出る。
+    const bar = await box("board-phone-step-bar");
+    for (const side of ["top", "bottom", "left", "right"]) {
+      const label = await box(`idea-map-edge-label-${side}`);
+      expect(label.x).toBeGreaterThanOrEqual(0);
+      expect(label.x + label.width).toBeLessThanOrEqual(width);
+      expect(label.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+      expect(label.y + label.height).toBeLessThanOrEqual(height);
+    }
+    await page.screenshot({ path: `${output}/${width}-3-3-readable.png` });
 
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (
-      type: "touchStart" | "touchMove" | "touchEnd",
-      x: number,
-      y: number,
-    ) =>
-      cdp.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }],
-      });
-    const from = {
-      x: cardBox.x + cardBox.width / 2,
-      y: cardBox.y + cardBox.height / 2,
-    };
-    await touch("touchStart", from.x, from.y);
-    for (let step = 1; step <= 6; step += 1)
-      await touch("touchMove", from.x + sx * step * 4, from.y + sy * step * 4);
-    const ghost = page.getByTestId("idea-map-card-ghost");
-    // 動かした分を描き終えてから、影の位置を読む。
-    await page.evaluate(
-      () =>
-        new Promise((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        ),
-    );
-    const ghostBefore = await ghost.boundingBox();
-    for (let step = 7; step <= 12; step += 1)
-      await touch("touchMove", from.x + sx * step * 4, from.y + sy * step * 4);
-    // 影は指と同じ向き・同じ距離（左右・上下とも 24px）だけ動く。描き終えるのを待って読む。
+    await page.getByRole("button", { name: "全体を表示" }).tap();
     await expect
-      .poll(async () => {
-        const after = await ghost.boundingBox();
-        return [
-          Math.round((after?.x ?? 0) - (ghostBefore?.x ?? 0)),
-          Math.round((after?.y ?? 0) - (ghostBefore?.y ?? 0)),
-        ];
-      })
-      .toEqual([sx * 24, sy * 24]);
-    await page.screenshot({ path: `${output}/${width}-3-3-card-drag.png` });
-    await touch("touchEnd", 0, 0);
-
-    // 指を動かした向きへ置き（画面の下は価値が低い）、次のカードへ進む。
-    await expect
-      .poll(async () =>
-        Math.sign(((await mapPosition(noteId))?.x ?? start.x) - start.x),
-      )
-      .toBe(sx);
-    expect(
-      Math.sign(((await mapPosition(noteId))?.y ?? start.y) - start.y),
-    ).toBe(-sy);
-    expect(await ghost.count()).toBe(0);
-    expect(await deck.getByText(/枚目/).textContent()).not.toBe(count);
+      .poll(() => page.getByTestId("idea-map-edge-labels").count())
+      .toBe(0);
+    const plane = await box("idea-value-feasibility-map-plane");
+    expect(plane.x).toBeGreaterThanOrEqual(0);
+    expect(plane.x + plane.width).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: `${output}/${width}-3-3-fit.png` });
   });
 });

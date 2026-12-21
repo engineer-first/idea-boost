@@ -41,6 +41,10 @@ import type { CanvasTool } from "./use-canvas-selection";
 import { useIdeaValueFeasibilityMapInput } from "./use-idea-value-feasibility-map-input";
 import type { RemotePresenterView } from "./use-presenter-view";
 import { useReleaseWait } from "./use-release-wait";
+import { usePhoneBoard } from "./use-wide-board";
+
+// スマホ縦で付箋の本文を読める、画面上の付箋の幅（px）。
+const PHONE_READABLE_NOTE_WIDTH = 160;
 
 export type UseRoomBoardInteractionsArgs = {
   getFitInsets?: (viewport: HTMLDivElement) => CanvasFitInsets;
@@ -231,6 +235,7 @@ export function useRoomBoardInteractions({
   const boardScrollerRef = useRef<HTMLDivElement>(null);
   const privateToolbarRef = useRef<HTMLDivElement>(null);
   const usesIdeaMapViewport = isIdeaMapViewportStep(phase, freeBoardRoom);
+  const isPhoneBoard = usePhoneBoard();
   const presenterViewRef = useRef<RemotePresenterView | null>(presenterView);
   presenterViewRef.current = presenterView;
 
@@ -310,6 +315,10 @@ export function useRoomBoardInteractions({
         ? `${phase.phase}-${phase.step}`
         : undefined,
     // 発表の順番が変わると上の案内が入れ替わるので、まだ動かしていなければ合わせ直す。
+    // スマホ縦は全体表示だと付箋が読めないので、付箋の幅が画面で約160pxになる倍率から見せる（案 B）。
+    ideaMapReadableZoom: isPhoneBoard
+      ? PHONE_READABLE_NOTE_WIDTH / NOTE_WIDTH
+      : undefined,
     ideaMapRefitKey: usesIdeaMapViewport
       ? `${sharing?.status ?? "none"}:${sharing?.currentIndex ?? "none"}`
       : undefined,
