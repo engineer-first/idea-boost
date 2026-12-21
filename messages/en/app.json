@@ -465,6 +465,7 @@
     "close": "close",
     "sheetToggle": "See all my notes",
     "publish": "Put this note on the board",
+    "publishNote": "Share “{content}”",
     "placeOnMapHint": "Tap a spot on the map to put the note there. You can also drag it.",
     "voice": {
       "label": "Write by voice",

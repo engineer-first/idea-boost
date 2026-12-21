@@ -465,6 +465,7 @@
     "close": "閉じる",
     "sheetToggle": "マイ付箋を全部見る",
     "publish": "この付箋を出す",
+    "publishNote": "「{content}」を出す",
     "placeOnMapHint": "マップの置きたい所をタップすると出せます。指で引いても出せます。",
     "voice": {
       "label": "声で書く",

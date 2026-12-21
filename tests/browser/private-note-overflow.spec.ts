@@ -16,7 +16,8 @@ afterAll(async () => {
   await browser?.close();
 });
 
-for (const width of widths(390, 1280)) {
+// スマホ縦の共有はマイ付箋の欄を出さない（自分の番は下の帯。案 B）ので、欄を持つ幅だけで測る。
+for (const width of widths(1280)) {
   test.each([1, 2, 3])(
     `${width}px・%i-2: 個人付箋を横に動かさず、縦スクロールで末尾へ到達できる`,
     async (phase) => {

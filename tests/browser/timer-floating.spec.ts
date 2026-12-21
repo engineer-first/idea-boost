@@ -173,28 +173,7 @@ test("工程の途中で操作欄が現れるとタイマーが避け、操作�
 });
 
 test.skipIf(!includeMobile)(
-  "390pxの問い共有でタイマー下のマイ付箋が下部の操作欄を覆わない",
-  async () => {
-    const page = await browser.newPage({
-      viewport: { width: 390, height: 844 },
-      reducedMotion: "reduce",
-    });
-    try {
-      await story(page, "room-roomboardlayout--phase-2-step-2");
-      const notes = await rect(page, "private-notes-toolbar");
-      expect(notes.y + notes.height).toBeLessThanOrEqual(844);
-      expect(
-        await page.getByRole("textbox", { name: "付箋を書く" }).count(),
-      ).toBe(0);
-      await page.getByTestId("private-notes-scroll").hover();
-    } finally {
-      await page.close();
-    }
-  },
-);
-
-test.skipIf(!includeMobile)(
-  "幅390ではタイマーを上端のゲージにし、HUDとマイ付箋に重ねない",
+  "幅390ではタイマーを上端のゲージにし、HUDに重ねない",
   async () => {
     const page = await browser.newPage({
       viewport: { width: 390, height: 900 },
@@ -208,13 +187,8 @@ test.skipIf(!includeMobile)(
       expect(gauge.y).toBe(0);
       expect(gauge.width).toBe(390);
       expect(gauge.y + gauge.height).toBeLessThanOrEqual(hud.y);
-      const openNotes = page.getByRole("button", {
-        name: "マイ付箋を開く",
-        exact: true,
-      });
-      if (await openNotes.count()) await openNotes.click();
-      const notes = await rect(page, "private-notes-toolbar");
-      expect(notes.y).toBeGreaterThanOrEqual(gauge.y + gauge.height);
+      // スマホ縦の共有は、マイ付箋のシートを出さない（自分の番は下の帯。案 B）。
+      expect(await page.getByTestId("private-notes-toolbar").count()).toBe(0);
     } finally {
       await page.close();
     }
