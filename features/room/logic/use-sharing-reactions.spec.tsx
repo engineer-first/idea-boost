@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { useSharingReactions } from "./use-sharing-reactions";
 
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+
 const phase = { kind: "step", phase: 1, step: 2 } as const;
 const event = {
   type: "reaction:received",
@@ -11,7 +14,10 @@ const event = {
   phaseRevision: 3,
 } as const;
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  captureAnalyticsEvent.mockClear();
+});
 
 describe("useSharingReactions", () => {
   it.each(["like", "clap", "surprised", "insight", "question"] as const)(
@@ -257,5 +263,37 @@ describe("useSharingReactions", () => {
     expect(result.current.reactions).toHaveLength(0);
     act(() => result.current.applyMessage(event));
     expect(result.current.reactions).toHaveLength(0);
+  });
+
+  it("押した数は、ステップごとに最初の 1 回と帯（2・5 回目）が変わったときだけ数え、誰に向けたかは送らない", () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(
+      ({ revision }: { revision: number }) =>
+        useSharingReactions({
+          phase,
+          phaseRevision: revision,
+          connectionStatus: "open",
+          send: vi.fn(() => true),
+        }),
+      { initialProps: { revision: 3 } },
+    );
+    for (let index = 0; index < 7; index += 1)
+      act(() => result.current.sendReaction(index === 0 ? "clap" : "like"));
+    expect(captureAnalyticsEvent.mock.calls).toEqual([
+      ["sharing_reaction_sent", { kind: "clap", presses: "1", phase: "1" }],
+      ["sharing_reaction_sent", { kind: "like", presses: "2-4", phase: "1" }],
+      [
+        "sharing_reaction_sent",
+        { kind: "like", presses: "5-plus", phase: "1" },
+      ],
+    ]);
+    // 次の共有（工程の番号が変わる）では数え直す。
+    rerender({ revision: 4 });
+    act(() => result.current.sendReaction("insight"));
+    expect(captureAnalyticsEvent).toHaveBeenLastCalledWith(
+      "sharing_reaction_sent",
+      { kind: "insight", presses: "1", phase: "1" },
+    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledTimes(4);
   });
 });

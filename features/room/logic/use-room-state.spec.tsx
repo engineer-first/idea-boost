@@ -432,6 +432,51 @@ describe("useRoomState の計測", () => {
     });
   });
 
+  it("書く → 共有 → 投票 → 決定と進めると、サーバーが進行の前に snapshot を送り直しても、各ステップを 1 件ずつ数える", () => {
+    const { result } = renderHook(() =>
+      useRoomState({
+        initialMembers: buildMembers(2),
+        initialPhase: buildLobbyPhase(),
+      }),
+    );
+    const steps = [1, 2, 4, 5].map((step) => buildPhaseStep(step));
+    steps.forEach((phase, index) => {
+      // 進行のたびに、サーバーは snapshot を送り直してから phase:updated を配る（workers/room/phase.ts）。
+      act(() =>
+        result.current.applyMessage({
+          type: "snapshot",
+          phaseRevision: index + 1,
+          notes: [],
+          members: buildMembers(2),
+          completedVoterIds: [],
+          phase,
+          decision: null,
+          carryovers: [],
+          timer: { status: "idle" },
+          serverNow: 0,
+        }),
+      );
+      act(() =>
+        result.current.applyMessage({
+          type: "phase:updated",
+          phase,
+          phaseRevision: index + 1,
+        }),
+      );
+    });
+    expect(
+      captureAnalyticsEvent.mock.calls.map(([event, properties]) => [
+        event,
+        properties.kind,
+      ]),
+    ).toEqual([
+      ["room_step_entered", "write"],
+      ["room_step_entered", "share"],
+      ["room_step_entered", "vote"],
+      ["room_step_entered", "decide"],
+    ]);
+  });
+
   it("入り直し（snapshot）ではステップを数えない", () => {
     const { result } = renderHook(() =>
       useRoomState({ initialMembers: [], initialPhase: buildLobbyPhase() }),

@@ -35,7 +35,7 @@
 
 展示のデモ（`/demo`・デモのルーム・その QR から来た端末）で見て回った分には、どのイベントにも `demo: true` が付く（`lib/analytics/demo-session.ts`）。印は同じタブの続きに残り、ホームへ戻るかふつうのルームを開くと外れる。流入・作成・完了を数えるときは `coalesce(toString(properties.demo), '') != 'true'` で除く。下の SQL にはこの条件を入れてある。PostHog の画面で作ったグラフには、同じ条件のフィルター（`demo` が `true` でない）を足す。管理の概要の利用の数は、D1 の成果の `snapshot_json.demo` でデモを除く（2026-12-19 より前に終えたデモには印が無く、テーマが「デモ：」で始まるルームがデモ）。
 
-カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない（例外は `video` の公開している YouTube の動画 ID だけ）。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`experiment`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
+カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。計測の読み込み（ページの load か 3 秒後）より前に起きた操作は、読み込みを待ってから送る（2026-12-21 まではその間の操作を捨てていたので、LP の 1 画面目やすぐ押されたログインのボタンは数えられていなかった）。管理の画面（admin.ideaboost.dev）では計測を読み込まず、何も送らない（2026-12-21 から。それまでは `/admin` の閲覧が訪問に混ざっていた）。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない（例外は `video` の公開している YouTube の動画 ID だけ）。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`experiment`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
 
 ルームの作り方と音声入力が使われているかを見るイベント：
 
@@ -119,6 +119,8 @@ ORDER BY event, n DESC
 | イベント | いつ | 値 |
 | - | - | - |
 | `note_first_added` | 参加者がそのルームで初めて自分の付箋を出した（作れたと届いた）。端末ごと・ルームごとに 1 回（印は端末の localStorage に置き、ルーム ID は送らない） | `board`：`step`（流れに沿う）・`free`、`kind`：`write`・`share`・`group` などステップの種類（フリーボードは `free`）、流れに沿う盤面では `phase`・`step`：ステップの番号 |
+
+**2026-12-21 より前の `room_step_entered` は、開始待ちから最初のステップに入ったとき（とフリーボード）しか届いていない。** サーバーはステップを進めるとき、新しいステップの snapshot を送り直してから `phase:updated` を配る。画面が snapshot で「今のステップ」を先に合わせていたため、2 つ目以降のステップがすべて「同じステップの知らせ」に見えて数えられなかった。12/21 の直し（snapshot では合わせない）より前の日付を含む集計では、どこで離れたかを読まない。
 
 途中で離れた場所は、同じ人（`distinct_id`）の最後の `room_step_entered` で見る。その後に `room_completed` が無ければ、そのステップで離れた。フリーボードは成果を公開しない（`room_completed` が出ない）ので、下の例では除く。
 
@@ -317,20 +319,12 @@ ORDER BY clicks DESC
 
 フリーボードを開いたかは `room_step_entered` の `kind = 'free'` で、枝の道具は下の `branch_tool_used` で見る。
 
-成果の「次の一歩」で、出して終わりにならずに続いたかを見るイベント。2026-12-12（#2128・#2142）から、成果の盤面の台紙の左上「成果」のつまみの小さな入口で開く「次の一歩と検証の道具」の窓から使う（カレンダーから戻ったときは自動で開く）：
+成果の「次の一歩」で、出して終わりにならずに続いたかを見るイベント（保存は 2026-12-21 から `follow_through_saved` の 1 つにまとめた。それまでの欄ごとのイベント `next_step_saved`・`hypothesis_saved`・`test_card_saved`・`learning_card_saved`・`check_in_saved`・`assumption_map_saved`・`premortem_saved`・`mini_experiment_saved`・`storyboard_saved` は 12/9 から 0 件だった）。2026-12-12（#2128・#2142）から、成果の盤面の台紙の左上「成果」のつまみの小さな入口で開く「次の一歩と検証の道具」の窓から使う（カレンダーから戻ったときは自動で開く）：
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `next_step_saved` | 次の一歩カードを保存した（足す・進み具合・消す） | `section`：`steps` |
-| `hypothesis_saved` | 仮説の一文を保存した | `section`：`hypothesis` |
-| `test_card_saved` | テストカードを保存した | `section`：`test-card` |
-| `learning_card_saved` | 学びカードを保存した | `section`：`learning` |
-| `check_in_saved` | チェックインの日付・広げたい相手を保存した | `section`：`check-in` |
-| `assumption_map_saved` | 前提マップを保存した（足す・置く・最初に試す印・消す・プレモーテムから入れる） | `section`：`assumptions` |
-| `premortem_saved` | プレモーテムの理由を保存した（足す・消す） | `section`：`premortem` |
-| `mini_experiment_saved` | ミニ実験の試し方と下書きを保存した | `section`：`experiment` |
+| `follow_through_saved` | 次の一歩と検証の道具のどれかの欄を保存した（次の一歩カードの足す・進み具合・消す、仮説、テストカード、学びカード、チェックインの日付・相手、前提マップ、プレモーテム、ミニ実験、ストーリーボード） | `section`：`steps`・`hypothesis`・`test-card`・`learning`・`check-in`・`assumptions`・`premortem`・`experiment`・`storyboard` |
 | `experiment_drafted` | ミニ実験の雛形を下書きに入れた | `method`：`interview-five`・`landing-page`・`concierge`・`paper-prototype` |
-| `storyboard_saved` | ストーリーボードを保存した | `section`：`storyboard` |
 | `storyboard_exported` | ストーリーボードを画像で書き出した | なし |
 | `check_in_scheduled` | カレンダー（.ics）を保存した・戻るリンクをコピーした | `via`：`ics`・`link` |
 | `check_in_returned` | .ics やコピーしたリンク（`?checkin=1`）から戻った | なし |
@@ -433,6 +427,133 @@ ORDER BY event, n DESC
 | `prd_slash_opened` | 「/」を打って一覧が開いた | なし |
 | `prd_slash_selected` | 一覧の項目を選んだ（Enter・押す） | `item`：`heading-1`・`heading-2`・`heading-3`・`bullet`・`numbered`・`todo`・`quote`・`code`・`divider`・`table`（書式）、`issue`・`question`・`idea`（決めた課題・問い・アイデアを入れる）、`ask-ai`（自分の AI をつなぐ案内を開く） |
 | `prd_table_extended` | 表の辺の「+」か、表の最後の行の Enter で行・列を足した | `direction`：`row`・`column` |
+
+LP のどの場面まで見られたかを見るイベント（2026-12-21 から）。LP は画面全体ではなく中の枠でスクロールするので、`$pageleave` の `$prev_pageview_max_scroll_percentage` は使えない（`/` では全員 1.0 になる）。節に `data-analytics-section` の印を付け、`lib/analytics/landing-sections.ts` が IntersectionObserver で見る。場面の上の端が画面の上半分まで来たら「見た」とし、表示ごとに場面ごと 1 回だけ送る：
+
+| イベント | いつ | 値 |
+| - | - | - |
+| `landing_section_viewed` | LP の場面が画面に入った | `section`：トップ（`/`・`/en`）は上から `hero`（1 画面目の実演）・`flow`（使い方の場面）・`motto`・`grouping`・`why`（なぜ、いいアイデアが出るのか）・`outcomes`・`background`・`faq`・`closing`（締め）、`/yt` は `hero`・`footer`。`page`：`top`・`video` |
+
+```sql
+-- 直近 7 日：LP の場面ごとに、見た端末の数（運営チーム・デモ・確認用の端末を除く）
+SELECT properties.page AS page, properties.section AS section,
+  count(DISTINCT distinct_id) AS people
+FROM events
+WHERE event = 'landing_section_viewed'
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
+GROUP BY page, section
+ORDER BY page, people DESC
+```
+
+共有のリアクション・付箋のコメント・書き出しとヒントが使われているかを見るイベント（2026-12-21 から）。リアクションは匿名のままで、誰が押したか・誰の発表に向けたかは送らない。コメントとヒントは本文・入れた文を送らない：
+
+| イベント | いつ | 値 |
+| - | - | - |
+| `sharing_reaction_sent` | 共有のステップでリアクションを押した。連打で大量に送らないよう、ステップごと・端末ごとに、最初の 1 回と、押した数の帯が変わったとき（2 回目・5 回目）だけ送る | `presses`：`1`・`2-4`・`5-plus`（そのステップでこの端末が押した数の帯）、`kind`：その時に押した種類（`like`・`clap`・`surprised`・`insight`・`question`）、`phase`：`1`・`2`・`3` |
+| `note_comment_opened` | 付箋のコメントの欄を開いた（同じ付箋を開き直しても数えない） | `mode`：`read`（件数の印から読むために開いた）・`write`（コメントの道具で付箋を押して書くために開いた） |
+| `note_comment_added` | 付箋にコメントを書いて送った | なし |
+| `writing_hint_used` | 書くステップの書き出し・考えるヒントを押した | `hint`：`idea-starter`（アイデアの「書き出しを選ぶ」）・`hmw-starter`（問いの書き出しのテンプレート）・`hmw-character`（問いのヒントのキャラクター）。`action`：`pick`（書き出しを押した）・`open`（ヒントを開いた）・`word`（考え方のワードを選んだ）・`use`（この問いにした）。`starter`：書き出しの番号（`hint-1`〜`hint-5`・`template-1`〜`template-5`）か、ワードの種類（`enjoy`・`prevent` など。`features/hmw/logic/hmw-hints.ts` の `id`） |
+
+```sql
+-- 直近 7 日：リアクションを押した端末×ステップの数と、押した数の帯の分かれ方
+-- （帯は端末×ステップごとに最後に届いた値。運営チーム・デモ・確認用の端末を除く）
+SELECT max_band, count() AS device_steps
+FROM (
+  SELECT distinct_id, properties.$session_id AS session, properties.phase AS phase,
+    argMax(properties.presses, timestamp) AS max_band
+  FROM events
+  WHERE event = 'sharing_reaction_sent'
+    AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
+  GROUP BY distinct_id, session, phase
+)
+GROUP BY max_band
+ORDER BY device_steps DESC
+```
+
+```sql
+-- 直近 7 日：コメント・書き出し・ヒントの使われ方（運営チーム・デモ・確認用の端末を除く）
+SELECT event, coalesce(toString(properties.mode), toString(properties.hint), '') AS kind,
+  coalesce(toString(properties.action), '') AS action,
+  coalesce(toString(properties.starter), '') AS starter,
+  count() AS n, count(DISTINCT distinct_id) AS people
+FROM events
+WHERE event IN ('note_comment_opened', 'note_comment_added', 'writing_hint_used')
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
+GROUP BY event, kind, action, starter
+ORDER BY event, n DESC
+```
+
+ログインの画面で、どの入り方を押したか・入れたかを見るイベント（2026-12-21 から。名前・メールアドレスは送らない）：
+
+| イベント | いつ | 値 |
+| - | - | - |
+| `login_method_chosen` | ログインの画面で入り方を押した | `method`：`google`・`guest` |
+| `login_completed` | ゲストの名前を入れて入れた | `method`：`guest` |
+| `login_failed` | ログインに失敗してログインの画面に戻った（エラーを出した） | なし |
+
+Google で入れたかは、Google の画面を通って戻るのでブラウザ側で確かめられない。`login_method_chosen`（`google`）を送った端末が、後で `/login` 以外の画面（`/home` など）を見たかで数える：
+
+```sql
+-- 直近 7 日：ログインの画面を見た → 押した入り方 → 入れた（端末ごと。運営チーム・デモ・確認用の端末を除く）
+SELECT
+  uniqIf(distinct_id, event = '$pageview' AND properties.$pathname = '/login') AS saw_login,
+  uniqIf(distinct_id, event = 'login_method_chosen' AND properties.method = 'google') AS chose_google,
+  uniqIf(distinct_id, event = 'login_method_chosen' AND properties.method = 'guest') AS chose_guest,
+  uniqIf(distinct_id, event = 'login_completed') AS guest_in,
+  uniqIf(distinct_id, event = 'login_failed') AS failed,
+  uniqIf(distinct_id, event = '$pageview' AND properties.$pathname = '/home') AS reached_home
+FROM events
+WHERE event IN ('$pageview', 'login_method_chosen', 'login_completed', 'login_failed')
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
+```
 
 戻ってきた印の `checkin=1` は、成果のアドレス（`/completed-rooms/<id>`）で読み、盤面へ入るときのアドレスには持ち込まない（画面閲覧のパスにはもともとクエリを送らない）。盤面では次の一歩と検証の道具を開き、`check_in_returned` を送る。
 

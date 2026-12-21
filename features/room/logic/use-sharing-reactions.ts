@@ -15,6 +15,8 @@ import {
   SHARING_REACTION_MAX_COUNT,
   type SharingReactionKind,
 } from "@/contracts/sharing-reactions";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { pickBand } from "@/lib/analytics/count-band";
 import type { RoomScreenConnectionStatus } from "./connection-status";
 import {
   addSharingReaction,
@@ -53,6 +55,8 @@ export function useSharingReactions({
   // 間隔の中で押した分。種類ごとに数をまとめ、押した順に1通ずつ送る。
   const pendingRef = useRef(new Map<SharingReactionKind, number>());
   const lastSentAtRef = useRef<number | null>(null);
+  // 計測：このステップ（工程の番号）でこの端末が押した数。連打で大量に送らないよう、帯が変わったときだけ数える。
+  const pressesRef = useRef({ revision: -1, count: 0 });
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const contextRef = useRef({
     phase,
@@ -147,6 +151,7 @@ export function useSharingReactions({
         !canSendSharingReaction(current.phase)
       )
         return;
+      countReactionPress(pressesRef.current, current, kind);
       pendingRef.current.set(
         kind,
         Math.min(
@@ -194,4 +199,28 @@ export function useSharingReactions({
     sendReaction,
     applyMessage,
   };
+}
+
+/**
+ * 押した数を数える。ステップ（工程の番号）ごと・端末ごとに、最初の 1 回と、押した数の帯が変わったとき
+ * （2 回目・5 回目）だけ送る。誰が押したか・誰の発表に向けたかは送らない（リアクションは匿名）。
+ */
+function countReactionPress(
+  presses: { revision: number; count: number },
+  current: { phase: RoomPhase; phaseRevision: number },
+  kind: SharingReactionKind,
+): void {
+  if (presses.revision !== current.phaseRevision) {
+    presses.revision = current.phaseRevision;
+    presses.count = 0;
+  }
+  const before = pickBand(presses.count);
+  presses.count += 1;
+  const band = pickBand(presses.count);
+  if (band === before) return;
+  void captureAnalyticsEvent("sharing_reaction_sent", {
+    kind,
+    presses: band,
+    phase: current.phase.kind === "step" ? String(current.phase.phase) : "0",
+  });
 }

@@ -26,6 +26,7 @@ import { LandingHeroSection } from "./landing-hero-section";
 import { LandingMottoSection } from "./landing-motto-section";
 import { LandingOutcomesSection } from "./landing-outcomes-section";
 import { LandingPopularGuides } from "./landing-popular-guides";
+import { LandingSectionAnalytics } from "./landing-section-analytics";
 import { LandingSiteNav } from "./landing-site-nav";
 import { LandingWhySection } from "./landing-why-section";
 import { StructuredDataScript } from "./structured-data-script";
@@ -157,7 +158,7 @@ export function LandingView({
         <LandingFaqSection locale={locale} />
       </div>
       <footer>
-        <div className={styles.closingBand}>
+        <div className={styles.closingBand} data-analytics-section="closing">
           <div className={styles.closingInner}>
             <div>
               <h2 className={`${landingHeadingClass} mb-6`}>
@@ -207,6 +208,7 @@ export function LandingView({
           </p>
         </div>
       </footer>
+      <LandingSectionAnalytics />
     </main>
   );
 }

@@ -124,6 +124,7 @@ export function LandingFlowStory({
     <section
       className={`${styles.theme} ${styles.flowStory}`}
       aria-labelledby="landing-steps"
+      data-analytics-section="flow"
       data-stage={stage ? "on" : "off"}
       data-scene={scene}
       style={{ "--flow-current": sceneColors[scene] } as CSSProperties}

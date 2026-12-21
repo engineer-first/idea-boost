@@ -4,6 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const capture = vi.fn();
 const posthog = { __loaded: true, capture };
 vi.mock("posthog-js", () => ({ default: posthog }));
+const started = vi.hoisted(() => ({
+  wait: (): Promise<unknown> => Promise.resolve(null),
+}));
+vi.mock("./start-analytics", () => ({
+  analyticsStarted: () => started.wait(),
+}));
 
 import { captureAnalyticsEvent, pickEventProperties } from "./capture-event";
 
@@ -11,6 +17,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   capture.mockClear();
   posthog.__loaded = true;
+  started.wait = () => Promise.resolve(null);
 });
 
 describe("pickEventProperties", () => {
@@ -63,5 +70,24 @@ describe("captureAnalyticsEvent", () => {
     posthog.__loaded = false;
     await captureAnalyticsEvent("ai_handoff_opened", { service: "gemini" });
     expect(capture).not.toHaveBeenCalled();
+  });
+
+  it("計測の読み込み（ページの load か 3 秒後）より前に起きた操作は、読み込みを待ってから送る", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    posthog.__loaded = false;
+    const load = Promise.withResolvers<unknown>();
+    started.wait = () => load.promise;
+    const sending = captureAnalyticsEvent("login_method_chosen", {
+      method: "guest",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(capture).not.toHaveBeenCalled();
+    posthog.__loaded = true;
+    load.resolve(posthog);
+    await sending;
+    expect(capture).toHaveBeenCalledWith("login_method_chosen", {
+      method: "guest",
+    });
   });
 });

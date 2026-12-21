@@ -78,7 +78,7 @@ it("次の一歩が無いと責めずに分かる表示を出し、誰・いつ�
       },
     ],
   });
-  expect(captureAnalyticsEvent).toHaveBeenCalledWith("next_step_saved", {
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith("follow_through_saved", {
     section: "steps",
   });
   // 本文は計測に渡さない。
@@ -129,7 +129,7 @@ it("ほかの人が一歩を足していても、自分の変更を最新の一�
   expect(await screen.findByText(/鈴木が/)).toBeVisible();
   expect(done).toHaveAttribute("aria-pressed", "true");
   expect(done).toHaveFocus();
-  expect(captureAnalyticsEvent).toHaveBeenCalledWith("next_step_saved", {
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith("follow_through_saved", {
     section: "steps",
   });
 });
@@ -617,7 +617,7 @@ it("前提を書いて「重要・根拠がない」に置き、最初に試す�
   expect(
     within(map).getByText("テストカードの「一番危うい前提」に写しました。"),
   ).toBeInTheDocument();
-  expect(captureAnalyticsEvent).toHaveBeenCalledWith("assumption_map_saved", {
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith("follow_through_saved", {
     section: "assumptions",
   });
 });

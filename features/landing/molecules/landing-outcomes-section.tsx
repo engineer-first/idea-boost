@@ -17,7 +17,11 @@ export function LandingOutcomesSection({
 }) {
   const copy = getLandingContent(locale).landingCopy;
   return (
-    <section className={styles.outcomeBand} aria-labelledby="landing-outcomes">
+    <section
+      className={styles.outcomeBand}
+      aria-labelledby="landing-outcomes"
+      data-analytics-section="outcomes"
+    >
       <div className={styles.outcomeHeading}>
         <h2 id="landing-outcomes" className={landingHeadingClass}>
           {copy.examples.heading}

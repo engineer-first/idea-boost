@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 
 export type IdeaGuidePanelProps = {
@@ -40,13 +41,21 @@ export function IdeaGuidePanel({
           aria-label={t("selectWrite")}
           className="flex min-w-0 flex-wrap gap-2"
         >
-          {hints.map((hint) => (
+          {hints.map((hint, index) => (
             <Button
               key={hint}
               type="button"
               variant="outline"
               disabled={disabled}
-              onClick={() => onHintSelect(hint)}
+              onClick={() => {
+                // 押した数を、何番目の書き出しかだけで数える（入れた文は送らない）。
+                void captureAnalyticsEvent("writing_hint_used", {
+                  hint: "idea-starter",
+                  action: "pick",
+                  starter: `hint-${index + 1}`,
+                });
+                onHintSelect(hint);
+              }}
             >
               {hint}
             </Button>

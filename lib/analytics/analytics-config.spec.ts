@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { getAnalyticsSettings } from "./analytics-config";
+import { getAnalyticsSettings, isAnalyticsHost } from "./analytics-config";
 
 describe("getAnalyticsSettings", () => {
   it("キーが無ければ計測しない", () => {
@@ -30,5 +30,16 @@ describe("getAnalyticsSettings", () => {
         NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com",
       })?.host,
     ).toBe("https://eu.i.posthog.com");
+  });
+});
+
+describe("isAnalyticsHost", () => {
+  it("管理の画面（admin.ideaboost.dev）では計測しない", () => {
+    expect(isAnalyticsHost("admin.ideaboost.dev")).toBe(false);
+  });
+
+  it("公開の画面では計測する", () => {
+    expect(isAnalyticsHost("ideaboost.dev")).toBe(true);
+    expect(isAnalyticsHost("www.ideaboost.dev")).toBe(true);
   });
 });

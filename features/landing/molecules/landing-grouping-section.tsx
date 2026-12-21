@@ -14,7 +14,11 @@ export function LandingGroupingSection({
 }) {
   const { grouping } = getLandingContent(locale).landingCopy;
   return (
-    <section className={styles.groupingBand} aria-labelledby="landing-grouping">
+    <section
+      className={styles.groupingBand}
+      aria-labelledby="landing-grouping"
+      data-analytics-section="grouping"
+    >
       <div className={styles.groupingInner}>
         <div>
           <h2 id="landing-grouping" className={styles.sectionHeading}>

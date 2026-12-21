@@ -30,3 +30,14 @@ it("初期化が終わったとき（最初の $pageview の前）に、LP で�
     lp_variant: "b",
   });
 });
+
+it("管理の画面（admin.ideaboost.dev）では計測を読み込まない", async () => {
+  vi.stubGlobal("location", { hostname: "admin.ideaboost.dev" });
+  try {
+    const { startAnalytics } = await import("./start-analytics");
+    expect(await startAnalytics()).toBeNull();
+    expect(posthog.init).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

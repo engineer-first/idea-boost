@@ -13,7 +13,14 @@ import {
 } from "../logic/guest-identity-copy";
 import { LoginChoice } from "./login-choice";
 
-const mocks = vi.hoisted(() => ({ replace: vi.fn(), prepare: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  replace: vi.fn(),
+  prepare: vi.fn(),
+  capture: vi.fn(),
+}));
+vi.mock("@/lib/analytics/capture-event", () => ({
+  captureAnalyticsEvent: mocks.capture,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: mocks.replace }),
 }));
@@ -103,3 +110,54 @@ it.each(["失敗応答", "例外"])(
     expect(mocks.replace).not.toHaveBeenCalled();
   },
 );
+
+describe("ログインの計測", () => {
+  it("どの入り方を押したかと、ゲストで入れたかを種類名だけで数える（名前は送らない）", async () => {
+    mocks.prepare.mockResolvedValue({
+      ok: true,
+      principal: {
+        kind: "guest",
+        userId: "11111111-1111-4111-8111-111111111111",
+      },
+      reused: false,
+    });
+    await renderChoice();
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalled());
+    expect(mocks.capture.mock.calls).toEqual([
+      ["login_method_chosen", { method: "guest" }],
+      ["login_completed", { method: "guest" }],
+    ]);
+    expect(JSON.stringify(mocks.capture.mock.calls)).not.toContain("はな");
+  });
+
+  it("Google を押したことを数える", () => {
+    render(
+      <LoginChoice
+        next="/home"
+        isConfigured
+        showDevAuth={false}
+        googleAction={async () => {}}
+        passwordAction={async () => ({})}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Google/ }));
+    expect(mocks.capture).toHaveBeenCalledExactlyOnceWith(
+      "login_method_chosen",
+      { method: "google" },
+    );
+  });
+
+  it("ログインに失敗して戻ってきたら、失敗を 1 度だけ数える", () => {
+    render(
+      <LoginChoice
+        next="/home"
+        isConfigured
+        showDevAuth={false}
+        error="うまくいきませんでした"
+        googleAction={async () => {}}
+        passwordAction={async () => ({})}
+      />,
+    );
+    expect(mocks.capture).toHaveBeenCalledExactlyOnceWith("login_failed", {});
+  });
+});

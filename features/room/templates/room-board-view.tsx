@@ -1467,6 +1467,11 @@ export function RoomBoardView({
       setSelectedNoteId(null);
       closeDecideSheet();
     }
+    // 開いた数を、読むためか書くためかだけで数える（本文・付箋は送らない）。同じ付箋の欄を開き直しても数えない。
+    if (openComment?.noteId !== noteId)
+      void captureAnalyticsEvent("note_comment_opened", {
+        mode: write ? "write" : "read",
+      });
     setOpenComment({ noteId, write });
   }
 
