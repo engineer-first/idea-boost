@@ -105,6 +105,8 @@ type UseCanvasCameraArgs = {
   ideaMapFitKey?: string;
   // 周りの案内が入れ替わる合図（発表の順番など）。まだ動かしていなければ合わせ直す。
   ideaMapRefitKey?: string;
+  // 2軸マップに入ったときの倍率の下限。全体表示がこれより小さくなる画面では、この倍率で右上から見せる。
+  ideaMapReadableZoom?: number;
   // 拡大縮小のボタン・キー（＋/−・100%・全体表示）で、倍率を段で変えず滑らかに寄せる。
   // ホイール・ピンチは手の動きに遅れないよう、これまでどおりすぐに変える。
   smoothZoom?: boolean;
@@ -280,6 +282,32 @@ function fitIdeaMapCamera(
   );
 }
 
+// スマホ縦の2軸マップを読める倍率で見せるときの、マップ面と画面の端の間（画面の px）。
+export const IDEA_MAP_READABLE_MARGIN = 8;
+
+// 2軸マップに入ったときの見え方。readableZoom を渡すと、全体表示で付箋が読めないほど
+// 小さくなる画面（スマホ縦）では、その倍率でマップ面の右上（実現しやすく価値が高い側）から見せる。
+function ideaMapHomeCamera(
+  viewport: { width: number; height: number },
+  sizeLevel: number,
+  insets: CanvasFitInsets | undefined,
+  readableZoom: number | undefined,
+): CanvasCamera | null {
+  const fit = fitIdeaMapCamera(viewport, sizeLevel, insets);
+  if (!fit || readableZoom === undefined || fit.zoom >= readableZoom)
+    return fit;
+  const { plane } = getIdeaMapWorldLayout(sizeLevel);
+  return {
+    zoom: readableZoom,
+    x:
+      viewport.width -
+      (insets?.right ?? 0) -
+      IDEA_MAP_READABLE_MARGIN -
+      (plane.x + plane.width) * readableZoom,
+    y: (insets?.top ?? 0) + IDEA_MAP_READABLE_MARGIN - plane.y * readableZoom,
+  };
+}
+
 const NO_NOTES: Note[] = [];
 
 export function useCanvasCamera({
@@ -300,6 +328,7 @@ export function useCanvasCamera({
   ideaMapSizeInitialized = true,
   ideaMapFitKey,
   ideaMapRefitKey,
+  ideaMapReadableZoom,
   deferCameraRender = false,
   smoothZoom = false,
 }: UseCanvasCameraArgs) {
@@ -359,6 +388,8 @@ export function useCanvasCamera({
     null,
   );
   const ideaMapSizeLevelRef = useRef(ideaMapSizeLevel);
+  const ideaMapReadableZoomRef = useRef(ideaMapReadableZoom);
+  ideaMapReadableZoomRef.current = ideaMapReadableZoom;
   ideaMapSizeLevelRef.current = ideaMapSizeLevel;
   const spacePressedRef = useRef(false);
   const toolRef = useRef<CanvasTool>("select");
@@ -1204,10 +1235,11 @@ export function useCanvasCamera({
     const element = viewportRef.current;
     const size = element ? viewportSize(element) : null;
     if (size && element) {
-      const next = fitIdeaMapCamera(
+      const next = ideaMapHomeCamera(
         size,
         ideaMapSizeLevelRef.current,
         getFitInsetsRef.current?.(element),
+        ideaMapReadableZoomRef.current,
       );
       if (next) {
         ideaMapFitCameraRef.current = next;
@@ -1266,10 +1298,11 @@ export function useCanvasCamera({
       const size = element ? viewportSize(element) : null;
       if (!element || !size || panRef.current || gestureBlockedRef.current)
         return;
-      const next = fitIdeaMapCamera(
+      const next = ideaMapHomeCamera(
         size,
         ideaMapSizeLevel,
         getFitInsetsRef.current?.(element),
+        ideaMapReadableZoomRef.current,
       );
       if (!next) return;
       ideaMapFitCameraRef.current = next;
@@ -1316,10 +1349,11 @@ export function useCanvasCamera({
         return;
       const size = viewportSize(element);
       if (!size) return;
-      const next = fitIdeaMapCamera(
+      const next = ideaMapHomeCamera(
         size,
         ideaMapSizeLevelRef.current,
         getFitInsetsRef.current?.(element),
+        ideaMapReadableZoomRef.current,
       );
       if (!next) return;
       ideaMapFitCameraRef.current = next;

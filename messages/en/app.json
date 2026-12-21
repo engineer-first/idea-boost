@@ -1972,7 +1972,10 @@
     "feasibilityScaleAriaLabel": "Feasibility: harder on the left, easier on the right",
     "customAriaLabel": "{y} and {x} map",
     "customYScaleAriaLabel": "{axis}: low to high",
-    "customXScaleAriaLabel": "{axis}: lower to the left, higher to the right"
+    "customXScaleAriaLabel": "{axis}: lower to the left, higher to the right",
+    "edgeHigh": "High {axis}",
+    "edgeLow": "Low {axis}",
+    "feasibilityHighEdge": "Easier"
   },
   "ideaMapSettings": {
     "open": "Change the map axes and background (now: {y} × {x})",
@@ -2266,17 +2269,6 @@
     "title": "Hint",
     "guide": "See how to proceed",
     "empty": "If you get stuck, check how to proceed."
-  },
-  "mapCardDeck": {
-    "label": "Cards to place on the 2-axis map",
-    "roleDescription": "Movable card",
-    "count": "Card {current} of {total}",
-    "card": "Card: {content}",
-    "axes": "↑ Higher value   → Easier",
-    "axesCustom": "↑ {y}  → {x}",
-    "keyboard": "Use the arrow keys to move the shadow on the board, then press Enter to place it.",
-    "later": "Later",
-    "hint": "Drag the card and its shadow on the map moves the same distance. Let go to place it there. Flick down to leave it for later."
   },
   "freeBoard": {
     "mindMap": {
