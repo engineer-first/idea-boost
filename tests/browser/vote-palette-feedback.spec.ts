@@ -147,6 +147,17 @@ it.each(widths(390, 1280))(
       await objective.waitFor();
       await expect.poll(() => objective.isEnabled()).toBe(true);
       await objective.focus();
+      if (width < 640) {
+        // スマホ縦はステップに入った時点で残票のあるシールを持っている（案 B）。
+        // ここでは「イチオシ！」を使い切っているので、「需要ありそう」を持つ。
+        await expect
+          .poll(() => objective.getAttribute("aria-pressed"))
+          .toBe("true");
+        await page.keyboard.press("Enter");
+        await expect
+          .poll(() => objective.getAttribute("aria-pressed"))
+          .toBe("false");
+      }
       await page.keyboard.press("Enter");
       await expect
         .poll(() => objective.getAttribute("aria-pressed"))
