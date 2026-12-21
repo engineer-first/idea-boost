@@ -501,10 +501,16 @@ describe("成果の PRD の同時編集", () => {
   it("書き込みが積もったら 1 行にまとめ、まとめた後も同じ文を読める", async () => {
     const room = await complete();
     const peer = await connect(room.roomId, host);
+    // 固定の時間で待たず、サーバーが 260 回の書き込みをすべて受けて配り終えたのを見てから数える。
+    // 読み取りが WebSocket の処理の途中に割り込む実行環境では、時間待ちだと途中の行数が見える。
+    const watcher = await connect(room.roomId, guest);
     const text = peer.doc.getText(prdDocTextKey("openQuestions"));
     for (let i = 0; i < 260; i++) text.insert(text.length, "x");
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await watcher.until(
+      () => watcher.text("openQuestions") === "x".repeat(260),
+    );
     expect(await updateRows(room.roomId)).toBeLessThan(100);
+    watcher.close();
     peer.close();
     const other = await connect(room.roomId, guest);
     await other.until(() => other.text("openQuestions") === "x".repeat(260));
