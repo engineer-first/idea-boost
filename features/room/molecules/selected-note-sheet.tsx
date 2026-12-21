@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderInput, Pencil } from "lucide-react";
+import { Ban, FolderInput, MessageCircle, Pencil, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type MouseEvent, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,11 @@ export type SelectedNoteSheetProps = {
   onMoveToGroup?: (groupId: string) => void;
   /** グループへ移動した結果（動かした先、または置けなかったこと）。 */
   groupMoveResult?: { kind: "moved"; name: string } | { kind: "failed" };
+  /** 付箋を長押ししたときに、コメントを開く（案 B）。 */
+  onComment?: () => void;
+  /** 付箋を長押ししたときに、除外する・除外を戻す（決定のステップ、案 B）。 */
+  onToggleExclude?: () => void;
+  excluded?: boolean;
   onClose: () => void;
   /** 開く前の場所が無いときに、閉じたらフォーカスを戻す先（選んだ付箋）。 */
   returnFocusTo?: () => HTMLElement | null;
@@ -36,6 +41,9 @@ export function SelectedNoteSheet({
   groupTargets = [],
   onMoveToGroup,
   groupMoveResult,
+  onComment,
+  onToggleExclude,
+  excluded = false,
   onClose,
   returnFocusTo,
 }: SelectedNoteSheetProps) {
@@ -47,6 +55,7 @@ export function SelectedNoteSheet({
     event.detail === 0 || pressedInside.current;
   const t = useTranslations("app.boardSheet");
   const canvas = useTranslations("app.boardCanvas");
+  const sticky = useTranslations("app.boardStickyNote");
   return (
     <BoardSheet
       label={placingOnMap && !onEdit ? t("placeOnMapLabel") : t("selectedNote")}
@@ -122,6 +131,36 @@ export function SelectedNoteSheet({
               {t("moveToGroupHint")}
             </p>
           </fieldset>
+        ) : null}
+        {onComment ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="mt-3 h-12 w-full text-base [&_svg:not([class*='size-'])]:size-5"
+            onClick={(event) => {
+              if (accepts(event)) onComment();
+            }}
+          >
+            <MessageCircle aria-hidden="true" />
+            {canvas("commentTool")}
+          </Button>
+        ) : null}
+        {onToggleExclude ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="mt-3 h-12 w-full text-base [&_svg:not([class*='size-'])]:size-5"
+            onClick={(event) => {
+              if (accepts(event)) onToggleExclude();
+            }}
+          >
+            {excluded ? (
+              <Undo2 aria-hidden="true" />
+            ) : (
+              <Ban aria-hidden="true" />
+            )}
+            {sticky(excluded ? "restoreAction" : "excludeAction")}
+          </Button>
         ) : null}
         {onEdit ? (
           <Button

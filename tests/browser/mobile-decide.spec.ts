@@ -48,7 +48,6 @@ describe.skipIf(!includeMobile).each([
     await page.goto(
       `${origin}/iframe.html?id=room-roomboardview--decide-on-phone&viewMode=story`,
     );
-    await page.getByTestId("phase-loop-hud").waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.locator("[data-adopt-mode]").waitFor();
     // 画面の中で、ほかの部品に隠れていない候補を、除く 1 枚以外から探す。
