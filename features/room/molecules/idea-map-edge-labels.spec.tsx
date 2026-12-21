@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { getIdeaMapWorldLayout } from "../logic/idea-value-feasibility-map";
 import { IdeaMapEdgeLabels } from "./idea-map-edge-labels";
 
@@ -13,15 +13,13 @@ const zoomed = {
 };
 
 describe("IdeaMapEdgeLabels", () => {
-  it("寄っている間は、見えている範囲の上下左右に軸の名前と、右下に「全体を表示」を出す", () => {
-    const onFitAll = vi.fn();
+  it("寄っている間は、見えている範囲の上下左右に軸の名前を出す", () => {
     render(
       <IdeaMapEdgeLabels
         live={undefined}
         camera={zoomed}
         sizeLevel={0}
         getArea={() => area}
-        onFitAll={onFitAll}
       />,
     );
     expect(screen.getByTestId("idea-map-edge-label-top")).toHaveTextContent(
@@ -36,8 +34,6 @@ describe("IdeaMapEdgeLabels", () => {
     expect(screen.getByTestId("idea-map-edge-label-right")).toHaveTextContent(
       "実現しやすい",
     );
-    fireEvent.click(screen.getByRole("button", { name: "全体を表示" }));
-    expect(onFitAll).toHaveBeenCalledOnce();
   });
 
   it("軸の名前を変えたマップでは、その名前で高い・低いを出す", () => {
@@ -64,21 +60,17 @@ describe("IdeaMapEdgeLabels", () => {
     );
   });
 
-  it("マップ全体が見えている間は、軸の名前も「全体を表示」も出さない", () => {
+  it("マップ全体が見えている間は、軸の名前を出さない", () => {
     render(
       <IdeaMapEdgeLabels
         live={undefined}
         camera={{ zoom: 0.3, x: 201, y: 400 }}
         sizeLevel={0}
         getArea={() => area}
-        onFitAll={vi.fn()}
       />,
     );
     expect(
       screen.queryByTestId("idea-map-edge-labels"),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "全体を表示" }),
     ).not.toBeInTheDocument();
   });
 });

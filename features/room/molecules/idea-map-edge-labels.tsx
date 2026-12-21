@@ -1,21 +1,18 @@
 "use client";
 
-import { Maximize2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type CSSProperties, useState } from "react";
-import { Button } from "@/components/ui/button";
+import type { CSSProperties } from "react";
 import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
 import type { CanvasCamera } from "../logic/canvas-camera";
 import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
-import {
-  ideaMapEdgeLabelAnchors,
-  type ScreenArea,
-} from "../logic/idea-map-edge-labels";
+import { ideaMapEdgeLabelAnchors } from "../logic/idea-map-edge-labels";
 import { getIdeaMapWorldLayout } from "../logic/idea-value-feasibility-map";
 import { type LiveCamera, useLiveCamera } from "../logic/live-camera";
+import { type ScreenArea, worldRectToScreen } from "../logic/screen-area";
+import { useSettledArea } from "../logic/use-settled-area";
 
 export type IdeaMapEdgeLabelsProps = {
   live: LiveCamera | undefined;
@@ -24,7 +21,6 @@ export type IdeaMapEdgeLabelsProps = {
   settings?: IdeaMapSettings;
   // 盤面のうち、上の帯や下の欄に隠れずに見えている範囲（盤面の左上を原点にした px）。
   getArea: () => ScreenArea | null;
-  onFitAll?: () => void;
 };
 
 const PILL =
@@ -33,7 +29,6 @@ const PILL =
 /**
  * スマホ縦で 2 軸マップに寄っている間、見えているマップ面の上下左右の端に軸の名前を出す（案 B）。
  * マップ面が全部見えている間は、マップの軸がそのまま読めるので何も出さない。
- * 寄っている間だけ、右下に「全体を表示」を出す。
  */
 export function IdeaMapEdgeLabels({
   live,
@@ -41,28 +36,15 @@ export function IdeaMapEdgeLabels({
   sizeLevel,
   settings = DEFAULT_IDEA_MAP_SETTINGS,
   getArea,
-  onFitAll,
 }: IdeaMapEdgeLabelsProps) {
   const t = useTranslations("app.boardMap");
-  const canvas = useTranslations("app.boardCanvas");
   const locale = useLocale() === "en" ? "en" : "ja";
   const current = useLiveCamera(live, camera);
-  // 上の帯や下の欄の大きさは、カメラが止まるたびに測り直す（動かしている途中は測らない）。
-  const [measured, setMeasured] = useState<{
-    camera: CanvasCamera;
-    area: ScreenArea | null;
-  } | null>(null);
-  if (measured?.camera !== camera) setMeasured({ camera, area: getArea() });
-  const area = measured?.area ?? null;
+  const area = useSettledArea(camera, getArea);
   if (area === null) return null;
   const { plane } = getIdeaMapWorldLayout(sizeLevel);
   const anchors = ideaMapEdgeLabelAnchors(
-    {
-      x: plane.x * current.zoom + current.x,
-      y: plane.y * current.zoom + current.y,
-      width: plane.width * current.zoom,
-      height: plane.height * current.zoom,
-    },
+    worldRectToScreen(plane, current),
     area,
   );
   if (anchors === null) return null;
@@ -118,23 +100,6 @@ export function IdeaMapEdgeLabels({
       >
         {labels.right}
       </span>
-      {onFitAll ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label={canvas("fitToNotesHint")}
-          className="pointer-events-auto absolute rounded-full shadow-tool"
-          data-testid="idea-map-fit-all"
-          style={{
-            right: `calc(100% - ${area.right - 12}px)`,
-            bottom: `calc(100% - ${area.bottom - 12}px)`,
-          }}
-          onClick={onFitAll}
-        >
-          <Maximize2 aria-hidden="true" />
-        </Button>
-      ) : null}
     </div>
   );
 }

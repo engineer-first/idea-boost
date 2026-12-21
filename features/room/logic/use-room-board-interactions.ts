@@ -315,8 +315,9 @@ export function useRoomBoardInteractions({
         ? `${phase.phase}-${phase.step}`
         : undefined,
     // 発表の順番が変わると上の案内が入れ替わるので、まだ動かしていなければ合わせ直す。
-    // スマホ縦は全体表示だと付箋が読めないので、付箋の幅が画面で約160pxになる倍率から見せる（案 B）。
-    ideaMapReadableZoom: isPhoneBoard
+    // スマホ縦は全体表示だと付箋が読めないので、付箋の幅が画面で約160pxになる倍率から見せる。
+    // 背景のダブルタップで寄る・全体へ戻る（案 B）。
+    readableZoom: isPhoneBoard
       ? PHONE_READABLE_NOTE_WIDTH / NOTE_WIDTH
       : undefined,
     ideaMapRefitKey: usesIdeaMapViewport
