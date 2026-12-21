@@ -1,8 +1,8 @@
 import { type RefObject, useLayoutEffect } from "react";
 
-/** 上の段（操作欄・現在地・決定事項の札）。この下端から、発表の案内とマイ付箋の欄を始める。 */
+/** 上の段（ステップの帯・操作欄・現在地・ヒント・決定事項の札）。この下端から、発表の案内とマイ付箋の欄を始める。 */
 const TOP_ROW =
-  '[data-testid="board-control-hud"], [data-testid="board-location-trigger"], [data-testid="board-context-references"] > *';
+  '[data-testid="board-phone-step-bar"], [data-testid="board-control-hud"], [data-testid="board-location-trigger"], [data-testid="board-hint-button"], [data-testid="board-context-references"] > *';
 /** 共有ステップの発表者の案内。スマホ縦では上の段のすぐ下に置く。 */
 const SHARING_ANNOUNCEMENT = '[data-testid="sharing-current-presenter"]';
 /** 上の段と、その下に置くものとの間 */

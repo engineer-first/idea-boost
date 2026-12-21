@@ -9980,18 +9980,6 @@ describe("1 人で見るデモの盤面", () => {
     expect(bar.getByRole("button", { name: /QR/ })).toBeVisible();
   });
 
-  it.each([
-    ["1 人で見るデモでは、進む操作を上の「次へ」だけにする", true],
-    ["展示のデモでは、下端のつまみからも進める", false],
-  ])("スマホ縦の%s", (_name, solo) => {
-    mockPhoneWidth();
-    if (solo) rememberSoloDemoRoom(ROOM_ID);
-    connectWithSnapshot([], { demo });
-    expect(screen.queryAllByTestId("pull-to-advance")).toHaveLength(
-      solo ? 0 : 1,
-    );
-  });
-
   it("スマホ縦の共有では、2 列の付箋を読める大きさで幅いっぱいに出す", async () => {
     mockPhoneWidth();
     // 最初に収めるのは描いた直後なので、盤面の大きさは描く前に決めておく。

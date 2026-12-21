@@ -2044,16 +2044,6 @@
     "later": "あとで",
     "hint": "カードを指で動かすと、マップの影が同じだけ動きます。離すとそこに置けます。下へはらうと「あとで」。"
   },
-  "pullToAdvance": {
-    "label": "引き上げて 次へ",
-    "release": "離すと 次へ",
-    "name": "次のステップへ",
-    "confirmTitle": "次のステップへ進みますか？",
-    "confirmDescription": "進むと、全員の画面に {seconds} 秒の予告が出ます。",
-    "confirm": "進む",
-    "cancel": "キャンセル",
-    "hint": "↑ 上へ引くか、押して確かめて進む"
-  },
   "freeBoard": {
     "mindMap": {
       "center": "テーマ",

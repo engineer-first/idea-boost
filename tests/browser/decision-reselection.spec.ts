@@ -35,7 +35,8 @@ afterAll(async () => {
   await browser?.close();
 });
 
-for (const width of widths(1280, 375)) {
+// スマホ縦は確定済みの帯を出さず、はんこから取り消す（mobile-decide.spec.ts）。
+for (const width of widths(1280)) {
   for (const { phase, story, label } of cases) {
     test(`${width}px ${phase}: 確定を取り消して別候補を選び直せる`, async () => {
       await page.setViewportSize({ width, height: 720 });
@@ -88,12 +89,6 @@ for (const width of widths(1280, 375)) {
       )[1];
       if (!content) throw new Error("再採用する候補がありません");
       await candidate.press("Enter");
-      // スマホ縦は候補を押すと下のシートが開き、シートの中で決める（G1）。
-      if (width < 640)
-        await page
-          .getByRole("dialog", { name: `採用する${label}` })
-          .getByRole("button", { name: "これに決める" })
-          .click();
       await cancel.waitFor();
       const decision = page.getByRole("region", {
         name: `採用する${label}の確定状態`,
@@ -114,7 +109,8 @@ for (const width of widths(1280, 375)) {
   }
 }
 
-for (const width of widths(1280, 820, 390)) {
+// スマホ縦は確定済みの帯を出さない（案 B）。
+for (const width of widths(1280, 820)) {
   test(`${width}px: 決めた内容が長くても、確定済みの帯が画面に収まる`, async () => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(

@@ -33,6 +33,7 @@ export type BoardContextProps = {
   guideControl?: ReactNode;
   // 広い画面では現在のステップと「進め方」を中央のステップバーで示すため、現在地カードごと出さない。
   locationOnNarrowOnly?: boolean;
+  locationActionOnly?: boolean;
   // 渡したときは、現在地カードの左端に「↶ 個人」を出して個人に戻って書き足せる。
   restartWriting?: PhaseStepTrailRestartWriting;
   // 作業中に「テーマ何だっけ」とメニューを開かずに済むよう常に見せる。渡さない画面では出さない。
@@ -51,6 +52,7 @@ export function BoardContext({
   hmwReference,
   guideControl,
   locationOnNarrowOnly,
+  locationActionOnly,
   restartWriting,
   roomName,
   roomNameLoading = false,
@@ -131,6 +133,7 @@ export function BoardContext({
         outcomePublished={outcomePublished}
         action={guideControl}
         narrowOnly={locationOnNarrowOnly}
+        actionOnly={locationActionOnly}
         restartWriting={restartWriting}
       />
       {/* テーマを付けていないルームでは「テーマ未設定」を出さない（2026-12-03 オーナーの指摘）。

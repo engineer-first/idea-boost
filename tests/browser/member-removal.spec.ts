@@ -35,8 +35,19 @@ async function open(mode = "success", lobby = false) {
     .waitFor({ state: lobby ? "visible" : "hidden" });
   if (!lobby) await page.getByRole("timer").getByText("02:18").waitFor();
 }
+// スマホ縦は参加者の顔を出さず、一覧は「…」のメニューから開く（案 B）。
+const isPhone = () => (page.viewportSize()?.width ?? 1280) < 640;
+// 参加者の入口。スマホ縦は「…」を開いてから、メニューの中の「参加者 N人」を探す。
+async function membersEntry(count: number) {
+  if (isPhone())
+    await page.getByRole("button", { name: "ルームメニューを開く" }).click();
+  return page.getByRole("button", { name: `参加者 ${count}人` });
+}
 async function select(lobby = false) {
-  if (!lobby)
+  if (!lobby && isPhone()) {
+    await page.getByRole("button", { name: "ルームメニューを開く" }).click();
+    await page.getByRole("button", { name: /^参加者 2人/ }).click();
+  } else if (!lobby)
     await page
       .getByRole("button", { name: /参加者 2人|発表者と全体の順番を確認/ })
       .click();
@@ -75,7 +86,9 @@ test.each(
     await expect
       .poll(() =>
         page
-          .getByRole("button", { name: "参加者 2人" })
+          .getByRole("button", {
+            name: isPhone() ? "ルームメニューを開く" : "参加者 2人",
+          })
           .evaluate((node) => node === document.activeElement),
       )
       .toBe(true);
@@ -84,7 +97,7 @@ test.each(
       .getByRole("button", { name: "ルームから外す", exact: true })
       .click();
     await page.getByRole("alertdialog").waitFor({ state: "hidden" });
-    await page.getByRole("button", { name: "参加者 1人" }).click();
+    await (await membersEntry(1)).click();
     expect(await page.getByText("Hana Sato", { exact: true }).count()).toBe(0);
     expect(await page.getByRole("timer").textContent()).toContain("02:18");
   },
@@ -134,7 +147,7 @@ test("共有中も他の参加者を外せて、自分自身は除外対象に�
     .click();
   await page.getByRole("alertdialog").waitFor({ state: "hidden" });
   await open("participant");
-  await page.getByRole("button", { name: "参加者 2人" }).click();
+  await (await membersEntry(2)).click();
   // 自分の行は、外す操作の名前でも、名前だけのボタンでも出ない。
   for (const name of ["Hana Sato：ルームから外す", "Hana Sato"])
     expect(await page.getByRole("button", { name, exact: true }).count()).toBe(
@@ -147,7 +160,7 @@ test("共有中も他の参加者を外せて、自分自身は除外対象に�
     .getByRole("button", { name: "ルームから外す", exact: true })
     .click();
   await page.getByRole("alertdialog").waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "参加者 1人" }).waitFor();
+  await (await membersEntry(1)).waitFor();
 });
 test.skipIf(!includeMobile)(
   "390pxの長い名前でも確定・取消へ到達できる",
@@ -193,5 +206,5 @@ test("切断中は除外を確定できず、再接続後に同じ確認を実�
   await expect.poll(() => confirm.isEnabled()).toBe(true);
   await confirm.click();
   await page.getByRole("alertdialog").waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "参加者 1人" }).waitFor();
+  await (await membersEntry(1)).waitFor();
 });

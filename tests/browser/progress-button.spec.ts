@@ -27,9 +27,13 @@ test.each(widths(1280, 390))(
         exact: true,
       });
       await complete.waitFor();
-      const presenter = page.getByRole("button", {
-        name: "発表者と全体の順番を確認",
-      });
+      // スマホ縦は発表の順番の帯を出さず、今の発表者は案内で示す（案 B）。
+      const presenter =
+        width < 640
+          ? page.getByTestId("sharing-current-presenter")
+          : page.getByRole("button", {
+              name: "発表者と全体の順番を確認",
+            });
       const first = await presenter.textContent();
       expect(
         await page
@@ -37,7 +41,9 @@ test.each(widths(1280, 390))(
           .count(),
       ).toBe(0);
       await complete.click();
-      await expect.poll(() => presenter.textContent()).not.toBe(first);
+      // この Story は自分を発表者にし続けるので、案内の文は変わらない。交代は順番の帯で見る。
+      if (width >= 640)
+        await expect.poll(() => presenter.textContent()).not.toBe(first);
       expect(await complete.isEnabled()).toBe(true);
       await complete.click();
       await page.getByRole("button", { name: "次のステップへ" }).waitFor();
@@ -52,7 +58,7 @@ test.each(widths(1280, 390))(
   },
 );
 
-// スマホ縦（640px 未満）は右上のボタンの代わりに下端のつまみを出すので、下の検査で見る。
+// スマホ縦（640px 未満）は上の帯の右端に「→」を出すので、下の検査で見る。
 test.each(widths(1280, 640))(
   "幅%dで「次のステップへ」は確認なしで押せ、置き場所の枠に収まる",
   async (width) => {
@@ -107,7 +113,7 @@ test.each(widths(1280, 640))(
 );
 
 test.skipIf(!includeMobile)(
-  "幅390の「次のステップへ」は下端のつまみで、画面の下端に収まり、押すと確かめてから進む",
+  "幅390の「次のステップへ」は上の帯の右端の「→」で、画面に収まり、押すと確かめずに進む",
   async () => {
     const page = await browser.newPage({
       viewport: { width: 390, height: 800 },
@@ -119,22 +125,20 @@ test.skipIf(!includeMobile)(
       await page.goto(
         `${origin}/iframe.html?id=room-roomboardheader--progress-controls&viewMode=story`,
       );
-      const handle = page
-        .getByTestId("pull-to-advance")
-        .getByRole("button", { name: "次のステップへ" });
-      await handle.waitFor();
-      expect(await page.getByText("引き上げて 次へ").count()).toBe(1);
-      const box = await handle.boundingBox();
-      if (!box) throw new Error("つまみが表示されません");
+      const bar = page.getByTestId("board-phone-step-bar");
+      const next = bar.getByRole("button", { name: "次のステップへ" });
+      await next.waitFor();
+      // 「引き上げて 次へ」のつまみは出さない（案 B）。
+      expect(await page.getByText("引き上げて 次へ").count()).toBe(0);
+      const box = await next.boundingBox();
+      if (!box) throw new Error("「→」が表示されません");
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
-      expect(Math.round(box.y + box.height)).toBe(800);
-      await handle.tap();
-      const dialog = page.getByRole("alertdialog");
-      await dialog.waitFor();
-      expect(await dialog.textContent()).toContain("進みますか");
-      await dialog.getByRole("button", { name: "進む" }).tap();
-      await expect.poll(() => dialog.count()).toBe(0);
+      // 上の帯に置く。
+      expect(box.y).toBeLessThan(200);
+      await next.tap();
+      // PC と同じく確認の窓は挟まない。止めるのは全員に出る予告の「まって！」。
+      expect(await page.getByRole("alertdialog").count()).toBe(0);
     } finally {
       await page.close();
     }

@@ -150,7 +150,6 @@ import {
 import autoGroupEntranceStyles from "../molecules/auto-group-entrance.module.css";
 import { BoardAlert } from "../molecules/board-alert";
 import { BoardCharacter } from "../molecules/board-character";
-import { DecideNoteSheet } from "../molecules/decide-note-sheet";
 import {
   DemoNotesButton,
   type DemoNotesButtonProps,
@@ -559,8 +558,6 @@ export type RoomBoardViewProps = {
   isLeaving: boolean;
   // 次のステップへ。工程固有の条件を満たしていれば、参加者の誰でも操作する。
   onNextPhase: () => void;
-  /** 上の帯に「次へ」がある画面で、スマホの下端のつまみを重ねて出さない。 */
-  hidesPullToAdvance?: boolean;
   onTimerStart: (durationMs: number) => void;
   onTimerPause: () => void;
   onTimerResume: () => void;
@@ -742,7 +739,6 @@ export function RoomBoardView({
   leaveFailure,
   isLeaving,
   onNextPhase,
-  hidesPullToAdvance = false,
   onTimerStart,
   onTimerPause,
   onTimerResume,
@@ -954,7 +950,7 @@ export function RoomBoardView({
   const isVoteStickerHeld =
     selectedVoteKind !== null || voteStickerDrag !== null;
   const isPhoneBoard = usePhoneBoard();
-  // スマホ縦は下にシールの置き場と「次へ」のつまみがあるので、通知は上に出してつまみを隠さない。
+  // スマホ縦は下にシールの置き場などその時の操作があるので、通知は上に出して隠さない。
   // 上端のタイマーのゲージ（h-9）の下から始め、一時停止・延長のボタンを隠さない。
   useToasterPosition(isPhoneBoard ? "top-center" : null, {
     offsetTop: "2.75rem",
@@ -1125,25 +1121,6 @@ export function RoomBoardView({
     phasePermissions.canExcludeNote &&
     !boardInteractionBlocked &&
     connectionStatus === "open";
-
-  // スマホ縦の決定ステップでは、タップした候補をすぐ決めず、下のシートで本文と票数を
-  // 読んでから「これに決める」で決める（G1）。採用モードを抜けたらシートも閉じる。
-  const [decideSheetNoteId, setDecideSheetNoteId] = useState<string | null>(
-    null,
-  );
-  const decideSheetNote =
-    isPhoneBoard && isAdoptMode && decideSheetNoteId !== null
-      ? (confirmedNotes.find(
-          (note) => note.id === decideSheetNoteId && !note.excluded,
-        ) ?? null)
-      : null;
-  // 採用モードを抜けた・幅が広がった・候補が除外されたなどでシートが出せなくなったら、
-  // 開いていた候補を外す。
-  const decideSheetLost =
-    decideSheetNoteId !== null && decideSheetNote === null;
-  useEffect(() => {
-    if (decideSheetLost) setDecideSheetNoteId(null);
-  }, [decideSheetLost]);
 
   // スマホ縦で共有の付箋を 1 枚タップで選ぶと、下のシートにその付箋でできる操作を出す（C1）。
   // 盤面の倍率では小さくて書きにくいので、「直す」はキーボードの上の大きなカードで直す。
@@ -1463,10 +1440,7 @@ export function RoomBoardView({
 
   function openNoteComment(noteId: string, write: boolean): void {
     // スマホ縦は下のシートに出す。選んだ付箋・決定のシートと重ねない。
-    if (isPhoneBoard) {
-      setSelectedNoteId(null);
-      closeDecideSheet();
-    }
+    if (isPhoneBoard) setSelectedNoteId(null);
     // 開いた数を、読むためか書くためかだけで数える（本文・付箋は送らない）。同じ付箋の欄を開き直しても数えない。
     if (openComment?.noteId !== noteId)
       void captureAnalyticsEvent("note_comment_opened", {
@@ -1671,11 +1645,7 @@ export function RoomBoardView({
     setOpenComment(null);
   // スマホ縦のシートは外を押しても閉じない。付箋を選ぶ・候補を押すなどでほかのシートが開いたら、
   // コメントのシートを閉じて重ねない（開くときは逆に、ほかのシートを閉じてから開く）。
-  if (
-    isPhoneBoard &&
-    openComment !== null &&
-    (selectedNoteSheet !== null || decideSheetNote !== null)
-  )
+  if (isPhoneBoard && openComment !== null && selectedNoteSheet !== null)
     setOpenComment(null);
   // フェーズの変わり目（課題 → 問い、問い → アイデア）に、盤面を引いて隣の盤面へ移る動きを重ねる。
   // 全員に同時に届く工程の更新を見て始めるので、参加者ごとにずれない。
@@ -1745,7 +1715,31 @@ export function RoomBoardView({
           0,
         ),
     ),
-  };
+  }; // スマホ縦の投票は、ステップに入った時点で「イチオシ！」を持っておく（案 B）。
+  // 使い切ると「需要ありそう」へ自動で持ち替えるので、4 票なら 4 回押すだけで終わる。
+  // 自分で手放した後は、同じステップの間は持ち直さない。
+  const phoneVoteAutoHoldKeyRef = useRef<string | null>(null);
+  const phoneVoteAutoHoldKind: DotVoteKind | null =
+    voteRemaining.subjective > 0
+      ? "subjective"
+      : voteRemaining.objective > 0
+        ? "objective"
+        : null;
+  const phoneVoteAutoHoldKey =
+    isPhoneBoard && isVotingStep(phase) && !boardInteractionBlocked
+      ? `${phaseKey}:${phaseRevision ?? ""}`
+      : null;
+  useEffect(() => {
+    if (
+      phoneVoteAutoHoldKey === null ||
+      phoneVoteAutoHoldKeyRef.current === phoneVoteAutoHoldKey
+    )
+      return;
+    phoneVoteAutoHoldKeyRef.current = phoneVoteAutoHoldKey;
+    if (phoneVoteAutoHoldKind !== null)
+      setSelectedVoteKind((current) => current ?? phoneVoteAutoHoldKind);
+  }, [phoneVoteAutoHoldKey, phoneVoteAutoHoldKind]);
+
   // 票が入る付箋は、シールを引いている間か、選んだシールがマウスに付いている間だけ見せる。
   const voteTargetNoteId =
     isVoting &&
@@ -1962,32 +1956,34 @@ export function RoomBoardView({
               return next;
             }),
         };
-  const phaseLoopControls = isResultStep(phase) ? (
-    <PhaseLoopControls
-      key={`${phaseKey}:${phaseRevision}:${connectionStatus}`}
-      phase={phase}
-      mode={
-        adoptChoice === "exclude"
-          ? "exclude"
-          : adoptChoice === "normal" || candidateNotes.length === 0
-            ? "normal"
-            : "decide"
-      }
-      decisionContent={decisionContent}
-      candidateCount={candidateNotes.length}
-      disabled={loopControlsDisabled}
-      selectionDisabled={boardInteractionBlocked}
-      runoffPicking={runoffPicking}
-      onModeChange={(mode) => {
-        if (mode !== "normal") {
-          setSelectedNoteId(null);
-          setCommentMode(false);
+  // スマホ縦は、決めた後の「確定済み」の帯を出さない。取り消しは付箋のはんこを押す（案 B）。
+  const phaseLoopControls =
+    isResultStep(phase) && !(isPhoneBoard && decisionContent !== null) ? (
+      <PhaseLoopControls
+        key={`${phaseKey}:${phaseRevision}:${connectionStatus}`}
+        phase={phase}
+        mode={
+          adoptChoice === "exclude"
+            ? "exclude"
+            : adoptChoice === "normal" || candidateNotes.length === 0
+              ? "normal"
+              : "decide"
         }
-        setAdoptChoice(mode);
-      }}
-      onClearDecision={clearDecision}
-    />
-  ) : null;
+        decisionContent={decisionContent}
+        candidateCount={candidateNotes.length}
+        disabled={loopControlsDisabled}
+        selectionDisabled={boardInteractionBlocked}
+        runoffPicking={runoffPicking}
+        onModeChange={(mode) => {
+          if (mode !== "normal") {
+            setSelectedNoteId(null);
+            setCommentMode(false);
+          }
+          setAdoptChoice(mode);
+        }}
+        onClearDecision={clearDecision}
+      />
+    ) : null;
 
   const isIdeaMapWorkspaceStep =
     isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
@@ -2110,32 +2106,13 @@ export function RoomBoardView({
       !confirmedNotes.some((note) => note.id === noteId && !note.excluded)
     )
       return;
-    if (isPhoneBoard) {
-      setDecideSheetNoteId(noteId);
-      return;
-    }
+    // スマホ縦も PC と同じく、押した候補をそのまま決める（案 B）。
     decideNote(noteId);
   }
 
   function decideNote(noteId: string) {
     setAdoptChoice("deciding");
     onNoteDecide(noteId);
-  }
-
-  function closeDecideSheet() {
-    setDecideSheetNoteId(null);
-  }
-
-  function handleDecideFromSheet(noteId: string) {
-    closeDecideSheet();
-    if (
-      boardInteractionBlocked ||
-      !isAdoptMode ||
-      isCandidatePending ||
-      !confirmedNotes.some((note) => note.id === noteId && !note.excluded)
-    )
-      return;
-    decideNote(noteId);
   }
 
   function noteElementAt(clientX: number, clientY: number): HTMLElement | null {
@@ -2625,7 +2602,15 @@ export function RoomBoardView({
         : { clientX: event.clientX, clientY: event.clientY },
     );
     if (voteRemaining[selectedVoteKind] === 1) {
-      setSelectedVoteKind(null);
+      // スマホ縦は使い切ったら、残っているもう一方のシールを自動で持つ（案 B）。
+      // 4 票なら 4 回押すだけで貼り終える。
+      const other: DotVoteKind =
+        selectedVoteKind === "subjective" ? "objective" : "subjective";
+      setSelectedVoteKind(
+        isPhoneBoard && isVotingStep(phase) && voteRemaining[other] > 0
+          ? other
+          : null,
+      );
       setVoteStampPointer(null);
     }
   }
@@ -3753,7 +3738,6 @@ export function RoomBoardView({
                 isLeaving={isLeaving}
                 onLeaveClick={() => setLeaveDialogOpen(true)}
                 onNextPhase={onNextPhase}
-                hidesPullToAdvance={hidesPullToAdvance}
                 onTimerStart={onTimerStart}
                 onTimerPause={onTimerPause}
                 onTimerResume={onTimerResume}
@@ -3846,8 +3830,6 @@ export function RoomBoardView({
                   permissions={permissions}
                   decision={decision}
                   onDecisionClear={clearDecision}
-                  // スマホ縦のシートで読んでいる候補は、フォーカスがシートへ移っても盤面で枠を示す。
-                  adoptionFocusNoteId={decideSheetNote?.id ?? null}
                   privateNotes={toolbarNotes}
                   isAdditionalWriting={isAdditionalWriting}
                   exampleNotes={exampleNotes}
@@ -4260,10 +4242,7 @@ export function RoomBoardView({
                 </div>
               ) : null}
 
-              {/* スマホ縦で決めるシートを開いている間は、下の操作を重ねて出さない。 */}
-              {(showPhaseLoopHud ||
-                bottomPresenterViewStatusControl !== null) &&
-              decideSheetNote === null ? (
+              {showPhaseLoopHud || bottomPresenterViewStatusControl !== null ? (
                 <div
                   // 下中央の操作（フォローの帯・戻る操作・AI でグループ分け）は、PC 幅未満では
                   // 左下のズームの列に横から重なり、ズームのボタンを押せなくする（#1693）。
@@ -4323,24 +4302,6 @@ export function RoomBoardView({
                     state="preview"
                   />
                 </div>
-              ) : null}
-              {decideSheetNote !== null && phase.kind === "step" ? (
-                <DecideNoteSheet
-                  key={decideSheetNote.id}
-                  phaseNumber={phase.phase}
-                  votePhase={dotVotePhaseOf(phase)}
-                  note={{
-                    color: decideSheetNote.color,
-                    content: decideSheetNote.content,
-                    subjectiveCount:
-                      decideSheetNote.dotVotes.subjective.count ?? 0,
-                    objectiveCount:
-                      decideSheetNote.dotVotes.objective.count ?? 0,
-                  }}
-                  disabled={isDisconnected || isCandidatePending}
-                  onDecide={() => handleDecideFromSheet(decideSheetNote.id)}
-                  onClose={closeDecideSheet}
-                />
               ) : null}
               {selectedNoteSheet !== null ? (
                 <SelectedNoteSheet

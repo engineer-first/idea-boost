@@ -111,14 +111,16 @@ test.each(widths(390, 1280))(
       const members = page.getByRole("button", {
         name: /^参加者 2人/,
       });
-      await members.waitFor();
+      // スマホ縦は参加者の顔を出さず、一覧は「…」のメニューから開く（案 B）。
+      if (width >= 640) await members.waitFor();
+      else await page.getByTestId("board-phone-step-bar").waitFor();
       await page.evaluate(() => document.fonts.ready);
       for (const target of [
-        members,
-        // スマホ縦は右上のボタンの代わりに、下端のつまみで進む。
+        ...(width < 640 ? [] : [members]),
+        // スマホ縦は上の帯の右端の「→」で進む（案 B）。
         width < 640
           ? page
-              .getByTestId("pull-to-advance")
+              .getByTestId("board-phone-step-bar")
               .getByRole("button", { name: "次のステップへ" })
           : page.getByRole("button", { name: "次のステップへ", exact: true }),
         stepGuideOpener(page, width),
@@ -136,7 +138,13 @@ test.each(widths(390, 1280))(
           }),
         ).toBe(true);
       }
-      await members.click();
+      if (width >= 640) await members.click();
+      else {
+        await page
+          .getByRole("button", { name: "ルームメニューを開く" })
+          .click();
+        await page.getByRole("button", { name: /^参加者 2人/ }).click();
+      }
       await page
         .getByRole("button", { name: "Hana Sato：ルームから外す", exact: true })
         .waitFor();

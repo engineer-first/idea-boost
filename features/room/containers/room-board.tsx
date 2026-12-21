@@ -3258,7 +3258,6 @@ export function RoomBoard({
               onPrivateNoteContentChange={drafts.blur}
               onPrivateNoteDelete={notes.deleteNote}
               onNextPhase={handleNextPhase}
-              hidesPullToAdvance={soloDemo && showsDemoBar}
               onTimerStart={handleTimerStart}
               onTimerPause={handleTimerPause}
               onTimerResume={handleTimerResume}
@@ -3390,7 +3389,8 @@ export function RoomBoard({
         />
       ) : null}
       {outcomePublished ? outcomeOpening : null}
-      {celebration ? (
+      {/* スマホ縦は決め直すたびに広がるお祝いを出さず、はんこだけにする（案 B）。 */}
+      {celebration && !isPhoneBoard ? (
         <DecisionCelebration
           key={celebration.sequence}
           noteId={celebration.noteId}
