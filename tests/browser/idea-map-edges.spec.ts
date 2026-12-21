@@ -37,6 +37,17 @@ test.each(widths(390, 900))(
         await expect
           .poll(() => page.getByTestId("idea-map-edge-labels").count())
           .toBe(0);
+        // 全体へ滑らかに動き終えるまで待つ。
+        const plane = page.getByTestId("idea-value-feasibility-map-plane");
+        let last = "";
+        await expect
+          .poll(async () => {
+            const now = JSON.stringify(await plane.boundingBox());
+            const settled = now === last;
+            last = now;
+            return settled;
+          })
+          .toBe(true);
       }
       const wrapper = page.getByTestId(
         "idea-value-feasibility-map-note-map-edge-movable",
