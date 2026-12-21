@@ -43,4 +43,37 @@ describe("SelectedNoteSheet", () => {
     });
     expect(onEdit).toHaveBeenCalledOnce();
   });
+
+  it("長押しで開いたときは、コメントと除外の操作を出す（案 B）", () => {
+    const onComment = vi.fn();
+    const onToggleExclude = vi.fn();
+    const { rerender } = render(
+      <SelectedNoteSheet
+        note={{ color: "yellow", content: "迷う付箋" }}
+        onComment={onComment}
+        onToggleExclude={onToggleExclude}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "コメント" }), {
+      detail: 0,
+    });
+    expect(onComment).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "除外する" }), {
+      detail: 0,
+    });
+    expect(onToggleExclude).toHaveBeenCalledOnce();
+    rerender(
+      <SelectedNoteSheet
+        note={{ color: "yellow", content: "迷う付箋" }}
+        excluded
+        onToggleExclude={onToggleExclude}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "除外を戻す" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "コメント" })).toBeNull();
+  });
 });

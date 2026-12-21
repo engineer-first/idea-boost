@@ -318,6 +318,10 @@ export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
 const NO_SKIPPED_STEPS: SkippedSteps = [];
 const NO_GROUPS: PersistentGroup[] = [];
 
+// スマホ縦の付箋の長押し（案 B）。これだけ押し続け、指がこれより動かなければ長押しにする。
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_SLOP = 8;
+
 export type RoomBoardViewProps = {
   outcomeReflection?: ReactNode;
   /** 成果画面の ② モックアップを作る段。 */
@@ -1270,6 +1274,41 @@ export function RoomBoardView({
         : (mapPlacementSharedNote ??
           (groupMoveTargets.length > 0 ? groupMoveNote : null));
 
+  // スマホ縦は、付箋を長押しすると除外（決定のステップ）とコメントのシートを出す（案 B）。
+  // 短いタップは今までどおり（決定のステップでは決める）。
+  const [longPressNoteId, setLongPressNoteId] = useState<string | null>(null);
+  const longPressRef = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  const canExcludeOnLongPress =
+    phase.kind === "step" &&
+    isResultStep(phase) &&
+    phasePermissions.canExcludeNote &&
+    decision === null &&
+    !boardInteractionBlocked &&
+    connectionStatus === "open";
+  const longPressNote =
+    isPhoneBoard && longPressNoteId !== null
+      ? (confirmedNotes.find(
+          (note) => note.id === longPressNoteId && note.visibility === "shared",
+        ) ?? null)
+      : null;
+  if (longPressNoteId !== null && longPressNote === null)
+    setLongPressNoteId(null);
+  const clearLongPress = () => {
+    if (longPressRef.current) clearTimeout(longPressRef.current.timer);
+    longPressRef.current = null;
+  };
+  useEffect(
+    () => () => {
+      if (longPressRef.current) clearTimeout(longPressRef.current.timer);
+    },
+    [],
+  );
+
   const cancelVoteDrag = useCallback((): boolean => {
     const current = voteStickerDragRef.current;
     if (!current) return false;
@@ -1977,8 +2016,10 @@ export function RoomBoardView({
             }),
         };
   // スマホ縦は、決めた後の「確定済み」の帯を出さない。取り消しは付箋のはんこを押す（案 B）。
+  // 下の台（選択・決定・除外）も出さない。押すと決め、除外は付箋の長押しで出す。決選投票の付箋選びの間だけ出す。
   const phaseLoopControls =
-    isResultStep(phase) && !(isPhoneBoard && decisionContent !== null) ? (
+    isResultStep(phase) &&
+    !(isPhoneBoard && (decisionContent !== null || runoffPicking === null)) ? (
       <PhaseLoopControls
         key={`${phaseKey}:${phaseRevision}:${connectionStatus}`}
         phase={phase}
@@ -3323,6 +3364,40 @@ export function RoomBoardView({
               }`}
               onPointerDownCapture={(event) => {
                 lastPointerTypeRef.current = event.pointerType;
+                clearLongPress();
+                const pressedNoteId =
+                  isPhoneBoard &&
+                  event.pointerType === "touch" &&
+                  event.isPrimary !== false &&
+                  (commentsEnabled || canExcludeOnLongPress) &&
+                  event.target instanceof Element &&
+                  boardScrollerRef.current?.contains(event.target)
+                    ? (event.target.closest<HTMLElement>("[data-board-note-id]")
+                        ?.dataset.boardNoteId ?? null)
+                    : null;
+                if (
+                  pressedNoteId !== null &&
+                  confirmedNotes.some(
+                    (note) =>
+                      note.id === pressedNoteId && note.visibility === "shared",
+                  )
+                ) {
+                  const pointerId = event.pointerId;
+                  longPressRef.current = {
+                    pointerId,
+                    x: event.clientX,
+                    y: event.clientY,
+                    timer: setTimeout(() => {
+                      longPressRef.current = null;
+                      // 押していた付箋のタップ（決める・選ぶ）とドラッグにしない。
+                      cancelRootPress();
+                      cancelledRootPointerRef.current = pointerId;
+                      interactions.cancelCurrentNoteDrag(false);
+                      setSelectedNoteId(null);
+                      setLongPressNoteId(pressedNoteId);
+                    }, LONG_PRESS_MS),
+                  };
+                }
                 // 次の押下が届いたら、待っていた離す合図はもう届かない。
                 releaseWait.giveUpNow();
                 // 2 本目の指（ピンチなど）の押下では、1 本目の押下を上書きしない。
@@ -3427,6 +3502,13 @@ export function RoomBoardView({
                 };
               }}
               onPointerMoveCapture={(event) => {
+                const press = longPressRef.current;
+                if (
+                  press?.pointerId === event.pointerId &&
+                  Math.hypot(event.clientX - press.x, event.clientY - press.y) >
+                    LONG_PRESS_SLOP
+                )
+                  clearLongPress();
                 if (
                   event.buttons !== 0 &&
                   (cancelledRootPointerRef.current === event.pointerId ||
@@ -3435,6 +3517,8 @@ export function RoomBoardView({
                   event.stopPropagation();
               }}
               onPointerUpCapture={(event) => {
+                if (longPressRef.current?.pointerId === event.pointerId)
+                  clearLongPress();
                 if (
                   cancelledRootPointerRef.current === event.pointerId ||
                   rejectedVotePointersRef.current.has(event.pointerId)
@@ -4343,7 +4427,35 @@ export function RoomBoardView({
                   />
                 </div>
               ) : null}
-              {selectedNoteSheet !== null ? (
+              {longPressNote !== null ? (
+                <SelectedNoteSheet
+                  key={`long-press-${longPressNote.id}`}
+                  note={{
+                    color: longPressNote.color,
+                    content: longPressNote.content,
+                  }}
+                  onComment={
+                    commentsEnabled && !longPressNote.excluded
+                      ? () => {
+                          setLongPressNoteId(null);
+                          openNoteComment(longPressNote.id, true);
+                        }
+                      : undefined
+                  }
+                  onToggleExclude={
+                    canExcludeOnLongPress
+                      ? () => {
+                          setLongPressNoteId(null);
+                          if (longPressNote.excluded)
+                            onNoteRestore(longPressNote.id);
+                          else onNoteExclude(longPressNote.id);
+                        }
+                      : undefined
+                  }
+                  excluded={longPressNote.excluded === true}
+                  onClose={() => setLongPressNoteId(null)}
+                />
+              ) : selectedNoteSheet !== null ? (
                 <SelectedNoteSheet
                   key={selectedNoteSheet.id}
                   note={{

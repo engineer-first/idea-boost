@@ -1753,7 +1753,10 @@ describe("決定するモード", () => {
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onNoteDecide,
     });
-    expectDecideMode();
+    // スマホ縦は下の台を出さず、入ったときから決めるモード（案 B）。
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-adopt-mode",
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
@@ -1793,7 +1796,10 @@ describe("スマホ縦の決定ステップ（PC と同じワンタップ）", (
       notes: [buildNote({ id: "note-1", content: "候補A" })],
       onNoteDecide,
     });
-    expectDecideMode();
+    // スマホ縦は下の台を出さず、入ったときから決めるモード（案 B）。
+    expect(screen.getByTestId("board-scroller")).toHaveAttribute(
+      "data-adopt-mode",
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "採用する付箋: 候補A" }),
     );
@@ -1801,6 +1807,113 @@ describe("スマホ縦の決定ステップ（PC と同じワンタップ）", (
     expect(
       screen.queryByRole("dialog", { name: "採用する付箋" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+// 案 B：スマホ縦は下の台（選択・決定・除外）を出さず、付箋の長押しで除外とコメントを出す。
+describe("スマホ縦の長押し（除外とコメント）", () => {
+  function longPress(target: HTMLElement) {
+    fireEvent.pointerDown(target, {
+      pointerId: 31,
+      pointerType: "touch",
+      isPrimary: true,
+      button: 0,
+      buttons: 1,
+      clientX: 40,
+      clientY: 40,
+    });
+    act(() => vi.advanceTimersByTime(600));
+    fireEvent.pointerUp(target, {
+      pointerId: 31,
+      pointerType: "touch",
+      isPrimary: true,
+      clientX: 40,
+      clientY: 40,
+    });
+    fireEvent.click(target, { detail: 1 });
+  }
+
+  it("決定のステップは下の台を出さず、長押しで除外できる。決めはしない", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    mockPhoneWidth();
+    const onNoteDecide = vi.fn();
+    const onNoteExclude = vi.fn();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      onNoteDecide,
+      onNoteExclude,
+    });
+    expect(screen.queryByRole("button", { name: "決定" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "除外" })).toBeNull();
+    longPress(screen.getByRole("button", { name: "採用する付箋: 候補A" }));
+    expect(onNoteDecide).not.toHaveBeenCalled();
+    const sheet = screen.getByRole("dialog", { name: "選んだ付箋" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "除外する" }), {
+      detail: 0,
+    });
+    expect(onNoteExclude).toHaveBeenCalledWith("note-1");
+    expect(screen.queryByRole("dialog", { name: "選んだ付箋" })).toBeNull();
+  });
+
+  it("長押しの「コメント」でコメントのシートを開く", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+    });
+    longPress(screen.getByRole("button", { name: "採用する付箋: 候補A" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "選んだ付箋" })).getByRole(
+        "button",
+        { name: "コメント" },
+      ),
+      { detail: 0 },
+    );
+    expect(screen.getByTestId("note-comment-sheet")).toBeInTheDocument();
+  });
+
+  it("短いタップは今までどおり決める", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    mockPhoneWidth();
+    const onNoteDecide = vi.fn();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      onNoteDecide,
+    });
+    const target = screen.getByRole("button", { name: "採用する付箋: 候補A" });
+    fireEvent.pointerDown(target, {
+      pointerId: 32,
+      pointerType: "touch",
+      isPrimary: true,
+      button: 0,
+      buttons: 1,
+      clientX: 40,
+      clientY: 40,
+    });
+    act(() => vi.advanceTimersByTime(150));
+    fireEvent.pointerUp(target, {
+      pointerId: 32,
+      pointerType: "touch",
+      isPrimary: true,
+      clientX: 40,
+      clientY: 40,
+    });
+    fireEvent.click(target, { detail: 1 });
+    act(() => vi.advanceTimersByTime(600));
+    expect(onNoteDecide).toHaveBeenCalledWith("note-1");
+    expect(screen.queryByRole("dialog", { name: "選んだ付箋" })).toBeNull();
   });
 });
 

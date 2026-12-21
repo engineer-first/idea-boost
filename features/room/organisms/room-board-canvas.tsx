@@ -2715,6 +2715,8 @@ export function RoomBoardCanvas({
       <Fragment key={note.id}>
         <div
           data-branch-host={showGrowHandle ? "" : undefined}
+          // スマホ縦の長押しで、押した付箋を見分ける（案 B）。
+          data-board-note-id={note.id}
           className={`isolate pointer-events-auto absolute ${positionTransition}`}
           data-testid={
             isIdeaValueFeasibilityMapVisible
