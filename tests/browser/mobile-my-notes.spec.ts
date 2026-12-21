@@ -74,12 +74,10 @@ describe.skipIf(!includeMobile).each([
     await expect.poll(() => toggle.getAttribute("aria-expanded")).toBe("true");
     const expanded = await toolbar.boundingBox();
     expect(expanded?.height ?? 0).toBeGreaterThan(sheet.height);
-    // 全部見せても、発表の案内には重ならない。
-    const announcement = await page
-      .getByTestId("sharing-current-presenter")
-      .boundingBox();
-    if (announcement && expanded)
-      expect(overlaps(expanded, announcement)).toBe(false);
+    // 全部見せても、上の帯には重ならない（スマホ縦は順番の案内を出さない。案 B）。
+    expect(await page.getByTestId("sharing-current-presenter").count()).toBe(0);
+    const bar = await page.getByTestId("board-phone-step-bar").boundingBox();
+    if (bar && expanded) expect(overlaps(expanded, bar)).toBe(false);
     await page.screenshot({ path: `${output}/${width}-full.png` });
   });
 
@@ -150,10 +148,8 @@ describe.skipIf(!includeMobile).each([
     // 出した付箋は画面の中で、シートにも発表の案内にも隠れない。
     expect(placed.y).toBeGreaterThanOrEqual(0);
     expect(placed.y + placed.height).toBeLessThanOrEqual(sheet.y);
-    const announcement = await page
-      .getByTestId("sharing-current-presenter")
-      .boundingBox();
-    if (announcement) expect(overlaps(placed, announcement)).toBe(false);
+    const bar = await page.getByTestId("board-phone-step-bar").boundingBox();
+    if (bar) expect(overlaps(placed, bar)).toBe(false);
     // 出した付箋を選んだままにせず、盤面の付箋の操作シートを重ねない。
     expect(await page.getByRole("dialog", { name: "選んだ付箋" }).count()).toBe(
       0,

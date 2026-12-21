@@ -10030,3 +10030,37 @@ describe("1 人で見るデモの盤面", () => {
     ).toHaveAttribute("href", solo ? "/home" : "/demo");
   });
 });
+
+it("スマホ縦の 2 軸マップの共有は、盤面を自分で動かすと「発表に戻る」を出し、押すと消す（案 B）", () => {
+  mockPhoneWidth();
+  const { view } = connectWithSnapshot(
+    [],
+    {
+      phase: buildPhaseStep(2, 3),
+      members: presenterFollowMembers,
+      sharing: buildSharingState({
+        status: "active",
+        order: [
+          { userId: OTHER_USER_ID, name: "参加者", color: "blue" },
+          { userId: USER_ID, name: "ホスト", color: "yellow" },
+        ],
+        currentIndex: 0,
+      }),
+    },
+    () => {
+      screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+        new DOMRect(0, 0, 390, 844);
+    },
+  );
+  try {
+    expect(screen.queryByRole("button", { name: "発表に戻る" })).toBeNull();
+    fireEvent.wheel(screen.getByTestId("board-scroller"), {
+      deltaX: 40,
+      deltaY: 40,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "発表に戻る" }));
+    expect(screen.queryByRole("button", { name: "発表に戻る" })).toBeNull();
+  } finally {
+    view.unmount();
+  }
+});

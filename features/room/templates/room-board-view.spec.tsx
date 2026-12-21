@@ -7744,18 +7744,14 @@ describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", (
     expect(toolbar).toHaveTextContent("2軸マップの置きたい所をタップして出し");
   });
 
-  it("スマホ縦では発表の案内を上の占有に数え、マップを案内の下へ収める（広い幅は数えない）", () => {
+  it("スマホ縦では発表の案内でマップを覆わない（今の発表者は上の帯の右端で示す。案 B）", () => {
     mockPhoneWidth();
     setup({
       phase: buildPhaseStep(2, 3),
       notes: [],
       sharing: buildSharingState({ status: "active", currentIndex: 0 }),
     });
-    expect(
-      screen
-        .getByTestId("sharing-current-presenter")
-        .closest('[data-board-fit-edge="top"]'),
-    ).not.toBeNull();
+    expect(screen.queryByTestId("sharing-current-presenter")).toBeNull();
   });
 
   it("広い幅では発表の案内を全体表示の占有に数えない", () => {
@@ -8770,5 +8766,69 @@ describe("付箋のコメント", () => {
       "note-1",
       "スマホから",
     );
+  });
+});
+
+// 案 B：スマホ縦の聞く番は、フォロー中の帯と画面のふちの色を出さない。
+// 自分で盤面を動かしたときだけ、下に「発表に戻る」を出す。
+describe("スマホ縦の発表の追従（案 B）", () => {
+  const sharing = buildSharingState({ status: "active", currentIndex: 1 });
+
+  it("フォロー中の帯と画面のふちの色を出さない", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(2),
+      sharing,
+      isFollowingPresenterView: true,
+      presenterViewName: "発表する人",
+      presenterViewColor: "blue",
+      onUnfollowPresenterView: vi.fn(),
+    });
+    expect(screen.queryByText("発表する人さんをフォロー中")).toBeNull();
+    expect(screen.queryByRole("button", { name: "フォローを外す" })).toBeNull();
+    expect(screen.queryByTestId("presenter-view-frame")).toBeNull();
+  });
+
+  it("発表者にも「みんなもこの画面を見ています」を出さない", () => {
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(2),
+      sharing,
+      isPresenterViewOwner: true,
+      isPresenterViewFollowedByOthers: true,
+      presenterViewColor: "blue",
+    });
+    expect(screen.queryByText("みんなもこの画面を見ています")).toBeNull();
+    expect(screen.queryByTestId("presenter-view-frame")).toBeNull();
+  });
+
+  it("フォローを外れたら「発表に戻る」で戻れる", () => {
+    mockPhoneWidth();
+    const onFollowPresenterView = vi.fn();
+    setup({
+      phase: buildPhaseStep(2),
+      sharing,
+      canFollowPresenterView: true,
+      presenterViewColor: "blue",
+      onFollowPresenterView,
+    });
+    expect(
+      screen.queryByRole("button", { name: "発表者をフォロー" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "発表に戻る" }));
+    expect(onFollowPresenterView).toHaveBeenCalledOnce();
+  });
+
+  it("広い幅では今のままフォロー中の帯を出す", () => {
+    setup({
+      phase: buildPhaseStep(2),
+      sharing,
+      isFollowingPresenterView: true,
+      presenterViewName: "発表する人",
+      presenterViewColor: "blue",
+      onUnfollowPresenterView: vi.fn(),
+    });
+    expect(screen.getByText("発表する人さんをフォロー中")).toBeInTheDocument();
+    expect(screen.getByTestId("presenter-view-frame")).toBeInTheDocument();
   });
 });

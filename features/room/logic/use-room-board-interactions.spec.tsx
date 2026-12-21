@@ -11,8 +11,10 @@ import {
 } from "@/contracts/room-protocol.fixture";
 import { fitCanvasCamera } from "./canvas-camera";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
+import { ideaMapNoteWorldCenter } from "./presented-note";
 import { IDEA_MAP_FIT_PADDING } from "./use-canvas-camera";
 import { useRoomBoardInteractions } from "./use-room-board-interactions";
+import { mockPhoneWidth } from "./use-wide-board.fixture";
 
 function setup({
   phase = buildPhaseStep(2),
@@ -307,6 +309,84 @@ describe("useRoomBoardInteractions cursor input", () => {
     act(() => rerender({ notes: [near, far], revealNoteId: "far" }));
     // 視点はなめらかに動くので、動き終わるまで待つ。
     await vi.waitFor(() => expect(isVisible(far)).toBe(true));
+  });
+
+  it("スマホ縦の 2 軸マップの共有では、ほかの人が出した付箋へ読める倍率で寄り、外している間は寄らない", async () => {
+    mockPhoneWidth();
+    const ME = "11111111-1111-4111-8111-111111111111";
+    const OTHER = "22222222-2222-4222-8222-222222222222";
+    const first = buildNote({ id: "first", authorId: OTHER, x: 10, y: 10 });
+    const presented = buildNote({
+      id: "presented",
+      authorId: OTHER,
+      x: 90,
+      y: 90,
+    });
+    const later = buildNote({ id: "later", authorId: OTHER, x: 10, y: 90 });
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 390, 700);
+    const { result, rerender } = renderHook(
+      ({
+        notes,
+        isFollowingPresenter,
+      }: {
+        notes: (typeof first)[];
+        isFollowingPresenter: boolean;
+      }) => {
+        const interactions = useRoomBoardInteractions({
+          notes,
+          privateNotes: [],
+          currentUserId: ME,
+          draggingNoteId: null,
+          phase: buildPhaseStep(2, 3),
+          sharing: buildSharingState({ status: "active", currentIndex: 1 }),
+          isFollowingPresenter,
+          onNoteDragStart: vi.fn(),
+          onNoteDragMove: vi.fn(),
+          onNoteDragEnd: vi.fn(),
+          onNoteDragCancel: vi.fn(),
+          onPrivateNotePublish: vi.fn(),
+          onCursorMove: vi.fn(),
+          onCursorLeave: vi.fn(),
+        });
+        interactions.boardScrollerRef.current = viewport;
+        return interactions;
+      },
+      { initialProps: { notes: [first], isFollowingPresenter: true } },
+    );
+    const { plane } = getIdeaMapWorldLayout(0);
+    const centerOnScreen = (note: typeof first) => {
+      const { x, y, zoom } = result.current.camera;
+      const center = ideaMapNoteWorldCenter(note, plane);
+      return { x: x + center.x * zoom, y: y + center.y * zoom };
+    };
+    act(() =>
+      rerender({ notes: [first, presented], isFollowingPresenter: true }),
+    );
+    await vi.waitFor(() => {
+      expect(centerOnScreen(presented).x).toBeCloseTo(195, 0);
+      expect(centerOnScreen(presented).y).toBeCloseTo(350, 0);
+    });
+    expect(result.current.camera.zoom).toBeGreaterThanOrEqual(160 / NOTE_WIDTH);
+
+    // 外している間に出た付箋には寄らず、戻ると最後に出た付箋へ寄る。
+    act(() =>
+      rerender({ notes: [first, presented], isFollowingPresenter: false }),
+    );
+    act(() =>
+      rerender({
+        notes: [first, presented, later],
+        isFollowingPresenter: false,
+      }),
+    );
+    expect(centerOnScreen(presented).x).toBeCloseTo(195, 0);
+    act(() =>
+      rerender({
+        notes: [first, presented, later],
+        isFollowingPresenter: true,
+      }),
+    );
+    await vi.waitFor(() => expect(centerOnScreen(later).x).toBeCloseTo(195, 0));
   });
 
   it("空のボードへ最初のマイ付箋をdropした後も本人のカメラを保つ", () => {

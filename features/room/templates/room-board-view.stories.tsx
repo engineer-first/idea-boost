@@ -488,6 +488,17 @@ export const GuidePhase2Step2Sharing: Story = {
     }),
   },
 };
+// スマホ縦の聞く番で、盤面を自分で動かしてフォローから外れたところ。下に「発表に戻る」が出る（案 B）。
+export const PhoneSharingReturnToPresentation: Story = {
+  name: "共有中（聞く人・スマホ縦）：発表に戻る",
+  args: {
+    ...GuidePhase2Step2Sharing.args,
+    canFollowPresenterView: true,
+    presenterViewColor: "blue",
+    onFollowPresenterView: fn(),
+  },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};
 export const GuidePhase3Step2Sharing: Story = {
   name: "フェーズ3 Step 2 / 共有中（発表者）",
   args: {

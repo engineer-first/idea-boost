@@ -662,6 +662,14 @@ export function RoomBoard({
       : roomState.phase.kind;
 
   const shouldFollowPresenterView = presenterFollow.follows;
+  // スマホ縦の 2 軸マップの共有は、発表者の視点の代わりに出た付箋へ寄る（案 B）。
+  // 寄るのをやめた後は「発表に戻る」で戻れるよう、同じフォローの状態で持つ。
+  const followsPresentedNotes =
+    isPhoneBoard &&
+    !shouldFollowPresenterView &&
+    isSharingStep(roomState.phase) &&
+    isIdeaMapViewportStep(roomState.phase) &&
+    roomState.sharing?.status === "active";
 
   const previousPhaseKeyRef = useRef<string | null>(null);
 
@@ -778,8 +786,10 @@ export function RoomBoard({
     if (previousPhaseKeyRef.current === followKey) return;
 
     previousPhaseKeyRef.current = followKey;
-    setIsFollowingPresenterView(shouldFollowPresenterView);
-  }, [followKey, shouldFollowPresenterView]);
+    setIsFollowingPresenterView(
+      shouldFollowPresenterView || followsPresentedNotes,
+    );
+  }, [followKey, shouldFollowPresenterView, followsPresentedNotes]);
   const sharingReactionMessageRef = useRef<SharingReactionMessageHandler>(null);
   // 前のルームから抜けて入ったときの案内。失敗が無いときに同じ欄へ出す。
   const arrival = useContext(RoomArrivalContext);
@@ -3198,7 +3208,10 @@ export function RoomBoard({
                 displayPresenterId !== currentUserId
               }
               canFollowPresenterView={
-                !isFollowingPresenterView && canFollowPresenterView
+                !isFollowingPresenterView &&
+                (canFollowPresenterView ||
+                  (followsPresentedNotes &&
+                    displayPresenterId !== currentUserId))
               }
               isPresenterViewOwner={isCurrentUserPresenter}
               isPresenterViewFollowedByOthers={

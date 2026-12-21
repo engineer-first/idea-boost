@@ -162,7 +162,12 @@ describe("共有する人の表示", () => {
         "sharing-active",
         "my-sharing-turn",
         "sharing-presenter-disconnected",
-      ].map((story) => [width, story] as const),
+      ]
+        // スマホ縦は順番の案内を出さず、発表者の接続が切れたときだけ出す（案 B）。
+        .filter(
+          (story) => width >= 640 || story === "sharing-presenter-disconnected",
+        )
+        .map((story) => [width, story] as const),
     ),
   )(
     "%ipxの%sで発表者の案内が現在地・発表者カード・マイ付箋の欄を覆わない",
@@ -284,13 +289,10 @@ describe("共有する人の表示", () => {
 
   // スマホ縦では発表者の案内が左上の欄（縦にスクロールする領域）の外に置かれ、切り取られて見えなかった。
   // 見えていることは、祖先の overflow による切り取りも数える IntersectionObserver の割合で測る。
+  // 案 B から、スマホ縦で案内を出すのは発表者の接続が切れたとき（パスする）だけ。
   it.each(
-    widths(402, 390).flatMap((width) =>
-      [
-        "sharing-active",
-        "my-sharing-turn",
-        "sharing-presenter-disconnected",
-      ].map((story) => [width, story] as const),
+    widths(402, 390).map(
+      (width) => [width, "sharing-presenter-disconnected"] as const,
     ),
   )(
     "%ipxの%sで発表者の案内が切り取られずに見え、マイ付箋の欄・タイマーに重ならない",

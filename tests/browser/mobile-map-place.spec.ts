@@ -43,17 +43,13 @@ function box(testId: string): Promise<Box> {
   return boxOf(page.getByTestId(testId));
 }
 
-// マップのうち、上の案内と下のシートに隠れずに見えている範囲。
+// マップのうち、上の操作欄と下のシートに隠れずに見えている範囲（スマホ縦は順番の案内を出さない。案 B）。
 async function visibleMap(): Promise<{ top: number; bottom: number } & Box> {
   const plane = await box("idea-value-feasibility-map-plane");
-  const announcement = await page
-    .getByTestId("sharing-current-presenter")
-    .boundingBox();
   const sheet = await page.getByTestId("private-notes-toolbar").boundingBox();
-  const top = Math.max(
-    plane.y,
-    announcement ? announcement.y + announcement.height : 0,
-  );
+  // 上の帯の下に続く操作欄（右上の「…」など）にも隠れる。
+  const hud = await page.getByTestId("board-control-hud").boundingBox();
+  const top = Math.max(plane.y, hud ? hud.y + hud.height : 0);
   const bottom = Math.min(plane.y + plane.height, sheet ? sheet.y : Infinity);
   return { ...plane, top, bottom };
 }
@@ -113,7 +109,7 @@ describe.skipIf(!includeMobile).each([
 ])("%i×%i", (width, height) => {
   test("3-2 の自分の番は、マイ付箋を選んでマップの見えている所をタップすると出せる", async () => {
     await open(width, height, "idea-map-workspace");
-    // マップは上の案内と下のシートの間に見えていて、タップできる高さが残る。
+    // マップは上の操作欄と下のシートの間に見えていて、タップできる高さが残る。
     const before = await visibleMap();
     expect(before.bottom - before.top).toBeGreaterThanOrEqual(80);
     await page.screenshot({ path: `${output}/${width}-3-2-before.png` });
