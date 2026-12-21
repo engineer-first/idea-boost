@@ -712,8 +712,8 @@ test("AT-002/024: private第一touchの所有中はcanvas第二touchをpanへ渡
   if (!box) throw new Error("private surfaceが必要");
   const camera = await transform();
   const cdp = await page.context().newCDPSession(page);
-  const first = { x: box.x + 20, y: box.y + 20, id: 91 };
-  const second = { x: 1000, y: 400, id: 92 };
+  const first = { x: box.x + 20, y: box.y + 20, id: 1 };
+  const second = { x: 1000, y: 400, id: 2 };
   try {
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchStart",
@@ -850,8 +850,8 @@ for (const releaseFirst of ["first", "second"] as const) {
       ),
     );
     const cdp = await page.context().newCDPSession(page);
-    const first = { id: 111, x: a.x + 20, y: a.y + 20 };
-    const second = { id: 112, x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    const first = { id: 1, x: a.x + 20, y: a.y + 20 };
+    const second = { id: 2, x: b.x + b.width / 2, y: b.y + b.height / 2 };
     const moved = { ...second, x: c.x + c.width / 2, y: c.y + c.height / 2 };
     const camera = await transform();
     try {
