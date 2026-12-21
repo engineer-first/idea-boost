@@ -96,7 +96,8 @@ export function relatedBrowserSpecDistances(
       }
 
   const storyIds = [...depth]
-    .filter(([f]) => STORIES.test(f))
+    // 消したファイルも changed に入る（commit の差分）。今あるファイルだけを読む。
+    .filter(([f]) => STORIES.test(f) && known.has(f))
     .flatMap(([f, d]) => {
       const title = read(f).match(/title:\s*["']([^"']+)["']/)?.[1];
       return title ? [{ id: `id=${storyIdPrefix(title)}--`, d }] : [];

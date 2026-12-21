@@ -47,6 +47,20 @@ describe("relatedBrowserSpecs: 変更したファイルに関係する browser �
     ).toEqual(["tests/browser/home.spec.ts"]);
   });
 
+  it("今は無いファイル（消した stories など）が変更に入っていても読まずに続ける", () => {
+    const strictRead = (path: string) => {
+      if (!(path in repo)) throw new Error(`ENOENT: ${path}`);
+      return repo[path] ?? "";
+    };
+    expect(
+      relatedBrowserSpecs(
+        ["features/board/old-sheet.stories.tsx", "features/board/board.tsx"],
+        files,
+        strictRead,
+      ),
+    ).toEqual(["tests/browser/board.spec.ts", "tests/browser/lobby.spec.ts"]);
+  });
+
   it("画面に関係しない変更では何も選ばない", () => {
     expect(
       relatedBrowserSpecs(["docs/README.md", "workers/x.ts"], files, read),
