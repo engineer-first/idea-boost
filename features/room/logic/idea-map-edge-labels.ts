@@ -1,19 +1,12 @@
 // スマホ縦で 2 軸マップに寄っているとき、マップの外にある軸の名前は画面から外れる。
 // 見えているマップ面の上下左右の端に軸の名前を置き、どこへ動かしても向きが分かるようにする（案 B）。
 
-export type ScreenRect = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-};
-export type ScreenArea = {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-};
-export type ScreenPoint = { x: number; y: number };
+import {
+  rectWhollyVisible,
+  type ScreenArea,
+  type ScreenPoint,
+  type ScreenRect,
+} from "./screen-area";
 
 // 軸の名前と、見えている範囲の端の間（画面の px）。
 const EDGE_LABEL_INSET = 8;
@@ -36,12 +29,7 @@ export function ideaMapEdgeLabelAnchors(
   const top = Math.max(plane.y, area.top);
   const bottom = Math.min(plane.y + plane.height, area.bottom);
   if (right <= left || bottom <= top) return null;
-  const whollyVisible =
-    plane.x >= area.left &&
-    plane.x + plane.width <= area.right &&
-    plane.y >= area.top &&
-    plane.y + plane.height <= area.bottom;
-  if (whollyVisible) return null;
+  if (rectWhollyVisible(plane, area)) return null;
   const centerX = (left + right) / 2;
   const centerY = (top + bottom) / 2;
   return {

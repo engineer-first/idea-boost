@@ -20,7 +20,7 @@ import {
   useState,
 } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
-import { DRAG_THRESHOLD_PX } from "@/contracts/board";
+import { DRAG_THRESHOLD_PX, NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import type { BoardBranch, BoardBranchSide } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
@@ -105,11 +105,15 @@ import {
   getGroupMoveTargets,
 } from "../logic/group-move";
 import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
-import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
+import {
+  getIdeaMapWorldLayout,
+  isIdeaMapViewportStep,
+} from "../logic/idea-value-feasibility-map";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
 import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import type { Decision, Member } from "../logic/room-reducer";
+import { notesWorldBounds } from "../logic/screen-area";
 import { getSettledRect } from "../logic/settled-rect";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
 import { getStepGuideSlides } from "../logic/step-guide-copy";
@@ -150,6 +154,7 @@ import {
 import autoGroupEntranceStyles from "../molecules/auto-group-entrance.module.css";
 import { BoardAlert } from "../molecules/board-alert";
 import { BoardCharacter } from "../molecules/board-character";
+import { BoardFitAllButton } from "../molecules/board-fit-all-button";
 import {
   DemoNotesButton,
   type DemoNotesButtonProps,
@@ -2624,6 +2629,18 @@ export function RoomBoardView({
     onNoteDragStart: handleSharedNoteDragStart,
     onPrivateNoteDragStart: handlePrivateDragStart,
   } = interactions;
+  // スマホ縦の盤面のうち、上の帯や下の欄に隠れずに見えている範囲（盤面の左上が原点）。
+  const getPhoneBoardArea = () => {
+    const viewport = boardScrollerRef.current;
+    if (!viewport) return null;
+    const insets = getBoardFitInsets(viewport);
+    return {
+      left: insets.left,
+      top: insets.top,
+      right: viewport.clientWidth - insets.right,
+      bottom: viewport.clientHeight - insets.bottom,
+    };
+  };
 
   const isHmwWriting = isPhaseStep(phase, 2, 1);
   const [hmwHintAvailableHeight, setHmwHintAvailableHeight] =
@@ -3911,27 +3928,39 @@ export function RoomBoardView({
                   ideaMapSizeLevel={ideaMapSizeLevel}
                   ideaMapSizeInitialized={ideaMapSizeInitialized}
                   viewportOverlay={
-                    // スマホ縦の 2 軸マップは読める倍率から始まるので、外れた軸の名前を画面の端に残す（案 B）。
+                    // スマホ縦は読める倍率から始まる。寄っている間は右下に「全体を表示」を出し、
+                    // 2 軸マップでは外れた軸の名前を画面の端に残す（案 B）。
                     isPhoneBoard &&
-                    isIdeaMapViewportStep(phase, freeBoardRoom) ? (
-                      <IdeaMapEdgeLabels
-                        live={liveCamera}
-                        camera={camera}
-                        sizeLevel={ideaMapSizeLevel}
-                        settings={ideaMapSettings}
-                        getArea={() => {
-                          const viewport = boardScrollerRef.current;
-                          if (!viewport) return null;
-                          const insets = getBoardFitInsets(viewport);
-                          return {
-                            left: insets.left,
-                            top: insets.top,
-                            right: viewport.clientWidth - insets.right,
-                            bottom: viewport.clientHeight - insets.bottom,
-                          };
-                        }}
-                        onFitAll={() => fitToNotes()}
-                      />
+                    (isAdditionalWriting || !isPersonalWritingStep(phase)) ? (
+                      <>
+                        {isIdeaMapViewportStep(phase, freeBoardRoom) ? (
+                          <IdeaMapEdgeLabels
+                            live={liveCamera}
+                            camera={camera}
+                            sizeLevel={ideaMapSizeLevel}
+                            settings={ideaMapSettings}
+                            getArea={getPhoneBoardArea}
+                          />
+                        ) : null}
+                        <BoardFitAllButton
+                          live={liveCamera}
+                          camera={camera}
+                          worldBounds={
+                            isIdeaMapViewportStep(phase, freeBoardRoom)
+                              ? getIdeaMapWorldLayout(ideaMapSizeLevel).bounds
+                              : notesWorldBounds(
+                                  renderedNotes.filter(
+                                    (note) => note.visibility === "shared",
+                                  ),
+                                  { width: NOTE_WIDTH, height: NOTE_HEIGHT },
+                                )
+                          }
+                          getArea={getPhoneBoardArea}
+                          onFitAll={() =>
+                            fitToNotes(undefined, { smooth: true })
+                          }
+                        />
+                      </>
                     ) : undefined
                   }
                   ideaMapSizeControls={

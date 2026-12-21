@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { fn } from "storybook/test";
 import { getIdeaMapWorldLayout } from "../logic/idea-value-feasibility-map";
 import { IdeaMapEdgeLabels } from "./idea-map-edge-labels";
 
-// スマホ縦で 2 軸マップに寄っている間の、画面の端の軸の名前と「全体を表示」（案 B）。
+// スマホ縦で 2 軸マップに寄っている間の、画面の端の軸の名前（案 B）。
 const { plane } = getIdeaMapWorldLayout(0);
 const area = { left: 0, top: 120, right: 390, bottom: 640 };
 
@@ -20,7 +19,6 @@ const meta = {
     },
     sizeLevel: 0,
     getArea: () => area,
-    onFitAll: fn(),
   },
   decorators: [
     (Story) => (

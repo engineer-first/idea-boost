@@ -11,8 +11,8 @@ import {
 } from "./canvas-camera";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
 import {
+  CANVAS_READABLE_MARGIN,
   IDEA_MAP_FIT_PADDING,
-  IDEA_MAP_READABLE_MARGIN,
   PINCH_ZOOM_BOOST,
   useCanvasCamera,
 } from "./use-canvas-camera";
@@ -574,6 +574,137 @@ it("ボード上の2軸マップは付箋座標ではなく、軸まで含めた
   );
 });
 
+it("スマホ縦の盤面は、全体表示で付箋が読めないほど小さくなるとき、読める倍率で付箋の左上から見せる", () => {
+  const viewport = document.createElement("div");
+  viewport.getBoundingClientRect = () => new DOMRect(0, 0, 402, 700);
+  const insets = { top: 120, right: 0, bottom: 80, left: 0 };
+  // 横に広く並んだ付箋。全体を入れると付箋の幅が 160px を大きく下回る。
+  const notes = buildNotes(6).map((note, index) => ({
+    ...note,
+    x: index * 260,
+    y: 0,
+  }));
+  const { result } = renderHook(() =>
+    useCanvasCamera({
+      viewportRef: { current: viewport },
+      notes,
+      readableZoom: 0.8,
+      getFitInsets: () => insets,
+    }),
+  );
+  const camera = result.current.camera;
+  expect(camera.zoom).toBe(0.8);
+  // 一番左上の付箋が、余白を残して見えている範囲の左上に来る。上はグループの名前が入る分を空ける。
+  expect(camera.x + 0 * camera.zoom).toBeCloseTo(CANVAS_READABLE_MARGIN);
+  expect(camera.y + 0 * camera.zoom).toBeGreaterThanOrEqual(
+    insets.top + CANVAS_READABLE_MARGIN + 32,
+  );
+  expect(camera.y + 0 * camera.zoom).toBeLessThanOrEqual(insets.top + 64);
+});
+
+it("スマホ縦では、背景をダブルタップするとそこへ寄り、寄っている間にもう一度ダブルタップすると全体を表示する", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const viewport = document.createElement("div");
+  viewport.getBoundingClientRect = () => new DOMRect(0, 0, 402, 700);
+  viewport.setPointerCapture = vi.fn();
+  viewport.hasPointerCapture = vi.fn(() => true);
+  viewport.releasePointerCapture = vi.fn();
+  const notes = buildNotes(6).map((note, index) => ({
+    ...note,
+    x: index * 260,
+    y: 0,
+  }));
+  const { result } = renderHook(() =>
+    useCanvasCamera({
+      viewportRef: { current: viewport },
+      notes,
+      readableZoom: 0.8,
+    }),
+  );
+  const tap = (pointerId: number, clientX: number, clientY: number) => {
+    const event = {
+      target: viewport,
+      currentTarget: viewport,
+      button: 0,
+      buttons: 1,
+      pointerId,
+      pointerType: "touch",
+      clientX,
+      clientY,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    } as unknown as PointerEvent<HTMLDivElement>;
+    act(() => result.current.handlePointerDown(event));
+    act(() => result.current.handlePointerEnd({ ...event, buttons: 0 }));
+  };
+  const point = { x: 200, y: 300 };
+  const worldBefore = result.current.worldPointFromClient(point.x, point.y);
+  tap(1, point.x, point.y);
+  act(() => vi.advanceTimersByTime(150));
+  tap(2, point.x + 4, point.y + 3);
+  act(() => vi.advanceTimersByTime(1000));
+  // 押した所を中心に、読める倍率より大きく寄る。
+  expect(result.current.cameraRef.current.zoom).toBeGreaterThan(0.8);
+  const worldAfter = result.current.worldPointFromClient(point.x, point.y);
+  expect(worldAfter?.x).toBeCloseTo(worldBefore?.x ?? Number.NaN, 0);
+  expect(worldAfter?.y).toBeCloseTo(worldBefore?.y ?? Number.NaN, 0);
+
+  act(() => vi.advanceTimersByTime(1000));
+  tap(3, point.x, point.y);
+  act(() => vi.advanceTimersByTime(150));
+  tap(4, point.x, point.y);
+  act(() => vi.advanceTimersByTime(1000));
+  // 全体表示（付箋がすべて入る倍率）になる。
+  expect(result.current.cameraRef.current.zoom).toBeLessThan(0.8);
+});
+
+it("ダブルタップの寄りは、間が空いた 2 回のタップや、離れた所の 2 回のタップでは起きない", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const viewport = document.createElement("div");
+  viewport.getBoundingClientRect = () => new DOMRect(0, 0, 402, 700);
+  viewport.setPointerCapture = vi.fn();
+  viewport.hasPointerCapture = vi.fn(() => true);
+  viewport.releasePointerCapture = vi.fn();
+  const { result } = renderHook(() =>
+    useCanvasCamera({
+      viewportRef: { current: viewport },
+      notes: buildNotes(2),
+      readableZoom: 0.8,
+    }),
+  );
+  const tap = (pointerId: number, clientX: number, clientY: number) => {
+    const event = {
+      target: viewport,
+      currentTarget: viewport,
+      button: 0,
+      buttons: 1,
+      pointerId,
+      pointerType: "touch",
+      clientX,
+      clientY,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    } as unknown as PointerEvent<HTMLDivElement>;
+    act(() => result.current.handlePointerDown(event));
+    act(() => result.current.handlePointerEnd({ ...event, buttons: 0 }));
+  };
+  const before = { ...result.current.cameraRef.current };
+  tap(1, 200, 300);
+  act(() => vi.advanceTimersByTime(600));
+  tap(2, 200, 300);
+  tap(3, 100, 100);
+  act(() => vi.advanceTimersByTime(100));
+  tap(4, 300, 500);
+  act(() => vi.advanceTimersByTime(1000));
+  expect(result.current.cameraRef.current).toEqual(before);
+});
+
 it("スマホ縦の2軸マップは、付箋が読める倍率で右上（実現しやすく価値が高い側）から見せ、全体表示はマップ全体に合わせる", () => {
   const viewport = document.createElement("div");
   viewport.getBoundingClientRect = () => new DOMRect(0, 0, 402, 700);
@@ -583,7 +714,7 @@ it("スマホ縦の2軸マップは、付箋が読める倍率で右上（実現
       viewportRef: { current: viewport },
       notes: buildNotes(2),
       fitViewport: true,
-      ideaMapReadableZoom: 0.8,
+      readableZoom: 0.8,
       getFitInsets: () => insets,
     }),
   );
@@ -592,10 +723,10 @@ it("スマホ縦の2軸マップは、付箋が読める倍率で右上（実現
   expect(camera.zoom).toBe(0.8);
   // マップ面の右端と上端を、余白を残して画面の右上に合わせる。
   expect(camera.x + (plane.x + plane.width) * camera.zoom).toBeCloseTo(
-    402 - IDEA_MAP_READABLE_MARGIN,
+    402 - CANVAS_READABLE_MARGIN,
   );
   expect(camera.y + plane.y * camera.zoom).toBeCloseTo(
-    insets.top + IDEA_MAP_READABLE_MARGIN,
+    insets.top + CANVAS_READABLE_MARGIN,
   );
   act(() => result.current.fitToNotes());
   expect(result.current.camera).toEqual(
@@ -616,7 +747,7 @@ it("読める倍率より全体表示のほうが大きい画面では、全体�
       viewportRef: { current: viewport },
       notes: buildNotes(1),
       fitViewport: true,
-      ideaMapReadableZoom: 0.5,
+      readableZoom: 0.5,
     }),
   );
   expect(result.current.camera).toEqual(

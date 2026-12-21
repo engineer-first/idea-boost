@@ -105,8 +105,9 @@ type UseCanvasCameraArgs = {
   ideaMapFitKey?: string;
   // 周りの案内が入れ替わる合図（発表の順番など）。まだ動かしていなければ合わせ直す。
   ideaMapRefitKey?: string;
-  // 2軸マップに入ったときの倍率の下限。全体表示がこれより小さくなる画面では、この倍率で右上から見せる。
-  ideaMapReadableZoom?: number;
+  // 入ったときの倍率の下限（スマホ縦）。全体表示がこれより小さくなる画面では、この倍率で
+  // 付箋の左上（2軸マップはマップ面の右上）から見せる。渡すと、背景のダブルタップで寄る・全体へ戻る。
+  readableZoom?: number;
   // 拡大縮小のボタン・キー（＋/−・100%・全体表示）で、倍率を段で変えず滑らかに寄せる。
   // ホイール・ピンチは手の動きに遅れないよう、これまでどおりすぐに変える。
   smoothZoom?: boolean;
@@ -229,11 +230,35 @@ function initialFitCamera(
   size: CanvasViewport,
   insets: CanvasFitInsets | undefined,
   baseZoom: number,
+  readableZoom?: number,
 ): CanvasCamera | null {
   const padded = notesBounds(notes, areas);
   if (!padded) return null;
-  if (!toWidth)
-    return fitCanvasCamera(padded, size, undefined, insets, baseZoom, baseZoom);
+  if (!toWidth) {
+    const fit = fitCanvasCamera(
+      padded,
+      size,
+      undefined,
+      insets,
+      baseZoom,
+      baseZoom,
+    );
+    if (!fit || readableZoom === undefined || fit.zoom >= readableZoom)
+      return fit;
+    // 全体を入れると付箋が読めない（スマホ縦）。読める倍率で、付箋の左上から見せる。
+    return {
+      zoom: readableZoom,
+      x:
+        (insets?.left ?? 0) +
+        CANVAS_READABLE_MARGIN -
+        (padded.x + CANVAS_FIT_PADDING) * readableZoom,
+      y:
+        (insets?.top ?? 0) +
+        CANVAS_READABLE_MARGIN +
+        GROUP_NAME_SPACE -
+        (padded.y + CANVAS_FIT_PADDING) * readableZoom,
+    };
+  }
   const margin = WIDTH_FIT_PADDING * 2;
   const width = padded.width - CANVAS_FIT_PADDING * 2;
   const height = padded.height - CANVAS_FIT_PADDING * 2;
@@ -282,8 +307,8 @@ function fitIdeaMapCamera(
   );
 }
 
-// スマホ縦の2軸マップを読める倍率で見せるときの、マップ面と画面の端の間（画面の px）。
-export const IDEA_MAP_READABLE_MARGIN = 8;
+// スマホ縦で読める倍率から見せるときの、付箋・マップ面と画面の端の間（画面の px）。
+export const CANVAS_READABLE_MARGIN = 8;
 
 // 2軸マップに入ったときの見え方。readableZoom を渡すと、全体表示で付箋が読めないほど
 // 小さくなる画面（スマホ縦）では、その倍率でマップ面の右上（実現しやすく価値が高い側）から見せる。
@@ -302,11 +327,21 @@ function ideaMapHomeCamera(
     x:
       viewport.width -
       (insets?.right ?? 0) -
-      IDEA_MAP_READABLE_MARGIN -
+      CANVAS_READABLE_MARGIN -
       (plane.x + plane.width) * readableZoom,
-    y: (insets?.top ?? 0) + IDEA_MAP_READABLE_MARGIN - plane.y * readableZoom,
+    y: (insets?.top ?? 0) + CANVAS_READABLE_MARGIN - plane.y * readableZoom,
   };
 }
+
+// 読める倍率で付箋の左上から見せるとき、一番上の付箋の上に残す、グループの名前の分の間（画面の px）。
+const GROUP_NAME_SPACE = 40;
+
+// 背景のダブルタップ（スマホ縦）。2 回のタップの間の時間と距離、1 回のタップとみなす指のずれ（画面の px）。
+const DOUBLE_TAP_INTERVAL_MS = 380;
+const DOUBLE_TAP_DISTANCE = 34;
+const TAP_SLOP = 8;
+// ダブルタップで寄る倍率は、読める倍率のこの倍。寄っている間にもう一度ダブルタップすると全体を表示する。
+const DOUBLE_TAP_ZOOM_FACTOR = 1.35;
 
 const NO_NOTES: Note[] = [];
 
@@ -328,7 +363,7 @@ export function useCanvasCamera({
   ideaMapSizeInitialized = true,
   ideaMapFitKey,
   ideaMapRefitKey,
-  ideaMapReadableZoom,
+  readableZoom,
   deferCameraRender = false,
   smoothZoom = false,
 }: UseCanvasCameraArgs) {
@@ -388,8 +423,8 @@ export function useCanvasCamera({
     null,
   );
   const ideaMapSizeLevelRef = useRef(ideaMapSizeLevel);
-  const ideaMapReadableZoomRef = useRef(ideaMapReadableZoom);
-  ideaMapReadableZoomRef.current = ideaMapReadableZoom;
+  const readableZoomRef = useRef(readableZoom);
+  readableZoomRef.current = readableZoom;
   ideaMapSizeLevelRef.current = ideaMapSizeLevel;
   const spacePressedRef = useRef(false);
   const toolRef = useRef<CanvasTool>("select");
@@ -1140,6 +1175,9 @@ export function useCanvasCamera({
     [baseZoom, endPan, getViewportPoint, scheduleCamera],
   );
 
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(
+    null,
+  );
   const handlePointerEnd = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       const pan = panRef.current;
@@ -1150,9 +1188,54 @@ export function useCanvasCamera({
           pinchRef.current?.secondPointerId !== event.pointerId)
       )
         return;
+      const readable = readableZoomRef.current;
+      const tapped =
+        readable !== undefined &&
+        !pinchRef.current &&
+        pan.pointerType === "touch" &&
+        Math.hypot(
+          pan.lastClientX - pan.startClientX,
+          pan.lastClientY - pan.startClientY,
+        ) < TAP_SLOP;
       endPan();
+      if (!tapped) {
+        lastTapRef.current = null;
+        return;
+      }
+      // 背景（付箋の外）のダブルタップで、そこへ寄る。寄っている間なら全体を表示する（案 B）。
+      const now = Date.now();
+      const last = lastTapRef.current;
+      if (
+        !last ||
+        now - last.time > DOUBLE_TAP_INTERVAL_MS ||
+        Math.hypot(pan.startClientX - last.x, pan.startClientY - last.y) >
+          DOUBLE_TAP_DISTANCE
+      ) {
+        lastTapRef.current = {
+          time: now,
+          x: pan.startClientX,
+          y: pan.startClientY,
+        };
+        return;
+      }
+      lastTapRef.current = null;
+      const target = readable * DOUBLE_TAP_ZOOM_FACTOR;
+      const point = getViewportPoint(last.x, last.y);
+      // 指を離した時点では、盤面はまだ操作中として止まっている。止まりが解けてから寄せる。
+      const run = (frames: number) => {
+        if (gestureBlockedRef.current || panRef.current) {
+          if (frames > 0 && typeof window !== "undefined")
+            window.requestAnimationFrame(() => run(frames - 1));
+          return;
+        }
+        if (cameraRef.current.zoom < target - 0.02)
+          // 1 回目に押した所を動かさずに寄る。
+          zoomTo(target, point ?? undefined, { smooth: true });
+        else fitToNotes(undefined, { smooth: true });
+      };
+      run(10);
     },
-    [endPan],
+    [endPan, fitToNotes, getViewportPoint, zoomTo],
   );
 
   const handleWheel = useCallback(
@@ -1239,7 +1322,7 @@ export function useCanvasCamera({
         size,
         ideaMapSizeLevelRef.current,
         getFitInsetsRef.current?.(element),
-        ideaMapReadableZoomRef.current,
+        readableZoomRef.current,
       );
       if (next) {
         ideaMapFitCameraRef.current = next;
@@ -1302,7 +1385,7 @@ export function useCanvasCamera({
         size,
         ideaMapSizeLevel,
         getFitInsetsRef.current?.(element),
-        ideaMapReadableZoomRef.current,
+        readableZoomRef.current,
       );
       if (!next) return;
       ideaMapFitCameraRef.current = next;
@@ -1353,7 +1436,7 @@ export function useCanvasCamera({
         size,
         ideaMapSizeLevelRef.current,
         getFitInsetsRef.current?.(element),
-        ideaMapReadableZoomRef.current,
+        readableZoomRef.current,
       );
       if (!next) return;
       ideaMapFitCameraRef.current = next;
@@ -1581,6 +1664,7 @@ export function useCanvasCamera({
         size,
         getFitInsetsRef.current?.(element),
         baseZoom,
+        readableZoomRef.current,
       );
       if (next) {
         setCameraImmediately(next);

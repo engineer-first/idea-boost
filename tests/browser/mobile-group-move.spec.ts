@@ -62,6 +62,11 @@ describe.skipIf(!includeMobile).each([
     await page.getByTestId("board-note-lone-note").waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.keyboard.press("Escape");
+    // 盤面は付箋が読める倍率で始まる（案 B）。迷う付箋もグループも見えるよう、全体を表示してから操作する。
+    await page.getByRole("button", { name: "全体を表示" }).tap();
+    await expect
+      .poll(() => page.getByRole("button", { name: "全体を表示" }).count())
+      .toBe(0);
   });
 
   test("付箋を選んでグループの一覧から選ぶと、そのグループの隣へ動く", async () => {
