@@ -25,6 +25,7 @@ import type { FlowStepsControls } from "../logic/use-flow-steps";
 import type { IdeaMapSettingsControls } from "../logic/use-idea-map-settings";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
 import type { NoteStyleControls } from "../logic/use-note-style";
+import { usePrefersReducedMotion } from "../logic/use-prefers-reduced-motion";
 import type { RecipeConsultControls } from "../logic/use-recipe-consult";
 import type { RoomAvatarControls } from "../logic/use-room-avatar";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
@@ -161,6 +162,22 @@ export function RoomLobbyView({
     isDisconnected || isStarting || isLeaving || isRemovingMember;
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const memberTriggerRef = useRef<HTMLElement | null>(null);
+  const guideRef = useRef<HTMLElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  // 種類や見本は流れの下で選ぶ。選んだら流れの先頭へ戻し、変わったことがその場で見えるようにする。
+  // 自分が選んだときだけ動かし、ほかの人の変更では読んでいる所を動かさない。
+  const showFlowTop = () => {
+    const behavior = reducedMotion ? "auto" : "smooth";
+    // PC では枠の中が、スマホでは画面全体が動く。
+    guideRef.current?.scrollTo?.({ top: 0, behavior });
+    guideRef.current?.scrollIntoView?.({ block: "start", behavior });
+  };
+  const applyRecipe: NonNullable<typeof recipeConsult>["apply"] = (
+    ...recipe
+  ) => {
+    recipeConsult?.apply(...recipe);
+    showFlowTop();
+  };
 
   return (
     <div
@@ -373,6 +390,8 @@ export function RoomLobbyView({
           </div>
         ) : (
           <LobbyFlowGuide
+            ref={guideRef}
+            layout="timeline"
             className={styles.guide}
             loading={!settingsLoaded}
             stepMinutes={stepMinutes?.stepMinutes}
@@ -401,12 +420,24 @@ export function RoomLobbyView({
               isLeaving
             }
             boardMode={boardMode?.boardMode}
-            onBoardModeChange={boardMode?.change}
+            onBoardModeChange={
+              boardMode &&
+              ((mode) => {
+                boardMode.change(mode);
+                showFlowTop();
+              })
+            }
             boardModeDisabled={
               !boardMode || boardMode.disabled || isStarting || isLeaving
             }
             startPhase={startPhase?.startPhase}
-            onStartPhaseChange={startPhase?.change}
+            onStartPhaseChange={
+              startPhase &&
+              ((phase) => {
+                startPhase.change(phase);
+                showFlowTop();
+              })
+            }
             startPhaseDisabled={
               !startPhase || startPhase.disabled || isStarting || isLeaving
             }
@@ -431,7 +462,7 @@ export function RoomLobbyView({
                   }
                   currentRecipeId={recipeConsult.currentRecipeId}
                   onConsult={recipeConsult.consult}
-                  onApply={recipeConsult.apply}
+                  onApply={applyRecipe}
                 />
               ) : null
             }
@@ -442,7 +473,7 @@ export function RoomLobbyView({
                     recipeConsult.applyDisabled || isStarting || isLeaving
                   }
                   currentRecipeId={recipeConsult.currentRecipeId}
-                  onApply={recipeConsult.apply}
+                  onApply={applyRecipe}
                 />
               ) : null
             }

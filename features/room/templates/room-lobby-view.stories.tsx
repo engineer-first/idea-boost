@@ -1,12 +1,23 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { fn } from "storybook/test";
 import { Toaster, useToasterPosition } from "@/components/ui/sonner";
+import type { BoardMode } from "@/contracts/board-mode";
+import { defaultFlowSteps, type FlowSteps } from "@/contracts/flow-steps";
+import {
+  DEFAULT_IDEA_MAP_SETTINGS,
+  type IdeaMapSettings,
+} from "@/contracts/idea-map-settings";
 import { buildLobbyPhase } from "@/contracts/phase.fixture";
 import { recipeConsultationFixture } from "@/contracts/recipe-consult.fixture";
 import { buildMembers } from "@/contracts/room-protocol.fixture";
+import { getRoomRecipe, roomRecipeFlowSteps } from "@/contracts/room-recipes";
+import type { StartPhase } from "@/contracts/start-phase";
+import type { StepMinutesMap } from "@/contracts/step-minutes";
+import { skippedStepsOf } from "../logic/flow-step-order";
 import { buildRoomNameControls } from "../logic/room-name.fixture";
+import { findCurrentRoomRecipe } from "../logic/room-recipe";
 import { buildLobbyMembers } from "../organisms/lobby-members.fixture";
 import { RoomLobbyView, type RoomLobbyViewProps } from "./room-lobby-view";
 
@@ -353,7 +364,7 @@ export const AvatarError: Story = {
 
 export const Empty: Story = { args: { members: [] } };
 
-// 開始待ちで AI に流れを相談した後。全体の流れの上に、返ってきた見本のカードが出る。
+// 開始待ちで AI に流れを相談した後。左の枠の一番下に、返ってきた見本のカードが出る。
 export const RecipeConsulted: Story = {
   name: "AI に流れを相談した後",
   args: {
@@ -385,4 +396,84 @@ export const RecipeConsultUsedUp: Story = {
       currentRecipeId: null,
     },
   },
+};
+
+// 作った直後のルームと同じ 14 ステップから始め、並べ替え・足す・外す・時間・種類・見本が
+// どれもその場で効く開始待ち。流れの見え方と、変えた後の見え方を本物に近い形で確かめる。
+function ArrangeableLobby(props: RoomLobbyViewProps) {
+  const [steps, setSteps] = useState<FlowSteps>(() => defaultFlowSteps([], 1));
+  const [minutes, setMinutes] = useState<StepMinutesMap>({});
+  const [startPhase, setStartPhase] = useState<StartPhase>(1);
+  const [boardMode, setBoardMode] = useState<BoardMode>("flow");
+  const [axes, setAxes] = useState<IdeaMapSettings>(DEFAULT_IDEA_MAP_SETTINGS);
+  const skipped = skippedStepsOf(steps, startPhase, []);
+  const skipTo = (next: typeof skipped) =>
+    setSteps(defaultFlowSteps(next, startPhase));
+  return (
+    <RoomLobbyView
+      {...props}
+      stepMinutes={{
+        stepMinutes: minutes,
+        disabled: false,
+        change: (step, value) =>
+          setMinutes((current) => ({ ...current, [step]: value })),
+      }}
+      ideaMapSettings={{
+        ideaMapSettings: axes,
+        disabled: false,
+        change: setAxes,
+      }}
+      skippedSteps={{
+        skippedSteps: skipped,
+        disabled: false,
+        toggle: (key) =>
+          skipTo(
+            skipped.includes(key)
+              ? skipped.filter((candidate) => candidate !== key)
+              : [...skipped, key],
+          ),
+        replace: skipTo,
+      }}
+      flowSteps={{ flowSteps: steps, disabled: false, arrange: setSteps }}
+      startPhase={{
+        startPhase,
+        disabled: false,
+        change: (next) => {
+          setStartPhase(next);
+          setSteps(defaultFlowSteps([], next));
+        },
+      }}
+      boardMode={{ boardMode, disabled: false, change: setBoardMode }}
+      noteStyle={{ noteStyle: "sticky", disabled: false, change: fn() }}
+      recipeConsult={{
+        state: { remaining: 2, consultations: [] },
+        pending: false,
+        failed: false,
+        disabled: false,
+        consult: fn(),
+        applyDisabled: false,
+        currentRecipeId: findCurrentRoomRecipe(skipped, minutes, steps, 1),
+        apply: (id) => {
+          const recipe = getRoomRecipe(id);
+          setSteps(
+            roomRecipeFlowSteps(recipe, 1) ??
+              defaultFlowSteps(recipe.skippedSteps, 1),
+          );
+          setMinutes(recipe.stepMinutes);
+        },
+      }}
+    />
+  );
+}
+
+export const Arrangeable: Story = {
+  name: "流れを組み替えられる開始待ち",
+  args: { ...HostFour.args, members: buildLobbyMembers(3, ME) },
+  render: (args) => <ArrangeableLobby {...args} />,
+};
+
+export const ArrangeableTwenty: Story = {
+  name: "流れを組み替えられる開始待ち・20人",
+  args: { ...HostTwenty.args },
+  render: (args) => <ArrangeableLobby {...args} />,
 };

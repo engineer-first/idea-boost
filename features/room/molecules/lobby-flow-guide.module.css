@@ -786,3 +786,252 @@
     grid-template-columns: 164px minmax(0, 1fr) minmax(360px, 1fr);
   }
 }
+
+/* ── 開始待ちの形（timeline） ──
+   流れを一番上に置き、行の高さを時間に合わせて、どこに時間を使うかを面で見せる。
+   組み立ての画面（list）には効かせない。 */
+.guide[data-layout="timeline"] {
+  /* 読み上げだけの文字は位置指定で隠している。枠を基準にしないと、下の方にある文字が枠を抜けて
+     画面全体をスクロールさせる。 */
+  position: relative;
+  .inner {
+    gap: 8px;
+    padding: 14px 20px 20px;
+  }
+  .flowHeading {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .settings {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .settings ~ .title {
+    margin-top: 16px;
+  }
+  .howTo {
+    margin: 0;
+  }
+  .builder[data-editable] {
+    display: block;
+  }
+  .phases {
+    gap: 10px;
+  }
+  .phase {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .phaseHeading {
+    grid-row: 1 / span 4;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
+    margin: 0;
+    font-size: 15px;
+    line-height: 24px;
+  }
+  .warnings,
+  .steps,
+  .endGap {
+    grid-column: 2;
+  }
+  .steps {
+    gap: 2px;
+  }
+  .steps:empty {
+    display: none;
+  }
+  .endGap {
+    height: 2px;
+  }
+  /* 1 分を約 4px にして、短いステップは 1 行の高さで止める。長すぎる時間で画面を埋めないよう上限も持つ。 */
+  .step {
+    --step-row: 24px;
+    --step-minute: 4.2px;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    min-height: clamp(
+      var(--step-row),
+      calc(var(--step-minutes) * var(--step-minute)),
+      120px
+    );
+    margin: 0;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: color-mix(in oklab, var(--step-kind-color) 14%, transparent);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .step[data-skippable] {
+    grid-template-rows: 0 minmax(24px, 1fr);
+    grid-template-columns: 20px minmax(0, 1fr) auto 28px;
+    padding-right: 4px;
+  }
+  .step:has(.gapAdd) {
+    grid-template-rows: auto minmax(24px, 1fr);
+  }
+  .step:has(.stepExtra) {
+    padding-bottom: 4px;
+  }
+  .step[data-flow-draggable]:hover {
+    background: color-mix(in oklab, var(--step-kind-color) 24%, transparent);
+  }
+  .builder[data-holding] .step[data-flow-draggable] {
+    background: color-mix(in oklab, var(--step-kind-color) 14%, transparent);
+  }
+  .step[data-kind] .icon {
+    width: 20px;
+    height: 20px;
+    background: transparent;
+  }
+  .step .number,
+  .step .minutes {
+    color: var(--ib-color-ink);
+  }
+  .skipToggle {
+    width: 24px;
+    height: 24px;
+  }
+  .parts {
+    padding: 0;
+    border: 0;
+  }
+  .partsList {
+    flex-flow: row wrap;
+  }
+  .part {
+    min-height: 40px;
+  }
+  .partsDropHint {
+    top: -10px;
+    bottom: auto;
+  }
+  /* 戻せない間は、線を足さず薄い字だけにする。 */
+  .undo:disabled {
+    border-color: transparent;
+  }
+  .changeNotice:not([data-shown]) {
+    margin-top: -8px;
+  }
+  .settings > .undo {
+    align-self: flex-start;
+    margin-left: -10px;
+    font-size: 14px;
+  }
+}
+@container lobby-guide (max-width: 459px) {
+  .guide[data-layout="timeline"] {
+    .phase {
+      display: block;
+    }
+    .phaseHeading {
+      flex-direction: row;
+      justify-content: space-between;
+    }
+  }
+}
+@media (pointer: coarse) {
+  .guide[data-layout="timeline"] {
+    .step {
+      --step-row: 40px;
+      --step-minute: 5px;
+    }
+    .skipToggle {
+      width: 28px;
+      height: 28px;
+    }
+  }
+}
+/* 枠の中だけが動く幅では、部品を枠の下に留め、流れを見たまま上の行へ運べるようにする。
+   底に少しすき間を残し、下に種類と見本が続くことを見せる。 */
+@media (min-width: 1024px) {
+  .guide[data-layout="timeline"] {
+    scroll-padding-block: 12px 96px;
+    .parts {
+      position: sticky;
+      bottom: 24px;
+      z-index: 2;
+      margin: 0 -20px;
+      padding: 6px 16px;
+      background: var(--ib-color-surface);
+      box-shadow: 0 0 12px rgb(from var(--ib-color-ink) r g b / 8%);
+    }
+    .parts[data-drop-active] {
+      background: var(--ib-color-primary-soft);
+    }
+    .partsTitle {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    .partsList {
+      flex-wrap: nowrap;
+      gap: 2px;
+    }
+    /* 狭い枠では、アイコンの下に名前を置いて 6 つを 1 行に収める。 */
+    .part {
+      flex: 1 1 0;
+      min-width: 0;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0;
+      min-height: 44px;
+      padding: 2px 0;
+      border-color: transparent;
+      border-radius: var(--ib-rounded-md);
+      font-size: 12px;
+      line-height: 16px;
+    }
+    .part .kindIcon {
+      width: 24px;
+      height: 24px;
+    }
+    .partLabel {
+      flex: none;
+    }
+    .partPlus {
+      display: none;
+    }
+    .changeNotice {
+      bottom: 88px;
+      z-index: 3;
+    }
+  }
+}
+/* 低い画面では時間の差を少し縮め、最後のステップまで帯の上に収める。 */
+@container lobby-guide (max-height: 660px) {
+  .guide[data-layout="timeline"] {
+    .inner {
+      padding-top: 10px;
+    }
+    .phases {
+      gap: 6px;
+    }
+    .step {
+      --step-minute: 3px;
+    }
+  }
+}
+@media (min-width: 1024px) {
+  @container lobby-guide (min-width: 540px) {
+    .guide[data-layout="timeline"] {
+      .part {
+        flex: 0 0 auto;
+        flex-direction: row;
+        gap: 2px;
+        padding: 2px 3px 2px 2px;
+        border-radius: var(--ib-rounded-full);
+        font-size: 13px;
+      }
+      .partsList {
+        justify-content: space-between;
+      }
+      .partPlus {
+        display: block;
+        width: 12px;
+        height: 12px;
+      }
+    }
+  }
+}

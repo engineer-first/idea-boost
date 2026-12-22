@@ -218,6 +218,47 @@ describe("RoomLobbyView", () => {
     expect(steps[13]).toHaveTextContent("10分");
   });
 
+  // 最初に見たいのは今日の流れ。説明と設定はその下に置く。
+  it("左のパネルは全体の流れから始まり、部品・種類・見本・進み方の順に続く", () => {
+    renderView({
+      skippedSteps: {
+        skippedSteps: [],
+        disabled: false,
+        toggle: vi.fn(),
+        replace: vi.fn(),
+      },
+      boardMode: { boardMode: "flow", disabled: false, change: vi.fn() },
+      startPhase: { startPhase: 1, disabled: false, change: vi.fn() },
+      recipeConsult: {
+        state: { remaining: 2, consultations: [] },
+        pending: false,
+        failed: false,
+        disabled: false,
+        consult: vi.fn(),
+        apply: vi.fn(),
+        applyDisabled: false,
+        currentRecipeId: null,
+      },
+    });
+    const guide = within(
+      screen.getByRole("region", { name: "進み方と全体の流れ" }),
+    );
+    const order = [
+      guide.getByRole("heading", { name: "全体の流れ" }),
+      guide.getByRole("list", { name: "全体の流れ" }),
+      guide.getByRole("group", { name: "持って足す" }),
+      guide.getByRole("group", { name: "進め方" }),
+      guide.getByText("見本"),
+      guide.getByRole("heading", { name: "進み方" }),
+      guide.getByRole("heading", { name: "AI に相談" }),
+    ];
+    for (const [index, element] of order.slice(1).entries())
+      expect(
+        order[index].compareDocumentPosition(element) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+  });
+
   it("data-phase と data-host を container がテストから参照できる形で持つ", () => {
     renderView({ phase: buildLobbyPhase() });
     const view = screen.getByTestId("room-lobby-view");

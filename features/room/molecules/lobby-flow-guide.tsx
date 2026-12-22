@@ -1,6 +1,7 @@
 import { Info, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  type CSSProperties,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type Ref,
@@ -92,6 +93,8 @@ const START_CHOICES = ["flow", "ideas", "free"] as const;
 type StartChoice = (typeof START_CHOICES)[number];
 
 export type LobbyFlowGuideProps = {
+  // スクロールする枠。中身を変えた後に、流れの先頭へ戻すために使う。
+  ref?: Ref<HTMLElement>;
   className?: string;
   // 進み方がまだ決まっていない（ルームの状態が届く前・作るときに選んだ進み方を当てる前）。
   // 既定の本流を仮に描くと、フリーボードなどを選んだ人に違う進み方が一瞬見えるので、見出しだけを出す。
@@ -120,7 +123,7 @@ export type LobbyFlowGuideProps = {
   // ステップの並びの下に置く欄（開始待ちの「AI に相談」）。あまり使われないので、流れを
   // 組み立てる欄より後ろにする（2026-12-11 オーナーの指摘）。
   consult?: ReactNode;
-  // 全体の流れの上に置く、見本の流れを直接当てるチップ。
+  // 見本の流れを直接当てるチップ。list では全体の流れの上、timeline では部品の下の種類の隣に置く。
   recipes?: ReactNode;
   // 進め方（課題からアイデアまで／アイデアだけ出す／フリーボード）。変える操作を渡されたときだけ選ぶ欄を出す。
   boardMode?: BoardMode;
@@ -138,6 +141,9 @@ export type LobbyFlowGuideProps = {
   noteStyleDisabled?: boolean;
   // 行を選ぶと、そのステップのルームの画面を見本で見せる（流れを組み立てる画面）。
   boardSample?: boolean;
+  // list は設定から順に並べる組み立ての画面の形。timeline は開始待ちの形で、流れを一番上に置き、
+  // 行の高さを時間に合わせ、部品を枠の下に留める（オーナー指示の見比べで決定、2026-12-23）。
+  layout?: "list" | "timeline";
 };
 
 // 見本を一覧の右の列に置ける組み立ての欄の幅。狭いときは選んだ行の下に出す。
@@ -468,20 +474,30 @@ function GhostContent({
 
 export function LobbyFlowGuide(props: LobbyFlowGuideProps) {
   return props.loading ? (
-    <LobbyFlowGuideLoading className={props.className} />
+    <LobbyFlowGuideLoading
+      ref={props.ref}
+      className={props.className}
+      layout={props.layout}
+    />
   ) : (
     <LobbyFlowGuideContent {...props} />
   );
 }
 
 // 決まる前の欄。枠と見出しはどの進み方でも同じなので、そこだけを同じ位置に描く。
-function LobbyFlowGuideLoading({ className }: { className?: string }) {
+function LobbyFlowGuideLoading({
+  ref,
+  className,
+  layout = "list",
+}: Pick<LobbyFlowGuideProps, "ref" | "className" | "layout">) {
   const t = useTranslations("app.lobbyFlow");
   return (
     <ScrollRegion
+      ref={ref}
       aria-label={t("aria")}
       aria-busy="true"
       className={className ? `${styles.guide} ${className}` : styles.guide}
+      data-layout={layout}
       data-testid="lobby-flow-guide"
     >
       <div className={styles.inner}>
@@ -492,6 +508,7 @@ function LobbyFlowGuideLoading({ className }: { className?: string }) {
 }
 
 function LobbyFlowGuideContent({
+  ref,
   className,
   showHowTo = true,
   totalAction,
@@ -518,7 +535,9 @@ function LobbyFlowGuideContent({
   onNoteStyleChange,
   noteStyleDisabled = false,
   boardSample = false,
+  layout = "list",
 }: LobbyFlowGuideProps) {
+  const timeline = layout === "timeline";
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
   // 予告の帯の止めるボタンと同じ翻訳キーを使い、文言を1か所にそろえる（ADR 0037）。
@@ -991,94 +1010,151 @@ function LobbyFlowGuideContent({
   const flowTitleId = useId();
   const boardModeName = useId();
   const minutesIdPrefix = useId();
+  // 並べる順だけが layout で変わる塊。中身はどちらの形でも同じ。
+  const howToBlock = (
+    <>
+      <h2 id={howToTitleId} className={styles.title}>
+        {t("howTo")}
+      </h2>
+      {/* フリーボードには次のステップがないので、次へ・まって！の説明は出さない。 */}
+      {showHowTo && boardMode !== "free" && (
+        <ol aria-labelledby={howToTitleId} className={styles.howTo}>
+          <li>
+            <span aria-hidden="true" className={styles.howToNumber}>
+              1
+            </span>
+            <span className={styles.howToText}>{t("doStep")}</span>
+          </li>
+          <li>
+            <span aria-hidden="true" className={styles.howToNumber}>
+              2
+            </span>
+            <span className={styles.howToText}>
+              {t("anyone")}
+              {/* 押せない見本。実際のボタンと同じ形で、どれを押すかを伝える。 */}
+              <span className={styles.nextSample}>
+                <span className="sr-only">{quoteOpen}</span>
+                {t("next")}
+                <span className="sr-only">{quoteClose}</span>
+              </span>
+              {t("anyoneAfter")}
+            </span>
+          </li>
+          <li>
+            <span aria-hidden="true" className={styles.howToNumber}>
+              3
+            </span>
+            <span className={styles.howToText}>
+              {t("notice", { seconds: ADVANCE_NOTICE_SECONDS })}
+              <span className={styles.holdSample}>
+                <span className="sr-only">{quoteOpen}</span>
+                {notice("hold")}
+                <span className="sr-only">{quoteClose}</span>
+              </span>
+              {t("noticeAfter")}
+            </span>
+          </li>
+        </ol>
+      )}
+    </>
+  );
+  const modeBlock = onBoardModeChange && (
+    <fieldset className={styles.boardMode}>
+      <legend className="sr-only">{t("boardMode.legend")}</legend>
+      {START_CHOICES.map((choice) => (
+        <label key={choice} className={styles.boardModeOption}>
+          <input
+            type="radio"
+            name={boardModeName}
+            value={choice}
+            checked={startChoice === choice}
+            disabled={
+              boardModeDisabled ||
+              (choice !== "free" &&
+                startPhase !== (choice === "ideas" ? 3 : 1) &&
+                (!onStartPhaseChange || startPhaseDisabled))
+            }
+            onChange={() => chooseStart(choice)}
+          />
+          {t(`boardMode.${choice}`)}
+        </label>
+      ))}
+    </fieldset>
+  );
+  const partsBlock = editable ? (
+    <FlowParts
+      ref={partsRef}
+      kinds={partKinds}
+      choicesOf={partChoices}
+      disabled={skipDisabled}
+      dropActive={drag?.over === "remove"}
+      dragging={drag?.source ?? null}
+      onDragStart={(event, kind) =>
+        startDrag(event, {
+          source: { type: "part", kind },
+          targets: partTargets(kind),
+          removable: false,
+        })
+      }
+      consumeDragClick={consumeDragClick}
+    />
+  ) : null;
+  const noteStyleBlock = onNoteStyleChange ? (
+    <NoteStylePicker
+      value={noteStyle}
+      onChange={onNoteStyleChange}
+      disabled={noteStyleDisabled}
+    />
+  ) : null;
+  // 見本はどれも 3 フェーズの流れなので、アイデアだけ出す間は出さない。AI に相談も同じ。
+  const recipesBlock =
+    boardMode !== "free" && startPhase !== 3 ? recipes : null;
+  const consultBlock =
+    boardMode !== "free" && startPhase !== 3 && consult ? (
+      <div className={styles.consult}>{consult}</div>
+    ) : null;
+  // どんな並びからでも、おすすめの並び（問いのフェーズにもグループ化を持つ並び）へ戻せる（ADR 0045）。
+  const resetBlock = reorderable ? (
+    <button
+      type="button"
+      className={styles.undo}
+      disabled={
+        skipDisabled ||
+        order ===
+          presetOrderOf(startPhase)
+            .map((item) => item.id)
+            .join(",")
+      }
+      onClick={() => {
+        // 戻すとボタンは押せなくなるので、フォーカスは最初の行へ移す。
+        const preset = presetOrderOf(startPhase);
+        setLastChange(null);
+        setMovedFocus(preset[0]?.id ?? null);
+        onArrange?.(preset);
+      }}
+    >
+      <RotateCcw aria-hidden="true" className="size-4" />
+      {t("resetOrder")}
+    </button>
+  ) : null;
   return (
     <ScrollRegion
+      ref={ref}
       aria-label={t("aria")}
       className={className ? `${styles.guide} ${className}` : styles.guide}
+      data-layout={layout}
       data-testid="lobby-flow-guide"
     >
       <div className={styles.inner}>
-        <h2 id={howToTitleId} className={styles.title}>
-          {t("howTo")}
-        </h2>
-        {/* フリーボードには次のステップがないので、次へ・まって！の説明は出さない。 */}
-        {showHowTo && boardMode !== "free" && (
-          <ol aria-labelledby={howToTitleId} className={styles.howTo}>
-            <li>
-              <span aria-hidden="true" className={styles.howToNumber}>
-                1
-              </span>
-              <span className={styles.howToText}>{t("doStep")}</span>
-            </li>
-            <li>
-              <span aria-hidden="true" className={styles.howToNumber}>
-                2
-              </span>
-              <span className={styles.howToText}>
-                {t("anyone")}
-                {/* 押せない見本。実際のボタンと同じ形で、どれを押すかを伝える。 */}
-                <span className={styles.nextSample}>
-                  <span className="sr-only">{quoteOpen}</span>
-                  {t("next")}
-                  <span className="sr-only">{quoteClose}</span>
-                </span>
-                {t("anyoneAfter")}
-              </span>
-            </li>
-            <li>
-              <span aria-hidden="true" className={styles.howToNumber}>
-                3
-              </span>
-              <span className={styles.howToText}>
-                {t("notice", { seconds: ADVANCE_NOTICE_SECONDS })}
-                <span className={styles.holdSample}>
-                  <span className="sr-only">{quoteOpen}</span>
-                  {notice("hold")}
-                  <span className="sr-only">{quoteClose}</span>
-                </span>
-                {t("noticeAfter")}
-              </span>
-            </li>
-          </ol>
-        )}
-
-        {onBoardModeChange && (
-          <fieldset className={styles.boardMode}>
-            <legend className="sr-only">{t("boardMode.legend")}</legend>
-            {START_CHOICES.map((choice) => (
-              <label key={choice} className={styles.boardModeOption}>
-                <input
-                  type="radio"
-                  name={boardModeName}
-                  value={choice}
-                  checked={startChoice === choice}
-                  disabled={
-                    boardModeDisabled ||
-                    (choice !== "free" &&
-                      startPhase !== (choice === "ideas" ? 3 : 1) &&
-                      (!onStartPhaseChange || startPhaseDisabled))
-                  }
-                  onChange={() => chooseStart(choice)}
-                />
-                {t(`boardMode.${choice}`)}
-              </label>
-            ))}
-          </fieldset>
-        )}
+        {timeline ? null : howToBlock}
+        {timeline ? null : modeBlock}
         {boardMode === "free" ? (
-          <>
-            {onNoteStyleChange ? (
-              <NoteStylePicker
-                value={noteStyle}
-                onChange={onNoteStyleChange}
-                disabled={noteStyleDisabled}
-              />
-            ) : null}
-          </>
+          timeline ? null : (
+            noteStyleBlock
+          )
         ) : (
           <>
-            {/* 見本はどれも 3 フェーズの流れなので、アイデアだけ出す間は出さない。AI に相談も同じ。 */}
-            {startPhase !== 3 && recipes}
+            {timeline ? null : recipesBlock}
             <div className={styles.flowHeading}>
               <h2 id={flowTitleId} className={styles.title}>
                 {t("flowTitle")}
@@ -1091,21 +1167,24 @@ function LobbyFlowGuideContent({
               </span>
             </div>
             {totalAction}
-            {/* どこに時間を使うかを長さで。足す・外す・時間を変えるたびにその場で変わる。 */}
-            <FlowTimeBand
-              phases={overview.phases.map((phase) => ({
-                phase: phase.phase,
-                steps: phase.steps
-                  .filter((step) => !step.skipped)
-                  .map((step) => ({
-                    key: step.id,
-                    kind: step.kind,
-                    minutes: step.minutes,
-                  })),
-              }))}
-              className={styles.band}
-              data-testid="lobby-flow-band"
-            />
+            {/* どこに時間を使うかを長さで。足す・外す・時間を変えるたびにその場で変わる。
+                timeline では行の高さがそれを表すので、帯は重ねない。 */}
+            {timeline ? null : (
+              <FlowTimeBand
+                phases={overview.phases.map((phase) => ({
+                  phase: phase.phase,
+                  steps: phase.steps
+                    .filter((step) => !step.skipped)
+                    .map((step) => ({
+                      key: step.id,
+                      kind: step.kind,
+                      minutes: step.minutes,
+                    })),
+                }))}
+                className={styles.band}
+                data-testid="lobby-flow-band"
+              />
+            )}
             <div
               ref={setBuilderElement}
               className={styles.builder}
@@ -1113,24 +1192,7 @@ function LobbyFlowGuideContent({
               data-side-sample={wideSample || undefined}
               data-holding={drag ? true : undefined}
             >
-              {editable ? (
-                <FlowParts
-                  ref={partsRef}
-                  kinds={partKinds}
-                  choicesOf={partChoices}
-                  disabled={skipDisabled}
-                  dropActive={drag?.over === "remove"}
-                  dragging={drag?.source ?? null}
-                  onDragStart={(event, kind) =>
-                    startDrag(event, {
-                      source: { type: "part", kind },
-                      targets: partTargets(kind),
-                      removable: false,
-                    })
-                  }
-                  consumeDragClick={consumeDragClick}
-                />
-              ) : null}
+              {timeline ? null : partsBlock}
               <ol
                 ref={listRef}
                 aria-labelledby={flowTitleId}
@@ -1179,6 +1241,12 @@ function LobbyFlowGuideContent({
                           return (
                             <li
                               key={step.id}
+                              // timeline の行の高さは、この時間から決める。
+                              style={
+                                {
+                                  "--step-minutes": step.minutes,
+                                } as CSSProperties
+                              }
                               className={styles.step}
                               data-kind={step.kind}
                               data-skippable={onSkipToggle ? true : undefined}
@@ -1508,35 +1576,12 @@ function LobbyFlowGuideContent({
                     </button>
                   ) : null}
                 </div>
-                {/* どんな並びからでも、おすすめの並び（問いのフェーズにもグループ化を持つ並び）へ戻せる（ADR 0045）。 */}
-                {reorderable ? (
-                  <button
-                    type="button"
-                    className={styles.undo}
-                    disabled={
-                      skipDisabled ||
-                      order ===
-                        presetOrderOf(startPhase)
-                          .map((item) => item.id)
-                          .join(",")
-                    }
-                    onClick={() => {
-                      // 戻すとボタンは押せなくなるので、フォーカスは最初の行へ移す。
-                      const preset = presetOrderOf(startPhase);
-                      setLastChange(null);
-                      setMovedFocus(preset[0]?.id ?? null);
-                      onArrange?.(preset);
-                    }}
-                  >
-                    <RotateCcw aria-hidden="true" className="size-4" />
-                    {t("resetOrder")}
-                  </button>
-                ) : null}
+                {timeline ? null : resetBlock}
               </>
             ) : null}
-            {startPhase !== 3 && consult ? (
-              <div className={styles.consult}>{consult}</div>
-            ) : null}
+            {/* 知らせは部品のすぐ上に出す。下に置くと、枠の底に留めた部品に重なる。 */}
+            {timeline ? partsBlock : null}
+            {timeline ? null : consultBlock}
             {drag
               ? createPortal(
                   <div
@@ -1578,6 +1623,19 @@ function LobbyFlowGuideContent({
               : null}
           </>
         )}
+        {timeline ? (
+          <>
+            {/* 種類を選ぶ欄は、どの種類の間も同じ場所に置く。置き直すと選んだ欄のフォーカスが外れる。 */}
+            <div className={styles.settings}>
+              {boardMode === "free" ? howToBlock : null}
+              {modeBlock}
+              {boardMode === "free" ? noteStyleBlock : recipesBlock}
+              {boardMode === "free" ? null : resetBlock}
+            </div>
+            {boardMode === "free" ? null : howToBlock}
+            {consultBlock}
+          </>
+        ) : null}
       </div>
     </ScrollRegion>
   );

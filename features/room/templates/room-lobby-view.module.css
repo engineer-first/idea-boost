@@ -212,7 +212,6 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: end;
   gap: 12px;
-  border-top: 1px solid var(--ib-color-line);
   padding-top: 16px;
 }
 /* 展示のデモの QR。離れた所からスマホで読み取れる大きさにする。 */
@@ -508,5 +507,30 @@
 @media (prefers-reduced-motion: reduce) {
   .start {
     transition: none;
+  }
+}
+
+/* スマホでは顔を 1 列に並べ、招待コードと流れの始まりを最初の画面に近づける。 */
+@media (max-width: 639px) {
+  .lobby {
+    padding-top: 12px;
+  }
+  .connectionSlot:empty,
+  .avatarMessage:empty,
+  .stage::before,
+  .stage::after {
+    display: none;
+  }
+  .stage[data-density="spacious"] {
+    flex: none;
+    min-height: 0;
+    padding-block: 8px;
+    gap: 8px;
+  }
+  .stage[data-density="spacious"] .stageTitle {
+    font-size: 21px;
+  }
+  .content > .guide {
+    scroll-margin-top: 12px;
   }
 }
