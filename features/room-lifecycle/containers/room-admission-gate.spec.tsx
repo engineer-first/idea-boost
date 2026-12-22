@@ -130,6 +130,37 @@ describe("RoomAdmissionGate", () => {
     expect(await screen.findByText("ルーム本文")).toBeInTheDocument();
     expect(consume).toHaveBeenCalledOnce();
   });
+  it("確認中の画面を渡されたら、前触れの盤面と確認中の箱を出さず、渡された画面だけを出す", async () => {
+    sessionStorage.setItem("idea-boost:room-entry-tab", tabId);
+    rememberPendingRoomEntry("signed-token");
+    let resolve: (value: { ok: true; admission: string }) => void = () => {};
+    consume.mockImplementation(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    render(
+      <RoomAdmissionGate
+        roomId={roomId}
+        entryToken="signed-token"
+        entryTabId={tabId}
+        fallback={<p>前触れの盤面</p>}
+        pending={<p>開いています</p>}
+      >
+        <p>ルーム本文</p>
+      </RoomAdmissionGate>,
+    );
+    expect(screen.getByText("開いています")).toBeInTheDocument();
+    expect(screen.queryByText("前触れの盤面")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("ルームを確認しています…"),
+    ).not.toBeInTheDocument();
+    await waitFor(() => expect(consume).toHaveBeenCalledOnce());
+    resolve({ ok: true, admission: "next-admission" });
+    expect(await screen.findByText("ルーム本文")).toBeInTheDocument();
+    expect(screen.queryByText("開いています")).not.toBeInTheDocument();
+  });
   it("使用済みまたは通信失敗では入室画面を表示しない", async () => {
     sessionStorage.setItem("idea-boost:room-entry-tab", tabId);
     rememberPendingRoomEntry("signed-token");

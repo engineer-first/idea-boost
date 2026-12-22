@@ -140,6 +140,7 @@ import {
   type MindMapHistoryState,
   useMindMapHistory,
 } from "../logic/use-mind-map-history";
+import { useOutcomeBoardOpening } from "../logic/use-outcome-board-opening";
 import { useOutcomeBreak } from "../logic/use-outcome-break";
 import {
   usePendingPositions,
@@ -248,6 +249,7 @@ export type RoomBoardProps = {
   /**
    * 成果を残してから、移る先の成果の盤面が開くまでかぶせる待ちの画面（成果の機能の部品をページが渡す）。
    * 移る途中で、盤面とも成果の盤面とも違う形の画面を見せない。
+   * 成果の続きの盤面に入った直後も、最初に見せる位置が決まるまで同じ画面を続ける。
    */
   outcomeOpening?: ReactNode;
 };
@@ -1693,6 +1695,15 @@ export function RoomBoard({
     pathTags,
     isPhoneBoard,
   ]);
+  const outcomeBoardOpening = useOutcomeBoardOpening({
+    expected: initialPhase.kind === "free",
+    // demo は、ルームの中身（snapshot）が届くまで undefined。
+    settled:
+      roomState.demo !== undefined &&
+      (continuationOrigin === null || outcomeSettled),
+    interrupted:
+      connectionStatus !== "connecting" && connectionStatus !== "open",
+  });
   // 1 人で見るデモのスマホ縦では、全体を収めると付箋の文が読めない。2 列に並んだ付箋を幅いっぱいに出す。
   const soloDemoFit = useMemo(
     () =>
@@ -3422,7 +3433,7 @@ export function RoomBoard({
           onDone={finishDecidedCard}
         />
       ) : null}
-      {outcomePublished ? outcomeOpening : null}
+      {outcomePublished || outcomeBoardOpening ? outcomeOpening : null}
       {/* スマホ縦は決め直すたびに広がるお祝いを出さず、はんこだけにする（案 B）。 */}
       {celebration && !isPhoneBoard ? (
         <DecisionCelebration

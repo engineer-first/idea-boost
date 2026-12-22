@@ -327,6 +327,7 @@ function renderBoard(
     aiFeatures?: boolean;
     outcomeHistory?: ReactNode;
     outcomeOpening?: ReactNode;
+    initialPhase?: RoomPhase;
   } = {},
 ) {
   FakeWebSocket.instances = [];
@@ -342,7 +343,7 @@ function renderBoard(
       inviteUrl="https://idea-flow.example/invite/AB12CD"
       currentUserId={USER_ID}
       initialMembers={[]}
-      initialPhase={buildPhaseStep(1)}
+      initialPhase={options.initialPhase ?? buildPhaseStep(1)}
       webSocketFactory={factory}
       sessionKind={options.sessionKind}
       signOutAction={options.signOutAction}
@@ -387,6 +388,7 @@ function connectWithSnapshot(
     outcomeBreakSeen?: boolean;
     outcomeHistory?: ReactNode;
     outcomeOpening?: ReactNode;
+    initialPhase?: RoomPhase;
     prdCard?: { x: number; y: number };
     prdCardWidth?: number;
     aiRequests?: AiRequestsState;
@@ -399,6 +401,7 @@ function connectWithSnapshot(
     aiFeatures: options?.aiFeatures,
     outcomeHistory: options?.outcomeHistory,
     outcomeOpening: options?.outcomeOpening,
+    initialPhase: options?.initialPhase,
   });
 
   // snapshotを受け取る前に、テスト用のDOM状態を設定する。
@@ -2094,6 +2097,76 @@ describe("サーバーメッセージ → 画面反映", () => {
     ).toHaveLength(1);
     expect(screen.queryByTestId("board-area-start")).toBeNull();
     vi.unstubAllGlobals();
+  });
+
+  describe("続きの盤面に入った直後", () => {
+    const opening = <p>盤面を開いています</p>;
+    const free: RoomPhase = { kind: "free" };
+
+    it("元の成果を読み終えて位置が決まるまで、開く途中の画面を続ける", async () => {
+      const continuation = buildRoomContinuation();
+      let finish: () => void = () => {};
+      const waiting = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          await waiting;
+          return new Response(null, { status: 404 });
+        }),
+      );
+      connectWithSnapshot([], {
+        initialPhase: free,
+        phase: free,
+        boardMode: "free",
+        continuation,
+        outcomeOpening: opening,
+      });
+      expect(screen.getByText("盤面を開いています")).toBeInTheDocument();
+      await act(async () => finish());
+      await waitFor(() =>
+        expect(screen.queryByText("盤面を開いています")).toBeNull(),
+      );
+    });
+
+    it("つながらないときは、開く途中の画面で接続の知らせを隠さない", () => {
+      const { socket } = renderBoard({
+        initialPhase: free,
+        outcomeOpening: opening,
+      });
+      expect(screen.getByText("盤面を開いています")).toBeInTheDocument();
+      act(() => socket.simulateUnexpectedClose());
+      expect(screen.queryByText("盤面を開いています")).toBeNull();
+    });
+
+    it("元の成果の返事が遅いときは、5 秒で盤面を見せる", () => {
+      vi.useFakeTimers();
+      try {
+        vi.stubGlobal(
+          "fetch",
+          vi.fn(() => new Promise(() => {})),
+        );
+        connectWithSnapshot([], {
+          initialPhase: free,
+          phase: free,
+          boardMode: "free",
+          continuation: buildRoomContinuation(),
+          outcomeOpening: opening,
+        });
+        act(() => vi.advanceTimersByTime(4_900));
+        expect(screen.getByText("盤面を開いています")).toBeInTheDocument();
+        act(() => vi.advanceTimersByTime(200));
+        expect(screen.queryByText("盤面を開いています")).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("ステップのある盤面では出さない", () => {
+      renderBoard({ outcomeOpening: opening });
+      expect(screen.queryByText("盤面を開いています")).toBeNull();
+    });
   });
 
   it("成果の物の下に「成果」の台紙を敷き、そばの次の道の札から保存・共有・PRD へ進める。使い始めた後も札は 3 つとも残す", async () => {

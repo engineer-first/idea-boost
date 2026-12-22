@@ -1,5 +1,15 @@
+"use client";
+
 import { useTranslations } from "next-intl";
+import { useLayoutEffect, useRef } from "react";
 import { StatusNotes } from "@/components/ui/status-notes";
+
+// 成果を開く → 入室の確認 → 盤面の用意、と置き場所が替わっても 1 つの待ちに見せるための、
+// 待ちの始まりと、最後に画面から外れた時刻（document.timeline の ms）。
+let waitStartedAt = 0;
+let lastHiddenAt = Number.NEGATIVE_INFINITY;
+// これより短い途切れなら、続きの待ちとして扱う。
+const SAME_WAIT_MS = 1_000;
 
 /**
  * 成果から盤面へ入るまでの間。文は出さず、形だけで待っていることを示す。
@@ -9,8 +19,26 @@ import { StatusNotes } from "@/components/ui/status-notes";
  */
 export function OpeningBoardView() {
   const t = useTranslations("app.canvasContinuation");
+  const rootRef = useRef<HTMLDivElement>(null);
+  // 絵の出始めと濃さの順番を、待ちの始まりから数える。替わるたびに絵が消えて出直さない。
+  useLayoutEffect(() => {
+    const now = Number(document.timeline?.currentTime ?? performance.now());
+    if (now - lastHiddenAt > SAME_WAIT_MS) waitStartedAt = now;
+    for (const animation of rootRef.current?.getAnimations?.({
+      subtree: true,
+    }) ?? [])
+      animation.startTime = waitStartedAt;
+    return () => {
+      lastHiddenAt = Number(
+        document.timeline?.currentTime ?? performance.now(),
+      );
+    };
+  }, []);
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-board-ground">
+    <div
+      ref={rootRef}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-board-ground"
+    >
       <p
         role="status"
         className="animate-in fade-in fill-mode-both delay-300 duration-200"
