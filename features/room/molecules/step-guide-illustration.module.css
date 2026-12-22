@@ -1,0 +1,246 @@
+/* 進め方の案内の絵。幅は箱でなく絵の段の幅で決め、PC とスマホで同じ並びのまま縮める。 */
+.paper {
+  container-type: inline-size;
+  width: 100%;
+  padding: 1.25rem 1rem;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2.6cqw, 20px);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 2.8cqw, 20px);
+}
+.column {
+  display: flex;
+  flex: 0 1 12rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.note {
+  position: relative;
+  display: flex;
+  flex: 0 1 clamp(136px, 27cqw, 176px);
+  flex-direction: column;
+  width: clamp(104px, 27cqw, 176px);
+  min-width: 0;
+  max-width: 100%;
+  min-height: clamp(84px, 18cqw, 122px);
+  padding: clamp(8px, 1.8cqw, 12px);
+  border-radius: var(--ib-rounded-note);
+  color: rgb(18 29 47);
+  font-size: clamp(13px, 2.4cqw, 16px);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: left;
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+.column .note {
+  flex: none;
+}
+.small {
+  flex: none;
+  width: clamp(76px, 17cqw, 116px);
+  min-height: clamp(62px, 12cqw, 80px);
+  padding: 8px;
+  font-size: clamp(12px, 2cqw, 14px);
+  line-height: 1.4;
+}
+.noteLabel {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.arrow {
+  flex-shrink: 0;
+  width: clamp(18px, 3.4cqw, 24px);
+  color: var(--muted-foreground);
+}
+.label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  word-break: auto-phrase;
+}
+.votes,
+.prompt {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: auto-phrase;
+}
+.votes {
+  text-align: center;
+  text-wrap: balance;
+}
+.prompt {
+  font-size: 13px;
+}
+.dock,
+.dropArea {
+  display: flex;
+  flex: 0 1 14rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 12px;
+}
+.dock {
+  background: var(--background);
+  box-shadow: var(--elevation-tool);
+}
+.dropArea {
+  border: 2px dashed color-mix(in srgb, var(--primary) 45%, transparent);
+}
+.dock .note,
+.dropArea .note {
+  flex: none;
+}
+.field {
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  text-align: left;
+}
+.hand {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.fakeButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+}
+.grouped {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 2px dashed color-mix(in srgb, var(--primary) 55%, transparent);
+  border-radius: 12px;
+}
+.group .label {
+  justify-content: flex-start;
+}
+.pair {
+  display: flex;
+  gap: 8px;
+}
+.example {
+  display: flex;
+  flex: 0 1 17rem;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+.example .label {
+  justify-content: flex-start;
+}
+.example .note {
+  flex: none;
+  width: 100%;
+  min-height: 0;
+  margin-top: auto;
+}
+
+.scatter {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 10px;
+}
+.scatter .note:last-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+/* 票の札は、盤面と同じく付箋の右下の角に枠をまたいで貼る。 */
+.badge {
+  position: absolute;
+  right: -8px;
+  bottom: -18px;
+  display: flex;
+  gap: 4px;
+}
+.map {
+  width: min(100%, 24rem);
+  margin: 0 auto;
+}
+.map > .label:first-child {
+  justify-content: flex-start;
+}
+.map > .label:last-child {
+  justify-content: flex-end;
+}
+.mapArea {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+  justify-items: center;
+  margin: 6px 0;
+  padding: 12px;
+  border-bottom: 2px solid var(--muted-foreground);
+  border-left: 2px solid var(--muted-foreground);
+}
+.mapArea .note:first-child {
+  grid-column: 2;
+}
+.mapArea .note:nth-child(2) {
+  grid-column: 1;
+}
+
+/* スマホの幅では、散らばった付箋を縦 1 列にして、まとまりと横に並べる。 */
+@media (max-width: 639px) {
+  .paper {
+    padding: 1rem 0.5rem;
+  }
+  .note {
+    padding: 8px 6px;
+    font-size: 12.5px;
+  }
+  .scatter {
+    grid-template-columns: auto;
+    gap: 8px;
+  }
+  .scatter .note:last-child {
+    grid-column: auto;
+  }
+  .small {
+    width: 84px;
+    padding: 6px;
+    font-size: 12px;
+  }
+}

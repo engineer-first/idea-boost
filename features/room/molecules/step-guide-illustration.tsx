@@ -1,13 +1,11 @@
 "use client";
 
 import {
-  ArrowDown,
   ArrowRight,
   Check,
   Clock3,
   MessageCircle,
   MousePointer2,
-  Users,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -17,6 +15,8 @@ import {
   DotVoteSticker,
   DotVoteStickerImage,
 } from "@/features/dot-vote";
+import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { getPaperShadow } from "@/lib/paper-shadow";
 import {
   SCAMPER_QUESTION_EXAMPLES,
   STEP_GUIDE_DIAGRAM_COPY,
@@ -30,19 +30,18 @@ import {
   useBoardStartPhase,
   useBoardVotingSkipped,
 } from "./skipped-steps-context";
+import styles from "./step-guide-illustration.module.css";
 
 // 記号の文字でなく、ボードと同じシールの絵を添えて種類を示す。
 function StickerLabel({
   kind,
   children,
-  className = "",
 }: {
   kind: DotVoteKind;
   children: ReactNode;
-  className?: string;
 }) {
   return (
-    <p className={`flex items-center gap-2 ${className}`}>
+    <p className={styles.label}>
       <DotVoteStickerImage kind={kind} size="result" />
       <span>{children}</span>
     </p>
@@ -56,50 +55,65 @@ type StepGuideIllustrationProps = {
   votePhase?: DotVotePhase;
 };
 
-// 狭い列でも「だろ／う？」のように語の途中で折り返さない（Chromium 系で有効）。
+/** 盤面の付箋と同じ紙（色・角・影）。案内を閉じた後の盤面と、同じ物だと分かるようにする。 */
 function Note({
   children,
-  blue = false,
+  color = "yellow",
+  small = false,
   badge = null,
 }: {
   children: ReactNode;
-  blue?: boolean;
+  color?: "yellow" | "blue" | "pink";
+  small?: boolean;
   /** 盤面と同じく、付箋の右下の角に枠をまたいで貼る票の札。 */
   badge?: ReactNode;
 }) {
   return (
     <div
-      // 札は下へ 20px はみ出すので、下の説明文に掛からないよう余白を足す。
-      className={`relative min-w-0 rounded-lg border p-3 text-sm leading-6 shadow-sm [word-break:auto-phrase] ${badge === null ? "" : "mb-2 mr-2"} ${blue ? "border-sky-200 bg-sky-100 text-slate-800" : "border-amber-200 bg-amber-100 text-slate-800"}`}
+      className={`${styles.note} ${small ? styles.small : ""}`}
+      style={{
+        backgroundColor: NOTE_COLOR_STYLES[color].backgroundColor,
+        boxShadow: getPaperShadow(`guide-${color}`),
+      }}
     >
       {children}
-      {badge === null ? null : (
-        <span className="absolute -right-2 -bottom-5 flex gap-1">{badge}</span>
-      )}
-    </div>
-  );
-}
-
-function Flow({ children }: { children: ReactNode }) {
-  return (
-    <div className="grid min-w-0 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
-      {children}
+      {badge === null ? null : <span className={styles.badge}>{badge}</span>}
     </div>
   );
 }
 
 function Arrow() {
+  return <ArrowRight aria-hidden className={styles.arrow} />;
+}
+
+/** 1-1 の 2 つの絵（付箋を何枚も書く・1 枚に 1 つ書く）。 */
+export function WritingGuideIllustration({
+  kind,
+  alt,
+}: {
+  kind: "many-notes" | "add-note";
+  alt: string;
+}) {
+  const t = useTranslations("app.stepGuide");
   return (
-    <>
-      <ArrowRight
-        aria-hidden
-        className="hidden size-6 justify-self-center text-muted-foreground sm:block"
-      />
-      <ArrowDown
-        aria-hidden
-        className="size-5 justify-self-center text-muted-foreground sm:hidden"
-      />
-    </>
+    <div role="img" aria-label={alt} className={styles.paper}>
+      {kind === "many-notes" ? (
+        <div className={styles.row}>
+          <Note>{t("diagrams.morning")}</Note>
+          <Note color="blue">{t("diagrams.forgotten")}</Note>
+          <Note color="pink">{t("diagrams.tidying")}</Note>
+        </div>
+      ) : (
+        <div className={styles.row}>
+          <div className={styles.dock}>
+            <p className={styles.label}>{t("diagrams.onlyYou")}</p>
+            <p className={styles.field}>{t("diagrams.writeNote")}</p>
+          </div>
+          <Arrow />
+          <Note>{t("diagrams.recentNoteExample")}</Note>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -145,55 +159,48 @@ export function StepGuideIllustration({
   switch (kind) {
     case "timer":
       content = (
-        <Flow>
-          <div className="flex flex-col items-center gap-2">
-            <Clock3 aria-hidden className="size-16 text-primary" />
-            <span className="font-semibold">{copy.timer}</span>
-          </div>
+        <div className={styles.row}>
+          <p className={styles.label}>
+            <Clock3 aria-hidden className="size-8 text-primary" />
+            {copy.timer}
+          </p>
           <Arrow />
-          <div className="flex items-center gap-3">
-            <Users aria-hidden className="size-8 shrink-0 text-primary" />
-            <Note>{copy.timeRule}</Note>
-          </div>
-        </Flow>
+          <Note>{copy.timeRule}</Note>
+        </div>
       );
       break;
     case "share-purpose":
       content = (
-        <div className="space-y-4">
-          <div className="flex items-center justify-center gap-3">
-            <Users aria-hidden />
-            <span className="font-semibold">{copy.exchange}</span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+        <div className={styles.stack}>
+          <p className={styles.label}>{copy.exchange}</p>
+          <div className={styles.row}>
             <Note>{copy.morning}</Note>
-            <Note blue>{copy.forgotten}</Note>
-            <Note>{copy.tidying}</Note>
+            <Note color="blue">{copy.forgotten}</Note>
+            <Note color="pink">{copy.tidying}</Note>
           </div>
         </div>
       );
       break;
     case "share":
       content = (
-        <div className="space-y-4">
-          <Flow>
-            <div className="rounded-xl border bg-background p-3">
-              <p className="mb-2 text-sm font-semibold">{copy.privateNotes}</p>
+        <div className={styles.stack}>
+          <div className={styles.row}>
+            <div className={styles.dock}>
+              <p className={styles.label}>{copy.privateNotes}</p>
               <Note>{copy.forgotten}</Note>
             </div>
-            <div className="text-center text-sm">
-              <MousePointer2 aria-hidden className="mx-auto" />
+            <div className={styles.hand}>
+              <MousePointer2 aria-hidden />
               {copy.drag}
             </div>
-            <div className="rounded-xl border-2 border-dashed p-3">
-              <p className="mb-2 text-sm font-semibold">{copy.share}</p>
+            <div className={styles.dropArea}>
+              <p className={styles.label}>{copy.share}</p>
               <Note>{copy.forgotten}</Note>
             </div>
-          </Flow>
-          <div className="flex items-center justify-center gap-2">
-            <MessageCircle aria-hidden />
+          </div>
+          <div className={styles.label}>
             <span>{copy.afterExplanation}</span>
-            <span className="inline-flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm font-semibold">
+            <span className={styles.fakeButton}>
               <Check aria-hidden className="size-3.5" strokeWidth={2.5} />
               {copy.handOffButton}
             </span>
@@ -204,62 +211,65 @@ export function StepGuideIllustration({
     case "group-purpose":
     case "group":
       content = (
-        <Flow>
-          <div className="space-y-4">
-            <Note>{copy.forgotten}</Note>
-            <div className="ml-8">
-              <Note blue>{copy.check}</Note>
-            </div>
-            <Note>{copy.tidying}</Note>
+        <div className={styles.row}>
+          <div className={styles.scatter}>
+            <Note small>{copy.forgotten}</Note>
+            <Note small color="pink">
+              {copy.tidying}
+            </Note>
+            <Note small color="blue">
+              {copy.check}
+            </Note>
           </div>
           <Arrow />
-          <div className="space-y-3">
-            <div className="space-y-2 rounded-xl border-2 border-dashed border-primary/40 p-3">
-              <p className="text-sm font-semibold">{copy.belongingsGroup}</p>
-              <Note>{copy.forgotten}</Note>
-              <Note blue>{copy.check}</Note>
+          <div className={styles.grouped}>
+            <div className={styles.group}>
+              <p className={styles.label}>{copy.belongingsGroup}</p>
+              <div className={styles.pair}>
+                <Note small>{copy.forgotten}</Note>
+                <Note small color="blue">
+                  {copy.check}
+                </Note>
+              </div>
             </div>
-            <Note>{copy.tidying}</Note>
+            <Note small color="pink">
+              {copy.tidying}
+            </Note>
           </div>
-        </Flow>
+        </div>
       );
       break;
     case "vote-purpose":
       content = (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border bg-background p-4">
-            <StickerLabel kind="subjective" className="mb-3 font-semibold">
-              {voteCopy.subjective}
-            </StickerLabel>
+        <div className={styles.row}>
+          <div className={styles.column}>
+            <StickerLabel kind="subjective">{voteCopy.subjective}</StickerLabel>
             <Note>{copy.subjectiveCriterion}</Note>
           </div>
-          <div className="rounded-xl border bg-background p-4">
-            <StickerLabel kind="objective" className="mb-3 font-semibold">
-              {voteCopy.objective}
-            </StickerLabel>
-            <Note blue>{copy.objectiveCriterion}</Note>
+          <div className={styles.column}>
+            <StickerLabel kind="objective">{voteCopy.objective}</StickerLabel>
+            <Note color="blue">{copy.objectiveCriterion}</Note>
           </div>
         </div>
       );
       break;
     case "vote":
       content = (
-        <div className="space-y-4">
-          <Flow>
-            <div className="space-y-3 rounded-xl border bg-background p-4">
-              <p className="font-semibold">{copy.palette}</p>
-              <StickerLabel kind="subjective" className="text-sm">
+        <div className={styles.stack}>
+          <div className={styles.row}>
+            <div className={styles.dock}>
+              <p className={styles.label}>{copy.palette}</p>
+              <StickerLabel kind="subjective">
                 {voteCopy.subjectiveRemaining}
               </StickerLabel>
-              <StickerLabel kind="objective" className="text-sm">
+              <StickerLabel kind="objective">
                 {voteCopy.objectiveRemaining}
               </StickerLabel>
             </div>
-            <div className="text-center text-sm">
-              {copy.attach}
-              <br />
-              {copy.returnSticker}
-            </div>
+            <p className={styles.hand}>
+              <span>{copy.attach}</span>
+              <span>{copy.returnSticker}</span>
+            </p>
             <Note
               badge={(["subjective", "objective"] as const).map((kind) => (
                 <DotVoteSticker
@@ -274,153 +284,126 @@ export function StepGuideIllustration({
             >
               {copy.forgotten}
             </Note>
-          </Flow>
-          <p className="text-center text-sm">{copy.cancelVote}</p>
+          </div>
+          <p className={styles.votes}>{copy.cancelVote}</p>
+        </div>
+      );
+      break;
+    case "decision":
+      content = (
+        <div className={styles.row}>
+          <p className={styles.fakeButton}>{copy.startDecision}</p>
+          <Arrow />
+          <div className={styles.dropArea}>
+            <p className={styles.label}>{copy.selectNote}</p>
+            <Note color="blue">{copy.morning}</Note>
+            {votingSkipped ? null : (
+              <p className={styles.votes}>{voteCopy.secondVotes}</p>
+            )}
+          </div>
         </div>
       );
       break;
     case "decision-purpose":
-    case "decision":
       content = (
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Note>
-              {copy.forgotten}
+        <div className={styles.stack}>
+          <div className={styles.row}>
+            <div className={styles.column}>
+              <Note>{copy.forgotten}</Note>
               {votingSkipped ? null : (
-                <span className="mt-3 block text-xs">
-                  {voteCopy.firstVotes}
-                </span>
+                <p className={styles.votes}>{voteCopy.firstVotes}</p>
               )}
-            </Note>
-            <Note blue>
-              {copy.morning}
+            </div>
+            <div className={styles.column}>
+              <Note color="blue">{copy.morning}</Note>
               {votingSkipped ? null : (
-                <span className="mt-3 block text-xs">
-                  {voteCopy.secondVotes}
-                </span>
+                <p className={styles.votes}>{voteCopy.secondVotes}</p>
               )}
-            </Note>
+            </div>
           </div>
-          {kind === "decision" ? (
-            <Flow>
-              <div className="rounded-full border bg-background p-3 text-center text-sm font-semibold">
-                {copy.startDecision}
-              </div>
-              <Arrow />
-              <div className="rounded-xl border-2 border-primary p-3">
-                <p className="mb-2 text-sm font-semibold">{copy.selectNote}</p>
-                <Note blue>{copy.morning}</Note>
-              </div>
-            </Flow>
-          ) : (
-            <p className="flex items-center justify-center gap-2">
-              <MessageCircle aria-hidden />
-              {copy.discuss}
-            </p>
-          )}
+          <p className={styles.label}>
+            <MessageCircle aria-hidden className="size-5" />
+            {copy.discuss}
+          </p>
         </div>
       );
       break;
     case "question-purpose":
       content = (
-        <Flow>
+        <div className={styles.row}>
           <Note>{copy.decidedIssue}</Note>
           <Arrow />
-          <Note blue>{copy.questionTemplate}</Note>
-        </Flow>
+          <Note color="blue">{copy.questionTemplate}</Note>
+        </div>
       );
       break;
     case "question-example":
       content = (
-        <div className="space-y-2">
-          <p className="text-sm font-semibold">{copy.exampleIssue}</p>
-          <div className="grid gap-2">
+        <div className={styles.stack}>
+          <p className={styles.label}>{copy.exampleIssue}</p>
+          <div className={styles.row}>
             {scamperExamples.map((example) => (
-              <div
-                key={example.perspective}
-                className="grid min-w-0 items-center gap-3 rounded-xl border bg-background p-2 sm:grid-cols-2"
-              >
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold">
-                    {example.perspective} →
-                  </p>
-                  <p className="text-sm leading-5 [word-break:auto-phrase]">
-                    {example.prompt}
-                  </p>
-                </div>
-                <Note blue>{example.question}</Note>
+              <div key={example.perspective} className={styles.example}>
+                <p className={styles.label}>{example.perspective} →</p>
+                <p className={styles.prompt}>{example.prompt}</p>
+                <Note color="blue">{example.question}</Note>
               </div>
             ))}
           </div>
-          <p className="text-xs leading-5 text-muted-foreground">
-            {copy.scamper}
-          </p>
+          <p className={styles.votes}>{copy.scamper}</p>
         </div>
       );
       break;
     case "solution-purpose":
       content = (
-        <Flow>
-          {/* アイデアから始めた部屋には決めた問いが無いので、テーマから考える。 */}
-          <Note blue>
+        <div className={styles.row}>
+          <Note color="blue">
             {startPhase === 3 ? copy.theme : copy.decidedQuestion}
           </Note>
           <Arrow />
-          <div className="grid grid-cols-2 gap-3">
-            <Note>{copy.solutionA}</Note>
-            <Note>{copy.solutionB}</Note>
-          </div>
-        </Flow>
+          <Note>{copy.solutionA}</Note>
+          <Note color="pink">{copy.solutionB}</Note>
+        </div>
       );
       break;
     case "solution-example":
       content = (
-        <Flow>
-          <Note blue>{copy.exampleQuestion}</Note>
+        <div className={styles.row}>
+          <Note color="blue">{copy.exampleQuestion}</Note>
           <Arrow />
-          <Note>
-            <span className="mb-2 block text-xs font-semibold">
-              {copy.solutionExampleLabel}
-            </span>
-            {copy.exampleSolution}
-          </Note>
-        </Flow>
+          <div className={styles.column}>
+            <Note>
+              <span className={styles.noteLabel}>
+                {copy.solutionExampleLabel}
+              </span>
+              {copy.exampleSolution}
+            </Note>
+          </div>
+        </div>
       );
       break;
     case "evaluation-purpose":
       content = (
-        <Flow>
+        <div className={styles.row}>
           <Note>{copy.solution}</Note>
           <Arrow />
-          <div className="space-y-3">
-            <Note blue>{copy.valueQuestion}</Note>
-            <Note blue>{copy.feasibilityQuestion}</Note>
-          </div>
-        </Flow>
+          <Note color="blue">{copy.valueQuestion}</Note>
+          <Note color="blue">{copy.feasibilityQuestion}</Note>
+        </div>
       );
       break;
     case "evaluation":
       content = (
-        <div className="mx-auto w-full max-w-lg">
-          <p className="mb-3 text-center text-sm font-semibold">
-            {copy.valueAxis}
-          </p>
-          <div className="relative grid min-h-48 grid-cols-2 grid-rows-2 gap-3 border-b-2 border-l-2 border-foreground/60 p-3">
-            <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-border" />
-            <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-border" />
-            <div className="relative col-start-2">
-              <Note>{copy.solutionA}</Note>
-            </div>
-            <div className="relative row-start-2">
-              <Note blue>{copy.solutionB}</Note>
-            </div>
-            <p className="relative col-start-2 row-start-2 self-center text-sm">
-              {copy.reposition}
-            </p>
+        <div className={styles.map}>
+          <p className={styles.label}>{copy.valueAxis}</p>
+          <div className={styles.mapArea}>
+            <Note small>{copy.solutionA}</Note>
+            <Note small color="blue">
+              {copy.solutionB}
+            </Note>
+            <p className={styles.votes}>{copy.reposition}</p>
           </div>
-          <p className="mt-3 text-right text-sm font-semibold">
-            {copy.feasibilityAxis}
-          </p>
+          <p className={styles.label}>{copy.feasibilityAxis}</p>
         </div>
       );
       break;
@@ -428,10 +411,7 @@ export function StepGuideIllustration({
       return null;
   }
   return (
-    <section
-      aria-label={alt}
-      className={`flex min-h-48 w-full flex-col justify-center rounded-2xl bg-muted/40 ${kind === "question-example" ? "p-3" : "p-4 sm:p-6"}`}
-    >
+    <section aria-label={alt} className={styles.paper}>
       {content}
     </section>
   );

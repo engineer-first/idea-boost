@@ -223,11 +223,58 @@ test.each(
   },
 );
 
+// 英語は日本語より長く、見出しも 2〜3 行になる。絵の中の付箋も、箱の外へはみ出さない。
+test.each(
+  (
+    [
+      [1280, 720],
+      [768, 1024],
+      [402, 700],
+    ] as const
+  ).filter(([width]) => checksWidth(width)),
+)(
+  "%i×%iの英語の一番長い案内で、文がボタンに重ならず、絵が箱からはみ出さない",
+  async (width, height) => {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      reducedMotion: "reduce",
+    });
+    page.setDefaultTimeout(15_000);
+    try {
+      await page.goto(
+        `${origin}/iframe.html?id=room-steponeonboardingslide--english-sharing&viewMode=story`,
+      );
+      await waitForSlide(page, 0);
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Next", exact: true }).click();
+      await waitForSlide(page, 1);
+      await page.evaluate(() => document.fonts.ready);
+      const start = await dialog
+        .getByRole("button", { name: "Get started" })
+        .boundingBox();
+      const description = await dialog.locator("h2 + p").first().boundingBox();
+      if (!start || !description) throw new Error("説明かボタンがない");
+      expect(description.y + description.height).toBeLessThanOrEqual(start.y);
+      expect(
+        await dialog.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return [...element.querySelectorAll("figure *")].filter((child) => {
+            const { left, right, width } = child.getBoundingClientRect();
+            return width > 0 && (left < box.left - 1 || right > box.right + 1);
+          }).length;
+        }),
+      ).toBe(0);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
 test.skipIf(!checksWidth(402))(
-  "402×480で 1 枚目を下までスクロールしてから次へ進んでも、2 枚目の見出しが上に隠れない",
+  "402×420で 1 枚目を下までスクロールしてから次へ進んでも、2 枚目の見出しが上に隠れない",
   async () => {
     const page = await browser.newPage({
-      viewport: { width: 402, height: 480 },
+      viewport: { width: 402, height: 420 },
       reducedMotion: "reduce",
     });
     page.setDefaultTimeout(15_000);
