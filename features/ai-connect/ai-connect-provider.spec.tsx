@@ -431,6 +431,101 @@ describe("自分の AI をつなぐ", () => {
     expect(codex).toContain(roomId);
   });
 
+  function expectOrder(first: HTMLElement, second: HTMLElement) {
+    expect(
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  }
+
+  it("つながっていれば、待ち受け・頼むことを道具選びより上に出し、読み直しの間も入れ替えない", async () => {
+    let finish: (data: AiConnectionsResponse) => void = () => {};
+    const fetchConnections = vi
+      .fn<() => Promise<AiConnectionsResponse>>()
+      .mockResolvedValueOnce(withClaude)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+    render(
+      <AiConnectProvider fetchConnections={fetchConnections}>
+        <ListenHere />
+        <AiConnectButton from="free-board" />
+      </AiConnectProvider>,
+    );
+    const expectUseFirst = (dialog: HTMLElement) => {
+      const listen = within(dialog).getByRole("heading", {
+        name: "待ち受けを始める",
+      });
+      const after = within(dialog).getByRole("heading", {
+        name: "つないだ後に頼むこと",
+      });
+      const tools = within(dialog).getByRole("heading", {
+        name: "使っている AI を選ぶ",
+      });
+      expectOrder(listen, after);
+      expectOrder(after, tools);
+    };
+    let dialog = await openDialog();
+    await within(dialog).findByText("つながっています");
+    expectUseFirst(dialog);
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    dialog = await openDialog();
+    expect(within(dialog).queryByText("つながっています")).toBeNull();
+    expectUseFirst(dialog);
+    await act(async () => finish(withClaude));
+    expectUseFirst(dialog);
+  });
+
+  it("まだつないでいなければ、道具選びを頼むことより上に出す", async () => {
+    renderWith(async () => empty);
+    const dialog = await openDialog();
+    await within(dialog).findByText("まだつないでいません");
+    expectOrder(
+      within(dialog).getByRole("heading", { name: "使っている AI を選ぶ" }),
+      within(dialog).getByRole("heading", { name: "つないだ後に頼むこと" }),
+    );
+  });
+
+  it("つながっている人が開いても、確認なしで外れる「外す」に最初のフォーカスを当てない", async () => {
+    renderWith(async () => withClaude);
+    for (const _ of ["最初", "開き直し"]) {
+      const dialog = await openDialog();
+      const disconnect = await within(dialog).findByRole("button", {
+        name: "外す",
+      });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).not.toBe(disconnect);
+      fireEvent.keyDown(dialog, { key: "Escape" });
+    }
+  });
+
+  it("コピーの結果は押した道具にだけ出し、失敗も同じ所に出す", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    renderWith(async () => empty);
+    const dialog = await openDialog();
+    const code = await within(dialog).findByTestId(
+      "ai-connect-tool-claude-code",
+    );
+    await act(async () => {
+      fireEvent.click(within(code).getByRole("button"));
+    });
+    const next = within(code).getByText(/^次に：/);
+    const failed = next.previousElementSibling;
+    expect(failed).toHaveTextContent(/コピーできません/);
+
+    fireEvent.click(
+      within(within(dialog).getByTestId("ai-connect-tool-cursor")).getByRole(
+        "link",
+      ),
+    );
+    expect(within(code).queryByText(/^次に：/)).toBeNull();
+    expect(failed).toBeEmptyDOMElement();
+  });
+
   it("続きのキャンバスでなければ、待ち受けの 1 行を出さない", async () => {
     renderWith(async () => empty);
     const dialog = await openDialog();

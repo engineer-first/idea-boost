@@ -2514,7 +2514,7 @@
       "prompt": "In the Idea Boost outcome {roomId}, call wait_for_my_requests with maxWaitSeconds 840 and keep listening. When a request comes, answer it with answer_my_request, then listen again right away. Keep going until I stop you.",
       "copy": "Copy the line to listen with {tool}",
       "copyShort": "Copy the line to listen",
-      "next": "Connect with the cards above first, then paste it in a terminal and press Enter. While listening, the AI uses a little of your plan's allowance. Close the terminal to stop."
+      "next": "Connect with the cards first, then paste it in a terminal and press Enter. While listening, the AI uses a little of your plan's allowance. Close the terminal to stop."
     }
   },
   "boardSample": {
