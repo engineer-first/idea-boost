@@ -143,3 +143,63 @@ describe.each(
     },
   );
 });
+
+// 部屋を開いた時は線を動かさず、枝を広げた時だけ親から子へ伸ばす。動きを減らす設定では何も動かさない。
+test.each(["no-preference", "reduce"] as const)(
+  "枝の線・枚数の丸・＋の動き（動きを減らす設定：%s）",
+  async (reducedMotion) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion,
+    });
+    page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    // 始まった動きの名前（CSS の animation）と、動いた値（transition）を集める。
+    await page.addInitScript(() => {
+      const started: string[] = [];
+      Object.assign(window, { started });
+      const note = (event: Event, name: string) => {
+        const target = event.target as Element;
+        const part = target.closest("[data-side]")
+          ? "＋"
+          : target.closest("[aria-expanded]")
+            ? "丸"
+            : target.closest("[data-branch-child]")
+              ? "線"
+              : null;
+        if (part) started.push(`${part}:${name}`);
+      };
+      document.addEventListener("animationstart", (event) =>
+        note(event, "animation"),
+      );
+      document.addEventListener("transitionrun", (event) => {
+        if (event.propertyName === "scale") note(event, "scale");
+      });
+    });
+    const started = () =>
+      page.evaluate(() => [
+        ...new Set((window as unknown as { started: string[] }).started),
+      ]);
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardview--mind-map-auto-layout&viewMode=story`,
+    );
+    const food = page.getByTestId("board-note-map-food");
+    const toggle = await toggleOf(await boxOf(food));
+    await page.waitForTimeout(400);
+    expect(await started()).toEqual([]);
+    await page.mouse.click(centerOf(toggle).x, centerOf(toggle).y);
+    const expand = page.getByRole("button", { name: /たたんだ枝を広げる/ });
+    await expand.waitFor();
+    await page.waitForTimeout(300);
+    await expand.click();
+    await page.getByTestId("board-note-map-crepe").waitFor();
+    await food.hover();
+    await page.waitForTimeout(400);
+    const moved = await started();
+    if (reducedMotion === "reduce") expect(moved).toEqual([]);
+    else
+      expect(moved).toEqual(
+        expect.arrayContaining(["線:animation", "丸:animation", "＋:scale"]),
+      );
+  },
+);

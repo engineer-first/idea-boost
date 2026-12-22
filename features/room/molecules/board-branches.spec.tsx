@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BRANCH_DRAFT_ID } from "../logic/use-branch-drafts";
 import {
   BoardBranchLines,
   BoardBranchToggles,
@@ -70,6 +71,93 @@ describe("フリーボードの枝", () => {
     fireEvent.pointerEnter(toggle);
     rerender(board([]));
     expect(host).not.toHaveAttribute("data-grow-held");
+  });
+
+  describe("マインドマップの線を伸ばして出す時", () => {
+    const at = (id: string, x: number) => ({ ...notes[0], id, x });
+    const drawnIds = (container: HTMLElement) =>
+      [...container.querySelectorAll<SVGPathElement>("[data-drawn]")].map(
+        (line) => line.dataset.branchChild,
+      );
+    const lines = (
+      shown: typeof notes,
+      links: typeof branches,
+      entering?: ReadonlySet<string>,
+    ) => (
+      <BoardBranchLines
+        colorful
+        notes={shown}
+        branches={links}
+        entering={entering}
+      />
+    );
+
+    it("部屋を開いた時は伸ばさず、たたんだ枝を広げた時は隠れていた線だけ 1 回伸ばす", () => {
+      const { container, rerender } = render(lines(notes, branches));
+      expect(drawnIds(container)).toEqual([]);
+      // 「a」とその子を隠して、広げる。
+      rerender(lines(notes.slice(0, 1), branches));
+      rerender(lines(notes, branches));
+      const drawn = drawnIds(container);
+      expect(drawn).toHaveLength(3);
+      // 描き直しても、出ている線は入れ替わらない（伸ばし直さない）。
+      const before = [...container.querySelectorAll("[data-drawn]")];
+      rerender(lines([...notes], [...branches]));
+      expect([...container.querySelectorAll("[data-drawn]")]).toEqual(before);
+    });
+
+    it("自分で足した枝は書きかけの時だけ伸ばし、送信中と届いた付箋へ入れ替わる時は伸ばさない", () => {
+      const root = at("root", 0);
+      const link = (childId: string) => ({ parentId: "root", childId });
+      const { container, rerender } = render(lines([root], []));
+      rerender(
+        lines([root, at(BRANCH_DRAFT_ID, 300)], [link(BRANCH_DRAFT_ID)]),
+      );
+      expect(drawnIds(container)).toEqual([BRANCH_DRAFT_ID]);
+      rerender(lines([root, at("pending", 300)], [link("pending")]));
+      expect(drawnIds(container)).toEqual([]);
+      rerender(lines([root, at("saved", 300)], [link("saved")]));
+      expect(drawnIds(container)).toEqual([]);
+    });
+
+    it("ほかの人が足した枝を伸ばし、ふわっと出し終えた後も伸ばし直さない", () => {
+      const root = at("root", 0);
+      const added = at("added", 300);
+      const links = [{ parentId: "root", childId: "added" }];
+      const { container, rerender } = render(lines([root], []));
+      rerender(lines([root, added], links, new Set(["added"])));
+      const line = container.querySelector("[data-drawn]");
+      expect(line).toHaveAttribute("data-branch-child", "added");
+      rerender(lines([root, added], links, new Set()));
+      expect(container.querySelector("[data-drawn]")).toBe(line);
+    });
+  });
+
+  it("たたむボタンは開いていると「−」、たたむと枝の色を持ち、枚数を出す", () => {
+    const { rerender } = render(
+      <BoardBranchToggles
+        colorful
+        notes={notes}
+        branches={branches}
+        collapsed={new Set()}
+        onToggle={vi.fn()}
+      />,
+    );
+    const open = screen.getAllByRole("button", { name: "枝をたたむ" })[0];
+    expect(open).toHaveTextContent("");
+    expect(open).toHaveAttribute("data-branch-color", "1");
+    rerender(
+      <BoardBranchToggles
+        colorful
+        notes={notes.slice(0, 1)}
+        branches={branches}
+        collapsed={new Set(["root"])}
+        onToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /広げる/ })).toHaveTextContent(
+      "3",
+    );
   });
 
   it("線は親の付箋の端から結び目まで真っすぐ出て、そこから子の付箋の端まで切れずに続く", () => {
