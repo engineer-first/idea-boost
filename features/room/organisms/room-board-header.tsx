@@ -34,6 +34,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useToasterCardLook } from "@/components/ui/sonner";
 import { Hint, TooltipProvider } from "@/components/ui/tooltip";
 import { defaultStepKeyOf } from "@/contracts/flow-steps";
 import {
@@ -99,6 +100,7 @@ import {
   NextStepButton,
   type NextStepWaiting,
 } from "../molecules/next-step-button";
+import { NoticeFade } from "../molecules/notice-fade";
 import { PhaseRollbackDialog } from "../molecules/phase-rollback-dialog";
 import {
   PhaseStepTrail,
@@ -768,6 +770,7 @@ export function RoomBoardHeader({
           : t(appearance === "band" ? "finalComplete" : "publishOutcome")}
       </Button>
     );
+  useToasterCardLook();
   // 広い画面の発表者の案内は中央のステップの部品の真下に置き、左の列（決定事項・ヒント・左上の
   // ヒントくん）にかかるときは右へずらす（#1680）。案内と左の列はどちらもこの見出しが持つので、ここで測る。
   const announcedPresenterId =
@@ -1861,20 +1864,26 @@ export function RoomBoardHeader({
                     }`
               }
             >
-              <RoomConnectionNotice
-                returnHref={loginReturnHref}
-                status={connectionStatus}
-                testId="board-connection-status"
-                className="board-hud pointer-events-auto w-max max-w-full rounded-xl border border-border bg-background px-4 py-2 text-sm text-muted-foreground max-[639px]:w-full"
-              />
-              {connectionStatus === "open" && failureNotice ? (
-                <BoardFailureNotice
-                  message={failureNotice.message}
-                  onDismiss={failureNotice.onDismiss}
-                  tone={failureNotice.tone}
-                  // 長い文言でも左上の現在地の欄へ届かないよう、PC 幅では幅を抑えて折り返す。
-                  className="board-hud pointer-events-auto w-max max-w-full rounded-xl border border-border bg-background px-4 py-2 min-[640px]:max-w-[min(24rem,calc(100vw-22rem))] max-[639px]:w-full"
-                />
+              {connectionStatus !== "open" || failureNotice ? (
+                <NoticeFade>
+                  <RoomConnectionNotice
+                    returnHref={loginReturnHref}
+                    status={connectionStatus}
+                    testId="board-connection-status"
+                    look="card"
+                    className="board-hud pointer-events-auto flex min-h-12 w-max max-w-full items-center gap-2.5 rounded-2xl border border-transparent bg-background px-3 py-3 shadow-tool min-[640px]:gap-3 min-[640px]:px-4 min-[640px]:max-[1099px]:max-w-62 min-[640px]:max-[1099px]:flex-wrap max-[639px]:w-full"
+                  />
+                  {connectionStatus === "open" && failureNotice ? (
+                    <BoardFailureNotice
+                      message={failureNotice.message}
+                      onDismiss={failureNotice.onDismiss}
+                      tone={failureNotice.tone}
+                      // 中央のステップの部品と発表者の札に重ならないよう、狭い PC 幅では細くして折り返す。
+                      look="card"
+                      className="board-hud pointer-events-auto w-max max-w-full rounded-2xl border border-transparent bg-background px-3 py-3 shadow-tool min-[640px]:gap-3 min-[640px]:px-4 min-[640px]:max-w-62 min-[1100px]:max-w-96 max-[639px]:w-full"
+                    />
+                  ) : null}
+                </NoticeFade>
               ) : null}
             </div>
           ) : null}

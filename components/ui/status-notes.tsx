@@ -15,16 +15,23 @@ export type StatusNotesProps = {
   kind: "waiting" | "missing";
   /** 待ちを伝える文が画面に見えない所。動きを減らす設定でも、濃さだけをゆっくり変える。 */
   wordless?: boolean;
+  /** small：1 行の知らせの頭に置く大きさ。 */
+  size?: "default" | "small";
 };
 
 /** 待ちと「見つからない」を、3 枚の付箋の形で見せる絵。意味は周りの文や読み上げで伝える。 */
-export function StatusNotes({ kind, wordless = false }: StatusNotesProps) {
+export function StatusNotes({
+  kind,
+  wordless = false,
+  size = "default",
+}: StatusNotesProps) {
   const missing = kind === "missing";
   return (
     <span
       aria-hidden="true"
       className={cn(
         styles.notes,
+        size === "small" && styles.small,
         !missing && styles.waiting,
         !missing && wordless && styles.wordless,
       )}

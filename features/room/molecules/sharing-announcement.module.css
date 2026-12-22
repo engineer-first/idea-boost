@@ -94,3 +94,10 @@
     animation: none;
   }
 }
+
+/* 盤面の知らせ（「あなたの番です！」など）が出ている間は、帯の中を動かさず、動く物を 1 つにする。
+   animation を外すと知らせが消えた後に出し直されるので、長さだけを縮めて終わらせておく。 */
+[data-board-alert-visible] .announcement,
+[data-board-alert-visible] .hostedLine {
+  animation-duration: 1ms;
+}

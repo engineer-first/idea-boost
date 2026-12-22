@@ -41,7 +41,7 @@ export function NoteDraftRecovery({
     // 閉じた案内は左下に出す。PC・iPad では左の道具の列（幅 54px）の右に寄せ、道具に重ねない。
     <aside
       aria-label={t("ariaLabel")}
-      className={`pointer-events-auto fixed z-[60] rounded-xl border border-warning/40 bg-background text-foreground shadow-tool ${expanded ? "right-3 bottom-20 w-[min(20rem,calc(100vw-1.5rem))] p-3" : "left-3 bottom-36 w-fit p-2 min-[640px]:left-[4.75rem]"}`}
+      className={`pointer-events-auto fixed z-[60] rounded-2xl border border-transparent bg-background text-foreground shadow-tool ${expanded ? "right-3 bottom-20 w-[min(20rem,calc(100vw-1.5rem))] p-3" : "left-3 bottom-36 w-fit p-2 min-[640px]:left-[4.75rem]"}`}
     >
       <p
         role="status"
@@ -55,7 +55,7 @@ export function NoteDraftRecovery({
         type="button"
         aria-expanded={expanded}
         aria-controls={expanded ? contentId : undefined}
-        className="mt-2 min-h-11 rounded-lg bg-foreground px-3 py-1.5 text-base text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+        className="mt-2 min-h-11 rounded-full bg-primary-soft px-3.5 py-1.5 text-base font-bold text-primary-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
         onClick={() => setExpanded((value) => !value)}
       >
         {expanded ? t("close") : t("reviewAndCopy")}

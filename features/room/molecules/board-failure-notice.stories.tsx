@@ -18,6 +18,21 @@ type Story = StoryObj<typeof meta>;
 
 export const SaveFailed: Story = {};
 
+/** 盤面の上に浮かべる札。 */
+const card = {
+  look: "card",
+  className:
+    "board-hud w-max max-w-full gap-3 rounded-2xl bg-background px-4 py-3 shadow-tool",
+} as const;
+export const Card: Story = { args: card };
+export const CardInfo: Story = {
+  args: {
+    ...card,
+    tone: "info",
+    message: "共有していない付箋が残っています。",
+  },
+};
+
 export const StrokeLimit: Story = {
   args: {
     message:

@@ -1,5 +1,6 @@
 import { AlarmClock, Hourglass, Megaphone } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useLayoutEffect, useRef } from "react";
 import type { TimerAlertKind } from "../logic/use-timer-alert";
 import styles from "./board-alert.module.css";
 
@@ -31,11 +32,63 @@ const ALERTS = {
   },
 } as const;
 
-/** 残り1分・時間切れ・自分の番を画面中央に短く知らせる。1 度に出すのは 1 枚で、付箋の操作は通す */
+/** 知らせより上に置く物。ステップの帯、発表者の札、困った知らせ（スマホでは同じ列に出る）。 */
+const ABOVE = [
+  "board-step-bar",
+  "board-phone-step-bar",
+  "board-control-hud",
+  "sharing-current-presenter",
+  "board-connection-status",
+  "board-failure-notice",
+]
+  .map((id) => `[data-testid="${id}"]`)
+  .join(", ");
+const GAP_PX = 8;
+
+/** 札と左右が重なる物の、いちばん下の端のすぐ下に札を置く。離れて並ぶ物は避けない。 */
+function placeBelow(layer: HTMLElement, card: HTMLElement) {
+  const root = layer.parentElement;
+  if (!root) return;
+  const bounds = layer.getBoundingClientRect();
+  const center = bounds.left + bounds.width / 2;
+  // 出る動きの拡大に左右されないよう、幅はレイアウト上の値で測る。
+  const half = card.offsetWidth / 2;
+  let top = 12;
+  for (const element of root.querySelectorAll(ABOVE)) {
+    if (element.getClientRects().length === 0) continue;
+    const rect = element.getBoundingClientRect();
+    if (rect.right <= center - half || rect.left >= center + half) continue;
+    top = Math.max(top, rect.bottom - bounds.top + GAP_PX);
+  }
+  layer.style.paddingTop = `${top}px`;
+}
+
+/** 残り1分・時間切れ・自分の番を、付箋に重ねず上の帯の下に短く知らせる。1 度に出すのは 1 枚で、付箋の操作は通す */
 export function BoardAlert({ kind, isWriting = false }: BoardAlertProps) {
   const timerMessages = useTranslations("app.boardTimer");
   const sharingMessages = useTranslations("app.boardSharing");
   const alert = kind ? ALERTS[kind] : null;
+  const layerRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const layer = layerRef.current;
+    const card = cardRef.current;
+    const root = layer?.parentElement;
+    if (kind === null || !layer || !card || !root) return;
+    const place = () => placeBelow(layer, card);
+    place();
+    // 同じ所に出るヒントくんの一言は、知らせが出ている間だけ隠す（board-character.tsx）。
+    root.setAttribute("data-board-alert-visible", "");
+    // 出ている間に困った知らせや発表者の札が増えたら、その下へずらす。
+    const observer = new MutationObserver(place);
+    observer.observe(root, { childList: true, subtree: true });
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      root.removeAttribute("data-board-alert-visible");
+    };
+  }, [kind]);
   const text =
     kind === null
       ? ""
@@ -53,14 +106,16 @@ export function BoardAlert({ kind, isWriting = false }: BoardAlertProps) {
       </p>
       {alert ? (
         <div
+          ref={layerRef}
           aria-hidden="true"
           data-testid="board-alert"
           data-kind={kind}
-          className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center px-4"
+          className="pointer-events-none absolute inset-0 z-50 flex items-start justify-center px-4"
         >
           <div
             key={kind}
-            className={`${styles.card} flex items-center gap-3 rounded-xl border bg-background px-8 py-5 text-2xl font-bold text-foreground shadow-tool`}
+            ref={cardRef}
+            className={`${styles.card} flex items-center gap-3 rounded-2xl border border-transparent bg-background px-5 py-3 text-xl font-bold text-foreground shadow-tool`}
           >
             <alert.Icon
               className={`size-8 shrink-0 ${alert.iconClassName}`}

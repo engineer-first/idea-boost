@@ -77,11 +77,42 @@ export function useToasterPosition(
   }, [position, offsetTop, closeInside]);
 }
 
+// 盤面にいる間だけ、通知を盤面のほかの知らせと同じ形にする（線なし・角丸 16px・16px の字）。
+// 位置は変えない。
+let cardLookCount = 0;
+function setCardLook(delta: 1 | -1): void {
+  cardLookCount += delta;
+  for (const listener of positionListeners) listener();
+}
+export function useToasterCardLook(): void {
+  useEffect(() => {
+    setCardLook(1);
+    return () => setCardLook(-1);
+  }, []);
+}
+
+const cardLookClassNames = {
+  toast:
+    "group toast !min-h-14 !gap-3 !rounded-2xl !border-transparent !bg-background !py-2 !pr-13 !pl-4 !text-base !text-foreground !shadow-tool min-[640px]:!right-0 min-[640px]:!left-auto min-[640px]:!w-max min-[640px]:!max-w-[min(28rem,calc(100vw-3rem))]",
+  title: "!text-base !leading-6 !font-semibold",
+  description: "!text-muted-foreground",
+  actionButton:
+    "!h-10 !shrink-0 !rounded-full !bg-primary-soft !px-3.5 !text-base !font-bold !text-primary-strong",
+  cancelButton: "!bg-muted !text-muted-foreground",
+  closeButton:
+    "!top-1/2 !size-9 !border-0 !bg-transparent hover:!bg-muted [&_svg]:!size-4",
+};
+
 export function Toaster({ position = "bottom-right" }: ToasterProps = {}) {
   const override = useSyncExternalStore(
     subscribePosition,
     currentPositionOverride,
     () => undefined,
+  );
+  const cardLook = useSyncExternalStore(
+    subscribePosition,
+    () => cardLookCount > 0,
+    () => false,
   );
   return (
     <SonnerToaster
@@ -93,24 +124,28 @@ export function Toaster({ position = "bottom-right" }: ToasterProps = {}) {
         override?.offsetTop ? { top: override.offsetTop } : undefined
       }
       style={
-        override?.closeInside
+        cardLook || override?.closeInside
           ? { ...richTextColors, ...closeInsideStyle }
           : richTextColors
       }
       // sonner の既定スタイルは shadcn 風に調整
       toastOptions={{
-        classNames: {
-          closeButton: override?.closeInside ? "!top-1/2 !size-7" : undefined,
-          // × の分の余白は札に付け、「元に戻す」などの操作のボタンも × の左に収める。
-          toast: `group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-tool ${
-            override?.closeInside ? "!pr-12" : ""
-          }`,
-          description: "group-[.toast]:text-muted-foreground",
-          actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton:
-            "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
-        },
+        classNames: cardLook
+          ? cardLookClassNames
+          : {
+              closeButton: override?.closeInside
+                ? "!top-1/2 !size-7"
+                : undefined,
+              // × の分の余白は札に付け、「元に戻す」などの操作のボタンも × の左に収める。
+              toast: `group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-tool ${
+                override?.closeInside ? "!pr-12" : ""
+              }`,
+              description: "group-[.toast]:text-muted-foreground",
+              actionButton:
+                "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
+              cancelButton:
+                "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
+            },
       }}
       richColors
       closeButton

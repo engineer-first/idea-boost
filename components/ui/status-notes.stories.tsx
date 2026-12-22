@@ -11,3 +11,5 @@ type Story = StoryObj<typeof meta>;
 
 export const Waiting: Story = {};
 export const Missing: Story = { args: { kind: "missing" } };
+export const SmallWaiting: Story = { args: { size: "small" } };
+export const SmallMissing: Story = { args: { kind: "missing", size: "small" } };
