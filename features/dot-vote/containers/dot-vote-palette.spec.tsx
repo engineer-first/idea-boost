@@ -124,7 +124,6 @@ describe("DotVotePalette", () => {
     const objectiveImage = within(objective).getByTestId(
       "dot-vote-sticker-image-objective",
     );
-    expect(palette).toHaveClass("w-[26rem]");
     expect(subjectiveImage).toHaveClass("size-10", "rounded-full", "border-2");
     expect(objectiveImage).toHaveClass("size-10", "rounded-md", "border-2");
     expect(
@@ -482,20 +481,19 @@ describe("DotVotePalette", () => {
     });
 
     expect(subjective).toHaveClass(
-      "disabled:opacity-100",
       "border-dashed",
-      "bg-muted",
+      "border-line-strong",
       "text-muted-foreground",
     );
-    expect(subjective).not.toHaveClass("border-vote-subjective");
+    expect(subjective).not.toHaveClass("bg-vote-subjective-soft");
     expect(
       within(subjective).queryByTestId("dot-vote-selected-check-subjective"),
     ).not.toBeInTheDocument();
     expect(objective).toHaveClass(
       "active:cursor-grabbing",
-      "border-vote-objective",
-      "bg-white",
+      "border-transparent",
     );
+    expect(objective).not.toHaveClass("bg-vote-objective-soft");
     expect(
       within(objective).queryByTestId("dot-vote-selected-check-objective"),
     ).not.toBeInTheDocument();
@@ -518,8 +516,8 @@ describe("DotVotePalette", () => {
       name: "客観 需要ありそうシール 残り2票",
     });
     expect(selected).toHaveClass(
-      "border-vote-objective",
       "bg-vote-objective-soft",
+      "text-vote-objective-text",
     );
     expect(
       within(selected).queryByTestId("dot-vote-selected-check-objective"),

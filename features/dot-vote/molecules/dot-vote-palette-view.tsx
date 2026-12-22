@@ -3,6 +3,7 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { DOT_VOTE_LIMITS, type DotVoteKind } from "@/contracts/room-protocol";
+import { cn } from "@/lib/utils";
 import {
   type DotVoteFeedback,
   type DotVotePhase,
@@ -37,35 +38,33 @@ type DotVotePaletteViewProps = {
 
 const DOT_VOTE_KINDS: readonly DotVoteKind[] = ["subjective", "objective"];
 
-// 枠は種類の色で常に示し、押せる面であることと種類の違いを伝える。
+// ふだんは面も枠も付けず、ホバーで種類の色を薄く敷く。
 const DOT_VOTE_BUTTON_TONE = {
-  subjective:
-    "border-vote-subjective bg-white text-foreground hover:bg-vote-subjective-soft/40 hover:text-foreground focus-visible:border-vote-subjective focus-visible:ring-vote-subjective/50 active:bg-vote-subjective-soft disabled:opacity-100",
-  objective:
-    "border-vote-objective bg-white text-foreground hover:bg-vote-objective-soft/40 hover:text-foreground focus-visible:border-vote-objective focus-visible:ring-vote-objective/50 active:bg-vote-objective-soft disabled:opacity-100",
+  subjective: "hover:bg-vote-subjective-soft/45 hover:text-foreground",
+  objective: "hover:bg-vote-objective-soft/45 hover:text-foreground",
 } satisfies Record<DotVoteKind, string>;
 
-// 接続待ち・確認待ち・使い切りは灰色にする。使い切りは1票戻すために押せる。
+// 接続待ち・確認待ち・使い切りは灰色と破線にする。使い切りは1票戻すために押せる。
 const DOT_VOTE_UNAVAILABLE_TONE =
-  "border-line-strong bg-muted text-muted-foreground hover:bg-muted hover:text-muted-foreground focus-visible:border-line-strong focus-visible:ring-ring/50 active:bg-muted";
+  "border-dashed border-line-strong text-muted-foreground hover:bg-muted hover:text-muted-foreground focus-visible:border-line-strong";
 
-// 選択中は種類の色の薄い面で示す。
+// 選択中は種類の色の薄い面で示す。ホバーが重なっても薄めない。
 const DOT_VOTE_SELECTED_TONE = {
   subjective:
-    "border-vote-subjective bg-vote-subjective-soft text-vote-subjective-text hover:bg-vote-subjective-soft hover:text-vote-subjective-text",
+    "bg-vote-subjective-soft text-vote-subjective-text hover:bg-vote-subjective-soft hover:text-vote-subjective-text",
   objective:
-    "border-vote-objective bg-vote-objective-soft text-vote-objective-text hover:bg-vote-objective-soft hover:text-vote-objective-text",
+    "bg-vote-objective-soft text-vote-objective-text hover:bg-vote-objective-soft hover:text-vote-objective-text",
 } satisfies Record<DotVoteKind, string>;
 
-// 種類のタグ（主観・客観）の訳語。英語は長く絵にかかるため、英語のタイルは上の余白を広げる。
+// 種類のタグ（主観・客観）の訳語。
 const DOT_VOTE_TAG_MESSAGE = {
   subjective: "labelSubjective",
   objective: "labelObjective",
 } as const satisfies Record<DotVoteKind, string>;
 
 const DOT_VOTE_TAG_TONE = {
-  subjective: "bg-vote-subjective",
-  objective: "bg-vote-objective",
+  subjective: "text-vote-subjective-text",
+  objective: "text-vote-objective-text",
 } satisfies Record<DotVoteKind, string>;
 
 // 残票の点はシールと同じ形にする。残っている票は塗り、使った票は中抜きの枠。
@@ -93,7 +92,10 @@ function DotVoteRemainingPips({
 }) {
   const tone = DOT_VOTE_PIP_TONE[kind];
   return (
-    <span aria-hidden="true" className="flex h-4 items-center gap-1.5">
+    <span
+      aria-hidden="true"
+      className="flex h-4 items-center gap-1 sm:ml-2 sm:gap-1.5"
+    >
       {Array.from({ length: DOT_VOTE_LIMITS[kind] }, (_, index) => index).map(
         (index) => {
           const isRemaining = index < remaining;
@@ -150,7 +152,7 @@ export function DotVotePaletteView({
       aria-describedby={`${paletteId}-help`}
       data-vote-palette="true"
       data-return-drop-target={isReturnDropTarget ? "true" : undefined}
-      className={`pointer-events-auto relative flex w-[26rem] max-w-[calc(100vw-1.5rem)] flex-col gap-2 rounded-xl border border-border p-2 shadow-tool ${
+      className={`pointer-events-auto relative w-fit max-w-[calc(100vw-1.5rem)] rounded-2xl p-1.5 shadow-tool ${
         isReturnDropTarget
           ? "bg-primary/5 ring-2 ring-primary/40 ring-offset-2 ring-offset-background"
           : "bg-background"
@@ -161,7 +163,7 @@ export function DotVotePaletteView({
         <p className="sr-only">{dotVoteGuidance(phase, locale).withdrawal}</p>
         <p className="sr-only">{t("withdrawal")}</p>
       </div>
-      <fieldset className="grid w-full min-w-0 grid-cols-2 gap-2">
+      <fieldset className="grid min-w-0 grid-cols-[auto_auto] gap-1.5 sm:grid-cols-2">
         <legend className="sr-only">{t("kinds")}</legend>
         {DOT_VOTE_KINDS.map((kind) => {
           const isEmpty = voteRemaining[kind] <= 0;
@@ -202,11 +204,16 @@ export function DotVotePaletteView({
                   : `${paletteId}-${kind}-state`
               }
               disabled={!canPlace && !canWithdrawOne}
-              size="sm"
-              variant="outline"
-              className={`relative h-auto min-w-0 touch-none cursor-grab select-none flex-col items-center gap-1.5 whitespace-normal rounded-xl border-2 px-2 pt-3.5 pb-3 [&:lang(en)]:pt-8 active:cursor-grabbing disabled:cursor-not-allowed ${isExhausted ? "cursor-pointer border-dashed active:cursor-pointer" : ""} ${DOT_VOTE_BUTTON_TONE[kind]} ${isEmpty || disabled ? DOT_VOTE_UNAVAILABLE_TONE : ""} ${
-                isSelected ? DOT_VOTE_SELECTED_TONE[kind] : ""
-              }`}
+              variant="ghost"
+              className={cn(
+                "h-auto min-w-0 touch-none cursor-grab justify-start gap-1.5 rounded-[10px] border-[1.5px] py-1.5 pr-2 pl-1.5 active:cursor-grabbing sm:gap-2.5 sm:pr-3.5 sm:pl-2",
+                // 枠の無い押せる面なので、フォーカスは外側の不透明な主色の線で示す。
+                "focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid",
+                DOT_VOTE_BUTTON_TONE[kind],
+                isSelected && DOT_VOTE_SELECTED_TONE[kind],
+                (isEmpty || disabled) && DOT_VOTE_UNAVAILABLE_TONE,
+                isExhausted && "cursor-pointer active:cursor-pointer",
+              )}
               onClick={(event) => {
                 if (canWithdrawOne) {
                   onWithdrawOne(kind);
@@ -221,36 +228,49 @@ export function DotVotePaletteView({
               }}
             >
               <span
-                className={`absolute top-1.5 left-1.5 rounded-md px-1.5 py-1 text-xs leading-none font-bold text-white ${
-                  isEmpty || disabled
-                    ? "bg-muted-foreground"
-                    : DOT_VOTE_TAG_TONE[kind]
-                }`}
-              >
-                {t(DOT_VOTE_TAG_MESSAGE[kind])}
-              </span>
-              {/* 種類とシール名を読み上げ名と同じく空白で区切る。flex の中なので見た目は変わらない。 */}{" "}
-              <span
                 className={
                   isEmpty || disabled ? "opacity-45 grayscale" : undefined
                 }
               >
                 <DotVoteStickerImage kind={kind} size="palette" />
               </span>
-              <span className="text-center text-sm leading-snug font-bold">
-                {dotVoteLabels(phase, locale)[kind]}
-              </span>
-              {showsSpinner ? (
-                <span aria-hidden="true" className="flex h-4 items-center">
-                  <Spinner />
+              <span
+                className={cn(
+                  "flex items-center gap-1.5 sm:gap-2.5",
+                  // 英語は種類も名前も長いので、スマホでは残票を名前の下に置く。
+                  locale === "en" &&
+                    "max-sm:flex-col max-sm:items-start max-sm:gap-0",
+                )}
+              >
+                <span className="grid text-left">
+                  <span
+                    className={cn(
+                      "text-xs leading-4 font-bold",
+                      !isEmpty && !disabled && DOT_VOTE_TAG_TONE[kind],
+                    )}
+                  >
+                    {t(DOT_VOTE_TAG_MESSAGE[kind])}
+                  </span>
+                  {/* 種類とシール名を読み上げ名と同じく空白で区切る。grid の中なので見た目は変わらない。 */}{" "}
+                  <span
+                    data-slot="vote-kind-name"
+                    className="text-sm leading-5 font-bold sm:text-base sm:leading-5"
+                  >
+                    {dotVoteLabels(phase, locale)[kind]}
+                  </span>
                 </span>
-              ) : (
-                <DotVoteRemainingPips
-                  kind={kind}
-                  remaining={voteRemaining[kind]}
-                  muted={isEmpty}
-                />
-              )}
+                {showsSpinner ? (
+                  <span aria-hidden="true" className="flex h-4 items-center">
+                    <Spinner />
+                  </span>
+                ) : (
+                  <DotVoteRemainingPips
+                    kind={kind}
+                    remaining={voteRemaining[kind]}
+                    muted={isEmpty}
+                  />
+                )}
+              </span>
               {/* 状態と取り消しの文は hidden にして aria-describedby だけで読ませる。
                     sr-only にすると、見えている文字に読み上げ名に無い文が混ざり（WCAG 2.5.3）、
                     閲覧モードでは説明と本文で二度読まれる。 */}
@@ -272,7 +292,7 @@ export function DotVotePaletteView({
         className={
           failureMessage === null
             ? "sr-only"
-            : "pointer-events-none absolute inset-x-0 bottom-full mb-2 rounded-lg border border-border bg-background px-3 py-2 text-xs leading-snug text-foreground shadow-tool"
+            : "pointer-events-none absolute inset-x-0 bottom-full mb-2 rounded-lg bg-background px-3 py-2 text-xs leading-snug text-foreground shadow-tool"
         }
         role="status"
         aria-live="polite"
