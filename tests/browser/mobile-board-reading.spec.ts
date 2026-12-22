@@ -135,3 +135,31 @@ describe.skipIf(!includeMobile).each([
     },
   );
 });
+
+// 「AI でグループ分け」は、付箋の上に浮かせず、左下のコメントと同じ段に置く。
+describe.skipIf(!includeMobile).each([
+  [360, 740],
+  [390, 844],
+  [430, 932],
+])("%i×%i の整理", (width, height) => {
+  test("「AI でグループ分け」が画面の下端のコメントと同じ段にあり、重ならない", async () => {
+    await page.setViewportSize({ width, height });
+    // 初めて出るときの大きく出る動きは、もう見たことにする。
+    await page.addInitScript(() =>
+      window.localStorage.setItem("auto-group-introduced", "1"),
+    );
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardlayout--phase-1-step-3&viewMode=story`,
+    );
+    await page.getByTestId("board-control-hud").waitFor();
+    await page.keyboard.press("Escape");
+    const button = page.getByRole("button", { name: "AI でグループ分け" });
+    await button.waitFor();
+    const ai = await boxOf(button);
+    const tools = await box("canvas-tool-bar");
+    expect(overlaps(ai, tools)).toBe(false);
+    expect(Math.abs(ai.y + ai.height - (tools.y + tools.height))).toBeLessThan(
+      2,
+    );
+  });
+});

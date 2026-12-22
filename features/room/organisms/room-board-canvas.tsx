@@ -178,7 +178,10 @@ import { usePenHistory } from "../logic/use-pen-history";
 import { usePenShortcuts } from "../logic/use-pen-shortcuts";
 import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
-import { useRevealDecidedNote } from "../logic/use-reveal-decided-note";
+import {
+  decidedGroupFrame,
+  useRevealDecidedNote,
+} from "../logic/use-reveal-decided-note";
 import { useShapeTool } from "../logic/use-shape-tool";
 import { useTouchInput } from "../logic/use-touch-input";
 import { usePhoneBoard } from "../logic/use-wide-board";
@@ -565,7 +568,11 @@ export type RoomBoardCanvasProps = {
   // 枝の先の書きかけの色（自分の色）。
   branchDraftColor?: NoteColor;
   // 枝の先の書きかけ・たどった付箋が画面の外なら、見えるところまでカメラを寄せる。
-  onRevealBounds?: (bounds: CanvasBounds, margin?: number) => void;
+  onRevealBounds?: (
+    bounds: CanvasBounds,
+    margin?: number,
+    surroundings?: CanvasBounds,
+  ) => void;
   // マインドマップで真ん中に置いたテーマの付箋。板に載ったら 1 回だけ、その子の書きかけを出す。
   branchStartNoteId?: string | null;
   // 真ん中の付箋を扱い終えたら（枝を使えず選ばなかったときも）呼ぶ。
@@ -1916,6 +1923,9 @@ export function RoomBoardCanvas({
       ? IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT
       : undefined,
     placement: decisionPlacement,
+    group: isIdeaValueFeasibilityMapVisible
+      ? undefined
+      : decidedGroupFrame(decision?.noteId, notes, groups, renderGroups),
     onRevealBounds,
   });
   const mapSizeControls =

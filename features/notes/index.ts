@@ -4,7 +4,10 @@
 // feature 内に閉じる。
 
 export { bubbleNoteSize } from "./logic/bubble-note-size";
-export type { DecidedNotePlacement } from "./logic/decided-note-placement";
+export type {
+  DecidedNotePlacement,
+  NamedGroupFrame,
+} from "./logic/decided-note-placement";
 export {
   DECIDED_NOTE_SCALE,
   DECISION_STAMP_TEXT_SPACE,

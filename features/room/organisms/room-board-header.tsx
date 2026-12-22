@@ -1854,9 +1854,10 @@ export function RoomBoardHeader({
               // 幅が狭いと中央上部のステップの並びが右へはみ出すため、接続の案内を前面に出す。
               // スマホ縦の個人ステップは、帯の下の 1 行の上に重ねる。段を作らないので、
               // 出入りしても下の付箋を書く場所は動かず、空のときの余白も残らない。右端の「…」は押せるまま残す。
+              // 高さを段にそろえ、下からヒントの枠の端をのぞかせない。
               className={
                 usesPhoneStepBar && isPersonalWritingStep(phase)
-                  ? "absolute top-[calc(100%+0.5rem)] right-[calc(42px+0.25rem)] left-0 z-[11]"
+                  ? "absolute top-[calc(100%+0.5rem)] right-[calc(42px+0.25rem)] left-0 z-[11] [&>*]:flex [&>*]:min-h-[50px] [&>*]:items-center"
                   : `relative z-[1] ${usesPhoneStepBar ? "max-[639px]:basis-full" : ""} ${
                       isPersonalWritingStep(phase)
                         ? "min-h-[38px] sm:min-h-0"

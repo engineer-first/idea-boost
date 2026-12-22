@@ -254,9 +254,14 @@ export function isCanvasBoundsVisible(
   );
 }
 
+// 周りも一緒に見せるために引いてよい限り（付箋の幅が画面で 100px）。横に 3 枚並ぶグループまで
+// スマホ縦に入る。これより引くと付箋の字が読めない。
+const SURROUNDINGS_MIN_ZOOM = 0.5;
+
 /**
  * 範囲を見える所へ入れるカメラ。倍率は変えず、はみ出した向きにだけ最小限寄せる
  * （margin は画面の端との余白）。もう見えていれば null。見える所より大きい範囲は左上を合わせる。
+ * surroundings を渡すと、それも一緒に見せる。入りきらなければ引き、引きすぎるなら範囲だけを見せる。
  */
 export function cameraRevealingBounds(
   bounds: CanvasBounds,
@@ -264,7 +269,44 @@ export function cameraRevealingBounds(
   viewport: CanvasViewport,
   insets: CanvasFitInsets = { top: 0, right: 0, bottom: 0, left: 0 },
   margin = 0,
+  surroundings?: CanvasBounds,
 ): CanvasCamera | null {
+  if (surroundings) {
+    const x = Math.min(bounds.x, surroundings.x);
+    const y = Math.min(bounds.y, surroundings.y);
+    const union = {
+      x,
+      y,
+      width:
+        Math.max(bounds.x + bounds.width, surroundings.x + surroundings.width) -
+        x,
+      height:
+        Math.max(
+          bounds.y + bounds.height,
+          surroundings.y + surroundings.height,
+        ) - y,
+    };
+    const width = viewport.width - insets.left - insets.right - margin * 2;
+    const height = viewport.height - insets.top - insets.bottom - margin * 2;
+    const zoom = Math.min(
+      camera.zoom,
+      width / union.width,
+      height / union.height,
+    );
+    if (zoom >= Math.min(camera.zoom, SURROUNDINGS_MIN_ZOOM)) {
+      const zoomed =
+        zoom === camera.zoom
+          ? camera
+          : zoomAtScreenPoint(camera, zoom, {
+              x: insets.left + margin + width / 2,
+              y: insets.top + margin + height / 2,
+            });
+      return (
+        cameraRevealingBounds(union, zoomed, viewport, insets, margin) ??
+        (zoomed === camera ? null : zoomed)
+      );
+    }
+  }
   const shift = (start: number, size: number, low: number, high: number) => {
     if (start < low) return low - start;
     if (start + size > high)

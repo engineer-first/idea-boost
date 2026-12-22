@@ -1,10 +1,13 @@
 import { useEffect, useRef } from "react";
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
+import type { PersistentGroup, RenderGroup } from "@/contracts/grouping";
 import {
   DECISION_STAMP_TEXT_SPACE,
   DEFAULT_DECIDED_NOTE_PLACEMENT,
   type DecidedNotePlacement,
   decidedNoteFootprint,
+  groupNameLabelRect,
+  type NamedGroupFrame,
   type Note,
 } from "@/features/notes";
 import type { CanvasBounds } from "./canvas-camera";
@@ -21,11 +24,45 @@ type RevealDecidedNoteOptions = {
   origin?: { x: number; y: number };
   maxHeight?: number;
   placement?: DecidedNotePlacement;
-  onRevealBounds?: (bounds: CanvasBounds, margin?: number) => void;
+  /** 決めた付箋の入っているグループの枠。名前も一緒に見せる。 */
+  group?: NamedGroupFrame;
+  onRevealBounds?: (
+    bounds: CanvasBounds,
+    margin?: number,
+    surroundings?: CanvasBounds,
+  ) => void;
 };
 
 /**
- * 同じステップの間に決定が届いたら、広がった付箋とはんこが全部見える所まで盤面を寄せる。
+ * 決めた付箋の入っているグループの、名前のある枠。離れて置いた付箋は同じグループでも別の枠になるので、
+ * 付箋を囲む枠を選ぶ（囲む枠が重なっていたら小さいほう）。
+ */
+export function decidedGroupFrame(
+  noteId: string | undefined,
+  notes: readonly Pick<Note, "id" | "x" | "y">[],
+  groups: readonly PersistentGroup[],
+  frames: readonly RenderGroup[],
+): RenderGroup | undefined {
+  const note = notes.find(({ id }) => id === noteId);
+  const groupId = groups.find(({ noteIds }) =>
+    noteIds.some((id) => id === noteId),
+  )?.id;
+  if (!note || !groupId) return undefined;
+  return frames
+    .filter(
+      (frame) =>
+        frame.persistentGroupId === groupId &&
+        frame.name !== "" &&
+        note.x >= frame.x &&
+        note.x <= frame.x + frame.width &&
+        note.y >= frame.y &&
+        note.y <= frame.y + frame.height,
+    )
+    .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+}
+
+/**
+ * 同じステップの間に決定が届いたら、広がった付箋とはんこ・グループの名前が全部見える所まで盤面を寄せる。
  * 見えていれば動かさない。入った時点で決まっていた付箋には寄らない。
  */
 export function useRevealDecidedNote(options: RevealDecidedNoteOptions): void {
@@ -43,7 +80,7 @@ export function useRevealDecidedNote(options: RevealDecidedNoteOptions): void {
       seen.decidedNoteId === decidedNoteId
     )
       return;
-    const { notes, origin, maxHeight, placement, onRevealBounds } =
+    const { notes, origin, maxHeight, placement, group, onRevealBounds } =
       optionsRef.current;
     const note = notes.find(({ id }) => id === decidedNoteId);
     if (!note) return;
@@ -69,6 +106,7 @@ export function useRevealDecidedNote(options: RevealDecidedNoteOptions): void {
         height: Math.max(paper.y + paper.height, stamp.y + stamp.height) - y,
       },
       DECIDED_NOTE_MARGIN,
+      group && groupNameLabelRect(group),
     );
   }, [enabled, phaseKey, decidedNoteId]);
 }
