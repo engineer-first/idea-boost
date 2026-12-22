@@ -110,4 +110,22 @@ describe("ひらめが司会をする札（広い画面）", () => {
       screen.getByRole("button", { name: /をパスする$/ }),
     );
   });
+
+  it("次の人の接続が切れていても、「パスする」と前の発表者の操作（自分の番に戻す）を両方出す", () => {
+    render(
+      <SharingAnnouncement
+        member={first}
+        isDisconnected
+        onPass={() => {}}
+        action={<button type="button">自分の番に戻す</button>}
+      />,
+    );
+    const card = screen.getByTestId("sharing-current-presenter");
+    expect(card).toContainElement(
+      screen.getByRole("button", { name: /をパスする$/ }),
+    );
+    expect(card).toContainElement(
+      screen.getByRole("button", { name: "自分の番に戻す" }),
+    );
+  });
 });
