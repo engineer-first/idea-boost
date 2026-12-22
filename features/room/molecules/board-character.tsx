@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { placeBubbleBesideStepBar } from "../logic/character-bubble-placement";
 import { getSettledRect } from "../logic/settled-rect";
 import styles from "./board-character.module.css";
 import { Hirame } from "./hirame";
@@ -32,6 +33,94 @@ function splitChars(text: string): string[] {
     new Intl.Segmenter("ja", { granularity: "grapheme" }).segment(text),
     ({ segment }) => segment,
   );
+}
+
+const BUBBLE_VARIABLES = [
+  "--board-character-bubble-left",
+  "--board-character-bubble-top",
+  "--board-character-bubble-gap",
+  "--board-character-bubble-max-width",
+  "--board-character-bubble-white-space",
+] as const;
+
+/**
+ * 盤面（room-board-view.tsx）が吹き出しを「真下へ」と決めたとき、ステップの帯の左に空きがあれば
+ * そこへ置き直す。盤面の決めた値は外側の枠にあり、ここでは内側の枠で上書きする。
+ */
+function useBubbleBesideStepBar(
+  frameRef: RefObject<HTMLDivElement | null>,
+  message: string,
+  enabled: boolean,
+) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 一言が替わると吹き出しの幅が変わるので置き直す
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const slot = frame?.closest('[data-testid="board-character-slot"]');
+    const root = frame?.closest('[data-testid="room-board-view-root"]');
+    if (!enabled || !frame || !slot || !root) return;
+    const reset = () => {
+      for (const name of BUBBLE_VARIABLES) frame.style.removeProperty(name);
+    };
+    const place = () => {
+      reset();
+      const placedBelow =
+        getComputedStyle(frame)
+          .getPropertyValue("--board-character-bubble-left")
+          .trim() === "0px";
+      const bubble = frame.querySelector<HTMLElement>(
+        '[data-testid="board-character-bubble"]',
+      );
+      const bar = root.querySelector('[data-testid="board-step-bar"]');
+      if (!placedBelow || !bubble || !bar || bar.getClientRects().length === 0)
+        return;
+      const placement = placeBubbleBesideStepBar({
+        character: getSettledRect(frame),
+        stepBar: getSettledRect(bar),
+        bubble: { width: bubble.offsetWidth, height: bubble.offsetHeight },
+        leftSurfaces: [
+          ...root.querySelectorAll(
+            '[data-testid="board-context-references"], [data-testid="board-help-panel"] > div',
+          ),
+        ]
+          .filter((element) => element.getClientRects().length > 0)
+          .map(getSettledRect),
+      });
+      if (!placement) return;
+      const values = [
+        `${placement.left}px`,
+        `${placement.top}px`,
+        "0px",
+        `${placement.maxWidth}px`,
+        "normal",
+      ];
+      BUBBLE_VARIABLES.forEach((name, index) => {
+        frame.style.setProperty(name, values[index] ?? "");
+      });
+    };
+    place();
+    // 盤面は、画面の幅や決定事項の開け閉めで置き場を決め直すたびに外側の枠へ書く。
+    const observer = new MutationObserver(place);
+    observer.observe(slot, { attributes: true, attributeFilter: ["style"] });
+    // 帯の置き場は見出しの行へ書く。画面の幅が変わると、帯だけが動くことがある。
+    const header = root.querySelector('[data-testid="board-header-row"]');
+    if (header)
+      observer.observe(header, {
+        attributes: true,
+        attributeFilter: ["style"],
+      });
+    // 帯の幅は、文字が遅れて届いたときにも変わる。
+    const bar = root.querySelector('[data-testid="board-step-bar"]');
+    const resized =
+      bar && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(place)
+        : null;
+    if (bar) resized?.observe(bar);
+    return () => {
+      observer.disconnect();
+      resized?.disconnect();
+      reset();
+    };
+  }, [frameRef, message, enabled]);
 }
 
 // 話している間だけ置く。続けて次の一言に替わっても絵は残し、吹き出しだけを出し直す。
@@ -66,6 +155,7 @@ function TalkingCharacter({
     setEntrance("fly");
   }, [perchRef]);
   useLayoutEffect(measureFlight, [measureFlight]);
+  useBubbleBesideStepBar(frameRef, message, actions === undefined);
   const chars = splitChars(message);
   const bubbleStyle = {
     "--char-step": `${REVEAL_TOTAL_MS / Math.max(chars.length, 1)}ms`,
@@ -88,7 +178,7 @@ function TalkingCharacter({
         aria-hidden={actions ? undefined : "true"}
         data-testid="board-character-bubble"
         style={bubbleStyle}
-        className={`${styles.bubble} ${actions ? "pointer-events-auto flex flex-col items-start gap-2" : "[[data-board-alert-visible]_&]:invisible"} absolute top-1 left-full ml-1.5 w-max max-w-[min(22rem,calc(100vw-11.25rem))] rounded-2xl rounded-tl-sm border bg-background px-3.5 py-2.5 text-sm text-foreground leading-snug shadow-[0_8px_20px_rgb(0_0_0/0.05)] sm:top-[var(--board-character-bubble-top,0.25rem)] sm:left-[var(--board-character-bubble-left,100%)] sm:ml-[var(--board-character-bubble-gap,0.375rem)] sm:max-w-[var(--board-character-bubble-max-width,22rem)] sm:[white-space:var(--board-character-bubble-white-space,nowrap)] sm:[&:lang(en)]:whitespace-normal`}
+        className={`${styles.bubble} ${actions ? "pointer-events-auto flex flex-col items-start gap-2" : "[[data-board-alert-visible]_&]:invisible"} absolute top-1 left-full ml-1.5 w-max max-w-[min(22rem,calc(100vw-11.25rem))] rounded-2xl rounded-tl-sm border bg-background px-3.5 py-2.5 text-sm text-foreground leading-snug shadow-[0_8px_20px_rgb(0_0_0/0.05)] sm:top-[var(--board-character-bubble-top,0.25rem)] sm:left-[var(--board-character-bubble-left,100%)] sm:ml-[var(--board-character-bubble-gap,0.375rem)] sm:max-w-[var(--board-character-bubble-max-width,22rem)] sm:[white-space:var(--board-character-bubble-white-space,nowrap)] sm:[&:lang(en)]:whitespace-normal [word-break:auto-phrase]`}
       >
         {/* 全文を最初から置いて透明から順に見せるので、表示中も吹き出しの大きさは変わらない。
             文字は並び替わらず key={message} で丸ごと作り直すため、位置を key にする。 */}

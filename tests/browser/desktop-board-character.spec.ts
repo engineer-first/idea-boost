@@ -123,6 +123,76 @@ describe.each(sizes([1280, 800], [1024, 768], [768, 1024]))(
   },
 );
 
+// 左上に決定事項があるとひらめが右へ寄り、吹き出しがステップの帯の下へ回っていた。帯の下だと、
+// マイ付箋の見出しやマップの上端に重なるので、帯の左の空きに収める。
+describe.each(sizes([1440, 800], [1280, 800]))("%i×%i", (width, height) => {
+  test.each(["guide-phase-3-step-1", "guide-phase-3-step-3"])(
+    "%s でひらめの吹き出しが、決定事項とステップの帯の間に収まる",
+    async (story) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardview--${story}&viewMode=story`,
+      );
+      await page.getByTestId("board-control-hud").waitFor();
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => document.fonts.ready);
+      const bubble = page.getByTestId("board-character-bubble");
+      await bubble.waitFor();
+      await expect
+        .poll(
+          () =>
+            bubble.evaluate((element) => getComputedStyle(element).transform),
+          { timeout: 3000 },
+        )
+        .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+      await page.waitForTimeout(300);
+      const bubbleBox = await box("board-character-bubble");
+      const bar = await box("board-step-bar");
+      expect(bubbleBox.x + bubbleBox.width).toBeLessThanOrEqual(bar.x);
+      expect(bubbleBox.y).toBeLessThan(bar.y + bar.height);
+      expect(overlaps(bubbleBox, await box("board-context-references"))).toBe(
+        false,
+      );
+      expect(overlaps(bubbleBox, await box("board-character-actor"))).toBe(
+        false,
+      );
+    },
+  );
+});
+
+// 話している間に画面の幅が変わると、ステップの帯だけが動く。吹き出しも帯に合わせて置き直す。
+test.each([
+  ["guide-phase-3-step-1", 1440],
+  ["guide-phase-3-step-1", 1280],
+  ["guide-phase-3-step-3", 1280],
+  ["guide-phase-3-step-5-english", 1440],
+  ["guide-phase-3-step-5-english", 1280],
+])(
+  "%s を幅 1440 で開いて %i にしたとき、ひらめの吹き出しがステップの帯に重ならない",
+  async (story, width) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardview--${story}&viewMode=story`,
+    );
+    await page.getByTestId("board-control-hud").waitFor();
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => document.fonts.ready);
+    const bubble = page.getByTestId("board-character-bubble");
+    await bubble.waitFor();
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(
+        () => bubble.evaluate((element) => getComputedStyle(element).transform),
+        { timeout: 3000 },
+      )
+      .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+    await page.waitForTimeout(300);
+    const bubbleBox = await box("board-character-bubble");
+    const bar = await box("board-step-bar");
+    expect(bubbleBox.x + bubbleBox.width).toBeLessThanOrEqual(bar.x);
+  },
+);
+
 // 共有のステップに入った直後、ひらめの一言を発表者の帯（誰の順番か）に重ねない（#1705）。
 // 広い画面では、左上のひらめを置かず、帯に乗ったひらめが名前の下の行で言う。
 describe.each(sizes([1280, 800], [1180, 820], [1024, 768]))(
