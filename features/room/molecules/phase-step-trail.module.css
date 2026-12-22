@@ -318,13 +318,46 @@
   }
 }
 
-/* スマホ縦の上の帯（案 B）は、右端の「→」「次の人へ」の分だけステップの間を詰める。
-   押せない絵のタイル（今のステップ以外）は幅も詰め、5 つ並んでも 390px で「次の人へ」が切れないようにする。 */
+/* スマホ縦の上の帯（案 B）は、右端の「→」「次の人へ」「完了」を縮めず、ステップの側を縮める。
+   文字の幅は言語と書体で変わるので、足りない分だけ、押せない絵のタイル → 今のステップの名前の順に詰める。 */
 @media (width < 640px) {
+  .embedded {
+    min-width: 0;
+  }
+  /* 右端の操作は下の段にあるので、上の段のフェーズの名前はその上まで伸びてよい。
+     左右の auto は、収まるときは中央、はみ出すときは左端にそろえる。 */
+  .embedded .phase {
+    flex-shrink: 0;
+    width: max-content;
+    margin-inline: auto;
+  }
   .embedded .steps {
+    max-width: 100%;
     gap: 6px;
   }
   .embedded .step:not([data-state="current"]) {
-    min-width: 32px;
+    /* 今のステップの名前は、少しでも縮むと「…」になる。タイルが縮み切るまで 0px に保つ大きさにする。 */
+    flex-shrink: 100000;
+    width: 32px;
+    min-width: 20px;
+  }
+  /* 共有を終えて戻れる「個人」は押すので、大きさを変えない。 */
+  .embedded .step:not([data-state="current"]):has(> .restartButton) {
+    flex-shrink: 0;
+    width: 40px;
+  }
+  .embedded .step[data-state="current"],
+  .embedded .stepButton {
+    min-width: 0;
+  }
+  .embedded .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* 省略のために切る枠で、文字の上下（g・y など）を切らない。 */
+    line-height: 1.5;
+  }
+  /* 5 つ以上並ぶ英語（最後の 1 つは今を示す面）は、タイルより先に間を詰める。 */
+  .embedded .steps:lang(en):has(> :nth-child(6)) {
+    gap: 4px;
   }
 }

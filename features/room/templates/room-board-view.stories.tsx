@@ -1713,6 +1713,46 @@ export const IdeaMapResult: Story = {
   },
 };
 
+// 英語はフェーズの名前が長いので、スマホ縦でも右端の「Next」「Complete」を帯の中に収める。
+export const PhoneFinalDecisionEnglish: Story = {
+  name: "3-5 決定 / 採用済み・英語（スマホ縦）",
+  args: {
+    ...IdeaMapResult.args,
+    decision: buildDecision({ phase: 3, noteId: "note-1", decidedBy: ME }),
+  },
+  decorators: GuidePhase3Step5English.decorators,
+};
+// 時間が切れると、今のステップの右に次への矢印も並ぶ。
+export const PhoneFinalDecisionTimeUpEnglish: Story = {
+  ...PhoneFinalDecisionEnglish,
+  name: "3-5 決定 / 採用済み・時間切れ・英語（スマホ縦）",
+  args: {
+    ...PhoneFinalDecisionEnglish.args,
+    timer: { status: "ended", durationMs: 60_000 },
+  },
+};
+export const PhoneSharingEnglish: Story = {
+  name: "3-2 共有 / 自分の発表・英語（スマホ縦）",
+  args: IdeaMapWorkspace.args,
+  decorators: GuidePhase3Step5English.decorators,
+};
+
+// 「次の人へ」を押した直後。右端に、いちばん長い「Back to my turn」が出る。
+export const PhoneSharingReclaimEnglish: Story = {
+  ...PhoneSharingEnglish,
+  name: "3-2 共有 / 自分の番に戻せる・英語（スマホ縦）",
+  args: {
+    ...PhoneSharingEnglish.args,
+    sharing: buildSharingState({
+      status: "active",
+      currentIndex: 1,
+      results: ["done"],
+      startsAt: Date.now() + 3_600_000,
+    }),
+    onSharingReclaim: fn(),
+  },
+};
+
 export const IdeaMapSharingEdges: Story = {
   ...IdeaMapWorkspace,
   name: "2軸マップ / 共有付箋を四隅へ移動",
