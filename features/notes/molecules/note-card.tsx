@@ -464,19 +464,22 @@ export function NoteCard({
   > | null>(null);
   const noteRef = useRef<HTMLDivElement>(null);
   // 押している間の沈み。:active は指では付かない（盤面はタッチの既定動作を止めている）ので、押下で付ける。
-  const [isPressed, setIsPressed] = useState(false);
+  // 浮くのも自分が受けた合図だけで決める。isOwnDrag は、離した後も重なり順の返事が届くまで真のまま残る。
+  const [grip, setGrip] = useState<"pressed" | "held" | null>(null);
   const [grabOrigin, setGrabOrigin] = useState<string>();
   useEffect(() => {
-    if (!isPressed) return;
+    if (grip === null) return;
     // 盤面は、スマホの長押しでシートを開いた後の離す合図を付箋へ渡さない。window で先に受ける。
-    const release = () => setIsPressed(false);
+    const release = () => setGrip(null);
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", release, true);
     return () => {
       window.removeEventListener("pointerup", release, true);
       window.removeEventListener("pointercancel", release, true);
     };
-  }, [isPressed]);
+  }, [grip]);
+  // 通信が切れるなどで親が掴みを外したら、指が付いたままでも浮かせない。
+  const isHeld = grip === "held" && isOwnDrag && !disabled;
   useLayoutEffect(() => {
     if (noteRef.current) playNoteArrival(note.id, noteRef.current);
   }, [note.id]);
@@ -905,7 +908,7 @@ export function NoteCard({
     stopReleaseWait();
     const origin = pointerOriginRef.current;
     pointerOriginRef.current = null;
-    setIsPressed(false);
+    setGrip(null);
     if (origin && surfaceRef.current?.hasPointerCapture?.(origin.pointerId))
       surfaceRef.current.releasePointerCapture(origin.pointerId);
   }, [stopReleaseWait]);
@@ -967,7 +970,7 @@ export function NoteCard({
       shiftKey: event.shiftKey,
     };
     if (!canMoveNote) return;
-    setIsPressed(true);
+    setGrip("pressed");
     const element = noteRef.current;
     const rect = element?.getBoundingClientRect();
     // 前に離した付箋が 100% に戻る途中で軸を変えると横に跳ぶので、戻りきるまで前の軸を使う。
@@ -1007,8 +1010,9 @@ export function NoteCard({
     if (distance < DRAG_THRESHOLD_PX) return;
     // 移動が禁止でもdrag相当の動きをclick/editへ配送しない。
     origin.didDrag = true;
-    setIsPressed(false);
     if (disabled || interactionTool === "hand" || !canMoveNote) return;
+    // 離す合図で初めて動いたと分かった時は、もう掴んでいない。
+    setGrip(event.type === "pointerup" ? null : "held");
     if (!isSelected) onSelect(note.id, { bringToFront: false });
     pointerOriginRef.current = null;
     event.currentTarget.releasePointerCapture?.(event.pointerId);
@@ -1100,6 +1104,7 @@ export function NoteCard({
     // blurで本文を確定し、編集を終えてからドラッグを始める。
     textarea.blur();
     setIsEditing(false);
+    setGrip("held");
     onDragStart(note.id, event, {
       clientX: press.startClientX,
       clientY: press.startClientY,
@@ -1720,7 +1725,7 @@ export function NoteCard({
       <StickyNote
         ref={noteRef}
         noteId={note.id}
-        isLifted={isOwnDrag || isVoteTarget}
+        isLifted={isHeld || isVoteTarget}
         isSelected={isSelected}
         isDecided={isDecided}
         decisionPlacement={decisionPlacement}
@@ -1739,14 +1744,14 @@ export function NoteCard({
         shape={bubbleSize ? "bubble" : "sticky"}
         testId="note-card"
         grab={
-          isOwnDrag
+          isHeld
             ? "held"
             : !canMoveNote ||
                 disabled ||
                 isEditing ||
                 interactionTool === "hand"
               ? "still"
-              : isPressed
+              : grip === "pressed"
                 ? "pressed"
                 : "movable"
         }

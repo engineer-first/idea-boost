@@ -1576,6 +1576,51 @@ describe("NoteCard", () => {
       expect(getCard()).toHaveAttribute("data-grab", "movable");
     });
 
+    // isOwnDrag は重なり順の値で、選んで前に出した・動かした後も、サーバーの返事が届くまで真のまま残る。
+    it("前に出した返事が届かないままでも、押して離しただけでは浮かない", () => {
+      const { props, view } = setup();
+      press();
+      view.rerender(<NoteCard {...props} isOwnDrag />);
+      expect(getCard()).toHaveAttribute("data-grab", "pressed");
+      fireEvent.pointerUp(getNoteSurface(), {
+        pointerId: 1,
+        clientX: 10,
+        clientY: 10,
+      });
+      expect(getCard()).toHaveAttribute("data-grab", "movable");
+    });
+
+    it.each(["pointerUp", "pointerCancel"] as const)(
+      "動かして離したら（%s）、移動の返事を待たずに元へ戻る",
+      (end) => {
+        const { props, view } = setup();
+        press();
+        fireEvent.pointerMove(getNoteSurface(), {
+          pointerId: 1,
+          buttons: 1,
+          clientX: 40,
+          clientY: 40,
+        });
+        view.rerender(<NoteCard {...props} isOwnDrag />);
+        expect(getCard()).toHaveAttribute("data-grab", "held");
+        fireEvent[end](window, { pointerId: 1 });
+        expect(getCard()).toHaveAttribute("data-grab", "movable");
+      },
+    );
+
+    it("離す合図で初めて動いたと分かった時は、浮いたまま残らない", () => {
+      const { props, view } = setup();
+      press();
+      fireEvent.pointerUp(getNoteSurface(), {
+        pointerId: 1,
+        clientX: 60,
+        clientY: 60,
+      });
+      expect(props.onDragStart).toHaveBeenCalledTimes(1);
+      view.rerender(<NoteCard {...props} isOwnDrag />);
+      expect(getCard()).toHaveAttribute("data-grab", "movable");
+    });
+
     it("押した点を軸にし、離して元の大きさに戻る途中で掴み直しても軸を変えない", () => {
       setup();
       const card = getCard();

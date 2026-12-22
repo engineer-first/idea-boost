@@ -192,6 +192,20 @@ export const Dragging: Story = {
     isSelected: true,
     isOwnDrag: true,
   },
+  play: async ({ canvasElement }) => {
+    const surface = within(canvasElement).getByRole("button", { name: "付箋" });
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 20, clientY: 20 });
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 40,
+      clientY: 40,
+    });
+    await expect(surface.closest('[data-testid="note-card"]')).toHaveAttribute(
+      "data-grab",
+      "held",
+    );
+  },
 };
 
 export const Voted: Story = {
