@@ -101,8 +101,23 @@ function useBubbleBesideStepBar(
     // 盤面は、画面の幅や決定事項の開け閉めで置き場を決め直すたびに外側の枠へ書く。
     const observer = new MutationObserver(place);
     observer.observe(slot, { attributes: true, attributeFilter: ["style"] });
+    // 帯の置き場は見出しの行へ書く。画面の幅が変わると、帯だけが動くことがある。
+    const header = root.querySelector('[data-testid="board-header-row"]');
+    if (header)
+      observer.observe(header, {
+        attributes: true,
+        attributeFilter: ["style"],
+      });
+    // 帯の幅は、文字が遅れて届いたときにも変わる。
+    const bar = root.querySelector('[data-testid="board-step-bar"]');
+    const resized =
+      bar && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(place)
+        : null;
+    if (bar) resized?.observe(bar);
     return () => {
       observer.disconnect();
+      resized?.disconnect();
       reset();
     };
   }, [frameRef, message, enabled]);
