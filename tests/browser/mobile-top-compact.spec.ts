@@ -73,6 +73,49 @@ describe.skipIf(!includeMobile).each([
     },
   );
 
+  // 英語はフェーズの名前が長い。帯の右端の操作が、帯からも画面からもはみ出さない（対応するスマホ縦は 390px から）。
+  // 文字の幅は書体で変わる（手元と CI でも違う）ので、字の間を広げて幅を増やしても収まることを見る。
+  describe.skipIf(width < 390).each([
+    ["phone-final-decision-english", /^Complete/],
+    ["phone-final-decision-time-up-english", /^Complete/],
+    ["phone-sharing-english", /^Next/],
+  ] as const)("英語でも（%s）", (story, name) => {
+    test.each([
+      ["そのままの書体", 0],
+      ["幅の広い書体", 0.08],
+    ] as const)(
+      "%sで、帯の右端の操作は帯の中に収まる",
+      async (_font, spacing) => {
+        await open(width, height, story);
+        const bar = page.getByTestId("board-phone-step-bar");
+        await page.addStyleTag({
+          content: `[data-testid="board-phone-step-bar"] * { letter-spacing: ${spacing}em !important; }`,
+        });
+        await page.screenshot({
+          path: `${output}/${width}-${story}-${spacing}.png`,
+        });
+        const barBox = await boxOf(bar);
+        const action = await boxOf(bar.getByRole("button", { name }));
+        const phases = await boxOf(page.getByTestId("phase-step-trail-phase"));
+        expect(action.x + action.width).toBeLessThanOrEqual(
+          barBox.x + barBox.width,
+        );
+        expect(phases.x).toBeGreaterThanOrEqual(barBox.x);
+        expect(phases.x + phases.width).toBeLessThanOrEqual(
+          barBox.x + barBox.width,
+        );
+        // 詰めても、ステップの絵とフェーズの名前に重ならない。
+        expect(overlaps(action, phases)).toBe(false);
+        for (const step of await bar.locator("[data-step-key]").all()) {
+          const box = await boxOf(step);
+          expect(overlaps(action, box)).toBe(false);
+          // 絵（20px）より細くしない。
+          expect(box.width).toBeGreaterThanOrEqual(20);
+        }
+      },
+    );
+  });
+
   test("共有のステップで、上の操作は 1 行、先生は小さなボタンになり、タイマーは上端のゲージになって発表の案内に重ならない", async () => {
     await open(width, height, "idea-map-workspace");
     // 上の操作（次の人へ・発表中・…）は 1 行に収まる。
