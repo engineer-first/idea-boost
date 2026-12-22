@@ -95,7 +95,10 @@ const panelScroll = (page: Page) =>
     .evaluate((element) => element.scrollTop);
 // 1-3 の行を持って、少し動かしたところまで。
 async function holdRow(page: Page) {
-  const row = await page.locator('[data-flow-step="1-3"]').boundingBox();
+  const target = page.locator('[data-flow-step="1-3"]');
+  // 狭い幅では、上の行の下に見本が入り、開いた時は画面の外にある。
+  await target.scrollIntoViewIfNeeded();
+  const row = await target.boundingBox();
   if (!row) throw new Error("行が見えない");
   const x = row.x + 160;
   await page.mouse.move(x, row.y + 12);
@@ -240,6 +243,74 @@ test("部品が流れの下に続く幅では、行を画面の下の端へ持�
       },
       { width, height: 800 },
     );
+});
+
+test.each([640, 900, 1280])(
+  "幅 %i で、行を画面の下の端に止めて送り、動かさずに離しても外れない。動かして部品の上で離すと外れ、元に戻せる",
+  async (width) => {
+    await openWide(
+      async (page) => {
+        const before = await stepIds(page);
+        const row = page.locator('[data-flow-step="1-3"]');
+        // 下の端で止めて、送り終えて止まるまで待つ。
+        const parkAtEdge = async () => {
+          const x = await holdRow(page);
+          const start = await row.evaluate(
+            (e) => e.getBoundingClientRect().top,
+          );
+          const y = width < 1024 ? 785 : (await partsOf(page)).bottom - 4;
+          await page.mouse.move(x, y, { steps: 2 });
+          let last = start;
+          await expect
+            .poll(
+              async () => {
+                const top = await row.evaluate(
+                  (e) => e.getBoundingClientRect().top,
+                );
+                const stopped = top < start && top === last;
+                last = top;
+                return stopped;
+              },
+              { timeout: 5000, interval: 150 },
+            )
+            .toBe(true);
+          return x;
+        };
+        await parkAtEdge();
+        expect(await page.locator("[data-drop-active]").count()).toBe(0);
+        await page.mouse.up();
+        await page.waitForTimeout(200);
+        expect(await stepIds(page)).toHaveLength(before.length);
+
+        await page.reload();
+        await page.getByTestId("flow-board-sample").waitFor();
+        const x = await parkAtEdge();
+        const parts = await partsOf(page);
+        // 1024px 以上は、流れの中まで戻してから帯へ運ぶと外れる。
+        await page.mouse.move(x, parts.top - 90, { steps: 3 });
+        await page.mouse.move(x, parts.middle, { steps: 2 });
+        expect(await page.getByText("ここで離すと外す").isVisible()).toBe(true);
+        await page.mouse.up();
+        await expect.poll(() => stepIds(page)).toHaveLength(before.length - 1);
+        await page.getByRole("button", { name: "元に戻す" }).click();
+        await expect.poll(() => stepIds(page)).toEqual(before);
+      },
+      { width, height: 800 },
+    );
+  },
+  30_000,
+);
+
+test("行の中に見本を出す幅では、最初のステップの見本から見せる", async () => {
+  await openWide(
+    async (page) => {
+      const sample = page.locator(
+        '[data-flow-step="1-1"] [data-testid="flow-board-sample"]',
+      );
+      expect(await sample.getAttribute("data-scene")).toBe("1-1");
+    },
+    { width: 390, height: 844 },
+  );
 });
 
 test("部品を帯の中で少しずれて押しても、足されず、枠も送られない", async () => {

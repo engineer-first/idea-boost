@@ -950,10 +950,11 @@ function LobbyFlowGuideContent({
     ? boardFlowStepsOf(currentSteps, skipped, startPhase)
     : [];
   const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const previewed = flowSteps.some((step) => step.key === previewKey)
     ? previewKey
     : // 大きく見せる画面では、決まった所（最後のステップ）から見せる。
-      ((sampleSlotId ? flowSteps.at(-1) : flowSteps[0])?.key ?? null);
+      ((slot ? flowSteps.at(-1) : flowSteps[0])?.key ?? null);
   // 通しで見ている間に映しているステップ。行の印はこちらを追う。
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const highlighted = playingKey ?? previewed;
@@ -962,7 +963,6 @@ function LobbyFlowGuideContent({
     null,
   );
   const builderWidth = useElementWidth(boardSample ? builderElement : null);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!sampleSlotId || typeof window.matchMedia !== "function") return;
     const wide = window.matchMedia(SAMPLE_SLOT_QUERY);
