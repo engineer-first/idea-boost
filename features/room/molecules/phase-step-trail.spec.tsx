@@ -28,6 +28,22 @@ describe("PhaseStepTrail", () => {
     }
   });
 
+  it("ルームの並びが後から届いても、今を示す面を今のステップに置く", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
+    const trail = (known: boolean) => (
+      <SkippedStepsProvider skippedSteps={[]} known={known}>
+        <PhaseStepTrail phase={buildPhaseStep(4, 1)} />
+      </SkippedStepsProvider>
+    );
+    const { container, rerender } = render(trail(false));
+    rerender(trail(true));
+
+    expect(container.querySelector("[data-plate]")).toHaveStyle({
+      width: "80px",
+    });
+    vi.restoreAllMocks();
+  });
+
   it("フェーズのボタンの名前は、見えているフェーズ名から始め、今のフェーズと押した結果を足す", () => {
     render(<PhaseStepTrail phase={buildPhaseStep(3, 2)} />);
 

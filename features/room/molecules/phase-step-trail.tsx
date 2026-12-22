@@ -16,6 +16,7 @@ import { listFlowPhases } from "@/contracts/room-flow";
 import { nextLabelKeyOf } from "../logic/advance-notice";
 import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { getPhaseProgressState, PHASE_MARKERS } from "../logic/phase-labels";
+import { useStepSlide } from "../logic/use-step-slide";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./phase-step-trail.module.css";
 import { RestartWritingConfirmDialog } from "./restart-writing-confirm-dialog";
@@ -80,6 +81,14 @@ export function PhaseStepTrail({
   // アイデアから始めた部屋は、通らない課題・問いのフェーズを並べない。
   // フリーボードから進んだ部屋は 3 つのフェーズを通っていないので、今のフェーズだけを出す。
   const startPhase = useBoardStartPhase();
+  const steps = flowKnown
+    ? flowSteps.filter(
+        (item) =>
+          item.phase === phase.phase &&
+          (!freeBoardRoom || item.step >= VOTING_STEP_BY_PHASE[3]),
+      )
+    : [];
+  const stepsRef = useStepSlide(stepKey, steps.map((item) => item.key).join());
   const phases = freeBoardRoom ? [phase.phase] : listFlowPhases(startPhase);
   const phaseName = `${PHASE_MARKERS[phase.phase]}${translate(`phaseNames.${phase.phase}`)}`;
   return (
@@ -132,133 +141,137 @@ export function PhaseStepTrail({
           <ol
             aria-label={t("trailSteps", { phase: phaseName })}
             className={styles.steps}
+            ref={stepsRef}
           >
             {/* 開始待ちで外したステップは並べない。 */}
-            {flowSteps
-              .filter(
-                (item) =>
-                  flowKnown &&
-                  item.phase === phase.phase &&
-                  (!freeBoardRoom || item.step >= VOTING_STEP_BY_PHASE[3]),
-              )
-              .map(({ step, kind, key }) => {
-                const name = translate(
-                  `stepNames.${stepNameKeyOf({ phase: phase.phase, step, kind, key })}`,
+            {steps.map(({ step, kind, key }) => {
+              const name = translate(
+                `stepNames.${stepNameKeyOf({ phase: phase.phase, step, kind, key })}`,
+              );
+              const state: StepState =
+                step < phase.step
+                  ? "done"
+                  : step === phase.step
+                    ? "current"
+                    : "upcoming";
+              const Icon = STEP_KIND_ICONS[kind];
+              // 今のステップだけ名前を見せ、ほかは絵で示して名前は読み上げにだけ渡す。
+              const label =
+                state === "current" ? (
+                  <span className={styles.name}>{name}</span>
+                ) : (
+                  <span className="sr-only">{name}</span>
                 );
-                const state: StepState =
-                  step < phase.step
-                    ? "done"
-                    : step === phase.step
-                      ? "current"
-                      : "upcoming";
-                const Icon = STEP_KIND_ICONS[kind];
-                // 今のステップだけ名前を見せ、ほかは絵で示して名前は読み上げにだけ渡す。
-                const label =
-                  state === "current" ? (
-                    <span className={styles.name}>{name}</span>
-                  ) : (
-                    <span className="sr-only">{name}</span>
-                  );
-                const content = (
-                  <>
-                    <span aria-hidden="true" className={styles.mark}>
-                      <Icon aria-hidden="true" strokeWidth={2} />
-                    </span>
-                    {state === "done" ? (
-                      <span
-                        role="img"
-                        aria-label={t("completed")}
-                        className={styles.badge}
-                      >
-                        <Check aria-hidden="true" strokeWidth={3.5} />
-                      </span>
-                    ) : null}
-                    {label}
-                  </>
-                );
-                // 共有を終えて戻れる間は、終えた「個人」の完了の印を戻る矢印に替えて押せるようにする。
-                // 帯の幅を変えないよう、絵の大きさはそのままにし、操作名はホバーのヒントで出す。
-                if (state === "done" && kind === "write" && restartWriting) {
-                  return (
-                    <li
-                      key={key}
-                      data-state={state}
-                      data-kind={kind}
-                      className={styles.step}
+              const content = (
+                <>
+                  <span aria-hidden="true" className={styles.mark}>
+                    <Icon aria-hidden="true" strokeWidth={2} />
+                  </span>
+                  {state === "done" ? (
+                    <span
+                      role="img"
+                      aria-label={t("completed")}
+                      className={styles.badge}
                     >
-                      <RestartWritingConfirmDialog
-                        key={restartWriting.resetKey}
-                        phaseNumber={phase.phase}
-                        disabled={restartWriting.disabled}
-                        pending={restartWriting.pending}
-                        onConfirm={restartWriting.onConfirm}
-                        renderTrigger={({ label, disabled, busy }) => (
-                          <Hint label={label}>
-                            <button
-                              type="button"
-                              aria-label={label}
-                              disabled={disabled}
-                              aria-busy={busy || undefined}
-                              className={styles.restartButton}
-                              data-testid="phase-step-trail-restart"
-                            >
-                              <span aria-hidden="true" className={styles.mark}>
-                                <Icon aria-hidden="true" strokeWidth={2} />
-                              </span>
-                              <span aria-hidden="true" className={styles.badge}>
-                                <CornerUpLeft
-                                  aria-hidden="true"
-                                  strokeWidth={3.5}
-                                />
-                              </span>
-                              <span className="sr-only">{name}</span>
-                            </button>
-                          </Hint>
-                        )}
-                      />
-                    </li>
-                  );
-                }
+                      <Check aria-hidden="true" strokeWidth={3.5} />
+                    </span>
+                  ) : null}
+                  {label}
+                </>
+              );
+              // 共有を終えて戻れる間は、終えた「個人」の完了の印を戻る矢印に替えて押せるようにする。
+              // 帯の幅を変えないよう、絵の大きさはそのままにし、操作名はホバーのヒントで出す。
+              if (state === "done" && kind === "write" && restartWriting) {
                 return (
                   <li
                     key={key}
-                    aria-current={state === "current" ? "step" : undefined}
+                    data-step-key={key}
                     data-state={state}
                     data-kind={kind}
                     className={styles.step}
                   >
-                    {state === "current" && onOpenGuide ? (
-                      <Hint label={t("guideTitle")}>
-                        <button
-                          ref={guideTriggerRef}
-                          type="button"
-                          aria-label={t("openGuide", { step: name })}
-                          className={styles.stepButton}
-                          data-testid="phase-step-trail-guide"
-                          onClick={onOpenGuide}
-                        >
-                          {content}
-                        </button>
-                      </Hint>
-                    ) : (
-                      content
-                    )}
-                    {state === "current" && timeUp ? (
-                      <span
-                        role="img"
-                        aria-label={t("nextAvailable", {
-                          step: translate(
-                            `nextLabels.${nextLabelKeyOf(phase, flowSteps)}`,
-                          ),
-                        })}
-                        className={styles.nextArrow}
-                      >
-                        <ChevronRight aria-hidden="true" strokeWidth={3} />
-                      </span>
-                    ) : null}
+                    <RestartWritingConfirmDialog
+                      key={restartWriting.resetKey}
+                      phaseNumber={phase.phase}
+                      disabled={restartWriting.disabled}
+                      pending={restartWriting.pending}
+                      onConfirm={restartWriting.onConfirm}
+                      renderTrigger={({ label, disabled, busy }) => (
+                        <Hint label={label}>
+                          <button
+                            type="button"
+                            aria-label={label}
+                            disabled={disabled}
+                            aria-busy={busy || undefined}
+                            className={styles.restartButton}
+                            data-testid="phase-step-trail-restart"
+                          >
+                            <span aria-hidden="true" className={styles.mark}>
+                              <Icon aria-hidden="true" strokeWidth={2} />
+                            </span>
+                            <span aria-hidden="true" className={styles.badge}>
+                              <CornerUpLeft
+                                aria-hidden="true"
+                                strokeWidth={3.5}
+                              />
+                            </span>
+                            <span className="sr-only">{name}</span>
+                          </button>
+                        </Hint>
+                      )}
+                    />
                   </li>
                 );
-              })}
+              }
+              return (
+                <li
+                  key={key}
+                  data-step-key={key}
+                  aria-current={state === "current" ? "step" : undefined}
+                  data-state={state}
+                  data-kind={kind}
+                  className={styles.step}
+                >
+                  {state === "current" && onOpenGuide ? (
+                    <Hint label={t("guideTitle")}>
+                      <button
+                        ref={guideTriggerRef}
+                        type="button"
+                        aria-label={t("openGuide", { step: name })}
+                        className={styles.stepButton}
+                        data-testid="phase-step-trail-guide"
+                        onClick={onOpenGuide}
+                      >
+                        {content}
+                      </button>
+                    </Hint>
+                  ) : (
+                    content
+                  )}
+                  {state === "current" && timeUp ? (
+                    <span
+                      role="img"
+                      aria-label={t("nextAvailable", {
+                        step: translate(
+                          `nextLabels.${nextLabelKeyOf(phase, flowSteps)}`,
+                        ),
+                      })}
+                      className={styles.nextArrow}
+                    >
+                      <ChevronRight aria-hidden="true" strokeWidth={3} />
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
+            {/* 今を示す面。1 枚だけ置き、ステップが替わると次のタイルへ滑る。
+                並びの番号をずらさないよう最後に置く。 */}
+            <li
+              aria-hidden="true"
+              role="presentation"
+              data-plate
+              className={styles.plate}
+            />
           </ol>
         </div>
       </PopoverAnchor>

@@ -59,12 +59,12 @@
   line-height: 1;
 }
 .phaseNumber > svg {
-  width: 9px;
-  height: 9px;
+  width: 12px;
+  height: 12px;
 }
 .phaseItem[data-state="completed"] > .phaseNumber {
-  background: var(--ib-color-state-decided);
-  color: var(--ib-color-on-primary);
+  background: transparent;
+  color: var(--ib-color-state-decided);
 }
 .phaseItem[data-state="current"] > .phaseNumber {
   background: var(--foreground);
@@ -99,6 +99,9 @@
   padding-top: 4px;
 }
 .steps {
+  position: relative;
+  /* 下から、灰色のタイル（-2）・今を示す面（-1）・絵と名前の順に重ねる。 */
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -112,24 +115,35 @@
   gap: 6px;
   min-width: 40px;
   height: 40px;
-  border: 2px solid transparent;
   border-radius: var(--ib-rounded-lg);
-  background: var(--ib-color-surface-muted);
   /* 絵がやることの種類を伝えるので、淡い面の上でも 3:1 を超える濃さにする。 */
   color: var(--muted-foreground);
   font-size: 14px;
   line-height: 1;
+  transition: color 200ms;
 }
-/* ステップの間は短い線でつなぎ、並びの順を示す。 */
-.step + .step::before {
+.step:not([data-state="current"])::before {
   content: "";
   position: absolute;
-  top: 50%;
-  left: -16px;
-  width: 14px;
-  height: 2px;
-  margin-top: -1px;
-  background: var(--ib-color-line);
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  background: var(--ib-color-surface-muted);
+}
+/* 今を示す面。枠は付けず、色・幅・名前で今が分かるようにする。 */
+.plate {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: -1;
+  border-radius: var(--ib-rounded-lg);
+  background: color-mix(
+    in oklab,
+    var(--step-kind-color) 14%,
+    var(--ib-color-surface)
+  );
+  transition: background-color 280ms;
+  pointer-events: none;
 }
 /* やることの種類は開始待ちの「全体の流れ」と同じ色で、今のステップにだけ使う。 */
 .step[data-kind="write"] {
@@ -157,21 +171,37 @@
   height: 20px;
 }
 .step[data-state="current"] {
-  padding-inline: 8px 12px;
-  border-color: var(--step-kind-color);
-  background: color-mix(
-    in oklab,
-    var(--step-kind-color) 12%,
-    var(--ib-color-surface)
-  );
+  padding-inline: 10px 14px;
   color: var(--step-kind-color);
 }
 .name {
   color: var(--foreground);
   font-weight: 700;
+  animation: step-name 220ms 80ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
-/* 終えたステップの印。タイルの右上に小さく重ねる。 */
-.badge {
+@keyframes step-name {
+  from {
+    opacity: 0;
+  }
+}
+/* 終えたステップの印。丸で囲まず、タイルの隅に小さな緑のチェックだけを置く。 */
+.step > .badge {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: flex;
+  padding: 1px;
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-surface-muted);
+  color: var(--ib-color-state-decided);
+}
+.step > .badge > svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 4;
+}
+/* 戻る印。タイルの右上に小さく重ねる。 */
+.restartButton > .badge {
   position: absolute;
   top: -6px;
   right: -6px;
@@ -182,10 +212,10 @@
   height: 16px;
   border: 2px solid var(--background);
   border-radius: var(--ib-rounded-full);
-  background: var(--ib-color-state-decided);
+  background: var(--ib-color-primary);
   color: var(--ib-color-on-primary);
 }
-.badge > svg {
+.restartButton > .badge > svg {
   width: 8px;
   height: 8px;
 }
@@ -198,9 +228,8 @@
   align-items: center;
   gap: 6px;
   height: 100%;
-  padding-inline: 8px 12px;
-  /* 札の 2px の枠の内側に合わせる。 */
-  border-radius: calc(var(--ib-rounded-lg) - 2px);
+  padding-inline: 10px 14px;
+  border-radius: inherit;
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -211,9 +240,8 @@
 /* 共有を終えて戻れる間の「個人」。戻るのは補助の操作なので、次への矢印の主色の面（青地・白）とも
    今のステップの種類の色の札とも分け、白地に青の枠・絵・戻る印で押せることを示す
    （DESIGN.md の補助のボタン）。大きさは完了の「個人」と同じにして帯をずらさない。 */
-.step:has(> .restartButton) {
-  border: 0;
-  background: transparent;
+.step:has(> .restartButton)::before {
+  content: none;
 }
 .restartButton {
   display: flex;
@@ -226,9 +254,6 @@
   background: var(--ib-color-surface);
   color: var(--ib-color-primary);
   cursor: pointer;
-}
-.restartButton > .badge {
-  background: var(--ib-color-primary);
 }
 /* 押せない間は、ほかのボタンと同じく面を外して破線の枠にする。 */
 .restartButton:disabled {
@@ -250,12 +275,9 @@
 .restartButton:enabled:hover {
   background: var(--ib-color-primary-soft);
 }
-/* タイマーが終わった間は、今のステップと次の間の線を矢印に替え、次へ進めることを知らせる。 */
-.step[data-state="current"]:has(> .nextArrow) + .step::before {
-  content: none;
-}
-/* フェーズの最後のステップでは、帯の端に矢印の場所を空ける。 */
-.step:last-child:has(> .nextArrow) {
+/* タイマーが終わった間は、今のステップと次の間に矢印を出し、次へ進めることを知らせる。 */
+/* フェーズの最後のステップでは、帯の端に矢印の場所を空ける（並びの最後は、今を示す面）。 */
+.step:nth-last-child(2):has(> .nextArrow) {
   margin-right: 14px;
 }
 .nextArrow {
@@ -271,7 +293,7 @@
   color: var(--ib-color-primary-strong);
   animation: next-arrow-nudge 1.2s ease-in-out infinite;
 }
-.nextArrow > svg {
+.step > .nextArrow > svg {
   width: 14px;
   height: 14px;
 }
@@ -286,8 +308,13 @@
 }
 /* 動きを減らす設定では動かさず、矢印の形と色で知らせる。 */
 @media (prefers-reduced-motion: reduce) {
-  .nextArrow {
+  .nextArrow,
+  .name {
     animation: none;
+  }
+  .step,
+  .plate {
+    transition: none;
   }
 }
 
@@ -296,10 +323,6 @@
 @media (width < 640px) {
   .embedded .steps {
     gap: 6px;
-  }
-  .embedded .step + .step::before {
-    left: -8px;
-    width: 6px;
   }
   .embedded .step:not([data-state="current"]) {
     min-width: 32px;
