@@ -179,3 +179,78 @@ it.each(widths(390, 1280))(
     }
   },
 );
+
+// 盤面を狭めないよう低い 1 本の帯にし、名前は長い種類（「需要ありそう」・英語）でも 1 行で出す。
+it.each(widths(390, 1280))(
+  "%ipxでパレットは低い帯に収まり、名前を1行で出し、選んだ面をホバー中も薄めない",
+  async (width) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width, height: 844 } });
+      const surfaces: string[] = [];
+      for (const story of ["available", "selected-objective", "english"]) {
+        const english = story === "english";
+        await page.goto(
+          `${origin}/iframe.html?id=dotvote-dotvotepaletteview--${story}&viewMode=story&args=phase:3`,
+        );
+        const palette = page.locator("[data-vote-palette]");
+        await palette.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const box = await palette.boundingBox();
+        // スマホの英語だけ、残票を名前の下に置くので少し高い。
+        expect(box?.height ?? 999).toBeLessThanOrEqual(
+          english && width < 640 ? 84 : 72,
+        );
+        expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+        expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(width);
+        for (const button of await palette.getByRole("button").all()) {
+          expect(
+            (await button.boundingBox())?.height ?? 0,
+          ).toBeGreaterThanOrEqual(44);
+          expect(
+            await button.evaluate((element) => {
+              const edge = element.getBoundingClientRect().right;
+              return [...element.querySelectorAll("[data-state]")].every(
+                (pip) => pip.getBoundingClientRect().right < edge,
+              );
+            }),
+          ).toBe(true);
+          const name = button.locator('[data-slot="vote-kind-name"]');
+          expect(
+            await name.evaluate((element) => {
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              return {
+                lines: new Set(
+                  [...range.getClientRects()].map((rect) =>
+                    Math.round(rect.top),
+                  ),
+                ).size,
+                clipped: element.scrollWidth > element.clientWidth,
+              };
+            }),
+          ).toEqual({ lines: 1, clipped: false });
+        }
+        if (story !== "selected-objective") continue;
+        const selected = palette.locator('button[aria-pressed="true"]');
+        const surface = () =>
+          selected.evaluate((element) => {
+            for (const animation of element.getAnimations()) animation.finish();
+            return getComputedStyle(element).backgroundColor;
+          });
+        surfaces.push(await surface());
+        await selected.hover();
+        surfaces.push(await surface());
+        const soft = await page.evaluate(() => {
+          const probe = document.createElement("div");
+          probe.className = "bg-vote-objective-soft";
+          document.body.append(probe);
+          return getComputedStyle(probe).backgroundColor;
+        });
+        expect(surfaces).toEqual([soft, soft]);
+      }
+    } finally {
+      await browser.close();
+    }
+  },
+);
