@@ -73,7 +73,7 @@ function TalkingCharacter({
   return (
     <div
       ref={frameRef}
-      className="pointer-events-none relative flex flex-col items-start gap-1"
+      className={`${styles.frame} pointer-events-none relative flex flex-col items-start gap-1`}
       data-testid="board-character"
     >
       {/* スマホでは右端にタイマーの円の幅（72px と余白）を空け、吹き出しで残り時間を隠さない。

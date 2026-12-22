@@ -47,6 +47,13 @@ export const ListenerWithReactions: Story = {
     ),
   },
 };
+/** 広い画面で、ひらめの一言を名前の下の行で言う。一言が終わると、同じ行が案内に戻る。 */
+export const HostSpeaking: Story = {
+  args: {
+    ...ListenerWithReactions.args,
+    hostMessage: "アイデアを話しながら、2軸マップへ置こう。",
+  },
+};
 /** 長い名前で折り返しても、右の操作は押せる大きさのまま並ぶ。 */
 export const MemberLongName: Story = {
   args: {

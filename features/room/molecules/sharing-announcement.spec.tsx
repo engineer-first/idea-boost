@@ -75,3 +75,39 @@ describe("SharingAnnouncement の中のリアクション", () => {
     ).not.toBeNull();
   });
 });
+
+describe("ひらめが司会をする札（広い画面）", () => {
+  it("ひらめの一言を見せている間も、読み上げには今することの案内を残し、一言は二重に読まない", () => {
+    const { rerender } = render(
+      <SharingAnnouncement
+        member={first}
+        hostMessage="考えた問いを、みんなで共有しよう。"
+      />,
+    );
+    const status = screen.getByRole("status");
+    expect(
+      screen.getByText("考えた問いを、みんなで共有しよう。"),
+    ).toHaveAttribute("aria-hidden", "true");
+    expect(status).toHaveTextContent("話を聞いて、リアクションを送ろう");
+    expect(screen.getByText("話を聞いて、リアクションを送ろう")).toHaveClass(
+      "sr-only",
+    );
+
+    rerender(<SharingAnnouncement member={first} hostMessage={null} />);
+    expect(
+      screen.getByText("話を聞いて、リアクションを送ろう"),
+    ).not.toHaveClass("sr-only");
+  });
+
+  it("発表者の接続が切れても、同じ札に知らせと「パスする」を出す", () => {
+    render(
+      <SharingAnnouncement member={first} isDisconnected onPass={() => {}} />,
+    );
+    const card = screen.getByTestId("sharing-current-presenter");
+    expect(card).toHaveAttribute("data-hosted-by-hirame", "true");
+    expect(card).toHaveTextContent("接続が切れています");
+    expect(card).toContainElement(
+      screen.getByRole("button", { name: /をパスする$/ }),
+    );
+  });
+});
