@@ -331,6 +331,18 @@ test.each([
   },
 );
 
+test("外した後に見本を選ぶと、前の知らせと「元に戻す」は消える", async () => {
+  await open(1440, 800);
+  await page
+    .locator('[data-flow-step="1-4"]')
+    .getByRole("button", { name: /を外す$/ })
+    .click();
+  const undo = page.getByRole("button", { name: "元に戻す" });
+  await undo.waitFor();
+  await page.getByRole("button", { name: /^全ステップを短めに/ }).click();
+  await expect.poll(() => undo.count()).toBe(0);
+});
+
 test("キーボードだけで、種類を替えてもフォーカスを失わず、流れへ戻れる", async () => {
   await open(1440, 800);
   await page.getByRole("radio", { name: "課題からアイデアまで" }).focus();

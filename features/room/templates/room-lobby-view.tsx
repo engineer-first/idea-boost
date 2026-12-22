@@ -172,10 +172,12 @@ export function RoomLobbyView({
     guideRef.current?.scrollTo?.({ top: 0, behavior });
     guideRef.current?.scrollIntoView?.({ block: "start", behavior });
   };
+  const [replacedCount, setReplacedCount] = useState(0);
   const applyRecipe: NonNullable<typeof recipeConsult>["apply"] = (
     ...recipe
   ) => {
     recipeConsult?.apply(...recipe);
+    setReplacedCount((count) => count + 1);
     showFlowTop();
   };
 
@@ -392,6 +394,7 @@ export function RoomLobbyView({
           <LobbyFlowGuide
             ref={guideRef}
             layout="timeline"
+            replacedCount={replacedCount}
             className={styles.guide}
             loading={!settingsLoaded}
             stepMinutes={stepMinutes?.stepMinutes}

@@ -123,6 +123,8 @@ export type LobbyFlowGuideProps = {
   // ステップの並びの下に置く欄（開始待ちの「AI に相談」）。あまり使われないので、流れを
   // 組み立てる欄より後ろにする（2026-12-11 オーナーの指摘）。
   consult?: ReactNode;
+  // 見本や AI の案で流れ全体を替えるたびに変える数。変わったら、前の変更を戻す知らせを消す。
+  replacedCount?: number;
   // 見本の流れを直接当てるチップ。list では全体の流れの上、timeline では部品の下の種類の隣に置く。
   recipes?: ReactNode;
   // 進め方（課題からアイデアまで／アイデアだけ出す／フリーボード）。変える操作を渡されたときだけ選ぶ欄を出す。
@@ -528,6 +530,7 @@ function LobbyFlowGuideContent({
   boardMode = "flow",
   onBoardModeChange,
   boardModeDisabled = false,
+  replacedCount = 0,
   startPhase = DEFAULT_START_PHASE,
   onStartPhaseChange,
   startPhaseDisabled = false,
@@ -649,6 +652,12 @@ function LobbyFlowGuideContent({
   const [lastChangePhase, setLastChangePhase] = useState(startPhase);
   if (lastChangePhase !== startPhase) {
     setLastChangePhase(startPhase);
+    setLastChange(null);
+  }
+  // 見本や AI の案に替えたときも、前の並びへ戻す知らせは消す。
+  const [lastReplacedCount, setLastReplacedCount] = useState(replacedCount);
+  if (lastReplacedCount !== replacedCount) {
+    setLastReplacedCount(replacedCount);
     setLastChange(null);
   }
   const undoRef = useRef<HTMLButtonElement>(null);
