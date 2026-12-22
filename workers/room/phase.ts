@@ -56,6 +56,7 @@ import { getBoardMode } from "./board-mode-store";
 import { isRoomClosed } from "./completed-rooms";
 import { clearDecision, getDecision } from "./decisions";
 import {
+  fillEmptyDemoPhase,
   isDemoRoom,
   placeDemoIdeas,
   placeSoloDemoNotes,
@@ -1102,6 +1103,8 @@ async function commitAdvance(
       replyForbidden(ctx);
       return false;
     }
+    if (isPersonalWritingStep(current))
+      fillEmptyDemoPhase(ctx.sql, current.phase);
     captureRollbackCheckpoint(ctx.sql, current);
     // 投票などの後の整理では、保存したグループの中身と名前を近さで作り直さない。
     if (

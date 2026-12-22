@@ -1,4 +1,11 @@
-import { getNoteHeight, NOTE_WIDTH } from "../../contracts/board";
+import {
+  getNoteHeight,
+  NOTE_DEFAULT_FONT_SIZE,
+  NOTE_SPAWN_JITTER,
+  NOTE_SPAWN_X_MIN,
+  NOTE_SPAWN_Y_MIN,
+  NOTE_WIDTH,
+} from "../../contracts/board";
 import {
   DEMO_IDEA_POSITIONS,
   DEMO_THEMES,
@@ -6,7 +13,14 @@ import {
   type DemoThemeId,
   DemoThemeIdSchema,
 } from "../../contracts/demo-room";
-import { listSharedNotes } from "./notes";
+import type { PhaseNumber } from "../../contracts/room-flow";
+import { getMemberColor, listMembers } from "./members";
+import {
+  insertNote,
+  listSharedNotes,
+  type NoteRow,
+  nextStackOrder,
+} from "./notes";
 
 // 展示のデモのルームか。行が無いルームはふつうのルーム。
 export function getDemoTheme(sql: SqlStorage): DemoThemeId | null {
@@ -34,6 +48,68 @@ export function isRoomCreator(sql: SqlStorage, userId: string): boolean {
 export function readDemoRoom(sql: SqlStorage, userId: string): DemoRoom | null {
   const theme = getDemoTheme(sql);
   return theme ? { theme, isFacilitator: isRoomCreator(sql, userId) } : null;
+}
+
+// まだ無い見本の付箋を、書いた人の手元の付箋として入れ、入れた物を返す。配信は呼び出し元が行う。
+export function insertSampleNotes(
+  sql: SqlStorage,
+  theme: DemoThemeId,
+  phase: PhaseNumber,
+  authorId: string,
+): NoteRow[] {
+  const present = new Set(
+    sql
+      .exec<{ content: string }>(
+        "SELECT content FROM notes WHERE phase = ?1 AND author_id = ?2",
+        phase,
+        authorId,
+      )
+      .toArray()
+      .map(({ content }) => content),
+  );
+  const color = getMemberColor(sql, authorId) ?? "yellow";
+  const start = Date.now();
+  return DEMO_THEMES[theme].notes[phase].flatMap((content, index) => {
+    if (present.has(content)) return [];
+    // 並び順を保つため、作った時刻を 1 ミリ秒ずつずらす。
+    const now = new Date(start + index).toISOString();
+    const note: NoteRow = {
+      id: crypto.randomUUID(),
+      author_id: authorId,
+      content,
+      visibility: "private",
+      color,
+      font_size: NOTE_DEFAULT_FONT_SIZE,
+      x: NOTE_SPAWN_X_MIN + Math.random() * NOTE_SPAWN_JITTER,
+      y: NOTE_SPAWN_Y_MIN + Math.random() * NOTE_SPAWN_JITTER,
+      stack_order: nextStackOrder(sql),
+      created_at: now,
+      updated_at: now,
+      phase,
+      excluded: false,
+    };
+    insertNote(sql, note);
+    return [note];
+  });
+}
+
+// 見本が入る前に「次へ」を押しても、空のまま進んで行き止まりにしない（候補の無い投票・決定へは進めないため）。
+// 書いた付箋が 1 枚でもあれば、進めるので足さない。
+export function fillEmptyDemoPhase(sql: SqlStorage, phase: PhaseNumber): void {
+  const theme = getDemoTheme(sql);
+  if (!theme) return;
+  const written = sql
+    .exec<{ content: string }>(
+      "SELECT content FROM notes WHERE phase = ?1 AND excluded = 0",
+      phase,
+    )
+    .toArray()
+    .some(({ content }) => content.trim() !== "");
+  if (written) return;
+  const members = listMembers(sql);
+  const author =
+    members.find(({ userId }) => isRoomCreator(sql, userId)) ?? members[0];
+  if (author) insertSampleNotes(sql, theme, phase, author.userId);
 }
 
 // 共有のステップに入って盤面へ出た見本のアイデアを、重ならないよう 2 軸マップに散らして置く。

@@ -329,4 +329,74 @@ describe("demo:fill", () => {
     ).toBe(0);
     expect(await positionOf(roomId)).toBe("1-1");
   });
+
+  it.each([1, 2, 3] as const)(
+    "見本が入る前に次へ進んでも、フェーズ %d の書くステップの見本が共有に出て、先へ進める",
+    async (target) => {
+      const { roomId } = await createRoomAs(creator);
+      const a = await connectRoomAs(creator, roomId, { notices: "deliver" });
+      sockets.push(a);
+      await nextOfType(a, "snapshot");
+      send(a, { type: "demo:setup", theme: "lunch" });
+      await nextOfType(a, "snapshot");
+      await start(a);
+      while ((await positionOf(roomId)) !== `${target}-1`) {
+        const phase = await inspect(roomId, getPhase);
+        if (phase.kind !== "step") throw new Error("ステップではありません。");
+        if (stepKindOf(phase) === "decide")
+          await fill(a, roomId, () =>
+            inspect(roomId, (sql) => getDecision(sql, phase.phase) !== null),
+          );
+        else if (stepKindOf(phase) === "write")
+          await fill(
+            a,
+            roomId,
+            async () =>
+              (
+                await inspect(roomId, (sql) =>
+                  sql
+                    .exec("SELECT 1 FROM notes WHERE phase = ?1", phase.phase)
+                    .toArray(),
+                )
+              ).length > 0,
+          );
+        await advance(a, roomId);
+      }
+
+      // 見本を入れずに、盤面側の「次のステップへ」を押す。
+      await advance(a, roomId);
+      expect(await positionOf(roomId)).toBe(`${target}-2`);
+      const shared = await inspect(roomId, (sql) =>
+        listSharedNotes(sql, target).map(({ content }) => content),
+      );
+      expect(shared.sort()).toEqual(
+        [...DEMO_THEMES.lunch.notes[target]].sort(),
+      );
+      await advance(a, roomId);
+      expect(await positionOf(roomId)).not.toBe(`${target}-2`);
+    },
+  );
+
+  it("自分で書いた付箋があるときは、見本を入れずに進んでも足さない", async () => {
+    const { roomId, a, b } = await openRoom();
+    await start(a);
+    send(b, { type: "note:create", content: "来た人の付箋" });
+    await expect
+      .poll(async () => (await inspect(roomId, allContents)).length)
+      .toBe(1);
+    await advance(a, roomId);
+    expect(await inspect(roomId, allContents)).toEqual([
+      { content: "来た人の付箋" },
+    ]);
+  });
+
+  it("ふつうのルームでは、空のまま進んでも見本を入れない", async () => {
+    const { roomId, a } = await openRoom(false);
+    await start(a);
+    send(a, { type: "phase:next", ...(await currentPhaseExpectation(roomId)) });
+    await nextOfType(a, "phase:notice");
+    await elapseAdvanceNoticeForTest(roomId);
+    await expect.poll(() => positionOf(roomId)).toBe("1-2");
+    expect(await inspect(roomId, allContents)).toEqual([]);
+  });
 });

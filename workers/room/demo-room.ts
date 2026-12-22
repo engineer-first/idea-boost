@@ -1,12 +1,6 @@
 // 展示のデモのルーム。作った人が 1 つのボタンを押すたびに、今のステップの見本を入れる。
 // 見本の本文は contracts/demo-room.ts が持ち、画面からは送らない。AI は呼ばない。
 import {
-  NOTE_DEFAULT_FONT_SIZE,
-  NOTE_SPAWN_JITTER,
-  NOTE_SPAWN_X_MIN,
-  NOTE_SPAWN_Y_MIN,
-} from "../../contracts/board";
-import {
   DEMO_SKIPPED_STEPS,
   DEMO_STEP_MINUTES,
   DEMO_THEMES,
@@ -24,22 +18,23 @@ import { DOT_VOTE_LIMITS } from "../../contracts/room-protocol";
 import { STEP_KEYS } from "../../contracts/step-minutes";
 import { decisionHandlers } from "./decision-handlers";
 import { getDecision } from "./decisions";
-import { getDemoTheme, isRoomCreator } from "./demo-room-store";
+import {
+  getDemoTheme,
+  insertSampleNotes,
+  isRoomCreator,
+} from "./demo-room-store";
 import {
   type HandlerCtx,
   type MessageHandlers,
   replyForbidden,
 } from "./handler-context";
-import { getMemberColor, isMember } from "./members";
+import { isMember } from "./members";
 import { broadcastVotingStatusIfChanged } from "./note-handlers";
 import {
   broadcastNoteInserted,
   broadcastVoteUpdated,
   findNote,
-  insertNote,
   listSharedNotes,
-  type NoteRow,
-  nextStackOrder,
 } from "./notes";
 import { getPhase, getPhaseRevision } from "./phase";
 import { addUserNoteVote, countUserVotes, hasCompletedVoting } from "./votes";
@@ -102,41 +97,8 @@ function addSampleNotes(
   theme: DemoThemeId,
   phase: PhaseNumber,
 ): void {
-  const texts = DEMO_THEMES[theme].notes[phase];
-  const present = new Set(
-    ctx.sql
-      .exec<{ content: string }>(
-        "SELECT content FROM notes WHERE phase = ?1 AND author_id = ?2",
-        phase,
-        ctx.userId,
-      )
-      .toArray()
-      .map(({ content }) => content),
-  );
-  const color = getMemberColor(ctx.sql, ctx.userId) ?? "yellow";
-  const start = Date.now();
-  texts.forEach((content, index) => {
-    if (present.has(content)) return;
-    // 並び順を保つため、作った時刻を 1 ミリ秒ずつずらす。
-    const now = new Date(start + index).toISOString();
-    const note: NoteRow = {
-      id: crypto.randomUUID(),
-      author_id: ctx.userId,
-      content,
-      visibility: "private",
-      color,
-      font_size: NOTE_DEFAULT_FONT_SIZE,
-      x: NOTE_SPAWN_X_MIN + Math.random() * NOTE_SPAWN_JITTER,
-      y: NOTE_SPAWN_Y_MIN + Math.random() * NOTE_SPAWN_JITTER,
-      stack_order: nextStackOrder(ctx.sql),
-      created_at: now,
-      updated_at: now,
-      phase,
-      excluded: false,
-    };
-    insertNote(ctx.sql, note);
+  for (const note of insertSampleNotes(ctx.sql, theme, phase, ctx.userId))
     broadcastNoteInserted(ctx.sql, ctx.broadcaster, note);
-  });
 }
 
 // 見本の付箋を、見本の並び順で返す。除外された物・消された物は含めない。
