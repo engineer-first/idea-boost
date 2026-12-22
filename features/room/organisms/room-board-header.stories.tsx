@@ -236,6 +236,15 @@ export const VoteTotaled: Story = {
   },
 };
 
+/** 前のステップへ戻せるとき。メニューでは、最後のまとまり（退出・ログアウト）の上だけを空ける。 */
+export const WithRollback: Story = {
+  args: {
+    phase: buildPhaseStep(2),
+    rollbackTarget: buildPhaseStep(1),
+    onRollbackPhase: fn(),
+  },
+};
+
 export const OutcomePublished: Story = {
   args: {
     onEditSelf: fn(),

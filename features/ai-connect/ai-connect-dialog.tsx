@@ -74,7 +74,7 @@ type CopyResult = { key: string; ok: boolean } | null;
 // 道具のカードは、カード全体を 1 つの押せる面にする。枠を重ねず、淡い面とホバーの濃さで押せると示す。
 // フォーカスは枠が無いぶん、不透明な主色の線（白に 3:1 以上）で外側に示す。
 const TILE =
-  "flex h-full min-h-11 w-full min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-xl bg-muted p-3 text-left transition-colors outline-none hover:bg-[color-mix(in_oklab,var(--muted),var(--foreground)_6%)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[picked=true]:bg-primary-soft";
+  "flex h-full min-h-11 w-full min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-xl bg-muted p-3 text-left transition-colors outline-none hover:bg-[color-mix(in_oklab,var(--muted),var(--foreground)_6%)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[picked=true]:rounded-b-none data-[picked=true]:bg-primary-soft data-[picked=true]:hover:bg-primary-soft";
 // 面の中で「押すと何が起きるか」を示す行。ボタンの枠の代わりに主色の文字とアイコンで示す。
 const TILE_ACTION =
   "mt-auto inline-flex items-center gap-1.5 pt-2 text-base font-semibold text-primary [&_svg]:size-4 [&_svg]:shrink-0";
@@ -121,6 +121,9 @@ export function AiConnectDialog({
 
   const data = state.status === "ready" ? state.data : null;
   const url = data?.url ?? null;
+  // つながっている人には、つないだ後に使う物を道具選びより上に出す。
+  // 読み直し中（checking）も前の一覧で決め、上下を入れ替えない。
+  const isConnected = (data?.connections.length ?? 0) > 0;
 
   async function copy(
     key: string,
@@ -137,8 +140,9 @@ export function AiConnectDialog({
   function copyStatus(key: string) {
     if (copied?.key !== key) return null;
     return copied.ok ? (
-      <span className="inline-flex items-center gap-1 text-sm text-state-decided-text">
-        <Check aria-hidden="true" className="size-4" />
+      // 淡い青の面の上では緑の文字が 4.5:1 に届かないので、緑はアイコンだけにする。
+      <span className="inline-flex items-center gap-1 text-sm">
+        <Check aria-hidden="true" className="size-4 text-state-decided-text" />
         {t("copied")}
       </span>
     ) : (
@@ -164,6 +168,83 @@ export function AiConnectDialog({
           date: date(connection.connectedAt),
         });
   }
+
+  // つないだ後に使う物（待ち受けを始める 1 行・頼む文）。
+  const promptSections = (
+    <>
+      {listenRoomId ? (
+        <section aria-labelledby={listenHeadingId} className="space-y-3">
+          <div className="space-y-1">
+            <h3 id={listenHeadingId} className="text-base font-bold">
+              {t("listen.title")}
+            </h3>
+            <p className="text-sm leading-6">{t("listen.lead")}</p>
+          </div>
+          <ul className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
+            {AI_LISTEN_TOOL_IDS.map((id) => {
+              const name = tools(`${id}.name`);
+              const key = `listen-${id}`;
+              const command = aiListenCommand(
+                id,
+                t("listen.prompt", { roomId: listenRoomId }),
+              );
+              return (
+                <li
+                  key={id}
+                  data-testid={`ai-listen-tool-${id}`}
+                  className="row-span-2 grid min-w-0 grid-rows-subgrid"
+                >
+                  <button
+                    type="button"
+                    className={TILE}
+                    aria-label={t("listen.copy", { tool: name })}
+                    onClick={() =>
+                      void copy(key, command, id, "command", "listen")
+                    }
+                  >
+                    <span className="text-base font-bold">{name}</span>
+                    <span className={TILE_ACTION}>
+                      <Copy aria-hidden="true" />
+                      {t("listen.copyShort")}
+                    </span>
+                  </button>
+                  <p
+                    aria-live="polite"
+                    className="px-1 pt-1 pb-3 text-sm leading-6"
+                  >
+                    {copyStatus(key)}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-sm leading-6 text-muted-foreground">
+            {t("listen.next")}
+          </p>
+        </section>
+      ) : null}
+      <section className="space-y-2">
+        <h3 className="text-base font-bold">{t("afterTitle")}</h3>
+        <p className="text-sm leading-6">{t("afterLead")}</p>
+        <PromptRow
+          text={t("prompt")}
+          label={t("copyPrompt")}
+          status={copyStatus("prompt")}
+          onCopy={() =>
+            void copy("prompt", t("prompt"), null, "prompt", "prompt")
+          }
+        />
+        <PromptRow
+          text={t("roomPrompt")}
+          label={t("copyRoomPrompt")}
+          status={copyStatus("room-prompt")}
+          onCopy={() =>
+            void copy("room-prompt", t("roomPrompt"), null, "prompt", "prompt")
+          }
+        />
+      </section>
+    </>
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -277,6 +358,8 @@ export function AiConnectDialog({
 
         {url && !data?.signInRequired ? (
           <>
+            {isConnected ? promptSections : null}
+
             <section aria-labelledby={toolsHeadingId} className="space-y-3">
               <h3 id={toolsHeadingId} className="text-base font-bold">
                 {t("toolsHeading")}
@@ -358,11 +441,21 @@ export function AiConnectDialog({
                           </span>
                         </button>
                       ) : null}
-                      {/* 押した結果は面の外に置く。行ごとにそろえ、同じ行のほかの面を伸ばさない。 */}
-                      <div className="px-1 pt-1 pb-3 text-sm leading-6">
-                        <p aria-live="polite">{copyStatus(key)}</p>
+                      {/* 押した結果は、押したカードと 1 つの面にして続ける。行ごとにそろえ、同じ行のほかの面は伸ばさない。 */}
+                      <div
+                        className={
+                          isPicked
+                            ? "mb-3 rounded-b-xl bg-primary-soft px-3 pb-3 text-sm leading-6"
+                            : "pb-4"
+                        }
+                      >
+                        <p aria-live="polite">
+                          {isPicked ? copyStatus(key) : null}
+                        </p>
                         {isPicked ? (
-                          <p>{t("next", { text: tools(`${id}.next`) })}</p>
+                          <p className="font-bold">
+                            {t("next", { text: tools(`${id}.next`) })}
+                          </p>
                         ) : null}
                       </div>
                     </li>
@@ -371,84 +464,7 @@ export function AiConnectDialog({
               </ul>
             </section>
 
-            {listenRoomId ? (
-              <section aria-labelledby={listenHeadingId} className="space-y-3">
-                <div className="space-y-1">
-                  <h3 id={listenHeadingId} className="text-base font-bold">
-                    {t("listen.title")}
-                  </h3>
-                  <p className="text-sm leading-6">{t("listen.lead")}</p>
-                </div>
-                <ul className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
-                  {AI_LISTEN_TOOL_IDS.map((id) => {
-                    const name = tools(`${id}.name`);
-                    const key = `listen-${id}`;
-                    const command = aiListenCommand(
-                      id,
-                      t("listen.prompt", { roomId: listenRoomId }),
-                    );
-                    return (
-                      <li
-                        key={id}
-                        data-testid={`ai-listen-tool-${id}`}
-                        className="row-span-2 grid min-w-0 grid-rows-subgrid"
-                      >
-                        <button
-                          type="button"
-                          className={TILE}
-                          aria-label={t("listen.copy", { tool: name })}
-                          onClick={() =>
-                            void copy(key, command, id, "command", "listen")
-                          }
-                        >
-                          <span className="text-base font-bold">{name}</span>
-                          <span className={TILE_ACTION}>
-                            <Copy aria-hidden="true" />
-                            {t("listen.copyShort")}
-                          </span>
-                        </button>
-                        <p
-                          aria-live="polite"
-                          className="px-1 pt-1 pb-3 text-sm leading-6"
-                        >
-                          {copyStatus(key)}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <p className="text-sm leading-6 text-muted-foreground">
-                  {t("listen.next")}
-                </p>
-              </section>
-            ) : null}
-
-            <section className="space-y-2 rounded-xl bg-muted p-3">
-              <h3 className="text-base font-bold">{t("afterTitle")}</h3>
-              <p className="text-sm leading-6">{t("afterLead")}</p>
-              <PromptRow
-                text={t("prompt")}
-                label={t("copyPrompt")}
-                status={copyStatus("prompt")}
-                onCopy={() =>
-                  void copy("prompt", t("prompt"), null, "prompt", "prompt")
-                }
-              />
-              <PromptRow
-                text={t("roomPrompt")}
-                label={t("copyRoomPrompt")}
-                status={copyStatus("room-prompt")}
-                onCopy={() =>
-                  void copy(
-                    "room-prompt",
-                    t("roomPrompt"),
-                    null,
-                    "prompt",
-                    "prompt",
-                  )
-                }
-              />
-            </section>
+            {isConnected ? null : promptSections}
 
             <details data-testid="ai-connect-manual">
               <summary className="min-h-11 cursor-pointer py-2 text-base font-semibold">
@@ -565,7 +581,7 @@ function ToolName({ name, sub }: { name: string; sub: string }) {
   );
 }
 
-/** 頼む文と、それをコピーする操作。文は白い面に置き、コピーは枠のない文字のボタンにする。 */
+/** 頼む文と、それをコピーする操作。文は淡い面に置き、コピーは枠のない文字のボタンにする。 */
 function PromptRow({
   text,
   label,
@@ -578,13 +594,13 @@ function PromptRow({
   onCopy: () => void;
 }) {
   return (
-    <div className="space-y-1 rounded-lg bg-background px-3 py-2">
+    <div className="space-y-1 rounded-xl bg-muted px-3 py-2">
       <p className="text-sm leading-6">{text}</p>
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
           variant="ghost"
-          className="-ml-2 min-h-11 text-primary hover:text-primary-strong"
+          className="-ml-2 min-h-11 text-primary hover:bg-[color-mix(in_oklab,var(--muted),var(--foreground)_6%)] hover:text-primary-strong"
           onClick={onCopy}
         >
           <Copy aria-hidden="true" />

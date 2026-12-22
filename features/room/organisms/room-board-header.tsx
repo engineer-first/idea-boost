@@ -1645,56 +1645,51 @@ export function RoomBoardHeader({
                   )}
                 </div>
                 {currentMember ? (
-                  <>
-                    <MemberSelection
-                      name={
-                        onEditSelf
-                          ? t("renameMember", { name: currentMember.name })
-                          : currentMember.name
-                      }
-                      onSelect={
-                        !outcomePublished && onEditSelf
-                          ? () => {
-                              setRoomMenuOpen(false);
-                              onEditSelf();
-                            }
+                  <MemberSelection
+                    name={
+                      onEditSelf
+                        ? t("renameMember", { name: currentMember.name })
+                        : currentMember.name
+                    }
+                    onSelect={
+                      !outcomePublished && onEditSelf
+                        ? () => {
+                            setRoomMenuOpen(false);
+                            onEditSelf();
+                          }
+                        : undefined
+                    }
+                    disabled={isDisconnected || isLeaving}
+                    className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left"
+                  >
+                    <MemberAvatar
+                      name={currentMember.name}
+                      avatarId={currentMember.avatarId}
+                      color={currentMember.color}
+                      size={32}
+                      isMe
+                      isConnected={
+                        progress.progressRevision > 0
+                          ? progress.connectedUserIds.includes(
+                              currentMember.userId,
+                            )
                           : undefined
                       }
-                      disabled={isDisconnected || isLeaving}
-                      className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left"
-                    >
-                      <MemberAvatar
-                        name={currentMember.name}
-                        avatarId={currentMember.avatarId}
-                        color={currentMember.color}
-                        size={32}
-                        isMe
-                        isConnected={
-                          progress.progressRevision > 0
-                            ? progress.connectedUserIds.includes(
-                                currentMember.userId,
-                              )
-                            : undefined
-                        }
-                      />
-                      <span className="min-w-0 flex-1 break-words text-base font-medium">
-                        {currentMember.name}
-                      </span>
-                      {onEditSelf && !outcomePublished ? (
-                        <Pencil
-                          className="size-3 shrink-0 text-muted-foreground"
-                          aria-hidden
-                        />
-                      ) : null}
-                    </MemberSelection>
-                    <div
-                      aria-hidden="true"
-                      className="my-1 border-b border-border"
                     />
-                  </>
+                    <span className="min-w-0 flex-1 break-words text-base font-medium">
+                      {currentMember.name}
+                    </span>
+                    {onEditSelf && !outcomePublished ? (
+                      <Pencil
+                        className="size-3 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                    ) : null}
+                  </MemberSelection>
                 ) : null}
 
-                <div className="flex flex-col gap-1">
+                {/* まとまりは線でなく余白で分ける。 */}
+                <div className="mt-2 flex flex-col gap-1">
                   <div className="relative flex h-10 items-center px-2 pr-12 text-base">
                     {t("timerSound")}
                     <TimerSoundControl {...timerSoundControls} />
@@ -1796,7 +1791,7 @@ export function RoomBoardHeader({
                   {outcomePublished ? (
                     <Button
                       variant="ghost"
-                      className="h-10 w-full justify-start gap-3 px-2 font-normal"
+                      className="mt-3 h-10 w-full justify-start gap-3 px-2 font-normal"
                       asChild
                     >
                       <Link href="/home">{t("backHome")}</Link>
@@ -1805,7 +1800,7 @@ export function RoomBoardHeader({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="h-10 w-full justify-start gap-3 px-2 font-normal text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      className="mt-3 h-10 w-full justify-start gap-3 px-2 font-normal text-destructive hover:bg-destructive/10 hover:text-destructive"
                       disabled={isLeaving || isRemovingMember}
                       data-testid="leave-button"
                       onClick={() => {
