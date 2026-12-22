@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { CSSProperties } from "react";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import type { NoteStyle } from "@/contracts/note-style";
 import { StickyNote } from "@/features/notes";
@@ -8,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { decisionPickKey } from "../logic/board-ask";
 import { continuationStack } from "../logic/continuation-stack";
 import { outcomeNoteColor } from "../logic/outcome-note-colors";
+import styles from "./continuation-cards.module.css";
 
 export type ContinuationCardsProps = {
   continuation: RoomContinuation;
@@ -51,11 +53,13 @@ export function ContinuationCards({
   onSelect,
 }: ContinuationCardsProps) {
   const t = useTranslations("app.canvasContinuation");
+  const stack = continuationStack(continuation);
+  const hero = stack.at(-1);
   return (
     // biome-ignore lint/a11y/useSemanticElements: 板の上の札のまとまり。fieldset は入力欄のまとまりなので使わない。
     <div role="group" aria-label={t("cards")} data-testid="continuation-cards">
       {/* 後ろから順に描く（後に描いた札が手前）。 */}
-      {continuationStack(continuation).map((card) => {
+      {stack.map((card, index) => {
         const body = (
           <>
             <span className={LABEL_CLASS[card.role]}>
@@ -84,15 +88,25 @@ export function ContinuationCards({
             shape={noteStyle}
             width={card.width}
             // 軌跡の札は成果の台紙より手前、主役（決定の付箋は z-index 20）より後ろに置く。
-            className={cn("absolute", !idea && "z-10")}
-            style={{
-              left: card.x,
-              top: card.y,
-              // 本文が見込みより長く折り返したら、主役の札は下へ伸ばす。
-              height: idea ? "auto" : card.height,
-              minHeight: idea ? card.height : undefined,
-              rotate: card.tilt ? `${card.tilt}deg` : undefined,
-            }}
+            className={cn("absolute", !idea && ["z-10", styles.trail])}
+            style={
+              {
+                left: card.x,
+                top: card.y,
+                // 本文が見込みより長く折り返したら、主役の札は下へ伸ばす。
+                height: idea ? "auto" : card.height,
+                minHeight: idea ? card.height : undefined,
+                rotate: card.tilt ? `${card.tilt}deg` : undefined,
+                // 集めておく所は、主役の札の真ん中。手前の札（問い）から先に広げる。
+                ...(hero && !idea
+                  ? {
+                      "--gather-x": `${hero.x + (hero.width - card.width) / 2 - card.x}px`,
+                      "--gather-y": `${hero.y + (hero.height - card.height) / 2 - card.y}px`,
+                      "--spread-order": stack.length - 2 - index,
+                    }
+                  : {}),
+              } as CSSProperties
+            }
           >
             {onSelect ? (
               // 札は直せず消せない。押すと選ぶだけ（ほかの物と一緒に AI に頼む）。

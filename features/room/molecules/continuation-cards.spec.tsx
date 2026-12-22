@@ -91,3 +91,24 @@ it("選べるときは、決定の札を押して選び（Shift・⌘ で足す�
     "decision:2",
   );
 });
+
+it("課題と問いだけに、アイデアの後ろへ集める分と広がる順（問いが先）を持たせ、置く場所は変えない", () => {
+  render(<ContinuationCards continuation={continuation} noteStyle="sticky" />);
+  const [issue, question, idea] = [
+    ...screen
+      .getByRole("group", { name: "成果から引き継いだ決定" })
+      .querySelectorAll<HTMLElement>("[data-note-id]"),
+  ];
+  if (!issue || !question || !idea) throw new Error("札がありません");
+  const center = (card: HTMLElement) =>
+    Number.parseFloat(card.style.left) +
+    Number.parseFloat(card.style.width) / 2;
+  for (const card of [issue, question]) {
+    const shift = Number.parseFloat(card.style.getPropertyValue("--gather-x"));
+    expect(center(card) + shift).toBeCloseTo(center(idea));
+    expect(card.style.transform).toBe("");
+  }
+  expect(question.style.getPropertyValue("--spread-order")).toBe("0");
+  expect(issue.style.getPropertyValue("--spread-order")).toBe("1");
+  expect(idea.style.getPropertyValue("--gather-x")).toBe("");
+});
