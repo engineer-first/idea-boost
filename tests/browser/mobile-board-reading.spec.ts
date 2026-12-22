@@ -163,3 +163,23 @@ describe.skipIf(!includeMobile).each([
     );
   });
 });
+
+// 書くステップの接続の案内は、帯の下の 1 段に重ねる。下からヒントの枠の端をのぞかせない。
+describe.skipIf(!includeMobile).each([
+  [360, 740],
+  [390, 844],
+  [430, 932],
+])("%i×%i の書くステップ", (width, height) => {
+  test("接続の案内が、ヒントの枠を上下とも隠す", async () => {
+    await page.setViewportSize({ width, height });
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardlayout--reconnecting&viewMode=story`,
+    );
+    const notice = await box("board-connection-status");
+    const hint = await box("board-location-slot");
+    expect(notice.y).toBeLessThanOrEqual(hint.y + 0.5);
+    expect(notice.y + notice.height).toBeGreaterThanOrEqual(
+      hint.y + hint.height - 0.5,
+    );
+  });
+});
