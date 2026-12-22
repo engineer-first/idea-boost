@@ -83,6 +83,9 @@ describe.each(
     const food = page.getByTestId("board-note-map-food");
     await food.getByRole("button", { name: "付箋" }).click();
     const grow = await boxOf(food.getByRole("button", { name: "枝を伸ばす" }));
+    // 出ている＋は、縮んだままにならず 24px で見える。
+    expect(grow.width).toBeCloseTo(24, 0);
+    expect(grow.height).toBeCloseTo(24, 0);
     // ＋の真ん中と上下の端で、＋そのものが押される。
     for (const dy of [0, -grow.height / 2 + 2, grow.height / 2 - 2])
       expect(

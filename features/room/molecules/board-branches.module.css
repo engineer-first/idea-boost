@@ -101,7 +101,8 @@
   width: 24px;
   height: 24px;
   padding: 0;
-  transform: translateY(-50%);
+  /* transform で書くと、本番用に固めるとき下の scale と 1 つにまとめられ、scale: 1 に戻しても 0.6 が残る。 */
+  translate: 0 -50%;
   border: 1px solid var(--ib-color-line);
   border-radius: var(--ib-rounded-full);
   background: var(--ib-color-surface);
