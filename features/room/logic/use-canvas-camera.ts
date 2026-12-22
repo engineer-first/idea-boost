@@ -854,8 +854,13 @@ export function useCanvasCamera({
   }, [baseZoom, fitViewport, setCameraImmediately, viewportRef]);
 
   // 範囲（書いている付箋・キーで選んだ付箋）が見えなければ、倍率を変えずに見える所まで寄せる。
+  // surroundings（決めた付箋のグループの名前）を渡したときだけ、一緒に入る所まで引くことがある。
   const revealBounds = useCallback(
-    (bounds: CanvasBounds, margin = CANVAS_REVEAL_MARGIN): void => {
+    (
+      bounds: CanvasBounds,
+      margin = CANVAS_REVEAL_MARGIN,
+      surroundings?: CanvasBounds,
+    ): void => {
       const element = viewportRef.current;
       if (!element || panRef.current || gestureBlockedRef.current) return;
       const size = viewportSize(element);
@@ -866,10 +871,13 @@ export function useCanvasCamera({
         size,
         getFitInsetsRef.current?.(element),
         margin,
+        surroundings,
       );
       if (!next) return;
       hasFitRef.current = true;
+      const zoomChanged = next.zoom !== cameraRef.current.zoom;
       moveCameraSmoothly({ camera: next });
+      if (zoomChanged) onZoomChangeRef.current?.(next.zoom);
     },
     [moveCameraSmoothly, viewportRef],
   );

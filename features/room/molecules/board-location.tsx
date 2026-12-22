@@ -139,12 +139,12 @@ export function BoardLocation({
   if (phase.kind === "free") return null;
   if (actionOnly)
     return action ? (
-      <div className={styles.slot} data-testid="board-location-slot">
-        <div className={`${styles.card} board-hud`} data-state="compact">
-          <div className={`${styles.row} h-full`}>
-            <span className={styles.action}>{action}</span>
-          </div>
-        </div>
+      // 右端の「…」（board-control-hud）と同じ枠・角丸・大きさにして、1 段の両端でそろえる。
+      <div
+        className="board-hud pointer-events-auto relative flex shrink-0 rounded-xl border border-border bg-background p-1 shadow-tool"
+        data-testid="board-location-slot"
+      >
+        {action}
       </div>
     ) : null;
   return (

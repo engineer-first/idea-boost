@@ -177,6 +177,8 @@ export const Phase1Step3: Story = {
       onClose: () => {},
       onApply: () => {},
     },
+    // スマホ縦で同じ段に並ぶ、左下のコメントの道具も出す。
+    onNoteCommentAdd: () => {},
   },
 };
 // 発表用（URL に ?demo）の「デモの付箋」を並べた、下中央の操作がいちばん多い 1-3。

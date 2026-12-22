@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { userEvent, within } from "storybook/test";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
+import { BoardHintButton } from "./board-hint-button";
 import { BoardLocation } from "./board-location";
 
 const meta = {
@@ -57,5 +58,19 @@ export const CompletedPhase: Story = {
     await userEvent.click(
       within(context.canvasElement).getByRole("tab", { name: /課題/ }),
     );
+  },
+};
+
+// スマホ縦の上の帯の下。右端の「…」と同じ枠に、ヒントのボタンだけを入れる。
+export const ActionOnly: Story = {
+  args: {
+    actionOnly: true,
+    action: (
+      <BoardHintButton
+        message="思いついたアイデアを、1枚に1つずつ書こう。"
+        hasGuide={() => true}
+        onOpenGuide={() => {}}
+      />
+    ),
   },
 };

@@ -55,7 +55,7 @@ export function BoardHintButton({
         aria-haspopup="dialog"
         aria-expanded={open}
         data-testid="board-hint-button"
-        className="pointer-events-auto relative h-auto shrink-0 rounded-none rounded-r-full border-0 border-l border-border pr-3 pl-2.5"
+        className="relative h-10 w-8 shrink-0 p-0"
         onClick={() => {
           setGuideAvailable(hasGuide());
           setOpen(true);
@@ -68,7 +68,7 @@ export function BoardHintButton({
           <span
             aria-hidden="true"
             data-testid="board-hint-unseen"
-            className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary"
+            className="absolute top-1 right-0.5 size-2 rounded-full bg-primary"
           />
         ) : null}
       </Button>

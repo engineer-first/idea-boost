@@ -385,6 +385,76 @@ describe("cameraRevealingBounds", () => {
     // 上端 -150（画面）が 60 + 20 に来る。
     expect(next).toEqual({ x: 0, y: 230, zoom: 0.5 });
   });
+
+  describe("一緒に見せたい周りがあるとき", () => {
+    const phone = { width: 400, height: 700 };
+    const insets = { top: 200, right: 0, bottom: 60, left: 0 };
+    const note = { x: 100, y: 300, width: 200, height: 160 };
+
+    it("今の倍率で入るなら、倍率を変えずに周りまで見える所へ寄せる", () => {
+      expect(
+        cameraRevealingBounds(
+          note,
+          { x: 0, y: -100, zoom: 1 },
+          phone,
+          insets,
+          8,
+          {
+            x: 90,
+            y: 260,
+            width: 120,
+            height: 32,
+          },
+        ),
+      ).toEqual({ x: 0, y: -52, zoom: 1 });
+    });
+
+    it("今の倍率で入らなければ、両方が見える所まで引く", () => {
+      const next = cameraRevealingBounds(note, camera, phone, insets, 8, {
+        x: -200,
+        y: 260,
+        width: 120,
+        height: 32,
+      });
+      if (!next) throw new Error("寄せていない");
+      // 幅 500 を、左右 8 を空けた 384 に収める。
+      expect(next.zoom).toBeCloseTo(384 / 500);
+      expect(next.x + -200 * next.zoom).toBeCloseTo(8);
+      expect(next.x + 300 * next.zoom).toBeCloseTo(392);
+      expect(next.y + 260 * next.zoom).toBeGreaterThanOrEqual(208 - 0.001);
+      expect(next.y + 460 * next.zoom).toBeLessThanOrEqual(632 + 0.001);
+    });
+
+    it("ピンチで寄っていても、字が読める大きさまでなら引いて両方を見せる", () => {
+      const next = cameraRevealingBounds(
+        note,
+        { x: -100, y: -200, zoom: 1.6 },
+        phone,
+        insets,
+        8,
+        { x: -200, y: 260, width: 120, height: 32 },
+      );
+      expect(next?.zoom).toBeCloseTo(384 / 500);
+    });
+
+    it("もう小さく見ているときは、それ以上引かない", () => {
+      const small = { x: 0, y: 0, zoom: 0.4 };
+      const next = cameraRevealingBounds(note, small, phone, insets, 8, {
+        x: -900,
+        y: 260,
+        width: 120,
+        height: 32,
+      });
+      expect(next?.zoom).toBe(0.4);
+    });
+
+    it("付箋の字が読めないほど引くことになるなら、周りをあきらめて範囲だけを見せる", () => {
+      const far = { x: -900, y: 260, width: 120, height: 32 };
+      expect(
+        cameraRevealingBounds(note, camera, phone, insets, 8, far),
+      ).toBeNull();
+    });
+  });
 });
 
 describe("steppedCanvasZoom（＋／−で寄せるきりのいい倍率）", () => {
