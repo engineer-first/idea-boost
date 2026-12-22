@@ -4498,7 +4498,7 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
       expect.objectContaining({ content: "1枚目の本文" }),
     );
     expect(composer).toBeEnabled();
-    expect(composer).toHaveValue("1枚目の本文");
+    expect(composer).toHaveValue("");
     act(() =>
       socket.simulateServerMessage({
         type: "note:inserted",
