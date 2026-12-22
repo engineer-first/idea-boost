@@ -523,6 +523,21 @@ export function PrdSectionEditor({
     });
   }, [slashFrom]);
 
+  // 一覧が開いている間の Esc は、一覧だけを閉じる。全画面の窓は入力欄より先に Esc を受けて閉じるので、それより前で受ける。
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const view = viewRef.current;
+      if (event.key !== "Escape" || event.isComposing || !view?.hasFocus)
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      view.dispatch({ effects: closePrdSlash.of(null) });
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [open]);
+
   // 入力欄に、開いている一覧と選んでいる項目を読み上げ用に結びつける。
   const activeItem = open ? items[Math.min(active, items.length - 1)] : null;
   // textbox には aria-expanded を付けられないので、aria-controls と aria-activedescendant でたどる。
