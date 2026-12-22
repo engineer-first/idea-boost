@@ -26,6 +26,7 @@ import {
   fitCanvasCamera,
   getCanvasGridStyle,
   getDefaultCanvasCamera,
+  isCanvasBoundsVisible,
   screenToWorld,
   stepCameraToward,
   steppedCanvasZoom,
@@ -83,6 +84,9 @@ type UseCanvasCameraArgs = {
   initialFitAreas?: readonly CanvasFitArea[] | null;
   // initialFitAreas を、全体ではなく画面の幅いっぱいに合わせる（スマホ縦の成果）。縦に入りきらなければ上端から見せる。
   initialFitToWidth?: boolean;
+  // 今の盤面（フェーズ）。変わると付箋が入れ替わる。前の盤面で寄った位置に新しい盤面の付箋が
+  // 1 枚も見えないときだけ、付箋が見える所へ合わせ直す。省けば、ずっと同じ盤面として扱う。
+  boardKey?: string;
   // ユーザーがキャンバスを手動で移動し始めたときに通知する。
   onManualPanStart?: () => void;
   // ユーザー自身によるズーム変更後の倍率を通知する。
@@ -350,6 +354,7 @@ export function useCanvasCamera({
   extraFitAreas = NO_FIT_AREAS,
   initialFitAreas,
   initialFitToWidth = false,
+  boardKey,
   temporaryView = false,
   panOnBackground = false,
   selectedNoteIds,
@@ -404,6 +409,9 @@ export function useCanvasCamera({
   onZoomChangeRef.current = onZoomChange;
   const hasDefaultedRef = useRef(false);
   const hasFitRef = useRef(false);
+  const boardKeyRef = useRef(boardKey);
+  // 前の盤面のカメラのまま、新しい盤面の付箋が見えるかをまだ確かめていない間だけ true。
+  const isCarriedOverRef = useRef(false);
   // 入った直後に決めた範囲へ合わせたカメラと、そのときの大きさ。まだ動かしていない間だけ合わせ直す。
   const initialFitRef = useRef<{
     camera: CanvasCamera;
@@ -992,6 +1000,17 @@ export function useCanvasCamera({
     hasFitIdeaMap: boolean;
     wasIdeaMapFit: boolean;
   } | null>(null);
+  useLayoutEffect(() => {
+    if (boardKey === undefined || boardKeyRef.current === boardKey) return;
+    const isFirstBoard = boardKeyRef.current === undefined;
+    boardKeyRef.current = boardKey;
+    if (isFirstBoard) return;
+    isCarriedOverRef.current = true;
+    hasFitRef.current = false;
+    initialFitRef.current = null;
+    // 書き足しの途中で盤面が変わったら、戻したカメラも前の盤面のものとして扱う。
+    if (savedViewRef.current) savedViewRef.current.hasFit = false;
+  }, [boardKey]);
   useLayoutEffect(() => {
     if (temporaryView) {
       if (!savedViewRef.current)
@@ -1644,6 +1663,46 @@ export function useCanvasCamera({
     if (!element) return;
     const size = viewportSize(element);
     if (!size) return;
+    if (isCarriedOverRef.current && (hasFitRef.current || notes.length > 0)) {
+      isCarriedOverRef.current = false;
+      const insets = getFitInsetsRef.current?.(element);
+      // 自分で動かした後か、付箋が 1 枚でも見えていれば、カメラを保つ。
+      const next =
+        hasFitRef.current ||
+        notes.some((note) =>
+          isCanvasBoundsVisible(
+            {
+              x: note.x,
+              y: note.y,
+              width: NOTE_WIDTH,
+              height: getNoteHeight(note.content, note.fontSize),
+            },
+            cameraRef.current,
+            size,
+            insets,
+          ),
+        )
+          ? null
+          : initialFitCamera(
+              notes,
+              NO_FIT_AREAS,
+              false,
+              size,
+              insets,
+              baseZoom,
+              readableZoomRef.current,
+            );
+      if (next) setCameraImmediately(next);
+      hasFitRef.current = true;
+      hasDefaultedRef.current = true;
+      return;
+    }
+    // 新しい盤面がまだ空の間は、確かめるのを付箋が届くまで待つ。
+    if (
+      isCarriedOverRef.current &&
+      (hasDefaultedRef.current || initialFitAreas || extraFitAreas.length > 0)
+    )
+      return;
     if (initialFitAreas === null) return;
     const firstNotes = initialFitAreas ? NO_NOTES : notes;
     const firstAreas = initialFitAreas ?? extraFitAreas;

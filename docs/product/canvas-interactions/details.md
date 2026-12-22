@@ -388,7 +388,7 @@
 - **入力**: Escape、pointercancel、capture喪失、window blur、切断、工程/役割変更
 - **主体・工程**: 全参加者
 - **対象・前提**: 現在進行中のジェスチャー、保留操作
-- **結果**: MUST pointer capture/Space保持/dragging cursor/previewを解放。pointerup前のtransactionは破棄し履歴なしで最新確定状態へ戻す。pointerup送信後は要求結果が不明なpendingであり、Escape/切断だけでserverのcommitを取り消したと表示しない。工程変更時は選択・採用待ち・投票印・本文編集を終了し、カメラ/基本ツールを保つ。
+- **結果**: MUST pointer capture/Space保持/dragging cursor/previewを解放。pointerup前のtransactionは破棄し履歴なしで最新確定状態へ戻す。pointerup送信後は要求結果が不明なpendingであり、Escape/切断だけでserverのcommitを取り消したと表示しない。工程変更時は選択・採用待ち・投票印・本文編集を終了し、カメラ/基本ツールを保つ。ただしフェーズが変わって付箋が入れ替わり、保ったカメラに新しい盤面の付箋が1枚も見えない時だけ、付箋が見える所へ合わせ直す（自分で動かした後は合わせ直さない）。
 - **取消**: 再接続で自動的にdrag/share/adoptを再開しない。本人が再操作する。
 - **失敗**: 曖昧なackを成功扱いしない。未送信本文の回復は既存autosave/draft機構で別に扱う。
 - **同時操作**: 他者の確定更新を旧ローカルsnapshotで巻き戻さない。
