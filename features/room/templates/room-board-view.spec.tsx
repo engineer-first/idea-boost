@@ -1727,7 +1727,7 @@ describe("マイ付箋の追加ショートカット", () => {
     },
   );
 
-  it("作成待ちは入力欄を有効のまま保ち、入力を予約しない", () => {
+  it("作成待ちに Enter した本文は、前の付箋の作成が終わってから 1 枚の付箋として送る", () => {
     const { props, rerender } = setup({
       phase: buildPhaseStep(1),
       noteCreationPending: true,
@@ -1736,9 +1736,12 @@ describe("マイ付箋の追加ショートカット", () => {
     expect(composer).toBeEnabled();
     fireEvent.change(composer, { target: { value: "待機中に書いた本文" } });
     fireEvent.keyDown(composer, { key: "Enter" });
-    rerender(<TestBoardView {...props} noteCreationPending={false} />);
     expect(props.onAddPrivateNote).not.toHaveBeenCalled();
-    expect(composer).toHaveValue("待機中に書いた本文");
+    expect(composer).toHaveValue("");
+    rerender(<TestBoardView {...props} noteCreationPending={false} />);
+    expect(props.onAddPrivateNote).toHaveBeenCalledExactlyOnceWith(
+      "待機中に書いた本文",
+    );
   });
 });
 

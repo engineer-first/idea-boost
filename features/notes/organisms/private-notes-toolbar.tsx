@@ -453,10 +453,41 @@ export function PrivateNotesToolbar({
   const composerHelpId = useId();
   const noteListId = useId();
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  // 入力欄は Enter のたびに空ける。保存は 1 枚ずつなので、返事を待つ文と、続けて Enter した文を控える。
   const pendingComposerCreationRef = useRef<{
     operationId: string;
     content: string;
+    knownNoteIds: ReadonlySet<string>;
   } | null>(null);
+  const queuedComposerNotesRef = useRef<
+    { content: string; context: string | undefined }[]
+  >([]);
+  const wasCreationPendingRef = useRef(noteCreationPending);
+  const createdFromComposerRef = useRef<string | null>(null);
+  // 日本語を変換している間に保存できなかった文。変換を壊さないよう、変換が終わってから欄に戻す。
+  const unsavedContentsRef = useRef<string[]>([]);
+  const flushUnsavedContents = useCallback(() => {
+    const unsaved = unsavedContentsRef.current;
+    if (unsaved.length === 0 || composerComposingRef.current) return;
+    unsavedContentsRef.current = [];
+    // 書き始めた次の文を消さず、前の文とつながらないよう行を分ける。
+    setComposerValue((value) =>
+      [...unsaved, ...(value ? [value] : [])].join("\n"),
+    );
+  }, []);
+  const sendComposerNote = useCallback(
+    (content: string): boolean => {
+      const operationId = onAdd(content);
+      if (!operationId) return false;
+      pendingComposerCreationRef.current = {
+        operationId,
+        content,
+        knownNoteIds: new Set(notes.map((note) => note.id)),
+      };
+      return true;
+    },
+    [notes, onAdd],
+  );
   const pendingCreationFocusRef = useRef<{
     operationId: string;
     generation: number;
@@ -564,28 +595,29 @@ export function PrivateNotesToolbar({
         !composerValue.trim() ||
         disabled ||
         !canCreateNote ||
-        editingDisabled ||
-        noteCreationPending
+        editingDisabled
       )
         return;
-      const operationId = onAdd(composerValue);
-      if (!operationId) return;
+      if (noteCreationPending || pendingComposerCreationRef.current)
+        queuedComposerNotesRef.current.push({
+          content: composerValue,
+          context: noteCreationFocusContext,
+        });
+      else if (!sendComposerNote(composerValue)) return;
       const voiceText = composerVoiceTextRef.current;
       composerVoiceTextRef.current = null;
       if (voiceText !== null && composerValue.includes(voiceText))
         void captureAnalyticsEvent("voice_input_note_added", {});
-      pendingComposerCreationRef.current = {
-        operationId,
-        content: composerValue,
-      };
+      setComposerValue("");
     },
     [
       canCreateNote,
       composerValue,
       disabled,
       editingDisabled,
+      noteCreationFocusContext,
       noteCreationPending,
-      onAdd,
+      sendComposerNote,
     ],
   );
 
@@ -917,20 +949,66 @@ export function PrivateNotesToolbar({
   }, [isWritingCollapsed]);
 
   useLayoutEffect(() => {
+    const settled = wasCreationPendingRef.current && !noteCreationPending;
+    wasCreationPendingRef.current = noteCreationPending;
     const pending = pendingComposerCreationRef.current;
-    if (!pending || pending.operationId !== noteCreationReceipt?.operationId)
-      return;
-    const inserted = notes.find(
-      (note) => note.id === noteCreationReceipt.noteId,
-    );
-    if (!inserted) return;
-    pendingComposerCreationRef.current = null;
-
-    const composer = composerRef.current;
-    if (composer?.value.startsWith(pending.content)) {
-      setComposerValue(composer.value.slice(pending.content.length));
+    if (pending && pending.operationId === noteCreationReceipt?.operationId) {
+      pendingComposerCreationRef.current = null;
+      createdFromComposerRef.current = noteCreationReceipt.noteId;
+    } else if (pending && settled) {
+      pendingComposerCreationRef.current = null;
+      // 返事だけ届かなかったときは、つなぎ直した後の一覧に付箋がある。二重に書かせない。
+      const saved = notes.some(
+        (note) =>
+          !pending.knownNoteIds.has(note.id) &&
+          note.content.trim() === pending.content.trim(),
+      );
+      if (!saved) {
+        unsavedContentsRef.current.push(
+          pending.content,
+          ...queuedComposerNotesRef.current.map(({ content }) => content),
+        );
+        queuedComposerNotesRef.current = [];
+      }
     }
 
+    const queued = queuedComposerNotesRef.current;
+    const next = queued[0];
+    if (next && !noteCreationPending && !pendingComposerCreationRef.current) {
+      const sent =
+        !disabled &&
+        canCreateNote &&
+        !editingDisabled &&
+        // 書いた後にステップが変わったら、別のステップの付箋にしない。
+        next.context === noteCreationFocusContext &&
+        sendComposerNote(next.content);
+      if (sent) queued.shift();
+      else
+        unsavedContentsRef.current.push(
+          ...queued.splice(0).map(({ content }) => content),
+        );
+    }
+    flushUnsavedContents();
+  }, [
+    notes,
+    noteCreationPending,
+    noteCreationReceipt,
+    noteCreationFocusContext,
+    disabled,
+    canCreateNote,
+    editingDisabled,
+    sendComposerNote,
+    flushUnsavedContents,
+  ]);
+
+  useLayoutEffect(() => {
+    const createdId = noteCreationReceipt?.noteId;
+    if (!createdId || createdFromComposerRef.current !== createdId) return;
+    const inserted = notes.find((note) => note.id === createdId);
+    if (!inserted) return;
+    createdFromComposerRef.current = null;
+
+    const composer = composerRef.current;
     const scrollContainer = scrollContainerRef.current;
     if (composer && scrollContainer && document.activeElement === composer) {
       const card = Array.from(
@@ -1019,6 +1097,7 @@ export function PrivateNotesToolbar({
         }}
         onCompositionEnd={() => {
           composerComposingRef.current = false;
+          flushUnsavedContents();
           // マイクを出すのは端末内の認識を持つ Chromium 系だけで、変換を確定した input は
           // compositionend より前に届く。待たせず足しても確定した文の後ろに並ぶ。
           flushPendingVoiceTexts();
@@ -1026,6 +1105,7 @@ export function PrivateNotesToolbar({
         onBlur={() => {
           // 変換を終えずに離れたとき（compositionend が来ない）も、待たせた声の文を足す。
           composerComposingRef.current = false;
+          flushUnsavedContents();
           flushPendingVoiceTexts();
         }}
         onKeyDown={handleComposerKeyDown}

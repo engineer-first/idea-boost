@@ -1731,7 +1731,7 @@ describe("追加執筆のマイ付箋", () => {
     fireEvent.keyDown(composer, { key: "Enter" });
 
     expect(onAdd).toHaveBeenCalledExactlyOnceWith(content);
-    expect(composer).toHaveValue(content);
+    expect(composer).toHaveValue("");
 
     view.rerender(
       <PrivateNotesToolbar
@@ -1895,7 +1895,7 @@ describe("追加執筆のマイ付箋", () => {
     expect(composer).toHaveValue("次に書いた本文");
     expect(composer).toHaveFocus();
   });
-  it("作成待ちに追記した本文から送信済みの部分だけを応答時に除く", () => {
+  it("作成待ちに書いた次の本文は、応答後のEnterで送信済みの本文とつながらない付箋になる", () => {
     const options = props();
     const onAdd = vi
       .fn()
@@ -1911,7 +1911,7 @@ describe("追加執筆のマイ付箋", () => {
     fireEvent.change(composer, { target: { value: sentContent } });
     fireEvent.keyDown(composer, { key: "Enter" });
     fireEvent.change(composer, {
-      target: { value: `${sentContent}${nextContent}` },
+      target: { value: nextContent },
     });
 
     view.rerender(
@@ -1934,6 +1934,121 @@ describe("追加執筆のマイ付箋", () => {
     expect(composer).toHaveProperty("selectionStart", nextContent.length);
     fireEvent.keyDown(composer, { key: "Enter" });
     expect(onAdd).toHaveBeenNthCalledWith(2, nextContent);
+  });
+  describe("続けて Enter したとき", () => {
+    // 保存の返事を、テストが決めた時に 1 枚ずつ返す。
+    function setup() {
+      const options = props();
+      const saved: ReturnType<typeof buildNote>[] = [];
+      const sent: string[] = [];
+      let pending = false;
+      let receipt: { operationId: string; noteId: string } | undefined;
+      let phase = "1-1";
+      const onAdd = vi.fn((content?: string) => {
+        if (pending) return null;
+        pending = true;
+        receipt = undefined;
+        sent.push(content ?? "");
+        return `addition-${sent.length}`;
+      });
+      const ui = () => (
+        <PrivateNotesToolbar
+          {...options}
+          notes={[...saved]}
+          onAdd={onAdd}
+          noteCreationPending={pending}
+          noteCreationReceipt={receipt}
+          noteCreationFocusContext={phase}
+        />
+      );
+      const view = render(ui());
+      const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+      composer.focus();
+      const settle = (result: "saved" | "failed" | "lost") => {
+        const id = `created-${sent.length}`;
+        if (result !== "failed")
+          saved.push(
+            buildNote({ id, visibility: "private", content: sent.at(-1) }),
+          );
+        pending = false;
+        if (result === "saved")
+          receipt = { operationId: `addition-${sent.length}`, noteId: id };
+        view.rerender(ui());
+        // 次の付箋を送ったら、返事待ちに戻る。
+        view.rerender(ui());
+      };
+      const write = (value: string) => {
+        fireEvent.change(composer, { target: { value } });
+        fireEvent.keyDown(composer, { key: "Enter" });
+        view.rerender(ui());
+      };
+      return {
+        composer,
+        sent,
+        settle,
+        write,
+        movePhase: () => {
+          phase = "1-2";
+        },
+      };
+    }
+
+    it("保存の返事を待つ間の Enter も、書いた順に 1 枚ずつ付箋にする", () => {
+      const { composer, sent, settle, write } = setup();
+      for (const content of ["1 枚目", "2 枚目", "3 枚目"]) {
+        write(content);
+        expect(composer).toHaveValue("");
+      }
+      expect(sent).toEqual(["1 枚目"]);
+      settle("saved");
+      expect(sent).toEqual(["1 枚目", "2 枚目"]);
+      settle("saved");
+      settle("saved");
+      expect(sent).toEqual(["1 枚目", "2 枚目", "3 枚目"]);
+      expect(composer).toHaveValue("");
+      expect(composer).toHaveFocus();
+    });
+
+    it("保存に失敗したら、続けて書いた文も書きかけの文も消さず、行を分けて欄に戻す", () => {
+      const { composer, sent, settle, write } = setup();
+      write("1 枚目");
+      write("2 枚目");
+      fireEvent.change(composer, { target: { value: "書きかけ" } });
+      settle("failed");
+      expect(sent).toEqual(["1 枚目"]);
+      expect(composer).toHaveValue("1 枚目\n2 枚目\n書きかけ");
+    });
+
+    it("変換中に保存の失敗が届いたら、変換が終わってから欄に戻す", () => {
+      const { composer, settle, write } = setup();
+      write("1 枚目");
+      fireEvent.compositionStart(composer);
+      fireEvent.change(composer, { target: { value: "へんかん" } });
+      settle("failed");
+      expect(composer).toHaveValue("へんかん");
+      fireEvent.change(composer, { target: { value: "変換" } });
+      fireEvent.compositionEnd(composer);
+      expect(composer).toHaveValue("1 枚目\n変換");
+    });
+
+    it("返事だけ届かず付箋は保存されていたら、同じ文を欄に戻さず、続きを送る", () => {
+      const { composer, sent, settle, write } = setup();
+      write("1 枚目");
+      write("2 枚目");
+      settle("lost");
+      expect(sent).toEqual(["1 枚目", "2 枚目"]);
+      expect(composer).toHaveValue("");
+    });
+
+    it("待っている間にステップが変わったら、別のステップの付箋にせず欄に戻す", () => {
+      const { composer, movePhase, sent, settle, write } = setup();
+      write("1 枚目");
+      write("2 枚目");
+      movePhase();
+      settle("saved");
+      expect(sent).toEqual(["1 枚目"]);
+      expect(composer).toHaveValue("2 枚目");
+    });
   });
   it.each(["", " \n\t "])(
     "空欄・空白だけの本文では付箋を作らない: %j",
