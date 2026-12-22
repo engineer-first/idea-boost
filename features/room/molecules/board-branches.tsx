@@ -2,7 +2,12 @@
 
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
+import {
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+} from "react";
 import { Hint } from "@/components/ui/tooltip";
 import {
   type BoardBranch,
@@ -334,6 +339,16 @@ function branchColors(branches: readonly BoardBranch[]): Map<string, number> {
   return colors;
 }
 
+/**
+ * たたむボタンを指している間、その付箋の＋を出したままにする。ボタンは付箋の外にあり、上へ動くと
+ * 付箋を指していない扱いになるため、付箋に印を付けて board-branches.module.css の :hover と同じに扱う。
+ */
+function holdGrowHandle(noteId: string, held: boolean) {
+  document
+    .querySelector(`[data-board-note-id="${CSS.escape(noteId)}"]`)
+    ?.toggleAttribute("data-grow-held", held);
+}
+
 /** 子のある付箋の、たたむボタンを載せる側。根で左右の両方に子があるときは右の結び目に載せる。 */
 function toggleSidesOf(
   branches: readonly BoardBranch[],
@@ -372,6 +387,19 @@ export function BoardBranchToggles({
   const t = useTranslations("app.freeBoard.branch");
   const parents = new Set(branches.map((branch) => branch.parentId));
   const toggles = notes.filter((note) => parents.has(note.id));
+  // 指している間にボタンが消える（ほかの人が子を消した）と、離れた知らせが来ない。印を残さない。
+  const heldRef = useRef<string | null>(null);
+  const hold = (noteId: string | null) => {
+    if (heldRef.current !== null) holdGrowHandle(heldRef.current, false);
+    if (noteId !== null) holdGrowHandle(noteId, true);
+    heldRef.current = noteId;
+  };
+  const heldGone = !toggles.some((note) => note.id === heldRef.current);
+  useEffect(() => {
+    if (!heldGone || heldRef.current === null) return;
+    holdGrowHandle(heldRef.current, false);
+    heldRef.current = null;
+  });
   if (toggles.length === 0) return null;
   const colors = colorful ? branchColors(branches) : null;
   const toggleSide = toggleSidesOf(branches, left);
@@ -401,6 +429,8 @@ export function BoardBranchToggles({
                 ...lineColorStyle(parentColor(colors, branches, note.id)),
                 ...(animate ? MIND_MAP_MOTION_STYLE : {}),
               }}
+              onPointerEnter={() => hold(note.id)}
+              onPointerLeave={() => hold(null)}
               onClick={() => onToggle(note.id)}
             >
               {isCollapsed ? <span aria-hidden="true">{count}</span> : null}

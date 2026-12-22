@@ -46,6 +46,32 @@ describe("フリーボードの枝", () => {
     ).toBe(`${16 + 80 + BRANCH_KNOT}px`);
   });
 
+  it("たたむボタンを指している間だけ付箋に印を付け、指したままボタンが消えても残さない", () => {
+    const board = (shown: typeof branches) => (
+      <>
+        <div data-board-note-id="root" data-testid="host" />
+        <BoardBranchToggles
+          notes={notes}
+          branches={shown}
+          collapsed={new Set()}
+          onToggle={vi.fn()}
+        />
+      </>
+    );
+    const { rerender } = render(board(branches));
+    const host = screen.getByTestId("host");
+    const toggle = screen.getAllByRole("button", { name: "枝をたたむ" })[0];
+    fireEvent.pointerEnter(toggle);
+    expect(host).toHaveAttribute("data-grow-held");
+    rerender(board(branches));
+    expect(host).toHaveAttribute("data-grow-held");
+    fireEvent.pointerLeave(toggle);
+    expect(host).not.toHaveAttribute("data-grow-held");
+    fireEvent.pointerEnter(toggle);
+    rerender(board([]));
+    expect(host).not.toHaveAttribute("data-grow-held");
+  });
+
   it("線は親の付箋の端から結び目まで真っすぐ出て、そこから子の付箋の端まで切れずに続く", () => {
     const { container } = render(
       <BoardBranchLines notes={notes} branches={branches} />,
