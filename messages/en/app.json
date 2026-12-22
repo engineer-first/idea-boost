@@ -2390,7 +2390,6 @@
   },
   "outcomeMap": {
     "title": "Summary map",
-    "lead": "The path from the selected challenge to the question and the idea. Open a branch to see the other options.",
     "copyMarkdown": "Copy as Markdown",
     "copied": "Copied. Paste it into your notes or your own AI.",
     "copyFailed": "Could not copy. Select the text below and copy it.",

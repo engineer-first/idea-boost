@@ -45,6 +45,12 @@ export type RoomOutcomeViewProps = {
 /** 段の下の「次の一歩と検証の道具」を開いたかを、このブラウザに覚えておく。 */
 const TOOLS_OPEN_KEY = "ib:outcome-tools-open";
 
+/** 主役の文字の大きさ。短いほど大きくし、長い文で保存・共有の操作を下へ追いやらない。 */
+function ideaSize(idea: string | undefined): "l" | "m" | "s" {
+  const length = idea?.length ?? 0;
+  return length <= 40 ? "l" : length <= 90 ? "m" : "s";
+}
+
 export function RoomOutcomeView({
   outcome,
   connected = false,
@@ -218,8 +224,45 @@ export function RoomOutcomeView({
           aria-label={t("steps.idea")}
           className={`${styles.decisions} ${styles.section}`}
         >
-          {/* 決めた課題と問いは、開かなくても採用したアイデアの上に順に見せる。 */}
-          {cards.length > 0 ? (
+          <StickyNote
+            noteId="outcome-idea"
+            color={OUTCOME_NOTE_COLORS.idea}
+            decisionPresentation="reference"
+            isDecided={canExport}
+            decidedLook="stamp"
+            stampSize="large"
+            className={styles.adopted}
+            style={{ width: "100%", height: "auto" }}
+          >
+            <div className={styles.noteContent}>
+              <h2>{t("adoptedIdea")}</h2>
+              <p data-size={ideaSize(outcome?.idea)}>
+                {!available && (
+                  <>
+                    <span>{t("unconfirmed")}</span>
+                    {"\n"}
+                  </>
+                )}
+                {outcome?.idea ?? t("unknown")}
+              </p>
+            </div>
+          </StickyNote>
+          {available && outcome ? (
+            <>
+              <section className={styles.export}>
+                <h2>{t("save")}</h2>
+                <OutcomeExportActions
+                  outcome={outcome}
+                  nextSteps={nextSteps}
+                  onExportSuccess={onExportSuccess}
+                  onExportFailure={onExportFailure}
+                />
+              </section>
+              <OutcomeMap outcome={outcome} alternatives={mapAlternatives} />
+            </>
+          ) : null}
+          {/* まとめマップを出せない間（切断など）も、決めた課題と問いは見せておく。 */}
+          {!canExport && cards.length > 0 ? (
             <div className={styles.contextNotes}>
               {cards.map(({ label, key, color }) => (
                 <StickyNote
@@ -246,45 +289,11 @@ export function RoomOutcomeView({
               ))}
             </div>
           ) : null}
-          <StickyNote
-            noteId="outcome-idea"
-            color={OUTCOME_NOTE_COLORS.idea}
-            decisionPresentation="reference"
-            className={styles.adopted}
-            style={{ width: "100%", height: "auto" }}
-          >
-            <div className={styles.noteContent}>
-              <h2>{t("adoptedIdea")}</h2>
-              <p>
-                {!available && (
-                  <>
-                    <span>{t("unconfirmed")}</span>
-                    {"\n"}
-                  </>
-                )}
-                {outcome?.idea ?? t("unknown")}
-              </p>
-            </div>
-          </StickyNote>
-          {available && outcome ? (
-            <OutcomeMap outcome={outcome} alternatives={mapAlternatives} />
-          ) : null}
         </section>
         {mockup ? (
           <div ref={mockupSection} tabIndex={-1} className={styles.section}>
             {mockup}
           </div>
-        ) : null}
-        {canExport && outcome ? (
-          <section className={styles.export}>
-            <h2 className="text-lg font-bold">{t("save")}</h2>
-            <OutcomeExportActions
-              outcome={outcome}
-              nextSteps={nextSteps}
-              onExportSuccess={onExportSuccess}
-              onExportFailure={onExportFailure}
-            />
-          </section>
         ) : null}
         {/* 次の一歩と AI の道具は消さず、段の下に折りたたんで置く。 */}
         {followThrough || reflection ? (
