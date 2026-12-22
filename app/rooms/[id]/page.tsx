@@ -186,6 +186,10 @@ export default async function RoomPage({
           inviteUrl={inviteUrl}
         />
       }
+      // 成果の続きの盤面へは、開き始めから盤面が出るまで同じ待ちの画面を続ける。
+      pending={
+        parsed.data.phase.kind === "free" ? <OpeningBoardView /> : undefined
+      }
       entryToken={query?.entry}
       allowFreshEntry={enough}
     >

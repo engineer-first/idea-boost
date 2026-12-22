@@ -30,6 +30,8 @@ export type RoomAdmissionGateProps = {
   entryTabId?: string;
   children: ReactNode;
   fallback?: ReactNode;
+  /** 入室を確かめる間に、fallback と確認中の箱の代わりに出す画面。前後の待ちと同じ形を続けるときに渡す。 */
+  pending?: ReactNode;
   freshAdmission?: string;
   allowFreshEntry?: boolean;
 };
@@ -45,6 +47,7 @@ export function RoomAdmissionGate({
   entryTabId,
   children,
   fallback,
+  pending,
   freshAdmission,
   allowFreshEntry = false,
 }: RoomAdmissionGateProps) {
@@ -118,6 +121,7 @@ export function RoomAdmissionGate({
   }, [admission?.ok, roomId, departure, t]);
 
   if (!result && entryToken) {
+    if (pending) return pending;
     return (
       <>
         {fallback}
