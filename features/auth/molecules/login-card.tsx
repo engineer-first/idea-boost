@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, KeyRound, ShieldAlert, UserRound } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
@@ -93,6 +94,7 @@ export function LoginCard({
           </h1>
           <p className="text-balance text-base text-muted-foreground">
             <span className="inline-block">{t("sloganFirst")}</span>
+            {t("sloganGap")}
             <span className="inline-block">{t("sloganSecond")}</span>
           </p>
         </div>
@@ -133,14 +135,15 @@ export function LoginCard({
                 disabled={!isConfigured}
                 className={cn(startButtonClassName, "border-line-strong")}
               >
-                <svg
-                  className="size-5 text-primary"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.535 0-6.4-2.865-6.4-6.4s2.865-6.4 6.4-6.4c1.554 0 2.973.55 4.077 1.458L20.89 4.09C18.57 1.92 15.43 1 12 1 5.925 1 1 5.925 1 12s4.925 11 11 11c6.28 0 11-4.42 11-11 0-.74-.08-1.285-.2-1.715H12.24z" />
-                </svg>
+                {/* Google の公式の印。色も形も変えずに使う決まり
+                    （https://developers.google.com/identity/branding-guidelines）。 */}
+                <Image
+                  src="/brand/google-g.png"
+                  alt=""
+                  width={20}
+                  height={20}
+                  unoptimized
+                />
                 {t("google")}
               </Button>
             </form>
