@@ -2280,7 +2280,7 @@
       "prompt": "Idea Boost の成果 {roomId} で、wait_for_my_requests を maxWaitSeconds 840 で呼んで待ち受けてください。依頼が来たら答えて answer_my_request で入れ、すぐまた待ち受けてください。私が止めるまで続けてください。",
       "copy": "{tool} で待ち受ける 1 行をコピー",
       "copyShort": "待ち受けの 1 行をコピー",
-      "next": "上のカードでつないでから、端末に貼って Enter。待ち受けの間、AI のプランの枠を少しずつ使います。止めるときは端末を閉じます。"
+      "next": "カードでつないでから、端末に貼って Enter。待ち受けの間、AI のプランの枠を少しずつ使います。止めるときは端末を閉じます。"
     }
   },
   "boardSample": {
