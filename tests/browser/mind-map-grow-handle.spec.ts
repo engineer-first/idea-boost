@@ -104,6 +104,16 @@ describe.each(
       ])
         expect(await pressedAt(point), id).toBe("枝をたたむ");
     }
+    // たたむボタンから＋までの間に、どちらも押せないすき間は無い。
+    if (!touch) {
+      const toggle = await toggleOf(await boxOf(food));
+      for (const dy of [-4, 0, 4])
+        for (let x = centerOf(toggle).x; x <= centerOf(grow).x; x += 0.5)
+          expect(
+            await pressedAt({ x, y: centerOf(toggle).y + dy }),
+            `たたむボタンの真ん中から右へ ${x - centerOf(toggle).x}px・下へ ${dy}px`,
+          ).toMatch(/^枝を(たたむ|伸ばす)$/);
+    }
     // 右に並ぶ子（焼きそば・クレープ）は、左端まで子が押される。
     for (const id of ["map-yakisoba", "map-crepe"]) {
       const child = await boxOf(page.getByTestId(`board-note-${id}`));
@@ -121,9 +131,13 @@ describe.each(
   });
 
   // 600ms は、指すのをやめた＋が消えるまで（360ms）より長い。
-  test.skipIf(touch).each([0, 600])(
-    "選ばずに指しただけでも、たたむボタンの上を通って＋まで動いて押せる（ボタンの上で %dms 止まる）",
-    async (rest) => {
+  test.skipIf(touch).each([
+    ["ボタンの上", 0],
+    ["ボタンの上", 600],
+    ["ボタンと＋の間", 600],
+  ] as const)(
+    "選ばずに指しただけでも、たたむボタンの上を通って＋まで動いて押せる（%sで %dms 止まる）",
+    async (place, rest) => {
       await open(width, height, touch);
       const show = await boxOf(page.getByTestId("board-note-map-show"));
       const toggle = await toggleOf(show);
@@ -137,6 +151,12 @@ describe.each(
       await page.mouse.move(centerOf(toggle).x, centerOf(toggle).y, {
         steps: 4,
       });
+      if (place === "ボタンと＋の間")
+        await page.mouse.move(
+          (toggle.x + toggle.width + grow.x) / 2,
+          centerOf(toggle).y + 4,
+          { steps: 4 },
+        );
       await page.waitForTimeout(rest);
       await page.mouse.move(centerOf(grow).x, centerOf(grow).y, { steps: 4 });
       expect(await pressedAt(centerOf(grow))).toBe("枝を伸ばす");

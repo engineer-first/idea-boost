@@ -42,11 +42,12 @@
   background: var(--ib-color-surface);
 }
 /* 盤面と一緒に縮んでも押せるよう、見た目より広く押せる範囲を取る（32px）。
-   右は広げすぎない（右隣に＋が来るので、押せる範囲を＋に重ねない）。 */
+   右は＋の押せる範囲（.grow の ::before）に接する所まで。それより広げると＋に重なり、
+   足りないと間で止まった時に＋が消える。 */
 .toggle::before {
   content: "";
   position: absolute;
-  inset: -8px 0 -8px -8px;
+  inset: -8px -3px -8px -8px;
 }
 @media (pointer: coarse) {
   .toggle::before {
