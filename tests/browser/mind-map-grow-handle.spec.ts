@@ -117,9 +117,10 @@ describe.each(
       .toBe(true);
   });
 
-  test.skipIf(touch)(
-    "選ばずに指しただけでも、たたむボタンの上を通って＋まで動いて押せる",
-    async () => {
+  // 600ms は、指すのをやめた＋が消えるまで（360ms）より長い。
+  test.skipIf(touch).each([0, 600])(
+    "選ばずに指しただけでも、たたむボタンの上を通って＋まで動いて押せる（ボタンの上で %dms 止まる）",
+    async (rest) => {
       await open(width, height, touch);
       const show = await boxOf(page.getByTestId("board-note-map-show"));
       const toggle = await toggleOf(show);
@@ -133,6 +134,7 @@ describe.each(
       await page.mouse.move(centerOf(toggle).x, centerOf(toggle).y, {
         steps: 4,
       });
+      await page.waitForTimeout(rest);
       await page.mouse.move(centerOf(grow).x, centerOf(grow).y, { steps: 4 });
       expect(await pressedAt(centerOf(grow))).toBe("枝を伸ばす");
       await page.mouse.down();
