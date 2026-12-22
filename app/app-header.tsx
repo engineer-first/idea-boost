@@ -10,6 +10,7 @@ import { useLocale } from "next-intl";
 import { AiConnectButton } from "@/features/ai-connect";
 import { deleteAccount, signOut } from "@/features/auth";
 import { LOGGED_IN_LANDING_PATHS } from "@/lib/landing-path";
+import { cn } from "@/lib/utils";
 
 // root layoutがAppHeaderを描画しない匿名LPでは、ユーザーメニューのchunkを取得しない。
 // 初回はSSRし、client遷移の取得待ちではメニューの操作領域を確保する。
@@ -50,7 +51,13 @@ export function AppHeader({
 
   return (
     <header
-      className="sticky top-0 z-50 flex shrink-0 print:hidden items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
+      className={cn(
+        "sticky top-0 z-50 flex shrink-0 print:hidden items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80",
+        // ホームの PC の幅は画面いっぱいがホワイトボードなので、ヘッダーだけ白く浮かせず、点々の地を
+        // 上まで続ける（2026-12-23 オーナーの決定。境目は use-wide-home と同じ）。
+        pathname === "/home" &&
+          "min-[1200px]:border-transparent min-[1200px]:bg-transparent min-[1200px]:backdrop-blur-none min-[1200px]:supports-[backdrop-filter]:bg-transparent",
+      )}
       data-testid="app-header"
     >
       {/* LP のヘッダーと同じアイコン＋主色の字でブランドをそろえる。

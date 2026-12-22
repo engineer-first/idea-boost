@@ -204,3 +204,173 @@
   font-size: 12px;
   line-height: 1.5;
 }
+.blocks,
+.panelHeader {
+  display: none;
+}
+
+/* ホームの PC の幅。入口は、組み替えるブロックの絵を付けた白い札にし、初めての人にも押せると伝える。
+   開いた一覧は、置き場所（盤面の上）いっぱいの面にする。 */
+@media (min-width: 1200px) {
+  .toggle {
+    --u: var(--home-u, 1px);
+    width: 100%;
+    min-height: calc(64 * var(--u));
+    gap: calc(14 * var(--u));
+    padding: 0 calc(20 * var(--u));
+    border-radius: calc(18 * var(--u));
+    background: var(--ib-color-surface);
+    box-shadow: var(--elevation-tool);
+    color: var(--ib-color-ink);
+    font-size: calc(16 * var(--u));
+    font-weight: 700;
+  }
+  .toggle:hover:not(:disabled) {
+    background: var(--ib-color-primary-soft);
+    color: var(--ib-color-ink);
+  }
+  /* 一覧は左に開くので、矢印は右端で左を向ける。 */
+  .chevron {
+    width: 20px;
+    height: 20px;
+    order: 1;
+    margin-left: auto;
+    color: var(--ib-color-muted);
+    transform: rotate(180deg);
+  }
+  .toggle[aria-expanded="true"] .chevron {
+    transform: none;
+  }
+  .blocks {
+    display: flex;
+  }
+  .block {
+    --block-color: var(--ib-color-step-write);
+    display: grid;
+    place-items: center;
+    width: calc(36 * var(--u));
+    height: calc(36 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: color-mix(
+      in oklab,
+      var(--block-color) 18%,
+      var(--ib-color-surface)
+    );
+    color: var(--block-color);
+  }
+  .block[data-kind="vote"] {
+    --block-color: var(--ib-color-step-vote);
+    transform: translateY(calc(-6 * var(--u))) rotate(-7deg);
+  }
+  .block[data-kind="decide"] {
+    --block-color: var(--ib-color-state-decided);
+  }
+  .block + .block {
+    margin-left: calc(-5 * var(--u));
+  }
+  .block svg {
+    width: 52%;
+    height: 52%;
+  }
+  /* 選んだプリセットの一言が出ても、上の作成と下の招待を動かさないよう、いつも 1 行ぶん空ける。 */
+  .current {
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+  .portal {
+    height: 100%;
+  }
+  .portal .panel {
+    --u: var(--home-u, 1px);
+    height: 100%;
+    grid-template-rows: auto minmax(min-content, 1fr);
+    align-content: start;
+    gap: calc(12 * var(--u));
+    padding: calc(18 * var(--u));
+    overflow: auto;
+    border-radius: calc(24 * var(--u));
+    background: var(--ib-color-surface-muted);
+    box-shadow: var(--elevation-tool);
+  }
+  .panelHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 4px;
+    font-size: calc(18 * var(--u));
+  }
+  .close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--ib-rounded-lg);
+    background: transparent;
+    color: var(--ib-color-ink);
+    cursor: pointer;
+  }
+  .close svg {
+    width: 20px;
+    height: 20px;
+  }
+  .close:focus-visible {
+    outline: 2px solid var(--ib-color-primary);
+    outline-offset: 2px;
+  }
+  .close:hover:not(:disabled) {
+    background: var(--ib-color-surface);
+  }
+  .portal .options {
+    grid-auto-rows: 1fr;
+    gap: calc(10 * var(--u));
+  }
+  .portal .option,
+  .portal .custom {
+    padding: calc(14 * var(--u)) calc(18 * var(--u));
+    background: var(--ib-color-surface);
+  }
+  .portal .option {
+    align-content: center;
+  }
+  .portal .option:hover:not(:has(input:disabled)):not(:has(input:checked)),
+  .portal:not(:disabled) .custom:hover {
+    background: var(--ib-color-primary-soft);
+    box-shadow: none;
+  }
+  .portal .name {
+    font-size: calc(17 * var(--u));
+  }
+  .portal .description {
+    font-size: max(13px, calc(14 * var(--u)));
+  }
+}
+/* 低い画面では 3 列にし、6 つの札を送らずに見渡せるようにする。 */
+@media (min-width: 1200px) and (max-height: 719px) {
+  .portal .options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1200px) and (prefers-reduced-motion: no-preference) {
+  .block {
+    transition: transform 450ms cubic-bezier(0.3, 2.1, 0.4, 1);
+  }
+  .toggle:is(:hover, :focus-visible):not(:disabled) .block[data-kind="write"] {
+    transform: translateY(-4px) rotate(-10deg);
+  }
+  .toggle:is(:hover, :focus-visible):not(:disabled) .block[data-kind="vote"] {
+    transform: translateY(5px) rotate(9deg);
+  }
+  .toggle:is(:hover, :focus-visible):not(:disabled) .block[data-kind="decide"] {
+    transform: translateY(-5px) rotate(12deg);
+  }
+  .portal .panel:not([hidden]) {
+    animation: panel-open 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+}
+@keyframes panel-open {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}

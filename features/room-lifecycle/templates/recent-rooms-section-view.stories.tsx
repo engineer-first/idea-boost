@@ -1,9 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { CSSProperties } from "react";
 import { fn } from "storybook/test";
 import { RecentRoomsSectionView } from "./recent-rooms-section-view";
 
 const NOW = Date.UTC(2026, 10, 26, 3);
 const DAY = 24 * 60 * 60 * 1000;
+// PC の幅で付箋になるときの色と影。アプリではホームの画面（app/home）が渡す。
+const HOME_NOTE_STYLE = {
+  "--home-note-active": "#FFE86D",
+  "--home-note-completed": "#D1F09F",
+  "--home-note-shadow": "0 11px 13px -10px rgb(15 23 31 / 40%)",
+  "--home-note-shadow-lifted": "0 18px 20px -14px rgb(15 23 31 / 50%)",
+} as CSSProperties;
 
 const meta = {
   title: "RoomLifecycle/RecentRoomsSectionView",
@@ -40,7 +48,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="mx-auto max-w-2xl p-4">
+      <div className="mx-auto max-w-2xl p-4" style={HOME_NOTE_STYLE}>
         <Story />
       </div>
     ),
@@ -48,7 +56,31 @@ const meta = {
 } satisfies Meta<typeof RecentRoomsSectionView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+/** 1200px 以上の画面では、1 件ずつの付箋になる。 */
 export const Rooms: Story = {};
+/** 長い名前は、狭い幅では 1 行、PC の幅の付箋では 2 行で切る。 */
+export const LongNames: Story = {
+  args: {
+    rooms: [
+      {
+        roomId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        label:
+          "新入生が一週間で友だちを三人つくれるようになるために先輩ができることを全員で考える会",
+        status: "active",
+        createdAt: NOW - 2 * DAY,
+        expiresAt: NOW + 12 * DAY,
+      },
+      {
+        roomId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        label: "Supercalifragilisticexpialidocious_no_break_long_room_name",
+        status: "completed",
+        completedAt: Date.UTC(2026, 10, 20),
+        createdAt: Date.UTC(2026, 10, 18),
+        expiresAt: NOW + 28 * DAY,
+      },
+    ],
+  },
+};
 /** 日付が無い古い記録でも、名前と状態だけのカードとして崩れない。 */
 export const WithoutDates: Story = {
   args: {

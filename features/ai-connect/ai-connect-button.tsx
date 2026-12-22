@@ -9,7 +9,8 @@ import { type AiConnectEntry, useAiConnect } from "./ai-connect-provider";
 export type AiConnectButtonProps = {
   from: AiConnectEntry;
   /**
-   * header：共通ヘッダーの右上。hud：盤面の右上の道具の並び（高さ 40px、狭い幅では「AI」だけ）。
+   * header：共通ヘッダーの右上。隣のユーザーメニューとそろえて枠を持たない。
+   * hud：盤面の右上の道具の並び（高さ 40px、狭い幅では「AI」だけ）。
    * inline：成果画面などの本文の中。
    */
   variant?: "header" | "hud" | "inline";
@@ -33,7 +34,7 @@ export function AiConnectButton({
   return (
     <Button
       type="button"
-      variant={variant === "hud" ? "ghost" : "outline"}
+      variant={variant === "inline" ? "outline" : "ghost"}
       className={cn(
         variant === "hud"
           ? "h-10 shrink-0 gap-1.5 px-2 text-sm"
