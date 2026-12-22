@@ -25,12 +25,14 @@ const outlineInSurface = [
 // 軽いタップだと指が先に離れて何も見えないため。縮む率は --press で、幅の広いものほど小さくする。
 // 縮んだ分だけ端が指から外れるとクリックにならないので、押している間は透明な ::before で受ける範囲を保つ
 // （道具欄は ::after を指の当たりに使う）。
+// ::before は縮めるときだけ付ける。位置の基準は scale が作るので、縮めないボタンに付けると親まで広がり、
+// 外へずらして離しても実行されてしまう。
 // 欄を開くボタンは、開く欄の位置がずれないよう縮めず、面を少し濃くする。動きを減らす設定も同じ。
 const press = [
   "[--press:0.96] [&.w-full]:[--press:0.98] [--press-dim:rgb(from_var(--foreground)_r_g_b/14%)]",
   "transition-[color,background-color,border-color,opacity,box-shadow,scale] duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] active:duration-0",
   "motion-safe:active:not-aria-[haspopup]:scale-(--press)",
-  "active:before:absolute active:before:inset-[min(-8px,-3%)] active:before:content-['']",
+  "motion-safe:active:not-aria-[haspopup]:before:absolute motion-safe:active:not-aria-[haspopup]:before:inset-[min(-8px,-3%)] motion-safe:active:not-aria-[haspopup]:before:content-['']",
   "active:aria-[haspopup]:inset-shadow-[0_0_0_99px_var(--press-dim)] motion-reduce:active:inset-shadow-[0_0_0_99px_var(--press-dim)]",
 ];
 const iconPress = "[--press:0.9]";

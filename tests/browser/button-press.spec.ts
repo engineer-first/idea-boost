@@ -76,6 +76,52 @@ test("どの大きさのボタンも、上下左右の端から 1px を押して
   }
 });
 
+// 押してから「やめよう」と外へずらして離すのは、取り消しの操作。削除のボタンでも効かないといけない。
+test.each(["no-preference", "reduce"] as const)(
+  "押したまま外へずらして離すと、どのボタンも実行されず、押している間に画面が横へ広がらない（動き：%s）",
+  async (reducedMotion) => {
+    const page = await openButtons(reducedMotion);
+    try {
+      const fired: string[] = [];
+      const pageWidth = () =>
+        page.evaluate(() => document.documentElement.scrollWidth);
+      const restingWidth = await pageWidth();
+      for (const button of await page
+        .locator("#storybook-root button:enabled")
+        .all()) {
+        const name = await button.evaluate((element) => {
+          element.addEventListener("click", () => {
+            element.dataset.clicks = "1";
+          });
+          return element.textContent || element.getAttribute("aria-label");
+        });
+        const box = await button.boundingBox();
+        if (!box) throw new Error(`${name} が描画されていません`);
+        const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        for (const away of [24, 120, 300]) {
+          await page.mouse.move(middle.x, middle.y);
+          await page.mouse.down();
+          expect(await pageWidth(), `${name}を押している間の幅`).toBe(
+            restingWidth,
+          );
+          await page.mouse.move(middle.x, box.y + box.height + away, {
+            steps: 3,
+          });
+          await page.mouse.up();
+          if (await button.getAttribute("data-clicks"))
+            fired.push(`${name}を${away}px`);
+          await button.evaluate((element) => {
+            delete element.dataset.clicks;
+          });
+        }
+      }
+      expect(fired).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
 test("動きを減らす設定では、押してもボタンの大きさが変わらず、面の見た目だけが変わる", async () => {
   const page = await openButtons("reduce");
   try {
