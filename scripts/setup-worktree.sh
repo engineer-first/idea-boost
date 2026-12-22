@@ -6,6 +6,9 @@ readonly project_dir="$(git rev-parse --show-toplevel)"
 
 cd "$project_dir"
 
+# Orca は setup と同時に Claude Code を起動するので、設定を読まれる前に済むよう最初に走らせる
+bash scripts/deny-unused-connectors.sh || echo "warning: コネクタの設定に失敗しました。setup は続けます。" >&2
+
 if ! command -v mise >/dev/null 2>&1; then
   echo "error: mise が見つかりません。https://mise.jdx.dev/ からインストールしてください。" >&2
   exit 1

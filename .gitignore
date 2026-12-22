@@ -105,3 +105,6 @@ workers/wrangler.*.dedicated.jsonc
 # ミューテーションテストの作業場所と報告
 /.stryker-tmp
 /reports/mutation
+
+# Claude Code の個人用の設定（setup が書く）
+.claude/settings.local.json
