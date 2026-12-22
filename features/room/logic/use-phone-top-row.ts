@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect } from "react";
+import { type RefObject, useEffect, useLayoutEffect } from "react";
 
 /** 上の段（ステップの帯・操作欄・現在地・ヒント・決定事項の札）。この下端から、発表の案内とマイ付箋の欄を始める。 */
 const TOP_ROW =
@@ -73,4 +73,34 @@ export function usePhoneTopRow(ref: RefObject<HTMLElement | null>): void {
       root.style.removeProperty("--board-mobile-announcement-space");
     };
   }, [ref]);
+}
+
+const STEP_BAR_BOTTOM = "--board-phone-step-bar-bottom";
+
+/**
+ * スマホ縦の上の帯（ステップの並びと「→」）の下端を文書の根元に書く。通知（Toaster）はボードの外に描くので、
+ * この変数で帯の下に出す。タイマーが無い間（共有を終えた後など）も帯はあるので、ゲージとは別に測る。
+ */
+export function usePhoneStepBarBottom(ref: RefObject<HTMLElement | null>) {
+  // ゲージの有無で帯が上下に動くので、描き直すたびに測る。
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    const root = bar?.closest<HTMLElement>(
+      '[data-testid="room-board-view-root"]',
+    );
+    const page = document.documentElement;
+    if (!bar || !root) {
+      page.style.removeProperty(STEP_BAR_BOTTOM);
+      return;
+    }
+    const bottom =
+      bar.getBoundingClientRect().bottom - root.getBoundingClientRect().top;
+    page.style.setProperty(STEP_BAR_BOTTOM, `${Math.ceil(bottom)}px`);
+  });
+  useEffect(
+    () => () => {
+      document.documentElement.style.removeProperty(STEP_BAR_BOTTOM);
+    },
+    [],
+  );
 }

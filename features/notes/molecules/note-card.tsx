@@ -131,6 +131,8 @@ export type NoteCardProps = {
   onDeleteSelection?: () => void;
   canMoveNote: boolean;
   canExcludeNote?: boolean;
+  /** 除外・戻すの札を付箋の横に出さない。スマホ縦の指では、長押しのシートで行う。 */
+  hidesCandidateAction?: boolean;
   canRestoreNote?: boolean;
   candidatePending?: boolean;
   onSelect: (
@@ -421,6 +423,7 @@ export function NoteCard({
   onDeleteSelection,
   canMoveNote,
   canExcludeNote = false,
+  hidesCandidateAction = false,
   canRestoreNote = false,
   candidatePending = false,
   onSelect,
@@ -499,6 +502,7 @@ export function NoteCard({
   );
   const candidateActionText = t(note.excluded ? "restore" : "exclude");
   const isCandidateActionVisible =
+    !hidesCandidateAction &&
     !isOwnDrag &&
     (isSelected ||
       isTouchActionVisible ||

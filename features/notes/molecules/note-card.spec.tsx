@@ -105,6 +105,16 @@ describe("NoteCard", () => {
     }
   });
 
+  it("除外の札を出さない指定では、付箋を選んでも札を見せない", () => {
+    const { props, view } = setup({ canExcludeNote: true, isSelected: true });
+    const exclude = () =>
+      screen.getByRole("button", { name: /^除外する/, hidden: true });
+    expect(exclude()).toHaveClass("opacity-100");
+    view.rerender(<NoteCard {...props} hidesCandidateAction />);
+    expect(exclude()).toHaveClass("opacity-0", "pointer-events-none");
+    expect(exclude()).toHaveAttribute("tabindex", "-1");
+  });
+
   it("除外ボタンの上で除外できなくなっても、採用の当たり判定から離れたら除外ボタンを消す", () => {
     vi.useFakeTimers();
     try {

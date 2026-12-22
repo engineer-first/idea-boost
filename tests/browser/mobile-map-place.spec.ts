@@ -6,7 +6,7 @@ import { includeMobile } from "./viewports";
 
 // スマホ縦の 2 軸マップ（E1）。付箋を選んでからマップの置きたい所をタップすると、
 // 3-2 の自分の番はマイ付箋を出し、3-3 は共有の付箋をそこへ動かす。指で引く操作も残る。
-// スマホ縦の 2 軸マップは PC と同じ形のまま、付箋が読める倍率で始まり、外れた軸の名前を画面の端に残す（案 B）。
+// スマホ縦の 2 軸マップは PC と同じ形のまま、マップ全体が見える所から始まる。寄ると、外れた軸の名前を画面の端に残す。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 const output = "test-results/mobile-map-place";
 let browser: Browser;
@@ -137,11 +137,6 @@ describe.skipIf(!includeMobile).each([
 
   test("3-3 は、マップの付箋を選んで置き先をタップすると動かし、指で引いても動かせる", async () => {
     await open(width, height, "idea-map-only");
-    // マップ全体を見てから置き先を選ぶ。
-    await page.getByRole("button", { name: "全体を表示" }).tap();
-    await expect
-      .poll(() => page.getByTestId("idea-map-edge-labels").count())
-      .toBe(0);
     const noteId = "map-workspace-placed";
     const start = await mapPosition(noteId);
     const note = await box(`idea-value-feasibility-map-note-${noteId}`);
@@ -190,23 +185,39 @@ describe.skipIf(!includeMobile).each([
       .poll(async () => (await mapPosition(noteId))?.x ?? 0)
       .toBeGreaterThan((tapped?.x ?? 0) + 20);
   });
-  test("3-3 は、付箋が読める倍率で始まり、軸の名前を画面の端に残す。「全体を表示」でマップ全体へ戻る", async () => {
+  test("3-3 は、マップ全体が見える所から始まる。寄ると付箋が読め、軸の名前を画面の端に残し、「全体を表示」で戻る", async () => {
     await open(width, height, "idea-map-only");
     // 下のカード（何枚目・あとで）は出さない。
     expect(await page.getByText(/枚目/).count()).toBe(0);
-    // 見えている付箋は、本文が読める幅（画面で 150px 以上）で出る。
-    const widths = await page
-      .locator("[data-testid^='idea-value-feasibility-map-note-']")
-      .evaluateAll((notes) =>
-        notes
-          .map((note) => note.getBoundingClientRect())
-          .filter((r) => r.right > 0 && r.left < window.innerWidth)
-          .map((r) => r.width),
-      );
-    expect(widths.length).toBeGreaterThan(0);
-    for (const w of widths) expect(w).toBeGreaterThanOrEqual(150);
-    // 軸の名前は、上の帯と重ならず、画面の中に 4 つとも出る。
     const bar = await box("board-phone-step-bar");
+    const hud = await box("board-control-hud");
+    const expectWholeMap = async () => {
+      expect(await page.getByTestId("idea-map-edge-labels").count()).toBe(0);
+      const plane = await box("idea-value-feasibility-map-plane");
+      expect(plane.x).toBeGreaterThanOrEqual(0);
+      expect(plane.x + plane.width).toBeLessThanOrEqual(width);
+      // 右上の「…」と同じ段に出る「決定した問い／課題」の札にも隠れない。
+      expect(plane.y).toBeGreaterThanOrEqual(hud.y + hud.height);
+      expect(plane.y + plane.height).toBeLessThanOrEqual(height);
+    };
+    await expectWholeMap();
+    await page.screenshot({ path: `${output}/${width}-3-3-start.png` });
+
+    // 背景のダブルタップで寄ると、見えている付箋は本文が読める幅（画面で 150px 以上）で出る。
+    const plane = await box("idea-value-feasibility-map-plane");
+    const outside = { x: width / 2, y: plane.y + plane.height + 60 };
+    await page.touchscreen.tap(outside.x, outside.y);
+    await page.waitForTimeout(80);
+    await page.touchscreen.tap(outside.x, outside.y);
+    await expect
+      .poll(() =>
+        page
+          .locator("[data-testid^='idea-value-feasibility-map-note-']")
+          .first()
+          .evaluate((note) => note.getBoundingClientRect().width),
+      )
+      .toBeGreaterThanOrEqual(150);
+    // 軸の名前は、上の帯と重ならず、画面の中に 4 つとも出る。
     for (const side of ["top", "bottom", "left", "right"]) {
       const label = await box(`idea-map-edge-label-${side}`);
       expect(label.x).toBeGreaterThanOrEqual(0);
@@ -220,9 +231,9 @@ describe.skipIf(!includeMobile).each([
     await expect
       .poll(() => page.getByTestId("idea-map-edge-labels").count())
       .toBe(0);
-    const plane = await box("idea-value-feasibility-map-plane");
-    expect(plane.x).toBeGreaterThanOrEqual(0);
-    expect(plane.x + plane.width).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: `${output}/${width}-3-3-fit.png` });
+    await expect
+      .poll(async () => (await box("idea-value-feasibility-map-plane")).width)
+      .toBeLessThanOrEqual(width);
+    await expectWholeMap();
   });
 });

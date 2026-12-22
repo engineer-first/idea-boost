@@ -96,7 +96,7 @@ describe.skipIf(!includeMobile).each([
 });
 
 // 個人作業でも、タイマーが左上の決定事項・ヒントの欄を隠さない。
-// 3-1 では決定した問い・課題とヒントの欄が現在地の下に積まれる。
+// 3-1 の「考えるヒント」は、ヒントのボタンのシートから開くと現在地の下に出る。
 describe.skipIf(!includeMobile).each([
   [390, 844],
   [402, 874],
@@ -117,11 +117,20 @@ describe.skipIf(!includeMobile).each([
       expect(await page.getByTestId("board-character").count()).toBe(0);
       await page.getByTestId("board-hint-button").waitFor();
       const timer = await box("timer-gauge");
-      for (const testId of ["board-context-references", "board-help-panel"]) {
-        if ((await page.getByTestId(testId).count()) === 0) continue;
-        const other = await box(testId);
-        if (other.width === 0 || other.height === 0) continue;
-        expect(overlaps(timer, other), testId).toBe(false);
+      expect(
+        overlaps(timer, await box("board-context-references")),
+        "board-context-references",
+      ).toBe(false);
+      if (phase === 3) {
+        // 閉じている間は場所を取らず、付箋を書く所を押し下げない。
+        expect(await page.getByTestId("board-help-panel").isVisible()).toBe(
+          false,
+        );
+        await page.getByTestId("board-hint-button").click();
+        await page.getByRole("button", { name: "考えるヒント" }).click();
+        const help = await box("board-help-panel");
+        expect(help.height).toBeGreaterThan(48);
+        expect(overlaps(timer, help), "board-help-panel").toBe(false);
       }
     },
   );

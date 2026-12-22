@@ -705,7 +705,7 @@ it("ダブルタップの寄りは、間が空いた 2 回のタップや、離�
   expect(result.current.cameraRef.current).toEqual(before);
 });
 
-it("スマホ縦の2軸マップは、付箋が読める倍率で右上（実現しやすく価値が高い側）から見せ、全体表示はマップ全体に合わせる", () => {
+it("スマホ縦の2軸マップは、軸の名前と付箋の位置が読めるようマップ全体から見せる", () => {
   const viewport = document.createElement("div");
   viewport.getBoundingClientRect = () => new DOMRect(0, 0, 402, 700);
   const insets = { top: 120, right: 0, bottom: 80, left: 0 };
@@ -718,25 +718,15 @@ it("スマホ縦の2軸マップは、付箋が読める倍率で右上（実現
       getFitInsets: () => insets,
     }),
   );
-  const { plane, bounds } = getIdeaMapWorldLayout(0);
-  const camera = result.current.camera;
-  expect(camera.zoom).toBe(0.8);
-  // マップ面の右端と上端を、余白を残して画面の右上に合わせる。
-  expect(camera.x + (plane.x + plane.width) * camera.zoom).toBeCloseTo(
-    402 - CANVAS_READABLE_MARGIN,
+  const whole = fitCanvasCamera(
+    getIdeaMapWorldLayout(0).bounds,
+    { width: 402, height: 700 },
+    IDEA_MAP_FIT_PADDING,
+    insets,
   );
-  expect(camera.y + plane.y * camera.zoom).toBeCloseTo(
-    insets.top + CANVAS_READABLE_MARGIN,
-  );
+  expect(result.current.camera).toEqual(whole);
   act(() => result.current.fitToNotes());
-  expect(result.current.camera).toEqual(
-    fitCanvasCamera(
-      bounds,
-      { width: 402, height: 700 },
-      IDEA_MAP_FIT_PADDING,
-      insets,
-    ),
-  );
+  expect(result.current.camera).toEqual(whole);
 });
 
 it("読める倍率より全体表示のほうが大きい画面では、全体表示のまま見せる", () => {

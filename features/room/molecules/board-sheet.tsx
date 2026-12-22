@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
@@ -36,6 +36,9 @@ export function BoardSheet({
 }: BoardSheetProps) {
   const t = useTranslations("app.boardSheet");
   const sheetRef = useRef<HTMLElement>(null);
+  // 付箋の長押しで開いたとき、指はまだ離れていない。その指でシートの文字を選ばせない（iPhone のコピー・つまみ）。
+  // シートを押し始めたら、今までどおり文字を選べる。
+  const [isPressed, setIsPressed] = useState(false);
   const returnFocusToRef = useRef(returnFocusTo);
   returnFocusToRef.current = returnFocusTo;
   // 開いたらシートへフォーカスを移し、読み上げとキーボードで続けて操作できるようにする。
@@ -70,7 +73,12 @@ export function BoardSheet({
       tabIndex={-1}
       data-testid={testId}
       data-board-native-control=""
-      className="pointer-events-auto fixed inset-x-0 bottom-0 z-50 flex max-h-[70dvh] flex-col rounded-t-xl bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-tool outline-none"
+      className={`pointer-events-auto fixed inset-x-0 bottom-0 z-50 flex max-h-[70dvh] flex-col rounded-t-xl bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-tool outline-none ${
+        isPressed
+          ? ""
+          : "select-none [-webkit-touch-callout:none] [&_input]:select-text [&_textarea]:select-text"
+      }`}
+      onPointerDownCapture={() => setIsPressed(true)}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
         event.preventDefault();

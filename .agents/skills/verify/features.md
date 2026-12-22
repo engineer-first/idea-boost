@@ -22,7 +22,7 @@
 | 次のステップへ・予告 | J2 | 「次のステップへ」→ 5秒の予告（「まって！」で止める） | どのステップでも | [progress-button](../../../tests/browser/progress-button.spec.ts)、[advance-notice](../../../workers/room/advance-notice.spec.ts)、[timer-progress](../../../workers/room/timer-progress.spec.ts) |
 | ステップガイド | J2 | ステップに入ると開く。「進め方」で開き直す | どのステップでも | [step-guide](../../../tests/browser/step-guide.spec.ts) |
 | 問いの書き方の例（HMW） | J3 | 2-1 で問いの例を開く | dev:verify の 2-1 | [hmw-hints](../../../tests/browser/hmw-hints.spec.ts) |
-| 発想支援・2軸マップ | J4 | 3-1 で発想支援を開く、3-2・3-3 で 2軸マップに置く | dev:verify の 3-1・3-2 | [idea-help](../../../tests/browser/idea-help.spec.ts)、[idea-mapping](../../../tests/browser/idea-mapping.spec.ts) |
+| 発想支援・2軸マップ | J4 | 3-1 で発想支援を開く（スマホ縦は 💡 のシートの「考えるヒント」から）、3-2・3-3 で 2軸マップに置く | dev:verify の 3-1・3-2 | [idea-help](../../../tests/browser/idea-help.spec.ts)、[idea-mapping](../../../tests/browser/idea-mapping.spec.ts) |
 | 成果（コピー・保存） | J5 | 3-5 で採用し成果を公開 → 成果の画面でコピー・テキスト保存・PNG 保存 | dev:verify の 3-5、「完了を準備」 | [room-outcome](../../../tests/browser/room-outcome.spec.ts)、[shared-outcomes](../../../workers/shared-outcomes.spec.ts)、[full-sprint](../../../workers/room/full-sprint.spec.ts) |
 | 切断・再接続・除外 | J6 | 回線を切って戻る、ルームメニューから参加者を除外 | 2 つの使い捨てのプロファイルで同じルーム | [connection-recovery](../../../tests/browser/connection-recovery.spec.ts)、[member-removal](../../../tests/browser/member-removal.spec.ts)、[member-removal](../../../workers/room/member-removal.spec.ts) |
 | 運営の管理画面 | — | `/admin`（運営の権限がある人だけ） | — | [admin-nav](../../../tests/browser/admin-nav.spec.ts)、[admin-api](../../../workers/admin-api.spec.ts) |

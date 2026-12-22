@@ -216,7 +216,7 @@ for (const width of widths(390, 640, 768, 900, 1024, 1280, 1440)) {
       );
       expect(await notice.textContent()).toContain("再接続中");
       const noticeBox = await notice.boundingBox();
-      // スマホ縦は上の帯（ステップの並びと「→」）の下に案内を出し、「…」はその下の段に置く（案 B）。
+      // スマホ縦は上の帯（ステップの並びと「→」）の下に案内を出し、「…」とは重ねない（案 B）。
       const controlsBox = await page
         .getByTestId(width < 640 ? "board-phone-step-bar" : "board-control-hud")
         .boundingBox();
@@ -227,9 +227,14 @@ for (const width of widths(390, 640, 768, 900, 1024, 1280, 1440)) {
         const menuBox = await page
           .getByTestId("board-control-hud")
           .boundingBox();
-        expect(menuBox?.y).toBeGreaterThanOrEqual(
-          (noticeBox?.y ?? Infinity) + (noticeBox?.height ?? 0),
-        );
+        // 書くステップでは段を増やさず（下の欄を動かさない）、「…」の左に重ねずに出す。
+        const menuIsBelow =
+          (menuBox?.y ?? 0) >=
+          (noticeBox?.y ?? Infinity) + (noticeBox?.height ?? 0);
+        const menuIsRight =
+          (menuBox?.x ?? 0) >=
+          (noticeBox?.x ?? Infinity) + (noticeBox?.width ?? 0);
+        expect(menuIsBelow || menuIsRight).toBe(true);
       }
       expect(noticeBox?.x).toBeGreaterThanOrEqual(0);
       expect(
@@ -254,10 +259,19 @@ for (const width of widths(390, 640, 768, 900, 1024, 1280, 1440)) {
       const contextBox = await page
         .getByTestId("board-context-column")
         .boundingBox();
-      if (width === 390)
+      // スマホ縦の書くステップは、つながるまでの間だけヒントと札の 1 段の上に案内を重ねる。
+      // 段を増やすと、つながるたびに書く欄が上下に動くため。書く欄には重ねない。
+      if (width === 390) {
         expect(contextBox?.y).toBeGreaterThanOrEqual(
+          (controlsBox?.y ?? Infinity) + (controlsBox?.height ?? 0),
+        );
+        const writingBox = await page
+          .getByTestId("private-notes-toolbar")
+          .boundingBox();
+        expect(writingBox?.y).toBeGreaterThanOrEqual(
           (noticeBox?.y ?? Infinity) + (noticeBox?.height ?? 0),
         );
+      }
       expect(await page.getByTestId("step-guide").count()).toBe(0);
       await page.getByRole("button", { name: "ルームメニューを開く" }).click();
       await page

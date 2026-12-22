@@ -67,6 +67,9 @@
   次へ進む操作の文言は「次へ」とし、次のステップの名前を出さない。
   投票は PC と同じく下の置き場でシールを選んでから付箋をタップして貼り、1 枚に何票も貼れる。
   カードをはらう（スワイプ）投票はしない。
+  上の帯の下は、ヒント・決定事項の札・「…」の 1 段だけにし、個人ステップの書く欄をその直下から始める。
+  2 軸マップは全体が見える所から始める。付箋を指で引いて動かした後は、下のシートを出さない（タップで出す）。
+  除外・戻すは長押しのシートだけに置き、指で触った付箋の横に札を出さない（2026-12-22 の実機の録画）。
 - スマホで下に固定した部品をキーボードの上へ出すときは、`features/room/logic/use-keyboard-inset.ts`（visualViewport から高さを出す）を使う。
   viewport に `interactive-widget=resizes-content` は入れない。iOS Safari は 27.2 まで無視し、対応した 27.3 でも resizes-content は入力欄がキーボードに隠れたままになる報告がある（WebKit bug 259770）。Chrome Android だけ `100dvh` の盤面が縮んで揺れるため（2026-12-18）。
 - 一度 AI が作った結果は、タブや選択肢を移って戻っても消さず、黙って作り直さない（[ADR 0063](../adr/0063-keep-ai-results-and-regenerate-only-on-request.md)）。次のステップへ進む前の予告と「まって！」は [ADR 0037](../adr/0037-advance-notice-instead-of-ready.md)・[0039](../adr/0039-advance-notice-even-when-alone.md)。

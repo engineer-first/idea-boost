@@ -46,26 +46,6 @@ async function openResultMap(page: Page): Promise<void> {
   await openStory(page, "room-roomboardview--idea-map-result");
 }
 
-// スマホ縦は付箋が読める倍率から始まる（案 B）。全体表示を見る検査は「全体を表示」を押してから測る。
-async function showWholeMapOnPhone(page: Page): Promise<void> {
-  if ((page.viewportSize()?.width ?? 1280) >= 640) return;
-  await page.getByRole("button", { name: "全体を表示" }).click();
-  await expect
-    .poll(() => page.getByTestId("idea-map-edge-labels").count())
-    .toBe(0);
-  // 全体へ滑らかに動き終えるまで待つ。
-  const plane = page.getByTestId("idea-value-feasibility-map-plane");
-  let last = "";
-  await expect
-    .poll(async () => {
-      const now = JSON.stringify(await plane.boundingBox());
-      const settled = now === last;
-      last = now;
-      return settled;
-    })
-    .toBe(true);
-}
-
 async function readBounds(page: Page, testId: string) {
   const bounds = await page.getByTestId(testId).boundingBox();
   if (!bounds) throw new Error(`${testId} が表示されていません`);
@@ -653,7 +633,7 @@ test("上部は共通HUDを使い、決定事項を横並びにしてもマッ�
 });
 
 test.skipIf(!includeMobile)(
-  "狭い画面では決定事項を札だけ縦に並べ、押すと下のシートで開く",
+  "狭い画面では決定事項を札だけ横に 1 段で並べ、押すと下のシートで開く",
   async () => {
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },
@@ -662,8 +642,8 @@ test.skipIf(!includeMobile)(
       await openWorkspace(page);
       const question = await readBounds(page, "board-reference-hmw");
       const issue = await readBounds(page, "board-reference-issue");
-      expect(Math.abs(question.x - issue.x)).toBeLessThanOrEqual(1);
-      expect(issue.y).toBeGreaterThanOrEqual(question.y + question.height);
+      expect(Math.abs(question.y - issue.y)).toBeLessThanOrEqual(1);
+      expect(issue.x).toBeGreaterThanOrEqual(question.x + question.width);
 
       // スマホ縦では盤面の上にカードを広げず、下のシートで読む（A1）。
       await page.getByRole("button", { name: /決定した問い/ }).click();
@@ -814,7 +794,6 @@ test.each(widths(390))(
     const page = await browser.newPage({ viewport: { width, height: 844 } });
     try {
       await openWorkspace(page);
-      await showWholeMapOnPhone(page);
       const plane = page.getByTestId("idea-value-feasibility-map-plane");
       await waitForLayoutAnimations(plane);
       const before = await plane.boundingBox();
@@ -879,7 +858,6 @@ test.each([
     const page = await browser.newPage({ viewport });
     try {
       await openVotingMap(page);
-      await showWholeMapOnPhone(page);
       const plane = page.getByTestId("idea-value-feasibility-map-plane");
       await waitForLayoutAnimations(plane);
       const palette = await readBounds(page, "vote-palette-hud");

@@ -151,7 +151,7 @@ export type RoomBoardInteractions = {
   onZoomOut: () => void;
   onResetZoom: () => void;
   /** 範囲が見えなければ、倍率を変えずに見える所まで寄せる（書いている付箋・キーで選んだ付箋）。 */
-  onRevealBounds?: (bounds: CanvasBounds) => void;
+  onRevealBounds?: (bounds: CanvasBounds, margin?: number) => void;
   /** 範囲が丸ごと見えるように合わせる（右下の地図で区画へ移る）。 */
   onFitBounds?: (bounds: CanvasBounds, options?: { smooth?: boolean }) => void;
   /** 板の 1 点を、今の倍率のまま画面の真ん中にする（右下の地図を引きずる）。 */
@@ -321,6 +321,7 @@ export function useRoomBoardInteractions({
         : undefined,
     // 発表の順番が変わると上の案内が入れ替わるので、まだ動かしていなければ合わせ直す。
     // スマホ縦は全体表示だと付箋が読めないので、付箋の幅が画面で約160pxになる倍率から見せる。
+    // 2軸マップだけは、軸の名前と位置が読めるようマップ全体から始める。
     // 背景のダブルタップで寄る・全体へ戻る（案 B）。
     readableZoom: isPhoneBoard
       ? PHONE_READABLE_NOTE_WIDTH / NOTE_WIDTH

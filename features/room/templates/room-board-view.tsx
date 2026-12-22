@@ -976,8 +976,10 @@ export function RoomBoardView({
   const isPhoneBoard = usePhoneBoard();
   // スマホ縦は下にシールの置き場などその時の操作があるので、通知は上に出して隠さない。
   // 上端のタイマーのゲージ（h-9）の下から始め、一時停止・延長のボタンを隠さない。
+  // ステップの間は、上の帯（ステップの並びと「→」）の下端のさらに下に出し、帯を隠さない。
   useToasterPosition(isPhoneBoard ? "top-center" : null, {
-    offsetTop: "2.75rem",
+    offsetTop: "calc(var(--board-phone-step-bar-bottom, 2.25rem) + 0.5rem)",
+    closeInside: true,
   });
   // スマホ縦には選択と手のひらの切り替えが無い（指は 1 本で盤面を動かせる）。広い幅で手のひらを
   // 選んだまま幅が狭まっても戻せなくならないよう、スマホ縦では選択として扱う。
@@ -1146,11 +1148,38 @@ export function RoomBoardView({
     !boardInteractionBlocked &&
     connectionStatus === "open";
 
+  // スマホ縦の「考えるヒント」は閉じると札ごと消えるので、開いたヒントのボタンへフォーカスを戻す。
+  const isHelpOpen = help?.isOpen === true;
+  const wasHelpOpenRef = useRef(isHelpOpen);
+  useEffect(() => {
+    const wasOpen = wasHelpOpenRef.current;
+    wasHelpOpenRef.current = isHelpOpen;
+    if (!wasOpen || isHelpOpen || !isPhoneBoard) return;
+    const active = document.activeElement;
+    if (
+      active !== null &&
+      active !== document.body &&
+      active.closest('[data-testid="board-help-panel"]') === null
+    )
+      return;
+    interactions.boardRootRef.current
+      ?.querySelector<HTMLElement>('[data-testid="board-hint-button"]')
+      ?.focus();
+  }, [isHelpOpen, isPhoneBoard, interactions.boardRootRef]);
+  // スマホ縦で、指で引いて動かした付箋。動かした後も選んだままだが、シートは出さず盤面を隠さない。
+  // 改めてタップしたら出す。
+  const [draggedNoteId, setDraggedNoteId] = useState<string | null>(null);
+  if (draggedNoteId !== null && draggedNoteId !== selectedNoteId)
+    setDraggedNoteId(null);
   // スマホ縦で共有の付箋を 1 枚タップで選ぶと、下のシートにその付箋でできる操作を出す（C1）。
   // 盤面の倍率では小さくて書きにくいので、「直す」はキーボードの上の大きなカードで直す。
   // 操作が 1 つも無いステップ（投票・決定・結果）では、選んでもシートを出さない。
   const selectedSharedNote =
-    isPhoneBoard && !isAdoptMode && !isVoting && selectedNoteId !== null
+    isPhoneBoard &&
+    !isAdoptMode &&
+    !isVoting &&
+    selectedNoteId !== null &&
+    selectedNoteId !== draggedNoteId
       ? (confirmedNotes.find(
           (note) =>
             note.id === selectedNoteId &&
@@ -1194,7 +1223,9 @@ export function RoomBoardView({
     currentUserId,
   );
   const findMapPlacementNote = (noteId: string | null) => {
-    if (!usesPhoneMapPlacement || noteId === null) return null;
+    // 引いて動かした付箋は、置き先の案内（シート）を出していないので、背景のタップで動かさない。
+    if (!usesPhoneMapPlacement || noteId === null || noteId === draggedNoteId)
+      return null;
     const privateNote = canPublishPrivateNoteOnMap
       ? interactions.privateNotes.find((note) => note.id === noteId)
       : undefined;
@@ -3103,6 +3134,9 @@ export function RoomBoardView({
               ? null
               : getSettledRect(element);
           };
+          // 枠は画面に固定して置くので、ページの上端からの位置で測る。iPhone はキーボードを開いている間
+          // ページごと上へずらすため、画面からの位置のままだと、閉じた後に欄が上の操作へ重なる。
+          const pageTop = document.documentElement.getBoundingClientRect().top;
           let headerBottom = getSettledRect(frame).top;
           for (const testId of expandedWorkspaceHeaderSurfaces) {
             // デスクトップの上端は最上段の現在地と上部メニューの真下で決め、
@@ -3153,7 +3187,7 @@ export function RoomBoardView({
           }
           setVariable(
             "--board-private-expanded-top",
-            `${Math.ceil(headerBottom + 12)}px`,
+            `${Math.ceil(headerBottom - pageTop + 12)}px`,
           );
           // デスクトップの2-1・3-1では、左上の決定事項のカードが枠の左上角に
           // かからないよう、枠の左端をカードの右から始める。ヒントの開閉では動かさない。
@@ -3260,6 +3294,7 @@ export function RoomBoardView({
     options: CanvasSelectionOptions = {},
   ) => {
     if (isAdoptMode && interactionTool === "select") return;
+    setDraggedNoteId(null);
     setSelectedNoteId(noteId, options);
     const isSharedNote =
       noteId !== null &&
@@ -3353,6 +3388,12 @@ export function RoomBoardView({
               // 下に寄せた操作の箱や付箋のシートがつまみに隠れないようにする。
               // 高さの低い画面（キーボードを開いたときなど）は、つまみもカードも詰めて出す。
               className={`group/board relative flex h-full min-h-0 flex-col overflow-hidden max-[639px]:has-[[data-pull-advance]]:[--board-pull-advance-space:calc(3.5rem+env(safe-area-inset-bottom))] max-[639px]:[@media(max-height:560px)]:has-[[data-pull-advance]]:[--board-pull-advance-space:calc(2.5rem+env(safe-area-inset-bottom))] max-[639px]:has-[[data-pull-advance]]:h-[calc(100%-var(--board-pull-advance-space))] ${isAdditionalWriting && isPersonalWritingStep(phase) ? canvasStyles.additionalWritingCanvas : ""} ${
+                // スマホ縦は指で長く押す操作を盤面に使うので、iPhone の文字選択（コピー・つまみ）を出さない。
+                // 書く欄の中の文字は選べるまま残す。
+                isPhoneBoard
+                  ? "select-none [-webkit-touch-callout:none] [&_input]:select-text [&_textarea]:select-text [&_[contenteditable=true]]:select-text"
+                  : ""
+              } ${
                 isNoteDragging
                   ? // 編集中の本文から始めたドラッグでも、運ぶ間に盤面の文字を選択しない。
                     "cursor-grabbing select-none"
@@ -3736,6 +3777,11 @@ export function RoomBoardView({
               <RoomBoardHeader
                 failureNotice={failureNotice}
                 characterMessage={characterHint.message}
+                onOpenHelp={
+                  isIdeaMapWorkspaceStep || isDisconnected || help.kind === null
+                    ? undefined
+                    : () => help.onOpenChange(true)
+                }
                 stepBarPeek={
                   // 2-1 では左下のヒントに居るので、のぞかせない。
                   isHmwWriting ? null : (
@@ -4175,6 +4221,7 @@ export function RoomBoardView({
                       voteStickerDragRef.current !== null
                     )
                       return;
+                    if (isPhoneBoard) setDraggedNoteId(noteId);
                     const ids = selection.selectionRef.current;
                     if (ids.length > 1 && ids.includes(noteId)) {
                       interactions.onSharedNotesDragIntent(
@@ -4217,7 +4264,11 @@ export function RoomBoardView({
                   }}
                   onPrivateNoteContentChange={onPrivateNoteContentChange}
                   onPrivateNoteDelete={onPrivateNoteDelete}
-                  onPrivateNoteDragStart={handlePrivateDragStart}
+                  onPrivateNoteDragStart={(...args) => {
+                    // マイ付箋も、指で引いて出した後にシートで盤面を隠さない。
+                    if (isPhoneBoard) setDraggedNoteId(args[0]);
+                    handlePrivateDragStart(...args);
+                  }}
                   onPrivateNotePublishToView={
                     isPhoneBoard && interactions.onPrivateNotePublishToView
                       ? (noteId) => {

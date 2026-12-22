@@ -366,8 +366,11 @@ describe("useRoomBoardInteractions cursor input", () => {
     await vi.waitFor(() => {
       expect(centerOnScreen(presented).x).toBeCloseTo(195, 0);
       expect(centerOnScreen(presented).y).toBeCloseTo(350, 0);
+      // マップ全体から寄るので、倍率が落ち着くまで待つ。
+      expect(result.current.camera.zoom).toBeGreaterThanOrEqual(
+        160 / NOTE_WIDTH,
+      );
     });
-    expect(result.current.camera.zoom).toBeGreaterThanOrEqual(160 / NOTE_WIDTH);
 
     // 外している間に出た付箋には寄らず、戻ると最後に出た付箋へ寄る。
     act(() =>
