@@ -153,6 +153,7 @@ import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { useSoloDemo, useSoloDemoFill } from "../logic/use-solo-demo";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
+import { useTrailGather } from "../logic/use-trail-gather";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
 import {
@@ -2163,6 +2164,19 @@ export function RoomBoard({
     roomState.phase.kind,
     markBreakSeen,
   ]);
+  // 「一区切り！」が見えているか。次の一歩と検証の道具（チェックインの戻りなど）を開いている間は重ねず、閉じてから出す。
+  const breakVisible =
+    breakOpen && !toolsOpen && continuationOutcome.outcome !== null;
+  const trailGathered = useTrailGather({
+    expected:
+      breakSeen === false &&
+      breakConnected &&
+      !toolsOpen &&
+      continuationOrigin !== null &&
+      (!outcomeSettled || continuationOutcome.outcome !== null) &&
+      roomState.phase.kind === "free",
+    open: breakVisible,
+  });
   // 地図で空いた区画へ移ったら、その区画で最初にすることを出す。物が置かれたら消える。
   const [visitedEmptyArea, setVisitedEmptyArea] =
     useState<BoardStartArea | null>(null);
@@ -2829,7 +2843,7 @@ export function RoomBoard({
             />
           ) : null}
           {demoTheme ? soloDemo ? <SoloDemoTryBar /> : <DemoAgainBar /> : null}
-          <div className="min-h-0 flex-1">
+          <div className="min-h-0 flex-1" data-trail-gathered={trailGathered}>
             <RoomBoardView
               outcomeFollowThrough={
                 roomState.outcomePublished ? (
@@ -3365,8 +3379,7 @@ export function RoomBoard({
       ) : null}
       {continuationOutcome.outcome ? (
         <OutcomeBreakDialog
-          // 次の一歩と検証の道具（チェックインの戻りなど）を開いている間は重ねず、閉じてから出す。
-          open={breakOpen && !toolsOpen}
+          open={breakVisible}
           idea={continuationOutcome.outcome.idea}
           started={{
             mockup: mockupRects.length > 0,

@@ -1135,6 +1135,12 @@ function submitPrivateNote(content: string) {
   return composer;
 }
 
+/** 続きの盤面の課題と問いの札を、アイデアの後ろに集めているか。 */
+function trailGathered(): string | undefined {
+  return document.querySelector<HTMLElement>("[data-trail-gathered]")?.dataset
+    .trailGathered;
+}
+
 describe("問いの投票中の付箋移動", () => {
   it("ホスト権限%jでシールの貼付・付替・取消から付箋移動まで同じポインターで続けられる", () => {
     const source = protocolNote();
@@ -2249,7 +2255,10 @@ describe("サーバーメッセージ → 画面反映", () => {
     });
     screen.getByTestId("board-scroller").getBoundingClientRect = () =>
       new DOMRect(0, 0, 1280, 800);
+    // 課題と問いは、着いた時からアイデアの後ろに集めておく（広がった盤面を先に見せない）。
+    expect(trailGathered()).toBe("true");
     const dialog = await screen.findByRole("dialog", { name: "一区切り！" });
+    expect(trailGathered()).toBe("true");
     expectSent(socket, { type: "outcome-break:seen" });
     // 見たと覚えた返事が届いても、出している 1 枚は閉じない。
     act(() =>
@@ -2269,6 +2278,8 @@ describe("サーバーメッセージ → 画面反映", () => {
         .map((raw) => JSON.parse(raw) as { type: string })
         .filter((message) => message.type === "prd-card:place"),
     ).toHaveLength(1);
+    // どの道で閉じても、課題と問いは元の場所に広がる。
+    expect(trailGathered()).toBe("false");
     // 閉じた後も、同じ次の道が台紙のそばの札に残る。
     expect(screen.getByRole("button", { name: "持って帰る" })).toBeVisible();
     vi.unstubAllGlobals();
@@ -2575,12 +2586,15 @@ describe("サーバーメッセージ → 画面反映", () => {
       name: "次の一歩と検証の道具",
     });
     expect(await within(tools).findByText(/おかえりなさい/)).toBeVisible();
+    expect(trailGathered()).toBe("false");
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull();
     fireEvent.keyDown(tools, { key: "Escape" });
     expect(
       await screen.findByRole("dialog", { name: "一区切り！" }),
     ).toBeVisible();
+    // 一度広げて見せた札は、後から出ても集め直さない。
+    expect(trailGathered()).toBe("false");
     vi.unstubAllGlobals();
   });
 
@@ -2781,6 +2795,52 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(["持って帰る", "画面案を考える", "盤面を見る", "閉じる"])(
+    "「一区切り！」を「%s」で閉じても、課題と問いが元の場所に広がる",
+    async (name) => {
+      const continuation = buildRoomContinuation();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) =>
+          String(input).endsWith(
+            `/api/completed-rooms/${continuation.originRoomId}`,
+          )
+            ? Response.json(
+                completedRoomFixture({ roomId: continuation.originRoomId }),
+              )
+            : new Response(null, { status: 404 }),
+        ),
+      );
+      connectWithSnapshot([], {
+        phase: { kind: "free" },
+        boardMode: "free",
+        continuation,
+        outcomeBreakSeen: false,
+      });
+      const dialog = await screen.findByRole("dialog", { name: "一区切り！" });
+      expect(trailGathered()).toBe("true");
+      fireEvent.click(within(dialog).getByRole("button", { name }));
+      await waitFor(() => expect(trailGathered()).toBe("false"));
+      vi.unstubAllGlobals();
+    },
+  );
+
+  it("成果を読めず「一区切り！」が出ないときは、課題と問いを広げておく", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation: buildRoomContinuation(),
+      outcomeBreakSeen: false,
+    });
+    await waitFor(() => expect(trailGathered()).toBe("false"));
+    expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("もう一区切りを見た人には出さない", async () => {
     const continuation = buildRoomContinuation();
     vi.stubGlobal(
@@ -2801,7 +2861,9 @@ describe("サーバーメッセージ → 画面反映", () => {
       continuation,
       outcomeBreakSeen: true,
     });
+    expect(trailGathered()).toBe("false");
     await screen.findByTestId("outcome-rim");
+    expect(trailGathered()).toBe("false");
     expect(screen.queryByRole("dialog", { name: "一区切り！" })).toBeNull();
     expect(socket.sent.some((raw) => raw.includes("outcome-break:seen"))).toBe(
       false,

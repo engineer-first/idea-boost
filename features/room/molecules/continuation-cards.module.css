@@ -1,0 +1,17 @@
+/* 「一区切り！」を閉じると、アイデアの後ろから問い、課題の順に広がる。
+   動かすのは見た目だけ。保存している位置と、選ぶ・合わせる計算は変わらない。 */
+.trail {
+  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1)
+    calc(var(--spread-order) * 70ms + 60ms);
+}
+/* 集めておくかは room-board.tsx が決めて、盤面の囲いに付ける（logic/use-trail-gather.ts）。
+   集める瞬間は動かさない（着いた時から集まっている）。 */
+[data-trail-gathered="true"] .trail {
+  transform: translate(var(--gather-x), var(--gather-y));
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trail {
+    transition: none;
+  }
+}
