@@ -1,11 +1,8 @@
 .button {
+  /* 道具は絵だけを縮める。ボタン全体まで縮むと二重に動いて見える。 */
+  --press: 1;
   transform: none;
   transition-property: background-color, color, border-color;
-}
-
-/* 圧縮時にtransformへ統合されないよう、押下のtranslateは単独で打ち消す。 */
-.button:enabled:active {
-  translate: none;
 }
 
 .button > svg,
@@ -22,6 +19,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .button {
+    --press-dim: transparent;
+  }
+
   .button:not(:disabled):not([aria-disabled="true"]):focus-visible > svg,
   .button:not(:disabled):not([aria-disabled="true"]):focus-visible
     > [data-tool-icon] {
