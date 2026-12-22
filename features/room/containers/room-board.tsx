@@ -51,6 +51,7 @@ import { type DisplayNameResult, RoomArrivalContext } from "@/features/auth";
 import { submitFeedback, useFeedback } from "@/features/feedback";
 import { HMW_EXAMPLES } from "@/features/hmw";
 import {
+  markNoteArrived,
   NoteDraftRecovery,
   useDeleteUndo,
   useMoveHistory,
@@ -889,6 +890,13 @@ export function RoomBoard({
     drafts.applyMessage(message);
     freeRewrite.applyMessage(message);
     if (candidates.applyMessage(message)) return;
+    // 枝の形で並べる部屋には、足された付箋がふわっと出る動きが別にある。
+    if (
+      message.type === "note:inserted" &&
+      message.note.authorId !== currentUserId &&
+      !mindMapLayoutOn
+    )
+      markNoteArrived(message.note.id);
     if (
       message.type === "note:inserted" &&
       message.operationId !== undefined &&

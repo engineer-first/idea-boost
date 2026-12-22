@@ -43,6 +43,7 @@ import {
   DECISION_STAMP_TEXT_SPACE,
   type DecidedNotePlacement,
 } from "../logic/decided-note-placement";
+import { playNoteArrival } from "../logic/note-arrival";
 import type { Note } from "../logic/notes-reducer";
 import { type DecideHintKind, StickyNote } from "./sticky-note";
 
@@ -462,6 +463,23 @@ export function NoteCard({
     "pointerId" | "startClientX" | "startClientY"
   > | null>(null);
   const noteRef = useRef<HTMLDivElement>(null);
+  // 押している間の沈み。:active は指では付かない（盤面はタッチの既定動作を止めている）ので、押下で付ける。
+  const [isPressed, setIsPressed] = useState(false);
+  const [grabOrigin, setGrabOrigin] = useState<string>();
+  useEffect(() => {
+    if (!isPressed) return;
+    // 盤面は、スマホの長押しでシートを開いた後の離す合図を付箋へ渡さない。window で先に受ける。
+    const release = () => setIsPressed(false);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    return () => {
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+    };
+  }, [isPressed]);
+  useLayoutEffect(() => {
+    if (noteRef.current) playNoteArrival(note.id, noteRef.current);
+  }, [note.id]);
   const surfaceRef = useRef<HTMLButtonElement>(null);
   const candidateActionRef = useRef<HTMLButtonElement>(null);
   const menuItemRef = useRef<HTMLButtonElement>(null);
@@ -887,6 +905,7 @@ export function NoteCard({
     stopReleaseWait();
     const origin = pointerOriginRef.current;
     pointerOriginRef.current = null;
+    setIsPressed(false);
     if (origin && surfaceRef.current?.hasPointerCapture?.(origin.pointerId))
       surfaceRef.current.releasePointerCapture(origin.pointerId);
   }, [stopReleaseWait]);
@@ -947,6 +966,18 @@ export function NoteCard({
       didDrag: false,
       shiftKey: event.shiftKey,
     };
+    if (!canMoveNote) return;
+    setIsPressed(true);
+    const element = noteRef.current;
+    const rect = element?.getBoundingClientRect();
+    // 前に離した付箋が 100% に戻る途中で軸を変えると横に跳ぶので、戻りきるまで前の軸を使う。
+    const scale = element
+      ? Number.parseFloat(getComputedStyle(element).scale)
+      : 1;
+    if (rect?.width && rect.height && (Number.isNaN(scale) || scale === 1))
+      setGrabOrigin(
+        `${(((event.clientX - rect.left) / rect.width) * 100).toFixed(1)}% ${(((event.clientY - rect.top) / rect.height) * 100).toFixed(1)}%`,
+      );
   }
 
   function handlePointerMove(event: React.PointerEvent<HTMLButtonElement>) {
@@ -976,6 +1007,7 @@ export function NoteCard({
     if (distance < DRAG_THRESHOLD_PX) return;
     // 移動が禁止でもdrag相当の動きをclick/editへ配送しない。
     origin.didDrag = true;
+    setIsPressed(false);
     if (disabled || interactionTool === "hand" || !canMoveNote) return;
     if (!isSelected) onSelect(note.id, { bringToFront: false });
     pointerOriginRef.current = null;
@@ -1706,6 +1738,19 @@ export function NoteCard({
         width={bubbleSize?.width}
         shape={bubbleSize ? "bubble" : "sticky"}
         testId="note-card"
+        grab={
+          isOwnDrag
+            ? "held"
+            : !canMoveNote ||
+                disabled ||
+                isEditing ||
+                interactionTool === "hand"
+              ? "still"
+              : isPressed
+                ? "pressed"
+                : "movable"
+        }
+        grabOrigin={grabOrigin}
         data-editing={isEditing || undefined}
         data-vote-drop-target={
           vote.displayMode === "voting" && vote.canVote ? true : undefined
