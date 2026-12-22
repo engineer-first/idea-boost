@@ -3,10 +3,11 @@
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
+import type { NoteStyle } from "@/contracts/note-style";
 import type { PhaseNumber } from "@/contracts/room-flow";
 import type { NoteColor } from "@/contracts/room-protocol";
 import { DotVoteSticker } from "@/features/dot-vote";
-import { NoteGroupCard, StickyNote } from "@/features/notes";
+import { bubbleNoteSize, NoteGroupCard, StickyNote } from "@/features/notes";
 import type { BoardSampleScene } from "../logic/board-sample-scene";
 import { resolveIdeaMapAxisLabels } from "../logic/idea-map-axis";
 import { useElementWidth } from "../logic/use-element-width";
@@ -22,6 +23,8 @@ export const BOARD_SAMPLE_STAGE_WIDTH = 720;
 const STAGE_HEIGHT = 440;
 const NOTE_WIDTH = 160;
 const NOTE_HEIGHT = 112;
+// 付箋の文字の大きさ。module.css の .noteBody とそろえる。
+const NOTE_FONT_SIZE = 18;
 
 // フェーズの付箋の色。ホームの流れの表も、盤面の付箋と同じ色で段を塗る。
 export const BOARD_SAMPLE_PHASE_COLORS = {
@@ -95,7 +98,8 @@ function placementOf(scene: BoardSampleScene): readonly Point[] {
 
 export type BoardSamplePicture =
   | { shape: "flow"; scene: BoardSampleScene }
-  | { shape: "free" }
+  // 付箋の形を渡さなければ付箋で描く。
+  | { shape: "free"; noteStyle?: NoteStyle }
   | { shape: "mindmap" };
 
 export type BoardSampleStageProps = {
@@ -109,7 +113,8 @@ export type BoardSampleStageProps = {
   overlay?: (scale: number) => ReactNode;
   // home：ホームの PC の幅では、枠と地を持たずにページの盤面の上へ直接置き、置き場所の幅と高さの
   // 両方に収める（親は container-type: size にする）。狭い幅ではほかと同じ枠で見せる。
-  fit?: "home";
+  // board：流れを組み立てる画面の左。親を満たす枠の中で同じように収める。広い画面だけで使う。
+  fit?: "home" | "board";
   // 絵の外側（role="img" の要素）に付ける data 属性。
   data?: Record<`data-${string}`, string | undefined>;
 };
@@ -170,19 +175,27 @@ export function BoardSampleStage({
         }}
       >
         {picture.shape === "free" ? (
-          FREE_NOTES.map((note) => (
-            <div key={note.key} className={styles.note} style={placeAt(note)}>
-              <StickyNote
-                noteId={`board-sample-free-${note.key}`}
-                color={note.color}
-                width={NOTE_WIDTH}
-                height={NOTE_HEIGHT}
-                className={styles.noteBody}
-              >
-                {t(`free.${note.key}`)}
-              </StickyNote>
-            </div>
-          ))
+          FREE_NOTES.map((note) => {
+            const text = t(`free.${note.key}`);
+            const bubble =
+              picture.noteStyle === "bubble"
+                ? bubbleNoteSize(text, NOTE_FONT_SIZE, { bottomSpace: 8 })
+                : null;
+            return (
+              <div key={note.key} className={styles.note} style={placeAt(note)}>
+                <StickyNote
+                  noteId={`board-sample-free-${note.key}`}
+                  color={note.color}
+                  shape={bubble ? "bubble" : "sticky"}
+                  width={bubble?.width ?? NOTE_WIDTH}
+                  height={bubble?.height ?? NOTE_HEIGHT}
+                  className={bubble ? styles.bubbleBody : styles.noteBody}
+                >
+                  {text}
+                </StickyNote>
+              </div>
+            );
+          })
         ) : picture.shape === "mindmap" ? (
           <>
             <svg

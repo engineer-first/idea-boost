@@ -331,6 +331,64 @@
   margin: 8px 0 16px;
 }
 
+/* PC 幅では画面の右の白い枠の中に入る。テーマと作るボタンは留め、組み立てる欄だけを送る。 */
+@media (min-width: 1024px) {
+  .create[data-variant="custom"] {
+    --panel-pad: 20px;
+    height: 100%;
+    .createLayout,
+    .createMain {
+      grid-template-rows: minmax(0, 1fr);
+      height: 100%;
+    }
+    .createContent,
+    form {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    form {
+      flex: 1;
+      gap: 0;
+    }
+    /* 流れの行を 1 つでも多く見せるため、例の下は 1 行分だけ空ける。 */
+    [data-slot="field"] + div {
+      min-height: 1.75rem;
+    }
+    .recipe {
+      flex: 1;
+      min-height: 0;
+      margin: 12px calc(-1 * var(--panel-pad)) 0;
+      padding: 0 var(--panel-pad);
+      overflow-y: auto;
+      /* 部品の帯に、キーボードで選んだ行を隠さない。 */
+      scroll-padding-block: 12px 72px;
+    }
+    button[type="submit"] {
+      flex: none;
+      align-self: stretch;
+      width: 100%;
+      margin-top: 12px;
+    }
+  }
+}
+
+/* 低い画面では、テーマと作るボタンを少し低くして流れに高さを渡す。 */
+@media (min-width: 1024px) and (max-height: 760px) {
+  .create[data-variant="custom"] {
+    [data-slot="field"] input {
+      height: 44px;
+    }
+    .recipe {
+      margin-top: 8px;
+    }
+    button[type="submit"] {
+      min-height: 44px;
+      margin-top: 8px;
+    }
+  }
+}
+
 /* ホームの作成の欄。PC 幅では盤面の右の列に置く（2026-12-11 オーナーの決定）。それより狭い
    1 列のときは、見出しを中央に置き、広ければテーマの欄と「新しいルームを作成」を 1 行に並べる。 */
 .create[data-variant="home"] .createHeader {
@@ -415,7 +473,7 @@
 }
 /* 右の列がさらに狭く札が入りきらない幅では、狭い画面と同じく右端を薄くして横に続くことを見せる。 */
 @media (min-width: 1024px) and (max-width: 1279px) {
-  .create[data-variant="home"] .examples {
+  .create .examples {
     mask-image: linear-gradient(
       to right,
       var(--ib-color-ink) calc(100% - 32px),

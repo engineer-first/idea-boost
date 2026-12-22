@@ -1,5 +1,5 @@
 // 「自分でカスタム」の組み立ての画面。組み立てる欄の後ろにある作るボタンへ、画面ごと送って届くこと。
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 import { expect, test } from "vitest";
 import { sizes } from "./viewports";
 
@@ -48,3 +48,241 @@ test.each(sizes([1280, 720], [390, 844]))(
   },
   60_000,
 );
+
+// ここから下は、左に見本・右に組み立てる枠を置く広い画面。枠の中だけを送る。
+type Band = { top: number; bottom: number; middle: number };
+async function openWide(
+  run: (page: Page) => Promise<void>,
+  { width = 1280, height = 720 } = {},
+) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      reducedMotion: "reduce",
+    });
+    page.setDefaultTimeout(5000);
+    await page.goto(
+      `${origin}/iframe.html?id=home-homeflowview--default&viewMode=story`,
+    );
+    await page.locator("[data-flow-step]").first().waitFor();
+    await page.getByTestId("flow-board-sample").waitFor();
+    await run(page);
+  } finally {
+    await browser.close();
+  }
+}
+const stepIds = (page: Page) =>
+  page
+    .locator("[data-flow-step]")
+    .evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-flow-step")),
+    );
+const partsOf = async (page: Page) => {
+  const box = await page
+    .getByRole("group", { name: "持って足す" })
+    .boundingBox();
+  if (!box) throw new Error("部品の帯が見えない");
+  return {
+    top: box.y,
+    bottom: box.y + box.height,
+    middle: box.y + box.height / 2,
+  };
+};
+const panelScroll = (page: Page) =>
+  page
+    .locator('[data-variant="custom"] form > fieldset')
+    .evaluate((element) => element.scrollTop);
+// 1-3 の行を持って、少し動かしたところまで。
+async function holdRow(page: Page) {
+  const row = await page.locator('[data-flow-step="1-3"]').boundingBox();
+  if (!row) throw new Error("行が見えない");
+  const x = row.x + 160;
+  await page.mouse.move(x, row.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(x, row.y + 24, { steps: 3 });
+  return x;
+}
+
+test.each([
+  { name: "部品の帯のすぐ上", at: (band: Band) => [band.top - 8] },
+  { name: "枠の一番下の端", at: (band: Band) => [band.bottom - 4] },
+  {
+    name: "帯のすぐ上から、帯の真ん中へ入った所",
+    at: (band: Band) => [band.top - 8, band.middle],
+  },
+])(
+  "行を $name へ持っていくと枠が送られ、そのまま離しても外れず、見えている行の間へ入る",
+  async ({ at }) => {
+    await openWide(async (page) => {
+      const before = await stepIds(page);
+      const band = await partsOf(page);
+      const x = await holdRow(page);
+      for (const y of at(band)) {
+        await page.mouse.move(x, y, { steps: 2 });
+        await page.waitForTimeout(350);
+      }
+      // 終わりまで送られて止まるまで待つ。
+      await expect
+        .poll(async () => {
+          const top = await panelScroll(page);
+          await page.waitForTimeout(100);
+          return top > 0 && top === (await panelScroll(page));
+        })
+        .toBe(true);
+      const line = await page
+        .locator("[data-flow-gap][data-active]")
+        .boundingBox();
+      expect(line?.y).toBeLessThan(band.top);
+      expect(await page.locator("fieldset[data-drop-active]").count()).toBe(0);
+      await page.mouse.up();
+      expect(await page.getByRole("status").first().textContent()).toContain(
+        "動かしました",
+      );
+      const after = await stepIds(page);
+      expect(after).toHaveLength(before.length);
+      expect(after.indexOf("1-3")).not.toBe(before.indexOf("1-3"));
+    });
+  },
+);
+
+test("下へ送った後、上の端へ持っていくと上へ送られる", async () => {
+  await openWide(async (page) => {
+    const band = await partsOf(page);
+    const x = await holdRow(page);
+    await page.mouse.move(x, band.top - 8, { steps: 2 });
+    await expect.poll(() => panelScroll(page)).toBeGreaterThan(60);
+    const top = await page
+      .locator('[data-variant="custom"] form > fieldset')
+      .evaluate((element) => element.getBoundingClientRect().top);
+    await page.mouse.move(x, top + 6, { steps: 2 });
+    await expect
+      .poll(() =>
+        page
+          .locator('[data-flow-step="1-1"]')
+          .evaluate((row) => row.getBoundingClientRect().top),
+      )
+      .toBeGreaterThan(top);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    expect((await stepIds(page))[2]).toBe("1-3");
+  });
+});
+
+test("行をまっすぐ部品の帯へ運ぶと外れ、枠を送っても「元に戻す」が見えて戻せる。知らせは少し経つと引く", async () => {
+  await openWide(async (page) => {
+    const before = await stepIds(page);
+    const band = await partsOf(page);
+    const remove = async () => {
+      const x = await holdRow(page);
+      await page.mouse.move(x, band.middle, { steps: 2 });
+      expect(await page.getByText("ここで離すと外す").isVisible()).toBe(true);
+      await page.mouse.up();
+      await expect.poll(() => stepIds(page)).not.toContain("1-3");
+    };
+    await remove();
+    const undo = page.getByRole("button", { name: "元に戻す" });
+    const fieldset = page.locator('[data-variant="custom"] form > fieldset');
+    for (const scroll of [0, 120]) {
+      await fieldset.evaluate((element, top) => {
+        element.scrollTop = top;
+      }, scroll);
+      const box = await undo.boundingBox();
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(band.top);
+      expect(box?.y).toBeGreaterThan(200);
+    }
+    await undo.click();
+    await expect.poll(() => stepIds(page)).toEqual(before);
+    await fieldset.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await remove();
+    await page.mouse.move(5, 5);
+    await undo.waitFor({ state: "detached", timeout: 12_000 });
+    expect(await stepIds(page)).not.toContain("1-3");
+  });
+}, 40_000);
+
+test("部品を帯の中で少しずれて押しても、足されず、枠も送られない", async () => {
+  await openWide(async (page) => {
+    const before = await stepIds(page);
+    const part = await page
+      .getByRole("button", { name: "投票を足す" })
+      .boundingBox();
+    if (!part) throw new Error("部品が見えない");
+    for (const dy of [-6, 6]) {
+      await page.mouse.move(part.x + 20, part.y + part.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(part.x + 24, part.y + part.height / 2 + dy, {
+        steps: 3,
+      });
+      await page.waitForTimeout(300);
+      await page.mouse.up();
+    }
+    expect(await stepIds(page)).toEqual(before);
+    expect(await panelScroll(page)).toBe(0);
+  });
+});
+
+test.each([
+  { width: 1440, height: 800, rows: 12 },
+  { width: 1280, height: 720, rows: 10 },
+  { width: 1024, height: 700, rows: 8 },
+])(
+  "$width × $height で開くと、決まった場面の見本が枠なしで左に大きく見え、流れが $rows 行以上見える",
+  async ({ width, height, rows }) => {
+    await openWide(
+      async (page) => {
+        const sample = page.getByTestId("flow-board-sample");
+        expect(await sample.getAttribute("data-scene")).toBe("3-5");
+        expect(await page.getByText("3-5", { exact: false }).count()).toBe(2);
+        expect(
+          await sample.evaluate((element) => {
+            const style = getComputedStyle(element.parentElement as Element);
+            return [style.borderTopWidth, style.backgroundColor];
+          }),
+        ).toEqual(["0px", "rgba(0, 0, 0, 0)"]);
+        const panel = await page
+          .locator('[data-variant="custom"] form > fieldset')
+          .boundingBox();
+        const box = await sample.boundingBox();
+        expect(box?.width).toBeGreaterThan(width * 0.45);
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThan(panel?.x ?? 0);
+        const band = await partsOf(page);
+        const visible = await page
+          .locator("[data-flow-step]")
+          .evaluateAll(
+            (elements, bottom) =>
+              elements.filter(
+                (row) => row.getBoundingClientRect().bottom <= bottom,
+              ).length,
+            band.top + 1,
+          );
+        expect(visible).toBeGreaterThanOrEqual(rows);
+        // 帯は枠の幅いっぱいで、後ろの行が下に出ない。
+        expect(Math.round(band.bottom)).toBe(
+          Math.round((panel?.y ?? 0) + (panel?.height ?? 0)),
+        );
+      },
+      { width, height },
+    );
+  },
+);
+
+test("行を選ぶと左の見本がその場面に替わり、フリーボードの付箋の形も左の見本に出る", async () => {
+  await openWide(async (page) => {
+    const sample = page.getByTestId("flow-board-sample");
+    await page
+      .locator('[data-flow-step="1-4"]')
+      .click({ position: { x: 160, y: 12 } });
+    await expect.poll(() => sample.getAttribute("data-scene")).toBe("1-4");
+    await page
+      .getByRole("radio", { name: "フリーボード" })
+      .check({ force: true });
+    const bubbles = sample.locator('[data-note-style="bubble"]');
+    await expect.poll(() => sample.getAttribute("data-shape")).toBe("free");
+    expect(await bubbles.count()).toBe(0);
+    await page.getByRole("radio", { name: "ふきだし" }).check({ force: true });
+    await expect.poll(() => bubbles.count()).toBe(3);
+  });
+});

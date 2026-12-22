@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import type { RoomStartChoice } from "@/contracts/room-recipes";
 import type { SavedRoomFlow } from "@/contracts/saved-room-flows";
 import {
+  FlowSampleSlot,
   RoomFlowBuilder,
   roomSetupOf,
   SavedRoomFlowBase,
@@ -35,29 +36,34 @@ export function HomeFlowView({
   return (
     <div className={styles.page} data-testid="home-flow-view">
       <div className={styles.content}>
-        <Link href="/home" className={styles.back}>
-          <ArrowLeft aria-hidden className="size-4 shrink-0" />
-          {t("back")}
-        </Link>
-        <header className={styles.header}>
-          <h1>{t("title")}</h1>
-          <p>{t("lead")}</p>
-        </header>
-        {savedFlowMissing && <p className={styles.missing}>{t("missing")}</p>}
-        {savedFlow && (
-          <SavedRoomFlowBase currentUserId={currentUserId} flow={savedFlow} />
-        )}
-        <CreateRoomSection
-          currentUserId={currentUserId}
-          themeStart={themeStart}
-          variant="custom"
-          recipePicker={
-            <RoomFlowBuilder
-              currentUserId={currentUserId}
-              initial={savedFlow?.setup ?? roomSetupOf(base)}
-            />
-          }
-        />
+        <div className={styles.board}>
+          <Link href="/home" className={styles.back}>
+            <ArrowLeft aria-hidden className="size-4 shrink-0" />
+            {t("back")}
+          </Link>
+          <header className={styles.header}>
+            <h1>{t("title")}</h1>
+            <p>{t("lead")}</p>
+          </header>
+          {savedFlowMissing && <p className={styles.missing}>{t("missing")}</p>}
+          {savedFlow && (
+            <SavedRoomFlowBase currentUserId={currentUserId} flow={savedFlow} />
+          )}
+          <FlowSampleSlot className={styles.sample} />
+        </div>
+        <div className={styles.panel}>
+          <CreateRoomSection
+            currentUserId={currentUserId}
+            themeStart={themeStart}
+            variant="custom"
+            recipePicker={
+              <RoomFlowBuilder
+                currentUserId={currentUserId}
+                initial={savedFlow?.setup ?? roomSetupOf(base)}
+              />
+            }
+          />
+        </div>
       </div>
     </div>
   );

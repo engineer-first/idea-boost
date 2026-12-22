@@ -73,6 +73,7 @@ import {
 } from "../logic/lobby-flow";
 import { useElementWidth } from "../logic/use-element-width";
 import { useFlowStepDrag } from "../logic/use-flow-step-drag";
+import { BoardSampleStage } from "./board-sample-stage";
 import { FlowBoardSample } from "./flow-board-sample";
 import { FlowTimeBand } from "./flow-time-band";
 import { IdeaMapSettingsPicker } from "./idea-map-settings-picker";
@@ -146,12 +147,21 @@ export type LobbyFlowGuideProps = {
   // list は設定から順に並べる組み立ての画面の形。timeline は開始待ちの形で、流れを一番上に置き、
   // 行の高さを時間に合わせ、部品を枠の下に留める（オーナー指示の見比べで決定、2026-12-23）。
   layout?: "list" | "timeline";
+  // 組み立ての画面の枠の中に、自分の枠と余白を持たずに置く。枠は親が送るので、持った行を端へ
+  // 運ぶと枠を送り、行に重なる「元に戻す」の知らせは少し経ったら引く。
+  embedded?: boolean;
+  // 広い画面で、見本を行の中ではなくこの id の要素（FlowSampleSlot）へ大きく出す。
+  sampleSlotId?: string;
 };
 
 // 見本を一覧の右の列に置ける組み立ての欄の幅。狭いときは選んだ行の下に出す。
 const SIDE_SAMPLE_MIN_WIDTH = 940;
 // マウスが行の上を通り過ぎただけで見本が切り替わらないよう、少し止まってから選ぶ。
 const HOVER_SELECT_MS = 120;
+// 見本を置き場所へ出す画面の幅。
+const SAMPLE_SLOT_QUERY = "(min-width: 1024px)";
+// 行に重なる知らせ（元に戻す）を引くまでの時間。
+const NOTICE_MS = 8000;
 
 function clampMinutes(value: number): number {
   return Math.min(STEP_MINUTES_MAX, Math.max(STEP_MINUTES_MIN, value));
@@ -307,6 +317,7 @@ function FlowParts({
   disabled,
   dropActive,
   dragging,
+  edge,
   onDragStart,
   consumeDragClick,
 }: {
@@ -316,6 +327,8 @@ function FlowParts({
   disabled: boolean;
   dropActive: boolean;
   dragging: FlowDragSource | null;
+  // 枠の端で送っている間は、離しても外れないので「ここで離すと外す」を出さない。
+  edge: boolean;
   onDragStart: (event: ReactPointerEvent<HTMLElement>, kind: StepKind) => void;
   consumeDragClick: () => boolean;
 }) {
@@ -327,7 +340,7 @@ function FlowParts({
       ref={ref}
       className={styles.parts}
       data-drop-active={dropActive || undefined}
-      data-holding-step={dragging?.type === "step" || undefined}
+      data-holding-step={(dragging?.type === "step" && !edge) || undefined}
     >
       <legend className={styles.partsTitle}>{t("parts.title")}</legend>
       <div className={styles.partsList}>
@@ -539,6 +552,8 @@ function LobbyFlowGuideContent({
   noteStyleDisabled = false,
   boardSample = false,
   layout = "list",
+  embedded = false,
+  sampleSlotId,
 }: LobbyFlowGuideProps) {
   const timeline = layout === "timeline";
   const locale = useLocale();
@@ -661,6 +676,16 @@ function LobbyFlowGuideContent({
     setLastChange(null);
   }
   const undoRef = useRef<HTMLButtonElement>(null);
+  // 見ている・押そうとしている間（マウスを乗せた・キーボードで入った）は引かず、離れてから数え直す。
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!embedded || !lastChange) return;
+    const timer = setInterval(() => {
+      if (!noticeRef.current?.matches(":hover, :has(:focus-visible)"))
+        setLastChange(null);
+    }, NOTICE_MS);
+    return () => clearInterval(timer);
+  }, [embedded, lastChange]);
   const partsRef = useRef<HTMLFieldSetElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   // 足した・外した行が出入りして行き場を失ったフォーカスを、足した行か「元に戻す」へ渡す。
@@ -858,6 +883,7 @@ function LobbyFlowGuideContent({
     containerRef: listRef,
     partsRef,
     partsOverlap: timeline,
+    edgeScroll: embedded,
     disabled: !editable || skipDisabled,
     onDropAt: (source, gap) => {
       if (source.type === "step") {
@@ -924,7 +950,8 @@ function LobbyFlowGuideContent({
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const previewed = flowSteps.some((step) => step.key === previewKey)
     ? previewKey
-    : (flowSteps[0]?.key ?? null);
+    : // 大きく見せる画面では、決まった所（最後のステップ）から見せる。
+      ((sampleSlotId ? flowSteps.at(-1) : flowSteps[0])?.key ?? null);
   // 通しで見ている間に映しているステップ。行の印はこちらを追う。
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const highlighted = playingKey ?? previewed;
@@ -933,7 +960,19 @@ function LobbyFlowGuideContent({
     null,
   );
   const builderWidth = useElementWidth(boardSample ? builderElement : null);
-  const wideSample = boardSample && builderWidth >= SIDE_SAMPLE_MIN_WIDTH;
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!sampleSlotId || typeof window.matchMedia !== "function") return;
+    const wide = window.matchMedia(SAMPLE_SLOT_QUERY);
+    const update = () =>
+      setSlot(wide.matches ? document.getElementById(sampleSlotId) : null);
+    update();
+    wide.addEventListener("change", update);
+    return () => wide.removeEventListener("change", update);
+  }, [sampleSlotId]);
+  const sideSample =
+    boardSample && !sampleSlotId && builderWidth >= SIDE_SAMPLE_MIN_WIDTH;
+  const wideSample = slot !== null || sideSample;
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 行をポインターで押している間。押したときに入るフォーカスでは選ばず、離した後のクリックで選ぶ。
   // 押した時点で見本が移ると、押した行がカーソルの下から逃げ、持ち上げた影もずれる。
@@ -997,6 +1036,7 @@ function LobbyFlowGuideContent({
   const sample =
     boardSample && previewed ? (
       <FlowBoardSample
+        fit={slot ? "board" : undefined}
         steps={flowSteps}
         skippedSteps={skipped}
         flowSteps={currentSteps}
@@ -1099,6 +1139,7 @@ function LobbyFlowGuideContent({
       disabled={skipDisabled}
       dropActive={drag?.over === "remove"}
       dragging={drag?.source ?? null}
+      edge={drag?.edge ?? false}
       onDragStart={(event, kind) =>
         startDrag(event, {
           source: { type: "part", kind },
@@ -1153,6 +1194,7 @@ function LobbyFlowGuideContent({
       aria-label={t("aria")}
       className={className ? `${styles.guide} ${className}` : styles.guide}
       data-layout={layout}
+      data-embedded={embedded || undefined}
       data-testid="lobby-flow-guide"
     >
       <div className={styles.inner}>
@@ -1199,7 +1241,7 @@ function LobbyFlowGuideContent({
               ref={setBuilderElement}
               className={styles.builder}
               data-editable={editable || undefined}
-              data-side-sample={wideSample || undefined}
+              data-side-sample={sideSample || undefined}
               data-holding={drag ? true : undefined}
             >
               {timeline ? null : partsBlock}
@@ -1534,7 +1576,7 @@ function LobbyFlowGuideContent({
                   );
                 })}
               </ol>
-              {wideSample ? (
+              {sideSample ? (
                 <div ref={sampleColumnRef} className={styles.sampleColumn}>
                   <div
                     ref={samplePanelRef}
@@ -1553,6 +1595,7 @@ function LobbyFlowGuideContent({
                 </p>
                 {/* 知らせの文だけを読み上げ、「元に戻す」はその隣に置く。 */}
                 <div
+                  ref={noticeRef}
                   className={styles.changeNotice}
                   data-shown={lastChange ? true : undefined}
                 >
@@ -1633,6 +1676,23 @@ function LobbyFlowGuideContent({
               : null}
           </>
         )}
+        {slot
+          ? createPortal(
+              boardMode === "free" ? (
+                <div className={styles.freeSample}>
+                  <BoardSampleStage
+                    fit="board"
+                    picture={{ shape: "free", noteStyle }}
+                    label={t("boardMode.free")}
+                    testId="flow-board-sample"
+                  />
+                </div>
+              ) : (
+                sample
+              ),
+              slot,
+            )
+          : null}
         {timeline ? (
           <>
             {/* 種類を選ぶ欄は、どの種類の間も同じ場所に置く。置き直すと選んだ欄のフォーカスが外れる。 */}
@@ -1642,7 +1702,7 @@ function LobbyFlowGuideContent({
               {boardMode === "free" ? noteStyleBlock : recipesBlock}
               {boardMode === "free" ? null : resetBlock}
             </div>
-            {boardMode === "free" ? null : howToBlock}
+            {boardMode === "free" || !showHowTo ? null : howToBlock}
             {consultBlock}
           </>
         ) : null}

@@ -12,6 +12,7 @@ import {
   isPresetOrder,
   skippedStepsOf,
 } from "../logic/flow-step-order";
+import { FLOW_SAMPLE_SLOT_ID } from "./flow-sample-slot";
 import { LobbyFlowGuide } from "./lobby-flow-guide";
 import styles from "./room-setup-builder.module.css";
 
@@ -74,6 +75,10 @@ export function RoomSetupBuilder({
       <LobbyFlowGuide
         className={className}
         showHowTo={false}
+        // 開始待ちと同じ「長さが時間」の行で見せ、作った後も同じ物に見えるようにする。
+        layout="timeline"
+        embedded
+        sampleSlotId={FLOW_SAMPLE_SLOT_ID}
         boardSample
         boardMode={setup.boardMode}
         onBoardModeChange={(boardMode) => update({ boardMode })}
