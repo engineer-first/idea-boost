@@ -162,7 +162,9 @@ export function HmwHintCharacter({
           }
           collisionPadding={12}
           aria-labelledby={titleId}
-          className={`${styles.popover} rounded-none border-0 bg-transparent p-0 shadow-none data-[state=open]:animate-none data-[state=closed]:animate-none`}
+          // 雲が自分で動くので、共通の面の出方（surface-motion.module.css）は止める。あちらは
+          // レイヤーの外にあるため ! が要る。閉じる動きが残ると、付箋の追加もその分遅れる。
+          className={`${styles.popover} rounded-none border-0 bg-transparent p-0 shadow-none transition-none! animate-none!`}
           onOpenAutoFocus={(event) => {
             if (!firstWordRef.current) return;
             event.preventDefault();
