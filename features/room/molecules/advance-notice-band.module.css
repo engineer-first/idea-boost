@@ -1,163 +1,184 @@
-/* 画面の中央を横切る帯。上下の線は「いま目を向けてほしいもの」の注目色。 */
+/* 画面の中央を横切る帯。縁の線は引かず、暗くした盤面との差と影で浮かせる。 */
 .band {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--ib-spacing-xl);
   width: 100%;
-  padding: var(--ib-spacing-lg) max(var(--ib-spacing-xl), calc(50% - 400px));
-  border-block: 3px solid var(--ib-color-state-focus);
   background: var(--ib-color-surface);
   color: var(--ib-color-ink);
   box-shadow: var(--elevation-tool);
-  animation: band-appear 160ms ease-out;
+  animation: band-appear 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @keyframes band-appear {
   from {
     opacity: 0;
-    transform: scaleY(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: scaleY(1);
+    transform: translateY(12px);
   }
 }
 
-/* 残り時間の輪。減っていく面を注目色で示し、数字は「大」と同じ強さにする。 */
+.content {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  width: min(100% - 48px, 880px);
+  margin-inline: auto;
+  padding-block: 28px;
+}
+
+.content p {
+  margin: 0;
+}
+
+/* 残り時間の輪。減っていく線を注目色で示し、数字は次のステップと同じ強さにする。 */
 .count {
   display: grid;
+  flex-shrink: 0;
   place-items: center;
-  width: 76px;
-  height: 76px;
+  width: 88px;
+  height: 88px;
   border-radius: var(--ib-rounded-full);
-  background: conic-gradient(
-    var(--ib-color-state-focus) calc(var(--left-ratio, 0) * 100%),
-    var(--ib-color-surface-muted) 0
-  );
-}
-
-.count > span {
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  border-radius: var(--ib-rounded-full);
-  background: var(--ib-color-surface);
-  font-size: 28px;
+  background:
+    radial-gradient(closest-side, var(--ib-color-surface) 86%, transparent 87%),
+    conic-gradient(
+      var(--ib-color-state-focus) calc(var(--left-ratio, 0) * 100%),
+      var(--ib-color-surface-muted) 0
+    );
+  font-size: 40px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
-.text {
+.next {
+  flex: 1;
   min-width: 0;
 }
 
-.text > p {
-  margin: 0;
-}
-
-.who,
-.enough,
-.lead {
-  font-size: 12px;
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75em;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--ib-color-muted);
 }
 
-.lead {
-  margin-top: var(--ib-spacing-xs);
-  font-weight: 700;
-}
-
 .step {
-  font-size: 36px;
+  font-size: 40px;
   font-weight: 800;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .todo {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.5;
+  word-break: auto-phrase;
+}
+
+.content .step {
+  margin-top: 2px;
+}
+
+.content .todo {
+  margin-top: 6px;
+}
+
+.decision {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ib-spacing-sm);
+}
+
+/* 止めるボタンが無いときは文が 2 行続くので、書き出しをそろえる。 */
+.decision:not(:has(.stop)) {
+  align-items: flex-start;
+}
+
+.note {
+  max-width: 22em;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ib-color-muted);
 }
 
 .stop {
-  min-width: 148px;
-  height: 76px;
-  padding-inline: var(--ib-spacing-xl);
-  border: 2px solid var(--ib-color-ink);
-  border-radius: var(--ib-rounded-lg);
-  background: var(--ib-color-surface);
-  color: var(--ib-color-ink);
+  min-width: 176px;
+  height: 64px;
+  padding-inline: 28px;
+  border: 0;
+  border-radius: var(--ib-rounded-full);
+  background: var(--ib-color-ink);
+  color: var(--ib-color-surface);
   font-size: 24px;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    transform 160ms ease-out,
+    background-color 160ms ease-out;
 }
 
 .stop:focus-visible {
   outline: 3px solid var(--ib-color-primary);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .stop:disabled {
-  border-style: dashed;
-  border-color: var(--ib-color-line-strong);
+  border: 2px dashed var(--ib-color-line-strong);
+  background: var(--ib-color-surface);
   color: var(--ib-color-muted);
   cursor: default;
 }
 
 .stop:hover:not(:disabled) {
-  background: var(--ib-color-surface-muted);
+  background: color-mix(
+    in oklab,
+    var(--ib-color-ink) 86%,
+    var(--ib-color-surface)
+  );
 }
 
-.none {
-  max-width: 12em;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ib-color-muted);
+.stop:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 80ms;
 }
 
-/* 狭い画面では、止めるボタンを下段に全幅で置く。 */
-@media (max-width: 639px) {
-  .band {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--ib-spacing-md);
-    padding: var(--ib-spacing-md) var(--ib-spacing-lg);
+/* 狭い画面では、「止めるか」を下段に全幅で置く。 */
+@media (max-width: 767px) {
+  .content {
+    flex-wrap: wrap;
+    gap: var(--ib-spacing-lg);
+    width: 100%;
+    padding: 20px;
   }
 
   .count {
-    width: 60px;
-    height: 60px;
-  }
-
-  .count > span {
-    width: 46px;
-    height: 46px;
-    font-size: 22px;
+    width: 68px;
+    height: 68px;
+    font-size: 30px;
   }
 
   .step {
-    font-size: 28px;
+    font-size: 30px;
   }
 
-  .stop,
-  .none {
-    grid-column: 1 / -1;
-    width: 100%;
+  .todo {
+    font-size: 16px;
+  }
+
+  .decision {
+    flex-basis: 100%;
+    align-items: stretch;
+  }
+
+  .note {
     max-width: none;
-  }
-
-  .stop {
-    height: 60px;
   }
 }
 
-/* 動きを減らす設定では輪を動かさず、数字だけを変える。 */
+/* 動きを減らす設定では輪もボタンも動かさず、数字と色だけを変える。 */
 @media (prefers-reduced-motion: reduce) {
   .band {
     animation: none;
@@ -165,5 +186,13 @@
 
   .count {
     background: var(--ib-color-surface-muted);
+  }
+
+  .stop {
+    transition: none;
+  }
+
+  .stop:active:not(:disabled) {
+    transform: none;
   }
 }
