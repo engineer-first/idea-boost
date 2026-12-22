@@ -203,3 +203,17 @@ it("LoginCardはゲストを禁止した環境ではゲストの開始ボタン�
   ).not.toBeInTheDocument();
   expect(screen.queryByText("または")).not.toBeInTheDocument();
 });
+
+it("LoginCardは「Idea Boostとは？」を、見た目と同じくはじめるボタンと名前フォームの後ろで読み上げる", () => {
+  render(<LoginCard {...choiceProps} />);
+  const isAfter = (element: HTMLElement) =>
+    Boolean(
+      element.compareDocumentPosition(
+        screen.getByRole("link", { name: "Idea Boostとは？" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  const guest = screen.getByRole("button", { name: "ゲストではじめる" });
+  expect(isAfter(guest)).toBe(true);
+  fireEvent.click(guest);
+  expect(isAfter(screen.getByRole("button", { name: "戻る" }))).toBe(true);
+});

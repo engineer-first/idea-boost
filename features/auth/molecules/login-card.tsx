@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  ArrowLeft,
-  DoorOpen,
-  KeyRound,
-  ShieldAlert,
-  UserRound,
-} from "lucide-react";
+import { ArrowLeft, KeyRound, ShieldAlert, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
@@ -17,6 +11,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { DevAuthState } from "../logic/actions";
 import {
   DEV_AUTH_DEFAULT_EMAIL,
@@ -43,8 +39,10 @@ export type LoginCardProps = {
   ) => Promise<DevAuthState>;
 };
 
-const startButtonClassName =
-  "w-full min-h-11 flex items-center justify-center gap-2 py-3 border border-border rounded-lg text-base font-semibold hover:bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+const startButtonClassName = "h-14 w-full gap-2 rounded-full font-semibold";
+// 選ぶ・名前を入れるが入れ替わったとき、下から短く現れる。
+const stepClassName =
+  "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200";
 
 export function LoginCard({
   guestForm,
@@ -86,10 +84,13 @@ export function LoginCard({
   const loginError = state.error ?? error;
 
   return (
-    <main className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-background p-4 text-foreground">
-      <div className="mx-auto my-auto w-full max-w-md space-y-6 bg-card p-8 rounded-lg border border-border">
+    <main className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-board-ground px-6 pb-6 text-foreground">
+      {/* 中身の高さが変わってもロゴが動かないよう、上からの位置を画面の高さだけで決める。 */}
+      <div className="mx-auto mt-[max(24px,calc(50svh-250px))] w-full max-w-100 shrink-0 space-y-5">
         <div className="text-center space-y-2">
-          <h1 className="text-3xl font-black text-primary">Idea Boost</h1>
+          <h1 className="text-[44px] leading-tight font-black tracking-tight text-primary">
+            Idea Boost
+          </h1>
           <p className="text-balance text-base text-muted-foreground">
             <span className="inline-block">{t("sloganFirst")}</span>
             <span className="inline-block">{t("sloganSecond")}</span>
@@ -97,25 +98,15 @@ export function LoginCard({
         </div>
 
         {invited && (
-          <p className="flex items-start gap-2 rounded-lg bg-primary-soft p-3 text-base text-primary-strong">
-            <DoorOpen aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
-            <span className="[word-break:auto-phrase]">
-              {t("invitedNotice")}
-            </span>
+          <p className="text-center text-xl leading-relaxed font-bold text-balance [word-break:auto-phrase]">
+            {t("invitedNotice")}
           </p>
         )}
-
-        <Link
-          href={aboutHref}
-          className="flex min-h-11 items-center justify-center text-base text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-          {t("about")}
-        </Link>
 
         {loginError && (
           <div
             role="alert"
-            className="p-3 text-base bg-danger-soft text-danger-text rounded-lg border border-danger/20"
+            className="p-3 text-base bg-danger-soft text-danger-text rounded-lg"
           >
             <span className="font-bold">{t("errorPrefix")}: </span>
             {loginError}
@@ -131,18 +122,19 @@ export function LoginCard({
         )}
 
         {step === "choice" ? (
-          <div className="space-y-4">
+          <div className={cn("space-y-3", stepClassName)}>
             <form
               action={googleAction}
               onSubmit={() => onMethodChoose?.("google")}
             >
-              <button
+              <Button
                 type="submit"
+                variant="outline"
                 disabled={!isConfigured}
-                className={startButtonClassName}
+                className={cn(startButtonClassName, "border-line-strong")}
               >
                 <svg
-                  className="h-5 w-5 text-primary"
+                  className="size-5 text-primary"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
@@ -150,45 +142,40 @@ export function LoginCard({
                   <path d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.535 0-6.4-2.865-6.4-6.4s2.865-6.4 6.4-6.4c1.554 0 2.973.55 4.077 1.458L20.89 4.09C18.57 1.92 15.43 1 12 1 5.925 1 1 5.925 1 12s4.925 11 11 11c6.28 0 11-4.42 11-11 0-.74-.08-1.285-.2-1.715H12.24z" />
                 </svg>
                 {t("google")}
-              </button>
+              </Button>
             </form>
             {allowGuest && (
               <>
-                <div className="flex items-center gap-3 text-base text-muted-foreground">
-                  <span aria-hidden="true" className="h-px flex-1 bg-border" />
-                  <span>{t("divider")}</span>
-                  <span aria-hidden="true" className="h-px flex-1 bg-border" />
-                </div>
-                <button
+                <p className="text-center text-sm text-muted-foreground">
+                  {t("divider")}
+                </p>
+                <Button
                   type="button"
                   disabled={!isConfigured}
-                  className={startButtonClassName}
+                  className={cn(startButtonClassName, "text-lg")}
                   ref={guestButtonRef}
                   onClick={() => {
                     onMethodChoose?.("guest");
                     setStep("guest");
                   }}
                 >
-                  <UserRound
-                    aria-hidden="true"
-                    className="h-5 w-5 text-primary"
-                  />
+                  <UserRound aria-hidden="true" className="size-5" />
                   {t("guest")}
-                </button>
+                </Button>
               </>
             )}
           </div>
         ) : (
           <section
             ref={guestSectionRef}
-            className="space-y-4"
+            className={cn("space-y-4", stepClassName)}
             aria-labelledby={guestHeadingId}
           >
             <h2
               id={guestHeadingId}
               ref={guestHeadingRef}
               tabIndex={-1}
-              className="text-lg font-semibold focus:outline-none"
+              className="text-2xl font-bold focus:outline-none"
             >
               {t("guestHeading")}
             </h2>
@@ -204,6 +191,13 @@ export function LoginCard({
             </button>
           </section>
         )}
+
+        <Link
+          href={aboutHref}
+          className="flex min-h-11 items-center justify-center text-base text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4"
+        >
+          {t("about")}
+        </Link>
 
         {showDevAuth && (
           <div className="space-y-4 pt-4 border-t border-border">

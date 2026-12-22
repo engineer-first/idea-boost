@@ -50,7 +50,7 @@ export function GuestNameFormView({
           value={name}
           onChange={(event) => onNameChange(event.target.value)}
           disabled={pending}
-          className="h-11 text-base"
+          className="h-14 bg-background px-4 text-lg"
           autoComplete="nickname"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
@@ -66,7 +66,11 @@ export function GuestNameFormView({
         ) : null}
       </Field>
       <p className="text-base text-muted-foreground">{t("notice")}</p>
-      <Button type="submit" className="min-h-11" disabled={pending || tooLong}>
+      <Button
+        type="submit"
+        className="h-14 w-full rounded-full text-lg font-semibold"
+        disabled={pending || tooLong}
+      >
         {pending ? t("pending") : (submitLabel ?? t("submit"))}
       </Button>
     </form>
