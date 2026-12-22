@@ -680,10 +680,12 @@ function LobbyFlowGuideContent({
   const noticeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!embedded || !lastChange) return;
+    let leftAt = Date.now();
     const timer = setInterval(() => {
-      if (!noticeRef.current?.matches(":hover, :has(:focus-visible)"))
-        setLastChange(null);
-    }, NOTICE_MS);
+      if (noticeRef.current?.matches(":hover, :has(:focus-visible)"))
+        leftAt = Date.now();
+      else if (Date.now() - leftAt >= NOTICE_MS) setLastChange(null);
+    }, 500);
     return () => clearInterval(timer);
   }, [embedded, lastChange]);
   const partsRef = useRef<HTMLFieldSetElement>(null);

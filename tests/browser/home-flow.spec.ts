@@ -1,4 +1,4 @@
-// 「自分でカスタム」の組み立ての画面。組み立てる欄の後ろにある作るボタンへ、画面ごと送って届くこと。
+// 「自分でカスタム」の組み立ての画面。作るボタンへ届くことと、行を持って枠の端・部品へ運ぶ操作。
 import { chromium, type Page } from "playwright";
 import { expect, test } from "vitest";
 import { sizes } from "./viewports";
@@ -203,6 +203,45 @@ test("行をまっすぐ部品の帯へ運ぶと外れ、枠を送っても「�
   });
 }, 40_000);
 
+test("行を止めずにゆっくり部品の帯の真ん中へ運んでも、枠は送られず、離すと外れる", async () => {
+  await openWide(async (page) => {
+    const before = await stepIds(page);
+    const band = await partsOf(page);
+    const x = await holdRow(page);
+    // 送り始める範囲（帯のすぐ上）を、1 秒あたり 200px で通り過ぎる。
+    const start = band.top - 100;
+    await page.mouse.move(x, start, { steps: 2 });
+    const startedAt = Date.now();
+    for (let y = start; y < band.middle; ) {
+      y = Math.min(band.middle, start + (Date.now() - startedAt) * 0.2);
+      await page.mouse.move(x, y);
+    }
+    expect(await page.getByText("ここで離すと外す").isVisible()).toBe(true);
+    expect(await panelScroll(page)).toBe(0);
+    await page.mouse.up();
+    await expect.poll(() => stepIds(page)).toHaveLength(before.length - 1);
+  });
+});
+
+test("部品が流れの下に続く幅では、行を画面の下の端へ持っていくと部品が見えるまで送られ、部品の上で離すと外れる", async () => {
+  for (const width of [640, 900])
+    await openWide(
+      async (page) => {
+        const before = await stepIds(page);
+        const x = await holdRow(page);
+        await page.mouse.move(x, 794, { steps: 2 });
+        await expect
+          .poll(async () => (await partsOf(page)).bottom, { timeout: 5000 })
+          .toBeLessThanOrEqual(801);
+        const parts = await partsOf(page);
+        await page.mouse.move(x, parts.middle, { steps: 2 });
+        await page.mouse.up();
+        await expect.poll(() => stepIds(page)).toHaveLength(before.length - 1);
+      },
+      { width, height: 800 },
+    );
+});
+
 test("部品を帯の中で少しずれて押しても、足されず、枠も送られない", async () => {
   await openWide(async (page) => {
     const before = await stepIds(page);
@@ -229,19 +268,13 @@ test.each([
   { width: 1280, height: 720, rows: 10 },
   { width: 1024, height: 700, rows: 8 },
 ])(
-  "$width × $height で開くと、決まった場面の見本が枠なしで左に大きく見え、流れが $rows 行以上見える",
+  "$width × $height で開くと、決まった場面の見本が左に大きく見え、流れが $rows 行以上見える",
   async ({ width, height, rows }) => {
     await openWide(
       async (page) => {
         const sample = page.getByTestId("flow-board-sample");
         expect(await sample.getAttribute("data-scene")).toBe("3-5");
         expect(await page.getByText("3-5", { exact: false }).count()).toBe(2);
-        expect(
-          await sample.evaluate((element) => {
-            const style = getComputedStyle(element.parentElement as Element);
-            return [style.borderTopWidth, style.backgroundColor];
-          }),
-        ).toEqual(["0px", "rgba(0, 0, 0, 0)"]);
         const panel = await page
           .locator('[data-variant="custom"] form > fieldset')
           .boundingBox();

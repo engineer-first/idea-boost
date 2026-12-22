@@ -17,8 +17,10 @@ import { type FlowDragEdge, flowDragEdgeOf } from "./flow-drag-edge";
 const START_DISTANCE = 4;
 // 挿入線からこの距離までなら、そこへ入れる。
 const SNAP_DISTANCE = 48;
-// 端に入ってから送り始めるまでの間。端を通り過ぎるだけのときは送らない。
-const EDGE_DELAY_MS = 120;
+// 端で止まってから送り始めるまでの間。端を通り過ぎるだけのときや、動きが一瞬途切れたときは送らない。
+const EDGE_DELAY_MS = 200;
+// 待つ間にこれより動いたら、まだ運んでいる途中と見なして待ち直す。端を越えて帯へまっすぐ運ぶときは送らない。
+const EDGE_STILL_DISTANCE = 8;
 // 端で送る一番速い速さ（1 秒あたりの px）。
 const EDGE_SPEED = 900;
 // これだけ送ったら、並べ替えのために送っていると見なし、帯の上でも外さない。
@@ -172,20 +174,32 @@ export function useFlowStepDrag<Source>({
       let edgeReady = item.removable || !partsRef.current?.contains(origin);
       let edge = false;
       let edgeSince = 0;
+      let edgeY = 0;
+      let scrolling = false;
       let lastFrame = 0;
       let carried = 0;
       let frame = 0;
 
+      // 部品の帯が枠の下に留まっているか。上に留める幅（一覧の横に置く形の指定）は数えない。
+      const partsFloat = () => {
+        if (!partsRef.current) return false;
+        const { position, bottom } = getComputedStyle(partsRef.current);
+        return position === "sticky" && bottom !== "auto";
+      };
       // 枠の端にいるかを見て、今離すと入る所を決め直す。
       const locate = (): FlowDragEdge => {
         const found = edgeOf();
         const { rate } = found;
-        if (rate === 0) edgeSince = 0;
+        if (rate === 0) {
+          edgeSince = 0;
+          scrolling = false;
+        }
         const band = partsRef.current?.getBoundingClientRect();
         // 送った後は、終わりまで送り切っても帯では外さない。流れの中まで戻ったら、また外せる。
         if (rate === 0 && band && pointer.y < band.top - SNAP_DISTANCE)
           carried = 0;
-        edge = rate !== 0 || carried >= CARRIED_DISTANCE;
+        // 帯が留まらない幅では、部品は流れの下にあるので、その上で離したらいつでも外す。
+        edge = partsFloat() && (rate !== 0 || carried >= CARRIED_DISTANCE);
         over = findOver(item, pointer.x, pointer.y, edge);
         return found;
       };
@@ -200,8 +214,7 @@ export function useFlowStepDrag<Source>({
         )
           return still;
         const box = parts?.getBoundingClientRect();
-        const floating =
-          !!parts && getComputedStyle(parts).position === "sticky";
+        const floating = partsFloat();
         const found = flowDragEdgeOf({
           y: pointer.y,
           frame: scroller.getBoundingClientRect(),
@@ -223,8 +236,16 @@ export function useFlowStepDrag<Source>({
         const before = { over, edge };
         const { rate, room } = locate();
         if (rate !== 0 && scroller) {
-          edgeSince ||= now;
+          if (
+            !scrolling &&
+            (edgeSince === 0 ||
+              Math.abs(pointer.y - edgeY) > EDGE_STILL_DISTANCE)
+          ) {
+            edgeSince = now;
+            edgeY = pointer.y;
+          }
           if (now - edgeSince >= EDGE_DELAY_MS) {
+            scrolling = true;
             const top = scroller.scrollTop;
             const distance = Math.min(
               room,
