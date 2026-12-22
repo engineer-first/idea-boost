@@ -156,9 +156,10 @@
     height: min(38rem, calc(100dvh - 5rem));
   }
 
-  /* 横長の動画は、絵の段を縦に伸ばすと上下が大きく空く。動画の時だけ箱ごと低くする。 */
+  /* 横長の動画は、絵の段を縦に伸ばすと上下が大きく空く。動画の時だけ箱ごと低くする。
+     幅 360px の投票（説明がいちばん長い）でも、動画が下で切れない高さを取る。 */
   .dialog:has(video) {
-    height: min(26rem, calc(100dvh - 5rem));
+    height: min(31rem, calc(100dvh - 5rem));
   }
 
   /* 文を先に置き、残りの高さを絵で埋める。収まらないときは上端からスクロールする。 */
@@ -215,7 +216,11 @@
 
 @media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
   .dialog {
-    transition: height 280ms ease-in-out;
+    /* 共通の出方（surface-motion）の濃さと大きさの動きを消さないよう、高さと並べて書く。 */
+    transition:
+      height 280ms ease-in-out,
+      opacity 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      scale 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 

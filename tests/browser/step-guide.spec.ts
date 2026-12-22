@@ -300,3 +300,37 @@ test.skipIf(!checksWidth(402))(
     }
   },
 );
+
+// スマホ縦は動画の場面だけ箱を低くする。説明がいちばん長い投票でも、動画の下を切らない。
+test.each(widths(360, 402))(
+  "幅%dの投票の案内で、動画が縦に送らずに下まで見える",
+  async (width) => {
+    const page = await browser.newPage({
+      viewport: { width, height: 844 },
+      reducedMotion: "reduce",
+    });
+    try {
+      await page.goto(
+        `${origin}/iframe.html?id=room-steponeonboardingslide--voting-operation&viewMode=story`,
+      );
+      const video = page.getByRole("dialog").locator("video");
+      await video.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      // 箱の外へ切れた分も数えた、見えている割合。
+      const visible = () =>
+        video.evaluate(
+          (element) =>
+            new Promise<number>((resolve) => {
+              const observer = new IntersectionObserver(([entry]) => {
+                observer.disconnect();
+                resolve(entry.intersectionRatio);
+              });
+              observer.observe(element);
+            }),
+        );
+      await expect.poll(visible).toBeGreaterThan(0.99);
+    } finally {
+      await page.close();
+    }
+  },
+);

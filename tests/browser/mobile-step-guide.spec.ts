@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { includeMobile } from "./viewports";
 
 // スマホ縦のステップの案内は、スライドを送っても枠の高さを変えない。
-// 中身の短いスライドで、上に詰めて下に大きな空白を残さず、中身を上下の中央に置く。
+// 中身の短いスライドでも、上に詰めて下に大きな空白を残さず、残りの高さを絵で埋める。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;
 let page: Page;
@@ -56,7 +56,7 @@ describe.skipIf(!includeMobile).each([
     });
     expect(space, "スライドの枠").not.toBeNull();
     if (!space) return;
-    expect(space.below).toBeGreaterThan(0);
-    expect(Math.abs(space.above - space.below)).toBeLessThanOrEqual(2);
+    expect(Math.abs(space.above)).toBeLessThanOrEqual(1);
+    expect(Math.abs(space.below)).toBeLessThanOrEqual(1);
   });
 });
