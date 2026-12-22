@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -26,6 +26,10 @@ import {
 } from "../logic/room-start-choice";
 import { FlowStepTrack } from "./flow-step-track";
 import styles from "./room-recipe-picker.module.css";
+import { STEP_KIND_ICONS } from "./step-kind-icons";
+
+// 入口のボタンに置くブロック。流れを組み替えられることを、ステップの種類の絵で見せる。
+const TOGGLE_BLOCKS = ["write", "vote", "decide"] as const;
 
 export type RoomRecipePickerProps = {
   // フォームに載せる名前。選んだプリセットの ID がこの名前で送られる。
@@ -134,6 +138,26 @@ export function RoomRecipePicker({
     >
       {open && (
         <>
+          {/* PC の幅では盤面の上に重ねて開くので、見出しと閉じるボタンを付ける。狭い幅では入口の
+              すぐ近くに開くため出さない。 */}
+          {panelContainer && (
+            <div className={styles.panelHeader}>
+              <b>{t("customize")}</b>
+              <button
+                type="button"
+                className={styles.close}
+                aria-label={t("close")}
+                onClick={() => {
+                  setOpen(false);
+                  saveHomeReturnState({ customizeOpen: false });
+                  // 押したボタンが消えるので、キーボードの位置を入口へ戻す。
+                  toggleRef.current?.focus();
+                }}
+              >
+                <X aria-hidden />
+              </button>
+            </div>
+          )}
           <div className={styles.options}>
             {ROOM_START_PRESETS.map((id) => {
               const minutes = minutesOf(id);
@@ -232,6 +256,16 @@ export function RoomRecipePicker({
         }}
       >
         <ChevronRight aria-hidden className={styles.chevron} />
+        <span aria-hidden className={styles.blocks}>
+          {TOGGLE_BLOCKS.map((kind) => {
+            const Icon = STEP_KIND_ICONS[kind];
+            return (
+              <span key={kind} className={styles.block} data-kind={kind}>
+                <Icon />
+              </span>
+            );
+          })}
+        </span>
         {t("customize")}
       </button>
       {/* 開いたまま作成が始まると、外側の作成の欄（fieldset）ごと押せなくなる。リンクは

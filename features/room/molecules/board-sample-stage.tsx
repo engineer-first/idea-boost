@@ -23,13 +23,18 @@ const STAGE_HEIGHT = 440;
 const NOTE_WIDTH = 160;
 const NOTE_HEIGHT = 112;
 
-const PHASE_COLORS = {
+// フェーズの付箋の色。ホームの流れの表も、盤面の付箋と同じ色で段を塗る。
+export const BOARD_SAMPLE_PHASE_COLORS = {
   1: "yellow",
   2: "pink",
   3: "cyan",
 } as const satisfies Record<PhaseNumber, NoteColor>;
 
 type Point = { x: number; y: number };
+// 置き場所は transform で動かす。left / top を動かすと、送るたびに画面の配置を計算し直す。
+const placeAt = ({ x, y }: Point) => ({
+  transform: `translate(${x}px, ${y}px)`,
+});
 // 共有した付箋の置き場所。グループ・2軸の画面ではそれぞれの形に寄せる。
 const SHARED: readonly Point[] = [
   { x: 40, y: 48 },
@@ -102,6 +107,9 @@ export type BoardSampleStageProps = {
   voting?: boolean;
   // 盤面の上に重ねるもの（予告の帯など）。盤面と同じ倍率を渡す。
   overlay?: (scale: number) => ReactNode;
+  // home：ホームの PC の幅では、枠と地を持たずにページの盤面の上へ直接置き、置き場所の幅と高さの
+  // 両方に収める（親は container-type: size にする）。狭い幅ではほかと同じ枠で見せる。
+  fit?: "home";
   // 絵の外側（role="img" の要素）に付ける data 属性。
   data?: Record<`data-${string}`, string | undefined>;
 };
@@ -112,6 +120,7 @@ export function BoardSampleStage({
   testId,
   voting = false,
   overlay,
+  fit,
   data,
 }: BoardSampleStageProps) {
   const t = useTranslations("app.boardSample");
@@ -142,7 +151,7 @@ export function BoardSampleStage({
   const isStamped = scene !== null && stamped === scene.key;
 
   return (
-    <div ref={setFrame} className={styles.frame}>
+    <div ref={setFrame} className={styles.frame} data-fit={fit}>
       <div
         {...data}
         role="img"
@@ -162,11 +171,7 @@ export function BoardSampleStage({
       >
         {picture.shape === "free" ? (
           FREE_NOTES.map((note) => (
-            <div
-              key={note.key}
-              className={styles.note}
-              style={{ left: note.x, top: note.y }}
-            >
+            <div key={note.key} className={styles.note} style={placeAt(note)}>
               <StickyNote
                 noteId={`board-sample-free-${note.key}`}
                 color={note.color}
@@ -199,10 +204,7 @@ export function BoardSampleStage({
                 />
               ))}
             </svg>
-            <div
-              className={styles.note}
-              style={{ left: MIND_CENTER.x, top: MIND_CENTER.y }}
-            >
+            <div className={styles.note} style={placeAt(MIND_CENTER)}>
               <StickyNote
                 noteId="board-sample-mind-center"
                 color="yellow"
@@ -217,7 +219,7 @@ export function BoardSampleStage({
               <div
                 key={branch.key}
                 className={styles.note}
-                style={{ left: branch.x, top: branch.y }}
+                style={placeAt(branch)}
               >
                 <StickyNote
                   noteId={`board-sample-mind-${branch.key}`}
@@ -259,7 +261,7 @@ function FlowScene({
   t: ReturnType<typeof useTranslations<"app.boardSample">>;
   locale: string;
 }) {
-  const color = PHASE_COLORS[scene.phase];
+  const color = BOARD_SAMPLE_PHASE_COLORS[scene.phase];
   const texts = t.raw(`notes.${scene.phase}`) as string[];
   if (!scene.shared)
     return (
@@ -327,7 +329,8 @@ function FlowScene({
             key={index}
             data-testid="sample-note"
             className={styles.note}
-            style={{ left: position.x, top: position.y }}
+            data-decided={(index === 0 && isStamped) || undefined}
+            style={placeAt(position)}
           >
             <StickyNote
               noteId={`board-sample-${index}`}

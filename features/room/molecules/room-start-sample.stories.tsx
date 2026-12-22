@@ -17,7 +17,8 @@ function Choose({
   return children;
 }
 
-// ホームの作成の欄の右と同じ幅で見る。PC は 440px、スマホ縦は 358px。
+// ホームで置く大きさで見る。画面の幅が 1200px 以上のときは、流れの表を付け、枠を持たずにくり返す形に
+// なるので、置き場所の高さも渡す。狭い画面の幅は 440px とスマホ縦の 358px。
 const meta = {
   title: "Room/RoomStartSample",
   component: RoomStartSample,
@@ -26,7 +27,12 @@ const meta = {
     (Story, context) => (
       <RoomStartChoiceProvider>
         <Choose choice={context.parameters.choice}>
-          <div style={{ width: context.parameters.sampleWidth ?? 440 }}>
+          <div
+            style={{
+              width: context.parameters.sampleWidth ?? 440,
+              height: context.parameters.sampleHeight,
+            }}
+          >
             <Story />
           </div>
         </Choose>
@@ -60,4 +66,18 @@ export const MindMap: Story = { parameters: { choice: "mind-map" } };
 
 export const MindMapNarrow: Story = {
   parameters: { choice: "mind-map", sampleWidth: 358 },
+};
+
+// PC の幅：左上に流れの全体の表、横にいまのステップの名前、下に枠の無い盤面。くり返し送る。
+export const Whiteboard: Story = {
+  parameters: { sampleWidth: 840, sampleHeight: 600 },
+};
+
+// 最近のルームがあって低くなった置き場所でも、盤面が高さに収まる。
+export const WhiteboardShort: Story = {
+  parameters: { sampleWidth: 840, sampleHeight: 440 },
+};
+
+export const WhiteboardFreeBoard: Story = {
+  parameters: { choice: "free-board", sampleWidth: 840, sampleHeight: 600 },
 };

@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readHomeReturnState } from "@/lib/room-client/home-return-state";
 import { RoomRecipePicker } from "./room-recipe-picker";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
@@ -330,4 +331,24 @@ describe("一覧を出す場所を渡されたとき", () => {
       within(host).getByRole("link", { name: /自分でカスタム/ }),
     ).toHaveAttribute("tabindex", "-1");
   });
+});
+
+it("作成の欄の外に開いた一覧は、閉じるボタンで閉じ、キーボードの位置を入口へ戻す", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  render(<CreatingWithOutsidePanel pending={false} />);
+  const toggle = screen.getByRole("button", { name: "自分でカスタマイズ" });
+  fireEvent.click(toggle);
+  const host = within(screen.getByTestId("customize-host"));
+  const ideasOnly = await host.findByRole("radio", {
+    name: /アイデアだけ出す/,
+  });
+  // 選んでも開いたままにし、選び直せるようにする。
+  fireEvent.click(ideasOnly);
+  expect(ideasOnly).toBeChecked();
+  fireEvent.click(host.getByRole("button", { name: "閉じる" }));
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(host.queryByRole("radio")).toBeNull();
+  expect(toggle).toHaveFocus();
+  // ホームへ戻ったときも、閉じたままにする。
+  expect(readHomeReturnState().customizeOpen).toBe(false);
 });

@@ -81,6 +81,52 @@ it("作成日と自動削除までの残り日数を出し、値が無いルー�
   expect(outcome).not.toHaveTextContent("削除");
 });
 
+it("自動削除までの日数は、残り 30 日以内のルームにだけ出す", async () => {
+  const now = Date.UTC(2026, 10, 26, 3);
+  const day = 24 * 60 * 60 * 1000;
+  vi.spyOn(Date, "now").mockReturnValue(now);
+  respond({
+    rooms: [
+      {
+        roomId: active,
+        label: "チームA",
+        status: "active",
+        expiresAt: now + 30 * day,
+      },
+      {
+        roomId: done,
+        label: "通学路の見守りアプリ",
+        status: "completed",
+        completedAt: Date.UTC(2026, 10, 20),
+        expiresAt: now + 30 * day + 1,
+      },
+    ],
+  });
+  render(<RecentRoomsSection currentUserId={userId} />);
+  expect(
+    await screen.findByRole("button", { name: /チームA/ }),
+  ).toHaveTextContent("自動削除まであと30日");
+  expect(
+    screen.getByRole("link", { name: /通学路の見守りアプリ/ }),
+  ).not.toHaveTextContent("自動削除");
+});
+
+it("決めたルームにだけ、決定のはんこを飾りとして付ける", async () => {
+  respond({
+    rooms: [
+      { roomId: active, label: "チームA", status: "active" },
+      { roomId: done, label: "通学路の見守りアプリ", status: "completed" },
+    ],
+  });
+  render(<RecentRoomsSection currentUserId={userId} />);
+  const resume = await screen.findByRole("button", { name: /チームA/ });
+  expect(resume).not.toHaveTextContent("決定");
+  const stamp = screen.getByText("決定");
+  expect(screen.getByRole("link")).toContainElement(stamp);
+  // 状態は「完了」の文字で読めるので、はんこは読み上げない。
+  expect(stamp).toHaveAttribute("aria-hidden", "true");
+});
+
 it("自動削除の予定を過ぎたルームは残り日数ではなく「まもなく」と出す", async () => {
   vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 10, 26, 3));
   respond({

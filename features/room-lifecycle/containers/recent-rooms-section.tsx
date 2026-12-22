@@ -10,7 +10,10 @@ import { rememberLastRoom } from "@/lib/room-client/last-room-storage";
 import { returnToRoom } from "../logic/actions";
 import { entryDestination } from "../logic/entry-destination";
 import { GUEST_IDENTITY_UNAVAILABLE_MESSAGE } from "../logic/guest-identity-message";
-import { RecentRoomsSectionView } from "../templates/recent-rooms-section-view";
+import {
+  RecentRoomsPlaceholder,
+  RecentRoomsSectionView,
+} from "../templates/recent-rooms-section-view";
 import { RoomReauthentication } from "./room-reauthentication";
 
 type Load =
@@ -85,7 +88,7 @@ export function RecentRoomsSection({
     }
   }
 
-  if (load.kind === "loading") return null;
+  if (load.kind === "loading") return <RecentRoomsPlaceholder />;
   if (load.kind === "ready" && !load.rooms.length) return null;
   return (
     <>

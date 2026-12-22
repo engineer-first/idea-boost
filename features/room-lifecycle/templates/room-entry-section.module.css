@@ -423,3 +423,104 @@
     );
   }
 }
+
+/* ホームの PC の幅。点々の地に、見出しと作成を大きく直接置く（2026-12-23 オーナーの決定）。
+   --home-u は home-view が決める、画面の大きさに合わせた 1px。 */
+@media (min-width: 1200px) {
+  .create[data-variant="home"],
+  .join {
+    --u: var(--home-u, 1px);
+  }
+  .create[data-variant="home"] .createLayout,
+  .create[data-variant="home"] .createMain {
+    gap: calc(24 * var(--u));
+  }
+  /* 大きい画面で列が 720px を超えても、欄・作成・カスタマイズは縦に並べ、幅を列にそろえる。 */
+  .create[data-variant="home"] .createLayout {
+    justify-items: stretch;
+  }
+  .create[data-variant="home"] .createMain {
+    width: 100%;
+  }
+  .create[data-variant="home"] form {
+    display: flex;
+  }
+  .create[data-variant="home"] .createHeader h2 {
+    font-size: calc(46 * var(--u));
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: -0.04em;
+  }
+  .create[data-variant="home"] [data-slot="field"] input {
+    height: calc(60 * var(--u));
+    padding-inline: calc(16 * var(--u));
+    font-size: max(16px, calc(16 * var(--u)));
+  }
+  .create[data-variant="home"] [data-slot="field"] + div {
+    min-height: calc(46 * var(--u));
+    padding-top: 6px;
+  }
+  .create[data-variant="home"] :is(.examplesLead, .example) {
+    font-size: max(12px, calc(12.5 * var(--u)));
+  }
+  /* 点々の地の上なので、例の札は白い面にする。 */
+  .create[data-variant="home"] .example {
+    background: var(--ib-color-surface);
+  }
+  .create[data-variant="home"] .example:hover {
+    background: var(--ib-color-primary-soft);
+  }
+  .create[data-variant="home"] button[type="submit"] {
+    min-height: calc(66 * var(--u));
+    font-size: calc(20 * var(--u));
+    font-weight: 700;
+  }
+  .create[data-variant="home"] .recipe {
+    margin-top: calc(14 * var(--u));
+  }
+  .join {
+    margin-top: 0;
+  }
+  .joinLayout {
+    grid-template-columns: auto minmax(0, calc(280 * var(--u)));
+    gap: calc(16 * var(--u));
+  }
+  .joinHeader h2 {
+    font-size: calc(15 * var(--u));
+    white-space: nowrap;
+  }
+  /* 欄と参加のボタンを 1 つの面につなぎ、間に線を引かない。枠は外側の 1 本だけにする。 */
+  .joinForm {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0;
+  }
+  .joinHeader {
+    padding-top: calc(10 * var(--u));
+  }
+  .join input {
+    height: max(44px, calc(44 * var(--u)));
+    border-right: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+    font-size: max(16px, calc(16 * var(--u)));
+  }
+  .joinAction,
+  .joinAction:disabled {
+    height: max(44px, calc(44 * var(--u)));
+    padding-inline: calc(18 * var(--u));
+    border: 1px solid var(--ib-color-line-strong);
+    border-left: 0;
+    border-radius: 0 var(--ib-rounded-lg) var(--ib-rounded-lg) 0;
+    background: var(--ib-color-surface);
+    font-size: max(14px, calc(14 * var(--u)));
+  }
+  .joinForm:has(input[aria-invalid="true"]) .joinAction {
+    border-color: var(--destructive);
+  }
+  .joinAction:not(:disabled) {
+    color: var(--ib-color-primary);
+  }
+  .joinAction:hover:not(:disabled) {
+    background: var(--ib-color-primary-soft);
+  }
+}
