@@ -1,5 +1,20 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from "@/components/ui/popover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   AutoGroupButton,
@@ -230,6 +245,106 @@ describe("AutoGroupButton", () => {
       "AI の学習に使われません",
     );
     act(() => vi.advanceTimersByTime(5000));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  // 後から出た吹き出しは窓の上に重なり、1 回目の Escape を窓の代わりに受けてしまう。
+  describe.each([
+    [
+      "ダイアログ",
+      (onOpenChange: (open: boolean) => void) => (
+        <Dialog open onOpenChange={onOpenChange}>
+          <DialogContent>
+            <DialogTitle>窓</DialogTitle>
+            <DialogDescription>説明</DialogDescription>
+          </DialogContent>
+        </Dialog>
+      ),
+    ],
+    [
+      "確認のダイアログ",
+      (onOpenChange: (open: boolean) => void) => (
+        <AlertDialog open onOpenChange={onOpenChange}>
+          <AlertDialogContent>
+            <AlertDialogTitle>窓</AlertDialogTitle>
+            <AlertDialogDescription>説明</AlertDialogDescription>
+          </AlertDialogContent>
+        </AlertDialog>
+      ),
+    ],
+    [
+      "ポップオーバー",
+      (onOpenChange: (open: boolean) => void) => (
+        <Popover open onOpenChange={onOpenChange}>
+          <PopoverAnchor />
+          <PopoverContent>窓</PopoverContent>
+        </Popover>
+      ),
+    ],
+  ])("%sが開いている間", (_name, renderWindow) => {
+    it("吹き出しを出さず Escape 1 回で窓が閉じ、閉じた後に 1 回だけ出す", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const onOpenChange = vi.fn();
+      const view = (open: boolean) => (
+        <>
+          <AutoGroupButton {...base} introDelayMs={1000} />
+          {open ? renderWindow(onOpenChange) : null}
+        </>
+      );
+      const { rerender } = render(view(false));
+      act(() => vi.advanceTimersByTime(500));
+      rerender(view(true));
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: "Escape",
+      });
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+
+      rerender(view(false));
+      act(() => vi.advanceTimersByTime(0));
+      expect(screen.getByRole("tooltip")).toHaveTextContent(
+        "AI の学習に使われません",
+      );
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+      // もう一度開いて閉じても、出し直さない。
+      rerender(view(true));
+      act(() => vi.advanceTimersByTime(100));
+      rerender(view(false));
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
+  });
+
+  it("吹き出しが出ている間に窓を開くと吹き出しを消し、閉じても出し直さない", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const view = (open: boolean) => (
+      <>
+        <AutoGroupButton {...base} />
+        <Dialog open={open}>
+          <DialogContent>
+            <DialogTitle>窓</DialogTitle>
+            <DialogDescription>説明</DialogDescription>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+    const { rerender } = render(view(false));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    rerender(view(true));
+    act(() => vi.advanceTimersByTime(0));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    rerender(view(false));
+    act(() => vi.advanceTimersByTime(1000));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
