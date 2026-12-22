@@ -392,6 +392,43 @@ describe("useRoomBoardInteractions cursor input", () => {
     await vi.waitFor(() => expect(centerOnScreen(later).x).toBeCloseTo(195, 0));
   });
 
+  it("スマホ縦で前のフェーズの右の付箋を見ていても、次のフェーズでは付箋が見える所から始まる", () => {
+    mockPhoneWidth();
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 402, 700);
+    const issues = [0, 1, 2, 3].map((index) =>
+      buildNote({ id: `issue-${index}`, x: 400 + index * 224, y: 300 }),
+    );
+    const question = buildNote({ id: "question", x: 400, y: 300 });
+    const { result, rerender } = renderHook(
+      ({ phase, notes }: { phase: RoomPhase; notes: typeof issues }) => {
+        const interactions = useRoomBoardInteractions({
+          notes,
+          privateNotes: [],
+          currentUserId: "11111111-1111-4111-8111-111111111111",
+          draggingNoteId: null,
+          phase,
+          onNoteDragStart: vi.fn(),
+          onNoteDragMove: vi.fn(),
+          onNoteDragEnd: vi.fn(),
+          onNoteDragCancel: vi.fn(),
+          onPrivateNotePublish: vi.fn(),
+          onCursorMove: vi.fn(),
+          onCursorLeave: vi.fn(),
+        });
+        interactions.boardScrollerRef.current = viewport;
+        return interactions;
+      },
+      { initialProps: { phase: buildPhaseStep(5, 1), notes: issues } },
+    );
+    act(() => result.current.onCenterOn?.({ x: issues[3].x + 100, y: 375 }));
+    rerender({ phase: buildPhaseStep(2, 2), notes: [question] });
+    const { x = Number.NaN, zoom = Number.NaN } =
+      result.current.liveCamera?.get() ?? {};
+    expect(x + question.x * zoom).toBeGreaterThanOrEqual(0);
+    expect(x + (question.x + NOTE_WIDTH) * zoom).toBeLessThanOrEqual(402);
+  });
+
   it("空のボードへ最初のマイ付箋をdropした後も本人のカメラを保つ", () => {
     const note = buildNote({ id: "private-first", visibility: "private" });
     const viewport = document.createElement("div");

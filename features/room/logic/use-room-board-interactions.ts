@@ -312,6 +312,9 @@ export function useRoomBoardInteractions({
     extraFitAreas,
     initialFitAreas,
     initialFitToWidth,
+    // フェーズが変わると別の盤面になる。フリーボードは 1 枚の板を使い続ける。
+    boardKey:
+      !freeBoardRoom && phase.kind === "step" ? `${phase.phase}` : undefined,
     selectedNoteIds,
     // 2軸マップの枠に合わせる。フリーボードで始めた部屋は付箋に合わせる。
     fitViewport:

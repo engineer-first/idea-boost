@@ -686,6 +686,90 @@ it("スマホ縦の盤面は、全体表示で付箋が読めないほど小さ�
   expect(camera.y + 0 * camera.zoom).toBeLessThanOrEqual(insets.top + 64);
 });
 
+describe("フェーズが変わって別の盤面になったとき", () => {
+  // スマホ縦で、横に並んだ 4 枚の課題の右の付箋まで寄せた後に、1 枚だけの問いの盤面へ移る。
+  const issues = buildNotes(4).map((note, index) => ({
+    ...note,
+    x: 400 + index * 224,
+    y: 300,
+  }));
+  const questions = buildNotes(1).map((note) => ({ ...note, x: 400, y: 300 }));
+  const phone = { width: 402, height: 700 };
+  const renderBoard = () => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () =>
+      new DOMRect(0, 0, phone.width, phone.height);
+    const viewportRef = { current: viewport };
+    return renderHook(
+      (props: {
+        boardKey?: string;
+        notes: typeof issues;
+        isViewportEnabled?: boolean;
+      }) => useCanvasCamera({ viewportRef, readableZoom: 0.8, ...props }),
+      {
+        initialProps: { boardKey: "1", notes: issues } as {
+          boardKey?: string;
+          notes: typeof issues;
+          isViewportEnabled?: boolean;
+        },
+      },
+    );
+  };
+  const lookAt = (
+    result: ReturnType<typeof renderBoard>["result"],
+    index: number,
+  ) =>
+    act(() =>
+      result.current.centerOn({
+        x: issues[index].x + NOTE_WIDTH / 2,
+        y: issues[index].y + NOTE_HEIGHT / 2,
+      }),
+    );
+  const screenX = (
+    result: ReturnType<typeof renderBoard>["result"],
+    x: number,
+  ) =>
+    result.current.cameraRef.current.x +
+    x * result.current.cameraRef.current.zoom;
+
+  it("前の盤面で寄った位置に付箋が 1 枚も無ければ、新しい盤面の付箋が見える所から始める", () => {
+    const { result, rerender } = renderBoard();
+    lookAt(result, 3);
+    // 個人で書く間は盤面を出さない。その後の共有で付箋が届く。
+    rerender({ boardKey: "2", notes: [], isViewportEnabled: false });
+    rerender({ boardKey: "2", notes: questions, isViewportEnabled: true });
+    expect(screenX(result, 400)).toBeGreaterThanOrEqual(0);
+    expect(screenX(result, 400 + NOTE_WIDTH)).toBeLessThanOrEqual(phone.width);
+  });
+
+  it("新しい盤面の付箋がもう見えていれば、カメラを動かさない", () => {
+    const { result, rerender } = renderBoard();
+    lookAt(result, 0);
+    const before = { ...result.current.cameraRef.current };
+    rerender({ boardKey: "2", notes: questions });
+    expect(result.current.cameraRef.current).toEqual(before);
+  });
+
+  it("同じ盤面の間は、付箋の無い所を見ていても、付箋が増減してもカメラを動かさない", () => {
+    const { result, rerender } = renderBoard();
+    lookAt(result, 3);
+    const before = { ...result.current.cameraRef.current };
+    rerender({ boardKey: "1", notes: issues.slice(0, 1) });
+    rerender({ boardKey: "1", notes: issues.slice(0, 2) });
+    expect(result.current.cameraRef.current).toEqual(before);
+  });
+
+  it("新しい盤面で自分で動かした後は、付箋が届いても引き戻さない", () => {
+    const { result, rerender } = renderBoard();
+    rerender({ boardKey: "2", notes: [] });
+    act(() => result.current.setDisplayZoom(2));
+    lookAt(result, 3);
+    const before = { ...result.current.cameraRef.current };
+    rerender({ boardKey: "2", notes: questions });
+    expect(result.current.cameraRef.current).toEqual(before);
+  });
+});
+
 it("スマホ縦では、背景をダブルタップするとそこへ寄り、寄っている間にもう一度ダブルタップすると全体を表示する", () => {
   vi.useFakeTimers();
   onTestFinished(() => {
