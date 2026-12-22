@@ -1989,6 +1989,43 @@ describe("共有の進行欄", () => {
       "次の人へ",
     );
   });
+  it.each([
+    ["押した本人は今のステップへフォーカスを移す", true],
+    ["ほかの人のフォーカスは動かさない", false],
+  ])("最後の人が渡して発表が終わったら、%s", (_label, pressed) => {
+    const last = {
+      ...sharing,
+      order: [...sharing.order].sort((a) => (a.userId === ME ? 1 : -1)),
+      currentIndex: sharing.order.length - 1,
+    };
+    const view = (status: "active" | "complete") => (
+      <RoomBoardHeader
+        {...setupProps({
+          phase: buildPhaseStep(2),
+          members: last.order,
+          timer: { status: "ended", durationMs: 180_000 },
+        })}
+        sharing={{ ...last, status }}
+        onSharingStart={vi.fn()}
+        onSharingAdvance={vi.fn()}
+      />
+    );
+    const { rerender } = render(view("active"));
+    if (pressed) {
+      const button = screen.getByRole("button", { name: "次の人へ" });
+      button.focus();
+      fireEvent.click(button);
+    }
+    rerender(view("complete"));
+    if (pressed) {
+      expect(document.activeElement).toHaveAttribute(
+        "data-testid",
+        "phase-step-trail-guide",
+      );
+    } else {
+      expect(document.body).toHaveFocus();
+    }
+  });
   it("聞く人には発表者の案内の中にリアクションを並べ、発表者本人には出さない", () => {
     const renderTurn = (presenterId: string) =>
       render(

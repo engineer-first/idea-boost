@@ -840,6 +840,16 @@ export function RoomBoardHeader({
   // まとめ、発表者本人にだけ出す（2026-12-04 のオーナーの指摘）。案内が隠れるスマホ縦は、
   // 右上の操作欄で発表者と順番の表示の隣に置く。
   const handOffInAnnouncement = useSharingAnnouncementVisible();
+  const handedOffRef = useRef(false);
+  // 最後の人が渡すと案内ごと消え、フォーカスが body に落ちて次の Tab が画面の先頭から始まる。
+  // 押した本人だけ、今のステップへ移す。隣の「次のステップへ」に置くと、続けて押して進めてしまう。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 番が替わったら、前の番で押した印を消す
+  useEffect(() => {
+    const finishedByMe = handedOffRef.current && canCompleteSharing;
+    handedOffRef.current = false;
+    if (finishedByMe && document.activeElement === document.body)
+      trailGuideTriggerRef.current?.focus({ preventScroll: true });
+  }, [canCompleteSharing, announcedPresenterId]);
   const handOffButton = (
     <Hint label={isLastPresenter ? t("finishPresentation") : t("passToNext")}>
       <Button
@@ -852,6 +862,7 @@ export function RoomBoardHeader({
         onClick={() => {
           if (showSharingCompletionCue)
             setDismissedSharingTurnKey(sharingTurnKey);
+          handedOffRef.current = true;
           onSharingAdvance?.("done");
         }}
       >
