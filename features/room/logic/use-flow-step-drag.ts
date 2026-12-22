@@ -179,6 +179,9 @@ export function useFlowStepDrag<Source>({
       let lastFrame = 0;
       let carried = 0;
       let frame = 0;
+      // 枠が送られている間、最後に送ったときの指の位置。部品のほうから指の下へ来ただけでは外さない。
+      let parked: { x: number; y: number } | null = null;
+      let advancing = false;
 
       // 部品の帯が枠の下に留まっているか。上に留める幅（一覧の横に置く形の指定）は数えない。
       const partsFloat = () => {
@@ -198,8 +201,17 @@ export function useFlowStepDrag<Source>({
         // 送った後は、終わりまで送り切っても帯では外さない。流れの中まで戻ったら、また外せる。
         if (rate === 0 && band && pointer.y < band.top - SNAP_DISTANCE)
           carried = 0;
-        // 帯が留まらない幅では、部品は流れの下にあるので、その上で離したらいつでも外す。
-        edge = partsFloat() && (rate !== 0 || carried >= CARRIED_DISTANCE);
+        if (
+          parked &&
+          !advancing &&
+          Math.hypot(pointer.x - parked.x, pointer.y - parked.y) >
+            EDGE_STILL_DISTANCE
+        )
+          parked = null;
+        // 帯が留まらない幅では、部品は流れの下にある。送り終えてから指を動かせば、その上で外せる。
+        edge = partsFloat()
+          ? rate !== 0 || carried >= CARRIED_DISTANCE
+          : parked !== null;
         over = findOver(item, pointer.x, pointer.y, edge);
         return found;
       };
@@ -235,6 +247,7 @@ export function useFlowStepDrag<Source>({
         lastFrame = now;
         const before = { over, edge };
         const { rate, room } = locate();
+        advancing = false;
         if (rate !== 0 && scroller) {
           if (
             !scrolling &&
@@ -252,7 +265,12 @@ export function useFlowStepDrag<Source>({
               (Math.abs(rate) * EDGE_SPEED * elapsed) / 1000,
             );
             scroller.scrollTop += Math.sign(rate) * distance;
-            carried += Math.abs(scroller.scrollTop - top);
+            const moved = Math.abs(scroller.scrollTop - top);
+            carried += moved;
+            if (moved > 0) {
+              advancing = true;
+              parked = pointer;
+            }
           }
         }
         if (before.over !== over || before.edge !== edge)
