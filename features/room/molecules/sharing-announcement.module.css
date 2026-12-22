@@ -50,6 +50,18 @@
 .narrowControls {
   width: 88px;
 }
+/* 「パスする」と「自分の番に戻す」が並ぶとき。札の幅はふだん（文字の欄と操作の欄の和）と同じにし、
+   道筋やマイ付箋に届かせない。知らせの文は残りの幅で折り返す。 */
+.bothControls {
+  width: calc(17.5rem + 300px);
+}
+.bothControls .hostedText {
+  flex: 1;
+  width: auto;
+}
+.fitControls {
+  width: auto;
+}
 /* 一言が 2 行に折り返す英語と狭い幅では、いつも 2 行分を空け、1 行の案内に戻っても札の高さを動かさない。 */
 .hostedLine:lang(en) {
   min-height: 2.8em;
@@ -57,6 +69,9 @@
 @media (max-width: 1199px) {
   .hostedText {
     --hosted-text-width: 13rem;
+  }
+  .bothControls {
+    width: calc(13rem + 300px);
   }
   /* 名前を 1 行に収める。顔は右上の「発表中」にも出ているので、狭い幅ではここに置かない。 */
   .hostedText .announcement {

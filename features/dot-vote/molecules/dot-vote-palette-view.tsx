@@ -85,19 +85,24 @@ function DotVoteRemainingPips({
   kind,
   remaining,
   muted,
+  isUnsettled,
 }: {
   kind: DotVoteKind;
   remaining: number;
   muted: boolean;
+  // 残票が確定しない間は、点の幅を空けたままスピナーを出す（帯の幅を変えない）。
+  isUnsettled: boolean;
 }) {
   const tone = DOT_VOTE_PIP_TONE[kind];
   return (
     <span
       aria-hidden="true"
-      className="flex h-4 items-center gap-1 sm:ml-2 sm:gap-1.5"
+      className="relative flex h-4 items-center gap-1 sm:ml-2 sm:gap-1.5"
     >
       {Array.from({ length: DOT_VOTE_LIMITS[kind] }, (_, index) => index).map(
         (index) => {
+          if (isUnsettled)
+            return <span key={`${kind}-pip-${index}`} className="size-3" />;
           const isRemaining = index < remaining;
           return (
             <span
@@ -117,6 +122,11 @@ function DotVoteRemainingPips({
           );
         },
       )}
+      {isUnsettled ? (
+        <span className="absolute inset-0 grid place-items-center">
+          <Spinner />
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -259,17 +269,12 @@ export function DotVotePaletteView({
                     {dotVoteLabels(phase, locale)[kind]}
                   </span>
                 </span>
-                {showsSpinner ? (
-                  <span aria-hidden="true" className="flex h-4 items-center">
-                    <Spinner />
-                  </span>
-                ) : (
-                  <DotVoteRemainingPips
-                    kind={kind}
-                    remaining={voteRemaining[kind]}
-                    muted={isEmpty}
-                  />
-                )}
+                <DotVoteRemainingPips
+                  kind={kind}
+                  remaining={voteRemaining[kind]}
+                  muted={isEmpty}
+                  isUnsettled={showsSpinner}
+                />
               </span>
               {/* 状態と取り消しの文は hidden にして aria-describedby だけで読ませる。
                     sr-only にすると、見えている文字に読み上げ名に無い文が混ざり（WCAG 2.5.3）、

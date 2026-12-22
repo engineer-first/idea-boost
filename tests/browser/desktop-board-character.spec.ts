@@ -161,6 +161,40 @@ describe.each(sizes([1280, 800], [1180, 820], [1024, 768]))(
   },
 );
 
+// 押し間違えた「次の人へ」を戻せるのは短い間だけ。次の人の接続が切れていても、戻す操作を隠さない。
+describe.each(sizes([1280, 800], [1024, 768], [900, 768]))(
+  "%i×%i",
+  (width, height) => {
+    test("次の人の接続が切れているとき、「パスする」と「自分の番に戻す」が同じ帯に収まり、帯の幅はふだんと同じ", async () => {
+      await page.setViewportSize({ width, height });
+      const open = async (story: string) => {
+        await page.goto(
+          `${origin}/iframe.html?id=room-roomboardheader--${story}&viewMode=story`,
+        );
+        await page.getByRole("button", { name: "自分の番に戻す" }).waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(300);
+        return box("sharing-current-presenter");
+      };
+      const usual = await open("sharing-just-handed-off");
+      const both = await open("sharing-just-handed-off-disconnected");
+      expect(both.width).toBeCloseTo(usual.width, 0);
+      const card = page.getByTestId("sharing-current-presenter");
+      const reclaim = card.getByRole("button", { name: "自分の番に戻す" });
+      const passBox = await card
+        .getByRole("button", { name: /をパスする$/ })
+        .boundingBox();
+      const reclaimBox = await reclaim.boundingBox();
+      if (!passBox || !reclaimBox) throw new Error("操作が見えない");
+      expect(passBox.x).toBeGreaterThan(both.x);
+      expect(passBox.x + passBox.width).toBeLessThan(reclaimBox.x);
+      expect(reclaimBox.x + reclaimBox.width).toBeLessThan(both.x + both.width);
+      await reclaim.click({ trial: true });
+      expect(overlaps(both, await box("board-control-hud"))).toBe(false);
+    });
+  },
+);
+
 // iPad 縦は帯が右寄せで下の段に出るので、左上のひらめの吹き出しはその上に収まる。
 describe.each(sizes([768, 1024]))("%i×%i", (width, height) => {
   test.each(["guide-phase-2-step-2-sharing", "guide-phase-3-step-2-sharing"])(

@@ -162,7 +162,7 @@ export function HmwHintCharacter({
           }
           collisionPadding={12}
           aria-labelledby={titleId}
-          className={`${styles.popover} rounded-none border-0 bg-transparent p-0 shadow-none data-[state=open]:animate-none data-[state=closed]:animate-none`}
+          className={`${styles.popover} rounded-none border-0 bg-transparent p-0 shadow-none`}
           onOpenAutoFocus={(event) => {
             if (!firstWordRef.current) return;
             event.preventDefault();

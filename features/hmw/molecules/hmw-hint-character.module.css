@@ -133,6 +133,13 @@
   animation: none;
 }
 
+/* 雲が自分で広がるので、共通の面の出方・消え方（surface-motion）は重ねない。
+   消えるのを待たないので、「この問いにする」の付箋もすぐ足せる。 */
+.popover.popover[data-state] {
+  transition: none;
+  animation: none;
+}
+
 .popover[data-stage="words"] {
   width: min(24rem, calc(100vw - 24px));
   grid-template-columns: 80px minmax(0, 1fr);

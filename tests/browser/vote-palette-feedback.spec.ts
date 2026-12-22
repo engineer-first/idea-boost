@@ -254,3 +254,34 @@ it.each(widths(390, 1280))(
     }
   },
 );
+
+// 残票の点がスピナーに替わっても、帯とボタンの幅を変えない（票を送るたびにちらつかせない）。
+it.each(widths(390, 1280))(
+  "%ipxで確認待ち・切断中もパレットの幅が変わらない",
+  async (width) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width, height: 844 } });
+      const measured: number[][] = [];
+      for (const story of ["available", "all-pending", "disconnected"]) {
+        await page.goto(
+          `${origin}/iframe.html?id=dotvote-dotvotepaletteview--${story}&viewMode=story&args=phase:3`,
+        );
+        const palette = page.locator("[data-vote-palette]");
+        await palette.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        measured.push(
+          await palette.evaluate((element) =>
+            [element, ...element.querySelectorAll("button")].map((target) =>
+              Math.round(target.getBoundingClientRect().width),
+            ),
+          ),
+        );
+      }
+      expect(measured[1]).toEqual(measured[0]);
+      expect(measured[2]).toEqual(measured[0]);
+    } finally {
+      await browser.close();
+    }
+  },
+);

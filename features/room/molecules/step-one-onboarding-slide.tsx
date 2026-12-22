@@ -525,7 +525,7 @@ export function StepOneOnboardingSlide({
               target.focus();
             }}
             data-closing-to-guide={isClosingToGuide ? "true" : undefined}
-            className={`${styles.dialog} gap-0 rounded-xl border-border bg-background text-foreground shadow-tool data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 ${isClosingToGuide ? styles.flyToGuide : ""}`}
+            className={`${styles.dialog} gap-0 rounded-xl border-border bg-background text-foreground shadow-tool [--surface-from:1] ${isClosingToGuide ? styles.flyToGuide : ""}`}
             style={{
               top: "50%",
               translate: "-50% -50%",
