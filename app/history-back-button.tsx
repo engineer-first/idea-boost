@@ -16,12 +16,7 @@ export function HistoryBackButton({ label }: { label: string }) {
   );
   if (!canGoBack) return null;
   return (
-    <Button
-      type="button"
-      variant="outline"
-      className="min-h-11"
-      onClick={() => window.history.back()}
-    >
+    <Button type="button" variant="ghost" onClick={() => window.history.back()}>
       {label}
     </Button>
   );

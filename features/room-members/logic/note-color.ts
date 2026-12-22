@@ -1,4 +1,5 @@
 import type { NoteColor } from "@/contracts/room-protocol";
+import { SAMPLE_NOTE_COLORS } from "@/lib/sample-note-colors";
 
 // 付箋の地の色は Issue #1682 の案E（Miro の 14 色＋足りない 6 色）。
 // 保存・通信上の色IDは保ったまま、MEMBER_COLOR_ASSIGNMENT_ORDER の順に案E の 1〜20 番を当てる。
@@ -32,9 +33,9 @@ function noteColorStyle(
 
 // 並びは割り当ての順（contracts/room-protocol.ts の MEMBER_COLOR_ASSIGNMENT_ORDER）。
 export const NOTE_COLOR_STYLES: Record<NoteColor, NoteColorStyle> = {
-  yellow: noteColorStyle("#FFE86D", "#BA8A12"), // 1. 黄色
+  yellow: noteColorStyle(SAMPLE_NOTE_COLORS.yellow, "#BA8A12"), // 1. 黄色
   blue: noteColorStyle("#86B4F9", "#5688D3"), // 2. 青
-  pink: noteColorStyle("#FDC8CE", "#AA6C75"), // 3. 薄い赤
+  pink: noteColorStyle(SAMPLE_NOTE_COLORS.pink, "#AA6C75"), // 3. 薄い赤
   green: noteColorStyle("#77C7BE", "#05948A"), // 4. 濃い青緑
   purple: noteColorStyle("#6AE08D", "#0FA83C"), // 5. 緑
   orange: noteColorStyle("#DAEBFE", "#6683A3"), // 6. 薄い水色
@@ -43,7 +44,7 @@ export const NOTE_COLOR_STYLES: Record<NoteColor, NoteColorStyle> = {
   indigo: noteColorStyle("#D8C1AB", "#99795A"), // 9. ベージュ
   lime: noteColorStyle("#FF9E9E", "#DB4F4F"), // 10. 赤
   fuchsia: noteColorStyle("#FFD2F2", "#D55AC8"), // 11. 薄いピンク
-  cyan: noteColorStyle("#D1F09F", "#759F38"), // 12. 薄い黄緑
+  cyan: noteColorStyle(SAMPLE_NOTE_COLORS.cyan, "#759F38"), // 12. 薄い黄緑
   amber: noteColorStyle("#B2D0FE", "#5688D3"), // 13. 薄い青
   emerald: noteColorStyle("#B3E65F", "#759F38"), // 14. 黄緑
   violet: noteColorStyle("#9CE6FF", "#0E9DCD"), // 15. 水色

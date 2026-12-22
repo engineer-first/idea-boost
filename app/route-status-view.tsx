@@ -1,11 +1,7 @@
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from "@/components/ui/card";
+import { StatusNotes } from "@/components/ui/status-notes";
+import { StatusPage } from "@/components/ui/status-page";
 import { HistoryBackButton } from "./history-back-button";
 import type { RouteStatusKind } from "./route-status-copy";
 
@@ -18,24 +14,16 @@ export function RouteStatusView({ kind }: { kind: RouteStatusKind }) {
     kind === "not_found" ? "notFoundDescription" : "errorDescription",
   );
   return (
-    <main className="flex h-full min-h-0 flex-1 flex-col items-center overflow-y-auto p-4 sm:p-6">
-      <Card className="my-auto w-full max-w-md shrink-0">
-        <CardHeader className="gap-3">
-          <h1 className="text-xl font-semibold leading-snug text-balance">
-            {heading}
-          </h1>
-          <CardDescription className="leading-relaxed">
-            {description}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <Button asChild className="min-h-11">
-            {/* global-error は Next のルーターの外でも描くため、通常のリンクで全体を読み直す。 */}
-            <a href="/">{t("top")}</a>
-          </Button>
-          <HistoryBackButton label={t("back")} />
-        </CardContent>
-      </Card>
-    </main>
+    <StatusPage
+      art={kind === "not_found" ? <StatusNotes kind="missing" /> : undefined}
+      heading={heading}
+      description={description}
+    >
+      <Button asChild>
+        {/* global-error は Next のルーターの外でも描くため、通常のリンクで全体を読み直す。 */}
+        <a href="/">{t("top")}</a>
+      </Button>
+      <HistoryBackButton label={t("back")} />
+    </StatusPage>
   );
 }
