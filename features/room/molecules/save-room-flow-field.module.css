@@ -17,6 +17,11 @@
   gap: 8px;
   min-width: 0;
 }
+/* 名前が空の間は押せない。枠線を重ねず、淡い塗りと灰色の文字だけで見せる。 */
+.row button:disabled {
+  border-color: transparent;
+  background: var(--ib-color-surface-muted);
+}
 .saved,
 .error {
   font-size: 13px;

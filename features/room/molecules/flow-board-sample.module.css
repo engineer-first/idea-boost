@@ -76,3 +76,45 @@
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
+
+/* 点々の地に大きく置く形。絵は残りの高さいっぱいに収め、印と「通しで見る」は下に留める。 */
+.sample[data-fit="board"] {
+  height: 100%;
+}
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+}
+.current {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sample[data-fit="board"] .controls {
+  flex-wrap: nowrap;
+}
+/* 印は詰めずに、足りなければ名前を先に省く。ステップを足して増えたら印を折り返す。 */
+.sample[data-fit="board"] .dots {
+  flex: none;
+  flex-wrap: wrap;
+  max-width: 70%;
+}
+.sample[data-fit="board"] .dot {
+  flex: none;
+  width: 24px;
+  min-width: 0;
+}
+@media (max-width: 1199px) {
+  .sample[data-fit="board"] .dot {
+    width: 17px;
+  }
+}
+.sample[data-fit="board"] .play {
+  flex: none;
+}

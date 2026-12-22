@@ -3,6 +3,7 @@ import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { DEFAULT_ROOM_SETUP } from "@/contracts/room-setup";
 import { fitStepMinutes } from "../logic/fit-step-minutes";
 import { roomSetupOf } from "../logic/room-setup";
+import { FlowSampleSlot } from "./flow-sample-slot";
 import { RoomSetupBuilder } from "./room-setup-builder";
 
 const meta = {
@@ -14,6 +15,10 @@ const meta = {
     (Story) => (
       <div style={{ maxWidth: 680 }}>
         <Story />
+        {/* 広い画面では、見本を親の画面が用意する置き場所へ描く。 */}
+        <div style={{ height: 420 }}>
+          <FlowSampleSlot className="h-full" />
+        </div>
       </div>
     ),
   ],
@@ -32,6 +37,10 @@ export const FromIdeasOnly: Story = {
 };
 export const FromFreeBoard: Story = {
   args: { initial: roomSetupOf("free-board") },
+};
+// フリーボードで「ふきだし」を選んだところ。広い画面では、置き場所の見本もふきだしになる。
+export const FreeBoardBubble: Story = {
+  args: { initial: { ...roomSetupOf("free-board"), noteStyle: "bubble" } },
 };
 export const Narrow: Story = {
   decorators: [

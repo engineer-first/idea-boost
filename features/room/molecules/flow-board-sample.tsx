@@ -39,6 +39,9 @@ export type FlowBoardSampleProps = {
   onPlayingChange?: (key: string | null) => void;
   stepName: (key: string) => string;
   className?: string;
+  // board：点々の地に直接、置き場所いっぱいに見せる。どの行の画面かが離れて見えるので、
+  // 印の隣に今のステップの名前を出す。
+  fit?: "board";
 };
 
 export function FlowBoardSample({
@@ -51,6 +54,7 @@ export function FlowBoardSample({
   onPlayingChange,
   stepName,
   className,
+  fit,
 }: FlowBoardSampleProps) {
   const t = useTranslations("app.boardSample");
   const rootRef = useRef<HTMLElement>(null);
@@ -128,42 +132,46 @@ export function FlowBoardSample({
       ref={rootRef}
       aria-label={t("title")}
       className={className ? `${styles.sample} ${className}` : styles.sample}
+      data-fit={fit}
     >
-      <BoardSampleStage
-        picture={{ shape: "flow", scene }}
-        label={t("aria", { step: stepName(scene.key) })}
-        testId="flow-board-sample"
-        overlay={(scale) =>
-          playing?.notice ? (
-            <div
-              className={styles.notice}
-              style={{
-                width: BOARD_SAMPLE_STAGE_WIDTH,
-                transform: `scale(${scale})`,
-              }}
-            >
-              <SkippedStepsProvider
-                skippedSteps={skippedSteps}
-                flowSteps={flowSteps}
+      <div className={fit ? styles.stage : undefined}>
+        <BoardSampleStage
+          fit={fit}
+          picture={{ shape: "flow", scene }}
+          label={t("aria", { step: stepName(scene.key) })}
+          testId="flow-board-sample"
+          overlay={(scale) =>
+            playing?.notice ? (
+              <div
+                className={styles.notice}
+                style={{
+                  width: BOARD_SAMPLE_STAGE_WIDTH,
+                  transform: `scale(${scale})`,
+                }}
               >
-                <AdvanceNoticeBand
-                  cause="timer"
-                  phase={{
-                    kind: "step",
-                    phase: scene.phase,
-                    step:
-                      steps.find((step) => step.key === scene.key)?.step ??
-                      Number(scene.key.split("-")[1]),
-                  }}
-                  endsAt={playing.endsAt}
-                  serverOffsetMs={0}
-                  stop={{ kind: "hold", onStop: stop }}
-                />
-              </SkippedStepsProvider>
-            </div>
-          ) : null
-        }
-      />
+                <SkippedStepsProvider
+                  skippedSteps={skippedSteps}
+                  flowSteps={flowSteps}
+                >
+                  <AdvanceNoticeBand
+                    cause="timer"
+                    phase={{
+                      kind: "step",
+                      phase: scene.phase,
+                      step:
+                        steps.find((step) => step.key === scene.key)?.step ??
+                        Number(scene.key.split("-")[1]),
+                    }}
+                    endsAt={playing.endsAt}
+                    serverOffsetMs={0}
+                    stop={{ kind: "hold", onStop: stop }}
+                  />
+                </SkippedStepsProvider>
+              </div>
+            ) : null
+          }
+        />
+      </div>
       <div className={styles.controls}>
         {/* 印は Tab で1回だけ止まり、矢印キーで隣へ移る。狭い幅では行ごとに見本が入るので、
             印ごとに止まると作るボタンまでの Tab が行の数×印の数に増える。 */}
@@ -215,6 +223,12 @@ export function FlowBoardSample({
             );
           })}
         </div>
+        {fit ? (
+          // 読み上げでは、絵の名前と印がステップ名を持っている。
+          <span aria-hidden="true" className={styles.current}>
+            {stepName(scene.key)}
+          </span>
+        ) : null}
         {playing ? (
           <button
             type="button"

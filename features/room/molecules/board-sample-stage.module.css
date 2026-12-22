@@ -32,6 +32,13 @@
   font-weight: 700;
   line-height: 1.45;
 }
+/* ふきだしは文字の長さで幅を決めるので、その見積もりと同じ余白にする。 */
+.bubbleBody {
+  padding: 8px 12px;
+  font-size: 18px;
+  font-weight: 700;
+  word-break: break-all;
+}
 /* 英語の問いは 4 行になる。文字の大きさと付箋の高さを変えず、行間だけ詰めて最後の行まで収める。 */
 .noteBody:lang(en) {
   line-height: 1.2;
@@ -149,4 +156,21 @@
     border-color: transparent;
     box-shadow: var(--elevation-tool);
   }
+}
+
+/* 流れを組み立てる画面の左。地と枠を持たないのはホームと同じで、広い画面でだけ使う。 */
+.frame[data-fit="board"] {
+  --fit-width: min(100cqw, 100cqh * 720 / 440);
+  position: absolute;
+  top: calc((100cqh - var(--fit-width) * 440 / 720) / 2);
+  left: calc((100cqw - var(--fit-width)) / 2);
+  width: var(--fit-width);
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.frame[data-fit="board"] .mine {
+  border-color: transparent;
+  box-shadow: var(--elevation-tool);
 }

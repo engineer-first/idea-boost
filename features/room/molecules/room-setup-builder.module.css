@@ -48,3 +48,24 @@
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* 広い画面では見出しと候補を 1 行にまとめ、流れを下へ押さない。 */
+@media (min-width: 1024px) {
+  .fit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-bottom: 4px;
+  }
+  .fitLegend {
+    float: left;
+  }
+  .fitOption {
+    min-height: 32px;
+    padding: 0 12px;
+  }
+  .fitHint {
+    width: 100%;
+  }
+}
