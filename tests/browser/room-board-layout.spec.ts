@@ -285,7 +285,8 @@ for (const [phase, reference] of [
       panel.x + panel.width / 2,
       0,
     );
-    expect(first.x).toBeLessThan(composer.x);
+    // 付箋の並びと入力欄は同じ幅の 1 本の列なので、左端がそろう。
+    expect(Math.abs(first.x - composer.x)).toBeLessThanOrEqual(1);
     expect(first.y).toBeGreaterThan(composer.y + composer.height);
     expect(second.x).toBeGreaterThan(first.x + first.width);
     expect(second.y).toBeCloseTo(first.y, 0);
