@@ -156,6 +156,8 @@ function PhaseTransitionWorld({
               {phase === from ? (
                 <div
                   className={styles.boardCopy}
+                  // PhaseTransitionOverlay が、運び始める位置をここから測る。
+                  data-phase-transition-copy=""
                   ref={(host) => {
                     if (host && host.firstChild !== copy)
                       host.replaceChildren(copy);

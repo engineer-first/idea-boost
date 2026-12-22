@@ -9,6 +9,7 @@
  * 切り替わる直前の本物の盤面の写しを置く。寄りきったとき本物の盤面は等倍・元の位置に戻る。
  * 上のステップバー・タイマーなどの HUD（z-index 40）はこの絵より上に残し、画面の枠は動かさない。
  * 動かすのは transform と opacity だけにし、付箋が多い盤面でも描き直しを増やさない。
+ * 運ぶ付箋 1 枚だけは、着く直前に幅と高さも変える（中の文字をゆがめないため）。
  * 大きさは盤面の箱（container）に対する割合で決め、PC とスマホで同じ構図にする。
  */
 .stage,
@@ -188,14 +189,28 @@
 
 /*
  * 決めた物。寄りきったときに本物の「決定した課題」と同じ位置・大きさになる所に置き、
- * 前の盤面の真ん中から持ち上げて運ぶ。画面上の箱（--landing-screen-*）は動きの始めに測り、
+ * 前の盤面で決めた付箋があった所（--start-*）から、その大きさのまま持ち上げて運び、着く直前に
+ * 着く先の大きさへ変える。画面上の箱（--landing-screen-*）は動きの始めに測り、
  * 測れないときは左上の既定の箱を使う。寸法は寄りきった倍率（--zoom-in）で割った値。
+ * 決めた付箋が見つからない（画面の外にあった）ときは、付箋の大きさで盤面の真ん中から運ぶ。
  */
 .carryover {
   --landing-x: calc(var(--landing-screen-x, 12px) / var(--zoom-in));
   --landing-y: calc(var(--landing-screen-y, 20px) / var(--zoom-in));
   --card-width: calc(var(--landing-screen-width, 200px) / var(--zoom-in));
   --card-height: calc(var(--landing-screen-height, 120px) / var(--zoom-in));
+  --lift-width: var(--start-width, max(var(--card-width), 96px));
+  --lift-height: var(--start-height, max(var(--card-height), 72px));
+  --lift-x: calc(
+    (var(--from) - var(--to)) *
+    var(--stride) +
+    var(--start-x, calc(30cqw - var(--lift-width) / 2)) -
+    var(--landing-x)
+  );
+  --lift-y: calc(
+    var(--start-y, calc(30cqh - var(--lift-height) / 2)) -
+    var(--landing-y)
+  );
   position: absolute;
   top: calc(20cqh + var(--landing-y));
   left: calc(20cqw + var(--to) * var(--stride) + var(--landing-x));
@@ -280,36 +295,17 @@
   }
 }
 
-/* 前の盤面の真ん中（置いた所からの差）から始め、持ち上げて運び、次の盤面の左上に置く。 */
+/* 決めた付箋があった所から始め、持ち上げて運び、次の盤面の左上に置いてから着く先の大きさにする。 */
 @keyframes carry {
   0%,
   10% {
-    transform: translate(
-        calc(
-          (var(--from) - var(--to)) *
-          var(--stride) +
-          30cqw -
-          var(--landing-x) -
-          var(--card-width) /
-          2
-        ),
-        calc(30cqh - var(--landing-y) - var(--card-height) / 2)
-      )
-      scale(1);
+    width: var(--lift-width);
+    height: var(--lift-height);
+    transform: translate(var(--lift-x), var(--lift-y)) scale(1);
     animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
   }
   17% {
-    transform: translate(
-        calc(
-          (var(--from) - var(--to)) *
-          var(--stride) +
-          30cqw -
-          var(--landing-x) -
-          var(--card-width) /
-          2
-        ),
-        calc(30cqh - var(--landing-y) - var(--card-height) / 2 - 1.5cqh)
-      )
+    transform: translate(var(--lift-x), calc(var(--lift-y) - 1.5cqh))
       scale(1.08);
     animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
   }
@@ -317,8 +313,18 @@
     transform: translate(0, -1cqh) scale(1.08);
     animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
   }
-  64%,
+  64% {
+    transform: translate(0, 0) scale(1);
+  }
+  82% {
+    width: var(--lift-width);
+    height: var(--lift-height);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  93%,
   100% {
+    width: var(--card-width);
+    height: var(--card-height);
     transform: translate(0, 0) scale(1);
   }
 }

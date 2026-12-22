@@ -21,6 +21,45 @@ export type PhaseTransitionOverlayProps = PhaseTransition & {
   getLandingRect?: () => DOMRect | null;
 };
 
+// 持ち上げ始める（動きの 10%）少し前に、写しの中の元の付箋を消す。運ぶ付箋はもう同じ所に見えている。
+const LIFT_MS = 180;
+
+/**
+ * 移る元の写しで決めた付箋がある所を、運び始める位置と大きさにする。写しは引く動きで
+ * 縮んでいるので、写しの枠に対する割合で持つ。写しの中の元の付箋は消し、2 枚に見せない。
+ * 見つからない・枠の外にあるときは何もせず、盤面の真ん中から運ぶ。
+ */
+function liftDecidedNote(overlay: HTMLElement, noteId: string): void {
+  const board = document.querySelector<HTMLElement>(
+    "[data-phase-transition-copy]",
+  );
+  const note = board?.querySelector<HTMLElement>(
+    `[data-note-id="${CSS.escape(noteId)}"]`,
+  );
+  if (!board || !note) return;
+  const frame = board.getBoundingClientRect();
+  const rect = note.getBoundingClientRect();
+  if (frame.width <= 0 || frame.height <= 0 || rect.width <= 0) return;
+  const x = (rect.left - frame.left) / frame.width;
+  const y = (rect.top - frame.top) / frame.height;
+  const width = rect.width / frame.width;
+  const height = rect.height / frame.height;
+  const centerX = x + width / 2;
+  const centerY = y + height / 2;
+  if (centerX < 0 || centerX > 1 || centerY < 0 || centerY > 1) return;
+  // 盤面の枠は、画面の幅・高さの 60%（--frame-scale）。
+  overlay.style.setProperty("--start-x", `${x * 60}cqw`);
+  overlay.style.setProperty("--start-y", `${y * 60}cqh`);
+  overlay.style.setProperty("--start-width", `${width * 60}cqw`);
+  overlay.style.setProperty("--start-height", `${height * 60}cqh`);
+  // 写しの中は CSS の動きを止めてあるので、ここだけ script から消す。
+  note.animate?.([{ opacity: 1 }, { opacity: 0 }], {
+    delay: LIFT_MS,
+    duration: 1,
+    fill: "forwards",
+  });
+}
+
 // フェーズの変わり目（課題 → 問い、問い → アイデア）で、盤面の上に重ねる一続きの動き。
 // 盤面そのもの（引く・横に移る・寄る）は PhaseTransitionStage が本物の盤面で動かし、
 // ここは同じカメラの動きに乗せて、決めた物を前の盤面から次の盤面の「決定した課題」の位置へ運ぶ。
@@ -52,6 +91,16 @@ export function PhaseTransitionOverlay({
     overlay.style.setProperty("--landing-screen-width", `${landing.width}px`);
     overlay.style.setProperty("--landing-screen-height", `${landing.height}px`);
   }, []);
+  const decidedNoteId = carryover?.noteId ?? null;
+  // 移る元の写しは、この部品と同じ描画の続きに置かれる。描く直前まで待ってから、決めた付箋を探す。
+  useLayoutEffect(() => {
+    if (reduced || decidedNoteId === null) return;
+    const frame = window.requestAnimationFrame(() => {
+      const overlay = overlayRef.current;
+      if (overlay) liftDecidedNote(overlay, decidedNoteId);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [reduced, decidedNoteId]);
   const t = useTranslations("app.boardPhaseTransition");
   const tLocation = useTranslations("app.boardLocation");
   const toName = tLocation(
