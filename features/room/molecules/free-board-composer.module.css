@@ -1,12 +1,11 @@
-/* フリーボードの書く欄。板の下の中央に浮かぶ道具として、ほかの浮かぶ道具と同じ面と影にする。 */
+/* フリーボードの書く欄。板の下の中央に浮かぶ道具として、ほかの浮かぶ道具と同じ面と影にし、線は引かない。 */
 .composer {
   display: flex;
   align-items: flex-end;
   gap: 6px;
   width: min(560px, 100%);
   min-width: 0;
-  padding: 6px;
-  border: 1px solid var(--border);
+  padding: 7px;
   border-radius: var(--ib-rounded-xl);
   background: var(--background);
   box-shadow: var(--elevation-tool);
@@ -38,7 +37,7 @@
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
-/* 書いたら押す、この画面で次にやることなので主色にする。 */
+/* 書いたら押す、この画面で次にやることなので主色にする。空の間は塗らず、主役にしない。 */
 .submit {
   display: inline-flex;
   flex: none;
@@ -51,6 +50,9 @@
   background: var(--ib-color-primary);
   color: var(--ib-color-on-primary);
   cursor: pointer;
+  transition:
+    background-color 160ms,
+    color 160ms;
 }
 .submit svg {
   width: 20px;
@@ -60,10 +62,15 @@
   outline: 2px solid var(--ib-color-primary);
   outline-offset: 2px;
 }
-/* アイコンだけの小さいボタンは、押せない間は破線にせず薄くするだけにする（DESIGN.md のボタン）。 */
 .submit:disabled {
-  opacity: 0.4;
+  background: transparent;
+  color: var(--ib-color-muted);
   cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .submit {
+    transition: none;
+  }
 }
 @media (pointer: coarse) {
   .input {

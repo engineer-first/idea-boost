@@ -103,7 +103,7 @@ export function PenToolOptions({
         </Hint>
         <span
           aria-hidden="true"
-          className={`${styles.separator} ${styles.colorsSeparator}`}
+          className={`${styles.gap} ${styles.colorsGap}`}
         />
         {/* スマホ縦では色だけを 2 段目に並べ、道具を 2 段に収める。 */}
         <span className={styles.colors}>
@@ -128,7 +128,7 @@ export function PenToolOptions({
             </button>
           ))}
         </span>
-        <span aria-hidden="true" className={styles.separator} />
+        <span aria-hidden="true" className={styles.gap} />
         {BOARD_STROKE_WIDTHS.map((option) => (
           <button
             key={option}
@@ -149,7 +149,7 @@ export function PenToolOptions({
             />
           </button>
         ))}
-        <span aria-hidden="true" className={styles.separator} />
+        <span aria-hidden="true" className={styles.gap} />
         <button
           type="button"
           className={styles.option}

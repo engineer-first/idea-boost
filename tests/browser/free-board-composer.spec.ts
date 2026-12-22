@@ -21,7 +21,14 @@ afterEach(async () => {
 });
 
 describe.each(
-  sizes([390, 844], [640, 800], [768, 1024], [1024, 768], [1280, 800]),
+  sizes(
+    [390, 844],
+    [640, 800],
+    [768, 1024],
+    [1024, 768],
+    [1100, 800],
+    [1280, 800],
+  ),
 )("%i×%i", (width, height) => {
   test.each([
     ["書く欄", "free-board", "free-board-composer"],
@@ -55,3 +62,54 @@ describe.each(
     },
   );
 });
+
+// 盤面に浮かぶ道具は線を引かず影だけで浮かせ、選んだ物は薄い主色の面で示す。輪はフォーカスだけに使う。
+describe.each(sizes([390, 844], [1280, 800]))(
+  "道具の見た目 %i×%i",
+  (width, height) => {
+    test("枠線と選択の輪が無く、動きを減らす設定では動かない", async () => {
+      const context = await browser.newContext({
+        viewport: { width, height },
+        reducedMotion: "reduce",
+      });
+      page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardview--free-board-pen&viewMode=story`,
+      );
+      const bar = page.getByTestId("pen-tool-options");
+      await boxOf(bar);
+      expect(
+        await page
+          .locator(
+            '[data-testid="pen-tool-options"], [data-testid="canvas-tool-bar"], [data-testid="canvas-zoom-bar"]',
+          )
+          .evaluateAll((items) =>
+            items.map((item) => {
+              const { borderTopWidth, borderTopColor } = getComputedStyle(item);
+              return borderTopWidth === "0px" ||
+                borderTopColor === "rgba(0, 0, 0, 0)"
+                ? "線なし"
+                : "線あり";
+            }),
+          ),
+      ).not.toContain("線あり");
+      const pressed = bar.locator('button[aria-pressed="true"]').first();
+      const style = await pressed.evaluate((button) => {
+        const { boxShadow, backgroundColor } = getComputedStyle(button);
+        return { boxShadow, backgroundColor };
+      });
+      expect(style.boxShadow).toBe("none");
+      expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+      expect(
+        await bar.evaluate((node) =>
+          [node, ...node.querySelectorAll("*")].every((item) =>
+            getComputedStyle(item)
+              .transitionDuration.split(",")
+              .every((duration) => Number.parseFloat(duration) < 0.01),
+          ),
+        ),
+      ).toBe(true);
+    });
+  },
+);
