@@ -44,7 +44,7 @@ export function PrdCardDialog({
     >
       <DialogContent
         {...boardEventBoundary}
-        className="top-0 left-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-none border-0 p-0 shadow-none data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100"
+        className="top-0 left-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-none border-0 p-0 shadow-none [--surface-from:1]"
         data-testid="prd-card-dialog"
         onOpenAutoFocus={(event) => {
           const active = document.activeElement;

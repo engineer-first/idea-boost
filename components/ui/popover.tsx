@@ -3,6 +3,7 @@
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import motion from "./surface-motion.module.css";
 
 const Popover = PopoverPrimitive.Root;
 const PopoverAnchor = PopoverPrimitive.Anchor;
@@ -20,8 +21,9 @@ const PopoverContent = React.forwardRef<
       sideOffset={sideOffset}
       className={cn(
         "z-50 rounded-lg border border-border bg-card p-3 text-card-foreground shadow-tool outline-none",
-        "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-        "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+        // 押したボタンの側から広がって見えるよう、大きさの起点をそろえる。
+        "origin-(--radix-popover-content-transform-origin)",
+        motion.surface,
         className,
       )}
       {...props}

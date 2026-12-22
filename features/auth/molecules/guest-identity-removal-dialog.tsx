@@ -26,7 +26,7 @@ export function GuestIdentityRemovalDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       {/* ボードのルームメニュー（z-70）より前面で説明と操作を守る。 */}
       <AlertDialogContent
-        overlayClassName="z-[80] bg-black/20 backdrop-blur-none"
+        overlayClassName="z-[80]"
         className="z-[80] max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto"
       >
         <AlertDialogHeader>
