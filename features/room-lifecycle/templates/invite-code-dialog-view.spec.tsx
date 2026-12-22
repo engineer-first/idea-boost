@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { InviteCodeDialogView } from "./invite-code-dialog-view";
 
@@ -66,6 +67,25 @@ describe("InviteCodeDialogView", () => {
     fireEvent.click(screen.getByTestId("invite-join-action"));
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("開いた直後に Enter を押すと参加できる", async () => {
+    const { onConfirm, onOpenChange } = setup();
+
+    expect(screen.getByRole("button", { name: "参加する" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("開いた直後に Esc を押すと、参加せずに閉じる", async () => {
+    const { onConfirm, onOpenChange } = setup();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it("pending 中はボタンが無効になり文言が「参加中…」になる", () => {
