@@ -67,11 +67,14 @@ test.each(widths(1280, 390))(
         .poll(async () => (await rect(page, "timer-floating")).width)
         .toBeCloseTo(112, 0);
       expect(await extend.locator("svg").count()).toBe(0);
-      expect(
-        await page
-          .getByTestId("timer-floating")
-          .evaluate((node) => node.getAnimations({ subtree: true }).length),
-      ).toBe(0);
+      // 開く動きと 1 回の揺れが終われば、動き続ける物は残らない。
+      await expect
+        .poll(() =>
+          page
+            .getByTestId("timer-floating")
+            .evaluate((node) => node.getAnimations({ subtree: true }).length),
+        )
+        .toBe(0);
       const bounds = await rect(page, "timer-floating");
       expect(bounds.x).toBeGreaterThanOrEqual(0);
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
@@ -536,6 +539,39 @@ test("最後の発表者が「次の人へ」を押した後に上部から次�
       await page.getByTestId("board-location-trigger").textContent(),
     ).toContain("課題共有");
     expect(await page.getByTestId("timer-floating").count()).toBe(0);
+  } finally {
+    await page.close();
+  }
+});
+
+test("終わって文字が揺れる間も、1分延長の押せる範囲を動かさない", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
+  try {
+    await story(page, "room-roomtimer--ended-host");
+    const extend = page.locator('button[data-action="extend"]');
+    await extend.waitFor();
+    // 開く動きを終えた状態で、揺れだけを一番傾く所と終わりで見比べる。
+    const boxes = await extend.evaluate((button) => {
+      const label = button.firstElementChild;
+      for (const animation of document.getAnimations()) animation.finish();
+      const still = button.getBoundingClientRect().toJSON();
+      const swing = label?.animate([{ rotate: "-8deg" }, { rotate: "-8deg" }], {
+        duration: 1000,
+      });
+      const shaken = button.getBoundingClientRect().toJSON();
+      swing?.cancel();
+      return { still, shaken };
+    });
+    expect(boxes.shaken).toEqual(boxes.still);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(
+      await extend.evaluate((button) => {
+        const label = button.firstElementChild;
+        return label ? getComputedStyle(label).animationName : null;
+      }),
+    ).toBe("none");
   } finally {
     await page.close();
   }

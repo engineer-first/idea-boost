@@ -1,10 +1,10 @@
 /* 流れのタイマーの時計（キッチンタイマーの文字盤）。円の扇形が残り時間、針が経過を指す。
-   大きさごとの寸法は変数で持ち、流れの浮いた時計（md）は以前の寸法のまま。 */
+   大きさごとの寸法は変数で持つ。浮いた時計（md）は扇形を一回り小さくし、白い余白で囲む。 */
 .face {
   --face-size: 68px;
-  --disk-size: 66px;
+  --disk-size: 60px;
   --hand-width: 3px;
-  --hand-length: 26px;
+  --hand-length: 24px;
   --axis-size: 7px;
   --tick-depth: 5px;
   --icon-size: 20px;
@@ -12,6 +12,7 @@
   display: flex;
   flex: none;
   align-items: center;
+  justify-content: center;
   width: var(--face-size);
   height: var(--face-size);
   border-radius: 50%;
@@ -36,11 +37,10 @@
   --tick-depth: 3px;
   --icon-size: 14px;
 }
-/* 浮いた時計は外の枠が黒い縁になる。ほかの場所に置くときは縁をここで付ける */
+/* 浮いた時計は外の枠が白い面と影を持つ。ほかの場所に置くときは面と影をここで付ける */
 .framed {
-  box-shadow:
-    0 0 0 1px var(--background),
-    0 0 0 2.5px var(--ib-color-ink);
+  background: var(--background);
+  box-shadow: var(--elevation-tool);
 }
 .disk {
   position: relative;
@@ -48,6 +48,14 @@
   width: var(--disk-size);
   height: var(--disk-size);
   border-radius: 50%;
+  transition:
+    filter 200ms,
+    opacity 200ms;
+}
+/* 一時停止は扇形の色を抜き、針が止まったことを伝える。 */
+.face[data-status="paused"] .disk {
+  filter: saturate(0.25);
+  opacity: 0.7;
 }
 /* 12・3・6・9時の目盛り。扇形の上に白く抜いて文字盤に見せる */
 .disk::after {
@@ -102,4 +110,9 @@
   /* 主色・注意・危険のどの面の上でも読めるよう、針と同じく白い縁を付ける */
   filter: drop-shadow(0 0 1px var(--background))
     drop-shadow(0 0 1px var(--background));
+}
+@media (prefers-reduced-motion: reduce) {
+  .disk {
+    transition: none;
+  }
 }

@@ -265,7 +265,9 @@ export function RoomTimer({
                 }}
               >
                 {paused ? <Play aria-hidden="true" /> : null}
-                {paused ? t("resume") : t("extend")}
+                <span className={styles.actionLabel}>
+                  {paused ? t("resume") : t("extend")}
+                </span>
               </button>
             </Hint>
           </div>
