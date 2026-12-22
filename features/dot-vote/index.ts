@@ -22,6 +22,7 @@ export {
   voteBadgeRect,
   voteBadgeWidth,
 } from "./logic/vote-badge";
+export { DotVoteAutoHoldContext } from "./molecules/dot-vote-auto-hold-context";
 export {
   DotVoteSticker,
   DotVoteStickerImage,

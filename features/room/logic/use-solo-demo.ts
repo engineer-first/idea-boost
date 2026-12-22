@@ -30,12 +30,15 @@ export function useSoloDemoFill({
   disabled,
   phaseRevision,
   onFill,
+  until = null,
 }: {
   solo: boolean;
   action: DemoAction | null;
   disabled: boolean;
   phaseRevision: number;
   onFill: () => void;
+  /** 見本を入れる時刻。渡さなければ、ステップに入ってすぐ入れる。 */
+  until?: number | null;
 }): boolean {
   const filledRevision = useRef<number | null>(null);
   const [manualRevision, setManualRevision] = useState<number | null>(null);
@@ -53,18 +56,20 @@ export function useSoloDemoFill({
       setManualRevision(phaseRevision);
       return;
     }
+    const delay =
+      until === null ? SOLO_FILL_DELAY_MS : Math.max(0, until - Date.now());
     const fill = setTimeout(() => {
       filledRevision.current = phaseRevision;
       onFillRef.current();
-    }, SOLO_FILL_DELAY_MS);
+    }, delay);
     const giveUp = setTimeout(
       () => setManualRevision(phaseRevision),
-      SOLO_FILL_GIVE_UP_MS,
+      delay + SOLO_FILL_GIVE_UP_MS - SOLO_FILL_DELAY_MS,
     );
     return () => {
       clearTimeout(fill);
       clearTimeout(giveUp);
     };
-  }, [waiting, disabled, phaseRevision]);
+  }, [waiting, disabled, phaseRevision, until]);
   return waiting;
 }

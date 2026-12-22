@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { type FocusEvent, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
+import { useDemoLeadsNext } from "./demo-bar-context";
 import styles from "./next-step-button.module.css";
 
 // 「次のステップへ」。工程固有の条件を満たしていれば、参加者の誰でもいつでも押せる
@@ -48,6 +49,7 @@ export function NextStepButton({
     key: string,
     values?: Record<string, string | number>,
   ) => string;
+  const quiet = useDemoLeadsNext();
   const pendingLabel = disabled
     ? nextStepWaitingLabel(waiting, translate)
     : null;
@@ -63,8 +65,9 @@ export function NextStepButton({
     if (active && active !== document.body) return;
     buttonRef.current?.focus({ preventScroll: true });
   }, [disabled]);
-  const stateClass = `${disabled ? styles.pending : emphasized ? styles.ready : ""} ${disabled && waiting?.kind === "connection" ? styles.reconnecting : ""}`;
+  const stateClass = `${disabled ? styles.pending : emphasized && !quiet ? styles.ready : ""} ${disabled && waiting?.kind === "connection" ? styles.reconnecting : ""}`;
   const shared = {
+    variant: quiet ? ("outline" as const) : ("default" as const),
     ref: buttonRef,
     disabled,
     "data-emphasized": (!disabled && emphasized) || undefined,
@@ -81,7 +84,7 @@ export function NextStepButton({
           <Button
             type="button"
             size="icon"
-            className={`size-10 rounded-xl ${styles.arrow} ${stateClass}`}
+            className={`size-10 rounded-xl ${quiet ? "" : styles.arrow} ${stateClass}`}
             aria-label={name}
             {...shared}
           >

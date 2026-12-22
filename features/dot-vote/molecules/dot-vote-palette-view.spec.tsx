@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
+import { DotVoteAutoHoldContext } from "./dot-vote-auto-hold-context";
 import { DotVotePaletteView } from "./dot-vote-palette-view";
 
 const language = vi.hoisted(() => ({ value: "ja" as "ja" | "en" }));
@@ -56,3 +57,39 @@ it.each([
     }
   },
 );
+
+it.each([
+  [
+    "1 人で見るデモでは、操作できるようになった時に 1 回だけイチオシを持つ",
+    true,
+    1,
+  ],
+  ["ふつうのルームでは、自分で選ぶまで何も持たない", false, 0],
+])("%s", (_name, autoHold, times) => {
+  const onStickerSelect = vi.fn();
+  const palette = (blocked: boolean, selected: "subjective" | null) => (
+    <DotVoteAutoHoldContext value={autoHold}>
+      <DotVotePaletteView
+        phase={3}
+        voteRemaining={{ subjective: 1, objective: 3 }}
+        pendingOperationCount={0}
+        feedback={null}
+        disabled={false}
+        interactionBlocked={blocked}
+        selectedKind={selected}
+        isReturnDropTarget={false}
+        onStickerSelect={onStickerSelect}
+        onStickerDragStart={vi.fn()}
+        onWithdrawOne={vi.fn()}
+      />
+    </DotVoteAutoHoldContext>
+  );
+  const view = render(palette(true, null));
+  expect(onStickerSelect).not.toHaveBeenCalled();
+  view.rerender(palette(false, null));
+  view.rerender(palette(false, "subjective"));
+  // 自分で手放した後に、もう一度持たせない。
+  view.rerender(palette(false, null));
+  expect(onStickerSelect).toHaveBeenCalledTimes(times);
+  if (times > 0) expect(onStickerSelect.mock.calls[0]?.[0]).toBe("subjective");
+});
