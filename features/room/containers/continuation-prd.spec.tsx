@@ -384,6 +384,31 @@ it("全画面で「/」の一覧が開いているときの Esc は一覧だけ�
   expect(onViewChange).toHaveBeenCalledWith("board");
 });
 
+it("空の節にだけ「まだ書いていません」を見せ、AI の答えを待つ節には出さない", async () => {
+  stubPrdApi(emptyPrdResponseFixture());
+  const fake = connected();
+  renderCard({
+    view: "full",
+    connect: fake.connect,
+    ai: {
+      listening: true,
+      pending: (section) =>
+        section === "users" ? prdAiRequestFixture() : null,
+      ask: vi.fn(),
+      cancel: vi.fn(),
+    },
+  });
+  const dialog = await screen.findByRole("dialog", { name: "企画書" });
+  const field = (name: string) =>
+    within(within(dialog).getByRole("group", { name }));
+  await within(dialog).findByRole("group", { name: "機能" });
+  expect(field("機能").getByText("まだ書いていません")).toBeVisible();
+  expect(field("使う人").getByText("回答待ち")).toBeVisible();
+  expect(field("使う人").queryByText("まだ書いていません")).toBeNull();
+  act(() => fake.text("features").insert(0, "募集を出す"));
+  expect(field("機能").queryByText("まだ書いていません")).toBeNull();
+});
+
 it("全画面を開いたボタンから開いて閉じると、そのボタンへフォーカスを戻す", async () => {
   stubPrdApi(prdResponseFixture());
   const { fake, onViewChange, rerender } = renderCard({

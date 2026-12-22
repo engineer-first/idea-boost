@@ -83,7 +83,6 @@ export function PrdCardDialog({
           EditorView.findFromDOM(editor)?.focus();
         }}
       >
-        <DialogTitle className="sr-only">{t("title")}</DialogTitle>
         <DialogDescription className="sr-only">{t("lead")}</DialogDescription>
         {/* 閉じるボタン（右上）に重ねない。 */}
         <div className="sticky top-0 z-10 mr-12 ml-auto flex w-fit justify-end rounded-b-lg bg-background/90 px-1 pt-2">
@@ -93,7 +92,10 @@ export function PrdCardDialog({
             sideAvailable={sideAvailable}
           />
         </div>
-        <div className="mx-auto w-full max-w-3xl px-6 pt-2 pb-16 max-[639px]:px-4">
+        <div className="mx-auto w-full max-w-[920px] px-10 pt-6 pb-18 max-[639px]:px-5 max-[639px]:pt-4">
+          <DialogTitle className="mb-7 text-2xl font-bold max-[639px]:mb-5">
+            {t("title")}
+          </DialogTitle>
           {children}
         </div>
       </DialogContent>

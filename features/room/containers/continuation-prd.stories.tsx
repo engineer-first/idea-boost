@@ -46,6 +46,22 @@ export const OnBoardInline: Story = {
   args: { inlineEditable: true },
 };
 
+const fullPrd = prdResponseFixture();
+/** 8 節とも 1 行ずつ書いた札。 */
+export const OnBoardInlineWritten: Story = {
+  name: "盤面の札（全部の節を書いた）",
+  args: {
+    inlineEditable: true,
+    connect: previewPrdDoc({
+      ...fullPrd,
+      sections: fullPrd.sections.map((section) => ({
+        ...section,
+        body: "空きコマの学生",
+      })),
+    }),
+  },
+};
+
 /** 角を引いて大きくした札の上でその場で書く。 */
 export const OnBoardInlineResized: Story = {
   name: "盤面の札（大きくしてその場で書く）",
