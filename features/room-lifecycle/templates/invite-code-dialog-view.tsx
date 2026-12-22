@@ -4,6 +4,7 @@
 // Server Action・router・toast には触れない（Storybook に単体で載る）。
 // 配線（joinRoom・遷移・open/pending 管理）は containers/invite-code-dialog。
 import { useTranslations } from "next-intl";
+import { useRef } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,9 +41,18 @@ export function InviteCodeDialogView({
 }: InviteCodeDialogViewProps) {
   const t = useTranslations("app.invite");
   const theme = roomName?.trim();
+  const joinButton = useRef<HTMLButtonElement>(null);
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent data-testid="invite-dialog">
+      <AlertDialogContent
+        data-testid="invite-dialog"
+        // 招待を開いた人は参加しに来ているので、Enter で参加できるようにする
+        // （AlertDialog の既定はキャンセル）。
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          joinButton.current?.focus();
+        }}
+      >
         <AlertDialogHeader>
           {/* 狭い幅でも見出しとテーマを語の途中で折り返さない（auto-phrase 非対応の環境は pretty だけ効く）。 */}
           <AlertDialogTitle className="text-pretty [word-break:auto-phrase]">
@@ -73,6 +83,7 @@ export function InviteCodeDialogView({
             {t("cancel")}
           </AlertDialogCancel>
           <AlertDialogAction
+            ref={joinButton}
             onClick={(event) => {
               event.preventDefault();
               onConfirm();
