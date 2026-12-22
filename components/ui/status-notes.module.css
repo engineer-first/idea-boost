@@ -7,6 +7,13 @@
   width: 84px;
   height: 64px;
 }
+.small {
+  gap: 2px;
+}
+.small .note {
+  width: 14px;
+  height: 11px;
+}
 /* 1 枚ぶんの空き。押せる枠や候補外の付箋に見えないよう、細く薄くする。 */
 .gap {
   border: 1px dashed

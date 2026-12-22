@@ -1,9 +1,11 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardAlert } from "./board-alert";
 
-describe("画面中央の短い知らせ", () => {
-  it("通知の間だけ中央に出し、残り1分だけ読み上げ、操作は下の付箋へ通す", () => {
+afterEach(() => vi.restoreAllMocks());
+
+describe("盤面の短い知らせ", () => {
+  it("通知の間だけ出し、残り1分だけ読み上げ、操作は下の付箋へ通す", () => {
     const { rerender } = render(<BoardAlert kind={null} />);
     const status = screen.getByRole("status");
     expect(status).toBeEmptyDOMElement();
@@ -53,5 +55,58 @@ describe("画面中央の短い知らせ", () => {
     expect(alert).toHaveClass("pointer-events-none");
     expect(alert.querySelector("button, a")).toBeNull();
     expect(status).toHaveTextContent("あなたの番です！");
+  });
+
+  it("左右が重なる帯・発表者の札・困った知らせのいちばん下のすぐ下に出し、離れた物は避けない", async () => {
+    const rects: Record<string, [number, number, number]> = {
+      // 左・右・下
+      "board-step-bar": [450, 750, 110],
+      "sharing-current-presenter": [400, 800, 180],
+      "board-control-hud": [1000, 1190, 300],
+      "board-failure-notice": [450, 780, 260],
+    };
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        const [left, right, bottom] = rects[this.dataset.testid ?? ""] ?? [
+          0, 1200, 800,
+        ];
+        return DOMRect.fromRect({
+          x: left,
+          width: right - left,
+          height: bottom,
+        });
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([
+      {},
+    ] as unknown as DOMRectList);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    const board = (withFailure: boolean) => (
+      <div data-testid="root">
+        <div data-testid="board-step-bar" />
+        <div data-testid="sharing-current-presenter" />
+        <div data-testid="board-control-hud" />
+        {withFailure ? <div data-testid="board-failure-notice" /> : null}
+        <BoardAlert kind="yourTurn" />
+      </div>
+    );
+    const view = render(board(false));
+    expect(screen.getByTestId("board-alert")).toHaveStyle({
+      paddingTop: "188px",
+    });
+    // 出ている間に失敗の札が増えたら、その下へずらす。
+    view.rerender(board(true));
+    await waitFor(() =>
+      expect(screen.getByTestId("board-alert")).toHaveStyle({
+        paddingTop: "268px",
+      }),
+    );
+  });
+
+  it("出ている間だけ、同じ所に出る一言を隠す印を盤面に付ける", () => {
+    const view = render(<BoardAlert kind="timeUp" />);
+    expect(view.container).toHaveAttribute("data-board-alert-visible");
+    view.rerender(<BoardAlert kind={null} />);
+    expect(view.container).not.toHaveAttribute("data-board-alert-visible");
   });
 });

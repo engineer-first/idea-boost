@@ -60,3 +60,22 @@ it("戻り先がない本人確認の期限切れでは現在のページを再�
     new URL(link.getAttribute("href") ?? "", window.location.href).href,
   ).toBe(window.location.href);
 });
+
+it("盤面の札は、待ちと停止を付箋の形で見分けられ、動く操作は停止の 1 つだけにする", () => {
+  const gaps = (element: HTMLElement) =>
+    element.querySelectorAll('[class*="gap"][class*="note"]').length;
+  const view = render(
+    <RoomConnectionNotice status="reconnecting" look="card" />,
+  );
+  const notice = screen.getByRole("status");
+  expect(notice).toHaveTextContent(/^再接続中$/);
+  expect(gaps(notice)).toBe(0);
+  expect(screen.queryByRole("link")).toBeNull();
+
+  // 札を出し直さず、同じ札の中身だけを替える。
+  view.rerender(<RoomConnectionNotice status="auth-required" look="card" />);
+  expect(screen.getByRole("status")).toBe(notice);
+  expect(notice).toHaveTextContent(/^接続が切れました再読み込み$/);
+  expect(gaps(notice)).toBe(1);
+  expect(screen.getAllByRole("link")).toHaveLength(1);
+});
