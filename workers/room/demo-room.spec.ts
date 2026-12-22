@@ -1,4 +1,5 @@
 // 展示のデモのルーム：作った人が「見本を入れる」「次へ」だけで最後まで進められ、ほかのルームは変わらない。
+import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
 import { NOTE_HEIGHT, NOTE_WIDTH } from "../../contracts/board";
 import {
@@ -19,6 +20,7 @@ import {
   nextOfType,
   type RoomSocket,
   runInRoomDO,
+  sessionCookieFor,
   startTimerForTest,
 } from "../test-helpers";
 import { getDecision } from "./decisions";
@@ -376,6 +378,27 @@ describe("demo:fill", () => {
       expect(await positionOf(roomId)).not.toBe(`${target}-2`);
     },
   );
+
+  it("書いた人が抜けていて付箋が共有に出ないときは、見本を入れて先へ進める", async () => {
+    const { roomId, a, b } = await openRoom();
+    await start(a);
+    send(b, { type: "note:create", content: "抜けた人の付箋" });
+    await expect
+      .poll(async () => (await inspect(roomId, allContents)).length)
+      .toBe(1);
+    const left = await exports.default.fetch(
+      `https://api.test/api/rooms/${roomId}/leave`,
+      { method: "POST", headers: { Cookie: await sessionCookieFor(visitor) } },
+    );
+    expect(left.status).toBe(204);
+    await advance(a, roomId);
+    const shared = await inspect(roomId, (sql) =>
+      listSharedNotes(sql, 1).map(({ content }) => content),
+    );
+    expect(shared.sort()).toEqual([...DEMO_THEMES.lunch.notes[1]].sort());
+    await advance(a, roomId);
+    expect(await positionOf(roomId)).not.toBe("1-2");
+  });
 
   it("自分で書いた付箋があるときは、見本を入れずに進んでも足さない", async () => {
     const { roomId, a, b } = await openRoom();

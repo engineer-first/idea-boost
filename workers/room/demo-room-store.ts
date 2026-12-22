@@ -94,19 +94,21 @@ export function insertSampleNotes(
 }
 
 // 見本が入る前に「次へ」を押しても、空のまま進んで行き止まりにしない（候補の無い投票・決定へは進めないため）。
-// 書いた付箋が 1 枚でもあれば、進めるので足さない。
+// 共有に出る付箋（いる人が書いた物・共有済みの物）が 1 枚でもあれば、進めるので足さない。
+// 抜けた人の手元の付箋は共有に出ないので数えない。
 export function fillEmptyDemoPhase(sql: SqlStorage, phase: PhaseNumber): void {
   const theme = getDemoTheme(sql);
   if (!theme) return;
+  const members = listMembers(sql);
   const written = sql
     .exec<{ content: string }>(
-      "SELECT content FROM notes WHERE phase = ?1 AND excluded = 0",
+      `SELECT content FROM notes WHERE phase = ?1 AND excluded = 0
+         AND (visibility = 'shared' OR author_id IN (SELECT user_id FROM members))`,
       phase,
     )
     .toArray()
     .some(({ content }) => content.trim() !== "");
   if (written) return;
-  const members = listMembers(sql);
   const author =
     members.find(({ userId }) => isRoomCreator(sql, userId)) ?? members[0];
   if (author) insertSampleNotes(sql, theme, phase, author.userId);
