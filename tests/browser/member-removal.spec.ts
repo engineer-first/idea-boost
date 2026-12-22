@@ -182,7 +182,8 @@ test.skipIf(!includeMobile)(
 );
 
 test("切断中は除外を確定できず、再接続後に同じ確認を実行できる", async () => {
-  await page.clock.install();
+  // 待ちが止まったとき、テスト全体の上限（30秒）より先に、止まった待ちの名前でエラーにする。
+  page.setDefaultTimeout(10_000);
   await open();
   await select();
   const event = async (detail: string): Promise<void> => {
@@ -201,9 +202,8 @@ test("切断中は除外を確定できず、再接続後に同じ確認を実�
   });
   await expect.poll(() => confirm.isDisabled()).toBe(true);
   await event("reconnect");
-  // 再接続の初回バックオフ（最大1秒）をブラウザの時計で進める。
-  await page.clock.runFor(1000);
-  await expect.poll(() => confirm.isEnabled()).toBe(true);
+  // 再接続の初回バックオフ（最大1秒）を実際の時間で待つ。偽の時計は使わない（#2407）。
+  await expect.poll(() => confirm.isEnabled(), { timeout: 5_000 }).toBe(true);
   await confirm.click();
   await page.getByRole("alertdialog").waitFor({ state: "hidden" });
   await (await membersEntry(1)).waitFor();
