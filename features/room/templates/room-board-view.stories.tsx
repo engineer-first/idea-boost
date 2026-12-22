@@ -814,6 +814,19 @@ const DECIDE_GUIDE_NOTES = [
   ["decide-b-2", "学食の席が見つからない", "blue", 1020, 430, 1, 4],
 ] as const;
 
+const DECIDE_GUIDE_GROUPS = [
+  buildGroup({
+    id: "decide-group-a",
+    name: "学び合う相手探し",
+    noteIds: ["decide-a-1", "decide-a-2", "decide-a-3"],
+  }),
+  buildGroup({
+    id: "decide-group-b",
+    name: "昼休みの混雑",
+    noteIds: ["decide-b-1", "decide-b-2"],
+  }),
+];
+
 export const DecideGuideRecording: Story = {
   name: "1-5 決定の案内動画の撮影用",
   args: {
@@ -834,18 +847,7 @@ export const DecideGuideRecording: Story = {
           },
         }),
     ),
-    groups: [
-      buildGroup({
-        id: "decide-group-a",
-        name: "学び合う相手探し",
-        noteIds: ["decide-a-1", "decide-a-2", "decide-a-3"],
-      }),
-      buildGroup({
-        id: "decide-group-b",
-        name: "昼休みの混雑",
-        noteIds: ["decide-b-1", "decide-b-2"],
-      }),
-    ],
+    groups: DECIDE_GUIDE_GROUPS,
   },
   render: function Render(args) {
     const [decision, setDecision] = useState<Decision | null>(null);
@@ -1497,6 +1499,21 @@ export const CanvasInputInteraction: Story = {
         </output>
       </>
     );
+  },
+};
+
+// 1-4 の案内動画（public/onboarding/step-1-4.webm）の撮影用。1-5 の動画と同じ架空の盤面で、
+// シールを選んで付箋へ貼り、自分のシールを押して取り消すまでを撮る。
+export const VoteGuideRecording: Story = {
+  ...CanvasInputInteraction,
+  name: "1-4 投票の案内動画の撮影用",
+  args: {
+    phase: STEP_1_4,
+    members: buildMembers(3, ME),
+    notes: DECIDE_GUIDE_NOTES.map(([id, content, color, x, y], index) =>
+      buildNote({ id, content, color, x, y, stackOrder: index }),
+    ),
+    groups: DECIDE_GUIDE_GROUPS,
   },
 };
 
