@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { Toaster } from "./sonner";
+import { Toaster, useToasterPosition } from "./sonner";
 
 type Kind = "success" | "error" | "warning" | "info";
 
@@ -36,4 +36,22 @@ export const Warning: Story = {
 };
 export const Info: Story = {
   render: () => <OneToast kind="info" message="お知らせの通知" />,
+};
+
+function CloseInsideToast() {
+  useToasterPosition("top-center", { offsetTop: "8rem", closeInside: true });
+  useEffect(() => {
+    toast("付箋を消しました", {
+      duration: Number.POSITIVE_INFINITY,
+      action: { label: "元に戻す", onClick: () => {} },
+    });
+    return () => {
+      toast.dismiss();
+    };
+  }, []);
+  return <Toaster />;
+}
+// スマホ縦の盤面。× を札の右の内側に置き、操作のボタンに重ねない。
+export const CloseInsideWithAction: Story = {
+  render: () => <CloseInsideToast />,
 };

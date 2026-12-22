@@ -7898,6 +7898,44 @@ describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", (
     expect(onNotePlaceOnMap).toHaveBeenCalledWith("private-1", 120, 80);
   });
 
+  it("3-2 でマイ付箋を指で引いて出した後は、置き先のシートで盤面を隠さない", () => {
+    mockPhoneWidth();
+    const own = buildNote({
+      id: "private-1",
+      visibility: "private",
+      content: "出したい案",
+    });
+    const { rerender, props } = setup({
+      phase: buildPhaseStep(2, 3),
+      notes: [],
+      interactions: {
+        ...buildInteractions([], [own]),
+        onNotePlaceOnMap: vi.fn(() => true),
+      },
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+    });
+    const surface = getNoteSurface(
+      within(screen.getByTestId("private-notes-list")).getByTestId("note-card"),
+    );
+    const pointer = { pointerId: 1, pointerType: "touch", buttons: 1 };
+    fireEvent.pointerDown(surface, { ...pointer, clientX: 10, clientY: 60 });
+    fireEvent.pointerMove(surface, { ...pointer, clientX: 10, clientY: 0 });
+    const shared = { ...own, visibility: "shared" as const };
+    rerender(
+      <TestBoardView
+        {...props}
+        notes={[shared]}
+        interactions={{
+          ...props.interactions,
+          ...buildInteractions([shared], []),
+          onNotePlaceOnMap: vi.fn(() => true),
+        }}
+      />,
+    );
+    expect(screen.queryByTestId("selected-note-sheet")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "置き先を選ぶ" })).toBeNull();
+  });
+
   it("3-2 のスマホ縦は、1 段だけ見せるシートに常時の案内文を出さず、全部見せると出す", async () => {
     mockPhoneWidth();
     const privateNote = buildNote({ id: "private-1", visibility: "private" });
@@ -8062,6 +8100,28 @@ describe("スマホ縦の 1-3（選んだ付箋をグループへ移動）", () 
       }),
     );
     expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it("「考えるヒント」を Escape で閉じると、消える札ではなくヒントのボタンへフォーカスを戻す", () => {
+    mockPhoneWidth();
+    const help = {
+      kind: "idea" as const,
+      isOpen: true,
+      tab: "write" as const,
+      onOpenChange: vi.fn(),
+      onTabChange: vi.fn(),
+    };
+    const { rerender, props } = setup({
+      phase: buildPhaseStep(1, 3),
+      notes: [],
+      help,
+    });
+    const toggle = screen.getByRole("button", { name: "考えるヒントを閉じる" });
+    act(() => toggle.focus());
+    fireEvent.keyDown(toggle, { key: "Escape" });
+    expect(help.onOpenChange).toHaveBeenCalledWith(false);
+    rerender(<TestBoardView {...props} help={{ ...help, isOpen: false }} />);
+    expect(screen.getByTestId("board-hint-button")).toHaveFocus();
   });
 
   it("近くに置ける所が無いときは、指で引いて動かすよう知らせる", async () => {

@@ -1148,6 +1148,24 @@ export function RoomBoardView({
     !boardInteractionBlocked &&
     connectionStatus === "open";
 
+  // スマホ縦の「考えるヒント」は閉じると札ごと消えるので、開いたヒントのボタンへフォーカスを戻す。
+  const isHelpOpen = help?.isOpen === true;
+  const wasHelpOpenRef = useRef(isHelpOpen);
+  useEffect(() => {
+    const wasOpen = wasHelpOpenRef.current;
+    wasHelpOpenRef.current = isHelpOpen;
+    if (!wasOpen || isHelpOpen || !isPhoneBoard) return;
+    const active = document.activeElement;
+    if (
+      active !== null &&
+      active !== document.body &&
+      active.closest('[data-testid="board-help-panel"]') === null
+    )
+      return;
+    interactions.boardRootRef.current
+      ?.querySelector<HTMLElement>('[data-testid="board-hint-button"]')
+      ?.focus();
+  }, [isHelpOpen, isPhoneBoard, interactions.boardRootRef]);
   // スマホ縦で、指で引いて動かした付箋。動かした後も選んだままだが、シートは出さず盤面を隠さない。
   // 改めてタップしたら出す。
   const [draggedNoteId, setDraggedNoteId] = useState<string | null>(null);
@@ -3902,16 +3920,6 @@ export function RoomBoardView({
                 {!isIdeaMapWorkspaceStep ? (
                   <BoardHelpPanel
                     {...help}
-                    onOpenChange={(open) => {
-                      help.onOpenChange(open);
-                      // スマホ縦は閉じると札ごと消えるので、開いたヒントのボタンへフォーカスを戻す。
-                      if (!open && isPhoneBoard)
-                        boardRootRef.current
-                          ?.querySelector<HTMLButtonElement>(
-                            '[data-testid="board-hint-button"]',
-                          )
-                          ?.focus();
-                    }}
                     disabled={isDisconnected || boardInteractionBlocked}
                     onHmwTemplateSelect={handleHelpStarterSelect}
                     onIdeaHintSelect={handleHelpStarterSelect}
@@ -4256,7 +4264,11 @@ export function RoomBoardView({
                   }}
                   onPrivateNoteContentChange={onPrivateNoteContentChange}
                   onPrivateNoteDelete={onPrivateNoteDelete}
-                  onPrivateNoteDragStart={handlePrivateDragStart}
+                  onPrivateNoteDragStart={(...args) => {
+                    // マイ付箋も、指で引いて出した後にシートで盤面を隠さない。
+                    if (isPhoneBoard) setDraggedNoteId(args[0]);
+                    handlePrivateDragStart(...args);
+                  }}
                   onPrivateNotePublishToView={
                     isPhoneBoard && interactions.onPrivateNotePublishToView
                       ? (noteId) => {

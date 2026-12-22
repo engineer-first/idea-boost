@@ -43,6 +43,23 @@ function distance(a: Box, b: Box) {
   return Math.hypot(left.x - right.x, left.y - right.y);
 }
 
+test.skipIf(!includeMobile)(
+  "スマホ縦の通知は、閉じるボタンを札の中に置き、「元に戻す」と重ねない",
+  async () => {
+    page = await browser.newPage({ viewport: { width: 402, height: 874 } });
+    await page.goto(
+      `${origin}/iframe.html?id=ui-toaster--close-inside-with-action&viewMode=story`,
+    );
+    const card = await boxOf(page.locator("[data-sonner-toast]"));
+    const close = await boxOf(page.locator("[data-close-button]"));
+    const action = await boxOf(page.locator("[data-action]"));
+    expect(close.x).toBeGreaterThanOrEqual(action.x + action.width);
+    expect(close.x + close.width).toBeLessThanOrEqual(card.x + card.width);
+    expect(close.y).toBeGreaterThanOrEqual(card.y);
+    expect(close.y + close.height).toBeLessThanOrEqual(card.y + card.height);
+  },
+);
+
 describe.skipIf(!includeMobile).each([
   [390, 844],
   [402, 874],

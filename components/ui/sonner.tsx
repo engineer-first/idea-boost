@@ -101,9 +101,10 @@ export function Toaster({ position = "bottom-right" }: ToasterProps = {}) {
       toastOptions={{
         classNames: {
           closeButton: override?.closeInside ? "!top-1/2 !size-7" : undefined,
-          content: override?.closeInside ? "pr-9" : undefined,
-          toast:
-            "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-tool",
+          // × の分の余白は札に付け、「元に戻す」などの操作のボタンも × の左に収める。
+          toast: `group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-tool ${
+            override?.closeInside ? "!pr-12" : ""
+          }`,
           description: "group-[.toast]:text-muted-foreground",
           actionButton:
             "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",

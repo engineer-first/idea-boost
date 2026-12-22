@@ -75,6 +75,7 @@ import {
 } from "../logic/room-reducer";
 import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
 import { getStepTimerDurationMs } from "../logic/step-minutes";
+import { usePhoneStepBarBottom } from "../logic/use-phone-top-row";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
 import { useSharingReclaim } from "../logic/use-sharing-reclaim";
@@ -663,6 +664,8 @@ export function RoomBoardHeader({
   // スマホ縦の上の帯（案 B）：PC と同じステップの並びと、右端の「→」を上に置く。
   // 下の「引き上げて 次へ」は使わない。
   const usesPhoneStepBar = isPhoneBoard && phase.kind === "step";
+  const phoneStepBarRef = useRef<HTMLDivElement>(null);
+  usePhoneStepBarBottom(phoneStepBarRef);
   const stepGuide = (
     <StepOneOnboardingSlide
       controllerRef={stepGuideRef}
@@ -1143,6 +1146,7 @@ export function RoomBoardHeader({
         >
           {usesPhoneStepBar ? (
             <div
+              ref={phoneStepBarRef}
               className="board-hud pointer-events-auto flex min-w-0 basis-full items-end gap-2 rounded-xl border border-border bg-background px-1.5 pt-1 pb-1.5 shadow-tool"
               data-testid="board-phone-step-bar"
               data-board-fit-edge="top"
