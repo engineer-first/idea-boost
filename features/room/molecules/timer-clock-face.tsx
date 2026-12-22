@@ -14,7 +14,7 @@ export type TimerClockFaceProps = {
   restartable?: boolean;
   /** md は流れの浮いた時計、lg は開いた欄、sm はバーのボタンの中。 */
   size?: "sm" | "md" | "lg";
-  /** 浮いた時計の外の黒い縁を、この時計自身に付ける（枠のない所に置くとき）。 */
+  /** 浮いた時計の外の白い面と影を、この時計自身に付ける（枠のない所に置くとき）。 */
   framed?: boolean;
   /** 外側に付ける testid。中の円・針・印は「<これ>-disk」などになる（省くと room-timer-disk など）。 */
   testIdPrefix?: string;

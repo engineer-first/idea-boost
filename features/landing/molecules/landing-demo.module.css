@@ -273,9 +273,10 @@
   z-index: 1;
   margin-top: -8px;
   padding: 0 6px;
-  border: 1px solid var(--ib-color-ink);
+  border: 1px solid transparent;
   border-radius: var(--ib-rounded-full);
   background: var(--ib-color-surface);
+  box-shadow: 0 1px 4px rgb(15 23 31 / 16%);
   font-size: 12px;
   font-weight: 700;
   line-height: 16px;
