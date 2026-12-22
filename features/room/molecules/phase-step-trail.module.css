@@ -327,18 +327,4 @@
   .embedded .step:not([data-state="current"]) {
     min-width: 32px;
   }
-  /* 英語はフェーズの名前が長く、その幅のぶん右端の「Complete」「Next」が帯の外へ出る。
-     右端の操作は下の段にあるので、上の段の名前はその上まで伸びてよい。 */
-  .embedded .phase:lang(en) {
-    margin-right: -64px;
-  }
-  /* 5 つ以上並ぶとき（最後の 1 つは今を示す面）は、タイルの間と幅をさらに詰める。 */
-  .embedded .steps:lang(en):has(> :nth-child(6)) {
-    gap: 4px;
-  }
-  .embedded
-    .steps:lang(en):has(> :nth-child(6))
-    > .step:not([data-state="current"]) {
-    min-width: 28px;
-  }
 }
