@@ -387,6 +387,15 @@ export const SharingJustHandedOff: Story = {
   },
 };
 
+/** 「次の人へ」を押した直後に、次の人の接続が切れているとき。「パスする」と「自分の番に戻す」を並べる。 */
+export const SharingJustHandedOffDisconnected: Story = {
+  args: {
+    ...SharingJustHandedOff.args,
+    members: SHARING_MEMBERS,
+    progress: completedProgress([SHARING_MEMBERS[0]]),
+  },
+};
+
 export const SharingCompletionCue: Story = {
   args: {
     phase: buildPhaseStep(2, 1),
