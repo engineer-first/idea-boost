@@ -14,8 +14,9 @@ import { stepNameKeyAt, useBoardFlowSteps } from "./skipped-steps-context";
 
 // 次のステップへ進む前に、全員の画面の中央へ出す予告の帯（ADR 0037）。
 // 残り時間の真実は RoomDO にあり、ここは配られた終了時刻を数えて見せるだけ。
-// 強弱は4段：なぜ出たか（極小）→ 次のステップ（大）→ そこでやること（中）→
-// いまの目安（小）。残り秒と止めるボタンは「大」と同じ強さにする。
+// 左に「次は何か」（残り秒・次のステップ・そこでやること）、右に「止めるか」（止めるボタンと
+// いまの目安）を置き、2 つの問いを目の置き場所で分ける。次のステップをいちばん大きくし、
+// 残り秒と止めるボタンはそれと同じ強さにする。
 
 export type AdvanceNoticeStop = {
   // hold: 予告を止める「まって！」。押した本人もほかの人も同じ文言にする
@@ -147,6 +148,20 @@ export function AdvanceNoticeBand({
             ? t("whoSharing")
             : t("whoTimer");
   const stopLabel = stop?.kind === "extend" ? t("extend") : t("hold");
+  const stepName = completes
+    ? t("completeStep")
+    : runoff
+      ? t("runoffStep")
+      : next
+        ? translate("nextStep", {
+            number: `${next.phase}-${next.step}`,
+            name: (stepNames as (key: string) => string)(
+              `stepNames.${stepNameKeyAt(flowSteps, next)}`,
+            ),
+          })
+        : null;
+  // 決選投票と完了の予告では、行き先だけを示す。
+  const showsStepDetail = next !== null && !completes && !runoff;
 
   return (
     <div
@@ -155,35 +170,19 @@ export function AdvanceNoticeBand({
       className={styles.band}
       data-testid="advance-notice-band"
     >
-      <div ref={countRef} className={styles.count}>
-        {/* 残り秒は毎秒読み上げない。出た時の文言だけを読む。 */}
-        <span aria-hidden="true" data-testid="advance-notice-seconds">
-          {seconds}
-        </span>
-      </div>
-      <div className={styles.text}>
-        <p className={styles.who}>{who}</p>
-        {completes ? (
-          <>
-            <p className={styles.lead}>{t("nextLead")}</p>
-            <p className={styles.step}>{t("completeStep")}</p>
-          </>
-        ) : runoff ? (
-          <>
-            <p className={styles.lead}>{t("nextLead")}</p>
-            <p className={styles.step}>{t("runoffStep")}</p>
-          </>
-        ) : next ? (
-          <>
-            <p className={styles.lead}>{t("nextLead")}</p>
-            <p className={styles.step}>
-              {translate("nextStep", {
-                number: `${next.phase}-${next.step}`,
-                name: (stepNames as (key: string) => string)(
-                  `stepNames.${stepNameKeyAt(flowSteps, next)}`,
-                ),
-              })}
-            </p>
+      <div className={styles.content}>
+        <div ref={countRef} className={styles.count}>
+          {/* 残り秒は毎秒読み上げない。出た時の文言だけを読む。 */}
+          <span aria-hidden="true" data-testid="advance-notice-seconds">
+            {seconds}
+          </span>
+        </div>
+        <div className={styles.next}>
+          <p className={styles.who}>
+            <span>{who}</span> {stepName ? <span>{t("nextLead")}</span> : null}
+          </p>
+          {stepName ? <p className={styles.step}>{stepName}</p> : null}
+          {showsStepDetail ? (
             <p className={styles.todo}>
               {nextKind === "decide" &&
               !flowSteps.some(
@@ -192,27 +191,31 @@ export function AdvanceNoticeBand({
                 ? translate(`todoWithoutVotes.${next.phase}`)
                 : translate(`todo.${nextLabelKeyOf(phase, flowSteps)}`)}
             </p>
-            <p className={styles.enough}>
+          ) : null}
+        </div>
+        <div className={styles.decision}>
+          {stop ? (
+            <button
+              ref={stopRef}
+              type="button"
+              className={styles.stop}
+              disabled={stop.disabled}
+              onClick={stop.onStop}
+            >
+              {stopLabel}
+            </button>
+          ) : (
+            <p className={styles.note}>{t("extensionUsed")}</p>
+          )}
+          {showsStepDetail ? (
+            <p className={styles.note}>
               {soloVoting
                 ? t("enoughSoloVote")
                 : translate(`enough.${phaseKey}`)}
             </p>
-          </>
-        ) : null}
+          ) : null}
+        </div>
       </div>
-      {stop ? (
-        <button
-          ref={stopRef}
-          type="button"
-          className={styles.stop}
-          disabled={stop.disabled}
-          onClick={stop.onStop}
-        >
-          {stopLabel}
-        </button>
-      ) : (
-        <p className={styles.none}>{t("extensionUsed")}</p>
-      )}
     </div>
   );
 }
