@@ -433,3 +433,24 @@ button.peer:hover {
     transform: none;
   }
 }
+
+/* スマホの少人数は、小さめの顔を 1 列に並べて、下の招待と流れを近くに置く。 */
+@media (max-width: 639px) {
+  .members[data-density="spacious"] {
+    --lobby-avatar-size: 72px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px 4px;
+    padding: 0;
+  }
+  .members[data-count="1"] {
+    --lobby-avatar-size: 96px;
+    grid-template-columns: 1fr;
+  }
+  .members[data-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 96px));
+    justify-content: center;
+  }
+  .members[data-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

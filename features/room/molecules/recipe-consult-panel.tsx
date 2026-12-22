@@ -51,7 +51,7 @@ export function hasRecipeConsultContent({
 
 // 開始待ちで「どんな場面？」を AI に相談し、返事を見本のカードで出す。
 // あまり使われないので、ステップの並びの下に置く（2026-12-11 オーナーの指摘）。見本から直接
-// 選ぶチップは、相談できないときの逃げ道でもあるので、全体の流れの上に別に残す（RecipeSampleChips）。
+// 選ぶチップは、相談できないときの逃げ道でもあるので、別に残す（RecipeSampleChips）。
 export function RecipeConsultPanel({
   state,
   pending,
