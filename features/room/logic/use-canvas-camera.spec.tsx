@@ -1,7 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PointerEvent } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import { buildNotes } from "@/contracts/room-protocol.fixture";
+import { groupNameLabelRect } from "@/features/notes";
 import {
   DEFAULT_CANVAS_ZOOM,
   fitCanvasCamera,
@@ -116,6 +118,88 @@ describe("useCanvasCamera", () => {
       result.current.worldPointFromClient(1280, 720)?.x,
     ).toBeGreaterThanOrEqual(3000);
   });
+
+  // 4 列 × 3 段の付箋と、1440×800 で上の帯・右のマイ付箋・下の道具が占める幅。
+  const boardOfTwelve = buildNotes(12).map((note, i) => ({
+    ...note,
+    content: "短い案",
+    x: 380 + (i % 4) * 280,
+    y: 380 + Math.floor(i / 4) * 240,
+  }));
+  const hud = { top: 90, right: 300, bottom: 70, left: 80 };
+
+  it.each([
+    ["最初の表示", (_camera: ReturnType<typeof useCanvasCamera>) => {}],
+    [
+      "全体表示",
+      (camera: ReturnType<typeof useCanvasCamera>) => {
+        camera.setDisplayZoom(2);
+        camera.fitToNotes();
+      },
+    ],
+  ])(
+    "%sは、余白を二重に取らずに付箋を大きく見せ、付箋を操作欄に隠さない",
+    (_name, show) => {
+      const viewport = document.createElement("div");
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 800);
+      const { result } = renderHook(() =>
+        useCanvasCamera({
+          viewportRef: { current: viewport },
+          notes: boardOfTwelve,
+          getFitInsets: () => hud,
+        }),
+      );
+      act(() => show(result.current));
+      const { x, y, zoom } = result.current.cameraRef.current;
+      // 余白を 64 ずつ 2 つ重ねていたときは 0.90。
+      expect(zoom / DEFAULT_CANVAS_ZOOM).toBeGreaterThan(0.95);
+      const right =
+        Math.max(...boardOfTwelve.map((note) => note.x)) + NOTE_WIDTH;
+      const bottom =
+        Math.max(...boardOfTwelve.map((note) => note.y)) + NOTE_HEIGHT;
+      expect(380 * zoom + x).toBeGreaterThanOrEqual(hud.left + 16);
+      expect(right * zoom + x).toBeLessThanOrEqual(1440 - hud.right - 16);
+      expect(bottom * zoom + y).toBeLessThanOrEqual(800 - hud.bottom - 16);
+    },
+  );
+
+  it.each([
+    ["1 行・低い画面", 632, "移動"],
+    ["1 行・ふつうの画面", 800, "移動"],
+    [
+      "2 行・低い画面",
+      632,
+      "移動と持ち物の困りごとを、まとめて考えるための長い名前",
+    ],
+    [
+      "2 行・大きい画面",
+      1080,
+      "移動と持ち物の困りごとを、まとめて考えるための長い名前",
+    ],
+  ])(
+    "一番上のグループの名前が、全体表示で上の帯に掛からない（%s）",
+    (_name, height, name) => {
+      const viewport = document.createElement("div");
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1920, height);
+      const { result } = renderHook(() =>
+        useCanvasCamera({
+          viewportRef: { current: viewport },
+          notes: boardOfTwelve,
+          getFitInsets: () => hud,
+        }),
+      );
+      act(() => result.current.fitToNotes());
+      const { y, zoom } = result.current.cameraRef.current;
+      const label = groupNameLabelRect({
+        x: 380 - 16,
+        y: 380 - 16,
+        width: NOTE_WIDTH + 32,
+        height: NOTE_HEIGHT + 32,
+        name,
+      });
+      expect(label.y * zoom + y).toBeGreaterThanOrEqual(hud.top);
+    },
+  );
 
   it("地図で選んだ区画へ移るときは、その範囲が収まるように合わせ、100% より大きくはしない", () => {
     const viewport = document.createElement("div");

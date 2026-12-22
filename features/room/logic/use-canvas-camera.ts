@@ -195,7 +195,29 @@ export type CanvasFitArea = {
 };
 const NO_FIT_AREAS: readonly CanvasFitArea[] = [];
 
-function notesBounds(notes: Note[], extra: readonly CanvasFitArea[] = []) {
+// 最初の表示と全体表示だけの余白。共通の CANVAS_FIT_PADDING を付箋の外と画面の端に 2 つ重ねると
+// 付箋が小さくなるので、ここだけ狭くする。選んだ物へ寄る表示などは CANVAS_FIT_PADDING のまま。
+/** 付箋の外に残す余白（盤面の座標）。上は、グループの名前（2 行で 76 出る）が上の帯に掛からない広さにする。 */
+const OVERVIEW_BOARD_PADDING = { top: 56, side: 40 };
+/** 操作欄・画面の端との余白（画面の px）。 */
+const OVERVIEW_SCREEN_PADDING = 16;
+
+/** 最初の表示と全体表示で見せる範囲。 */
+function overviewBounds(content: CanvasBounds): CanvasBounds {
+  const { top, side } = OVERVIEW_BOARD_PADDING;
+  return {
+    x: content.x - side,
+    y: content.y - top,
+    width: content.width + side * 2,
+    height: content.height + top + side,
+  };
+}
+
+function notesBounds(
+  notes: Note[],
+  extra: readonly CanvasFitArea[] = [],
+  padding = CANVAS_FIT_PADDING,
+): CanvasBounds | null {
   const areas = [
     ...notes.map((note) => ({
       x: note.x,
@@ -213,10 +235,10 @@ function notesBounds(notes: Note[], extra: readonly CanvasFitArea[] = []) {
   );
   const maxY = Math.max(...areas.map((area) => area.y + area.height));
   return {
-    x: minX - CANVAS_FIT_PADDING,
-    y: minY - CANVAS_FIT_PADDING,
-    width: maxX - minX + CANVAS_FIT_PADDING * 2,
-    height: maxY - minY + CANVAS_FIT_PADDING * 2,
+    x: minX - padding,
+    y: minY - padding,
+    width: maxX - minX + padding * 2,
+    height: maxY - minY + padding * 2,
   };
 }
 
@@ -233,13 +255,13 @@ function initialFitCamera(
   baseZoom: number,
   readableZoom?: number,
 ): CanvasCamera | null {
-  const padded = notesBounds(notes, areas);
-  if (!padded) return null;
+  const content = notesBounds(notes, areas, 0);
+  if (!content) return null;
   if (!toWidth) {
     const fit = fitCanvasCamera(
-      padded,
+      overviewBounds(content),
       size,
-      undefined,
+      OVERVIEW_SCREEN_PADDING,
       insets,
       baseZoom,
       baseZoom,
@@ -250,19 +272,16 @@ function initialFitCamera(
     return {
       zoom: readableZoom,
       x:
-        (insets?.left ?? 0) +
-        CANVAS_READABLE_MARGIN -
-        (padded.x + CANVAS_FIT_PADDING) * readableZoom,
+        (insets?.left ?? 0) + CANVAS_READABLE_MARGIN - content.x * readableZoom,
       y:
         (insets?.top ?? 0) +
         CANVAS_READABLE_MARGIN +
         GROUP_NAME_SPACE -
-        (padded.y + CANVAS_FIT_PADDING) * readableZoom,
+        content.y * readableZoom,
     };
   }
   const margin = WIDTH_FIT_PADDING * 2;
-  const width = padded.width - CANVAS_FIT_PADDING * 2;
-  const height = padded.height - CANVAS_FIT_PADDING * 2;
+  const { width, height } = content;
   const freeWidth =
     size.width - (insets?.left ?? 0) - (insets?.right ?? 0) - margin;
   const freeHeight =
@@ -270,8 +289,8 @@ function initialFitCamera(
   const zoom = Math.min(freeWidth / width, baseZoom);
   return fitCanvasCamera(
     {
-      x: padded.x + CANVAS_FIT_PADDING,
-      y: padded.y + CANVAS_FIT_PADDING,
+      x: content.x,
+      y: content.y,
       width,
       height: Math.min(height, freeHeight / zoom),
     },
@@ -773,16 +792,16 @@ export function useCanvasCamera({
       const size = viewportSize(element);
       if (!size) return false;
       const safeInsets = insets ?? getFitInsetsRef.current?.(element);
-      const bounds = fitViewport
+      const content = fitViewport
         ? null
-        : notesBounds(notesRef.current, extraFitAreasRef.current);
+        : notesBounds(notesRef.current, extraFitAreasRef.current, 0);
       const next = fitViewport
         ? fitIdeaMapCamera(size, ideaMapSizeLevelRef.current, safeInsets)
-        : bounds
+        : content
           ? fitCanvasCamera(
-              bounds,
+              overviewBounds(content),
               size,
-              undefined,
+              OVERVIEW_SCREEN_PADDING,
               safeInsets,
               baseZoom,
               baseZoom,
