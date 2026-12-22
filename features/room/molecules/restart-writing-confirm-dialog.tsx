@@ -104,11 +104,8 @@ export function RestartWritingConfirmDialog({
           <AlertDialogDescription>{t("description")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="max-[400px]:px-1 max-[400px]:text-sm">
-            {t("cancel")}
-          </AlertDialogCancel>
+          <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
           <AlertDialogAction
-            className="max-[400px]:px-1 max-[400px]:text-sm"
             disabled={disabled || pending}
             onClick={() => {
               if (disabled || pending) return;

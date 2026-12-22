@@ -90,7 +90,8 @@ function AlertDialogFooter({
       data-slot="alert-dialog-footer"
       className={cn(
         // 帯や区切り線を付けず、横幅いっぱいの大きなボタンで次の行動を示す（DESIGN.md「ダイアログ」）。
-        "mt-2 grid auto-cols-fr grid-flow-col gap-3",
+        // 同じ幅で横に並べ、文字が入りきらないときだけ縦に積む。積んだときは主ボタンを上にする。
+        "mt-2 flex flex-wrap-reverse gap-3 *:min-w-min *:grow *:basis-[calc(50%-0.375rem)]",
         className,
       )}
       {...props}
