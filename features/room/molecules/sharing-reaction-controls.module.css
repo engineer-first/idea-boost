@@ -5,6 +5,8 @@
 }
 
 .choice {
+  /* 押した時は画像だけを動かし、ボタン全体は縮めない。 */
+  --press: 1;
   width: 28px;
   height: 28px;
   padding: 0;
@@ -20,11 +22,6 @@
 
 .choice:focus-visible {
   background: var(--muted);
-}
-
-/* 通常のボタンの押下表現から、画像だけの動作を独立させる。 */
-.choice:enabled:active {
-  translate: none;
 }
 
 .choice[aria-disabled="true"] {

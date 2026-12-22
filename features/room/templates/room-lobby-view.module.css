@@ -268,9 +268,6 @@
 .start:hover {
   background: var(--ib-color-primary-strong);
 }
-.start:active {
-  transform: scale(0.98);
-}
 .start:disabled {
   border-color: var(--ib-color-line);
   background: var(--ib-color-surface-muted);
@@ -511,8 +508,5 @@
 @media (prefers-reduced-motion: reduce) {
   .start {
     transition: none;
-  }
-  .start:active {
-    transform: none;
   }
 }
