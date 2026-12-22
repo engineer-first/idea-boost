@@ -100,6 +100,64 @@ test.each(
   },
 );
 
+// 初めての整理では、「AI の学習に使われません」の吹き出しが登場の動き（1.8 秒）の後に出る。
+// 窓より後に出ると窓の上に重なり、1 回目の Escape を吹き出しが受けて窓が閉じなかった。
+test.each(
+  widths(390, 1280).flatMap((width) =>
+    (["案内", "招待", "退出の確認"] as const).map((name) => ({ width, name })),
+  ),
+)(
+  "幅$widthの初めての整理で$nameを開いている間は吹き出しを出さず、Escape 1 回で閉じ、窓がなくなってから 1 回だけ出す",
+  async ({ width, name }) => {
+    const page = await browser.newPage({ viewport: { width, height: 844 } });
+    page.setDefaultTimeout(15_000);
+    try {
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardlayout--phase-1-step-3&viewMode=story`,
+      );
+      await stepGuideOpener(page, width).waitFor();
+      const intro = page
+        .getByRole("tooltip")
+        .filter({ hasText: "AI の学習に使われません" });
+      let surface = page.getByRole("dialog");
+      if (name === "案内") {
+        await openStepGuide(page, width);
+      } else {
+        await page
+          .getByRole("button", { name: "ルームメニューを開く" })
+          .click();
+        await page
+          .getByRole("button", {
+            name: name === "招待" ? "招待" : "退出する",
+            exact: true,
+          })
+          .click();
+        surface =
+          name === "招待"
+            ? page.getByRole("dialog", { name: "ルームに招待" })
+            : page.getByRole("alertdialog");
+      }
+      await surface.waitFor();
+      // 登場の動きが終わり、吹き出しが出るはずの時刻を過ぎるまで待つ。
+      await page.waitForTimeout(2500);
+      expect(await intro.count()).toBe(0);
+      await page.keyboard.press("Escape");
+      await surface.waitFor({ state: "hidden" });
+      // 招待はメニューの上に開くので、残ったメニューも閉じる。
+      const menu = page.getByRole("dialog");
+      if (await menu.count()) {
+        expect(await intro.count()).toBe(0);
+        await page.keyboard.press("Escape");
+        await menu.waitFor({ state: "hidden" });
+      }
+      await intro.waitFor();
+      await intro.waitFor({ state: "hidden" });
+    } finally {
+      await page.close();
+    }
+  },
+);
+
 test.each(widths(390, 1280))(
   "幅%iで進め方が参加者と進行の操作を遮らない",
   async (width) => {

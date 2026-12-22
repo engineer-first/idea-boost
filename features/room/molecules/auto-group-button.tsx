@@ -4,6 +4,7 @@ import { LoaderCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useAnySurfaceOpen } from "@/components/ui/open-surfaces";
 import {
   Popover,
   PopoverContent,
@@ -52,8 +53,9 @@ export type AutoGroupButtonProps = {
 // 「AI の学習に使われません」を、ボタンが現れたときに吹き出しで出しておく長さ。
 const NO_TRAINING_INTRO_MS = 4000;
 
-// ボタンが現れるたびに（部品が付いたときに）、数秒の間 true を返す。
+// ボタンが現れるたびに（部品が付いたときに）、1 度だけ数秒の間 true を返す。
 // 同じステップにいる間の状態の変化（計算中 → 完了など）では出し直さない。
+// 進め方の案内・招待などの窓が開いている間は待ち、閉じてから出す。出ている間に窓が開いたら、そこで終える。
 // enabled は出すかどうかだけを決め、時計は見えるようになったとき（ready）から数える
 // （あとから添えられても、見えてから数秒の間だけ出す）。
 function useNoTrainingIntro(
@@ -64,27 +66,38 @@ function useNoTrainingIntro(
   visible: boolean;
   dismiss: () => void;
 } {
-  const [visible, setVisible] = useState(false);
+  const covered = useAnySurfaceOpen();
+  // 登場の動きが終わったか。窓に覆われている間も進める。
+  const [due, setDue] = useState(false);
+  const [stage, setStage] = useState<"waiting" | "visible" | "done">("waiting");
   // サーバーの描画では出さず、画面に付いてから出す。
   useEffect(() => {
     if (!ready) return;
     if (delayMs === 0) {
-      setVisible(true);
+      setDue(true);
       return;
     }
-    const timer = window.setTimeout(() => setVisible(true), delayMs);
+    const timer = window.setTimeout(() => setDue(true), delayMs);
     return () => window.clearTimeout(timer);
   }, [ready, delayMs]);
+  useEffect(() => {
+    if (stage === "waiting" && due && ready && !covered) setStage("visible");
+    if (stage === "visible" && covered) setStage("done");
+  }, [stage, due, ready, covered]);
   // 消す時計は出ている間だけ持つ。効果が付け直されても出たままにならない。
   useEffect(() => {
-    if (!visible) return;
+    if (stage !== "visible") return;
     const timer = window.setTimeout(
-      () => setVisible(false),
+      () => setStage("done"),
       NO_TRAINING_INTRO_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [visible]);
-  return { visible: enabled && visible, dismiss: () => setVisible(false) };
+  }, [stage]);
+  return {
+    visible: enabled && stage === "visible" && !covered,
+    dismiss: () =>
+      setStage((current) => (current === "visible" ? "done" : current)),
+  };
 }
 
 // カードの 1 グループに見本として出す付箋の枚数。

@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { OpenSurfaceMark } from "./open-surfaces";
 import motion from "./surface-motion.module.css";
 
 const Dialog = DialogPrimitive.Root;
@@ -57,6 +58,7 @@ const DialogContent = React.forwardRef<
         )}
         {...props}
       >
+        <OpenSurfaceMark />
         {children}
         {/* 指で押す端末では、見た目の 16px 角はそのままに、押せる範囲を周りへ 44px 角まで広げる。 */}
         <DialogPrimitive.Close
@@ -170,6 +172,7 @@ const AlertDialogContent = React.forwardRef<
       )}
       {...props}
     >
+      <OpenSurfaceMark />
       {children}
     </AlertDialogPrimitive.Content>
   </AlertDialogPortal>
