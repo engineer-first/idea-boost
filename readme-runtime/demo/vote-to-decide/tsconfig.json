@@ -1,9 +1,0 @@
-{
-  "extends": "../../../tsconfig.json",
-  "compilerOptions": {
-    "paths": {
-      "@/features/room-members": ["./room-members-colors.ts"],
-      "@/*": ["../../../*"]
-    }
-  }
-}
