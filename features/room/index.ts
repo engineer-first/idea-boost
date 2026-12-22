@@ -46,6 +46,7 @@ export {
   BOARD_SAMPLE_STAGE_WIDTH,
   BoardSampleStage,
 } from "./molecules/board-sample-stage";
+export { DecidedIdeaNote } from "./molecules/decided-idea-note";
 export type { OutcomeMapAlternativesState } from "./molecules/outcome-map";
 export { RoomOutcomeView } from "./molecules/room-outcome-view";
 export { RoomRecipePicker } from "./molecules/room-recipe-picker";
