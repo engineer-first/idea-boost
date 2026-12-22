@@ -123,13 +123,13 @@ describe.each(sizes([1280, 800], [1024, 768], [768, 1024]))(
   },
 );
 
-// 共有のステップに入った直後、吹き出しを発表者の帯（誰の順番か）に重ねない（#1705）。
-// iPad 縦（768）は帯が右寄せで下の段に出て、もとから重ならないので、先生の真下から押し下げない。
-describe.each(sizes([1280, 800], [1180, 820], [1024, 768], [768, 1024]))(
+// 共有のステップに入った直後、ひらめの一言を発表者の帯（誰の順番か）に重ねない（#1705）。
+// 広い画面では、左上のひらめを置かず、帯に乗ったひらめが名前の下の行で言う。
+describe.each(sizes([1280, 800], [1180, 820], [1024, 768]))(
   "%i×%i",
   (width, height) => {
     test.each(["guide-phase-2-step-2-sharing", "guide-phase-3-step-2-sharing"])(
-      "%s で先生の吹き出しが発表者の帯に重ならない",
+      "%s でひらめが発表者の帯の中で話し、道筋と右上の操作を隠さず、一言が終わっても帯が動かない",
       async (story) => {
         await page.setViewportSize({ width, height });
         await page.goto(
@@ -138,33 +138,60 @@ describe.each(sizes([1280, 800], [1180, 820], [1024, 768], [768, 1024]))(
         await page.getByTestId("board-control-hud").waitFor();
         await page.keyboard.press("Escape");
         await page.evaluate(() => document.fonts.ready);
-        const bubble = page.getByTestId("board-character-bubble");
-        await bubble.waitFor();
-        await expect
-          .poll(
-            () =>
-              bubble.evaluate((element) => getComputedStyle(element).transform),
-            { timeout: 3000 },
-          )
-          .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+        const presenter = page.getByTestId("sharing-current-presenter");
+        const spoken = presenter.locator(
+          '[role="status"] > span[aria-hidden="true"]',
+        );
+        await spoken.first().waitFor();
         await page.waitForTimeout(300);
-        const bubbleBox = await box("board-character-bubble");
-        const presenter = await box("sharing-current-presenter");
-        expect(overlaps(bubbleBox, presenter)).toBe(false);
-        if (width < 900) {
-          expect(bubbleBox.y + bubbleBox.height).toBeLessThanOrEqual(
-            presenter.y,
-          );
-        } else {
-          const trail = await box("phase-step-trail");
-          expect(overlaps(bubbleBox, trail)).toBe(false);
-        }
-        const controls = await box("board-control-hud");
-        expect(overlaps(bubbleBox, controls)).toBe(false);
+        expect(await page.getByTestId("board-character").isVisible()).toBe(
+          false,
+        );
+        const speaking = await box("sharing-current-presenter");
+        const trail = await box("phase-step-trail");
+        expect(overlaps(speaking, trail)).toBe(false);
+        expect(overlaps(speaking, await box("board-control-hud"))).toBe(false);
+        // 一言は数秒で終わる。
+        await expect.poll(() => spoken.count(), { timeout: 15_000 }).toBe(0);
+        expect(await box("sharing-current-presenter")).toEqual(speaking);
+        expect(await box("phase-step-trail")).toEqual(trail);
       },
+      25_000,
     );
   },
 );
+
+// iPad 縦は帯が右寄せで下の段に出るので、左上のひらめの吹き出しはその上に収まる。
+describe.each(sizes([768, 1024]))("%i×%i", (width, height) => {
+  test.each(["guide-phase-2-step-2-sharing", "guide-phase-3-step-2-sharing"])(
+    "%s で先生の吹き出しが発表者の帯に重ならない",
+    async (story) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardview--${story}&viewMode=story`,
+      );
+      await page.getByTestId("board-control-hud").waitFor();
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => document.fonts.ready);
+      const bubble = page.getByTestId("board-character-bubble");
+      await bubble.waitFor();
+      await expect
+        .poll(
+          () =>
+            bubble.evaluate((element) => getComputedStyle(element).transform),
+          { timeout: 3000 },
+        )
+        .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+      await page.waitForTimeout(300);
+      const bubbleBox = await box("board-character-bubble");
+      const presenter = await box("sharing-current-presenter");
+      expect(overlaps(bubbleBox, presenter)).toBe(false);
+      expect(bubbleBox.y + bubbleBox.height).toBeLessThanOrEqual(presenter.y);
+      const controls = await box("board-control-hud");
+      expect(overlaps(bubbleBox, controls)).toBe(false);
+    },
+  );
+});
 
 // フリーボードでキャラが次の道具を差し出す吹き出しも、右上の道具のまとまりを隠さない。
 // 隠すと、差し出した「タイマー」の絵に届かない。

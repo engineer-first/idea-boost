@@ -91,3 +91,9 @@
       ease-out both;
   }
 }
+
+/* 広い画面の共有では、ひらめは発表者の札に乗って話す（sharing-announcement.tsx）。いつも 1 匹だけに
+   するためここから外し、場所も取らない。残すと、話し終えたときにステップの部品と札が動く。 */
+body:has([data-hosted-by-hirame]) .frame {
+  display: none;
+}
