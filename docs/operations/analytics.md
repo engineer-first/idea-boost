@@ -241,7 +241,7 @@ ORDER BY requested DESC
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`・`video-start`・`video-demo`（トップ。最後の 2 つは YouTube から来た人だけに出す）、`guide-start`（解説ページ）、`start`・`demo`・`x`（`/yt`）。`page`：`top`・`about`・`guides`・`guide`・`video`（`/yt`）・`other`、`guide`：解説の slug |
+| `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`・`video-start`・`video-demo`（トップ。最後の 2 つは YouTube から来た人だけに出す）、`guide-header`・`guide-start`（解説の上の帯・本文の終わり）、`guide-index-start`（解説の一覧の終わり）、`start`・`demo`・`x`（`/yt`）。`page`：`top`・`about`・`guides`・`guide`・`video`（`/yt`）・`other`、`guide`：解説の slug |
 
 ```sql
 -- 直近 7 日：どのページのどのボタンからアプリへ進んだか（運営チームの端末を除く）

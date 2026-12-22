@@ -1,6 +1,15 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { ScrollRegion } from "@/components/ui/scroll-region";
 import type { AppLocale } from "@/lib/i18n/locale";
+import {
+  guideHeadingClass,
+  guideLeadClass,
+  guideStartClass,
+  guideStartTextClass,
+  guideTextClass,
+  guideTitleClass,
+} from "../logic/article-text-styles";
 import { GUIDE_INDEX, GUIDE_UI, getGuide } from "../logic/guide-content";
 import {
   GUIDES_PATHS,
@@ -11,12 +20,16 @@ import {
 import type { Guide, GuideBlock } from "../logic/guide-types";
 import { getLandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
 import { LANDING_PATHS } from "../logic/landing-metadata";
-import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
+import { landingLinkClass } from "../logic/landing-styles";
 import { authorPath, GUIDE_AUTHOR } from "../logic/site-author";
 import { getGuideVideos } from "../logic/team-videos";
 import { GuidePage } from "./guide-page";
 import { GuideVideoRows } from "./guide-video-rows";
 import { StructuredDataScript } from "./structured-data-script";
+
+// 目次は本文より控えめな字にする。スマホ幅では指で押せる 44px の高さを保つ。
+const tocLinkClass =
+  "inline-flex min-h-11 items-center text-base underline decoration-[color-mix(in_srgb,currentColor_55%,transparent)] underline-offset-4 hover:text-[var(--lp-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--lp-accent)] sm:min-h-9 sm:text-sm";
 
 function GuideBlockView({
   block,
@@ -27,12 +40,12 @@ function GuideBlockView({
 }) {
   switch (block.kind) {
     case "paragraph":
-      return <p className="text-base leading-8">{block.text}</p>;
+      return <p className={guideTextClass}>{block.text}</p>;
     case "list": {
       const List = block.ordered ? "ol" : "ul";
       return (
         <List
-          className={`space-y-2 pl-6 text-base leading-8 ${block.ordered ? "list-decimal" : "list-disc"}`}
+          className={`space-y-2 pl-6 ${guideTextClass} ${block.ordered ? "list-decimal" : "list-disc"}`}
         >
           {block.items.map((item) => (
             <li key={item}>{item}</li>
@@ -40,39 +53,50 @@ function GuideBlockView({
         </List>
       );
     }
+    // biome-ignore-start lint/a11y/noRedundantRoles: スマホ幅で display を変えても、表として読み上げさせる
     case "table":
       return (
         <ScrollRegion
           aria-label={GUIDE_UI[locale].tableRegion(block.caption)}
-          className="overflow-x-auto rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-accent)]"
+          className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-accent)]"
         >
-          <table className="w-full min-w-[32rem] border-collapse text-left text-sm leading-7">
+          {/* スマホ幅では 1 行を 1 まとまりにして縦に積み、右の列を切らない。display を変えると
+              表として読み上げないブラウザがあるので、role を明示する。 */}
+          <table
+            role="table"
+            className="w-full border-collapse text-left text-base leading-7 text-pretty [word-break:auto-phrase] max-sm:block sm:min-w-[32rem] sm:text-sm sm:leading-7"
+          >
             <caption className="sr-only">{block.caption}</caption>
-            <thead>
-              <tr className="border-b border-[var(--lp-line)]">
+            <thead role="rowgroup" className="max-sm:sr-only">
+              <tr role="row" className="border-b border-[var(--lp-line)]">
                 {block.head.map((cell) => (
                   <th
                     key={cell}
                     scope="col"
-                    className="whitespace-nowrap px-4 py-3 font-bold"
+                    role="columnheader"
+                    className="whitespace-nowrap py-3 pr-4 font-bold"
                   >
                     {cell}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className="max-sm:block">
               {block.rows.map((row) => (
                 <tr
                   key={row.join("|")}
-                  className="border-b border-[var(--lp-line)] last:border-b-0"
+                  role="row"
+                  className="border-b border-[var(--lp-line)] last:border-b-0 max-sm:block max-sm:py-4"
                 >
                   {row.map((cell, index) => (
                     <td
                       // 行の中の位置で列が決まる。
                       // biome-ignore lint/suspicious/noArrayIndexKey: 列の位置が key
                       key={index}
-                      className={`px-4 py-3 align-top ${index === 0 ? "font-bold" : ""} ${cell.length <= 4 ? "whitespace-nowrap" : ""}`}
+                      role="cell"
+                      // スマホ幅では見出しの行を隠すので、列の名前を値の前に出す。
+                      data-label={index === 0 ? undefined : block.head[index]}
+                      className={`align-top max-sm:block max-sm:py-0.5 sm:py-3 sm:pr-4 ${index === 0 ? "font-bold" : "max-sm:before:mr-2.5 max-sm:before:text-sm max-sm:before:font-bold max-sm:before:text-[var(--lp-body)] max-sm:before:content-[attr(data-label)_'_']"} ${cell.length <= 4 ? "sm:whitespace-nowrap" : ""}`}
                     >
                       {cell}
                     </td>
@@ -83,6 +107,7 @@ function GuideBlockView({
           </table>
         </ScrollRegion>
       );
+    // biome-ignore-end lint/a11y/noRedundantRoles: 表はここまで
     case "example":
       return (
         <figure className="rounded-xl bg-[var(--lp-soft)] px-5 py-4">
@@ -132,7 +157,7 @@ export function GuideArticleView({
     >
       <StructuredDataScript data={getGuideStructuredData(guide, locale)} />
       <nav aria-label={ui.breadcrumb} className="text-sm">
-        <ol className="flex flex-wrap items-center gap-x-2 text-[var(--lp-body)]">
+        <ol className="flex items-center gap-x-2 whitespace-nowrap text-[var(--lp-body)]">
           <li>
             <Link href={LANDING_PATHS[locale]} className={landingLinkClass}>
               Idea Boost
@@ -145,17 +170,15 @@ export function GuideArticleView({
             </Link>
           </li>
           <li aria-hidden="true">/</li>
-          <li aria-current="page">{guide.heading}</li>
+          <li aria-current="page" className="truncate">
+            {guide.heading}
+          </li>
         </ol>
       </nav>
-      <article className="mt-4 space-y-12">
+      <article className="mt-6 space-y-16 sm:space-y-20">
         <header className="space-y-6">
-          <h1 className="text-balance text-2xl font-bold [word-break:auto-phrase] leading-snug sm:text-3xl">
-            {guide.heading}
-          </h1>
-          <p className="rounded-xl border border-[var(--lp-line)] bg-[var(--lp-paper)] px-5 py-4 text-base leading-8">
-            {guide.summary}
-          </p>
+          <h1 className={guideTitleClass}>{guide.heading}</h1>
+          <p className={guideLeadClass}>{guide.summary}</p>
           <p className="text-sm leading-6 text-[var(--lp-body)]">
             {ui.author}
             {locale === "ja" ? "：" : " "}
@@ -177,17 +200,27 @@ export function GuideArticleView({
           </p>
           <nav aria-label={ui.toc}>
             <p className="text-sm font-bold text-[var(--lp-body)]">{ui.toc}</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-6 text-base">
+            {/* PC 幅は上から下へ 2 列。列の幅は中身に合わせ、1 文字だけの折り返しを避ける。 */}
+            <ol
+              style={
+                {
+                  "--toc-rows": Math.ceil(
+                    (guide.sections.length + (videos.length > 0 ? 1 : 0)) / 2,
+                  ),
+                } as CSSProperties
+              }
+              className="mt-2 list-decimal pl-6 text-[var(--lp-body)] sm:grid sm:grid-flow-col sm:grid-rows-[repeat(var(--toc-rows),auto)] sm:justify-start sm:gap-x-10"
+            >
               {guide.sections.map((section) => (
                 <li key={section.id}>
-                  <a href={`#${section.id}`} className={landingLinkClass}>
+                  <a href={`#${section.id}`} className={tocLinkClass}>
                     {section.heading}
                   </a>
                 </li>
               ))}
               {videos.length > 0 ? (
                 <li>
-                  <a href="#videos" className={landingLinkClass}>
+                  <a href="#videos" className={tocLinkClass}>
                     {ui.videos.heading}
                   </a>
                 </li>
@@ -201,10 +234,7 @@ export function GuideArticleView({
             aria-labelledby={section.id}
             className="space-y-4"
           >
-            <h2
-              id={section.id}
-              className="scroll-mt-6 text-xl font-bold leading-snug sm:text-2xl"
-            >
+            <h2 id={section.id} className={guideHeadingClass}>
               {section.heading}
             </h2>
             {section.blocks.map((block, index) => (
@@ -220,43 +250,40 @@ export function GuideArticleView({
         ))}
         {videos.length > 0 ? (
           <section aria-labelledby="videos" className="space-y-4">
-            <h2
-              id="videos"
-              className="scroll-mt-6 text-xl font-bold leading-snug sm:text-2xl"
-            >
+            <h2 id="videos" className={guideHeadingClass}>
               {ui.videos.heading}
             </h2>
             <GuideVideoRows videos={videos} locale={locale} />
           </section>
         ) : null}
-        <section aria-labelledby="faq" className="space-y-4">
-          <h2 id="faq" className="text-xl font-bold leading-snug sm:text-2xl">
+        <section aria-labelledby="faq" className="space-y-7">
+          <h2 id="faq" className={guideHeadingClass}>
             {ui.faq}
           </h2>
           {guide.faq.map((item) => (
             <div key={item.question} className="space-y-1">
-              <h3 className="text-base font-bold leading-7">{item.question}</h3>
-              <p className="text-base leading-8">{item.answer}</p>
+              <h3 className="text-lg font-bold leading-7">{item.question}</h3>
+              <p className={guideTextClass}>{item.answer}</p>
             </div>
           ))}
         </section>
         <section
           aria-labelledby="start"
-          className="space-y-4 rounded-2xl bg-[var(--lp-paper)] px-6 py-8 text-center"
+          className="rounded-3xl bg-[var(--lp-soft)] px-5 py-12 text-center sm:px-6 sm:py-16"
         >
-          <h2 id="start" className="text-xl font-bold leading-snug sm:text-2xl">
+          <h2 id="start" className={`${guideHeadingClass} text-balance`}>
             {ui.start.heading}
           </h2>
-          <p className="text-base leading-8">{ui.start.description}</p>
+          <p className={guideStartTextClass}>{ui.start.description}</p>
           <Link
             href={entry.href}
             prefetch={landingLinkPrefetch(entry.href)}
-            className={landingCtaClass}
+            className={guideStartClass}
             data-analytics-cta="guide-start"
           >
             {entry.label}
           </Link>
-          <p>
+          <p className="mt-4">
             <Link href={LANDING_PATHS[locale]} className={landingLinkClass}>
               {ui.start.about}
             </Link>

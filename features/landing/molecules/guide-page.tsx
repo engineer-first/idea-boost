@@ -33,12 +33,16 @@ export function GuidePage({
   const other: AppLocale = locale === "ja" ? "en" : "ja";
   // 解説は静的に作るので、ログインの有無によらずログイン画面を経てホームへ進む（末尾のボタンと同じ）。
   const entry = getLandingEntry(false, undefined, locale);
+  // 解説は 1 行を 40 字前後（680px）に収め、上の帯とフッターも同じ幅にそろえる。
+  const width = showStart ? "max-w-[728px]" : "max-w-3xl";
   return (
     <main
       lang={locale}
       className={`${styles.theme} min-h-0 flex-1 overflow-y-auto bg-[var(--lp-surface)] text-[var(--lp-ink)] selection:bg-[var(--lp-tint)] [color-scheme:light]`}
     >
-      <header className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-3">
+      <header
+        className={`mx-auto flex ${width} items-center justify-between gap-4 px-6 py-3`}
+      >
         <Link
           href={LANDING_PATHS[locale]}
           className="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight text-[var(--lp-accent)]"
@@ -78,9 +82,9 @@ export function GuidePage({
           ) : null}
         </div>
       </header>
-      <div className="mx-auto max-w-3xl px-6 pb-20 pt-4">{children}</div>
+      <div className={`mx-auto ${width} px-6 pb-20 pt-4`}>{children}</div>
       <footer className="border-t border-[var(--lp-line)]">
-        <div className="mx-auto max-w-3xl px-6 py-10">
+        <div className={`mx-auto ${width} px-6 py-10`}>
           <LandingSiteNav locale={locale} />
         </div>
       </footer>
