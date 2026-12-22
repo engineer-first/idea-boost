@@ -1,4 +1,5 @@
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
+import { textWidth } from "./bubble-note-size";
 
 /**
  * 盤面の決定はんこ（sticky-note.css の .sticky-note-stamp：右上へ 36px はみ出す直径 64px）が
@@ -40,11 +41,20 @@ const STAMP_CENTER_OUTSET_X = 4;
 // 採用した付箋の緑の枠（sticky-note.tsx の outline 4px・outlineOffset 4px）も紙面の外へ出る。
 const DECIDED_OUTLINE_OUTSET = 8;
 
-// note-group-card.tsx のグループ名の欄：枠の上の外側、左から 12px（left-3）、
-// 幅 192px（w-48、枠の幅 - 24px まで）、text-lg 1行と上下の余白・線で 34px。
-const GROUP_NAME_INSET_X = 12;
-const GROUP_NAME_MAX_WIDTH = 192;
-const GROUP_NAME_HEIGHT = 34;
+// note-group-card.tsx のグループ名の欄：枠の上の外側、左から 4px（left-1）。幅は名前の長さに合わせ、
+// 枠の幅 - 8px まで。それを超える名前は 2 行。text-lg（18px、行の高さ 28px）と上下の余白 4px。
+const GROUP_NAME_INSET_X = 4;
+const GROUP_NAME_FONT_SIZE = 18;
+const GROUP_NAME_LINE_HEIGHT = 28;
+const GROUP_NAME_PADDING_Y = 4;
+// 左右の余白（px-2）と、固定したときの錠の印（間 4px と 14px）の分。
+const GROUP_NAME_EXTRA_WIDTH = 16 + 20;
+
+// グループ名に重なる面積を、付箋に重なる面積の何倍に数えるか。
+const GROUP_NAME_WEIGHT = 2;
+
+/** 名前のあるグループの範囲。 */
+export type NamedGroupFrame = BoardRect & { name: string };
 
 const STAMP_CORNERS: DecisionStampCorner[] = [
   "top-right",
@@ -65,15 +75,17 @@ const ORIGINS: [DecidedNoteOrigin, DecidedNoteOrigin][] = [
   [1, 1],
 ];
 
-export function groupNameLabelRect(frame: BoardRect): BoardRect {
+export function groupNameLabelRect(frame: NamedGroupFrame): BoardRect {
+  const maxWidth = Math.max(0, frame.width - 2 * GROUP_NAME_INSET_X);
+  const width =
+    textWidth(frame.name, GROUP_NAME_FONT_SIZE) + GROUP_NAME_EXTRA_WIDTH;
+  const lines = width > maxWidth ? 2 : 1;
+  const height = GROUP_NAME_LINE_HEIGHT * lines + GROUP_NAME_PADDING_Y;
   return {
     x: frame.x + GROUP_NAME_INSET_X,
-    y: frame.y - GROUP_NAME_HEIGHT,
-    width: Math.max(
-      0,
-      Math.min(GROUP_NAME_MAX_WIDTH, frame.width - 2 * GROUP_NAME_INSET_X),
-    ),
-    height: GROUP_NAME_HEIGHT,
+    y: frame.y - height,
+    width: Math.min(width, maxWidth),
+    height,
   };
 }
 
@@ -116,25 +128,22 @@ export function decidedNoteFootprint(
 /**
  * 採用した付箋の広げ方とはんこの角を、周りの付箋・グループ名に重なる面積が
  * 最も小さくなるように選ぶ。重ならない置き方が既定なら既定のまま（同点は既定寄り）。
+ * グループ名は隠れると読めないので、付箋に掛かるより強く避ける。
  */
 export function chooseDecidedNotePlacement(
   note: BoardRect,
   obstacles: readonly BoardRect[],
+  groupNames: readonly BoardRect[] = [],
 ): DecidedNotePlacement {
   let best = DEFAULT_DECIDED_NOTE_PLACEMENT;
   let bestArea = Number.POSITIVE_INFINITY;
   for (const stampCorner of STAMP_CORNERS) {
     for (const [originX, originY] of ORIGINS) {
       const placement = { originX, originY, stampCorner };
-      const area = decidedNoteFootprint(note, placement).reduce(
-        (sum, part) =>
-          sum +
-          obstacles.reduce(
-            (partSum, obstacle) => partSum + intersectionArea(part, obstacle),
-            0,
-          ),
-        0,
-      );
+      const footprint = decidedNoteFootprint(note, placement);
+      const area =
+        overlapArea(footprint, obstacles) +
+        overlapArea(footprint, groupNames) * GROUP_NAME_WEIGHT;
       if (area < bestArea) {
         best = placement;
         bestArea = area;
@@ -143,6 +152,16 @@ export function chooseDecidedNotePlacement(
     }
   }
   return best;
+}
+
+function overlapArea(
+  parts: readonly BoardRect[],
+  obstacles: readonly BoardRect[],
+): number {
+  let area = 0;
+  for (const part of parts)
+    for (const obstacle of obstacles) area += intersectionArea(part, obstacle);
+  return area;
 }
 
 function intersectionArea(a: BoardRect, b: BoardRect): number {
@@ -167,7 +186,7 @@ type BoardNote = {
 export function decidedNotePlacementOnBoard(
   decidedNoteId: string,
   notes: readonly BoardNote[],
-  groupFrames: readonly BoardRect[],
+  groupFrames: readonly NamedGroupFrame[],
 ): DecidedNotePlacement {
   const decided = notes.find((note) => note.id === decidedNoteId);
   if (!decided) return DEFAULT_DECIDED_NOTE_PLACEMENT;
@@ -189,7 +208,7 @@ export function decidedNotePlacementOnBoard(
           width: NOTE_WIDTH,
           height: getNoteHeight(note.content, note.fontSize),
         })),
-      ...groupFrames.map(groupNameLabelRect),
     ],
+    groupFrames.map(groupNameLabelRect),
   );
 }

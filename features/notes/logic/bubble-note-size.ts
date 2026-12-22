@@ -14,7 +14,7 @@ function charWidth(char: string, fontSize: number): number {
   return char.charCodeAt(0) < 0x2000 ? fontSize * 0.68 : fontSize;
 }
 
-function textWidth(line: string, fontSize: number): number {
+export function textWidth(line: string, fontSize: number): number {
   let width = 0;
   for (const char of line) width += charWidth(char, fontSize);
   return width;
