@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { NextIntlClientProvider } from "next-intl";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
+import appEn from "@/messages/en/app.json";
 import { getStepGuideSlides } from "../logic/step-guide-copy";
 import { StepOneOnboardingSlide } from "./step-one-onboarding-slide";
 
@@ -129,4 +131,16 @@ export const ReferenceOnlyStep: Story = {
       }),
     ).toBeVisible();
   },
+};
+
+/** 英語の一番長い説明。見出しが 2 行に折り返しても、絵・文・ボタンが重ならない。 */
+export const EnglishSharing: Story = {
+  args: { phaseKey: "1-2", userId: "storybook-guide-english" },
+  decorators: [
+    (Story) => (
+      <NextIntlClientProvider locale="en" messages={{ app: appEn }}>
+        <Story />
+      </NextIntlClientProvider>
+    ),
+  ],
 };

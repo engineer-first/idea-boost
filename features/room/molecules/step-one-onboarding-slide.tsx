@@ -34,7 +34,10 @@ import {
   useBoardStartPhase,
   useStepGuideAutoOpen,
 } from "./skipped-steps-context";
-import { StepGuideIllustration } from "./step-guide-illustration";
+import {
+  StepGuideIllustration,
+  WritingGuideIllustration,
+} from "./step-guide-illustration";
 import styles from "./step-one-onboarding-slide.module.css";
 
 export type StepGuideController = {
@@ -121,152 +124,10 @@ function StepOneOnboardingIllustrationContent({
   alt: string;
   votePhase?: StepGuideSlide["votePhase"];
 }) {
-  const t = useTranslations("app.stepGuide");
-  if (kind !== "many-notes" && kind !== "add-note") {
-    return (
-      <StepGuideIllustration kind={kind} alt={alt} votePhase={votePhase} />
-    );
+  if (kind === "many-notes" || kind === "add-note") {
+    return <WritingGuideIllustration kind={kind} alt={alt} />;
   }
-
-  return (
-    <svg
-      aria-label={alt}
-      className="h-full w-full"
-      role="img"
-      viewBox="0 0 640 270"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect fill="#f4f6f9" height="270" rx="24" width="640" />
-      <circle cx="34" cy="36" fill="#e2e8f0" r="5" />
-      <circle cx="52" cy="36" fill="#e2e8f0" r="5" />
-      <circle cx="70" cy="36" fill="#e2e8f0" r="5" />
-      <path d="M0 54h640" stroke="#e2e8f0" strokeWidth="2" />
-
-      {kind === "many-notes" ? (
-        <>
-          <g transform="rotate(-5 165 158)">
-            <rect
-              fill="#f9e69b"
-              height="142"
-              rx="12"
-              width="150"
-              x="89"
-              y="84"
-            />
-            <path
-              d="M112 132h103M112 149h80"
-              stroke="#c6a94f"
-              strokeLinecap="round"
-              strokeWidth="5"
-            />
-            <text
-              fill="#514b38"
-              fontSize="16"
-              fontWeight="600"
-              textAnchor="middle"
-              x="164"
-              y="185"
-            >
-              {t("diagrams.morning")}
-            </text>
-          </g>
-          <g transform="rotate(4 321 158)">
-            <rect
-              fill="#d8eef8"
-              height="142"
-              rx="12"
-              width="150"
-              x="245"
-              y="84"
-            />
-            <path
-              d="M268 132h103M268 149h80"
-              stroke="#8eb8ce"
-              strokeLinecap="round"
-              strokeWidth="5"
-            />
-            <text
-              fill="#3b4f58"
-              fontSize="16"
-              fontWeight="600"
-              textAnchor="middle"
-              x="320"
-              y="185"
-            >
-              {t("diagrams.forgotten")}
-            </text>
-          </g>
-          <g transform="rotate(-3 477 158)">
-            <rect
-              fill="#dcebd8"
-              height="142"
-              rx="12"
-              width="150"
-              x="401"
-              y="84"
-            />
-            <path
-              d="M424 132h103M424 149h80"
-              stroke="#91ae88"
-              strokeLinecap="round"
-              strokeWidth="5"
-            />
-            <text
-              fill="#43533f"
-              fontSize="16"
-              fontWeight="600"
-              textAnchor="middle"
-              x="476"
-              y="185"
-            >
-              {t("diagrams.tidying")}
-            </text>
-          </g>
-        </>
-      ) : null}
-
-      {kind === "add-note" ? (
-        <>
-          <rect fill="#fff" height="186" rx="16" width="410" x="115" y="68" />
-          <text fill="#526277" fontSize="14" fontWeight="600" x="143" y="99">
-            {t("diagrams.onlyYou")}
-          </text>
-          <rect
-            fill="#fff"
-            height="38"
-            rx="10"
-            stroke="#b8c3d2"
-            strokeWidth="2"
-            width="354"
-            x="143"
-            y="110"
-          />
-          <text
-            fill="#334155"
-            fontSize="14"
-            fontWeight="600"
-            x="158"
-            y="134"
-            textAnchor="start"
-          >
-            {t("diagrams.writeNote")}
-          </text>
-          <path
-            d="M225 154v16m-5-5 5 5 5-5"
-            fill="none"
-            stroke="#526277"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2"
-          />
-          <rect fill="#f9e69b" height="58" rx="2" width="168" x="143" y="178" />
-          <text fill="#514b38" fontSize="14" fontWeight="600" x="155" y="205">
-            {t("diagrams.recentNoteExample")}
-          </text>
-        </>
-      ) : null}
-    </svg>
-  );
+  return <StepGuideIllustration kind={kind} alt={alt} votePhase={votePhase} />;
 }
 
 function StepOneOnboardingIllustration(props: {
@@ -294,12 +155,11 @@ function StepOneOnboardingIllustration(props: {
     observer?.observe(canvas);
     return () => observer?.disconnect();
   });
-  const isMedia = ["many-notes", "add-note"].includes(props.kind);
   return (
     <div ref={frameRef} className={styles.illustrationFrame}>
       <div
         ref={canvasRef}
-        className={`${styles.illustrationCanvas} ${isMedia ? styles.mediaIllustration : ""}`}
+        className={styles.illustrationCanvas}
         style={{ "--illustration-scale": scale } as CSSProperties}
       >
         <StepOneOnboardingIllustrationContent {...props} />
@@ -541,20 +401,18 @@ export function StepOneOnboardingSlide({
             }
       }
     >
-      {/* 読み上げとキーボードは見出し・説明を先にたどる。PC は CSS の order で図解を上に置く。 */}
+      {/* 読み上げとキーボードは見出し・説明を先にたどる。PC は CSS の order で絵を上に置く。 */}
       <DialogHeader className={styles.slideText}>
         {preview ? (
           <>
-            <h2 className="text-xl font-semibold leading-snug">{item.title}</h2>
+            <h2 className="font-semibold leading-snug">{item.title}</h2>
             <p className="max-w-2xl text-balance text-base leading-6 text-muted-foreground">
               {item.description}
             </p>
           </>
         ) : (
           <>
-            <DialogTitle className="text-xl leading-snug">
-              {item.title}
-            </DialogTitle>
+            <DialogTitle className="leading-snug">{item.title}</DialogTitle>
             <DialogDescription className="max-w-2xl text-balance text-base leading-6">
               {item.description}
             </DialogDescription>
@@ -683,7 +541,7 @@ export function StepOneOnboardingSlide({
               data-slide-direction={slideDirection}
               className={styles.slideContent}
             >
-              <div className="flex justify-center">
+              <div className={styles.progress}>
                 <ol
                   aria-label={t("ui.progress")}
                   className="m-0 flex list-none items-center gap-1.5 p-0"
@@ -725,7 +583,7 @@ export function StepOneOnboardingSlide({
                 {renderPage(slide, false)}
                 {previewSlide ? renderPage(previewSlide, true) : null}
               </div>
-              <DialogFooter className="mt-4 shrink-0 justify-center sm:justify-center">
+              <DialogFooter className={styles.footer}>
                 {isLastSlide ? (
                   <Button
                     className="h-12 min-w-52 rounded-lg px-8 text-base"
