@@ -6,8 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 
-// 動画枠（960×300）と同じ縦横比で、画面の下端から付箋の列と操作の段を切り出す。
-const crop = { width: 1280, height: 400 };
+// 動画枠（960×300）と同じ縦横比で切り出す。既定は画面の下端の、付箋の列と操作の段。
+const frame = { width: 960, height: 300 };
+const pageWidth = 1280;
 
 // 撮影用の補助表示: 盤面ではポインターの位置を輪で示す。候補の上のはんこのカーソルや、
 // 選んだシールのカーソルが出ている間は、アプリの表示がポインターの代わりになるので輪を隠す。
@@ -43,15 +44,22 @@ export async function recordGuide({
   story,
   file,
   height = 720,
+  area,
   prepare,
 }: {
   story: string;
   file: string;
   /** 録画する画面の高さ。低いほど付箋の列が操作の段に近づき、上が切れない。 */
   height?: number;
+  /** 切り出す場所の左上と幅。高さは動画枠の縦横比から決まる。 */
+  area?: { x: number; y: number; width: number };
   prepare: (page: Page) => Promise<() => Promise<void>>;
 }): Promise<void> {
-  const viewport = { width: crop.width, height };
+  const viewport = { width: pageWidth, height };
+  const cropWidth = area?.width ?? pageWidth;
+  const cropHeight = Math.round((cropWidth * frame.height) / frame.width);
+  const cropX = area?.x ?? 0;
+  const cropY = area?.y ?? height - cropHeight;
   const base = process.argv[2] ?? "http://127.0.0.1:6006";
   const out = join(import.meta.dirname, "../public/onboarding", file);
   const workDir = await mkdtemp(join(tmpdir(), "board-guide-"));
@@ -88,7 +96,7 @@ export async function recordGuide({
       "-t",
       duration.toFixed(2),
       "-vf",
-      `crop=${crop.width}:${crop.height}:0:${height - crop.height},scale=960:300,fps=25`,
+      `crop=${cropWidth}:${cropHeight}:${cropX}:${cropY},scale=${frame.width}:${frame.height},fps=25`,
       "-an",
       "-c:v",
       "libvpx-vp9",

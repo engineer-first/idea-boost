@@ -1289,6 +1289,7 @@ export const CanvasInputInteraction: Story = {
   },
   render: function Render(args) {
     const [notes, setNotes] = useState(args.notes);
+    const [groups, setGroups] = useState(args.groups);
     const [ideaMapSizeLevel, setIdeaMapSizeLevel] = useState(
       args.ideaMapSizeLevel ?? 0,
     );
@@ -1349,6 +1350,14 @@ export const CanvasInputInteraction: Story = {
           ideaMapSizeLevel={ideaMapSizeLevel}
           onIdeaMapResize={setIdeaMapSizeLevel}
           notes={notes}
+          groups={groups}
+          onGroupCreate={(name, noteIds) => {
+            args.onGroupCreate?.(name, noteIds);
+            setGroups((current) => [
+              ...(current ?? []),
+              buildGroup({ id: crypto.randomUUID(), name, noteIds }),
+            ]);
+          }}
           interactions={interactions}
           help={help}
           draggingNoteId={draggingNoteId}
@@ -1517,6 +1526,32 @@ export const VoteGuideRecording: Story = {
   },
 };
 
+export const GroupGuideRecording: Story = {
+  ...CanvasInputInteraction,
+  name: "1-3 整理の案内動画の撮影用",
+  args: {
+    phase: STEP_1_3,
+    members: buildMembers(3, ME),
+    notes: (
+      [
+        ["空きコマに一緒に勉強する仲間が見つからない", "pink", 90],
+        ["学食の席が見つからない", "blue", 940],
+        ["同じ授業を受けている人を知らない", "yellow", 600],
+      ] as const
+    ).map(([content, color, x], index) =>
+      buildNote({
+        id: `group-guide-${index + 1}`,
+        content,
+        color,
+        x,
+        y: 320,
+        stackOrder: index,
+      }),
+    ),
+    groups: [],
+  },
+};
+
 export const IdeaMapWorkspace: Story = {
   ...CanvasInputInteraction,
   name: "3-2 共有 / 2軸マップとマイ付箋",
@@ -1579,6 +1614,30 @@ export const IdeaMapOnly: Story = {
     phase: buildPhaseStep(3, 3),
     sharing: null,
     interactions: { ...INTERACTIONS, privateNotes: [] },
+  },
+};
+export const MapGuideRecording: Story = {
+  ...IdeaMapOnly,
+  name: "3-3 評価の案内動画の撮影用",
+  args: {
+    ...IdeaMapOnly.args,
+    ideaMapSizeLevel: 0,
+    notes: (
+      [
+        ["空きコマの仲間を探せる掲示板", "yellow", 22, 74],
+        ["席の空きがわかる学食マップ", "blue", 40, 32],
+        ["授業ごとの質問ボード", "pink", 82, 24],
+      ] as const
+    ).map(([content, color, x, y], index) =>
+      buildNote({
+        id: `map-guide-${index + 1}`,
+        content,
+        color,
+        x,
+        y,
+        stackOrder: index,
+      }),
+    ),
   },
 };
 
