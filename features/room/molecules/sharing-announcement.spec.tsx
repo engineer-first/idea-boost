@@ -60,6 +60,61 @@ describe("SharingAnnouncement の「パスする」を押した後のフォー�
   });
 });
 
+describe("SharingAnnouncement の右の操作を押した後のフォーカス", () => {
+  it.each([
+    {
+      label: "「次の人へ」を押して「自分の番に戻す」に替わった",
+      before: "次の人へ",
+      after: "自分の番に戻す",
+    },
+    {
+      label: "「自分の番に戻す」を押して「次の人へ」に戻った",
+      before: "自分の番に戻す",
+      after: "次の人へ",
+    },
+  ])("$label とき、中央の表示へフォーカスを移す", ({ before, after }) => {
+    const action = (name: string) => (
+      <button key={name} type="button">
+        {name}
+      </button>
+    );
+    const { rerender } = render(
+      <SharingAnnouncement member={first} action={action(before)} />,
+    );
+    const pressed = screen.getByRole("button", { name: before });
+    pressed.focus();
+    fireEvent.click(pressed);
+
+    rerender(<SharingAnnouncement member={second} action={action(after)} />);
+
+    expect(document.activeElement).toBe(
+      screen.getByTestId("sharing-current-presenter"),
+    );
+  });
+
+  it("押した操作が残っている間は、フォーカスを動かさない", () => {
+    const { rerender } = render(
+      <SharingAnnouncement
+        member={first}
+        action={<button type="button">次の人へ</button>}
+      />,
+    );
+    const pressed = screen.getByRole("button", { name: "次の人へ" });
+    pressed.focus();
+    fireEvent.click(pressed);
+
+    rerender(
+      <SharingAnnouncement
+        member={first}
+        hostMessage="聞いてみよう"
+        action={<button type="button">次の人へ</button>}
+      />,
+    );
+
+    expect(document.activeElement).toBe(pressed);
+  });
+});
+
 describe("SharingAnnouncement の中のリアクション", () => {
   it("ボタンの上では、名前付きのカーソルを配信しない範囲にする", () => {
     render(

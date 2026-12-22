@@ -61,16 +61,18 @@ export function SharingAnnouncement({
     reactions !== undefined && !isSelf && !showsDisconnected;
   const rootRef = useRef<HTMLDivElement>(null);
   const passedFromButtonRef = useRef(false);
-  const usedActionRef = useRef(false);
+  const usedActionRef = useRef<Element | null>(null);
   // 押した「パスする」が送信中に押せなくなったり、番が移って消えたりすると、
   // フォーカスが body に落ちて次の Tab が画面の先頭から始まる。押した本人だけ中央の表示へ移す（#1453）。
-  // 右の操作（「次の人へ」）も同じく、押して番が移り操作が消えたら中央の表示へ移す。
+  // 右の操作（「次の人へ」）も同じく、押したボタンが消えたら中央の表示へ移す。
+  // 同じ場所に「自分の番に戻す」が替わりに出ても、続けて押して番を戻さないよう、そのボタンへは移さない。
   useEffect(() => {
-    const actionGone = usedActionRef.current && action === undefined;
+    const actionGone =
+      usedActionRef.current !== null && !usedActionRef.current.isConnected;
     const passGone =
       passedFromButtonRef.current && !(showsPass && !passDisabled);
     if (!actionGone && !passGone) return;
-    if (actionGone) usedActionRef.current = false;
+    if (actionGone) usedActionRef.current = null;
     if (passGone) passedFromButtonRef.current = false;
     const root = rootRef.current;
     const active = document.activeElement;
@@ -190,8 +192,11 @@ export function SharingAnnouncement({
               ? `${styles.hostedControls} ${passButton ? styles.fitControls : ""}`
               : "shrink-0"
           }
-          onClickCapture={() => {
-            usedActionRef.current = true;
+          onClickCapture={(event) => {
+            usedActionRef.current =
+              event.target instanceof Element
+                ? event.target.closest("button")
+                : null;
           }}
         >
           {action}
