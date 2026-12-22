@@ -1737,6 +1737,22 @@ export const PhoneSharingEnglish: Story = {
   decorators: GuidePhase3Step5English.decorators,
 };
 
+// 「次の人へ」を押した直後。右端に、いちばん長い「Back to my turn」が出る。
+export const PhoneSharingReclaimEnglish: Story = {
+  ...PhoneSharingEnglish,
+  name: "3-2 共有 / 自分の番に戻せる・英語（スマホ縦）",
+  args: {
+    ...PhoneSharingEnglish.args,
+    sharing: buildSharingState({
+      status: "active",
+      currentIndex: 1,
+      results: ["done"],
+      startsAt: Date.now() + 3_600_000,
+    }),
+    onSharingReclaim: fn(),
+  },
+};
+
 export const IdeaMapSharingEdges: Story = {
   ...IdeaMapWorkspace,
   name: "2軸マップ / 共有付箋を四隅へ移動",

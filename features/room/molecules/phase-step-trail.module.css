@@ -336,7 +336,8 @@
     gap: 6px;
   }
   .embedded .step:not([data-state="current"]) {
-    flex-shrink: 1000;
+    /* 今のステップの名前は、少しでも縮むと「…」になる。タイルが縮み切るまで 0px に保つ大きさにする。 */
+    flex-shrink: 100000;
     width: 32px;
     min-width: 20px;
   }

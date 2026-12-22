@@ -79,6 +79,7 @@ describe.skipIf(!includeMobile).each([
     ["phone-final-decision-english", /^Complete/],
     ["phone-final-decision-time-up-english", /^Complete/],
     ["phone-sharing-english", /^Next/],
+    ["phone-sharing-reclaim-english", /^Back/],
   ] as const)("英語でも（%s）", (story, name) => {
     test.each([
       ["そのままの書体", 0],
@@ -106,12 +107,26 @@ describe.skipIf(!includeMobile).each([
         );
         // 詰めても、ステップの絵とフェーズの名前に重ならない。
         expect(overlaps(action, phases)).toBe(false);
+        let roomLeft = false;
         for (const step of await bar.locator("[data-step-key]").all()) {
           const box = await boxOf(step);
           expect(overlaps(action, box)).toBe(false);
           // 絵（20px）より細くしない。
           expect(box.width).toBeGreaterThanOrEqual(20);
+          if (box.width > 20.5 && box.width < 40) roomLeft = true;
         }
+        // 絵のタイルにまだ詰める余地がある間は、今のステップの名前を「…」にしない。
+        const lacking = await bar
+          .locator('[data-state="current"] [class*="name"]')
+          .evaluate((element) => {
+            const text = document.createRange();
+            text.selectNodeContents(element);
+            return (
+              text.getBoundingClientRect().width -
+              element.getBoundingClientRect().width
+            );
+          });
+        if (roomLeft) expect(lacking).toBeLessThanOrEqual(0);
       },
     );
   });
