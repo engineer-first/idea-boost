@@ -61,6 +61,34 @@ test("大きくした札の中に動かせる所が無く、最後の節まで�
   expect(last.y + last.height).toBeLessThanOrEqual(frame.y + frame.height);
 });
 
+// 札は盤面に置いた物の上に伸びる。見た目を変えても、前の高さ（この story で 791・735）より高くしない。
+test.each([
+  { story: "on-board-inline", name: "空の節がある札", height: 791 },
+  { story: "on-board-inline-written", name: "全部の節を書いた札", height: 735 },
+])("$name は、前より高くならない", async ({ story, height }) => {
+  const card = await open(`room-continuationprd--${story}`);
+  await card.getByRole("heading", { name: "残る問い" }).waitFor();
+  // story の倍率を掛ける前の、盤面の大きさで比べる。
+  const own = await card.evaluate(
+    (element) => (element as HTMLElement).offsetHeight,
+  );
+  expect(own).toBeLessThanOrEqual(height);
+});
+
+test("空の節に書き始めても、書いている所と下の節が動かない", async () => {
+  const card = await open("room-continuationprd--on-board-inline");
+  const field = card.getByRole("group", { name: "機能" });
+  const line = field.locator(".cm-line").first();
+  const last = card.getByRole("heading", { name: "残る問い" });
+  const before = [(await boxOf(line)).y, (await boxOf(last)).y];
+  await field.locator(".cm-content").click();
+  await field.locator(".cm-content").pressSequentially("募集");
+  await field.getByText("まだ書いていません").waitFor({ state: "detached" });
+  const after = [(await boxOf(line)).y, (await boxOf(last)).y];
+  expect(after[0]).toBeCloseTo(before[0], 0);
+  expect(after[1]).toBeCloseTo(before[1], 0);
+});
+
 test("四隅のどれも、角のつまみが一番上にあってつかめる", async () => {
   const card = await openResized();
   for (const corner of ["nw", "ne", "sw", "se"]) {

@@ -420,7 +420,7 @@ export function PrdBoardCard({
         data-board-native-control=""
         data-prd-card-bar=""
         className={cn(
-          "flex min-h-11 touch-none select-none items-center gap-1 border-b border-border py-0 pr-2 pl-4",
+          "flex min-h-11 touch-none select-none items-center gap-1 py-0 pr-2 pl-4",
           disabled ? "cursor-default" : "cursor-grab active:cursor-grabbing",
         )}
         onPointerDown={startDrag}
@@ -500,7 +500,7 @@ export function PrdBoardCard({
           {sections ? (
             sections.map((section) => (
               <div key={section.key} className="min-w-0">
-                <p className="flex items-center gap-1 text-sm font-bold">
+                <p className="flex items-center gap-1 text-sm font-semibold text-muted-foreground">
                   {section.label}
                   {section.byAi ? (
                     <span className="inline-flex items-center gap-0.5 text-xs font-normal text-muted-foreground">

@@ -15,6 +15,7 @@ import type {
 } from "@/contracts/outcome-prd";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import { MemberColorChip } from "@/features/room-members";
+import { cn } from "@/lib/utils";
 import {
   type PrdCaret,
   prdCaretFrom,
@@ -26,6 +27,7 @@ import {
   PrdSectionEditor,
   type PrdSlashSource,
 } from "../molecules/prd-section-editor";
+import styles from "./outcome-prd-view.module.css";
 
 export type OutcomePrdViewProps = {
   /** 決めた内容・節の書き手・自分の AI の案内（REST）。 */
@@ -128,7 +130,10 @@ export function OutcomePrdView({
     [doc],
   );
   return (
-    <div className={compact ? "space-y-3" : "space-y-4"}>
+    <div
+      className={cn(styles.root, compact ? "space-y-3" : "space-y-4")}
+      data-compact={compact}
+    >
       {loadError ? (
         <div className="space-y-2 rounded-lg bg-danger-soft px-4 py-3 text-base text-danger-text">
           <p role="alert">{loadError}</p>
@@ -188,7 +193,7 @@ export function OutcomePrdView({
               ))}
             </ul>
           ) : null}
-          <div className={compact ? "space-y-4" : "space-y-6"}>
+          <div className={styles.sections}>
             {data.sections.map((section) => {
               const text = doc.getText(prdDocTextKey(section.key));
               const restored =
@@ -291,22 +296,29 @@ function PrdSectionField({
   const continueInPlace =
     aiAsk?.listening === true && !pending && written && !readOnly;
   return (
-    <fieldset aria-labelledby={`${id}-label`} className="min-w-0 space-y-1">
-      <div className="flex min-h-9 items-center gap-2">
-        <h3 id={`${id}-label`} className="text-base font-bold">
+    <fieldset
+      aria-labelledby={`${id}-label`}
+      className={cn("min-w-0", styles.section)}
+      data-written={written}
+    >
+      <div className={styles.head}>
+        <h3 id={`${id}-label`} className={styles.label}>
           {label}
         </h3>
         {byAi ? (
           <span
             id={`${id}-ai`}
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground"
+            className={cn(
+              "inline-flex items-center gap-1 text-sm text-muted-foreground",
+              styles.byAi,
+            )}
           >
             <Bot aria-hidden="true" className="size-4" />
             {t("byAi")}
           </span>
         ) : null}
         {/* 節の操作は文言を足さず、見出しの右の印で置く。名前は読み上げと指したときに出す。 */}
-        <div className="ml-auto flex items-center gap-1">
+        <div className={styles.tools}>
           {materials && !readOnly ? (
             <Hint
               label={
@@ -370,20 +382,28 @@ function PrdSectionField({
           ) : null}
         </div>
       </div>
-      <PrdSectionEditor
-        text={text}
-        awareness={awareness}
-        labelledBy={`${id}-label`}
-        // 入力欄を作り直さないよう固定する。AI の印が無いときの id は読み上げで無視される。
-        describedBy={`${id}-ai`}
-        autoFocus={focus}
-        initialSelection={initialSelection}
-        onSelectionChange={onSelectionChange}
-        readOnly={readOnly}
-        slash={slash}
-      />
+      <div className={styles.body}>
+        {/* 読み上げでは入力欄が空だと分かるので、見た目だけに出す。AI の答えを待つ節には出さない。 */}
+        {!written && !pending ? (
+          <span aria-hidden="true" className={styles.empty}>
+            {tCard("empty")}
+          </span>
+        ) : null}
+        <PrdSectionEditor
+          text={text}
+          awareness={awareness}
+          labelledBy={`${id}-label`}
+          // 入力欄を作り直さないよう固定する。AI の印が無いときの id は読み上げで無視される。
+          describedBy={`${id}-ai`}
+          autoFocus={focus}
+          initialSelection={initialSelection}
+          onSelectionChange={onSelectionChange}
+          readOnly={readOnly}
+          slash={slash}
+        />
+      </div>
       {pending ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className={styles.waiting}>
           <LoaderCircle
             aria-hidden="true"
             className="size-4 text-ai motion-safe:animate-spin"

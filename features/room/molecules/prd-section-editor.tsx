@@ -75,7 +75,8 @@ const theme = EditorView.theme({
   // 折り返すので横にはみ出さない。1 行目の相手の名前の札が欄の上に出られるよう、切り取らない。
   ".cm-scroller": {
     fontFamily: "inherit",
-    lineHeight: "1.75rem",
+    // 本文の行の高さは、置く所（outcome-prd-view.module.css）が決める。
+    lineHeight: "var(--prd-leading, 1.75rem)",
     overflow: "visible",
   },
   ".cm-content": { padding: "0", minHeight: "1.75rem", caretColor: "auto" },
