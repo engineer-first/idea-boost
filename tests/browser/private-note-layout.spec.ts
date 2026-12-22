@@ -138,7 +138,7 @@ for (const phase of [2, 3]) {
   });
 }
 
-// 2-1 の 1280・1440 は参照情報を避けて列が5つ入らない。1-1 と 1920 は5列が入る。
+// 2-1 の 1280 は参照情報を避けると列が4つ入らない。ほかは最大の4列が入る。
 for (const { step, viewport } of [
   { step: "2-1", viewport: { width: 1280, height: 800 } },
   { step: "2-1", viewport: { width: 1440, height: 900 } },
@@ -185,6 +185,82 @@ for (const { step, viewport } of [
       Math.abs((layout?.leftSpace ?? 0) - (layout?.rightSpace ?? 0)),
     ).toBeLessThanOrEqual(2);
     expect(layout?.centerGap).toBeLessThanOrEqual(2);
+  });
+}
+
+// 入力欄と付箋を1本の列にそろえる。付箋が増えても入力欄が動かず、書く手を止めない。
+for (const { viewport, columns } of [
+  { viewport: { width: 834, height: 1112 }, columns: 3 },
+  { viewport: { width: 1440, height: 800 }, columns: 4 },
+  { viewport: { width: 1920, height: 1080 }, columns: 4 },
+]) {
+  test(`${viewport.width}×${viewport.height}・1-1: 0〜12枚で入力欄の位置と両端がそろう`, async () => {
+    page = await browser.newPage({ viewport, reducedMotion: "reduce" });
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardview--writing-from-empty&viewMode=story`,
+    );
+    const input = page.getByRole("textbox", { name: "付箋を書く" });
+    await input.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const measure = () =>
+      page.evaluate(() => {
+        const composer = document
+          .querySelector('[data-private-note-composer="true"]')
+          ?.parentElement?.getBoundingClientRect();
+        const notes = Array.from(
+          document.querySelectorAll(
+            '[data-testid="private-notes-list"] [data-testid="note-card"]',
+          ),
+          (note) => note.getBoundingClientRect(),
+        );
+        if (!composer) throw new Error("入力欄がありません");
+        return {
+          composer: { x: composer.x, y: composer.y, right: composer.right },
+          noteCount: notes.length,
+          left: Math.min(...notes.map((note) => note.left)),
+          right: Math.max(...notes.map((note) => note.right)),
+          columns: new Set(notes.map((note) => Math.round(note.left))).size,
+        };
+      });
+    const empty = await measure();
+    expect(empty.noteCount).toBe(0);
+    for (let count = 1; count <= 12; count += 1) {
+      await input.fill(`困りごと ${count}`);
+      await input.press("Enter");
+      await expect.poll(async () => (await measure()).noteCount).toBe(count);
+      if (![1, 4, 5, 12].includes(count)) continue;
+      const layout = await measure();
+      expect(layout.composer, `${count}枚`).toEqual(empty.composer);
+      expect(Math.abs(layout.left - layout.composer.x)).toBeLessThanOrEqual(1);
+      expect(layout.columns).toBe(Math.min(count, columns));
+      if (count >= columns)
+        expect(
+          Math.abs(layout.right - layout.composer.right),
+        ).toBeLessThanOrEqual(1);
+    }
+
+    // 日本語の変換中の Enter では付箋を出さず、並びも入力欄も動かさない。
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.imeSetComposition", {
+      text: "かさをわすれた",
+      selectionStart: 7,
+      selectionEnd: 7,
+    });
+    // 日本語入力が処理するキーは、改行の文字を伴わない 229 で届く。
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "rawKeyDown",
+      key: "Enter",
+      code: "Enter",
+      windowsVirtualKeyCode: 229,
+    });
+    const composing = await measure();
+    expect(composing.noteCount).toBe(12);
+    expect(composing.composer).toEqual(empty.composer);
+    await cdp.send("Input.insertText", { text: "傘を忘れた" });
+    expect(await input.inputValue()).toBe("傘を忘れた");
+    await input.press("Enter");
+    await expect.poll(async () => (await measure()).noteCount).toBe(13);
+    expect((await measure()).composer).toEqual(empty.composer);
   });
 }
 

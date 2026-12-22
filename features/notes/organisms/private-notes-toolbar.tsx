@@ -113,7 +113,7 @@ export type PrivateNotesToolbarProps = {
   compactPeek?: boolean;
 };
 
-// 参照情報を避けて列が5つ入らないときも、余りを左右に分けて入力欄と同じ中心に並べる。
+// 書き足しの引き出しの幅。列が5つ入らないときも、余りを左右に分けて入力欄と同じ中心に並べる。
 const workspaceGrid =
   "max-w-[var(--private-notes-grid-width)] grid-cols-[repeat(auto-fill,var(--private-note-width))] justify-center-safe gap-x-[var(--private-note-column-gap)] gap-y-6";
 const workspaceComposer =
@@ -129,6 +129,29 @@ const workspaceWidths = {
   "--private-note-composer-width":
     "calc(3 * var(--private-note-width) + 2 * var(--private-note-column-gap))",
 } as React.CSSProperties;
+
+// 書くステップの欄では、入力欄と付箋の並びを同じ幅（最大4列）の1本の列にする。
+// 4列入らない幅では、measureWritingColumns が入る列の数に両方を合わせる。
+const WRITING_MAX_COLUMNS = 4;
+const writingColumnWidths = {
+  ...workspaceWidths,
+  "--private-notes-columns": WRITING_MAX_COLUMNS,
+  "--private-notes-grid-width":
+    "calc(var(--private-notes-columns) * (var(--private-note-width) + var(--private-note-column-gap)) - var(--private-note-column-gap))",
+  "--private-note-composer-width": "var(--private-notes-grid-width)",
+} as React.CSSProperties;
+
+/** 一覧に入る列の数を、入力欄と一覧の共通の幅に反映する。 */
+function measureWritingColumns(toolbar: HTMLElement, list: HTMLElement) {
+  const setColumns = (columns: number) =>
+    toolbar.style.setProperty("--private-notes-columns", String(columns));
+  // いちど最大の幅に戻し、参照の列やタイマーを避けた後に残る幅を読む。
+  setColumns(WRITING_MAX_COLUMNS);
+  const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
+  const columns = Math.floor((list.clientWidth + gap) / (NOTE_WIDTH + gap));
+  // 1列だけの幅（スマホ縦など）では、入力欄を付箋1枚の幅まで狭めない。
+  if (columns > 1) setColumns(Math.min(columns, WRITING_MAX_COLUMNS));
+}
 
 type ComposerNoteScroll = {
   targetTop: number;
@@ -355,6 +378,8 @@ export function PrivateNotesToolbar({
   const t = useTranslations("app.boardPrivateNotes");
   const isWorkspace = presentation === "workspace";
   const isSheet = sheet && !isWorkspace;
+  // 書くステップの欄。書き足しの引き出し（workspaceCollapsible）は含まない。
+  const isWritingColumn = isWorkspace && !workspaceCollapsible;
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   // シートは盤面を隠さないよう、少しだけ見せた状態から始める。
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
@@ -773,17 +798,20 @@ export function PrivateNotesToolbar({
     );
     if (!isWorkspace || !scrollContainer || !toolbar) return;
     // Windows などでスクロールバーが一覧の右を狭めても、入力欄の右にも同じ幅を空けて中心をそろえる。
-    const measure = () =>
+    const measure = () => {
       toolbar.style.setProperty(
         "--private-notes-scrollbar-width",
         `${scrollContainer.offsetWidth - scrollContainer.clientWidth}px`,
       );
+      if (isWritingColumn && listRef.current)
+        measureWritingColumns(toolbar, listRef.current);
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(scrollContainer);
     return () => observer.disconnect();
-  }, [isWorkspace]);
+  }, [isWorkspace, isWritingColumn]);
 
   useEffect(() => {
     if (addRequest <= 0 || addRequest === lastAddRequestRef.current) return;
@@ -1049,7 +1077,13 @@ export function PrivateNotesToolbar({
               : "h-auto w-[min(15rem,calc(100vw-1.5rem))]",
         className,
       )}
-      style={isWorkspace ? workspaceWidths : undefined}
+      style={
+        isWritingColumn
+          ? writingColumnWidths
+          : isWorkspace
+            ? workspaceWidths
+            : undefined
+      }
       data-testid="private-notes-toolbar"
       data-presentation={presentation}
       data-expanded={String(displayedExpanded)}
@@ -1284,7 +1318,7 @@ export function PrivateNotesToolbar({
               // 書き始めた後は、例を1行の参照に縮めて自分の付箋に場所を譲る。
               <section
                 aria-label={t("questionExamples")}
-                className="mx-auto mb-4 flex max-w-[var(--private-notes-grid-width)] flex-wrap justify-center gap-2"
+                className="mb-4 flex max-w-[var(--private-notes-grid-width)] flex-wrap gap-2"
               >
                 {exampleNotes.map((example, index) => (
                   <div

@@ -2250,6 +2250,16 @@ export const AdditionalWritingEmpty: Story = {
     interactions: { ...INTERACTIONS, privateNotes: [] },
   },
 };
+/** 1-1 を 0 枚から書く。Enter のたびにその場で付箋が増える。 */
+export const WritingFromEmpty: Story = {
+  ...AdditionalWritingEmpty,
+  name: "1-1 / 0枚から書く",
+  args: {
+    ...AdditionalWritingEmpty.args,
+    phase: STEP_1_1,
+    isAdditionalWriting: false,
+  },
+};
 export const AdditionalWritingConnecting: Story = {
   ...AdditionalWriting,
   name: "追加執筆 / 再接続中",
