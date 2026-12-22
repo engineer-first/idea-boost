@@ -276,8 +276,8 @@
   background: var(--ib-color-primary-soft);
 }
 /* タイマーが終わった間は、今のステップと次の間に矢印を出し、次へ進めることを知らせる。 */
-/* フェーズの最後のステップでは、帯の端に矢印の場所を空ける。 */
-.step:last-child:has(> .nextArrow) {
+/* フェーズの最後のステップでは、帯の端に矢印の場所を空ける（並びの最後は、今を示す面）。 */
+.step:nth-last-child(2):has(> .nextArrow) {
   margin-right: 14px;
 }
 .nextArrow {

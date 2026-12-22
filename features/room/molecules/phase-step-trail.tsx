@@ -143,13 +143,6 @@ export function PhaseStepTrail({
             className={styles.steps}
             ref={stepsRef}
           >
-            {/* 今を示す面。1 枚だけ置き、ステップが替わると次のタイルへ滑る。 */}
-            <li
-              aria-hidden="true"
-              role="presentation"
-              data-plate
-              className={styles.plate}
-            />
             {/* 開始待ちで外したステップは並べない。 */}
             {steps.map(({ step, kind, key }) => {
               const name = translate(
@@ -271,6 +264,14 @@ export function PhaseStepTrail({
                 </li>
               );
             })}
+            {/* 今を示す面。1 枚だけ置き、ステップが替わると次のタイルへ滑る。
+                並びの番号をずらさないよう最後に置く。 */}
+            <li
+              aria-hidden="true"
+              role="presentation"
+              data-plate
+              className={styles.plate}
+            />
           </ol>
         </div>
       </PopoverAnchor>
