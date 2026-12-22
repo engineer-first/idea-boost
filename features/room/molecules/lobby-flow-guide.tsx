@@ -848,6 +848,7 @@ function LobbyFlowGuideContent({
   } = useFlowStepDrag<FlowDragSource>({
     containerRef: listRef,
     partsRef,
+    partsOverlap: timeline,
     disabled: !editable || skipDisabled,
     onDropAt: (source, gap) => {
       if (source.type === "step") {

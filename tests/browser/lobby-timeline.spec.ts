@@ -210,6 +210,90 @@ test("流れを見たまま、下の部品を上の行へ運んで足せ、行�
   await expect.poll(stepIds).toEqual(before);
 });
 
+// 部品の帯は流れの上に重なって留まる。帯の上は「流れの中」ではないので、離しても何も足さない。
+// 流れの終わりが帯の下にある所まで送っても、送っていなくても同じ。
+test.each([
+  { width: 1440, height: 800, scroll: 0 },
+  { width: 1440, height: 800, scroll: 90 },
+  { width: 1024, height: 632, scroll: 0 },
+])(
+  "$width × $height（$scroll px 送る）で、部品を少しずれて押しても、帯へ戻して離しても、ステップは足されない",
+  async ({ width, height, scroll }) => {
+    await open(width, height);
+    await guide().evaluate((element, top) => {
+      element.scrollTop = top;
+    }, scroll);
+    const before = await stepIds();
+    const band = page.getByRole("group", { name: "持って足す" });
+    for (const part of await band.getByRole("button").all()) {
+      const box = await part.boundingBox();
+      if (!box) throw new Error("部品が見えない");
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      // 押す間に 6px ずれる（上下左右）。
+      for (const [dx, dy] of [
+        [6, 0],
+        [-6, 0],
+        [0, 6],
+        [0, -6],
+      ]) {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + dx, y + dy, { steps: 3 });
+        await page.mouse.up();
+        expect(await stepIds(), `${dx},${dy} ずれて押した`).toEqual(before);
+      }
+      // 流れの中まで運んでから、帯へ戻して離す。
+      const row = await page.locator("[data-flow-step]").nth(5).boundingBox();
+      if (!row) throw new Error("行が見えない");
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(row.x + 60, row.y + 4, { steps: 6 });
+      await page.mouse.move(x, y, { steps: 6 });
+      await page.mouse.up();
+      expect(await stepIds(), "帯へ戻して離した").toEqual(before);
+    }
+  },
+);
+
+test("部品を帯のすぐ上で離しても、帯に隠れて見えない行の間には入らない", async () => {
+  await open(1024, 632);
+  const before = await stepIds();
+  const band = await page
+    .getByRole("group", { name: "持って足す" })
+    .boundingBox();
+  const part = await page
+    .getByRole("button", { name: "投票を足す" })
+    .boundingBox();
+  if (!band || !part) throw new Error("部品が見えない");
+  const gaps = await page.locator("[data-flow-gap]").evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      return box.top + box.height / 2;
+    }),
+  );
+  // 帯のすぐ下に隠れた隙間のほうが近い場面であることを確かめておく。
+  expect(gaps.some((y) => y >= band.y && y < band.y + 8)).toBe(true);
+  const release = async (above: number) => {
+    await page.mouse.move(part.x + 20, part.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(part.x + 20, band.y - above, { steps: 5 });
+    await page.mouse.up();
+  };
+  await release(4);
+  expect(await stepIds()).toEqual(before);
+  // 見えている行の間の近くなら入る。
+  await release(30);
+  await expect.poll(stepIds).toHaveLength(before.length + 1);
+  const after = await stepIds();
+  const added = after.findIndex((id) => !before.includes(id));
+  const top = await page
+    .locator("[data-flow-step]")
+    .nth(added)
+    .evaluate((element) => element.getBoundingClientRect().top);
+  expect(top).toBeLessThan(band.y);
+});
+
 test("フリーボードを選んでも、付箋の形の見本が枠の幅いっぱいに見える", async () => {
   await open(1440, 800);
   await page

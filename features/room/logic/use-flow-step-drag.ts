@@ -40,6 +40,8 @@ export type UseFlowStepDragOptions<Source> = {
   // 行の間の要素（data-flow-gap）と部品の一覧を探す範囲。
   containerRef: RefObject<HTMLElement | null>;
   partsRef: RefObject<HTMLElement | null>;
+  // 部品の一覧が流れの上に重なっているか。重なっていれば、その上は流れの中と数えない。
+  partsOverlap?: boolean;
   disabled: boolean;
   onDropAt: (source: Source, gap: string) => void;
   onDropRemove: (source: Source) => void;
@@ -60,6 +62,7 @@ export type UseFlowStepDragResult<Source> = {
 export function useFlowStepDrag<Source>({
   containerRef,
   partsRef,
+  partsOverlap = false,
   disabled,
   onDropAt,
   onDropRemove,
@@ -84,14 +87,15 @@ export function useFlowStepDrag<Source>({
     ): FlowDragState<Source>["over"] => {
       const parts = partsRef.current?.getBoundingClientRect();
       if (
-        item.removable &&
         parts &&
         x >= parts.left &&
         x <= parts.right &&
         y >= parts.top &&
         y <= parts.bottom
-      )
-        return "remove";
+      ) {
+        if (item.removable) return "remove";
+        if (partsOverlap) return null;
+      }
       const container = containerRef.current;
       if (!container) return null;
       const box = container.getBoundingClientRect();
@@ -104,13 +108,16 @@ export function useFlowStepDrag<Source>({
         );
         if (!element) continue;
         const rect = element.getBoundingClientRect();
-        const distance = Math.abs(y - (rect.top + rect.height / 2));
+        const middle = rect.top + rect.height / 2;
+        // 部品の一覧に隠れて挿入線が見えない所へは入れない。
+        if (partsOverlap && parts && middle >= parts.top) continue;
+        const distance = Math.abs(y - middle);
         if (distance <= SNAP_DISTANCE && (!best || distance < best.distance))
           best = { gap, distance };
       }
       return best?.gap ?? null;
     },
-    [containerRef, partsRef],
+    [containerRef, partsRef, partsOverlap],
   );
 
   const start = useCallback(
