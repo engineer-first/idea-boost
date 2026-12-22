@@ -23,6 +23,7 @@ it.each(widths(375, 1280))(
       const card = page.getByRole("main").getByRole("listitem");
       const link = card.getByRole("link", { name: "成果を見る" });
       await link.waitFor();
+      await page.evaluate(() => document.fonts.ready);
       const box = await card.boundingBox();
       if (!box) throw new Error("付箋がない");
       // 四隅のすぐ内側と真ん中を、開くリンクが受ける。
@@ -55,7 +56,17 @@ it("過去の成果の付箋は、マウスを載せると浮き、押すと沈�
     await page.goto(story("success"));
     const label = page.getByRole("main").getByText("採用したアイデア");
     await label.waitFor();
-    const top = async () => (await label.boundingBox())?.y ?? Number.NaN;
+    await page.evaluate(() => document.fonts.ready);
+    // 動くのは付箋だけで、並びの枠（li）は動かない。枠からの位置で測り、書体が後から届いて
+    // 上の説明文の行数が変わっても、付箋の動きと取り違えない。
+    const top = () =>
+      label.evaluate((element) => {
+        const slot = element.closest("li");
+        if (!slot) throw new Error("並びの枠がない");
+        return (
+          element.getBoundingClientRect().top - slot.getBoundingClientRect().top
+        );
+      });
     const rest = await top();
     await page.getByRole("main").getByRole("listitem").hover();
     const hovered = await top();
