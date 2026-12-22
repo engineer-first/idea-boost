@@ -55,7 +55,13 @@ describe("chooseDecidedNotePlacement", () => {
   });
 
   it("1-5：除外で1枚だけの枠に分かれた長い付箋は、はんこが枠のグループ名に重ならない", () => {
-    const frame = { x: -16, y: -16, width: 232, height: 302 };
+    const frame = {
+      x: -16,
+      y: -16,
+      width: 232,
+      height: 302,
+      name: "学び合う相手を探しやすくする",
+    };
     const label = groupNameLabelRect(frame);
     expect(hitsAny(longNote, DEFAULT_DECIDED_NOTE_PLACEMENT, [label])).toBe(
       true,
@@ -64,6 +70,28 @@ describe("chooseDecidedNotePlacement", () => {
     const placement = chooseDecidedNotePlacement(longNote, [label]);
 
     expect(hitsAny(longNote, placement, [label])).toBe(false);
+  });
+
+  it("1-5：20px おきに並ぶグループの左上の付箋でも、はんこがグループ名に重ならない", () => {
+    const label = groupNameLabelRect({
+      x: -16,
+      y: -16,
+      width: 452,
+      height: 362,
+      name: "学び合う相手探し",
+    });
+    const neighbors = [
+      { x: 220, y: 0, width: 200, height: 150 },
+      { x: 0, y: 180, width: 200, height: 150 },
+      { x: 220, y: 180, width: 200, height: 150 },
+    ];
+
+    const placement = chooseDecidedNotePlacement(shortNote, neighbors, [label]);
+
+    // 名前の下の余白 (4px) に紙の縁が触れるのはよい。字には何も掛からない。
+    const nameText = { ...label, height: label.height - 4 };
+    expect(hitsAny(shortNote, placement, [nameText])).toBe(false);
+    expect(placement.stampCorner).toBe("top-right");
   });
 
   it("どの置き方でも重なるときは、重なる面積が最も小さい置き方を選ぶ", () => {
@@ -75,15 +103,30 @@ describe("chooseDecidedNotePlacement", () => {
 });
 
 describe("groupNameLabelRect", () => {
-  it("枠の左から 12px、上の外側に、最大 192px 幅の1行分の名前の欄を返す", () => {
-    expect(
-      groupNameLabelRect({ x: 100, y: 200, width: 500, height: 300 }),
-    ).toEqual({ x: 112, y: 166, width: 192, height: 34 });
+  const frame = { x: 100, y: 200, width: 500, height: 300 };
+
+  it("枠の左から 4px、上の外側に、名前の長さに合わせた1行分の欄を返す", () => {
+    // 全角 5 文字（18px）＋左右の余白 16px＋錠の印の分 20px。
+    expect(groupNameLabelRect({ ...frame, name: "課題グルー" })).toEqual({
+      x: 104,
+      y: 168,
+      width: 126,
+      height: 32,
+    });
   });
 
-  it("狭い枠では、左右 12px ずつを除いた幅にする", () => {
-    expect(
-      groupNameLabelRect({ x: 0, y: 0, width: 100, height: 100 }).width,
-    ).toBe(76);
+  it("192px を超える名前も、枠の幅まで伸びた欄にする", () => {
+    expect(groupNameLabelRect({ ...frame, name: "あ".repeat(20) }).width).toBe(
+      396,
+    );
+  });
+
+  it("枠に1行で入らない名前は、左右 4px ずつを除いた幅の2行にする", () => {
+    expect(groupNameLabelRect({ ...frame, name: "あ".repeat(50) })).toEqual({
+      x: 104,
+      y: 140,
+      width: 492,
+      height: 60,
+    });
   });
 });

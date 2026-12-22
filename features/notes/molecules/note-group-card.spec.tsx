@@ -29,14 +29,16 @@ function setup(overrides: Partial<Parameters<typeof NoteGroupCard>[0]> = {}) {
 }
 
 describe("NoteGroupCard", () => {
-  it("グループ枠の破線を濃くし、背景色を強める", () => {
+  it("まとまりはグループの色の地で示し、線は固定したときだけ出す", () => {
     setup();
 
     expect(screen.getByTestId("note-group-card")).toHaveClass(
-      "border-2",
+      "border-transparent",
+      "bg-[hsl(var(--group-hue)_70%_45%/0.1)]",
+      "data-[locked=true]:border-[hsl(var(--group-hue)_55%_45%/0.55)]",
+    );
+    expect(screen.getByTestId("note-group-card")).not.toHaveClass(
       "border-dashed",
-      "border-[hsl(var(--group-hue),65%,42%)]",
-      "bg-[hsla(var(--group-hue),65%,55%,0.07)]",
     );
   });
 
@@ -121,11 +123,10 @@ describe("NoteGroupCard", () => {
     const display = screen.getByTestId("group-name-display");
     expect(display).toHaveTextContent(longName);
     expect(display).toHaveClass("line-clamp-2", "break-words");
-    expect(heading).toHaveClass("w-full");
     expect(screen.getByTestId("group-name-container")).toHaveClass(
       "bottom-full",
-      "w-48",
-      "max-w-[calc(100%-1.5rem)]",
+      "w-fit",
+      "max-w-[calc(100%-0.5rem)]",
     );
 
     await user.hover(heading);

@@ -1137,7 +1137,7 @@ describe("RoomBoardCanvas", () => {
         groups: [
           {
             id: "group-1",
-            name: "移動の困りごと",
+            name: "朝の移動の困りごと",
             noteIds: ["adopted", "excluded", "member"],
           },
         ],
