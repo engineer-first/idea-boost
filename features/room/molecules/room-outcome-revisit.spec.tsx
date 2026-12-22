@@ -29,7 +29,7 @@ it("成果の持ち帰り操作と同じ画面でAI振り返りを表示する",
   ).toContainElement(screen.getByText("次の一歩と検証の道具"));
 });
 
-it("AI の区画があっても、決めた課題 → 問い → アイデアを開かずに上から順に見せる", () => {
+it("AI の区画があっても、アイデア → 決めた課題 → 問いを開かずに上から順に見せる", () => {
   render(
     <RoomOutcomeView
       outcome={{ issue: "課題の本文", hmw: "問いの本文", idea: "案の本文" }}
@@ -46,10 +46,10 @@ it("AI の区画があっても、決めた課題 → 問い → アイデアを
     expect(node.closest("details")).toBeNull();
   }
   expect(
-    issue.compareDocumentPosition(hmw) & Node.DOCUMENT_POSITION_FOLLOWING,
+    idea.compareDocumentPosition(issue) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(
-    hmw.compareDocumentPosition(idea) & Node.DOCUMENT_POSITION_FOLLOWING,
+    issue.compareDocumentPosition(hmw) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(screen.queryByText("課題・問いを見返す")).not.toBeInTheDocument();
 });

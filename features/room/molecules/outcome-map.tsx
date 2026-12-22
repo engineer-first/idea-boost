@@ -4,12 +4,15 @@ import { ChevronDown, ChevronRight, Copy, LoaderCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { StickyNote } from "@/features/notes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
+import { cn } from "@/lib/utils";
 import {
   formatOutcomeMapMarkdown,
   type OutcomeMapAlternativesState,
   type OutcomeMapLevel,
 } from "../logic/outcome-map";
+import { OUTCOME_NOTE_COLORS } from "../logic/outcome-note-colors";
 import type { RoomOutcome } from "../logic/outcome-text";
 import styles from "./outcome-map.module.css";
 
@@ -22,22 +25,26 @@ export type OutcomeMapProps = {
 };
 
 /**
- * 成果画面のまとめマップ。決めた課題 → 問い → アイデアを 1 枚の木で描き、
- * 段ごとに「ほかに出た案」の枝を広げ・たためる。AI は使わず、すでにある結びつきから描く。
+ * 成果画面のまとめマップ。採用したアイデアへ至る、決めた課題 → 問いを付箋でつないで描き、
+ * 段ごとに「ほかに出た案」の枝を広げ・たためる。アイデアの本文は上の主役の札で見せるので繰り返さない。AI は使わず、すでにある結びつきから描く。
  */
 export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
   const t = useTranslations("app.outcomeMap");
   const locale = useLocale() === "en" ? "en" : "ja";
   const headingId = useId();
-  const levels = (["issue", "hmw", "idea"] as const).filter(
-    (level) => level === "idea" || outcome[level] !== null,
-  );
   const [open, setOpen] = useState<ReadonlySet<OutcomeMapLevel>>(new Set());
   const [copy, setCopy] = useState<"idle" | "pending" | "copied" | "failed">(
     "idle",
   );
   const loaded =
     alternatives?.status === "loaded" ? (alternatives.data ?? null) : null;
+  // 読み終えて案が無い（記録が無い）段は、枝を出さない。
+  const hasBranch = (level: OutcomeMapLevel) =>
+    alternatives !== undefined &&
+    !(alternatives.status === "loaded" && !loaded?.[level]?.length);
+  const levels = (["issue", "hmw", "idea"] as const).filter((level) =>
+    level === "idea" ? hasBranch(level) : outcome[level] !== null,
+  );
   const markdown = formatOutcomeMapMarkdown(outcome, loaded, locale);
 
   // 見たことを 1 度だけ数える。画面に入ったときに送り、本文は送らない。
@@ -103,14 +110,16 @@ export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
       className={styles.map}
     >
       <div className={styles.header}>
-        <h2 id={headingId} className={styles.title}>
+        <h2
+          id={headingId}
+          className={cn(styles.title, levels.length === 0 && "sr-only")}
+        >
           {t("title")}
         </h2>
         <Button
           type="button"
           variant="outline"
-          // 淡い面の上の白いボタン。枠は付けず、ホバーは淡い面より少し濃くして溶けないようにする。
-          className="min-h-11 border-transparent hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_6%)]"
+          className="min-h-11"
           disabled={copy === "pending"}
           onClick={() => void copyMarkdown()}
         >
@@ -118,90 +127,97 @@ export function OutcomeMap({ outcome, alternatives }: OutcomeMapProps) {
           {t("copyMarkdown")}
         </Button>
       </div>
-      <p className={styles.lead}>{t("lead")}</p>
-      <ol className={styles.levels}>
-        {levels.map((level) => {
-          const expanded = open.has(level);
-          const branchId = `${headingId}-${level}`;
-          const others = loaded?.[level] ?? null;
-          return (
-            <li key={level} className={styles.level}>
-              <p className={styles.levelLabel}>{t(`decided.${level}`)}</p>
-              <p className={styles.node}>{outcome[level]}</p>
-              {/* 読み終えて案が無い（記録が無い）段は、枝を出さない。 */}
-              {alternatives &&
-              !(
-                alternatives.status === "loaded" &&
-                (others === null || others.length === 0)
-              ) ? (
-                <div className={styles.branch}>
-                  <button
-                    type="button"
-                    className={styles.branchToggle}
-                    aria-expanded={expanded}
-                    aria-controls={expanded ? branchId : undefined}
-                    onClick={() => toggle(level)}
+      {levels.length > 0 ? (
+        <ol className={styles.levels}>
+          {levels.map((level) => {
+            const expanded = open.has(level);
+            const branchId = `${headingId}-${level}`;
+            const others = loaded?.[level] ?? null;
+            return (
+              <li key={level} className={styles.level} data-level={level}>
+                {level === "idea" ? null : (
+                  <StickyNote
+                    noteId={`outcome-${level}`}
+                    color={OUTCOME_NOTE_COLORS[level]}
+                    decisionPresentation="reference"
+                    style={{ width: "100%", height: "auto" }}
                   >
-                    {expanded ? (
-                      <ChevronDown aria-hidden="true" />
-                    ) : (
-                      <ChevronRight aria-hidden="true" />
-                    )}
-                    {t(`others.${level}`)}
-                    {others ? (
-                      <>
-                        <span aria-hidden="true" className={styles.count}>
-                          {others.length}
-                        </span>
-                        <span className="sr-only">
-                          {t("count", { count: others.length })}
-                        </span>
-                      </>
-                    ) : null}
-                  </button>
-                  {expanded ? (
-                    <div id={branchId}>
-                      {alternatives.status === "loading" ||
-                      alternatives.status === "idle" ? (
-                        <p role="status" className={styles.branchNote}>
-                          <LoaderCircle
-                            aria-hidden="true"
-                            className="size-4 motion-safe:animate-spin"
-                          />
-                          <span className="sr-only">{t("loading")}</span>
-                        </p>
-                      ) : alternatives.status === "failed" ? (
-                        <div className={styles.branchNote}>
-                          <p role="alert">{t("loadFailed")}</p>
-                          <Button
-                            type="button"
-                            variant="link"
-                            className="h-auto min-h-11 px-0"
-                            onClick={alternatives.onLoad}
-                          >
-                            {t("retry")}
-                          </Button>
-                        </div>
-                      ) : !others ? null : (
-                        <ul
-                          aria-label={t(`others.${level}`)}
-                          className={styles.others}
-                        >
-                          {others.map((other) => (
-                            <li key={other} className={styles.other}>
-                              {other}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                    <div className={styles.note}>
+                      <h3>{t(`decided.${level}`)}</h3>
+                      <p>{outcome[level]}</p>
                     </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
+                  </StickyNote>
+                )}
+                {alternatives && hasBranch(level) ? (
+                  <div className={styles.branch}>
+                    <button
+                      type="button"
+                      className={styles.branchToggle}
+                      aria-expanded={expanded}
+                      aria-controls={expanded ? branchId : undefined}
+                      onClick={() => toggle(level)}
+                    >
+                      {expanded ? (
+                        <ChevronDown aria-hidden="true" />
+                      ) : (
+                        <ChevronRight aria-hidden="true" />
+                      )}
+                      {t(`others.${level}`)}
+                      {others ? (
+                        <>
+                          <span aria-hidden="true" className={styles.count}>
+                            {others.length}
+                          </span>
+                          <span className="sr-only">
+                            {t("count", { count: others.length })}
+                          </span>
+                        </>
+                      ) : null}
+                    </button>
+                    {expanded ? (
+                      <div id={branchId}>
+                        {alternatives.status === "loading" ||
+                        alternatives.status === "idle" ? (
+                          <p role="status" className={styles.branchNote}>
+                            <LoaderCircle
+                              aria-hidden="true"
+                              className="size-4 motion-safe:animate-spin"
+                            />
+                            <span className="sr-only">{t("loading")}</span>
+                          </p>
+                        ) : alternatives.status === "failed" ? (
+                          <div className={styles.branchNote}>
+                            <p role="alert">{t("loadFailed")}</p>
+                            <Button
+                              type="button"
+                              variant="link"
+                              className="h-auto min-h-11 px-0"
+                              onClick={alternatives.onLoad}
+                            >
+                              {t("retry")}
+                            </Button>
+                          </div>
+                        ) : !others ? null : (
+                          <ul
+                            aria-label={t(`others.${level}`)}
+                            className={styles.others}
+                          >
+                            {others.map((other) => (
+                              <li key={other} className={styles.other}>
+                                {other}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
       {copy === "copied" ? (
         <p role="status" className={styles.copyNote}>
           {t("copied")}

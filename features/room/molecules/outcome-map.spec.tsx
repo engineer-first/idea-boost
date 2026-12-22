@@ -23,21 +23,24 @@ afterEach(() => {
 
 const outcome = { issue: "課題A", hmw: "問いB", idea: "案C" };
 
-it("決めた課題・問い・アイデアを段の順に並べる", () => {
+it("決めた課題 → 問いを段の順に並べ、上の主役で見せたアイデアは繰り返さない", () => {
   render(<OutcomeMap outcome={outcome} />);
   const map = screen.getByRole("region", { name: "まとめマップ" });
   const levels = within(map).getAllByRole("listitem");
   expect(levels.map((level) => level.textContent)).toEqual([
     expect.stringContaining("課題A"),
     expect.stringContaining("問いB"),
-    expect.stringContaining("案C"),
   ]);
+  expect(within(map).queryByText("案C")).not.toBeInTheDocument();
 });
 
-it("課題・問いを決めていない部屋は、採用したアイデアだけを出す", () => {
+it("課題・問いを決めていない部屋は、空の段を出さず、コピーだけを残す", () => {
   render(<OutcomeMap outcome={{ issue: null, hmw: null, idea: "案C" }} />);
   const map = screen.getByRole("region", { name: "まとめマップ" });
-  expect(within(map).getAllByRole("listitem")).toHaveLength(1);
+  expect(within(map).queryAllByRole("listitem")).toHaveLength(0);
+  expect(
+    within(map).getByRole("button", { name: "Markdown でコピー" }),
+  ).toBeInTheDocument();
   expect(within(map).queryByText("決定した課題")).not.toBeInTheDocument();
 });
 

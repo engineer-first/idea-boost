@@ -33,6 +33,8 @@ export type StickyNoteProps = {
   decisionPresentation?: "board" | "reference";
   /** large: 参照表示のはんこを、大きな札に合わせて大きくする（成果の盤面の主役の札）。押し方の動きは変えない。 */
   stampSize?: "large";
+  /** stamp: 決めた後から見返す札。緑の枠と持ち上がりは付けず、押された形のはんこだけで示す。読み上げは札の見出しに任せる。 */
+  decidedLook?: "frame" | "stamp";
   /** 盤面で採用したときに広げる起点とはんこの角。周りに重ならないよう盤面側が選ぶ。 */
   decisionPlacement?: DecidedNotePlacement;
   /** 渡すと、盤面の決定はんこが「確定を取り消す」ボタンになる（参照表示では無効）。 */
@@ -76,6 +78,7 @@ export function StickyNote({
   isDecided = false,
   decisionPresentation = "board",
   stampSize,
+  decidedLook = "frame",
   decisionPlacement = DEFAULT_DECIDED_NOTE_PLACEMENT,
   onStampClick,
   stampDisabled = false,
@@ -99,6 +102,7 @@ export function StickyNote({
 }: StickyNoteProps) {
   const t = useTranslations("app.boardStickyNote");
   const decidedNoteOrigin = `${decisionPlacement.originX * 100}% ${decisionPlacement.originY * 100}%`;
+  const isFramed = isDecided && decidedLook === "frame";
   const voteLayer =
     voteBadge === null ? null : (
       <div
@@ -170,10 +174,9 @@ export function StickyNote({
                         "0 0 0 3px var(--ib-color-state-select)",
                       ]
                     : []),
-                  dataExcluded ||
-                  (shape === "bubble" && !isDecided && !isLifted)
+                  dataExcluded || (shape === "bubble" && !isFramed && !isLifted)
                     ? "0 0 0 0 transparent"
-                    : isDecided
+                    : isFramed
                       ? "0 6px 4px -4px rgba(15,23,42,.35),0 26px 32px -10px rgba(15,23,42,.38)"
                       : getNoteShadow(noteId, { isLifted }),
                 ].join(", "),
@@ -197,7 +200,7 @@ export function StickyNote({
               : shape === "bubble"
                 ? bubbleBorderColor(color)
                 : undefined,
-          outline: isDecided
+          outline: isFramed
             ? "4px solid var(--ib-color-state-decided)"
             : isAdoptionFocused
               ? "3px dashed var(--ib-color-state-focus)"
@@ -261,6 +264,12 @@ export function StickyNote({
               {t("decision")}
             </button>
           </Hint>
+        ) : decidedLook === "stamp" ? (
+          isDecided ? (
+            <span aria-hidden="true" className="sticky-note-stamp">
+              {t("decision")}
+            </span>
+          ) : null
         ) : (
           <span
             role="status"

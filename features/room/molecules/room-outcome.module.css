@@ -31,8 +31,9 @@
   min-width: 0;
   padding: 1rem 1.25rem;
 }
+/* 右の余白は決定のはんこの分。 */
 .adopted .noteContent {
-  padding: 1.75rem 2rem 2rem;
+  padding: 2rem 10rem 2.5rem 2.5rem;
 }
 .adopted h2 {
   font-size: 1rem;
@@ -55,10 +56,15 @@
   user-select: text;
 }
 .adopted p {
-  font-size: 1.5rem;
+  font-size: 2.5rem;
   font-weight: 700;
-  line-height: 1.5;
-  max-width: 40ch;
+  line-height: 1.45;
+}
+.adopted p[data-size="m"] {
+  font-size: 1.875rem;
+}
+.adopted p[data-size="s"] {
+  font-size: 1.375rem;
 }
 .contextNote .noteContent {
   padding-block: 0.75rem 1rem;
@@ -70,22 +76,28 @@
 .contextNote p {
   margin-top: 0.3rem;
 }
+/* 持って帰る操作。主役のすぐ下に置き、見出しとボタンを 1 行に並べる。 */
 .export {
-  margin-top: 2.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--ib-color-line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin-top: 1.25rem;
+}
+.export > div {
+  margin-top: 0;
 }
 .export h2 {
   font-size: 1rem;
   font-weight: 700;
 }
 
-/* 決めた課題と問い。採用したアイデアの上に、課題 → 問いの順で並べる。 */
+/* 決めた課題と問い。採用したアイデアの下に、課題 → 問いの順で並べる。 */
 .contextNotes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
-  margin-bottom: 1.25rem;
+  margin-top: 1.25rem;
 }
 /* 課題か問いの片方だけを決めた流れでは、1 枚を横いっぱいに置く。 */
 .contextNotes > :only-child {
@@ -105,9 +117,15 @@
     min-height: 9rem;
   }
   .adopted .noteContent {
-    padding: 1.25rem;
+    padding: 1.125rem 1.25rem 6rem;
   }
   .adopted p {
+    font-size: 1.625rem;
+  }
+  .adopted p[data-size="m"] {
+    font-size: 1.375rem;
+  }
+  .adopted p[data-size="s"] {
     font-size: 1.25rem;
   }
   .contextNote .noteContent {
@@ -116,7 +134,7 @@
   .contextNotes {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
-    margin-bottom: 0.75rem;
+    margin-top: 0.75rem;
   }
 }
 

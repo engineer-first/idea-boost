@@ -648,3 +648,32 @@ it("1 人で決めた成果は、見出しで「チーム」と言わない（AD
     screen.getByRole("heading", { level: 1, name: "決めた成果" }),
   ).toBeInTheDocument();
 });
+
+it("採用したアイデアを 1 度だけ大きく出し、すぐ下に保存・共有、その下に課題と問いを置く", () => {
+  render(
+    <RoomOutcomeView
+      outcome={{ issue: "課題A", hmw: "問いB", idea: "案C" }}
+      connected
+    />,
+  );
+  const idea = screen.getByText("案C");
+  const copy = screen.getByRole("button", { name: "成果をコピー" });
+  const issue = screen.getByText("課題A");
+  const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+  expect(idea.compareDocumentPosition(copy) & follows).toBeTruthy();
+  expect(copy.compareDocumentPosition(issue) & follows).toBeTruthy();
+  expect(screen.getByText("問いB")).toBeInTheDocument();
+});
+
+it("決定のはんこは絵として見せ、読み上げは見出しの「採用したアイデア」1 回にする", () => {
+  render(
+    <RoomOutcomeView
+      outcome={{ issue: "課題A", hmw: "問いB", idea: "案C" }}
+      connected
+    />,
+  );
+  expect(
+    screen.getByRole("heading", { name: "採用したアイデア" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});

@@ -75,7 +75,7 @@ test.skipIf(!includeMobile)(
 );
 
 for (const width of widths(1280, 390)) {
-  test(`${width}px 幅で、AI の道具があっても課題 → 問い → アイデアを開かずに順に見せる`, async () => {
+  test(`${width}px 幅で、AI の道具があってもアイデア → 課題 → 問いを開かずに順に見せる`, async () => {
     await page.setViewportSize({ width, height: 800 });
     onTestFinished(() => page.setViewportSize(DESKTOP_VIEWPORT));
     await page.goto(
@@ -95,9 +95,15 @@ for (const width of widths(1280, 390)) {
       if (box) boxes.push(box);
     }
     const [issue, hmw, idea] = boxes;
-    // 課題と問いは採用したアイデアより上。PC 幅は横に並べ、スマホ幅は縦に積む。
-    expect(issue.y + issue.height).toBeLessThanOrEqual(idea.y);
-    expect(hmw.y + hmw.height).toBeLessThanOrEqual(idea.y);
+    // 主役の採用したアイデアがいちばん上。課題と問いは PC 幅は横に並べ、スマホ幅は縦に積む。
+    expect(idea.y + idea.height).toBeLessThanOrEqual(issue.y);
+    expect(idea.y + idea.height).toBeLessThanOrEqual(hmw.y);
+    // 持って帰る操作は主役のすぐ下に置き、スクロールしなくても押せる。
+    const copy = await outcome
+      .getByRole("button", { name: "成果をコピー" })
+      .boundingBox();
+    expect(copy?.y ?? 0).toBeGreaterThanOrEqual(idea.y + idea.height);
+    expect((copy?.y ?? 999) + (copy?.height ?? 999)).toBeLessThanOrEqual(800);
     if (width >= 768) expect(issue.x).toBeLessThan(hmw.x);
     else expect(issue.y + issue.height).toBeLessThanOrEqual(hmw.y);
     expect(
