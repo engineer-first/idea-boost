@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { useState } from "react";
 import { fn, userEvent, within } from "storybook/test";
 import { defaultFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
@@ -95,4 +96,27 @@ export const IdeaStartRoom: Story = {
       </StartPhaseProvider>
     ),
   ],
+};
+
+// ステップを進めると、今を示す面が次のタイルへ滑る。途中で続けて進めても、最後のタイルに止まる。
+export const Advancing: Story = {
+  args: { phase: buildPhaseStep(1, 1) },
+  render: function Render(args) {
+    const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+    return (
+      <div className="flex items-start gap-4">
+        <PhaseStepTrail {...args} phase={buildPhaseStep(step, 1)} />
+        <button
+          type="button"
+          onClick={() =>
+            setStep((current) =>
+              current === 5 ? 1 : ((current + 1) as 1 | 2 | 3 | 4 | 5),
+            )
+          }
+        >
+          進める
+        </button>
+      </div>
+    );
+  },
 };

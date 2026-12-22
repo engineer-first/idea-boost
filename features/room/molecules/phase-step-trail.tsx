@@ -16,6 +16,7 @@ import { listFlowPhases } from "@/contracts/room-flow";
 import { nextLabelKeyOf } from "../logic/advance-notice";
 import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { getPhaseProgressState, PHASE_MARKERS } from "../logic/phase-labels";
+import { useStepSlide } from "../logic/use-step-slide";
 import { BoardFlowSteps } from "./board-flow-steps";
 import styles from "./phase-step-trail.module.css";
 import { RestartWritingConfirmDialog } from "./restart-writing-confirm-dialog";
@@ -65,6 +66,7 @@ export function PhaseStepTrail({
 }: PhaseStepTrailProps) {
   // 全体の流れは、ステップが進んだら閉じて次に開くときに今のフェーズから見せる。
   const stepKey = `${phase.phase}-${phase.step}`;
+  const stepsRef = useStepSlide(stepKey);
   const [flow, setFlow] = useState({ stepKey, open: false });
   // 前のステップで開いた状態は持ち越さない。元のステップへ戻っても開き直さない。
   if (flow.stepKey !== stepKey) setFlow({ stepKey, open: false });
@@ -132,7 +134,15 @@ export function PhaseStepTrail({
           <ol
             aria-label={t("trailSteps", { phase: phaseName })}
             className={styles.steps}
+            ref={stepsRef}
           >
+            {/* 今を示す面。1 枚だけ置き、ステップが替わると次のタイルへ滑る。 */}
+            <li
+              aria-hidden="true"
+              role="presentation"
+              data-plate
+              className={styles.plate}
+            />
             {/* 開始待ちで外したステップは並べない。 */}
             {flowSteps
               .filter(
@@ -182,6 +192,7 @@ export function PhaseStepTrail({
                   return (
                     <li
                       key={key}
+                      data-step-key={key}
                       data-state={state}
                       data-kind={kind}
                       className={styles.step}
@@ -222,6 +233,7 @@ export function PhaseStepTrail({
                 return (
                   <li
                     key={key}
+                    data-step-key={key}
                     aria-current={state === "current" ? "step" : undefined}
                     data-state={state}
                     data-kind={kind}
