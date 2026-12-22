@@ -48,7 +48,7 @@ export function ShapeToolOptions(props: ShapeToolOptionsProps) {
   const t = useTranslations("app.freeBoard.shapes");
   const tPen = useTranslations("app.freeBoard.pen");
   const { color, disabled, onColorChange } = props;
-  const separator = <span aria-hidden="true" className={styles.separator} />;
+  const gap = <span aria-hidden="true" className={styles.gap} />;
   const kindButton = (kind: DrawShapeKind) =>
     props.mode === "shape" ? (
       <button
@@ -73,7 +73,7 @@ export function ShapeToolOptions(props: ShapeToolOptionsProps) {
       {props.mode === "shape" ? (
         <>
           {BOARD_BOX_SHAPE_KINDS.map(kindButton)}
-          {separator}
+          {gap}
           {BOARD_LINE_SHAPE_KINDS.map(kindButton)}
         </>
       ) : (
@@ -99,7 +99,7 @@ export function ShapeToolOptions(props: ShapeToolOptionsProps) {
       )}
       <span
         aria-hidden="true"
-        className={`${styles.separator} ${styles.colorsSeparator}`}
+        className={`${styles.gap} ${styles.colorsGap}`}
       />
       {/* スマホ縦では色だけを 2 段目に並べる（ペンの帯と同じ）。 */}
       <span className={styles.colors}>
@@ -123,7 +123,7 @@ export function ShapeToolOptions(props: ShapeToolOptionsProps) {
       </span>
       {props.mode === "shape" ? (
         <>
-          {separator}
+          {gap}
           <button
             type="button"
             className={styles.option}

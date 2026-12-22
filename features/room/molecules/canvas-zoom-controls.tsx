@@ -121,6 +121,9 @@ export function CanvasZoomControls({
   const hasStepTools = moveHistory !== undefined || reactions != null;
   // コメントを書くモードの間は、選択でなくコメントの道具を持っている形に見せる。
   const selectActive = interactionTool === "select" && !commentToolActive;
+  // 「…」を置くフリーボードでは、道具の面に線を引かず影だけで浮かせる。
+  const borderless = moreTools !== undefined;
+  const surface = borderless ? "border-transparent" : "border-border";
   // 道具の列とズームの列はどちらも 44px 角のボタンにそろえる（#1681）。
   // スマホ縦は下部中央の操作とマップの場所を残すため、今までどおり 32px 角で 1 段に収める。
   const toolButton = `${toolMotion.button} size-11 [&_svg:not([class*='size-'])]:size-5 max-[639px]:size-8 max-[639px]:[&_svg:not([class*='size-'])]:size-4`;
@@ -136,7 +139,7 @@ export function CanvasZoomControls({
       >
         {showsCompactTools ? (
           <fieldset
-            className="board-hud pointer-events-auto relative flex items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-tool"
+            className={`board-hud pointer-events-auto relative flex items-center gap-1 rounded-xl border ${surface} bg-background p-1 shadow-tool`}
             data-testid="canvas-tool-bar"
             data-board-fit-side="left"
             aria-label={t("toolsLabel")}
@@ -219,7 +222,7 @@ export function CanvasZoomControls({
         ) : null}
         {showsToolSwitch || hasStepTools ? (
           <fieldset
-            className="board-hud pointer-events-auto relative flex flex-col items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-tool max-[639px]:flex-row"
+            className={`board-hud pointer-events-auto relative flex flex-col items-center gap-1 rounded-xl border ${surface} bg-background p-1 shadow-tool max-[639px]:flex-row`}
             data-testid="canvas-tool-bar"
             data-sharing-reaction-anchor=""
             data-board-fit-side="left"
@@ -360,7 +363,7 @@ export function CanvasZoomControls({
                 {showsToolSwitch ? (
                   <span
                     aria-hidden="true"
-                    className="my-0.5 h-px w-7 bg-border max-[639px]:mx-0.5 max-[639px]:my-0 max-[639px]:h-5 max-[639px]:w-px"
+                    className={`my-0.5 h-px w-7 max-[639px]:mx-0.5 max-[639px]:my-0 max-[639px]:h-5 max-[639px]:w-px ${borderless ? "" : "bg-border"}`}
                   />
                 ) : null}
                 {/* ステップによって出入りする道具。区切り線の下に足す。 */}
@@ -381,6 +384,7 @@ export function CanvasZoomControls({
         ) : null}
         {showNavigationControls && showZoomBar ? (
           <CanvasZoomBar
+            borderless={borderless}
             zoom={zoom}
             disabled={toolDisabled}
             description={
@@ -400,6 +404,8 @@ export function CanvasZoomControls({
 export type CanvasZoomBarProps = {
   zoom: number;
   disabled?: boolean;
+  /** 枠と区切り線を引かず、影と余白だけで見せる。 */
+  borderless?: boolean;
   /** 読み上げで伝える、この列の操作の説明。 */
   description?: string;
   /** 「全体を表示」の名前。省くと付箋全体の表示として名付ける。 */
@@ -414,6 +420,7 @@ export type CanvasZoomBarProps = {
 export function CanvasZoomBar({
   zoom,
   disabled = false,
+  borderless = false,
   description,
   fitLabel,
   onZoomOut,
@@ -426,7 +433,7 @@ export function CanvasZoomBar({
   const toolButton = `${toolMotion.button} size-11 [&_svg:not([class*='size-'])]:size-5 max-[639px]:size-8 max-[639px]:[&_svg:not([class*='size-'])]:size-4`;
   return (
     <fieldset
-      className="board-hud pointer-events-auto relative flex max-w-full items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-tool"
+      className={`board-hud pointer-events-auto relative flex max-w-full items-center gap-1 rounded-xl border ${borderless ? "border-transparent" : "border-border"} bg-background p-1 shadow-tool`}
       data-testid="canvas-zoom-bar"
       aria-label={t("canvasControls")}
       aria-description={description}
@@ -472,7 +479,7 @@ export function CanvasZoomBar({
       </Hint>
       <span
         aria-hidden="true"
-        className="mx-0.5 h-6 w-px bg-border max-[639px]:h-5 max-[399px]:hidden"
+        className={`mx-0.5 h-6 w-px max-[639px]:h-5 max-[399px]:hidden ${borderless ? "" : "bg-border"}`}
       />
       <Hint label={t("fitToNotesHint")} side="top">
         <Button
