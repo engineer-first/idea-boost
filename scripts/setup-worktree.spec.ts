@@ -41,6 +41,8 @@ function setupSandbox() {
     chmodSync(path, 0o755);
   };
   stub("mise", `[ "$1" = exec ] || exit 0\nshift 2\nexec "$@"`);
+  // 実行する PC のキーチェーンを見に行かせない（サービスアカウントのトークンは無い扱い）
+  stub("security", "exit 44");
   stub("uname", `case "$1" in -s) echo Darwin;; *) echo "Darwin arm64";; esac`);
   // APFS の clone（cp -c）を、どの OS でも通る普通の複製で真似る
   stub("cp", `[ "$1" = -cRp ] && shift\nexec /bin/cp -Rp "$@"`);
@@ -66,10 +68,12 @@ esac`,
     count += 1;
     const project = join(dir, `project-${count}`);
     mkdirSync(join(project, "scripts"), { recursive: true });
-    copyFileSync(
-      join(repoRoot, "scripts/setup-worktree.sh"),
-      join(project, "scripts/setup-worktree.sh"),
-    );
+    for (const name of ["setup-worktree.sh", "deny-unused-connectors.sh"]) {
+      copyFileSync(
+        join(repoRoot, "scripts", name),
+        join(project, "scripts", name),
+      );
+    }
     writeFileSync(join(project, "scripts/worktree-env.sh"), "exit 0\n");
     writeFileSync(join(project, "package-lock.json"), "{}\n");
     writeFileSync(join(project, ".npmrc"), "");
@@ -77,7 +81,7 @@ esac`,
     return project;
   };
 
-  const run = (project: string) =>
+  const run = (project: string, extraEnv: Record<string, string> = {}) =>
     spawnSync("bash", ["scripts/setup-worktree.sh"], {
       cwd: project,
       encoding: "utf8",
@@ -85,6 +89,7 @@ esac`,
         PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
         HOME: dir,
         IDEA_BOOST_MODULES_CACHE: cache,
+        ...extraEnv,
       },
     });
 
@@ -129,5 +134,121 @@ describe("scripts/setup-worktree.sh", () => {
     expect(result.status).toBe(0);
     expect(npmCalls()).toContain("ci");
     expect(existsSync(join(entry, "node_modules/.bin/wrangler"))).toBe(true);
+  });
+});
+
+describe("scripts/setup-worktree.sh の claude.ai コネクタの除外", () => {
+  // ループの Mac mini で、Orca が作業フォルダを作ったとき
+  const orcaOnMini = {
+    ORCA_WORKTREE_PATH: "/tmp/worktree",
+    OP_SERVICE_ACCOUNT_TOKEN: "dummy",
+    // macOS の bash 3.2 は、日本語の環境だと変数名の直後の全角文字まで名前とみなす
+    LC_ALL: "en_US.UTF-8",
+  };
+  const settingsPath = (project: string) =>
+    join(project, ".claude/settings.local.json");
+  const readSettings = (project: string) =>
+    JSON.parse(readFileSync(settingsPath(project), "utf8"));
+  const writeSettings = (project: string, text: string) => {
+    mkdirSync(join(project, ".claude"));
+    writeFileSync(settingsPath(project), text);
+  };
+
+  it("設定が無ければ、使わないコネクタだけを外す設定を作る", () => {
+    const { newProject, run } = setupSandbox();
+    const project = newProject();
+
+    const result = run(project, orcaOnMini);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("コネクタを外しました");
+
+    const names = readSettings(project).deniedMcpServers.map(
+      (entry: { serverName: string }) => entry.serverName,
+    );
+    expect([...names].sort()).toEqual(
+      [
+        "claude.ai Canva",
+        "claude.ai Claude Docs",
+        "claude.ai ElevenLabs",
+        "claude.ai ElevenLabs (2)",
+        "claude.ai Gmail",
+        "claude.ai Google Calendar",
+        "claude.ai Google Docs",
+        "claude.ai Google Drive",
+        "claude.ai Google Sheets",
+        "claude.ai Google Slides",
+        "claude.ai Granola",
+        "claude.ai datadog",
+        "claude.ai github",
+      ].sort(),
+    );
+  });
+
+  it("すでにある設定は残し、足りない名前だけを足す", () => {
+    const { newProject, run } = setupSandbox();
+    const project = newProject();
+    writeSettings(
+      project,
+      JSON.stringify({
+        permissions: { allow: ["Bash(ls:*)"] },
+        deniedMcpServers: [
+          { serverName: "my-server" },
+          { serverName: "claude.ai Canva" },
+        ],
+      }),
+    );
+
+    expect(run(project, orcaOnMini).status).toBe(0);
+
+    const settings = readSettings(project);
+    expect(settings.permissions).toEqual({ allow: ["Bash(ls:*)"] });
+    expect(settings.deniedMcpServers).toHaveLength(14);
+    expect(settings.deniedMcpServers.slice(0, 2)).toEqual([
+      { serverName: "my-server" },
+      { serverName: "claude.ai Canva" },
+    ]);
+  });
+
+  it("2 回走らせても同じ中身になる", () => {
+    const { newProject, run } = setupSandbox();
+    const project = newProject();
+    expect(run(project, orcaOnMini).status).toBe(0);
+    const first = readFileSync(settingsPath(project), "utf8");
+
+    expect(run(project, orcaOnMini).status).toBe(0);
+
+    expect(readFileSync(settingsPath(project), "utf8")).toBe(first);
+  });
+
+  it.each([
+    ["壊れた JSON", '{ "permissions": '],
+    ["空のファイル", ""],
+    ["オブジェクトでない JSON", "[]"],
+    ["一覧でない deniedMcpServers", '{"deniedMcpServers":"x"}'],
+  ])("%s なら触らず、setup も落とさない", (_name, text) => {
+    const { newProject, run } = setupSandbox();
+    const project = newProject();
+    writeSettings(project, text);
+
+    const result = run(project, orcaOnMini);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain("settings.local.json");
+    expect(readFileSync(settingsPath(project), "utf8")).toBe(text);
+    expect(readdirSync(join(project, ".claude"))).toEqual([
+      "settings.local.json",
+    ]);
+  });
+
+  it.each([
+    ["メンバーの PC の Orca", { ORCA_WORKTREE_PATH: "/tmp/worktree" }],
+    ["Orca の外で手で走らせたとき", { OP_SERVICE_ACCOUNT_TOKEN: "dummy" }],
+  ])("%s では設定を作らない", (_name, env) => {
+    const { newProject, run } = setupSandbox();
+    const project = newProject();
+
+    expect(run(project, env).status).toBe(0);
+
+    expect(existsSync(settingsPath(project))).toBe(false);
   });
 });
