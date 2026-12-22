@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import type { DemoAction } from "./demo-step";
 import { useSoloDemoFill } from "./use-solo-demo";
 
-/** 触った所。tool はシール・はんこの台、board はそれ以外の盤面。 */
-export type SoloDemoTouch = "board" | "tool";
+/** 触った所。tool はシール・はんこの台、board はそれ以外の盤面、move はマウスを動かしただけ。 */
+export type SoloDemoTouch = "board" | "tool" | "move";
 
 // 自分の番で、見本を入れずに待つ長さ。触らない人は待たせず、手を出した人は急かさない。
 const IDLE_MS = 6_000;
-const TOUCH_MS = { board: 8_000, tool: 20_000 } satisfies Record<
+const TOUCH_MS = { board: 8_000, tool: 20_000, move: 8_000 } satisfies Record<
   SoloDemoTouch,
   number
 >;
@@ -109,7 +109,9 @@ export function useSoloDemoTurn({
       if (!waitsOwnRef.current) return;
       const until = Date.now() + TOUCH_MS[kind];
       setTurn((value) =>
-        value.until !== null && value.until >= until
+        // 票を貼った後もマウスは動くので、動きだけでは残りの票の 2 秒を延ばさない。
+        (kind === "move" && value.voted) ||
+        (value.until !== null && value.until >= until)
           ? value
           : { ...value, until },
       );

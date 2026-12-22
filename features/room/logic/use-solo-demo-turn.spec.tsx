@@ -146,3 +146,15 @@ it("ルームの状態が届く前に数え始めず、届いてから自分の�
   tick(200);
   expect(onFill).toHaveBeenCalledOnce();
 });
+
+it("マウスを動かしただけでは、票を貼った後の 2 秒を延ばさない", () => {
+  const { result, rerender, onFill, base } = setup();
+  act(() => result.current.touch("move"));
+  tick(7_000);
+  expect(onFill).not.toHaveBeenCalled();
+  rerender({ ...base, votes: 1 });
+  tick(1_000);
+  act(() => result.current.touch("move"));
+  tick(1_100);
+  expect(onFill).toHaveBeenCalledOnce();
+});
