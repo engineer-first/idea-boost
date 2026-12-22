@@ -6,14 +6,16 @@ const EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
 /**
  * 今のステップが替わったとき、並びのずれを前の位置から滑らせ、今を示す面（data-plate）を
  * 前のタイルから次のタイルへ渡す。途中で替わったら、そのとき見えている位置から向きを変える。
+ * 並び（listKey）が後から届いたり変わったりしたときは、滑らせずに置き直す。
  */
-export function useStepSlide(stepKey: string) {
+export function useStepSlide(stepKey: string, listKey: string) {
   const listRef = useRef<HTMLOListElement>(null);
   const before = useRef<{
     key: string;
     lefts: Map<string, number>;
     plate: { left: number; width: number } | null;
   } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 並びが替わったら札を取り直す。
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -89,6 +91,6 @@ export function useStepSlide(stepKey: string) {
       remember();
       for (const animation of animations) animation.cancel();
     };
-  }, [stepKey]);
+  }, [stepKey, listKey]);
   return listRef;
 }
