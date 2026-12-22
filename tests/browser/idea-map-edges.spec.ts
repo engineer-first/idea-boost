@@ -31,24 +31,6 @@ test.each(widths(390, 900))(
       );
       await page.getByTestId("idea-value-feasibility-map-plane").waitFor();
       await page.evaluate(() => document.fonts.ready);
-      // スマホ縦は付箋が読める倍率から始まる（案 B）。マップ全体を見てから右上端へ動かす。
-      if (width < 640) {
-        await page.getByRole("button", { name: "全体を表示" }).click();
-        await expect
-          .poll(() => page.getByTestId("idea-map-edge-labels").count())
-          .toBe(0);
-        // 全体へ滑らかに動き終えるまで待つ。
-        const plane = page.getByTestId("idea-value-feasibility-map-plane");
-        let last = "";
-        await expect
-          .poll(async () => {
-            const now = JSON.stringify(await plane.boundingBox());
-            const settled = now === last;
-            last = now;
-            return settled;
-          })
-          .toBe(true);
-      }
       const wrapper = page.getByTestId(
         "idea-value-feasibility-map-note-map-edge-movable",
       );

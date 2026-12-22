@@ -120,5 +120,11 @@ describe.skipIf(!includeMobile).each([
     await expect
       .poll(async () => (await box("board-note-lone-note")).y)
       .toBeLessThan(lone.y - 30);
+    // 引いて動かした後はシートを出さず、盤面を隠さない。タップすれば出る。
+    const sheet = page.getByRole("dialog", { name: "選んだ付箋" });
+    expect(await sheet.count()).toBe(0);
+    const moved = await box("board-note-lone-note");
+    await page.touchscreen.tap(center(moved).x, moved.y + 20);
+    await sheet.waitFor();
   });
 });

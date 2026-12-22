@@ -169,11 +169,17 @@ for (const width of widths(390, 1280)) {
       await page.screenshot({ path: `${output}/after-phase-2-1-${width}.png` });
       await open(page, "room-roomboardlayout--phase-3-step-1");
       const help = page.getByTestId("board-help-panel");
+      if (width < 640) {
+        // スマホ縦は、ヒントのボタンのシートから開く。
+        await page.getByTestId("board-hint-button").click();
+        await page.getByRole("button", { name: "考えるヒント" }).click();
+      }
       await help.waitFor();
       await page.screenshot({
         path: `${output}/after-phase-3-1-initial-${width}.png`,
       });
-      await help.getByRole("button", { name: "考えるヒントを開く" }).click();
+      if (width >= 640)
+        await help.getByRole("button", { name: "考えるヒントを開く" }).click();
       const template = help.getByRole("button", {
         name: "もっと簡単に",
         exact: true,

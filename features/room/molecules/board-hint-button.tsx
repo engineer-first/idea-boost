@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Lightbulb } from "lucide-react";
+import { BookOpen, Lightbulb, PencilLine } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type Ref, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ export type BoardHintButtonProps = {
   onOpenGuide: (from: HTMLElement | null) => void;
   /** このステップに開ける案内があるか。シートを開くときに確かめる。 */
   hasGuide: () => boolean;
+  /** 「考えるヒント」を開く。このステップに無いときは渡さない。 */
+  onOpenHelp?: () => void;
   buttonRef?: Ref<HTMLButtonElement>;
 };
 
@@ -24,9 +26,11 @@ export function BoardHintButton({
   message,
   onOpenGuide,
   hasGuide,
+  onOpenHelp,
   buttonRef,
 }: BoardHintButtonProps) {
   const t = useTranslations("app.boardHint");
+  const help = useTranslations("app.boardHelp");
   const [open, setOpen] = useState(false);
   const [guideAvailable, setGuideAvailable] = useState(false);
   const [seenMessage, setSeenMessage] = useState<string | null>(null);
@@ -96,6 +100,20 @@ export function BoardHintButton({
             >
               <BookOpen aria-hidden="true" />
               {t("guide")}
+            </Button>
+          ) : null}
+          {onOpenHelp ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="mt-3 h-12 w-full text-base [&_svg:not([class*='size-'])]:size-5"
+              onClick={() => {
+                setOpen(false);
+                onOpenHelp();
+              }}
+            >
+              <PencilLine aria-hidden="true" />
+              {help("label")}
             </Button>
           ) : null}
         </BoardSheet>

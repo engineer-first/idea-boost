@@ -49,18 +49,23 @@ for (const viewport of byViewport(
     expect(
       (toolbarBox?.y ?? 0) + (toolbarBox?.height ?? 0),
     ).toBeLessThanOrEqual(viewport.height);
+    // スマホ縦は閉じた札を出さず、ヒントのボタンのシートから開く。
+    const openHelp = async () => {
+      if (viewport.width >= 640)
+        return page.getByRole("button", { name: "考えるヒントを開く" }).click();
+      await page.getByTestId("board-hint-button").click();
+      await page.getByRole("button", { name: "考えるヒント" }).click();
+    };
     if (viewport.width < 640) {
       const reference = page.getByRole("button", { name: "決定した問い" });
       expect(await reference.isVisible()).toBe(true);
-      await page.getByRole("button", { name: "考えるヒントを開く" }).click();
+      await openHelp();
       expect(await reference.isVisible()).toBe(false);
       expect(
         await page.getByTestId("board-reference-hmw-content").isVisible(),
       ).toBe(false);
     }
-    if (viewport.width >= 640) {
-      await page.getByRole("button", { name: "考えるヒントを開く" }).click();
-    }
+    if (viewport.width >= 640) await openHelp();
     const help = page.locator("#board-help-content");
     expect(
       await help.evaluate((element) => element.clientHeight),
@@ -78,7 +83,7 @@ for (const viewport of byViewport(
         await page.getByRole("button", { name: "決定した問い" }).isVisible(),
       ).toBe(true);
     }
-    await page.getByRole("button", { name: "考えるヒントを開く" }).click();
+    await openHelp();
     expect(
       await help.evaluate((element) => element.clientHeight),
     ).toBeGreaterThanOrEqual(48);

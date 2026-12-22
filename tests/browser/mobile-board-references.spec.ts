@@ -10,7 +10,7 @@ import {
 } from "vitest";
 import { includeMobile } from "./viewports";
 
-// スマホ縦の画面上部（A1）。決定事項は小さな札だけにして左上の列（200px）に収め、
+// スマホ縦の画面上部（A1）。決定事項は小さな札だけにして、ヒントと「…」と同じ段に横に並べ、
 // 押すと下のシートで全文を読める。シートは上部の列に切り取られず、画面の中に収まる。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;
@@ -46,27 +46,48 @@ describe.skipIf(!includeMobile).each([
   });
 
   test.each(CASES)(
-    "$story で決定事項を札だけにして左上の列に収め、押すとシートで全文を読める",
+    "$story で決定事項を札だけにしてヒントと「…」の間の 1 段に収め、押すとシートで全文を読める",
     async ({ story, labels }) => {
       await page.goto(
         `${origin}/iframe.html?id=room-roomboardview--${story}&viewMode=story`,
       );
       await page.getByTestId("board-context-references").waitFor();
       await page.keyboard.press("Escape");
+      const hint = await page.getByTestId("board-hint-button").boundingBox();
+      const hud = await page.getByTestId("board-control-hud").boundingBox();
+      // 札は横に並べて 1 段に収め、左のヒントにも右の「…」にもかからない。
+      let left = (hint?.x ?? 0) + (hint?.width ?? 0);
       for (const label of labels) {
         const box = await page
           .getByRole("button", { name: label, exact: true })
           .boundingBox();
         expect(box, label).not.toBeNull();
-        // 札は左上の列の幅（200px）に収め、右隣のヒントの欄にかからない。
-        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(220);
-        expect(box?.height ?? 0).toBeLessThanOrEqual(44);
+        if (!box) continue;
+        expect(box.x).toBeGreaterThanOrEqual(left);
+        expect(box.height).toBeLessThanOrEqual(44);
+        expect(box.y).toBeGreaterThanOrEqual(hud?.y ?? 0);
+        expect(box.y + box.height).toBeLessThanOrEqual(
+          (hud?.y ?? 0) + (hud?.height ?? 0),
+        );
+        left = box.x + box.width;
       }
+      expect(left).toBeLessThanOrEqual(hud?.x ?? 0);
 
       for (const label of labels) {
         await page.getByRole("button", { name: label, exact: true }).tap();
         const sheet = page.getByRole("dialog", { name: label });
         await sheet.waitFor();
+        // 付箋は傾けて拡大して見せるので、上の端が本文の欄で切れないようにする。
+        const cut = await sheet
+          .locator('[data-slot="sticky-note"]')
+          .evaluate((note) => {
+            const scroller = note.closest(".overflow-y-auto");
+            return scroller
+              ? scroller.getBoundingClientRect().top -
+                  note.getBoundingClientRect().top
+              : 0;
+          });
+        expect(cut).toBeLessThanOrEqual(0);
         const inside = await sheet.evaluate((element) => {
           const r = element.getBoundingClientRect();
           const close = element.querySelector("button");

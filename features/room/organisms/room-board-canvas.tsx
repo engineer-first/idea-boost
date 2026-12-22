@@ -178,7 +178,9 @@ import { usePenHistory } from "../logic/use-pen-history";
 import { usePenShortcuts } from "../logic/use-pen-shortcuts";
 import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
+import { useRevealDecidedNote } from "../logic/use-reveal-decided-note";
 import { useShapeTool } from "../logic/use-shape-tool";
+import { useTouchInput } from "../logic/use-touch-input";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import { voteBadgePlacementsOnBoard } from "../logic/vote-badge-placement";
 import {
@@ -563,7 +565,7 @@ export type RoomBoardCanvasProps = {
   // 枝の先の書きかけの色（自分の色）。
   branchDraftColor?: NoteColor;
   // 枝の先の書きかけ・たどった付箋が画面の外なら、見えるところまでカメラを寄せる。
-  onRevealBounds?: (bounds: CanvasBounds) => void;
+  onRevealBounds?: (bounds: CanvasBounds, margin?: number) => void;
   // マインドマップで真ん中に置いたテーマの付箋。板に載ったら 1 回だけ、その子の書きかけを出す。
   branchStartNoteId?: string | null;
   // 真ん中の付箋を扱い終えたら（枝を使えず選ばなかったときも）呼ぶ。
@@ -1901,6 +1903,21 @@ export function RoomBoardCanvas({
   // 3-1の書き足し中は3-2/3-3にならないので、広さ操作は常にボードの操作欄に置く。
   // スマホ縦は画面に合わせた広さのまま使い、広さの操作を出さない。
   const isPhoneBoard = usePhoneBoard();
+  // スマホ縦の指では、除外・戻すを長押しのシートだけに置き、付箋の横の札を下の付箋に重ねない。
+  const hidesCandidateAction = useTouchInput(isPhoneBoard);
+  useRevealDecidedNote({
+    enabled: isPhoneBoard,
+    phaseKey:
+      phase.kind === "step" ? `${phase.phase}-${phase.step}` : phase.kind,
+    decidedNoteId: decision?.noteId ?? null,
+    notes: voteBadgeNotes,
+    origin: isIdeaValueFeasibilityMapVisible ? ideaMapWorldPlane : undefined,
+    maxHeight: isIdeaValueFeasibilityMapVisible
+      ? IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT
+      : undefined,
+    placement: decisionPlacement,
+    onRevealBounds,
+  });
   const mapSizeControls =
     isIdeaMapWorkspaceStep && !isPhoneBoard
       ? (ideaMapSizeControls ?? (
@@ -2484,6 +2501,7 @@ export function RoomBoardCanvas({
           permissions.canRestoreNote &&
           note.excluded
         }
+        hidesCandidateAction={hidesCandidateAction}
         candidatePending={pendingCandidateNoteIds.includes(note.id)}
         isDecided={decision?.noteId === note.id}
         decisionPlacement={

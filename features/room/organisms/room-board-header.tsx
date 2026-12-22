@@ -126,6 +126,8 @@ export type RoomBoardHeaderProps = {
   children?: ReactNode;
   /** 先生のヒント。スマホ縦では吹き出しでなく、現在地の右のボタンからシートで出す。 */
   characterMessage?: string | null;
+  /** スマホ縦で、ヒントのシートから「考えるヒント」を開く。無いステップでは渡さない。 */
+  onOpenHelp?: () => void;
   /** 中央のステップの部品の裏からのぞくキャラクター。部品をたたんでいる間・誰かが発表している間は出さない。 */
   stepBarPeek?: ReactNode;
   hasMoveHistory?: boolean;
@@ -245,6 +247,7 @@ export function RoomBoardHeader({
   aiSeatCount = 0,
   hasCastVote = false,
   characterMessage,
+  onOpenHelp,
   stepBarPeek,
   hasMoveHistory = false,
   onOpenFeedback,
@@ -945,7 +948,12 @@ export function RoomBoardHeader({
         className={`pointer-events-none absolute inset-x-3 top-3 ${phoneGaugeOffset} bottom-[7.5rem] z-40 max-[639px]:z-[41] has-[[data-location-open=true]]:z-[60] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-[900px]:grid-cols-[306px_minmax(0,1fr)] max-[639px]:grid-cols-1 max-[639px]:grid-rows-[auto_minmax(0,1fr)] max-[639px]:group-has-[[data-expanded=true]]/board:bottom-[calc(var(--board-private-dock-bottom,7.5rem)+var(--board-private-dock-height,20rem)+0.75rem)] max-[639px]:gap-2 ${isPhaseThreePrivateNoteEntry ? "min-[640px]:bottom-3" : ""} ${hasMoveHistory ? "max-[639px]:bottom-[var(--board-mobile-header-bottom)]" : isSharingStep(phase) ? "max-[639px]:bottom-[16rem]" : "max-[639px]:bottom-[11rem]"}`}
       >
         <div
-          className={`pointer-events-none flex h-full w-full max-w-[360px] min-h-0 min-w-0 flex-col items-start gap-3 min-[900px]:pt-[var(--board-context-top,0px)] min-[900px]:max-[1200px]:max-w-[306px] max-[900px]:min-w-[306px] max-[639px]:relative max-[639px]:grid max-[639px]:grid-cols-[200px_minmax(0,1fr)] max-[639px]:grid-rows-[calc(var(--board-location-height,80px)+50px)_auto] max-[639px]:items-start max-[639px]:max-w-none max-[639px]:min-w-0 max-[639px]:h-auto max-[639px]:max-h-full max-[639px]:gap-2 max-[639px]:overflow-y-auto max-[639px]:has-[[data-location-open=true]]:overflow-visible max-[639px]:overscroll-contain ${
+          className={`pointer-events-none flex h-full w-full max-w-[360px] min-h-0 min-w-0 flex-col items-start gap-3 min-[900px]:pt-[var(--board-context-top,0px)] min-[900px]:max-[1200px]:max-w-[306px] max-[900px]:min-w-[306px] max-[639px]:relative max-[639px]:items-start max-[639px]:max-w-none max-[639px]:min-w-0 max-[639px]:h-auto max-[639px]:gap-2 ${
+            // スマホ縦の上の帯の下は、ヒントと決定事項の札の 1 行だけ。欄の高さが足りなくても隠さない。
+            usesPhoneStepBar
+              ? "max-[639px]:[--board-location-height:0px]"
+              : "max-[639px]:grid max-[639px]:grid-cols-[200px_minmax(0,1fr)] max-[639px]:grid-rows-[calc(var(--board-location-height,80px)+50px)_auto] max-[639px]:max-h-full max-[639px]:overflow-y-auto max-[639px]:has-[[data-location-open=true]]:overflow-visible max-[639px]:overscroll-contain"
+          } ${
             // フリーボードは現在地の札が無く、スマホ縦の欄は空のまま上端に残るため、盤面の操作を吸わせない。
             // スマホ縦の上の帯（案 B）も、欄にはヒントと決定事項の札だけが残るので同じにする。
             phase.kind === "free" || usesPhoneStepBar
@@ -959,7 +967,12 @@ export function RoomBoardHeader({
           <div
             data-phase-transitioning={isPhaseTransitioning || undefined}
             // 動きの始めは静かに隠し、終わりは運んだ物（PhaseTransitionOverlay）と同じ瞬間に入れ替わるよう待たずに出す。
-            className={`w-full min-w-0 shrink-0 max-[640px]:max-w-[306px] max-[639px]:col-start-1 max-[639px]:row-start-1 max-[639px]:row-span-2 max-[639px]:w-[min(306px,calc(100vw-24px))] ${isPhaseTransitioning ? "opacity-0 transition-opacity duration-300 motion-reduce:transition-none" : ""}`}
+            className={`min-w-0 shrink-0 ${
+              // 右端の「…」（42px）の分を空ける。
+              usesPhoneStepBar
+                ? "w-[calc(100%-42px-0.25rem)]"
+                : "w-full max-[640px]:max-w-[306px] max-[639px]:col-start-1 max-[639px]:row-start-1 max-[639px]:row-span-2 max-[639px]:w-[min(306px,calc(100vw-24px))]"
+            } ${isPhaseTransitioning ? "opacity-0 transition-opacity duration-300 motion-reduce:transition-none" : ""}`}
           >
             <BoardContext
               initialDisclosureId={usesIdeaMapViewport ? null : undefined}
@@ -989,6 +1002,7 @@ export function RoomBoardHeader({
                       buttonRef={phoneHintButtonRef}
                       hasGuide={() => stepGuideRef.current?.hasGuide() ?? false}
                       onOpenGuide={(from) => stepGuideRef.current?.open(from)}
+                      onOpenHelp={onOpenHelp}
                     />
                   </>
                 ) : (
@@ -1001,7 +1015,10 @@ export function RoomBoardHeader({
           (children !== null && children !== undefined) ? (
             // フェーズの変わり目の動きの間は、引いた盤面の名前（①課題など）に重ならないよう隠す。動きは足さない。
             <div
-              className={`pointer-events-none flex min-h-0 w-full flex-1 max-[639px]:col-start-2 max-[639px]:row-start-2 max-[639px]:max-h-[140px] max-[639px]:has-[[data-open=true]]:min-h-[140px] max-[639px]:has-[[data-open=false]]:min-h-9 ${isPhaseTransitioning ? "opacity-0" : ""}`}
+              className={`pointer-events-none flex min-h-0 w-full flex-1 max-[639px]:col-start-2 max-[639px]:row-start-2 max-[639px]:max-h-[140px] max-[639px]:has-[[data-open=true]]:min-h-[140px] max-[639px]:has-[[data-open=false]]:min-h-9 ${
+                // スマホ縦は 1 行に収まらないので、閉じた札を出さずヒントのシートから開く。
+                usesPhoneStepBar ? "has-[[data-open=false]]:hidden" : ""
+              } ${isPhaseTransitioning ? "opacity-0" : ""}`}
               data-testid="board-help-slot"
             >
               {children}
@@ -1821,9 +1838,17 @@ export function RoomBoardHeader({
             <div
               data-testid="board-connection-slot"
               // 幅が狭いと中央上部のステップの並びが右へはみ出すため、接続の案内を前面に出す。
-              className={`relative z-[1] ${usesPhoneStepBar ? "max-[639px]:basis-full" : ""} ${
-                isPersonalWritingStep(phase) ? "min-h-[38px] sm:min-h-0" : ""
-              }`}
+              // スマホ縦の個人ステップは、帯の下の 1 行の上に重ねる。段を作らないので、
+              // 出入りしても下の付箋を書く場所は動かず、空のときの余白も残らない。右端の「…」は押せるまま残す。
+              className={
+                usesPhoneStepBar && isPersonalWritingStep(phase)
+                  ? "absolute top-[calc(100%+0.5rem)] right-[calc(42px+0.25rem)] left-0 z-[11]"
+                  : `relative z-[1] ${usesPhoneStepBar ? "max-[639px]:basis-full" : ""} ${
+                      isPersonalWritingStep(phase)
+                        ? "min-h-[38px] sm:min-h-0"
+                        : ""
+                    }`
+              }
             >
               <RoomConnectionNotice
                 returnHref={loginReturnHref}

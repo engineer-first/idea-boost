@@ -2606,6 +2606,44 @@ describe("RoomBoardView", () => {
     );
   });
 
+  it("キーボードでページごと上へずれている間に測っても、マイ付箋エリアの上端は変わらない", () => {
+    // iPhone はキーボードを開いている間、ページごと上へずらす。閉じた後に欄が上の操作へ重ならないようにする。
+    let shift = 0;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        if (this === document.documentElement)
+          return new DOMRect(0, shift, 1280, 800);
+        switch ((this as HTMLElement).dataset?.testid) {
+          case "board-frame":
+            return new DOMRect(0, shift, 1280, 800);
+          case "board-location-slot":
+            return new DOMRect(0, 110 + shift, 200, 40);
+          case "board-control-hud":
+            return new DOMRect(900, 110 + shift, 300, 56);
+          default:
+            return new DOMRect(0, 0, 0, 0);
+        }
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(
+      function (this: HTMLElement) {
+        return ["board-location-slot", "board-control-hud"].includes(
+          this.dataset.testid ?? "",
+        )
+          ? ([this.getBoundingClientRect()] as unknown as DOMRectList)
+          : ([] as unknown as DOMRectList);
+      },
+    );
+    setup({ phase: buildPhaseStep(1, 1) });
+    const root = screen.getByTestId("room-board-view-root");
+    const top = () =>
+      root.style.getPropertyValue("--board-private-expanded-top");
+    expect(top()).toBe("178px");
+    shift = -118;
+    fireEvent(window, new Event("resize"));
+    expect(top()).toBe("178px");
+  });
+
   type PersonalWorkspaceGeometry = {
     contextHeight: number;
     helpPanel: DOMRect | null;
@@ -5290,7 +5328,7 @@ describe("スマホ縦の通知の位置", () => {
     });
   });
 
-  it("上に出すときは、どの幅でもタイマーのゲージの下から始める", async () => {
+  it("上に出すときは、どの幅でもステップの帯の下から始め、閉じるボタンを札の中に置く", async () => {
     mockPhoneWidth();
     const toaster = render(<Toaster />);
     onTestFinished(() => {
@@ -5306,9 +5344,14 @@ describe("スマホ縦の通知の位置", () => {
     await waitFor(() => {
       const list = document.querySelector<HTMLElement>("[data-sonner-toaster]");
       // sonner の 600px 以下用（--mobile-offset-top）と、600〜639px 用（--offset-top）の両方。
-      expect(list?.style.getPropertyValue("--offset-top")).toBe("2.75rem");
+      const belowStepBar =
+        "calc(var(--board-phone-step-bar-bottom, 2.25rem) + 0.5rem)";
+      expect(list?.style.getPropertyValue("--offset-top")).toBe(belowStepBar);
       expect(list?.style.getPropertyValue("--mobile-offset-top")).toBe(
-        "2.75rem",
+        belowStepBar,
+      );
+      expect(list?.style.getPropertyValue("--toast-close-button-start")).toBe(
+        "unset",
       );
     });
   });
@@ -7967,6 +8010,58 @@ describe("スマホ縦の 1-3（選んだ付箋をグループへ移動）", () 
     expect(
       screen.getByRole("dialog", { name: "選んだ付箋" }),
     ).toHaveTextContent("「グループ A」へ動かしました");
+  });
+
+  it("指で引いて動かした付箋ではシートを出さず、タップすると出す", () => {
+    mockPhoneWidth();
+    setup({ phase: buildPhaseStep(3), notes });
+    const surface = getNoteSurface(cardOf("lone"));
+    const pointer = { pointerId: 1, pointerType: "touch", buttons: 1 };
+    fireEvent.pointerDown(surface, { ...pointer, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(surface, { ...pointer, clientX: 60, clientY: 60 });
+    fireEvent.pointerUp(surface, {
+      ...pointer,
+      buttons: 0,
+      clientX: 60,
+      clientY: 60,
+    });
+    expect(screen.queryByRole("dialog", { name: "選んだ付箋" })).toBeNull();
+    clickNote(cardOf("lone"));
+    expect(
+      screen.getByRole("dialog", { name: "選んだ付箋" }),
+    ).toBeInTheDocument();
+  });
+
+  it("スマホ縦の盤面は文字を選ばせず、書く欄の文字だけ選べるようにする。広い幅は変えない", () => {
+    const setPhone = mockSwitchablePhoneWidth(true);
+    setup({ phase: buildPhaseStep(3), notes });
+    const root = screen.getByTestId("room-board-view-root");
+    expect(root).toHaveClass("select-none", "[&_textarea]:select-text");
+    act(() => setPhone(false));
+    expect(root).not.toHaveClass("select-none");
+  });
+
+  it("3-1 の「考えるヒント」は、ヒントのボタンのシートから開く", async () => {
+    mockPhoneWidth();
+    const onOpenChange = vi.fn();
+    setup({
+      phase: buildPhaseStep(1, 3),
+      notes: [],
+      help: {
+        kind: "idea",
+        isOpen: false,
+        tab: "write",
+        onOpenChange,
+        onTabChange: vi.fn(),
+      },
+    });
+    await userEvent.click(screen.getByTestId("board-hint-button"));
+    await userEvent.click(
+      within(screen.getByTestId("board-hint-sheet")).getByRole("button", {
+        name: "考えるヒント",
+      }),
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(true);
   });
 
   it("近くに置ける所が無いときは、指で引いて動かすよう知らせる", async () => {

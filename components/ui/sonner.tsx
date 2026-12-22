@@ -13,6 +13,13 @@ const richTextColors = {
   "--info-text": "var(--ib-color-primary-strong)",
 } as CSSProperties;
 
+// 閉じるボタンの位置。sonner の既定は札の左上の角の外。右の内側・上下の真ん中に寄せる。
+const closeInsideStyle = {
+  "--toast-close-button-start": "unset",
+  "--toast-close-button-end": "0.75rem",
+  "--toast-close-button-transform": "translateY(-50%)",
+} as CSSProperties;
+
 export type ToasterProps = {
   // 位置。既定は右下 (next.js での読みやすさを考慮)
   position?:
@@ -34,6 +41,8 @@ type PositionOverride = {
   position: ToasterPosition;
   // 上に出すときの画面の上端からの余白。画面の上端に固定の部品があるときに渡す。
   offsetTop?: string;
+  // 閉じるボタンを札の右の内側に置く。画面の端まで使う幅で、角からはみ出させない。
+  closeInside?: boolean;
 };
 let positionOverrides: readonly PositionOverride[] = [];
 const positionListeners = new Set<() => void>();
@@ -56,16 +65,16 @@ function setPositionOverrides(next: readonly PositionOverride[]): void {
 // 幅が変わると替え直すので、その画面が積み直されていちばん上になる。
 export function useToasterPosition(
   position: ToasterPosition | null,
-  options: { offsetTop?: string } = {},
+  options: { offsetTop?: string; closeInside?: boolean } = {},
 ): void {
-  const { offsetTop } = options;
+  const { offsetTop, closeInside } = options;
   useEffect(() => {
     if (position === null) return;
-    const entry: PositionOverride = { position, offsetTop };
+    const entry: PositionOverride = { position, offsetTop, closeInside };
     setPositionOverrides([...positionOverrides, entry]);
     return () =>
       setPositionOverrides(positionOverrides.filter((item) => item !== entry));
-  }, [position, offsetTop]);
+  }, [position, offsetTop, closeInside]);
 }
 
 export function Toaster({ position = "bottom-right" }: ToasterProps = {}) {
@@ -83,10 +92,16 @@ export function Toaster({ position = "bottom-right" }: ToasterProps = {}) {
       mobileOffset={
         override?.offsetTop ? { top: override.offsetTop } : undefined
       }
-      style={richTextColors}
+      style={
+        override?.closeInside
+          ? { ...richTextColors, ...closeInsideStyle }
+          : richTextColors
+      }
       // sonner の既定スタイルは shadcn 風に調整
       toastOptions={{
         classNames: {
+          closeButton: override?.closeInside ? "!top-1/2 !size-7" : undefined,
+          content: override?.closeInside ? "pr-9" : undefined,
           toast:
             "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-tool",
           description: "group-[.toast]:text-muted-foreground",

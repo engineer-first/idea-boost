@@ -89,6 +89,9 @@ export function BoardContext({
   // スマホ縦では決定事項を小さな札だけにし、押すと下のシートで全文を読む（A1）。
   // 盤面の上に本文のカードを広げず、付箋の場所を残す。
   const isPhoneBoard = usePhoneBoard();
+  // スマホ縦の上の帯があるときは、ヒントと決定事項の札を帯のすぐ下の 1 行に並べ、
+  // 下の付箋を書く場所・盤面を広く残す。
+  const usesPhoneRow = isPhoneBoard && locationActionOnly === true;
   // アイデアマップの広い幅では、札の帯に見出しと本文を1行で並べる。
   const showsInlineContent = usesIdeaMapViewport && !isPhoneBoard;
   // 開いたシートはステップが変わるか広い幅になったら閉じ、狭い幅へ戻っても勝手に開き直さない。
@@ -126,7 +129,7 @@ export function BoardContext({
     <header
       data-testid="board-context-hud"
       data-hmw-writing={isPhaseStep(phase, 2, 1) || undefined}
-      className="pointer-events-none min-w-0 shrink-0"
+      className={`pointer-events-none min-w-0 shrink-0 ${usesPhoneRow ? "flex h-[50px] items-center gap-1" : ""}`}
     >
       <BoardLocation
         phase={phase}
@@ -157,7 +160,7 @@ export function BoardContext({
       ) : null}
       {disclosures.length > 0 ? (
         <div
-          className={`${styles.references} board-hud pointer-events-auto pt-2 ${isPhoneBoard ? "flex w-[200px] flex-wrap gap-2" : usesIdeaMapViewport ? "grid w-full grid-cols-2 items-stretch gap-2 max-[639px]:grid-cols-1" : "w-[200px] space-y-2"}`}
+          className={`${styles.references} board-hud pointer-events-auto ${usesPhoneRow ? "flex min-w-0 gap-1" : isPhoneBoard ? "flex w-[200px] flex-wrap gap-2 pt-2" : usesIdeaMapViewport ? "grid w-full grid-cols-2 items-stretch gap-2 pt-2 max-[639px]:grid-cols-1" : "w-[200px] space-y-2 pt-2"}`}
           data-layout={usesIdeaMapViewport ? "map-workspace" : "stacked"}
           data-testid="board-context-references"
         >
@@ -238,7 +241,7 @@ export function BoardContext({
                 aria-expanded={isOpen}
                 aria-haspopup={isPhoneBoard ? "dialog" : undefined}
                 aria-controls={isPhoneBoard ? undefined : contentId}
-                className={`flex min-h-9 ${isPhoneBoard ? "w-auto" : "w-full"} cursor-pointer items-center gap-1.5 rounded-lg bg-background px-2 py-1.5 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+                className={`flex min-h-9 ${isPhoneBoard ? "w-auto max-w-full gap-1 px-1.5" : "w-full gap-1.5 px-2"} cursor-pointer items-center rounded-lg bg-background py-1.5 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
                 onClick={
                   isPhoneBoard
                     ? () => setSheetState({ phaseKey, id: disclosure.id })
@@ -320,7 +323,10 @@ export function BoardContext({
                         testId={`board-reference-${disclosure.id}-sheet`}
                         onClose={() => setSheetState(null)}
                       >
-                        <div className="flex justify-center pb-1">{note}</div>
+                        {/* 決定の枠は付箋の外に描くので、上の端が切れないよう空きを取る。 */}
+                        <div className="flex justify-center pt-3 pb-1">
+                          {note}
+                        </div>
                       </BoardSheet>
                     ) : null}
                   </>
