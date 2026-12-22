@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import motion from "./surface-motion.module.css";
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -29,12 +30,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     data-slot="dialog-overlay"
-    className={cn(
-      "fixed inset-0 z-50 bg-black/50 backdrop-blur-sm",
-      "data-[state=open]:animate-in data-[state=open]:fade-in-0",
-      "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
-      className,
-    )}
+    className={cn(motion.backdrop, "fixed inset-0 z-50", className)}
     {...props}
   />
 ));
@@ -54,9 +50,9 @@ const DialogContent = React.forwardRef<
         className={cn(
           // 幅の基準は fixed なので画面の幅。狭い画面でも左右に 1rem ずつ余白を残し、広い画面では max-w-lg で止める。
           "fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2",
-          "gap-4 border border-border bg-card p-6 shadow-tool rounded-xl",
-          "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-          "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          // 縁は暗幕との差で分かる。枠は、色を強制する表示（ハイコントラスト）でだけ見えるよう透明で残す。
+          "gap-4 border border-transparent bg-card p-6 shadow-tool rounded-xl",
+          motion.surface,
           className,
         )}
         {...props}
@@ -147,12 +143,7 @@ const AlertDialogOverlay = React.forwardRef<
   <AlertDialogPrimitive.Overlay
     ref={ref}
     data-slot="alert-dialog-overlay"
-    className={cn(
-      "fixed inset-0 z-50 bg-black/50 backdrop-blur-sm",
-      "data-[state=open]:animate-in data-[state=open]:fade-in-0",
-      "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
-      className,
-    )}
+    className={cn(motion.backdrop, "fixed inset-0 z-50", className)}
     {...props}
   />
 ));
@@ -172,9 +163,9 @@ const AlertDialogContent = React.forwardRef<
       className={cn(
         // 幅の基準は fixed なので画面の幅。狭い画面でも左右に 1rem ずつ余白を残し、広い画面では max-w-lg で止める。
         "fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2",
-        "gap-4 border border-border bg-card p-6 shadow-tool rounded-xl",
-        "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-        "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+        // 縁は暗幕との差で分かる。枠は、色を強制する表示（ハイコントラスト）でだけ見えるよう透明で残す。
+        "gap-4 border border-transparent bg-card p-6 shadow-tool rounded-xl",
+        motion.surface,
         className,
       )}
       {...props}

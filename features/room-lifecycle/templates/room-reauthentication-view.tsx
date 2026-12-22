@@ -35,7 +35,6 @@ export function RoomReauthenticationView({
       }}
     >
       <AlertDialogContent
-        overlayClassName="bg-black/20 backdrop-blur-none"
         className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto rounded-xl p-6"
         onCloseAutoFocus={(event) => {
           if (onClosed) {
