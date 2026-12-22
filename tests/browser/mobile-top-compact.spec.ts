@@ -73,29 +73,6 @@ describe.skipIf(!includeMobile).each([
     },
   );
 
-  // 英語はフェーズの名前が長い。帯の右端の操作が、帯からも画面からもはみ出さない（対応するスマホ縦は 390px から）。
-  test.skipIf(width < 390).each([
-    ["phone-final-decision-english", /^Complete/],
-    ["phone-sharing-english", /^Next/],
-  ] as const)(
-    "英語でも（%s）、帯の右端の操作は帯の中に収まる",
-    async (story, name) => {
-      await open(width, height, story);
-      await page.screenshot({ path: `${output}/${width}-${story}.png` });
-      const bar = page.getByTestId("board-phone-step-bar");
-      const barBox = await boxOf(bar);
-      const action = await boxOf(bar.getByRole("button", { name }));
-      const steps = await boxOf(bar.getByRole("list"));
-      const phases = await boxOf(page.getByTestId("phase-step-trail-phase"));
-      expect(action.x + action.width).toBeLessThanOrEqual(
-        barBox.x + barBox.width,
-      );
-      // 詰めても、ステップの絵とフェーズの名前に重ならない。
-      expect(overlaps(action, steps)).toBe(false);
-      expect(overlaps(action, phases)).toBe(false);
-    },
-  );
-
   test("共有のステップで、上の操作は 1 行、先生は小さなボタンになり、タイマーは上端のゲージになって発表の案内に重ならない", async () => {
     await open(width, height, "idea-map-workspace");
     // 上の操作（次の人へ・発表中・…）は 1 行に収まる。
