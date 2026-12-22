@@ -358,6 +358,32 @@ it("全画面から、横・盤面へ 1 回で移れる", async () => {
   expect(onViewChange).toHaveBeenLastCalledWith("board");
 });
 
+it("全画面で「/」の一覧が開いているときの Esc は一覧だけを閉じ、もう一度押すと全画面を閉じる", async () => {
+  stubTextMeasure();
+  stubPrdApi(prdResponseFixture());
+  const { onViewChange } = renderCard({ view: "full" });
+  const dialog = await screen.findByTestId("prd-card-dialog");
+  const box = await within(dialog).findByRole("textbox", { name: "使う人" });
+  const view = EditorView.findFromDOM(box);
+  if (!view) throw new Error("入力欄がありません");
+  act(() => {
+    view.focus();
+    view.dispatch({
+      changes: { from: 0, insert: "/" },
+      selection: { anchor: 1 },
+      userEvent: "input.type",
+    });
+  });
+  expect(within(dialog).getByRole("listbox")).toBeVisible();
+  fireEvent.keyDown(box, { key: "Escape" });
+  expect(within(dialog).queryByRole("listbox")).toBeNull();
+  expect(onViewChange).not.toHaveBeenCalled();
+  // 打った「/」は文として残る。
+  expect(view.state.doc.toString()).toBe("/");
+  fireEvent.keyDown(box, { key: "Escape" });
+  expect(onViewChange).toHaveBeenCalledWith("board");
+});
+
 it("全画面を開いたボタンから開いて閉じると、そのボタンへフォーカスを戻す", async () => {
   stubPrdApi(prdResponseFixture());
   const { fake, onViewChange, rerender } = renderCard({
