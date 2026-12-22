@@ -19,6 +19,7 @@ import {
   MIND_MAP_MOTION_STYLE,
   useTweenedBoxes,
 } from "../logic/mind-map-motion";
+import { BRANCH_DRAFT_ID } from "../logic/use-branch-drafts";
 import styles from "./board-branches.module.css";
 
 /** 盤面に描いている付箋の位置と大きさ（ふきだし型は本文で幅が変わる）。 */
@@ -108,6 +109,46 @@ export function sidesOf(
   };
 }
 
+/**
+ * 親から子へ伸ばして出す線を選ぶ。伸ばすのは、書きかけを出した時・たたんだ枝を広げた時・いる付箋どうしを
+ * つないだ時・ほかの人が足した時だけ。部屋を開いた時と、自分の書きかけが送信中・届いた付箋へ
+ * 入れ替わる時（線はもう伸びている）は伸ばさない。選んだ線は、消えるまで選んだままにする
+ * （描き直すたびに伸ばし直さない）。
+ */
+function useDrawnLines(
+  childIds: readonly string[],
+  noteIds: readonly string[],
+  entering: ReadonlySet<string> | undefined,
+  enabled: boolean,
+): ReadonlySet<string> {
+  const before = useRef<{
+    lines: ReadonlySet<string>;
+    drawn: ReadonlySet<string>;
+    seen: ReadonlySet<string>;
+  } | null>(null);
+  const last = before.current;
+  const drawn = new Set(
+    enabled && last
+      ? childIds.filter(
+          (id) =>
+            last.drawn.has(id) ||
+            (!last.lines.has(id) &&
+              (id === BRANCH_DRAFT_ID ||
+                last.seen.has(id) ||
+                entering?.has(id))),
+        )
+      : [],
+  );
+  useEffect(() => {
+    before.current = {
+      lines: new Set(childIds),
+      drawn,
+      seen: new Set([...(before.current?.seen ?? []), ...noteIds]),
+    };
+  });
+  return drawn;
+}
+
 // フリーボードの枝の線。盤面（ワールド座標）の層に置き、見えている付箋どうしだけを結ぶ。
 export function BoardBranchLines({
   notes,
@@ -128,7 +169,7 @@ export function BoardBranchLines({
   colorful?: boolean;
   /** 付箋が並び直したら、線も同じ時間をかけて移る（マインドマップ）。 */
   animate?: boolean;
-  /** 新しく出た付箋。その付箋への線を、付箋と一緒にふわっと出す。 */
+  /** 新しく出た付箋（ほかの人が足した・戻した）。その付箋への線を伸ばして出す。 */
   entering?: ReadonlySet<string>;
 }) {
   const shown = useTweenedBoxes(notes, animate);
@@ -161,6 +202,12 @@ export function BoardBranchLines({
       },
     ];
   });
+  const drawn = useDrawnLines(
+    lines.map((line) => line.id),
+    notes.map((note) => note.id),
+    entering,
+    colorful,
+  );
   // 親の付箋の端から結び目までの短い線は、親の伸びる側ごとに 1 本だけ描く（子をたたんでいても描く）。
   // 根は左右の両方に伸びることがある。
   const stems = new Map<string, { id: string; side: Side }>();
@@ -206,14 +253,12 @@ export function BoardBranchLines({
           data-testid="board-branch"
           data-branch-child={line.id}
           data-branch-color={line.color}
-          data-entering={entering?.has(line.id) || undefined}
+          data-drawn={drawn.has(line.id) || undefined}
+          pathLength={1}
           data-dimmed={dimmed === line.id || undefined}
           d={line.d}
           className={styles.line}
-          style={{
-            ...lineColorStyle(line.color),
-            ...(entering?.has(line.id) ? MIND_MAP_MOTION_STYLE : {}),
-          }}
+          style={lineColorStyle(line.color)}
         />
       ))}
     </svg>
@@ -411,6 +456,7 @@ export function BoardBranchToggles({
         const label = isCollapsed ? t("expand", { count }) : t("collapse");
         const side = toggleSide(note.id);
         const edge = edgeOf(note, side);
+        const color = parentColor(colors, branches, note.id);
         return (
           <Hint key={note.id} label={label}>
             <button
@@ -420,20 +466,25 @@ export function BoardBranchToggles({
               className={styles.toggle}
               data-collapsed={isCollapsed}
               data-animate={animate}
+              data-branch-color={color}
               aria-label={label}
               aria-expanded={!isCollapsed}
               style={{
                 left: edge.x + step(side) * BRANCH_KNOT,
                 top: edge.y,
                 zIndex: BRANCH_TOGGLE_Z_INDEX,
-                ...lineColorStyle(parentColor(colors, branches, note.id)),
+                ...lineColorStyle(color),
                 ...(animate ? MIND_MAP_MOTION_STYLE : {}),
               }}
               onPointerEnter={() => hold(note.id)}
               onPointerLeave={() => hold(null)}
               onClick={() => onToggle(note.id)}
             >
-              {isCollapsed ? <span aria-hidden="true">{count}</span> : null}
+              {isCollapsed ? (
+                <span aria-hidden="true">{count}</span>
+              ) : (
+                <span aria-hidden="true" className={styles.minus} />
+              )}
             </button>
           </Hint>
         );

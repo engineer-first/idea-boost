@@ -8,7 +8,7 @@
    真ん中をそろえて線の上に載せる。線と同じ色の縁の小さな丸で、線が途切れて見えないようにする。
    盤面と一緒に拡大縮小する。 */
 .toggle {
-  --toggle-size: 12px;
+  --toggle-size: 16px;
   position: absolute;
   display: grid;
   place-items: center;
@@ -26,17 +26,31 @@
   line-height: 1;
   cursor: pointer;
   pointer-events: auto;
+  transition: scale 120ms ease-out;
+}
+.toggle:active {
+  scale: 0.9;
+}
+/* 開いている枝は「−」。押すとたためることを形で見せる。 */
+.minus {
+  width: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--branch-line, var(--ib-color-line-strong));
+}
+.toggle:hover .minus {
+  background: var(--ib-color-surface);
 }
 /* 盤面と一緒に縮んでも押せるよう、見た目より広く押せる範囲を取る（32px）。
    右は広げすぎない（右隣に＋が来るので、押せる範囲を＋に重ねない）。 */
 .toggle::before {
   content: "";
   position: absolute;
-  inset: -10px -2px -10px -10px;
+  inset: -8px 0 -8px -8px;
 }
 @media (pointer: coarse) {
   .toggle::before {
-    inset: -16px -2px -16px -16px;
+    inset: -14px 0 -14px -14px;
   }
 }
 .toggle:hover {
@@ -44,11 +58,31 @@
 }
 /* たたんだ付箋は、隠れた枚数を線の先の丸に出す。 */
 .toggle[data-collapsed="true"] {
-  --toggle-size: 20px;
+  --toggle-size: 22px;
   padding-inline: 4px;
+  animation: toggle-count 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes toggle-count {
+  from {
+    scale: 0.6;
+  }
 }
 .toggle[data-collapsed="true"]:hover {
   background: var(--ib-color-surface-muted);
+}
+/* 枝の色で塗り、たたんだ所を見つけやすくする。白い字が 4.5:1 に届かない緑（3）と橙（4）、
+   段で色を分けないフリーボードの灰色は、白い丸のまま。 */
+.toggle[data-collapsed="true"]:is(
+  [data-branch-color="1"],
+  [data-branch-color="2"],
+  [data-branch-color="5"],
+  [data-branch-color="6"]
+) {
+  background: var(--branch-line);
+  color: var(--ib-color-surface);
+}
+.toggle[data-collapsed="true"][data-branch-color]:hover {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--branch-line) 25%, transparent);
 }
 .toggle:focus-visible {
   outline: 2px solid var(--ib-color-primary);
@@ -67,7 +101,8 @@
   width: 24px;
   height: 24px;
   padding: 0;
-  transform: translateY(-50%);
+  /* transform で書くと、本番用に固めるとき下の scale と 1 つにまとめられ、scale: 1 に戻しても 0.6 が残る。 */
+  translate: 0 -50%;
   border: 1px solid var(--ib-color-line);
   border-radius: var(--ib-rounded-full);
   background: var(--ib-color-surface);
@@ -75,12 +110,14 @@
   cursor: pointer;
   opacity: 0;
   visibility: hidden;
+  scale: 0.6;
   transition:
     opacity 120ms ease-out 240ms,
+    scale 120ms ease-out 240ms,
     visibility 0s linear 360ms;
 }
-/* 子のある付箋は、たたむボタン（右端から 18px が真ん中・幅 12px。board-branches.tsx の BRANCH_KNOT）の
-   右に 6px 空けて置く。下に置くと、詰めて並ぶ吹き出しではすぐ下の兄弟のたたむボタンと重なる。
+/* 子のある付箋は、たたむボタン（右端から 18px が真ん中・幅 16px。board-branches.tsx の BRANCH_KNOT）の
+   右に 4px 空けて置く。下に置くと、詰めて並ぶ吹き出しではすぐ下の兄弟のたたむボタンと重なる。
    押せる範囲は、たたむボタンの押せる範囲の右端から子の並ぶ所（右端から 72px。自動で並べるとき）までにする。 */
 .grow[data-beside-toggle="true"] {
   left: calc(100% + 30px);
@@ -113,8 +150,10 @@
   color: var(--ib-color-primary);
   opacity: 1;
   visibility: visible;
+  scale: 1;
   transition:
     opacity 120ms ease-out,
+    scale 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
     visibility 0s;
 }
 .grow:hover {
@@ -127,14 +166,17 @@
   :is([data-branch-host]:hover, [data-grow-held]) > .grow {
     opacity: 1;
     visibility: visible;
+    scale: 1;
     transition:
       opacity 120ms ease-out,
+      scale 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
       visibility 0s;
   }
 }
 /* 動きを減らす設定でも、消すのを待つ間（押せるまま残す間。.grow の 240ms＋120ms と同じ）は保つ。 */
 @media (prefers-reduced-motion: reduce) {
   .grow {
+    scale: 1;
     transition: visibility 0s linear 360ms;
   }
   .grow[data-visible="true"],
@@ -148,25 +190,34 @@
     transition: none;
   }
 }
-/* マインドマップで新しく出た付箋への線は、付箋と一緒にふわっと出す。 */
-.line[data-entering] {
-  animation: branch-enter var(--mind-map-fade) var(--mind-map-ease) both;
+/* マインドマップで足した枝・広げた枝は、線を親から子へ伸ばして出す。伸びるのは出た時の 1 回だけ
+   （board-branches.tsx の useDrawnLines が選ぶ）。path の pathLength は 1。 */
+.line[data-drawn] {
+  animation: branch-draw 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@keyframes branch-enter {
+@keyframes branch-draw {
   from {
-    opacity: 0;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
   }
 }
 /* 並びが変わったら、たたむボタンも付箋と同じ時間をかけて移る。 */
 .toggle[data-animate="true"] {
   transition:
     left var(--mind-map-move) var(--mind-map-ease),
-    top var(--mind-map-move) var(--mind-map-ease);
+    top var(--mind-map-move) var(--mind-map-ease),
+    scale 120ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .line[data-entering] {
+  .line[data-drawn],
+  .toggle[data-collapsed="true"] {
     animation: none;
   }
+  .toggle,
   .toggle[data-animate="true"] {
     transition: none;
   }
