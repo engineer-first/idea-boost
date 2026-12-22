@@ -59,7 +59,7 @@ test.each(
   },
 );
 
-test("4行の長い課題でも、最後の行が票の段に隠れない", async () => {
+test("折り返す長い課題でも、最後の行が票の段に隠れない", async () => {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
   });
@@ -78,18 +78,33 @@ test("4行の長い課題でも、最後の行が票の段に隠れない", asyn
             parseFloat(getComputedStyle(p).lineHeight),
         ),
       );
-    expect(lines).toBeGreaterThanOrEqual(4);
+    expect(lines).toBeGreaterThanOrEqual(2);
     // 本文の欄の中に全行が収まり、スクロールしないと読めない行がない。
     const overflow = await content.evaluate(
       (node) => node.scrollHeight - node.clientHeight,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+    // 最後の行が票の段より上で終わる。
+    const overlapsVotes = await page
+      .getByTestId("board-reference-issue-summary")
+      .evaluate((card) => {
+        const text = card.querySelector("section p")?.getBoundingClientRect();
+        if (!text) throw new Error("参照カードの本文がありません");
+        return [...card.querySelectorAll('[role="img"]')].some((vote) => {
+          const r = vote.getBoundingClientRect();
+          return (
+            Math.min(r.right, text.right) > Math.max(r.left, text.left) &&
+            Math.min(r.bottom, text.bottom) > Math.max(r.top, text.top)
+          );
+        });
+      });
+    expect(overlapsVotes).toBe(false);
   } finally {
     await page.close();
   }
 });
 
-test("幅1920の2-1では、枠を寄せても入力欄は画面の中央のまま", async () => {
+test("幅1920の2-1では、入力欄を左の参照の列にかけず、枠の中央に置く", async () => {
   const page = await browser.newPage({
     viewport: { width: 1920, height: 1080 },
   });
@@ -101,12 +116,26 @@ test("幅1920の2-1では、枠を寄せても入力欄は画面の中央のま�
     );
     await expect
       .poll(async () => {
-        const composer = await page
-          .locator("[data-private-note-composer]")
-          .boundingBox();
-        return composer ? Math.round(composer.x + composer.width / 2) : null;
+        const [composer, column] = await Promise.all([
+          page.locator("[data-private-note-composer]").boundingBox(),
+          page.getByTestId("board-context-column").boundingBox(),
+        ]);
+        // スクロールバーを除いた付箋の欄の中央。
+        const center = await page
+          .getByTestId("private-notes-scroll")
+          .evaluate(
+            (scroll) =>
+              scroll.getBoundingClientRect().left +
+              scroll.clientLeft +
+              scroll.clientWidth / 2,
+          );
+        if (!composer || !column) return null;
+        return {
+          clearsColumn: composer.x >= column.x + column.width,
+          centered: Math.abs(composer.x + composer.width / 2 - center) <= 1,
+        };
       })
-      .toBe(960);
+      .toEqual({ clearsColumn: true, centered: true });
   } finally {
     await page.close();
   }

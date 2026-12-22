@@ -205,6 +205,18 @@ export const Phase2Step1FewNotes: Story = {
     },
   },
 };
+export const Phase2Step1NoNotes: Story = {
+  ...Phase2Step1FewNotes,
+  name: "問いの下書きなし・例の付箋",
+  args: {
+    ...Phase2Step1FewNotes.args,
+    interactions: {
+      ...boardMeta.args.interactions,
+      ...Phase2Step1.args?.interactions,
+      privateNotes: [],
+    },
+  },
+};
 export const Phase2Step1EightNotes: Story = {
   ...Phase2Step1FewNotes,
   name: "問いの下書き8枚",

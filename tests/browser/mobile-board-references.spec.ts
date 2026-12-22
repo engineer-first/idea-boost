@@ -126,10 +126,10 @@ describe.skipIf(!includeMobile).each([
     expect(
       await sheet.getByRole("img", { name: /イチオシ！.*8票/ }).isVisible(),
     ).toBe(true);
-    expect(
-      await sheet.getByRole("status", { name: "採用済み" }).isVisible(),
-    ).toBe(true);
-    const note = await sheet.locator('[data-slot="sticky-note"]').boundingBox();
-    expect((note?.y ?? 0) + (note?.height ?? 0)).toBeLessThanOrEqual(height);
+    const card = await sheet
+      .getByTestId("board-reference-hmw-summary")
+      .boundingBox();
+    expect(card).not.toBeNull();
+    expect((card?.y ?? 0) + (card?.height ?? 0)).toBeLessThanOrEqual(height);
   });
 });

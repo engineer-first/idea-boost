@@ -133,7 +133,7 @@ for (const phase of [2, 3]) {
   });
 }
 
-// 2-1 の 1280・1440 は参照情報を避けて列が5つ入らない。1-1 と 1920 は5列が入る。
+// 2-1 は入力欄と同じ幅（最大4列）で並び、1-1 は5列まで並ぶ。
 for (const { step, viewport } of [
   { step: "2-1", viewport: { width: 1280, height: 800 } },
   { step: "2-1", viewport: { width: 1440, height: 900 } },
@@ -180,6 +180,105 @@ for (const { step, viewport } of [
       Math.abs((layout?.leftSpace ?? 0) - (layout?.rightSpace ?? 0)),
     ).toBeLessThanOrEqual(2);
     expect(layout?.centerGap).toBeLessThanOrEqual(2);
+  });
+}
+
+// 2-1・3-1 は 1-1 と同じく「書く欄」を主役にする。左の参照の列は欄の外に置き、
+// 欄の中に参照を避けた空白を残さない。入力欄の左右の端と付箋の並びの端をそろえる（#2054）。
+// iPad 縦では参照の列の右に付箋が1列しか入らない。入力欄を付箋1枚の幅まで狭めず、
+// 付箋は入力欄の左端から並べる。
+for (const step of ["2-1", "3-1"]) {
+  test(`768×1024・${step}: 付箋が1列でも入力欄を狭めず、付箋を入力欄の左端から並べる`, async () => {
+    page = await browser.newPage({ viewport: { width: 768, height: 1024 } });
+    const [phase, phaseStep] = step.split("-");
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardlayout--phase-${phase}-step-${phaseStep}&viewMode=story`,
+    );
+    await page.getByTestId("private-notes-list").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+
+    const layout = await page.evaluate(() => {
+      const composer = document
+        .querySelector('[data-private-note-composer="true"]')
+        ?.parentElement?.getBoundingClientRect();
+      const note = document
+        .querySelector('[data-testid="private-notes-list"] > *')
+        ?.getBoundingClientRect();
+      if (!composer || !note) return null;
+      return {
+        widthRatio: composer.width / note.width,
+        startGap: Math.abs(composer.left - note.left),
+      };
+    });
+
+    expect(layout).not.toBeNull();
+    expect(layout?.widthRatio).toBeGreaterThan(1.5);
+    expect(layout?.startGap).toBeLessThanOrEqual(2);
+  });
+}
+
+for (const { step, story, items, viewport } of [
+  { step: "2-1", viewport: { width: 1024, height: 768 } },
+  { step: "2-1", viewport: { width: 1440, height: 900 } },
+  // 書く前は付箋の代わりに例の付箋が並ぶ。例も入力欄の端から並べる。
+  {
+    step: "2-1",
+    story: "phase-2-step-1-no-notes",
+    items: '[data-testid^="example-note-"]',
+    viewport: { width: 1440, height: 900 },
+  },
+  { step: "3-1", viewport: { width: 1280, height: 800 } },
+  { step: "3-1", viewport: { width: 1920, height: 1080 } },
+]) {
+  const [phase, phaseStep] = step.split("-");
+  const storyId = story ?? `phase-${phase}-step-${phaseStep}`;
+  test(`${viewport.width}×${viewport.height}・${storyId}: 入力欄の端から付箋が並び、欄が参照の列の右から始まる`, async () => {
+    page = await browser.newPage({ viewport });
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardlayout--${storyId}&viewMode=story`,
+    );
+    await page.addStyleTag({ content: "::-webkit-scrollbar { width: 15px; }" });
+    const itemSelector = items ?? '[data-testid="private-notes-list"] > *';
+    await page.locator(itemSelector).first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+
+    const layout = await page.evaluate((itemSelector) => {
+      const bounds = (selector: string) =>
+        document.querySelector(selector)?.getBoundingClientRect() ?? null;
+      const workspace = bounds('[data-testid="private-notes-workspace"]');
+      const column = bounds('[data-testid="board-context-column"]');
+      const composer = document
+        .querySelector('[data-private-note-composer="true"]')
+        ?.parentElement?.getBoundingClientRect();
+      const notes = Array.from(
+        document.querySelectorAll(itemSelector),
+        (child) => child.getBoundingClientRect(),
+      );
+      if (!workspace || !column || !composer || notes.length === 0) return null;
+      const firstRowTop = Math.min(...notes.map((note) => note.top));
+      const firstRow = notes.filter((note) => note.top === firstRowTop);
+      return {
+        startGap: Math.abs(
+          composer.left - Math.min(...firstRow.map((note) => note.left)),
+        ),
+        endGap: Math.abs(
+          composer.right - Math.max(...firstRow.map((note) => note.right)),
+        ),
+        leadingSpace: composer.left - workspace.left,
+        overlapsColumn: workspace.left < column.right,
+      };
+    }, itemSelector);
+
+    expect(layout).not.toBeNull();
+    expect(layout?.startGap).toBeLessThanOrEqual(2);
+    // 例の付箋は1行を埋めないので、右端は付箋で1行目が埋まる story だけで測る。
+    if (!items) expect(layout?.endGap).toBeLessThanOrEqual(2);
+    expect(layout?.overlapsColumn).toBe(false);
+    // 欄の左の余白は付箋1列分（200px）より狭い。参照を避けた空白を欄の中に残さない。
+    expect(layout?.leadingSpace).toBeLessThan(200);
+    await page.screenshot({
+      path: `${output}/${viewport.width}x${viewport.height}-${storyId}-alignment.png`,
+    });
   });
 }
 
