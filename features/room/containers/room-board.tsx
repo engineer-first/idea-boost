@@ -37,7 +37,9 @@ import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   isPersonalWritingStep,
   isPhaseStep,
+  isResultStep,
   isSharingStep,
+  isVotingStep,
   type RoomPhase,
 } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
@@ -128,6 +130,7 @@ import { useCursorPresence } from "../logic/use-cursor-presence";
 import { useDecidedCard } from "../logic/use-decided-card";
 import { useDemoAnalyticsMark } from "../logic/use-demo-analytics-mark";
 import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
+import { useDemoSamplesWriting } from "../logic/use-demo-samples-writing";
 import { useFirstNoteAnalytics } from "../logic/use-first-note-analytics";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import { useFreeBoardRewrite } from "../logic/use-free-board-rewrite";
@@ -151,7 +154,8 @@ import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
-import { useSoloDemo, useSoloDemoFill } from "../logic/use-solo-demo";
+import { useSoloDemo } from "../logic/use-solo-demo";
+import { useSoloDemoTurn } from "../logic/use-solo-demo-turn";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
 import { useTrailGather } from "../logic/use-trail-gather";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
@@ -174,6 +178,7 @@ import {
 import { DecisionCelebration } from "../molecules/decision-celebration";
 import { DemoAgainBar } from "../molecules/demo-again-bar";
 import { DemoBar } from "../molecules/demo-bar";
+import { DemoBoardFrame } from "../molecules/demo-board-frame";
 import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
@@ -1065,13 +1070,31 @@ export function RoomBoard({
   };
   // 1 人で見るデモでは見本が自動で入り、押すのは「次へ」だけにする。
   const soloDemo = useSoloDemo(roomState.continuation?.originRoomId ?? roomId);
-  const fillsDemo = useSoloDemoFill({
+  const demoTurn = useSoloDemoTurn({
     solo: soloDemo && showsDemoBar,
+    // 課題と問いは今までどおり見本で進め、アイデアだけ自分で投票して決める。
+    ownTurn:
+      roomState.phase.kind === "step" &&
+      roomState.phase.phase === 3 &&
+      (isVotingStep(roomState.phase) || isResultStep(roomState.phase)),
+    votes: notes.notes.reduce(
+      (sum, { dotVotes }) =>
+        sum + dotVotes.subjective.ownCount + dotVotes.objective.ownCount,
+      0,
+    ),
     action: demoAction,
     disabled: demoActionDisabled,
     phaseRevision: roomState.phaseRevision,
     onFill: () => handleDemoAction("fill"),
   });
+  const fillsDemo = demoTurn.filling && !demoTurn.ownTurn;
+  const demoBoardRef = useRef<HTMLDivElement>(null);
+  const demoSamplesWriting = useDemoSamplesWriting({
+    writing: soloDemo && showsDemoBar && isPersonalWritingStep(roomState.phase),
+    filling: demoTurn.filling,
+    boardRef: demoBoardRef,
+  });
+  const demoLeadsNext = showsDemoBar && demoAction !== null;
 
   // 予告を取り消す。誰が止めたかはサーバーが配らないので、自分で止めたことは手元で覚える。
   const currentAdvanceNotice = roomState.advanceNotice.notice;
@@ -2827,7 +2850,12 @@ export function RoomBoard({
       <StepGuideAutoOpenContext
         value={demo === undefined ? "wait" : demo ? "skip" : "open"}
       >
-        <div
+        <DemoBoardFrame
+          boardRef={demoBoardRef}
+          leadsNext={demoLeadsNext}
+          autoHoldVote={soloDemo && showsDemoBar}
+          writingSamples={demoSamplesWriting}
+          onTouch={demoTurn.touch}
           className={`flex h-full min-h-0 flex-col ${showsDemoBar ? (demo?.isFacilitator ? "max-[639px]:[--demo-bar-height:85px]" : "max-[639px]:[--demo-bar-height:65px]") : ""}`}
         >
           {demo && showsDemoBar ? (
@@ -2835,6 +2863,7 @@ export function RoomBoard({
               action={fillsDemo ? "next" : demoAction}
               disabled={demoActionDisabled || fillsDemo}
               onAction={handleDemoAction}
+              quiet={demoTurn.ownTurn}
               inviteUrl={
                 demo.isFacilitator && !soloDemo
                   ? withDemoLinkMark(inviteUrl)
@@ -3328,7 +3357,7 @@ export function RoomBoard({
               isLeaving={isLeaving}
             />
           </div>
-        </div>
+        </DemoBoardFrame>
       </StepGuideAutoOpenContext>
       <NoteDraftRecovery items={drafts.recoveries} />
       {/* スマホ縦には ⌘V で貼る操作が無いので、貼る場所の案内は出さない（欄の一文で「画像」へ案内する）。 */}

@@ -10032,6 +10032,25 @@ describe("1 人で見るデモの盤面", () => {
     expect(fills(socket)).toBe(1);
   });
 
+  it("アイデアの投票は、触らなければ 6 秒待ってから見本を入れる。待つ間の「見本を入れる」は目立たせない", () => {
+    vi.useFakeTimers();
+    rememberSoloDemoRoom(ROOM_ID);
+    const { socket } = connectWithSnapshot([], {
+      demo,
+      phase: { kind: "step", phase: 3, step: 4 },
+    });
+    const button = screen.getByTestId("demo-action");
+    expect(button).toHaveTextContent("見本を入れる");
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute("data-variant", "outline");
+    act(() => vi.advanceTimersByTime(5_000));
+    fireEvent.pointerDown(screen.getByTestId("room-board-view-root"));
+    act(() => vi.advanceTimersByTime(7_000));
+    expect(fills(socket)).toBe(0);
+    act(() => vi.advanceTimersByTime(1_500));
+    expect(fills(socket)).toBe(1);
+  });
+
   it("展示のデモは、今までどおり自分で見本を入れ、QR も出す", () => {
     vi.useFakeTimers();
     const { socket } = connectWithSnapshot([], { demo });

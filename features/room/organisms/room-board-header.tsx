@@ -88,6 +88,7 @@ import {
 import { BoardContext } from "../molecules/board-context";
 import { BoardFailureNotice } from "../molecules/board-failure-notice";
 import { BoardHintButton } from "../molecules/board-hint-button";
+import { useDemoLeadsNext } from "../molecules/demo-bar-context";
 import {
   type FreeBoardDecideProps,
   type FreeBoardGroupingProps,
@@ -724,6 +725,8 @@ export function RoomBoardHeader({
   // フリーボードは工程が無いので、アイデアを決めたらいつでも右上から完了できる。
   const showsFinalCompletion =
     completesHere || (phase.kind === "free" && hasFinalDecision);
+  const demoLeadsNext = useDemoLeadsNext();
+  const finalCompletionTone = demoLeadsNext ? "" : styles.finalCompletion;
   const finalCompletionControl = (appearance: "band" | "label") =>
     outcomePublished && hasFinalDecision ? (
       <Button
@@ -743,8 +746,8 @@ export function RoomBoardHeader({
         type="button"
         className={
           appearance === "band"
-            ? `h-10 shrink-0 gap-1.5 rounded-full pr-4 pl-3 text-sm font-bold ${styles.finalCompletion}`
-            : `text-sm h-10 shrink-0 gap-1.5 px-3 font-bold max-[900px]:px-2 max-[639px]:w-[116px] max-[639px]:whitespace-normal max-[639px]:leading-tight ${styles.finalCompletion}`
+            ? `h-10 shrink-0 gap-1.5 rounded-full pr-4 pl-3 text-sm font-bold ${finalCompletionTone}`
+            : `text-sm h-10 shrink-0 gap-1.5 px-3 font-bold max-[900px]:px-2 max-[639px]:w-[116px] max-[639px]:whitespace-normal max-[639px]:leading-tight ${finalCompletionTone}`
         }
         // 通信が戻るのを待つ間は、矢印と同じく「再接続中…」と出す。
         aria-label={
@@ -752,6 +755,7 @@ export function RoomBoardHeader({
             ? t("publishOutcome")
             : undefined
         }
+        variant={demoLeadsNext ? "outline" : "default"}
         data-final-completion="true"
         disabled={!canPublishOutcome}
         onClick={onPublishOutcome}

@@ -1,5 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
-import { useId } from "react";
+import { useContext, useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { DOT_VOTE_LIMITS, type DotVoteKind } from "@/contracts/room-protocol";
@@ -12,6 +12,7 @@ import {
   dotVoteLabels,
   dotVoteRemainingLabel,
 } from "../logic/dot-vote";
+import { DotVoteAutoHoldContext } from "./dot-vote-auto-hold-context";
 import { DotVoteStickerImage } from "./dot-vote-sticker";
 
 type DotVotePaletteViewProps = {
@@ -147,6 +148,20 @@ export function DotVotePaletteView({
   const locale = useLocale() === "en" ? "en" : "ja";
   const t = useTranslations("app.boardVote");
   const paletteId = useId();
+  // 1 人で見るデモでは、付箋を押すだけで票が入るよう、イチオシを持った状態から始める。
+  const autoHold = useContext(DotVoteAutoHoldContext);
+  const autoHeldRef = useRef(false);
+  const firstStickerRef = useRef<HTMLButtonElement>(null);
+  const canAutoHold =
+    autoHold &&
+    !disabled &&
+    !interactionBlocked &&
+    voteRemaining.subjective > 0;
+  useEffect(() => {
+    if (!canAutoHold || autoHeldRef.current) return;
+    autoHeldRef.current = true;
+    if (selectedKind === null) firstStickerRef.current?.click();
+  }, [canAutoHold, selectedKind]);
   const activeSelectedKind =
     selectedKind !== null &&
     voteRemaining[selectedKind] > 0 &&
@@ -199,6 +214,7 @@ export function DotVotePaletteView({
           return (
             <Button
               key={kind}
+              ref={kind === "subjective" ? firstStickerRef : undefined}
               type="button"
               aria-label={dotVoteRemainingLabel(
                 kind,

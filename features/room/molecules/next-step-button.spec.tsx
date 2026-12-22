@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { DemoLeadsNextContext } from "./demo-bar-context";
 import { NextStepButton } from "./next-step-button";
 
 function setup(overrides: Partial<Parameters<typeof NextStepButton>[0]> = {}) {
@@ -49,6 +50,30 @@ describe("NextStepButton", () => {
       screen.getByRole("button", { name: "次のステップへ" }),
     ).toHaveAttribute("data-emphasized", "true");
   });
+
+  it.each(["label", "arrow"] as const)(
+    "デモの帯に次へのボタンが出ている間は、%s を無彩色にし、押せるままにする",
+    (appearance) => {
+      const onPress = vi.fn();
+      const button = () =>
+        screen.getByRole("button", { name: "次のステップへ" });
+      const view = render(
+        <DemoLeadsNextContext value>
+          <NextStepButton
+            disabled={false}
+            appearance={appearance}
+            onPress={onPress}
+          />
+        </DemoLeadsNextContext>,
+      );
+      expect(button()).toHaveAttribute("data-variant", "outline");
+      fireEvent.click(button());
+      expect(onPress).toHaveBeenCalledOnce();
+      view.unmount();
+      setup({ appearance });
+      expect(button()).toHaveAttribute("data-variant", "default");
+    },
+  );
 
   it("押せない間は強調しない", () => {
     setup({ emphasized: true, disabled: true });

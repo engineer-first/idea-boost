@@ -9,6 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import type { DemoAction } from "../logic/demo-step";
+import styles from "./demo-bar.module.css";
 import { DemoInviteQr } from "./demo-invite-qr";
 import { DemoSampleMark } from "./demo-sample-mark";
 
@@ -17,6 +18,8 @@ export type DemoBarProps = {
   action: DemoAction | null;
   disabled: boolean;
   onAction: (action: DemoAction) => void;
+  // 自分で押す番の間は、盤面の付箋より目立たせない。
+  quiet?: boolean;
   // 進行役の画面だけに出す、参加の QR。
   inviteUrl?: string;
 };
@@ -27,17 +30,19 @@ export function DemoBar({
   action,
   disabled,
   onAction,
+  quiet = false,
   inviteUrl,
 }: DemoBarProps) {
   const t = useTranslations("app.demoRoom");
   return (
     <section
       aria-label={t("barLabel")}
+      data-demo-bar
       // スマホ縦は画面のいちばん上にタイマーの帯が固定で出るので、その高さを空ける。
-      className="flex shrink-0 items-center justify-end gap-3 border-b border-border bg-card px-3 py-1 max-[639px]:h-[var(--demo-bar-height)] max-[639px]:pt-9"
+      className={`flex shrink-0 items-center justify-end gap-3 border-b border-border bg-card px-3 py-1 max-[639px]:h-[var(--demo-bar-height)] max-[639px]:pt-9 ${styles.bar}`}
     >
       <DemoSampleMark />
-      <div className="flex items-center gap-2">
+      <div className={`flex items-center gap-2 ${styles.actions}`}>
         {inviteUrl ? (
           <Popover>
             <PopoverTrigger asChild>
@@ -62,7 +67,9 @@ export function DemoBar({
         {action ? (
           <Button
             type="button"
-            className="h-11 min-w-40 px-5 text-base"
+            variant={quiet ? "outline" : "default"}
+            className={`h-11 px-5 text-base ${styles.next}`}
+            data-lead={!quiet}
             disabled={disabled}
             onClick={() => onAction(action)}
             data-testid="demo-action"

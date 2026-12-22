@@ -40,6 +40,17 @@ export const Publish: Story = { args: { action: "publish" } };
 
 export const Waiting: Story = { args: { action: "next", disabled: true } };
 
+// 自分で投票・決定する番の間は、盤面の付箋より目立たせない。
+export const OwnTurn: Story = {
+  args: { action: "fill", quiet: true },
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "見本を入れる" }),
+    );
+    await expect(args.onAction).toHaveBeenCalledWith("fill");
+  },
+};
+
 // 来た人の画面には、見本の印だけを出す。
 export const Visitor: Story = {
   args: { action: null, inviteUrl: undefined },
