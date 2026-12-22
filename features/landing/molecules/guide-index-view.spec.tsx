@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { GUIDES } from "../logic/guide-content";
+import { GUIDE_UI, GUIDES } from "../logic/guide-content";
 import { getIndexVideos } from "../logic/team-videos";
 import { GuideIndexView } from "./guide-index-view";
 
@@ -50,7 +50,17 @@ it("英語の一覧にも動画を並べ、英語の見出しをつける", () =
 
 it("一覧を開いた人も、上の帯からログインを経てホームへ進み無料で始められる", () => {
   render(<GuideIndexView locale="en" />);
-  const start = screen.getByRole("link", { name: "Start for free" });
+  const [start] = screen.getAllByRole("link", { name: "Start for free" });
   expect(start).toHaveAttribute("href", "/login?next=%2Fhome");
   expect(start).toHaveAttribute("data-analytics-cta", "guide-header");
+});
+
+it("一覧を見終えた所にも、何のアプリかの一文と始めるボタンがある", () => {
+  render(<GuideIndexView locale="ja" />);
+  const start = screen.getAllByRole("link", { name: "無料で始める" }).at(-1);
+  expect(start).toHaveAttribute("href", "/login?next=%2Fhome");
+  expect(start).toHaveAttribute("data-analytics-cta", "guide-index-start");
+  expect(start?.previousElementSibling).toHaveTextContent(
+    GUIDE_UI.ja.start.description,
+  );
 });
