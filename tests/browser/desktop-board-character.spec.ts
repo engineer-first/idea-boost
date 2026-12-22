@@ -161,6 +161,46 @@ describe.each(sizes([1280, 800], [1180, 820], [1024, 768]))(
   },
 );
 
+// 番が来た知らせ（board-alert）と発表者の帯が同時に動くと、どちらを読むか迷う。
+test("盤面の知らせが出ている間、発表者の帯の中は動かず、消えた後も出し直さない", async () => {
+  await page.goto(
+    `${origin}/iframe.html?id=room-roomboardview--guide-phase-2-step-2-sharing&viewMode=story`,
+  );
+  await page.getByTestId("board-control-hud").waitFor();
+  await page.keyboard.press("Escape");
+  const presenter = page.getByTestId("sharing-current-presenter");
+  await presenter.locator('[role="status"] > span').first().waitFor();
+  const durations = () =>
+    presenter.evaluate((element) =>
+      [...element.querySelectorAll('[role="status"] > span')]
+        .map((line) => getComputedStyle(line))
+        .filter((style) => style.animationName !== "none")
+        .map((style) => style.animationDuration),
+    );
+  expect(await durations()).toContain("0.16s");
+  // 印は、知らせが出ている間だけ board-alert.tsx が盤面の根元に付ける。
+  const toggle = (on: boolean) =>
+    page.getByTestId("board-header-row").evaluate((header, visible) => {
+      header.parentElement?.toggleAttribute(
+        "data-board-alert-visible",
+        visible,
+      );
+    }, on);
+  await toggle(true);
+  expect(new Set(await durations())).toEqual(new Set(["0.001s"]));
+  // 知らせは 2.5 秒出る。帯の動き（0.16〜0.22 秒）より長く待ってから消す。
+  await page.waitForTimeout(400);
+  await toggle(false);
+  expect(
+    await presenter.evaluate(
+      (element) =>
+        element
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation.playState === "running").length,
+    ),
+  ).toBe(0);
+});
+
 // 押し間違えた「次の人へ」を戻せるのは短い間だけ。次の人の接続が切れていても、戻す操作を隠さない。
 describe.each(sizes([1280, 800], [1024, 768], [900, 768]))(
   "%i×%i",
