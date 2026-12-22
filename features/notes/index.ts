@@ -11,6 +11,7 @@ export {
   DEFAULT_DECIDED_NOTE_PLACEMENT,
   decidedNoteFootprint,
   decidedNotePlacementOnBoard,
+  groupNameLabelRect,
 } from "./logic/decided-note-placement";
 export type { Note } from "./logic/notes-reducer";
 export { useDeleteUndo } from "./logic/use-delete-undo";
