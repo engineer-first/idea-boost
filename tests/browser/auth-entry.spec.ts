@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 import { describe, expect, test } from "vitest";
-import { includeMobile } from "./viewports";
+import { byViewport, includeMobile } from "./viewports";
 
 const storybook = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 const app = process.env.AUTH_APP_TEST_URL;
@@ -124,6 +124,58 @@ test("ログイン方法をキーボードで選ぶと名前入力へ直接進�
     await browser.close();
   }
 });
+
+test.each(
+  byViewport({ width: 1440, height: 800 }, { width: 390, height: 664 }),
+)(
+  "$width × $height で名前の入力へ進んで戻っても、ロゴの位置が動かず、失敗の文が出ても押す所まで届く",
+  async ({ width, height }) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width, height },
+        reducedMotion: "reduce",
+      });
+      for (const story of ["from-invite", "guest-disabled", "default"]) {
+        await page.goto(
+          `${storybook}/iframe.html?id=auth-logincard--${story}&viewMode=story`,
+        );
+        const logo = page.getByRole("heading", { level: 1 });
+        await logo.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const top = async () => (await logo.boundingBox())?.y;
+        const before = await top();
+        const main = page.getByRole("main");
+        expect(
+          await main.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBe(0);
+        const guest = page.getByRole("button", { name: "ゲストではじめる" });
+        if (story === "guest-disabled") {
+          expect(await guest.count()).toBe(0);
+          continue;
+        }
+        await guest.click();
+        await page.getByRole("button", { name: "戻る" }).waitFor();
+        expect(await top()).toBe(before);
+        await page.getByRole("button", { name: "戻る" }).click();
+        await guest.waitFor();
+        expect(await top()).toBe(before);
+      }
+      await page.goto(
+        `${storybook}/iframe.html?id=auth-logincard--guest-name-error&viewMode=story`,
+      );
+      const about = page.getByRole("link", { name: "Idea Boostとは？" });
+      await page.getByRole("alert").waitFor();
+      await about.scrollIntoViewIfNeeded();
+      const box = await about.boundingBox();
+      expect((box?.y ?? Number.NaN) + (box?.height ?? 0)).toBeLessThanOrEqual(
+        height,
+      );
+    } finally {
+      await browser.close();
+    }
+  },
+);
 
 // CIのStorybook検証と実Worker/Next検証を区別し、後者は専用dev:verifyのURL指定時だけ実行する。
 // dev:verifyへの準備操作は新しい検証ルームだけを作り、通常DBや既存ルームを変更しない。

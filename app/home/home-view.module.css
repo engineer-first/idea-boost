@@ -174,12 +174,8 @@
   .art {
     position: fixed;
     background-color: var(--ib-color-canvas);
-    background-image: radial-gradient(
-      circle at 1px 1px,
-      color-mix(in srgb, var(--ib-color-ink) 18%, transparent) 1px,
-      transparent 1.5px
-    );
-    background-size: 24px 24px;
+    background-image: var(--board-ground-dots);
+    background-size: var(--board-ground-size);
   }
   .art::before,
   .art::after {

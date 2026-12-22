@@ -79,10 +79,24 @@
   --radius: var(--ib-rounded-lg);
   /* design.md CLI v0.4.0は影をexportできないため、道具の影はここを正本にする。 */
   --elevation-tool: 0 8px 24px rgb(from var(--ib-color-ink) r g b / 8%);
+  /* 盤面と同じ点々の地。ホームの PC の幅と入口の画面（ログイン・名前の入力）で使う。文字を読む画面なので
+     盤面（canvas-camera）より色だけ薄い。Tailwind は bg-board-ground、CSS Modules はこの変数を使う。 */
+  --board-ground-dots: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in srgb, var(--ib-color-ink) 18%, transparent) 1px,
+    transparent 1.5px
+  );
+  --board-ground-size: 24px 24px;
   /* 本文の書体。文言の文字だけの Noto を先に、無い文字（付箋の本文など）は Google Fonts の Noto で描く。 */
   --font-body:
     var(--font-noto-sans-jp-site, "Noto Sans JP"),
     var(--font-noto-sans-jp, ui-sans-serif, system-ui, sans-serif);
+}
+
+@utility bg-board-ground {
+  background-color: var(--ib-color-canvas);
+  background-image: var(--board-ground-dots);
+  background-size: var(--board-ground-size);
 }
 
 /* 公開ページを初めて開いた人は、読み込みが終わるまで Noto を使わない（取りに行かない）。app/layout.tsx を参照。
