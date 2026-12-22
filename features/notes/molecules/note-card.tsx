@@ -43,6 +43,7 @@ import {
   DECISION_STAMP_TEXT_SPACE,
   type DecidedNotePlacement,
 } from "../logic/decided-note-placement";
+import { playNoteArrival } from "../logic/note-arrival";
 import type { Note } from "../logic/notes-reducer";
 import { type DecideHintKind, StickyNote } from "./sticky-note";
 
@@ -462,6 +463,26 @@ export function NoteCard({
     "pointerId" | "startClientX" | "startClientY"
   > | null>(null);
   const noteRef = useRef<HTMLDivElement>(null);
+  // 押している間の沈み。:active は指では付かない（盤面はタッチの既定動作を止めている）ので、押下で付ける。
+  // 浮くのも自分が受けた合図だけで決める。isOwnDrag は、離した後も重なり順の返事が届くまで真のまま残る。
+  const [grip, setGrip] = useState<"pressed" | "held" | null>(null);
+  const [grabOrigin, setGrabOrigin] = useState<string>();
+  useEffect(() => {
+    if (grip === null) return;
+    // 盤面は、スマホの長押しでシートを開いた後の離す合図を付箋へ渡さない。window で先に受ける。
+    const release = () => setGrip(null);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    return () => {
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+    };
+  }, [grip]);
+  // 通信が切れるなどで親が掴みを外したら、指が付いたままでも浮かせない。
+  const isHeld = grip === "held" && isOwnDrag && !disabled;
+  useLayoutEffect(() => {
+    if (noteRef.current) playNoteArrival(note.id, noteRef.current);
+  }, [note.id]);
   const surfaceRef = useRef<HTMLButtonElement>(null);
   const candidateActionRef = useRef<HTMLButtonElement>(null);
   const menuItemRef = useRef<HTMLButtonElement>(null);
@@ -887,6 +908,7 @@ export function NoteCard({
     stopReleaseWait();
     const origin = pointerOriginRef.current;
     pointerOriginRef.current = null;
+    setGrip(null);
     if (origin && surfaceRef.current?.hasPointerCapture?.(origin.pointerId))
       surfaceRef.current.releasePointerCapture(origin.pointerId);
   }, [stopReleaseWait]);
@@ -947,6 +969,18 @@ export function NoteCard({
       didDrag: false,
       shiftKey: event.shiftKey,
     };
+    if (!canMoveNote) return;
+    setGrip("pressed");
+    const element = noteRef.current;
+    const rect = element?.getBoundingClientRect();
+    // 前に離した付箋が 100% に戻る途中で軸を変えると横に跳ぶので、戻りきるまで前の軸を使う。
+    const scale = element
+      ? Number.parseFloat(getComputedStyle(element).scale)
+      : 1;
+    if (rect?.width && rect.height && (Number.isNaN(scale) || scale === 1))
+      setGrabOrigin(
+        `${(((event.clientX - rect.left) / rect.width) * 100).toFixed(1)}% ${(((event.clientY - rect.top) / rect.height) * 100).toFixed(1)}%`,
+      );
   }
 
   function handlePointerMove(event: React.PointerEvent<HTMLButtonElement>) {
@@ -977,6 +1011,8 @@ export function NoteCard({
     // 移動が禁止でもdrag相当の動きをclick/editへ配送しない。
     origin.didDrag = true;
     if (disabled || interactionTool === "hand" || !canMoveNote) return;
+    // 離す合図で初めて動いたと分かった時は、もう掴んでいない。
+    setGrip(event.type === "pointerup" ? null : "held");
     if (!isSelected) onSelect(note.id, { bringToFront: false });
     pointerOriginRef.current = null;
     event.currentTarget.releasePointerCapture?.(event.pointerId);
@@ -1068,6 +1104,7 @@ export function NoteCard({
     // blurで本文を確定し、編集を終えてからドラッグを始める。
     textarea.blur();
     setIsEditing(false);
+    setGrip("held");
     onDragStart(note.id, event, {
       clientX: press.startClientX,
       clientY: press.startClientY,
@@ -1688,7 +1725,7 @@ export function NoteCard({
       <StickyNote
         ref={noteRef}
         noteId={note.id}
-        isLifted={isOwnDrag || isVoteTarget}
+        isLifted={isHeld || isVoteTarget}
         isSelected={isSelected}
         isDecided={isDecided}
         decisionPlacement={decisionPlacement}
@@ -1706,6 +1743,19 @@ export function NoteCard({
         width={bubbleSize?.width}
         shape={bubbleSize ? "bubble" : "sticky"}
         testId="note-card"
+        grab={
+          isHeld
+            ? "held"
+            : !canMoveNote ||
+                disabled ||
+                isEditing ||
+                interactionTool === "hand"
+              ? "still"
+              : grip === "pressed"
+                ? "pressed"
+                : "movable"
+        }
+        grabOrigin={grabOrigin}
         data-editing={isEditing || undefined}
         data-vote-drop-target={
           vote.displayMode === "voting" && vote.canVote ? true : undefined

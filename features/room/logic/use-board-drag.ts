@@ -17,6 +17,7 @@ import {
 } from "react";
 import { getNoteHeight, NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import type { Note } from "@/features/notes";
+import { restingRect } from "@/lib/resting-rect";
 import { type CanvasPoint, clampCanvasCoordinate } from "./canvas-camera";
 
 const PRIVATE_LIST_AUTO_SCROLL_EDGE_PX = 56;
@@ -598,11 +599,12 @@ export function useBoardDrag({
         pointerClientY,
       );
       // 操作面は決定時に拡大されるため、座標の基準には外側の箱を使う。
-      const rect =
-        event.currentTarget
-          ?.closest?.<HTMLElement>("[data-slot='sticky-note']")
-          ?.getBoundingClientRect() ??
-        event.currentTarget?.getBoundingClientRect?.();
+      const card = event.currentTarget?.closest?.<HTMLElement>(
+        "[data-slot='sticky-note']",
+      );
+      const rect = card
+        ? restingRect(card)
+        : event.currentTarget?.getBoundingClientRect?.();
       const selected = requestedIds ?? selectedNoteIds;
       const targetIds = selected?.includes(noteId) ? [...selected] : [noteId];
       updateDrag({
@@ -655,11 +657,12 @@ export function useBoardDrag({
         capturePointerSafely(boardScrollerRef.current, event.pointerId);
       }
       // 操作面は決定時に拡大されるため、座標の基準には外側の箱を使う。
-      const rect =
-        event.currentTarget
-          ?.closest?.<HTMLElement>("[data-slot='sticky-note']")
-          ?.getBoundingClientRect() ??
-        event.currentTarget?.getBoundingClientRect?.();
+      const card = event.currentTarget?.closest?.<HTMLElement>(
+        "[data-slot='sticky-note']",
+      );
+      const rect = card
+        ? restingRect(card)
+        : event.currentTarget?.getBoundingClientRect?.();
       // 閾値を超えた最初のmoveはカードの外まで進むことがある。掴み位置は押下時で固定する。
       const originX = origin?.clientX ?? event.clientX;
       const originY = origin?.clientY ?? event.clientY;

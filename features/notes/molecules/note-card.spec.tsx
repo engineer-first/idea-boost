@@ -7,6 +7,7 @@ import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
 import { VOTE_BADGE_STAMP_SHIFT } from "@/features/dot-vote";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { markNoteArrived } from "../logic/note-arrival";
 import { NoteCard } from "./note-card";
 
 function setup(overrides: Partial<Parameters<typeof NoteCard>[0]> = {}) {
@@ -1501,6 +1502,177 @@ describe("NoteCard", () => {
 
       expect(onStickerRemove).toHaveBeenCalledWith(stickerId);
       expect(onVoteRemove).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("手ざわり", () => {
+    const press = (clientX = 10, clientY = 10) =>
+      fireEvent.pointerDown(getNoteSurface(), {
+        pointerId: 1,
+        clientX,
+        clientY,
+      });
+
+    it("押すと沈む印が付き、動かさずに離すと外れる（クリックだけ）", () => {
+      const { props } = setup();
+      expect(getCard()).toHaveAttribute("data-grab", "movable");
+      press();
+      expect(getCard()).toHaveAttribute("data-grab", "pressed");
+      fireEvent.pointerUp(getNoteSurface(), {
+        pointerId: 1,
+        clientX: 10,
+        clientY: 10,
+      });
+      expect(getCard()).toHaveAttribute("data-grab", "movable");
+      expect(props.onDragStart).not.toHaveBeenCalled();
+    });
+
+    it("指の押下でも沈み、取り消されたら外れる", () => {
+      setup();
+      fireEvent.pointerDown(getNoteSurface(), {
+        pointerId: 1,
+        pointerType: "touch",
+      });
+      expect(getCard()).toHaveAttribute("data-grab", "pressed");
+      fireEvent.pointerCancel(getNoteSurface(), {
+        pointerId: 1,
+        pointerType: "touch",
+      });
+      expect(getCard()).toHaveAttribute("data-grab", "movable");
+    });
+
+    it("盤面が離す合図を付箋へ渡さなくても、沈んだまま残らない（スマホの長押し）", () => {
+      setup();
+      press();
+      const stop = (event: Event) => event.stopPropagation();
+      document.addEventListener("pointerup", stop, true);
+      fireEvent.pointerUp(getNoteSurface(), { pointerId: 1 });
+      document.removeEventListener("pointerup", stop, true);
+      expect(getCard()).toHaveAttribute("data-grab", "movable");
+    });
+
+    it("押している間の Escape でも外れる", () => {
+      setup();
+      press();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(getCard()).toHaveAttribute("data-grab", "movable");
+    });
+
+    it("掴むと浮き、通信が切れて掴みが外れたら元に戻る。押した印は残らない", () => {
+      const { props, view } = setup();
+      press();
+      fireEvent.pointerMove(getNoteSurface(), {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 40,
+        clientY: 40,
+      });
+      expect(props.onDragStart).toHaveBeenCalledTimes(1);
+      view.rerender(<NoteCard {...props} isOwnDrag />);
+      expect(getCard()).toHaveAttribute("data-grab", "held");
+      view.rerender(<NoteCard {...props} disabled />);
+      expect(getCard()).toHaveAttribute("data-grab", "still");
+      view.rerender(<NoteCard {...props} />);
+      expect(getCard()).toHaveAttribute("data-grab", "movable");
+    });
+
+    // isOwnDrag は重なり順の値で、選んで前に出した・動かした後も、サーバーの返事が届くまで真のまま残る。
+    it("前に出した返事が届かないままでも、押して離しただけでは浮かない", () => {
+      const { props, view } = setup();
+      press();
+      view.rerender(<NoteCard {...props} isOwnDrag />);
+      expect(getCard()).toHaveAttribute("data-grab", "pressed");
+      fireEvent.pointerUp(getNoteSurface(), {
+        pointerId: 1,
+        clientX: 10,
+        clientY: 10,
+      });
+      expect(getCard()).toHaveAttribute("data-grab", "movable");
+    });
+
+    it.each(["pointerUp", "pointerCancel"] as const)(
+      "動かして離したら（%s）、移動の返事を待たずに元へ戻る",
+      (end) => {
+        const { props, view } = setup();
+        press();
+        fireEvent.pointerMove(getNoteSurface(), {
+          pointerId: 1,
+          buttons: 1,
+          clientX: 40,
+          clientY: 40,
+        });
+        view.rerender(<NoteCard {...props} isOwnDrag />);
+        expect(getCard()).toHaveAttribute("data-grab", "held");
+        fireEvent[end](window, { pointerId: 1 });
+        expect(getCard()).toHaveAttribute("data-grab", "movable");
+      },
+    );
+
+    it("離す合図で初めて動いたと分かった時は、浮いたまま残らない", () => {
+      const { props, view } = setup();
+      press();
+      fireEvent.pointerUp(getNoteSurface(), {
+        pointerId: 1,
+        clientX: 60,
+        clientY: 60,
+      });
+      expect(props.onDragStart).toHaveBeenCalledTimes(1);
+      view.rerender(<NoteCard {...props} isOwnDrag />);
+      expect(getCard()).toHaveAttribute("data-grab", "movable");
+    });
+
+    it("押した点を軸にし、離して元の大きさに戻る途中で掴み直しても軸を変えない", () => {
+      setup();
+      const card = getCard();
+      card.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
+      const origin = () => card.style.getPropertyValue("--note-grab-origin");
+      press(50, 20);
+      expect(origin()).toBe("25.0% 20.0%");
+      fireEvent.pointerUp(getNoteSurface(), {
+        pointerId: 1,
+        clientX: 50,
+        clientY: 20,
+      });
+      // 戻る途中（まだ 100% でない）。
+      const surface = getNoteSurface();
+      const styles = vi
+        .spyOn(window, "getComputedStyle")
+        .mockReturnValue({ scale: "1.02" } as CSSStyleDeclaration);
+      fireEvent.pointerDown(surface, {
+        pointerId: 1,
+        clientX: 150,
+        clientY: 80,
+      });
+      styles.mockRestore();
+      expect(origin()).toBe("25.0% 20.0%");
+    });
+
+    it("編集中と、動かせない付箋は沈まない", () => {
+      const { props, view } = setup({ isSelected: true });
+      clickNote();
+      expect(getCard()).toHaveAttribute("data-editing");
+      fireEvent.pointerDown(screen.getByRole("textbox"), { pointerId: 2 });
+      expect(getCard()).toHaveAttribute("data-grab", "still");
+      view.unmount();
+
+      setup({ ...props, isSelected: false, canMoveNote: false });
+      press();
+      expect(getCard()).toHaveAttribute("data-grab", "still");
+    });
+
+    it("ほかの人から届いたばかりの付箋だけ、1 度だけ現れる動きを付ける", () => {
+      const animate = vi.fn();
+      HTMLElement.prototype.animate = animate;
+      try {
+        setup().view.unmount();
+        expect(animate).not.toHaveBeenCalled();
+        markNoteArrived("note-1");
+        setup().view.unmount();
+        setup();
+        expect(animate).toHaveBeenCalledTimes(1);
+      } finally {
+        Reflect.deleteProperty(HTMLElement.prototype, "animate");
+      }
     });
   });
 

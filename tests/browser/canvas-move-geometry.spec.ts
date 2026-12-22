@@ -13,7 +13,8 @@ async function centers(page: Page) {
   return page.evaluate(() =>
     [1, 2, 3].map((index) => {
       const id = `${String(index).padStart(8, "0")}-0000-4000-8000-000000000000`;
-      const element = document.querySelector(`[data-note-id="${id}"]`);
+      // 掴んだ付箋は大きさが変わるので、盤面が位置を決める外側の箱で測る。
+      const element = document.querySelector(`[data-board-note-id="${id}"]`);
       if (!element) throw new Error("fixture note missing");
       const rect = element.getBoundingClientRect();
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };

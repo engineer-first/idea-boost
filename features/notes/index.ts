@@ -16,6 +16,7 @@ export {
   decidedNotePlacementOnBoard,
   groupNameLabelRect,
 } from "./logic/decided-note-placement";
+export { markNoteArrived } from "./logic/note-arrival";
 export type { Note } from "./logic/notes-reducer";
 export { useDeleteUndo } from "./logic/use-delete-undo";
 export { useMoveHistory } from "./logic/use-move-history";

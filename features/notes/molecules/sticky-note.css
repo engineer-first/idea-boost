@@ -192,3 +192,62 @@
   border: 1.2px solid var(--ib-color-state-decided-text);
   border-radius: 50%;
 }
+
+/* 手ざわり（NoteCard の付箋だけ）。押すと 98% に沈み、掴むと 103% に浮き、離すと弾まずに戻る。
+   大きさは scale で変え、盤面が決める位置（left / top）には触らない。軸は押した点。 */
+.sticky-note[data-grab] {
+  transform-origin: var(--note-grab-origin, center center);
+  transition: scale 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sticky-note[data-grab][data-excluded] {
+  transition:
+    scale 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.15s ease;
+}
+.sticky-note[data-grab="pressed"] {
+  scale: 0.98;
+  transition-duration: 0.08s;
+}
+.sticky-note[data-grab="held"] {
+  scale: 1.03;
+  transition: scale 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* 浮いた影は重ねておき、濃さだけを変える（影そのものを動かすと、毎コマ塗り直しになる）。 */
+.sticky-note[data-grab][data-slot="sticky-note"]::before {
+  position: absolute;
+  inset: 0;
+  z-index: -11;
+  border-radius: inherit;
+  box-shadow: var(--note-lifted-shadow);
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+  pointer-events: none;
+  content: "";
+}
+.sticky-note[data-grab="held"][data-slot="sticky-note"]::before {
+  opacity: 1;
+}
+/* 除外した付箋は紙の影も持たない。 */
+.sticky-note[data-grab][data-excluded]::before {
+  display: none;
+}
+/* 乗せると掴めると分かる。ほかの付箋を動かしている間は、通り過ぎた付箋に影を出さない。 */
+@media (hover: hover) {
+  body:not(:has(.sticky-note[data-grab="held"]))
+    .sticky-note:is(
+      [data-grab="movable"],
+      [data-grab="pressed"]
+    ):hover::before {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticky-note[data-grab] {
+    scale: none;
+    transition: none;
+  }
+  /* 大きさを変えない代わりに、押した時の影の濃さで返す。 */
+  .sticky-note[data-grab="pressed"][data-slot="sticky-note"]::before {
+    opacity: 0.55;
+  }
+}

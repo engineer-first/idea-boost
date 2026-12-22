@@ -93,9 +93,10 @@ test.each(
               await page.getByRole("textbox", { name: "付箋を書く" }).count(),
             ).toBe(0);
           const plane = await bounds(page, "idea-value-feasibility-map-plane");
-          const note = page
-            .getByTestId("idea-value-feasibility-map-note-map-edge-movable")
-            .getByTestId("note-card");
+          // 掴んだ付箋は大きさが変わるので、マップが位置を決める外側の箱で測る。
+          const note = page.getByTestId(
+            "idea-value-feasibility-map-note-map-edge-movable",
+          );
           const before = await note.boundingBox();
           if (!before) throw new Error("移動する付箋がありません");
           const start = {

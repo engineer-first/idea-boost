@@ -23,6 +23,8 @@ import { getNoteShadow } from "../logic/note-shadow";
  */
 export type DecideHintKind = "pointer" | "keyboard" | "touch";
 
+export type NoteGrab = "still" | "movable" | "pressed" | "held";
+
 export type StickyNoteProps = {
   ref?: React.Ref<HTMLDivElement>;
   noteId: string;
@@ -64,6 +66,10 @@ export type StickyNoteProps = {
   className?: string;
   style?: React.CSSProperties;
   testId?: string;
+  /** 手ざわり（NoteCard だけ）。movable は掴める付箋、pressed は押している間、held は自分が掴んで動かしている間。 */
+  grab?: NoteGrab;
+  /** 押した点（付箋の左上からの %）。大きさを変える軸にする。 */
+  grabOrigin?: string;
   "data-editing"?: boolean;
   "data-vote-drop-target"?: boolean;
   "data-excluded"?: boolean;
@@ -96,6 +102,8 @@ export function StickyNote({
   className,
   style,
   testId,
+  grab,
+  grabOrigin,
   "data-editing": dataEditing,
   "data-vote-drop-target": dataVoteDropTarget,
   "data-excluded": dataExcluded,
@@ -112,12 +120,22 @@ export function StickyNote({
         {voteBadge}
       </div>
     );
+  const grabStyle =
+    grab === undefined
+      ? {}
+      : {
+          ["--note-grab-origin" as string]: grabOrigin,
+          ["--note-lifted-shadow" as string]: getNoteShadow(noteId, {
+            isLifted: true,
+          }),
+        };
   return (
     <div
       ref={ref}
       data-slot="sticky-note"
       data-testid={testId}
       data-note-id={noteId}
+      data-grab={grab}
       data-selected={isSelected || undefined}
       data-decided={isDecided || undefined}
       data-decision-presentation={decisionPresentation}
@@ -144,6 +162,7 @@ export function StickyNote({
         width,
         height,
         ["--decided-note-origin" as string]: decidedNoteOrigin,
+        ...grabStyle,
         ...style,
         color:
           color === null || aiAuthored
@@ -226,6 +245,7 @@ export function StickyNote({
               <div
                 data-slot="sticky-note-vote-frame"
                 data-note-id={noteId}
+                data-grab={grab}
                 data-decided={isDecided || undefined}
                 data-decision-presentation={decisionPresentation}
                 data-excluded={dataExcluded || undefined}
@@ -237,6 +257,7 @@ export function StickyNote({
                   width,
                   height,
                   ["--decided-note-origin" as string]: decidedNoteOrigin,
+                  ...grabStyle,
                 }}
               >
                 {voteLayer}
