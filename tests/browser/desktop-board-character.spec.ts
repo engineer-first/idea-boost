@@ -193,13 +193,13 @@ test.each([
   },
 );
 
-// 共有のステップに入った直後、ひらめの一言を発表者の帯（誰の順番か）に重ねない（#1705）。
-// 広い画面では、左上のひらめを置かず、帯に乗ったひらめが名前の下の行で言う。
-describe.each(sizes([1280, 800], [1180, 820], [1024, 768]))(
+// 共有の間、ひらめは画面の左上の角に居続け、そこの吹き出しで話す。吹き出しは発表者の帯（誰の順番か）・
+// 道筋・決定事項・右上の操作を隠さない（#1705）。一言が終わっても、ひらめも帯も道筋も動かない。
+describe.each(sizes([1440, 800], [1280, 800], [1100, 800], [1024, 768]))(
   "%i×%i",
   (width, height) => {
     test.each(["guide-phase-2-step-2-sharing", "guide-phase-3-step-2-sharing"])(
-      "%s でひらめが発表者の帯の中で話し、道筋と右上の操作を隠さず、一言が終わっても帯が動かない",
+      "%s でひらめが左上で話し、発表者の帯や道筋を隠さず、一言が終わってもどれも動かない",
       async (story) => {
         await page.setViewportSize({ width, height });
         await page.goto(
@@ -208,25 +208,36 @@ describe.each(sizes([1280, 800], [1180, 820], [1024, 768]))(
         await page.getByTestId("board-control-hud").waitFor();
         await page.keyboard.press("Escape");
         await page.evaluate(() => document.fonts.ready);
-        const presenter = page.getByTestId("sharing-current-presenter");
-        const spoken = presenter.locator(
-          '[role="status"] > span[aria-hidden="true"]',
-        );
-        await spoken.first().waitFor();
+        const bubble = page.getByTestId("board-character-bubble");
+        await bubble.waitFor();
+        await expect
+          .poll(
+            () =>
+              bubble.evaluate((element) => getComputedStyle(element).transform),
+            { timeout: 3000 },
+          )
+          .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
         await page.waitForTimeout(300);
-        expect(await page.getByTestId("board-character").isVisible()).toBe(
-          false,
-        );
-        const speaking = await box("sharing-current-presenter");
-        const trail = await box("phase-step-trail");
-        expect(overlaps(speaking, trail)).toBe(false);
-        expect(overlaps(speaking, await box("board-control-hud"))).toBe(false);
-        // 一言は数秒で終わる。
-        await expect.poll(() => spoken.count(), { timeout: 15_000 }).toBe(0);
-        expect(await box("sharing-current-presenter")).toEqual(speaking);
-        expect(await box("phase-step-trail")).toEqual(trail);
+        const bubbleBox = await box("board-character-bubble");
+        const still = [
+          "board-character",
+          "sharing-current-presenter",
+          "phase-step-trail",
+          "board-context-references",
+        ];
+        const speaking = await Promise.all(still.map(box));
+        const [character, ...others] = speaking;
+        expect(character?.x).toBeLessThan(24);
+        expect(character?.y).toBeLessThan(24);
+        for (const other of [...others, await box("board-control-hud")]) {
+          expect(overlaps(bubbleBox, other)).toBe(false);
+          if (character) expect(overlaps(character, other)).toBe(false);
+        }
+        // 一言は 15 秒で終わる。
+        await expect.poll(() => bubble.count(), { timeout: 17_000 }).toBe(0);
+        expect(await Promise.all(still.map(box))).toEqual(speaking);
       },
-      25_000,
+      30_000,
     );
   },
 );
@@ -258,7 +269,7 @@ test("盤面の知らせが出ている間、発表者の帯の中は動かず�
     }, on);
   await toggle(true);
   expect(new Set(await durations())).toEqual(new Set(["0.001s"]));
-  // 知らせは 2.5 秒出る。帯の動き（0.16〜0.22 秒）より長く待ってから消す。
+  // 知らせは 2.5 秒出る。帯の動き（0.16 秒）より長く待ってから消す。
   await page.waitForTimeout(400);
   await toggle(false);
   expect(

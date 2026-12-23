@@ -106,7 +106,7 @@ describe("SharingAnnouncement の右の操作を押した後のフォーカス",
     rerender(
       <SharingAnnouncement
         member={first}
-        hostMessage="聞いてみよう"
+        reactions={null}
         action={<button type="button">次の人へ</button>}
       />,
     );
@@ -131,27 +131,12 @@ describe("SharingAnnouncement の中のリアクション", () => {
   });
 });
 
-describe("ひらめが司会をする札（広い画面）", () => {
-  it("ひらめの一言を見せている間も、読み上げには今することの案内を残し、一言は二重に読まない", () => {
-    const { rerender } = render(
-      <SharingAnnouncement
-        member={first}
-        hostMessage="考えた問いを、みんなで共有しよう。"
-      />,
-    );
-    const status = screen.getByRole("status");
-    expect(
-      screen.getByText("考えた問いを、みんなで共有しよう。"),
-    ).toHaveAttribute("aria-hidden", "true");
-    expect(status).toHaveTextContent("話を聞いて、リアクションを送ろう");
-    expect(screen.getByText("話を聞いて、リアクションを送ろう")).toHaveClass(
-      "sr-only",
-    );
-
-    rerender(<SharingAnnouncement member={first} hostMessage={null} />);
-    expect(
-      screen.getByText("話を聞いて、リアクションを送ろう"),
-    ).not.toHaveClass("sr-only");
+describe("広い画面の札", () => {
+  it("ひらめを乗せず、発表者と今することだけを出す", () => {
+    render(<SharingAnnouncement member={first} />);
+    const card = screen.getByTestId("sharing-current-presenter");
+    expect(screen.queryByTestId("hirame")).not.toBeInTheDocument();
+    expect(card).toHaveTextContent("話を聞いて、リアクションを送ろう");
   });
 
   it("発表者の接続が切れても、同じ札に知らせと「パスする」を出す", () => {
@@ -159,28 +144,9 @@ describe("ひらめが司会をする札（広い画面）", () => {
       <SharingAnnouncement member={first} isDisconnected onPass={() => {}} />,
     );
     const card = screen.getByTestId("sharing-current-presenter");
-    expect(card).toHaveAttribute("data-hosted-by-hirame", "true");
     expect(card).toHaveTextContent("接続が切れています");
     expect(card).toContainElement(
       screen.getByRole("button", { name: /をパスする$/ }),
-    );
-  });
-
-  it("次の人の接続が切れていても、「パスする」と前の発表者の操作（自分の番に戻す）を両方出す", () => {
-    render(
-      <SharingAnnouncement
-        member={first}
-        isDisconnected
-        onPass={() => {}}
-        action={<button type="button">自分の番に戻す</button>}
-      />,
-    );
-    const card = screen.getByTestId("sharing-current-presenter");
-    expect(card).toContainElement(
-      screen.getByRole("button", { name: /をパスする$/ }),
-    );
-    expect(card).toContainElement(
-      screen.getByRole("button", { name: "自分の番に戻す" }),
     );
   });
 });

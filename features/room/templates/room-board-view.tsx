@@ -2083,6 +2083,9 @@ export function RoomBoardView({
   // 発表者の帯（共有中だけ出る）の出入りと交代で、上部の置き場所を測り直すための値。
   const sharingPresenterIndex =
     sharing?.status === "active" ? sharing.currentIndex : null;
+  // 誰かが発表している間、ひらめは画面の左上の角に居続ける。番や一言が替わっても動かさない。
+  const characterStays =
+    isWideBoard && isSharingStep(phase) && sharingPresenterIndex !== null;
   const showsAutoGroup =
     autoGrouping !== undefined &&
     !isIdeaMapWorkspaceStep &&
@@ -2885,11 +2888,14 @@ export function RoomBoardView({
         '[data-testid="board-header-row"]',
       );
       // 左上に決定事項のカード（2・3 フェーズ）があるときは、カードを押し下げずにヒントくんをその右隣に置く。
+      // 発表中は居続けるので角に置き、カードをその下へ送る。右隣に居続けると、1100px 前後で
+      // 中央のステップの部品が 1 段下がり、吹き出しが発表者の帯に届く。
       const contextReferences = root.querySelector<HTMLElement>(
         '[data-testid="board-context-references"]',
       );
       const characterBesideReferences =
         isWideBoard &&
+        !characterStays &&
         contextReferences !== null &&
         contextReferences.getClientRects().length > 0;
       const contextColumnRight =
@@ -3038,7 +3044,15 @@ export function RoomBoardView({
           !characterBesideReferences &&
           contextColumnRight > 0
         ) {
-          const columnWidth = contextColumnRight - characterBounds.left;
+          // 居続ける間は、ステップの部品と発表者の帯の左の空きに収め、決定事項をその下へ送る。
+          const columnRight = characterStays
+            ? Math.min(
+                contextColumnRight,
+                (stepBarBounds?.left ?? Number.POSITIVE_INFINITY) - 0.5 * rem,
+                (presenterBounds?.left ?? Number.POSITIVE_INFINITY) - 0.5 * rem,
+              )
+            : contextColumnRight;
+          const columnWidth = columnRight - characterBounds.left;
           if (characterBubble.offsetWidth > columnWidth) {
             setVariable(
               "--board-character-bubble-max-width",
@@ -3113,11 +3127,14 @@ export function RoomBoardView({
           guideBounds && bubble
             ? guideBounds.top + bubble.offsetTop + bubble.offsetHeight
             : 0;
+        // 居続ける間は、2 行の吹き出しの高さをいつも空け、一言の出入りで決定事項を動かさない。
+        const reservedBottom =
+          guideBounds && characterStays ? guideBounds.top + 4.25 * rem : 0;
         const headerTop = settledRectOf(header)?.top ?? 0;
         setVariable(
           "--board-context-top",
           guideBounds
-            ? `${Math.ceil(Math.max(guideBounds.bottom, bubbleBottom) - headerTop + 0.5 * rem)}px`
+            ? `${Math.ceil(Math.max(guideBounds.bottom, bubbleBottom, reservedBottom) - headerTop + 0.5 * rem)}px`
             : "0px",
         );
       }
@@ -3288,6 +3305,7 @@ export function RoomBoardView({
     isWideBoard,
     // 発表者の帯は共有の開始と順番の交代で出入り・幅が変わるので、測り直す。
     sharingPresenterIndex,
+    characterStays,
   ]);
 
   const handleNoteSelect = (
@@ -4146,6 +4164,7 @@ export function RoomBoardView({
                         message={characterMessage}
                         happy={decisionSmile}
                         perchRef={characterPerchRef}
+                        stays={characterStays}
                         actions={
                           freeToolOfferMessage && freeToolOffer.offer ? (
                             <FreeBoardToolOfferActions

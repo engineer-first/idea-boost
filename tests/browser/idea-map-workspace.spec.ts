@@ -603,7 +603,13 @@ test("上部は共通HUDを使い、決定事項を横並びにしてもマッ�
     expect(Math.abs(question.y - issue.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(question.height - issue.height)).toBeLessThanOrEqual(1);
     expect(await page.getByTestId("board-help-panel").count()).toBe(0);
-    expect(Math.abs(controls.y - location.y)).toBeLessThanOrEqual(2);
+    // 発表中は、ひらめが左上の角に居続け、決定事項はそのすぐ下に置く。
+    const character = await page.getByTestId("board-character").boundingBox();
+    if (!character) throw new Error("ひらめがありません");
+    expect(Math.abs(controls.y - character.y)).toBeLessThanOrEqual(2);
+    const gap = location.y - (character.y + character.height);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(24);
 
     await page.getByRole("button", { name: /決定した問い/ }).click();
     await expect

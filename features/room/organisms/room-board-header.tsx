@@ -937,7 +937,6 @@ export function RoomBoardHeader({
       (isPresenterDisconnected && presenter.userId !== currentUserId)) ? (
       <SharingAnnouncement
         member={presenter}
-        hostMessage={characterMessage}
         action={
           !handOffInAnnouncement
             ? undefined
