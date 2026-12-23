@@ -194,7 +194,7 @@ Node.js のバージョンは `mise.toml` で LTS に固定しています。CI 
 共有スキルは `.agents/skills/` に含まれています。Claude Code は
 同梱の相対symlinkから読みます。`npm ci` の後、`npm run check:agent-harness` で配置と参照を
 確認できます。CIの失敗調査は `/ci-triage` を使えます。
-既存スキルの用途とhookの有効化は[チーム向けの使い方](docs/development/agent-maintenance.md#チームで使い始める)を参照してください。
+スキルとhookの保守は[エージェント指示の保守](docs/development/agent-maintenance.md)を参照してください。
 
 ### Cloudflare の文書とコマンド (AIエージェント向け)
 
