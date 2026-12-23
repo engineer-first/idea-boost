@@ -103,13 +103,6 @@ export function stitchPromptBlankToken(
   return COPY[locale].blank[blank].token;
 }
 
-export function stitchPromptBlankLabel(
-  blank: StitchPromptBlank,
-  locale: AppLocale,
-): string {
-  return COPY[locale].blank[blank].label;
-}
-
 /** まだ埋めていない所。書き換えで印の文字が消えた所は埋めたとみなす。 */
 export function openStitchPromptBlanks(
   text: string,
