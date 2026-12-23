@@ -26,9 +26,6 @@ export const PrdBoardInvestmentTotalSchema = z.object({
   screens: z.array(z.int().min(1)).max(CASE_MAX),
   amount: z.int().nonnegative(),
 });
-export type PrdBoardInvestmentTotal = z.infer<
-  typeof PrdBoardInvestmentTotalSchema
->;
 
 export const PrdBoardMaterialsSchema = z.object({
   screens: z.array(PrdBoardScreenSchema).max(BOARD_IMAGE_LIMIT),

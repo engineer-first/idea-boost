@@ -25,11 +25,6 @@ import {
 } from "./sharing-reaction-crowd";
 import { usePhoneBoard } from "./use-wide-board";
 
-export type SharingReactionControls = {
-  disabled: boolean;
-  onSendReaction: (kind: SharingReactionKind) => void;
-};
-
 export type UseSharingReactionsResult = {
   reactions: SharingReactionItem[];
   canSendReaction: boolean;

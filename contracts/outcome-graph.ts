@@ -224,20 +224,13 @@ export const GraphCardContextSchema = z.object({
   }),
 });
 
-export type GraphCardKind = z.infer<typeof GraphCardKindSchema>;
 export type GraphPlaceKind = z.infer<typeof GraphPlaceKindSchema>;
-export type GraphMockup = z.infer<typeof GraphMockupSchema>;
 export type GraphCreateMockup = z.infer<typeof GraphCreateMockupSchema>;
-export type GraphLiked = z.infer<typeof GraphLikedSchema>;
-export type GraphParentId = z.infer<typeof GraphParentIdSchema>;
-export type GraphAnswer = z.infer<typeof GraphAnswerSchema>;
 export type GraphCard = z.infer<typeof GraphCardSchema>;
 export type GraphResponse = z.infer<typeof GraphResponseSchema>;
 export type GraphCreateCard = z.infer<typeof GraphCreateCardSchema>;
-export type GraphMoveCard = z.infer<typeof GraphMoveCardSchema>;
 export type GraphAction = z.infer<typeof GraphActionSchema>;
 export type GraphPathStep = z.infer<typeof GraphPathStepSchema>;
 export type GraphCardContext = z.infer<typeof GraphCardContextSchema>;
-export type GraphContextItemKind = z.infer<typeof GraphContextItemKindSchema>;
 export type GraphContextItem = z.infer<typeof GraphContextItemSchema>;
 export type GraphAnchor = z.infer<typeof GraphAnchorSchema>;

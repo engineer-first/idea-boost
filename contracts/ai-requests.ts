@@ -137,4 +137,3 @@ export const AnswerMyRequestInputSchema = z.strictObject({
       "prd-section の依頼：受け取った section.revision。重なれば保存せず最新を返す",
     ),
 });
-export type AnswerMyRequestInput = z.infer<typeof AnswerMyRequestInputSchema>;

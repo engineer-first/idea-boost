@@ -59,13 +59,9 @@ export const SharedOutcomesResponseSchema = z.object({
   outcomes: z.array(SharedOutcomeSummarySchema),
   nextCursor: z.string().nullable(),
 });
-export type SharedOutcomeNote = z.infer<typeof SharedOutcomeNoteSchema>;
 export type SharedOutcomeSnapshot = z.infer<typeof SharedOutcomeSnapshotSchema>;
 export type SharedOutcomeSummary = z.infer<typeof SharedOutcomeSummarySchema>;
 export type SharedOutcomeRecord = z.infer<typeof SharedOutcomeRecordSchema>;
-export type SharedOutcomesResponse = z.infer<
-  typeof SharedOutcomesResponseSchema
->;
 // 実利用の記録を改善前後の比較に使うため、運営向け成果と完了ルームを約6か月保持する。
 export const SHARED_OUTCOME_RETENTION_MS = 180 * 24 * 60 * 60 * 1000;
 

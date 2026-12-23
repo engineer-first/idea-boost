@@ -59,11 +59,9 @@ export const BOARD_IMAGE_TYPES = [
   "image/webp",
 ] as const;
 export const BoardImageContentTypeSchema = z.enum(BOARD_IMAGE_TYPES);
-export type BoardImageContentType = z.infer<typeof BoardImageContentTypeSchema>;
 
 /** image は画像、code は貼った画面の HTML（前の版は要約の文字）とデザインの Markdown（画像を持たない）。 */
 export const BoardImageKindSchema = z.enum(["image", "code"]);
-export type BoardImageKind = z.infer<typeof BoardImageKindSchema>;
 
 const coordinate = z
   .number()

@@ -35,4 +35,3 @@ export type AiConnectionsResponse = z.infer<typeof AiConnectionsResponseSchema>;
 export const DisconnectAiInputSchema = z.strictObject({
   expectedPrincipal: z.guid(),
 });
-export type DisconnectAiInput = z.infer<typeof DisconnectAiInputSchema>;

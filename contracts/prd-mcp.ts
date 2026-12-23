@@ -58,6 +58,3 @@ export const SubmitCardAnswerInputSchema = z.strictObject({
     .optional()
     .describe("回答を作ったモデルの名前（分かれば）"),
 });
-
-export type GetPrdContextInput = z.infer<typeof GetPrdContextInputSchema>;
-export type SavePrdDraftInput = z.infer<typeof SavePrdDraftInputSchema>;

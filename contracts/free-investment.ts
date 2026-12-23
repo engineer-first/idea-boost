@@ -31,9 +31,6 @@ export const FreePresentationInvestSchema = z.strictObject({
   /** 全部締め切ったか。締め切った後は結果（FreeInvestmentResult）を見る。 */
   closed: z.boolean(),
 });
-export type FreePresentationInvest = z.infer<
-  typeof FreePresentationInvestSchema
->;
 
 /** 自分が入れた額（本人にだけ返す）。 */
 export const FreeInvestmentEntrySchema = z.strictObject({
@@ -70,6 +67,3 @@ export const FreeInvestmentSnapshotSchema = z.strictObject({
   eligible: z.boolean(),
   result: FreeInvestmentResultSchema.nullable(),
 });
-export type FreeInvestmentSnapshot = z.infer<
-  typeof FreeInvestmentSnapshotSchema
->;
