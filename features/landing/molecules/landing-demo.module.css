@@ -265,27 +265,7 @@
   position: absolute;
   right: 40px;
   bottom: 32px;
-  display: grid;
-  justify-items: center;
   zoom: 2.2;
-}
-.clockTime {
-  z-index: 1;
-  margin-top: -8px;
-  padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: var(--ib-rounded-full);
-  background: var(--ib-color-surface);
-  box-shadow: 0 1px 4px rgb(15 23 31 / 16%);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 16px;
-  font-variant-numeric: tabular-nums;
-}
-.clock[data-urgency="final"] .clockTime {
-  border-color: var(--ib-color-danger);
-  background: var(--ib-color-danger-soft);
-  color: var(--ib-color-danger-text);
 }
 
 /* 課題 → 問い → アイデアの、今いる所 */

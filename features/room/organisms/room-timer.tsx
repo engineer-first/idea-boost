@@ -24,7 +24,7 @@ export type RoomTimerProps = {
   /** 全体表示でボードの右の欄として避けさせる（2軸マップのステップ）。 */
   fitEdge?: "right";
   /**
-   * フリーボード。円の下の札を押すと長さをこの中から順に変えられ、時間切れの後も消さずに
+   * フリーボード。円の中の時間を押すと長さをこの中から順に変えられ、時間切れの後も消さずに
    * 押せばもう一度始める（流れに沿って進めるときの「＋1分」は出さない）。
    */
   durationOptionsMs?: readonly number[];
@@ -68,7 +68,7 @@ export function RoomTimer({
   const choosesDuration =
     restartable && (timer.status === "idle" || timer.status === "ended");
   const expanded = hasActions && !collapsed;
-  /** 計時中と停止中は円の下の札に残り時間を出し、未開始と時間切れでは設定時間を出す */
+  /** 計時中と停止中は円の中に残り時間を出し、未開始と時間切れでは設定時間を出す */
   const showsRemaining =
     !ended && (timer.status === "running" || timer.status === "paused");
   const { dragging, ...floating } = useFloatingTimer(ref, expanded, !paused);
@@ -152,13 +152,6 @@ export function RoomTimer({
       <span className="sr-only" role="timer" aria-label={label}>
         {display.label}
       </span>
-      {!expanded ? (
-        <span
-          data-testid="room-timer-crown"
-          className={styles.crown}
-          aria-hidden="true"
-        />
-      ) : null}
       {!expanded && choosesDuration && durationOptionsMs ? (
         <Hint
           label={t("durationChoice", {
@@ -168,7 +161,7 @@ export function RoomTimer({
           <button
             type="button"
             data-testid="room-timer-duration"
-            className={`${styles.duration} ${styles.durationChoice}`}
+            className={styles.durationChoice}
             disabled={disabled}
             aria-label={t("durationChoice", {
               duration: formatMinutes(chosenDurationMs, t("minuteSuffix")),
@@ -184,14 +177,6 @@ export function RoomTimer({
             {formatMinutes(chosenDurationMs, t("minuteSuffix"))}
           </button>
         </Hint>
-      ) : !expanded ? (
-        <span
-          data-testid="room-timer-duration"
-          className={styles.duration}
-          aria-hidden="true"
-        >
-          {showsRemaining ? display.label : durationLabel}
-        </span>
       ) : null}
       <div className={styles.surface}>
         {!expanded ? (
@@ -239,6 +224,14 @@ export function RoomTimer({
                 status={ended ? "ended" : timer.status}
                 elapsedDegrees={display.elapsedDegrees}
                 color={display.color}
+                label={
+                  choosesDuration
+                    ? undefined
+                    : showsRemaining
+                      ? display.label
+                      : durationLabel
+                }
+                urgency={display.urgency}
                 restartable={restartable}
               />
             </button>
@@ -264,7 +257,18 @@ export function RoomTimer({
                   else onExtend?.();
                 }}
               >
-                {paused ? <Play aria-hidden="true" /> : null}
+                {paused ? (
+                  <>
+                    <span
+                      data-testid="room-timer-remaining"
+                      className={styles.remaining}
+                      aria-hidden="true"
+                    >
+                      {display.label}
+                    </span>
+                    <Play aria-hidden="true" />
+                  </>
+                ) : null}
                 <span className={styles.actionLabel}>
                   {paused ? t("resume") : t("extend")}
                 </span>

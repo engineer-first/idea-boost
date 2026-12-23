@@ -24,7 +24,7 @@ function props() {
 }
 
 describe("RoomTimer", () => {
-  it("円の下の札は、未開始と時間切れで設定時間を、計時中と停止中は残り時間を数字で出す", () => {
+  it("円の中の数字は、未開始と時間切れで設定時間を、計時中と停止中は残り時間を数字で出す", () => {
     const { rerender } = render(
       <RoomTimer {...props()} timer={{ status: "idle" }} />,
     );
@@ -53,6 +53,20 @@ describe("RoomTimer", () => {
     );
     fireEvent.keyDown(screen.getByTestId("timer-floating"), { key: "Escape" });
     expect(badge()).toHaveTextContent("5分");
+  });
+  it("一時停止で開いた欄にも残り時間を出し、ボタンの名前は「再開」のまま", () => {
+    render(
+      <RoomTimer
+        {...props()}
+        timer={buildPausedTimer({ remainingMs: 138_000 })}
+      />,
+    );
+    expect(screen.getByTestId("room-timer-remaining")).toHaveTextContent(
+      "02:18",
+    );
+    expect(screen.getByRole("button", { name: "再開" })).toContainElement(
+      screen.getByTestId("room-timer-remaining"),
+    );
   });
   it("円の残りと経過をデザイントークンの色で塗る", () => {
     render(

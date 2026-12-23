@@ -20,28 +20,37 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// 流れの浮いた時計の大きさ。外の黒い縁は浮いた時計の枠が持つ。
-export const Running: Story = {};
+// 流れの浮いた時計の大きさ。影は浮いた時計の枠が持つ。
+export const Running: Story = { args: { label: "03:08" } };
 
-export const Idle: Story = { args: { status: "idle", elapsedDegrees: 0 } };
-
-export const Paused: Story = {
-  args: { status: "paused", elapsedDegrees: 220 },
+export const Idle: Story = {
+  args: { status: "idle", elapsedDegrees: 0, label: "5分" },
 };
 
-export const Ended: Story = { args: { status: "ended", elapsedDegrees: 360 } };
+export const Paused: Story = {
+  args: { status: "paused", elapsedDegrees: 220, label: "01:57" },
+};
+
+export const Ended: Story = {
+  args: { status: "ended", elapsedDegrees: 360, label: "5分" },
+};
 
 // フリーボードでは時間切れの後も押せば始め直せるので、戻す印でなく再生の印。
 export const EndedRestartable: Story = {
   args: { status: "ended", elapsedDegrees: 360, restartable: true },
 };
 
-// 残り 30 秒を切った所。扇形が危険の色になる。
+// 残り 30 秒を切った所。輪・数字・面が危険の色になる。
 export const Urgent: Story = {
-  args: { elapsedDegrees: 330, color: "var(--ib-color-danger)" },
+  args: {
+    elapsedDegrees: 330,
+    color: "var(--ib-color-danger)",
+    label: "00:25",
+    urgency: "half",
+  },
 };
 
-// 開いた欄の残り時間の横（lg）と、上のバーのボタンの中（sm）。黒い縁を部品に付ける。
+// 開いた欄の残り時間の横（lg）と、上のバーのボタンの中（sm）。影を部品に付ける。
 export const FramedSizes: Story = {
   render: (args) => (
     <>

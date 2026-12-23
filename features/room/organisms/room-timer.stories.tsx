@@ -39,8 +39,7 @@ export const RunningHost: Story = {
   parameters: {
     docs: {
       description: {
-        story:
-          "計時中。残りを主色の扇形と針で示し、円の下の札に残り時間を数字で出す。",
+        story: "計時中。残りを主色の輪で示し、輪の中に残り時間を数字で出す。",
       },
     },
   },
@@ -58,7 +57,7 @@ export const OneMinuteLeft: Story = {
     docs: {
       description: {
         story:
-          "残り1分。外枠・円の残り・時間の札を注意の色にし、入ったときに2回だけ小さく膨らむ。",
+          "残り1分。輪・数字・面を注意の色にし、入ったときに2回だけ小さく膨らむ。",
       },
     },
   },
@@ -71,7 +70,7 @@ export const ThirtySecondsLeft: Story = {
     docs: {
       description: {
         story:
-          "残り30秒。外枠と円の残りを危険の色にして外枠を少し太くし、入ったときにベルのように3回揺れる。",
+          "残り30秒。輪・数字・面を危険の色にし、入ったときにベルのように3回揺れる。",
       },
     },
   },
@@ -84,7 +83,7 @@ export const TenSecondsLeft: Story = {
     docs: {
       description: {
         story:
-          "残り10秒。外枠を太くし、終わるまで1秒ごとに脈打つ。動きを減らす設定では色と太さだけで伝える。",
+          "残り10秒。淡い光を外へ広げ、終わるまで1秒ごとに脈打つ。動きを減らす設定では色と光だけで伝える。",
       },
     },
   },

@@ -85,4 +85,20 @@ describe("TimerClockFace", () => {
       "play",
     );
   });
+
+  it("時間を渡すと輪の中に数字を出し、迫った段階を属性で持つ", () => {
+    render(
+      <TimerClockFace
+        testIdPrefix="clock"
+        status="running"
+        elapsedDegrees={330}
+        color="var(--ib-color-danger)"
+        label="00:30"
+        urgency="half"
+      />,
+    );
+    expect(face()).toContainElement(screen.getByTestId("clock-duration"));
+    expect(screen.getByTestId("clock-duration")).toHaveTextContent("00:30");
+    expect(face()).toHaveAttribute("data-urgency", "half");
+  });
 });
