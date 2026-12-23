@@ -164,7 +164,8 @@ async function runTool(
         null,
         MCP_ROOMS_LIMIT,
       );
-      return ok({ rooms });
+      // テーマは画面の一覧だけに出す。つないだ AI へ渡す項目は増やさない。
+      return ok({ rooms: rooms.map(({ theme: _theme, ...room }) => room) });
     }
     case "get_prd_context": {
       const parsed = GetPrdContextInputSchema.safeParse(input);

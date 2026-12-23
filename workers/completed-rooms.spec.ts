@@ -74,6 +74,41 @@ async function complete(
   return { ...room, socket };
 }
 describe("本人向けの完了ルーム再訪", () => {
+  it("一覧は、決めたテーマを見返せる本人にだけ返し、未設定の回には項目ごと入れない", async () => {
+    const sub = crypto.randomUUID();
+    const viewer = { sub, name: "Viewer", email: `${sub}@test.invalid` };
+    const theme = "文化祭の出し物を決めるには";
+    const setTheme =
+      (name: string | null): Parameters<typeof runInRoomDO>[1] =>
+      (_instance, state) => {
+        state.storage.sql.exec(
+          "UPDATE shared_outcome_identity SET room_name=? WHERE id=1",
+          name,
+        );
+      };
+    const named = await complete(setTheme(theme), guest, viewer);
+    const unnamed = await complete(setTheme(null), guest, viewer);
+    const blank = await complete(setTheme("  "), guest, viewer);
+    try {
+      for (const room of [named, unnamed, blank])
+        await runInRoomDO(room.roomId, (instance) => instance.alarm());
+      const { rooms } = (await (
+        await request("completed-rooms", viewer)
+      ).json()) as { rooms: { roomId: string; theme?: string }[] };
+      const byId = new Map(rooms.map((room) => [room.roomId, room]));
+      expect(byId.size).toBe(3);
+      expect(byId.get(named.roomId)).toMatchObject({ theme });
+      expect(byId.get(unnamed.roomId)).not.toHaveProperty("theme");
+      expect(byId.get(blank.roomId)).not.toHaveProperty("theme");
+      const others = await request("completed-rooms", outsider);
+      expect(await others.text()).not.toContain(theme);
+      expect(
+        (await request(`completed-rooms/${named.roomId}`, outsider)).status,
+      ).toBe(404);
+    } finally {
+      for (const room of [named, unnamed, blank]) room.socket.close();
+    }
+  });
   it("AI振り返りの未生成状態は閲覧者だけ取得でき、開くだけでは分析しない", async () => {
     const room = await complete();
     try {

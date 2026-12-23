@@ -459,6 +459,12 @@ describe("自分の AI からつなぐ MCP", () => {
 
   it("本人が閲覧できる成果だけを読み、PRD の節を AI の版として書く", async () => {
     const room = await complete();
+    await runInRoomDO(room.roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE shared_outcome_identity SET room_name=? WHERE id=1",
+        "学食の混雑を減らすには",
+      );
+    });
     try {
       const token = await connect(guest);
       const init = await rpc(token, "initialize", {
@@ -494,6 +500,8 @@ describe("自分の AI からつなぐ MCP", () => {
           expect.objectContaining({ roomId: room.roomId, idea: "決定3" }),
         ]),
       );
+      // 画面の一覧に出すテーマは、つないだ AI へは渡さない。
+      expect(JSON.stringify(rooms)).not.toContain("学食の混雑を減らすには");
       const context = await tool(token, "get_prd_context", {
         roomId: room.roomId,
       });

@@ -22,6 +22,8 @@ export const CompletedSceneSchema = z.object({
 });
 export const CompletedRoomSummarySchema = z.object({
   roomId: z.guid(),
+  // ルームのテーマ（ルーム名）。未設定なら欠落。
+  theme: z.string().optional(),
   idea: z.string(),
   completedAt: z.number(),
   expiresAt: z.number(),

@@ -70,6 +70,9 @@ export function CompletedRoomsView({
                     } as CSSProperties
                   }
                 >
+                  {room.theme && (
+                    <p className="mb-2 truncate text-sm">{room.theme}</p>
+                  )}
                   <p className="text-xs font-semibold">{t("adoptedIdea")}</p>
                   <h2 className="mt-1 line-clamp-5 whitespace-pre-wrap text-pretty text-xl font-bold leading-[1.5] [overflow-wrap:anywhere] [word-break:auto-phrase]">
                     {room.idea}

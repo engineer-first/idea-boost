@@ -13,6 +13,7 @@ import { getFreePresentation } from "./free-presentation";
 import { getIdeaMapSettings } from "./idea-map-settings";
 import type { ProgressHistoryStorage } from "./progress-history";
 import { deletionRecord, retentionMs } from "./retention";
+import { getRoomName } from "./room-name";
 import { readOutcomeState } from "./shared-outcomes";
 import { getStartPhase } from "./start-phase-store";
 
@@ -327,8 +328,10 @@ export class CompletedRoomStorage {
       ),
     );
     if (!this.authorized(userId)) return null;
+    const theme = getRoomName(this.sql)?.trim();
     return {
       roomId: row.room_id,
+      ...(theme ? { theme } : {}),
       completedAt: row.completed_at,
       expiresAt: row.expires_at,
       idea: decisions.find((d) => d.phase === 3)?.content ?? "",
