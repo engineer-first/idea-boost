@@ -196,6 +196,8 @@ export function useContinuationGraph({
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || reading) return;
+      // 日本語の変換を取り消す Escape では閉じない（Safari は変換の後に 229 で届く）。
+      if (event.isComposing || event.keyCode === 229) return;
       setSelected([]);
       setRootAsk(null);
       clearOthers?.();

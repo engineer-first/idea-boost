@@ -4040,7 +4040,7 @@ export function RoomBoardCanvas({
             ref={bottomHudRef}
             data-board-fit-edge="bottom"
             // 右下の地図があるときは、地図の左までに収める（右の欄の間は欄と地図の左）。
-            className={`pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px] ${askActions ? "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[5.5rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[15rem]"} ${showsBoardMap ? "min-[640px]:pr-[16rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[45rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem]"}`}
+            className={`pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] ${askActions && showsBoardMap ? "min-[640px]:max-[1099px]:pl-[5.5rem]" : "min-[640px]:max-[1099px]:pl-[256px]"} ${askActions ? "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[5.5rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[15rem]"} ${showsBoardMap ? "min-[640px]:pr-[16rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[45rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem]"}`}
           >
             {freeFollowControl}
             {shapeToolActive ? (

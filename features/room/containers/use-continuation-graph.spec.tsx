@@ -182,6 +182,25 @@ it("Escape で選ぶのをやめ、書く欄を閉じる", async () => {
   expect(screen.queryByRole("textbox", { name: "AI への指示" })).toBeNull();
 });
 
+it.each([
+  ["変換中", { isComposing: true }],
+  ["変換を取り消した直後（Safari）", { keyCode: 229 }],
+])(
+  "日本語の%sの Escape では、書く欄を閉じず書きかけを残す",
+  async (_, init) => {
+    setup();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /3 画面で作ると/ }),
+    );
+    const field = screen.getByRole("textbox", { name: "AI への指示" });
+    fireEvent.change(field, { target: { value: "書きかけ" } });
+    fireEvent.keyDown(field, { key: "Escape", ...init });
+    expect(screen.getByRole("textbox", { name: "AI への指示" })).toHaveValue(
+      "書きかけ",
+    );
+  },
+);
+
 it("盤面で動かすと、元の成果の位置は変えずに続きのルームへ送る", async () => {
   const { fetch, onMove } = setup();
   const card = await screen.findByRole("button", { name: /1 画面に絞ると/ });

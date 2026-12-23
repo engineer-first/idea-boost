@@ -74,3 +74,32 @@ test("選んだまま続けて置いたカードに、「AI に頼む」吹き�
       })
       .toBe(false);
 });
+
+// 窓を画面の半分にした PC や、画面を分けた iPad の幅。
+test.each([640, 700, 744])(
+  "幅 %i でも、「AI に頼む」欄が細くならず、中身がはみ出さず、地図と道具に重ならない",
+  async (width) => {
+    const context = await browser.newContext({
+      viewport: { width, height: 800 },
+      reducedMotion: "reduce",
+    });
+    page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardview--free-board-continuation-ask&viewMode=story`,
+    );
+    await page.evaluate(() => document.fonts.ready);
+    const bubble = page.getByTestId("board-ask-bubble");
+    const frame = await boxOf(bubble);
+    expect(frame.width).toBeGreaterThanOrEqual(280);
+    for (const control of await bubble.locator("button, textarea").all()) {
+      const box = await boxOf(control);
+      expect(box.x).toBeGreaterThanOrEqual(frame.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width);
+    }
+    const map = await boxOf(page.getByTestId("board-map-hud"));
+    const tools = await boxOf(page.getByTestId("canvas-tool-bar"));
+    expect(frame.x + frame.width).toBeLessThanOrEqual(map.x);
+    expect(frame.x).toBeGreaterThanOrEqual(tools.x + tools.width);
+  },
+);
