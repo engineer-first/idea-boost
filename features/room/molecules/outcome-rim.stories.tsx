@@ -14,13 +14,13 @@ const meta = {
     onOpenHistory: fn(),
   },
   render: (args) => (
-    <div className="relative h-[420px] w-[900px] bg-muted/40">
+    <div className="relative h-[500px] w-[600px] bg-muted/40">
       <OutcomeRim {...args} />
       <NextPathTags
         tags={[
-          { key: "take", bounds: { x: 576, y: 40, width: 280, height: 72 } },
-          { key: "mockup", bounds: { x: 576, y: 128, width: 280, height: 72 } },
-          { key: "prd", bounds: { x: 576, y: 216, width: 280, height: 72 } },
+          { key: "take", bounds: { x: 24, y: 396, width: 168, height: 72 } },
+          { key: "mockup", bounds: { x: 200, y: 396, width: 168, height: 72 } },
+          { key: "prd", bounds: { x: 376, y: 396, width: 168, height: 72 } },
         ]}
         disabled={args.disabled}
         onSelect={fn()}
@@ -46,18 +46,3 @@ export const ExportOnly: Story = {
 
 /** つながっていない間。 */
 export const Disabled: Story = { args: { disabled: true } };
-
-/** 後日：モックアップと PRD を使い始め、札は持って帰るだけが残る。 */
-export const Later: Story = {
-  render: (args) => (
-    <div className="relative h-[420px] w-[900px] bg-muted/40">
-      <OutcomeRim {...args} />
-      <NextPathTags
-        tags={[
-          { key: "take", bounds: { x: 576, y: 40, width: 280, height: 72 } },
-        ]}
-        onSelect={fn()}
-      />
-    </div>
-  ),
-};

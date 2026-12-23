@@ -147,7 +147,10 @@ export function useBoardImages({
   const add = useCallback(
     async (
       sources: readonly BoardImageSource[],
-      area: BoardRect,
+      // 見えている所。大きさを知ってから置き場所を選ぶときは、置く範囲を返す関数を渡す。
+      area:
+        | BoardRect
+        | ((sizes: readonly { width: number; height: number }[]) => BoardRect),
       obstacles: readonly BoardRect[],
       via: BoardImageVia = "pick",
       // 決まった画面を 1 組だけ置くときの ID。同じ ID がもう板にあれば、置かずに次へ進む。
@@ -201,9 +204,10 @@ export function useBoardImages({
           });
         }
         // 一度に貼った画面は、見えている所の真ん中に横 1 列で並べる（見比べやすい）。
+        const sizes = prepared.map((item) => item.size);
         const rects = placeBoardImageRow(
-          prepared.map((item) => item.size),
-          area,
+          sizes,
+          typeof area === "function" ? area(sizes) : area,
           obstacles,
         );
         for (const [index, item] of prepared.entries()) {

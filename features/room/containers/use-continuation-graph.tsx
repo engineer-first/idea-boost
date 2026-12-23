@@ -28,7 +28,9 @@ import {
   canContinueFrom,
   GRAPH_CARD_HEIGHT,
   GRAPH_CARD_WIDTH,
+  GRAPH_STEP_Y,
 } from "../logic/outcome-graph-layout";
+import { besideTagsX } from "../logic/outcome-rim";
 import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
 import { type AskChip, AskChips } from "../molecules/ask-chips";
@@ -58,6 +60,8 @@ export type ContinuationGraphOptions = {
   others?: BoardAskOthers;
   /** カードを押して選んだ。add でなければ、ほかの物の選びを外す。 */
   onGraphPick?: (add: boolean) => void;
+  /** 場所を変えない物（次の道の札）。頼んだカードはこの右へよける。 */
+  reserved?: readonly Rect[];
 };
 
 /** 続きのキャンバスで、カードと一緒に選んで AI に渡す物。 */
@@ -118,6 +122,7 @@ export function useContinuationGraph({
   onMove,
   others,
   onGraphPick,
+  reserved = NO_OBSTACLES,
 }: ContinuationGraphOptions): ContinuationGraph {
   const t = useTranslations("app.outcomeGraph");
   // ログインすると同じ本人のまま Google がつながり、この盤面へ戻る（ADR 0023）。
@@ -265,6 +270,36 @@ export function useContinuationGraph({
     });
   const graphBoxes = boxesOf(selected);
 
+  const cardRect = (point: { x: number; y: number }) => ({
+    ...point,
+    width: GRAPH_CARD_WIDTH,
+    height: GRAPH_CARD_HEIGHT,
+  });
+  function besideReserved(
+    spot: { x: number; y: number },
+    taken: readonly Rect[],
+  ) {
+    const size = { width: GRAPH_CARD_WIDTH, height: GRAPH_CARD_HEIGHT };
+    const x = besideTagsX(spot, size, reserved);
+    if (x === spot.x) return spot;
+    // 札の列の右へ移したら、高さは頼んだ物のいちばん上から選び直す。
+    const top = Math.min(
+      ...[...graphBoxes, ...(others?.boxes ?? [])].map((box) => box.y),
+    );
+    let y = Math.round(top);
+    while (
+      taken.some(
+        (box) =>
+          box.x < x + size.width &&
+          x < box.x + box.width &&
+          box.y < y + size.height &&
+          y < box.y + box.height,
+      )
+    )
+      y += GRAPH_STEP_Y;
+    return { x, y };
+  }
+
   async function onPlace(kind: GraphPlaceKind, instruction: string) {
     // 押したことと、どこから頼んだか・選んだ数の帯だけを数える。渡した文と選んだ物の中身は送らない。
     void captureAnalyticsEvent(
@@ -299,7 +334,8 @@ export function useContinuationGraph({
           [...placed.values()],
           layout,
         );
-        onMove(id, spot.x, spot.y);
+        const clear = besideReserved(spot, [...placed.values()].map(cardRect));
+        onMove(id, clear.x, clear.y);
       }
       setPlacedHere((current) => [...current, id]);
       setSelected([id]);
@@ -334,7 +370,8 @@ export function useContinuationGraph({
       [...graphBoxes, ...others.boxes],
       [...obstacles, ...others.obstacles],
     );
-    onMove(id, spot.x, spot.y);
+    const clear = besideReserved(spot, [...obstacles, ...others.obstacles]);
+    onMove(id, clear.x, clear.y);
     setPlacedId(kind === "prompt" ? id : null);
     setPlacedHere((current) => [...current, id]);
     return true;
