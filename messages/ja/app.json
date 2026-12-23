@@ -215,6 +215,9 @@
     "deleteAccountFailed": "削除を完了できませんでした。接続を確認して、もう一度お試しください。",
     "deleteAccountReload": "ログイン状態が変わりました。再読み込みしてください。",
     "guestSignOut": "ログアウト",
+    "guestSignOutTitle": "ログアウトしますか？",
+    "guestSignOutDescription": "ログアウトすると、同じ参加者としてルームや成果に戻れなくなります。",
+    "guestSignOutCancel": "キャンセル",
     "logout": "ログアウト"
   },
   "routeStatus": {
