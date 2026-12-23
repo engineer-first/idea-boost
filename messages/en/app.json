@@ -215,6 +215,9 @@
     "deleteAccountFailed": "Your account couldn't be deleted. Check your connection and try again.",
     "deleteAccountReload": "Your sign-in has changed. Reload the page.",
     "guestSignOut": "Sign out",
+    "guestSignOutTitle": "Sign out?",
+    "guestSignOutDescription": "If you sign out, you won't be able to return to your rooms or outcomes as the same participant.",
+    "guestSignOutCancel": "Cancel",
     "logout": "Sign out"
   },
   "routeStatus": {

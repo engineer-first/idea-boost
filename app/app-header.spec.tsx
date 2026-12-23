@@ -369,7 +369,7 @@ describe("本人情報の削除確認", () => {
     vi.mocked(signOut).mockClear();
   });
   it.each(headerPaths)(
-    "%sのゲストは確認して消すまでsignOutを送信しない",
+    "%sのゲストは確認してログアウトを選ぶまでsignOutを送信しない",
     async (pathname) => {
       navigationMocks.pathname = pathname;
       await renderHeader(<AppHeader userName="はな" sessionKind="guest" />);
@@ -388,13 +388,15 @@ describe("本人情報の削除確認", () => {
       removal.focus();
       fireEvent.click(removal);
       const dialog = await screen.findByRole("alertdialog", {
-        name: "本人情報を消しますか？",
+        name: "ログアウトしますか？",
       });
       expect(dialog).toHaveTextContent(
-        "消すと、このブラウザからルームや成果に戻れなくなります。",
+        "ログアウトすると、同じ参加者としてルームや成果に戻れなくなります。",
       );
       expect(signOut).not.toHaveBeenCalled();
-      fireEvent.click(within(dialog).getByRole("button", { name: "消す" }));
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "ログアウト" }),
+      );
       await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
     },
   );
@@ -418,7 +420,7 @@ describe("本人情報の削除確認", () => {
       removal.focus();
       fireEvent.click(removal);
       const dialog = await screen.findByRole("alertdialog", {
-        name: "本人情報を消しますか？",
+        name: "ログアウトしますか？",
       });
       fireEvent.click(
         within(dialog).getByRole("button", { name: "キャンセル" }),

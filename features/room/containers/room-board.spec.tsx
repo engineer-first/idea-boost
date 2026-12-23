@@ -6787,7 +6787,7 @@ it("採用後に移動した付箋を画面のUndoから元に戻せる", () => 
 });
 
 describe("ルームメニューの本人情報操作", () => {
-  it("ゲストは削除確認をキャンセルすると送信せず、消すを選ぶとsignOutActionを呼ぶ", async () => {
+  it("ゲストは確認をキャンセルすると送信せず、ログアウトを選ぶとsignOutActionを呼ぶ", async () => {
     const signOutAction = vi.fn().mockResolvedValue(undefined);
     renderBoard({ sessionKind: "guest", signOutAction });
     fireEvent.click(
@@ -6799,7 +6799,7 @@ describe("ルームメニューの本人情報操作", () => {
     });
     fireEvent.click(remove);
     let confirmation = screen.getByRole("alertdialog", {
-      name: "本人情報を消しますか？",
+      name: "ログアウトしますか？",
     });
     expect(signOutAction).not.toHaveBeenCalled();
     fireEvent.click(
@@ -6811,9 +6811,11 @@ describe("ルームメニューの本人情報操作", () => {
     expect(signOutAction).not.toHaveBeenCalled();
     fireEvent.click(remove);
     confirmation = screen.getByRole("alertdialog", {
-      name: "本人情報を消しますか？",
+      name: "ログアウトしますか？",
     });
-    fireEvent.click(within(confirmation).getByRole("button", { name: "消す" }));
+    fireEvent.click(
+      within(confirmation).getByRole("button", { name: "ログアウト" }),
+    );
     await waitFor(() => expect(signOutAction).toHaveBeenCalledOnce());
   });
   it("accountはログアウトを表示しsignOutActionを呼ぶ", async () => {
