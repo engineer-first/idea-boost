@@ -251,14 +251,15 @@ function DeadlineDemo({ status, label }: DemoProps) {
       label={label}
       overlay={(scale) => (
         <StageOverlay scale={scale}>
-          <div className={styles.clock} data-urgency={display.urgency}>
+          <div className={styles.clock}>
             <TimerClockFace
               framed
               status="running"
               elapsedDegrees={display.elapsedDegrees}
               color={display.color}
+              label={display.label}
+              urgency={display.urgency}
             />
-            <span className={styles.clockTime}>{display.label}</span>
           </div>
         </StageOverlay>
       )}
