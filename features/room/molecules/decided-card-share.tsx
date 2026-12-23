@@ -2,7 +2,7 @@
 
 import { Check, Copy, Download, Share } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
@@ -38,6 +38,9 @@ export function DecidedCardShare({
   const feedback = source === "failed" ? "failed" : result;
   const [sheet] = useState(canUseShareSheet);
   const [copyable] = useState(canCopyImage);
+  // 続けて Enter を押しても投稿の画面が開かないよう、最初の位置は「次へ」にする。
+  const nextRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => nextRef.current?.focus({ preventScroll: true }), []);
 
   const pressed = (to: DecidedCardShareTarget) =>
     void captureAnalyticsEvent("decided_card_shared", { to });
@@ -82,59 +85,72 @@ export function DecidedCardShare({
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {sheet ? (
-          <Button
-            type="button"
-            size="lg"
-            className="h-12 min-w-44 rounded-full px-6 font-bold"
-            disabled={source === "failed"}
-            onClick={() => void openSheet()}
-          >
-            <Share aria-hidden="true" />
-            {t("share")}
-          </Button>
-        ) : (
-          <>
-            <Button
-              type="button"
-              size="lg"
-              className="h-12 rounded-full px-6 font-bold"
-              disabled={source === "failed"}
-              onClick={() => void postToX()}
-            >
-              {t("x")}
-            </Button>
-            {copyable ? (
-              <Button
-                type="button"
-                size="lg"
-                variant="ghost"
-                className="h-12 rounded-full bg-background/70 px-5"
-                disabled={source === "failed"}
-                onClick={() => void copy()}
-              >
-                {feedback === "copied" ? (
-                  <Check aria-hidden="true" />
-                ) : (
-                  <Copy aria-hidden="true" />
-                )}
-                {t(feedback === "copied" ? "copied" : "copy")}
-              </Button>
-            ) : null}
+      <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {sheet ? (
             <Button
               type="button"
               size="lg"
               variant="ghost"
               className="h-12 rounded-full bg-background/70 px-5"
               disabled={source === "failed"}
-              onClick={save}
+              onClick={() => void openSheet()}
             >
-              <Download aria-hidden="true" />
-              {t("save")}
+              <Share aria-hidden="true" />
+              {t("share")}
             </Button>
-          </>
-        )}
+          ) : (
+            <>
+              <Button
+                type="button"
+                size="lg"
+                variant="ghost"
+                className="h-12 rounded-full bg-background/70 px-5"
+                disabled={source === "failed"}
+                onClick={() => void postToX()}
+              >
+                {t("x")}
+              </Button>
+              {copyable ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="ghost"
+                  className="h-12 rounded-full bg-background/70 px-5"
+                  disabled={source === "failed"}
+                  onClick={() => void copy()}
+                >
+                  {feedback === "copied" ? (
+                    <Check aria-hidden="true" />
+                  ) : (
+                    <Copy aria-hidden="true" />
+                  )}
+                  {t(feedback === "copied" ? "copied" : "copy")}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="lg"
+                variant="ghost"
+                className="h-12 rounded-full bg-background/70 px-5"
+                disabled={source === "failed"}
+                onClick={save}
+              >
+                <Download aria-hidden="true" />
+                {t("save")}
+              </Button>
+            </>
+          )}
+        </div>
+        <Button
+          ref={nextRef}
+          type="button"
+          size="lg"
+          className="h-12 min-w-44 rounded-full px-6 font-bold"
+          onClick={onNext}
+        >
+          {t("next")}
+        </Button>
       </div>
       <p role="status" className="min-h-6 text-center text-base font-bold">
         {feedback !== null && feedback !== "copied" ? t(feedback) : null}
@@ -142,15 +158,6 @@ export function DecidedCardShare({
           <span className="sr-only">{t("copied")}</span>
         ) : null}
       </p>
-      <Button
-        type="button"
-        variant="ghost"
-        size="lg"
-        className="h-12 px-5"
-        onClick={onNext}
-      >
-        {t("next")}
-      </Button>
     </div>
   );
 }

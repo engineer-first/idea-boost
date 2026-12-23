@@ -63,7 +63,7 @@ describe("DecidedCardShow", () => {
     expect(pack).not.toHaveAttribute("aria-label");
     expect(pack).toHaveAccessibleName(/^Idea Boost\s*カードを開ける$/);
     fireEvent.click(pack);
-    await screen.findByRole("button", { name: "次へ" });
+    expect(await screen.findByRole("button", { name: "次へ" })).toHaveFocus();
     expect(
       screen.getByRole("img", {
         name: "決まったアイデアのカード：先輩の失敗メモを集めた入学ガイド",
@@ -100,12 +100,14 @@ describe("DecidedCardShow", () => {
     expect(
       screen.getByRole("button", { name: "画像を保存" }),
     ).toBeInTheDocument();
+    // 続けて Enter を押しても、投稿の画面を開かずに先へ進む。
+    expect(screen.getByRole("button", { name: "次へ" })).toHaveFocus();
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("decided_card_opened", {
       via: "reduced",
     });
   });
 
-  it("カードへ渡す中身は、アイデア・テーマ・人数・枚数・日付だけにする", async () => {
+  it("カードへ渡す中身は、アイデア・テーマ・人数・枚数・日付と付箋の色だけにする", async () => {
     stubMedia("prefers-reduced-motion");
     await setup();
     expect(image.createDecidedCardPng).toHaveBeenCalledWith(
@@ -117,7 +119,7 @@ describe("DecidedCardShow", () => {
           "付箋3枚",
           expect.stringMatching(/^\d{4}\.\d{2}\.\d{2}$/),
         ],
-        notes: NOTES,
+        color: "#86B4F9",
         stamp: "決定",
       },
       "landscape",

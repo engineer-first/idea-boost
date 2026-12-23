@@ -29,7 +29,7 @@ import styles from "./decided-card-show.module.css";
 // gather: 盤面の付箋が集まる / pack: 封を切るのを待つ / tearing: 開いていく / card: カードを触れる。
 type Stage = "gather" | "pack" | "tearing" | "card";
 
-// これより狭い画面では、縦の券にして字を小さくしない。
+// これより狭い画面では、縦のカードにして字を小さくしない。
 const PORTRAIT_BELOW = 640;
 // ここまでなぞれば、残りは開く。
 const TEAR_AT = 0.86;
@@ -98,7 +98,7 @@ function DecidedCardStage({
           : []),
         date,
       ],
-      notes: source.notes,
+      color: source.notes.find((note) => note.decided)?.color ?? "#FFE86D",
       stamp: tNote("decision"),
     }),
     [source, date, t, tNote],
@@ -157,7 +157,7 @@ function DecidedCardStage({
     if (reduced) showCard("reduced");
   }, [reduced, showCard]);
 
-  // 券は先に描いておく。封を切った時に待たせない。
+  // カードは先に描いておく。封を切った時に待たせない。
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -348,8 +348,7 @@ function DecidedCardStage({
         {
           "--w": width,
           "--h": height,
-          "--notch": `${DECIDED_CARD_GEOMETRY[shape].notch * zoom}px`,
-          "--split": `${DECIDED_CARD_GEOMETRY[shape].split * zoom}px`,
+          "--paper": content.color,
         } as React.CSSProperties
       }
       data-testid="decided-card-show"
