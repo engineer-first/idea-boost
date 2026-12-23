@@ -1,0 +1,192 @@
+.page {
+  scroll-snap-type: y proximity;
+}
+.track {
+  position: relative;
+}
+.snap {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 100dvh;
+  pointer-events: none;
+  scroll-snap-align: start;
+}
+.rest {
+  position: relative;
+  scroll-snap-align: start;
+}
+.stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-rows: 156px minmax(0, 1fr) 128px;
+  justify-items: center;
+  height: 100dvh;
+  min-height: 640px;
+  overflow: hidden;
+  padding-top: 72px;
+  background: var(--from);
+}
+.stage[data-ink="paper"] {
+  color: var(--lp-paper);
+}
+.flood {
+  position: absolute;
+  inset: 0;
+  background: var(--to);
+}
+.flood[data-board] {
+  background: var(--to) var(--board-ground-dots);
+  background-size: var(--board-ground-size);
+}
+.titles {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+.title {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+}
+.title :is(h1, h2) {
+  font-size: clamp(50px, 4.8vw, 68px);
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.title p {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 700;
+}
+.title:not([data-place="now"]) {
+  opacity: 0;
+  pointer-events: none;
+}
+.title[data-place="before"] {
+  translate: 0 -36px;
+}
+.title[data-place="after"] {
+  translate: 0 36px;
+}
+/* 盤面の窓。どの場面でも同じ場所・同じ大きさ。 */
+.window {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  aspect-ratio: 16 / 9.4;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--lp-paper);
+  box-shadow: 0 30px 60px -30px rgb(18 29 47 / 55%);
+  color: var(--lp-ink);
+}
+.home {
+  --home-u: 0.92px;
+  height: 100%;
+  padding: 18px 24px;
+}
+.demo {
+  position: absolute;
+  inset: 0;
+}
+/* 実演の部品を、窓いっぱいに広げる */
+.demo > div {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: var(--ib-color-canvas) var(--board-ground-dots);
+  background-size: var(--board-ground-size);
+}
+/* 切り取らず、盤面を丸ごと見せる */
+.demo[data-kind] > div {
+  --demo-width: 100%;
+  --demo-left: 0%;
+  --demo-top: 2%;
+}
+.demo[data-kind="group"] > div {
+  display: grid;
+  place-items: center;
+}
+.demo[data-kind="group"] > div > div {
+  width: 88%;
+  background: transparent;
+}
+.foot {
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 14px;
+  padding-top: 16px;
+}
+.bars {
+  display: flex;
+}
+.bars button {
+  width: 60px;
+  height: 20px;
+  padding: 7px 4px;
+  cursor: pointer;
+}
+.bars button::before {
+  display: block;
+  height: 6px;
+  border-radius: 6px;
+  background: currentColor;
+  opacity: 0.24;
+  content: "";
+  transition: opacity 0.25s;
+}
+.bars button[data-done]::before {
+  opacity: 0.55;
+}
+.bars button[aria-current]::before {
+  opacity: 1;
+}
+.bars button:focus-visible {
+  outline: 2px solid currentColor;
+}
+.cta {
+  min-width: 260px;
+  background: var(--lp-ink);
+}
+.cta:hover {
+  background: rgb(42 58 86);
+}
+.stage[data-ink="paper"] .cta {
+  background: var(--lp-paper);
+  color: var(--lp-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flood {
+    animation: d-flood 0.7s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  .title {
+    transition:
+      opacity 0.28s,
+      translate 0.5s var(--lp-ease);
+  }
+  .demo,
+  .home {
+    animation: d-in 0.45s var(--lp-ease);
+  }
+}
+@keyframes d-flood {
+  from {
+    clip-path: circle(0 at 50% 52%);
+  }
+  to {
+    clip-path: circle(120% at 50% 52%);
+  }
+}
+@keyframes d-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}

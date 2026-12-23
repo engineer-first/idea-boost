@@ -1,0 +1,291 @@
+.view {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--ib-color-canvas);
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--ib-color-ink) 24%, transparent) 1.4px,
+    transparent 1.8px
+  );
+}
+.trail {
+  position: absolute;
+  z-index: 31;
+  top: 12px;
+  left: 50%;
+  opacity: 0;
+  translate: -50% -90px;
+  transition:
+    opacity 0.3s,
+    translate 0.5s var(--lp-ease);
+}
+.trail[data-shown] {
+  opacity: 1;
+  translate: -50% 0;
+}
+.world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ib-color-line-strong);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 2 26;
+}
+.hero {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1400px;
+  height: 800px;
+}
+.h1 {
+  position: absolute;
+  z-index: 2;
+  top: 130px;
+  left: 60px;
+  font-size: 104px;
+  font-weight: 900;
+  line-height: 1.18;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.slogan {
+  position: absolute;
+  top: 404px;
+  left: 66px;
+  color: var(--lp-accent);
+  font-size: 27px;
+  font-weight: 700;
+}
+.heroCta {
+  position: absolute;
+  top: 480px;
+  left: 64px;
+  min-height: 78px;
+  padding-inline: 48px;
+  border-radius: 14px;
+  font-size: 26px;
+}
+.heroNotes > * {
+  position: absolute;
+}
+.h0 {
+  top: 570px;
+  left: 500px;
+  rotate: -5deg;
+}
+.hq {
+  top: 490px;
+  left: 780px;
+  rotate: 2deg;
+}
+.hi {
+  top: 340px;
+  left: 1090px;
+  rotate: -3deg;
+}
+.area {
+  position: absolute;
+  width: 1400px;
+  height: 800px;
+  border-radius: 48px;
+}
+/* 区画の地は、盤面の付箋と同じフェーズの色。どこにいるかを色で分からせる。 */
+.area[data-area="issue"] {
+  background: color-mix(in srgb, rgb(255 232 109) 38%, var(--ib-color-surface));
+}
+.area[data-area="question"] {
+  background: color-mix(in srgb, rgb(253 200 206) 46%, var(--ib-color-surface));
+}
+.area[data-area="idea"] {
+  background: color-mix(in srgb, rgb(209 240 159) 46%, var(--ib-color-surface));
+}
+.h2 {
+  position: absolute;
+  top: 62px;
+  left: 72px;
+  font-size: 88px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.line {
+  position: absolute;
+  top: 182px;
+  left: 76px;
+  font-size: 28px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.placed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  scale: 0.7;
+  transition:
+    translate 0.8s var(--lp-ease),
+    scale 0.5s var(--lp-ease),
+    opacity 0.35s;
+}
+.placed[data-in] {
+  opacity: 1;
+  scale: 1;
+}
+.placed[data-dim] {
+  opacity: 0.16;
+}
+.placed[data-big] {
+  z-index: 3;
+  scale: 1.45;
+}
+.swap {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.swap[data-in] {
+  opacity: 1;
+  transition-delay: 0.15s;
+}
+.aside {
+  position: absolute;
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  opacity: 0;
+  translate: 0 24px;
+  transition:
+    opacity 0.4s 0.35s,
+    translate 0.6s 0.35s var(--lp-ease);
+}
+.aside > span {
+  display: block;
+}
+.aside[data-in] {
+  opacity: 1;
+  translate: 0 0;
+}
+.cursor {
+  top: 0;
+  left: 0;
+  zoom: 1.5;
+  transition: transform 0.8s var(--lp-ease);
+}
+.arrow {
+  position: absolute;
+  top: 465px;
+  left: 400px;
+  width: 120px;
+  fill: none;
+  stroke: var(--ib-color-ink);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.votes {
+  position: absolute;
+  right: 4px;
+  bottom: -26px;
+  display: flex;
+  gap: 4px;
+  zoom: 1.7;
+}
+.closing {
+  position: absolute;
+  top: 800px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 90px;
+  width: 100%;
+  height: 570px;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.closing[data-in] {
+  opacity: 1;
+}
+.closing:not([data-in]) {
+  pointer-events: none;
+}
+.closing p {
+  padding: 30px 50px;
+  border-radius: 40px;
+  background: var(--ib-color-canvas);
+  font-size: 128px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+.closing p > span {
+  display: block;
+}
+.closing a {
+  min-height: 170px;
+  padding-inline: 110px;
+  border-radius: 34px;
+  font-size: 60px;
+  white-space: nowrap;
+}
+.dots {
+  position: absolute;
+  z-index: 30;
+  top: 50%;
+  right: 14px;
+  display: grid;
+  translate: 0 -50%;
+}
+.dots button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+}
+.dots button::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ib-color-ink);
+  border-radius: 50%;
+  background: var(--dot, var(--ib-color-surface));
+  transition: scale 0.25s var(--lp-ease);
+  content: "";
+}
+.dots button[data-phase="1"] {
+  --dot: rgb(255 232 109);
+}
+.dots button[data-phase="2"] {
+  --dot: rgb(253 200 206);
+}
+.dots button[data-phase="3"] {
+  --dot: rgb(209 240 159);
+}
+.dots button[aria-current]::before {
+  scale: 1.7;
+}
+.dots button:focus-visible {
+  outline: 2px solid var(--lp-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .placed,
+  .aside,
+  .swap,
+  .trail,
+  .closing {
+    transition: none;
+  }
+}

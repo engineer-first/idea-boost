@@ -1,0 +1,128 @@
+.page {
+  height: 100%;
+  padding: 40px 48px 120px;
+  overflow-y: auto;
+  background: rgb(238 242 247);
+  color: rgb(18 29 47);
+  font-size: 16px;
+  line-height: 1.65;
+}
+.page > * {
+  max-width: 1320px;
+  margin-inline: auto;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.head h1 {
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.now {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.now img {
+  width: 144px;
+  border-radius: 6px;
+}
+.plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 36px;
+  align-items: center;
+  margin-top: 32px;
+  padding: 24px;
+  border-radius: 20px;
+  background: rgb(255 255 255);
+}
+.shots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  cursor: pointer;
+}
+.shots img {
+  width: 100%;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgb(18 29 47 / 12%);
+}
+.shots img:first-child {
+  grid-column: 1 / -1;
+  border-radius: 10px;
+}
+.text h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.35;
+}
+.text mark {
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: rgb(255 223 67);
+  color: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.pick {
+  margin-top: 8px;
+  font-weight: 700;
+}
+.text dl {
+  margin-top: 14px;
+}
+.text dt {
+  margin-top: 10px;
+  color: rgb(81 96 122);
+  font-size: 13px;
+  font-weight: 700;
+}
+.open {
+  min-height: 48px;
+  margin-top: 20px;
+  padding-inline: 24px;
+  border-radius: 10px;
+  background: rgb(11 87 208);
+  color: rgb(255 255 255);
+  font-weight: 700;
+  cursor: pointer;
+}
+.page button:focus-visible,
+.page summary:focus-visible {
+  outline: 3px solid rgb(11 87 208);
+  outline-offset: 3px;
+}
+.foot {
+  margin-top: 40px;
+}
+.foot details {
+  border-top: 1px solid rgb(201 210 223);
+}
+.foot summary {
+  padding-block: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.foot details > :not(summary) {
+  max-width: 60em;
+  margin-bottom: 14px;
+}
+.foot ul {
+  padding-left: 1.4em;
+  list-style: disc;
+}
+.ab {
+  padding-top: 20px;
+  border-top: 1px solid rgb(201 210 223);
+}

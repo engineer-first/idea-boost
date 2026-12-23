@@ -1,0 +1,9 @@
+@import "../../../app/globals.css";
+@font-face {
+  font-family: "Noto Sans JP Site";
+  src: url("../../../app/fonts/noto-sans-jp-site.woff2") format("woff2");
+  font-weight: 100 900;
+}
+:root {
+  --font-noto-sans-jp-site: "Noto Sans JP Site";
+}

@@ -1,0 +1,191 @@
+.section {
+  --ground: var(--lp-paper);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100dvh;
+  overflow: clip;
+  padding: 0 40px;
+  background: var(--ground);
+}
+/* 節をつなぐ太い線。付箋が 1 本の線でつながって見えるよう、画面の真ん中を通す。 */
+.tie {
+  flex: 1 0 70px;
+  width: 14px;
+  margin-top: 40px;
+  background: var(--lp-ink);
+}
+.hero {
+  --ground: var(--lp-brand-blue);
+  color: var(--lp-paper);
+}
+.hero .tie {
+  flex-basis: 36px;
+  margin-top: 24px;
+  background: var(--lp-paper);
+}
+.heroHead {
+  margin-top: clamp(84px, 11vh, 120px);
+  text-align: center;
+}
+.heroHead h1 {
+  font-size: clamp(44px, 4vw, 58px);
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.heroHead p {
+  margin-top: 8px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.result {
+  margin-top: clamp(24px, 4vh, 44px);
+  zoom: 2;
+  rotate: -2deg;
+}
+.giant {
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+}
+.giant span {
+  letter-spacing: inherit;
+}
+.heroCta {
+  margin-top: 36px;
+  min-height: 64px;
+  padding-inline: 44px;
+  background: var(--lp-brand-yellow);
+  color: var(--lp-ink);
+  font-size: 20px;
+  font-weight: 700;
+}
+.heroCta:hover {
+  background: rgb(255 233 122);
+}
+.section[data-tone="vote"] {
+  --ground: color-mix(in srgb, rgb(209 240 159) 62%, var(--lp-paper));
+}
+.section[data-tone="idea"] {
+  --ground: color-mix(in srgb, rgb(209 240 159) 30%, var(--lp-paper));
+}
+.section[data-tone="question"] {
+  --ground: color-mix(in srgb, rgb(253 200 206) 52%, var(--lp-paper));
+}
+.section[data-tone="issue"] {
+  --ground: color-mix(in srgb, rgb(255 232 109) 48%, var(--lp-paper));
+}
+/* 前の節から来た線を、番号の丸で受ける */
+.section[data-chain]::before {
+  flex: none;
+  width: 14px;
+  height: 64px;
+  background: var(--lp-ink);
+  content: "";
+}
+.head {
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.number {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--lp-ink);
+  color: var(--lp-paper);
+  font-size: 48px;
+  font-weight: 900;
+  line-height: 1;
+}
+.head h2 {
+  margin-top: 18px;
+  font-size: 60px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+.head p {
+  margin-top: 6px;
+  font-size: 19px;
+  font-weight: 500;
+}
+.cluster {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 470px;
+  zoom: clamp(0.82, calc(100vw / 1400px), 1);
+}
+.main {
+  z-index: 2;
+}
+.around,
+.fan {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: calc(-50% + var(--x) * var(--open, 1) * 1px)
+    calc(-50% + var(--y, 0) * var(--open, 1) * 1px);
+  rotate: calc(var(--r) * var(--open, 1));
+}
+.cluster[data-fan] {
+  height: 430px;
+}
+.fan {
+  translate: calc(-50% + var(--x) * var(--open, 1) * 1px)
+    calc(-50% + var(--lift) * var(--open, 1) * 1px);
+}
+.votes {
+  position: absolute;
+  right: -8px;
+  bottom: -18px;
+  display: flex;
+  gap: 4px;
+  scale: 0;
+  zoom: 1.35;
+  transition: scale 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.votes[data-large] {
+  zoom: 1.8;
+}
+[data-arrived] .votes {
+  scale: 1;
+}
+.single {
+  margin-top: 40px;
+  rotate: calc(-8deg + 9deg * var(--open, 1));
+  scale: calc(0.7 + 0.3 * var(--open, 1));
+}
+/* 最後は何も書かれていない盤面。訪れた人の番。 */
+.yours {
+  background: var(--ib-color-canvas) var(--board-ground-dots);
+  background-size: var(--board-ground-size);
+}
+.closing {
+  margin-top: 34px;
+  font-size: 60px;
+  font-weight: 900;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+  text-align: center;
+}
+.start {
+  margin-block: 24px 110px;
+  zoom: 1.9;
+}
+@media (prefers-reduced-motion: reduce) {
+  .votes {
+    transition: none;
+  }
+}
+@media (max-height: 820px) {
+  .result {
+    zoom: 1.6;
+  }
+}

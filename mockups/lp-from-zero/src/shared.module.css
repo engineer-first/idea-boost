@@ -1,0 +1,104 @@
+.page {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--lp-surface);
+  color: var(--lp-ink);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ib-color-line-strong) transparent;
+}
+.page ::selection {
+  background: var(--lp-brand-yellow);
+  color: var(--lp-ink);
+}
+.header {
+  position: absolute;
+  z-index: 30;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding-inline: 32px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lp-accent);
+  font-size: 18px;
+  font-weight: 700;
+}
+.headerLinks {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.header[data-tone="paper"],
+.header[data-tone="paper"] .brand {
+  color: var(--lp-paper);
+}
+.header[data-tone="paper"] .headerLinks > a:not(:last-child):hover {
+  color: var(--lp-brand-yellow);
+}
+.header[data-tone="paper"] .headerLinks > a:last-child {
+  background: var(--lp-paper);
+  color: var(--lp-accent);
+}
+.cta {
+  transition: transform 0.16s ease-out;
+}
+.cta:active {
+  transform: scale(0.97);
+}
+.note {
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: auto-phrase;
+}
+.tail {
+  background: var(--lp-surface);
+}
+.tail[data-tone="board"] {
+  background: var(--ib-color-canvas) var(--board-ground-dots);
+  background-size: var(--board-ground-size);
+}
+.tailInner,
+.foot {
+  max-width: 1152px;
+  margin-inline: auto;
+  padding-inline: 40px;
+}
+.folds {
+  border-block: 1px solid var(--lp-line);
+}
+.fold + .fold {
+  border-top: 1px solid var(--lp-line);
+}
+.fold > summary {
+  padding: 26px max(40px, calc((100% - 1072px) / 2));
+  background: var(--lp-paper);
+  font-size: 24px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.fold > summary:hover {
+  background: var(--lp-soft);
+}
+.fold > summary:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: -4px;
+}
+.foot {
+  padding-block: 40px 120px;
+}
+.foot > * + * {
+  margin-top: 16px;
+}
+.foot > p {
+  max-width: 48rem;
+  color: var(--lp-body);
+  font-size: 12px;
+  line-height: 2;
+}

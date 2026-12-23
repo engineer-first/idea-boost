@@ -1,0 +1,84 @@
+.root {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+}
+.view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+/* 見比べの操作。LP の一部に見えないよう、黒い帯にして左下の隅に置く。 */
+.bar {
+  position: fixed;
+  z-index: 1000;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(18 29 47);
+  color: rgb(255 255 255);
+  font-size: 13px;
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 50%);
+}
+.bar button {
+  min-height: 36px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.bar button:hover {
+  background: rgb(255 255 255 / 14%);
+}
+.bar button[aria-pressed="true"] {
+  background: rgb(255 255 255);
+  color: rgb(18 29 47);
+  font-weight: 700;
+}
+.bar button:focus-visible {
+  outline: 2px solid rgb(255 223 67);
+}
+.bar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding-inline: 12px;
+  cursor: pointer;
+}
+.toast {
+  position: fixed;
+  z-index: 1001;
+  bottom: 68px;
+  left: 12px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgb(18 29 47);
+  color: rgb(255 255 255);
+  font-size: 13px;
+}
+.root[data-marks] [data-new] {
+  position: relative;
+  outline: 2px dashed rgb(194 65 12);
+  outline-offset: 4px;
+}
+.root[data-marks] [data-new]::after {
+  position: absolute;
+  z-index: 40;
+  top: 50%;
+  left: calc(100% + 8px);
+  translate: 0 -50%;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgb(194 65 12);
+  color: rgb(255 255 255);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0;
+  white-space: nowrap;
+  content: "新しい";
+}

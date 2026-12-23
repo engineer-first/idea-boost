@@ -1,0 +1,246 @@
+.board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 680px;
+  overflow: hidden;
+  background: var(--ib-color-canvas) var(--board-ground-dots);
+  background-size: var(--board-ground-size);
+}
+.trail {
+  position: absolute;
+  z-index: 31;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  translate: -50% 0;
+}
+.note {
+  padding: 14px 16px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: auto-phrase;
+}
+
+/* 1 画面目：目の行き先は真ん中の付箋だけ。左は困りごと、右は決まった 1 枚。 */
+.first {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr minmax(0, 720px) 1fr;
+  align-items: center;
+  padding-top: 72px;
+}
+.center {
+  text-align: center;
+}
+.h1 {
+  font-size: clamp(52px, 5vw, 76px);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.sub {
+  margin-top: 18px;
+  color: var(--lp-accent);
+  font-size: 20px;
+  font-weight: 700;
+}
+.write {
+  display: flex;
+  flex-direction: column;
+  width: 500px;
+  margin: 40px auto 0;
+  padding: 28px 28px 20px;
+  border-radius: var(--ib-rounded-note);
+  background: var(--lp-note-yellow);
+  box-shadow:
+    0 1px 2px rgb(18 29 47 / 12%),
+    0 28px 44px -22px rgb(18 29 47 / 50%);
+  rotate: -1.2deg;
+}
+.write textarea {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  resize: none;
+  caret-color: var(--lp-accent);
+}
+.write textarea:focus-visible {
+  outline: 2px dashed var(--lp-ink);
+  outline-offset: 6px;
+}
+.write textarea::placeholder {
+  color: rgb(18 29 47 / 46%);
+  opacity: 1;
+}
+.put {
+  align-self: flex-end;
+  min-height: 52px;
+  margin-top: 8px;
+  padding-inline: 28px;
+  border-radius: 12px;
+  background: var(--lp-accent);
+  color: var(--lp-paper);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.put:hover {
+  background: var(--lp-accent-hover);
+}
+.put:focus-visible,
+.again:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 4px;
+}
+.flank {
+  position: relative;
+  height: 100%;
+}
+.flank > * {
+  position: absolute;
+}
+.flank[data-side="left"] > :first-child {
+  top: 24%;
+  right: 24px;
+  rotate: -5deg;
+}
+.flank[data-side="left"] > :last-child {
+  top: 58%;
+  left: 24px;
+  rotate: 4deg;
+}
+.flank[data-side="right"] > * {
+  top: 52%;
+  right: 28px;
+  rotate: 4deg;
+}
+
+/* 触る盤面 */
+.play {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 116px 40px 72px;
+}
+.guide {
+  min-height: 142px;
+  text-align: center;
+}
+.title {
+  font-size: 48px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.todo {
+  margin-top: 6px;
+  color: var(--lp-body);
+  font-size: 20px;
+  font-weight: 700;
+}
+.after {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin-top: 14px;
+}
+.again {
+  min-height: 44px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 16px;
+}
+.stage {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform-origin: 50% 0;
+}
+.reactions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.placed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  touch-action: none;
+  user-select: none;
+}
+.placed[data-can="drag"] {
+  cursor: grab;
+}
+.placed[data-top] {
+  z-index: 1;
+}
+.placed[data-lifted] {
+  z-index: 3;
+  cursor: grabbing;
+}
+.placed[data-gliding] {
+  transition: translate 1.1s cubic-bezier(0.5, 0, 0.2, 1);
+}
+.placed[data-chosen] {
+  z-index: 2;
+}
+.placed[data-dim] {
+  opacity: 0.28;
+}
+.hit {
+  position: absolute;
+  z-index: 25;
+  inset: 0;
+  cursor: pointer;
+}
+.placed[data-can="press"]:hover {
+  filter: brightness(0.96);
+}
+.hit:focus-visible {
+  outline: 3px solid var(--ib-color-state-focus);
+  outline-offset: 4px;
+}
+.votes {
+  position: absolute;
+  right: -8px;
+  bottom: -20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .placed {
+    animation: a-arrive 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .title {
+    animation: a-title 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes a-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(40px) rotate(-6deg);
+  }
+}
+@keyframes a-title {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
