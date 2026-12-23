@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import {
@@ -16,8 +16,14 @@ import {
 } from "@/contracts/outcome-prd.fixture";
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import { AiConnectProvider } from "@/features/ai-connect";
-import type { PrdDocConnection } from "../logic/use-prd-doc";
+import { type PrdDocConnection, prdDocRuntime } from "../logic/use-prd-doc";
+import { outcomePrdSections } from "../organisms/outcome-prd-sections-lazy";
 import { OutcomePrd } from "./outcome-prd";
+
+// 編集の部品は使うときに読む。読む前の動きは continuation-prd.spec.tsx で確かめる。
+beforeAll(async () => {
+  await Promise.all([prdDocRuntime.load(), outcomePrdSections.load()]);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();

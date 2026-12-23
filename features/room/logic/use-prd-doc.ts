@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Awareness } from "y-protocols/awareness";
-import { WebsocketProvider } from "y-websocket";
-import * as Y from "yjs";
+import type { Awareness } from "y-protocols/awareness";
+import type * as Y from "yjs";
 import { type NoteColor, NoteColorSchema } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { PRD_DOC_ROOM_NAME, prdDocServerUrl } from "@/lib/room-client/ws-url";
+import { lazyModule, useLazyModule } from "./lazy-module";
 
 /**
  * 成果の PRD を同時に書く文書の接続。y-websocket の WebsocketProvider を包み、テストでは差し替える。
@@ -24,10 +23,10 @@ export type PrdDocConnection = {
 export type ConnectPrdDoc = (doc: Y.Doc) => PrdDocConnection;
 
 /**
- * - connecting: 最初の同期を待っている
+ * - connecting: 部品と最初の同期を待っている
  * - synced: 書ける
  * - offline: 切れている。打った分は手元に残り、つながると届く
- * - unreachable: しばらくたっても最初の同期が終わらない。つなぎ直しは続け、届いたら synced へ戻る
+ * - unreachable: 部品を読めないか、しばらくたっても最初の同期が終わらない。やり直しは続け、届いたら synced へ戻る
  * - closed: サーバーが閉じた。読み込み直すまで書けない
  */
 export type PrdDocStatus =
@@ -44,25 +43,8 @@ export type PrdPeer = {
   colorId: NoteColor | null;
 };
 
-function connectWebsocket(roomId: string): ConnectPrdDoc {
-  return (doc) => {
-    const provider = new WebsocketProvider(
-      prdDocServerUrl(roomId),
-      PRD_DOC_ROOM_NAME,
-      doc,
-      { awareness: new Awareness(doc) },
-    );
-    return {
-      awareness: provider.awareness,
-      onSync: (listener) => provider.on("sync", listener),
-      onStatus: (listener) =>
-        provider.on("status", (event) => listener(event.status)),
-      onClosed: (listener) =>
-        provider.on("closed", (event) => listener(event.code)),
-      destroy: () => provider.destroy(),
-    };
-  };
-}
+/** yjs と接続の部品。企画書の札がある盤面でだけ読む。 */
+export const prdDocRuntime = lazyModule(() => import("./prd-doc-runtime"));
 
 type RemoteState = {
   user?: RemoteUser;
@@ -140,10 +122,15 @@ export function usePrdDoc(
   } | null>(null);
   const [status, setStatus] = useState<PrdDocStatus>("connecting");
   const [peers, setPeers] = useState<PrdPeer[]>([]);
+  const { value: runtime, unavailable } = useLazyModule(
+    prdDocRuntime,
+    PRD_DOC_UNREACHABLE_MS,
+  );
 
   useEffect(() => {
-    const doc = new Y.Doc();
-    const connection = (connect ?? connectWebsocket(roomId))(doc);
+    if (!runtime) return;
+    const doc = runtime.createPrdDoc();
+    const connection = (connect ?? runtime.connectWebsocket(roomId))(doc);
     const awareness = connection.awareness;
     let closed = false;
     let synced = false;
@@ -182,7 +169,7 @@ export function usePrdDoc(
       setSession(null);
       setPeers([]);
     };
-  }, [roomId, connect]);
+  }, [roomId, connect, runtime]);
 
   const awareness = session?.awareness ?? null;
   useEffect(() => {
@@ -194,7 +181,7 @@ export function usePrdDoc(
   return {
     doc: session?.doc ?? null,
     awareness: session?.awareness ?? null,
-    status,
+    status: !runtime && unavailable ? "unreachable" : status,
     peers,
   };
 }

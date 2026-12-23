@@ -1,9 +1,24 @@
 import { act, renderHook } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { type PrdDocConnection, usePrdDoc } from "./use-prd-doc";
+import { LAZY_MODULE_RETRY_MS } from "./lazy-module";
+import {
+  PRD_DOC_UNREACHABLE_MS,
+  type PrdDocConnection,
+  prdDocRuntime,
+  usePrdDoc,
+} from "./use-prd-doc";
+
+// 部品（yjs と接続）は使うときに読む。ここでは読み終えた後の動きを確かめ、読む前は最後の 3 つで確かめる。
+beforeAll(async () => {
+  await prdDocRuntime.load();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 type Listeners = {
   sync: ((synced: boolean) => void)[];
@@ -198,4 +213,73 @@ it("開き方を渡さないとき（成果の AI と PRD の画面）は、開�
   expect(entry.connection.awareness.getLocalState()).toMatchObject({
     reading: true,
   });
+});
+
+it("部品が届くまでは読み込み中のままつながず、届いたらつなぐ", async () => {
+  const runtime = await prdDocRuntime.load();
+  vi.spyOn(prdDocRuntime, "loaded").mockReturnValue(null);
+  let arrive = (_: typeof runtime) => {};
+  vi.spyOn(prdDocRuntime, "load").mockReturnValue(
+    new Promise((resolve) => {
+      arrive = resolve;
+    }),
+  );
+  const fake = fakeConnection();
+  const { result } = renderHook(() =>
+    usePrdDoc("room-1", { connect: fake.connect }),
+  );
+  expect(result.current).toMatchObject({ status: "connecting", doc: null });
+  expect(fake.created).toHaveLength(0);
+  await act(async () => arrive(runtime));
+  expect(fake.created).toHaveLength(1);
+  expect(result.current.doc).toBe(fake.created[0]?.doc);
+});
+
+it("部品を読めないとつながらないと知らせ、間をあけて読み直し、読めたらつなぐ", async () => {
+  const runtime = await prdDocRuntime.load();
+  vi.useFakeTimers();
+  vi.spyOn(prdDocRuntime, "loaded").mockReturnValue(null);
+  const load = vi
+    .spyOn(prdDocRuntime, "load")
+    .mockRejectedValueOnce(new Error("ChunkLoadError"))
+    .mockRejectedValueOnce(new Error("ChunkLoadError"))
+    .mockResolvedValue(runtime);
+  const fake = fakeConnection();
+  const { result } = renderHook(() =>
+    usePrdDoc("room-1", { connect: fake.connect }),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(result.current.status).toBe("unreachable");
+  await act(() => vi.advanceTimersByTimeAsync(LAZY_MODULE_RETRY_MS));
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(result.current.status).toBe("unreachable");
+  await act(() => vi.advanceTimersByTimeAsync(LAZY_MODULE_RETRY_MS * 2));
+  expect(load).toHaveBeenCalledTimes(3);
+  const [entry] = fake.created;
+  if (!entry) throw new Error("つないでいません");
+  act(() => {
+    for (const listener of entry.listeners.sync) listener(true);
+  });
+  expect(result.current.status).toBe("synced");
+});
+
+it("部品がしばらく届かないとつながらないと知らせ、画面を離れたら後から届いてもつながない", async () => {
+  const runtime = await prdDocRuntime.load();
+  vi.useFakeTimers();
+  vi.spyOn(prdDocRuntime, "loaded").mockReturnValue(null);
+  let arrive = (_: typeof runtime) => {};
+  vi.spyOn(prdDocRuntime, "load").mockReturnValue(
+    new Promise((resolve) => {
+      arrive = resolve;
+    }),
+  );
+  const fake = fakeConnection();
+  const { result, unmount } = renderHook(() =>
+    usePrdDoc("room-1", { connect: fake.connect }),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(PRD_DOC_UNREACHABLE_MS));
+  expect(result.current.status).toBe("unreachable");
+  unmount();
+  await act(async () => arrive(runtime));
+  expect(fake.created).toHaveLength(0);
 });

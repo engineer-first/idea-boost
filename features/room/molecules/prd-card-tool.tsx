@@ -27,6 +27,7 @@ export function PrdCardTool({
         type="button"
         variant="ghost"
         size="icon-sm"
+        data-prd-card-tool=""
         aria-label={t("tool")}
         className={buttonClassName}
         disabled={disabled}

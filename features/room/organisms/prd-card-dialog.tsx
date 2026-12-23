@@ -1,6 +1,5 @@
 "use client";
 
-import { EditorView } from "@codemirror/view";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useRef } from "react";
 import {
@@ -11,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { boardEventBoundary } from "../logic/board-event-boundary";
 import { type PrdView, PrdViewSwitch } from "../molecules/prd-view-switch";
+import { outcomePrdSections } from "./outcome-prd-sections-lazy";
 
 export type PrdCardDialogProps = {
   open: boolean;
@@ -61,7 +61,7 @@ export function PrdCardDialog({
           if (!(editor instanceof HTMLElement)) return;
           event.preventDefault();
           // 入力欄の focus で、打っていた位置（入力欄が持つ選択）へカーソルを戻す。
-          EditorView.findFromDOM(editor)?.focus();
+          outcomePrdSections.loaded()?.focusPrdEditor(editor);
         }}
         onCloseAutoFocus={(event) => {
           // 横・盤面の札で打っていた節を開き直したなら、開いたボタンへ戻さずその節へ移す。
@@ -80,7 +80,7 @@ export function PrdCardDialog({
           }
           event.preventDefault();
           // 入力欄の focus で、打っていた位置（入力欄が持つ選択）へカーソルを戻す。
-          EditorView.findFromDOM(editor)?.focus();
+          outcomePrdSections.loaded()?.focusPrdEditor(editor);
         }}
       >
         <DialogDescription className="sr-only">{t("lead")}</DialogDescription>
