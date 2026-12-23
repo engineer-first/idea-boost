@@ -117,6 +117,24 @@ describe("lookupRoomByInviteCode", () => {
     });
   });
 
+  it("410 で成果の行き先があれば、終わったルームと一緒に返す", async () => {
+    const completedRoomId = "11111111-1111-4111-8111-111111111111";
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        {
+          reason: "ended",
+          error: "このルームは終了しています。",
+          completedRoomId,
+        },
+        { status: 410 },
+      ),
+    );
+    await expect(lookupRoomByInviteCode("ABC234")).resolves.toEqual({
+      kind: "ended",
+      completedRoomId,
+    });
+  });
+
   it.each([
     ["invite_expired", "expired"],
     ["entry_locked", "locked"],

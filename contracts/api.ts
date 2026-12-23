@@ -65,6 +65,8 @@ export const RoomLookupResponseSchema = z.object({
 export const RoomLookupFailureSchema = z.object({
   reason: z.enum(["ended", "invite_expired", "entry_locked"]),
   error: z.string(),
+  // 終わったルームの成果を見返せる本人にだけ返す行き先。ほかの人には付けない。
+  completedRoomId: z.guid().optional(),
 });
 export type RoomLookupFailureReason = z.infer<
   typeof RoomLookupFailureSchema
