@@ -41,17 +41,19 @@ const STAMP_CENTER_OUTSET_X = 4;
 // 採用した付箋の緑の枠（sticky-note.tsx の outline 4px・outlineOffset 4px）も紙面の外へ出る。
 const DECIDED_OUTLINE_OUTSET = 8;
 
-// note-group-card.tsx のグループ名の欄：枠の上の外側、左から 4px（left-1）。幅は名前の長さに合わせ、
-// 枠の幅 - 8px まで。それを超える名前は 2 行。text-lg（18px、行の高さ 28px）と上下の余白 4px。
-const GROUP_NAME_INSET_X = 4;
+// note-group-card.tsx のグループ名の札：枠の上の外側、左から 12px（left-3）、
+// 幅 192px（w-48、枠の幅 - 24px まで）。1 行に入らない名前は 2 行。text-lg（18px、行の高さ 28px）と、上下の余白・線で 6px。
+const GROUP_NAME_INSET_X = 12;
+const GROUP_NAME_MAX_WIDTH = 192;
 const GROUP_NAME_FONT_SIZE = 18;
 const GROUP_NAME_LINE_HEIGHT = 28;
-const GROUP_NAME_PADDING_Y = 4;
-// 左右の余白（px-2）と、固定したときの錠の印（間 4px と 14px）の分。
-const GROUP_NAME_EXTRA_WIDTH = 16 + 20;
+const GROUP_NAME_SPACE_Y = 6;
+// 左右の余白（px-2）と線、右に付く鉛筆・錠の印（間 4px と 16px）の分。
+const GROUP_NAME_SPACE_X = 18 + 20;
 
 // グループ名に重なる面積を、付箋に重なる面積の何倍に数えるか。
-const GROUP_NAME_WEIGHT = 2;
+// 札は付箋とほぼ同じ幅なので、小さいと、すき間なく並んだグループで名前の頭に掛かる置き方が選ばれる。
+const GROUP_NAME_WEIGHT = 10;
 
 /** 名前のあるグループの範囲。 */
 export type NamedGroupFrame = BoardRect & { name: string };
@@ -76,15 +78,18 @@ const ORIGINS: [DecidedNoteOrigin, DecidedNoteOrigin][] = [
 ];
 
 export function groupNameLabelRect(frame: NamedGroupFrame): BoardRect {
-  const maxWidth = Math.max(0, frame.width - 2 * GROUP_NAME_INSET_X);
-  const width =
-    textWidth(frame.name, GROUP_NAME_FONT_SIZE) + GROUP_NAME_EXTRA_WIDTH;
-  const lines = width > maxWidth ? 2 : 1;
-  const height = GROUP_NAME_LINE_HEIGHT * lines + GROUP_NAME_PADDING_Y;
+  const width = Math.max(
+    0,
+    Math.min(GROUP_NAME_MAX_WIDTH, frame.width - 2 * GROUP_NAME_INSET_X),
+  );
+  const isOneLine =
+    textWidth(frame.name, GROUP_NAME_FONT_SIZE) + GROUP_NAME_SPACE_X <= width;
+  const height =
+    GROUP_NAME_LINE_HEIGHT * (isOneLine ? 1 : 2) + GROUP_NAME_SPACE_Y;
   return {
     x: frame.x + GROUP_NAME_INSET_X,
     y: frame.y - height,
-    width: Math.min(width, maxWidth),
+    width,
     height,
   };
 }

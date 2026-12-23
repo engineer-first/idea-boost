@@ -393,8 +393,8 @@ test.each(widths(360, 402))(
   },
 );
 
-// 盤面のグループは線を引かず、薄い地と、外の左上の名前で見せる（note-group-card.tsx）。絵も同じにする。
-test("整理の案内の絵のグループは、枠なしの薄い地で、名前を地の外の左上に置く", async () => {
+// 盤面のグループは、点線の枠と、枠の外の左上に付く名前の札で見せる（note-group-card.tsx）。絵も同じにする。
+test("整理の案内の絵のグループは、点線の枠と薄い地で、枠のある名前の札を外の左上に置く", async () => {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
   });
@@ -405,26 +405,25 @@ test("整理の案内の絵のグループは、枠なしの薄い地で、名�
     const names = page.getByText("持ち物の困りごと", { exact: true });
     await names.first().waitFor();
     for (const name of await names.all()) {
-      const { group, area, gap, indent } = await name.evaluate((label) => {
+      const { tag, area, gap, indent } = await name.evaluate((label) => {
         const pair = label.nextElementSibling as HTMLElement;
-        const wrapper = label.parentElement as HTMLElement;
         const text = label.getBoundingClientRect();
         const box = pair.getBoundingClientRect();
         return {
-          group: getComputedStyle(wrapper).borderTopWidth,
+          tag: getComputedStyle(label).borderTopWidth,
           area: {
-            border: getComputedStyle(pair).borderTopWidth,
+            border: getComputedStyle(pair).borderTopStyle,
             background: getComputedStyle(pair).backgroundColor,
           },
           gap: box.top - text.bottom,
           indent: text.left - box.left,
         };
       });
-      expect(group).toBe("0px");
-      expect(area.border).toBe("0px");
+      expect(tag).toBe("1px");
+      expect(area.border).toBe("dashed");
       expect(area.background).not.toBe("rgba(0, 0, 0, 0)");
       expect(gap).toBeGreaterThanOrEqual(0);
-      expect(Math.abs(indent)).toBeLessThanOrEqual(1);
+      expect(Math.abs(indent - 12)).toBeLessThanOrEqual(1);
     }
   } finally {
     await page.close();

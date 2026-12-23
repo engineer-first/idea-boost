@@ -144,25 +144,29 @@
   align-items: center;
   gap: 10px;
 }
-/* 盤面のグループ（note-group-card.tsx）と同じ見た目：線は引かず薄い地だけにし、名前は外の左上に置く。 */
+/* 盤面のグループ（note-group-card.tsx）と同じ見た目：点線の枠と薄い地。名前は枠の上の外側に、枠のある札で置く。 */
 .group {
   --group-hue: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
 }
 .group .label {
-  justify-content: flex-start;
-  padding-left: 4px;
-  color: hsl(var(--group-hue) 75% 25%);
+  margin-left: 12px;
+  padding: 2px 8px;
+  border: 1px solid hsl(var(--group-hue), 65%, 85%);
+  border-radius: 8px;
+  background: var(--background);
+  color: hsl(var(--group-hue), 75%, 25%);
   font-weight: 800;
 }
 .pair {
   display: flex;
   gap: 8px;
   padding: 10px;
-  border-radius: 14px;
-  background: hsl(var(--group-hue) 70% 45% / 0.1);
+  border: 2px dashed hsl(var(--group-hue), 65%, 42%);
+  border-radius: 8px;
+  background: hsla(var(--group-hue), 65%, 55%, 0.07);
 }
 .example {
   display: flex;
