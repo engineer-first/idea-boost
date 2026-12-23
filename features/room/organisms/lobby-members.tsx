@@ -196,6 +196,12 @@ export function LobbyMembers({
                 <MemberSelection
                   name={member.name}
                   action="remove"
+                  visibleStatus={[
+                    isConnected === false && t("disconnected"),
+                    hasDuplicateName && duplicateColorName,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                   className={styles.peer}
                   disabled={disabled}
                   onSelect={
@@ -206,6 +212,7 @@ export function LobbyMembers({
                 >
                   {avatar}
                   <span className={styles.name}>{name}</span>
+                  {/* 名前と状態の文字を、読み取りでつなげない。縦並びの flex なので表示には出ない。 */}{" "}
                   {status}
                 </MemberSelection>
               )}

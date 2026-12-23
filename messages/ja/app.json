@@ -1883,6 +1883,7 @@
     "unknown": "不明なメンバー",
     "disconnected": "{name}（接続切れ）",
     "withStatus": "{name}（{status}）",
+    "nameWithVisibleStatus": "{name}、{status}",
     "votingComplete": "投票完了",
     "unnamed": "名前未設定",
     "participants": "参加者",
