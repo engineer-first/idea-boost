@@ -172,20 +172,6 @@ export function saveRoomCreationIntent(
     };
   });
 }
-export function selectRoomCreationIntent(
-  userId: string,
-  requestId: string,
-): Promise<void> {
-  return transaction("readwrite", (tx, set) => {
-    const record = tx.objectStore("intents").get(key(userId, requestId));
-    record.onsuccess = () =>
-      guarded(tx, () => {
-        if (!readIntent(record.result, userId)) throw new Error();
-        tx.objectStore("active").put(requestId, userId);
-        set(undefined);
-      });
-  });
-}
 export function clearRoomCreationIntent(
   userId: string,
   expectedId?: string,

@@ -51,7 +51,6 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("../logic/participation-actions", () => ({
   queryParticipation: m.participationQuery,
-  commitParticipation: vi.fn(),
 }));
 vi.mock("../logic/actions", () => ({
   createRoom: m.create,
@@ -69,7 +68,6 @@ vi.mock("../logic/room-creation-storage", () => ({
   updateRoomCreationIntent: m.update,
   listRoomCreationIntents: m.list,
   clearRoomCreationIntent: m.clear,
-  selectRoomCreationIntent: vi.fn(),
   subscribeRoomCreations: (onChange: () => void) => {
     m.refresh = onChange;
     return () => {};

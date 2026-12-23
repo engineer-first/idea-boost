@@ -57,24 +57,6 @@ async function requestParticipation(
       }
     : result;
 }
-export async function commitParticipation(
-  operationId: string,
-  expectedPrincipal: string,
-  outcomeAccess: "retain" | "discard",
-  confirmationVersion: number,
-): Promise<ParticipationActionResult> {
-  const body = ParticipationCommitSchema.parse({
-    operationId,
-    expectedPrincipal,
-    outcomeAccess,
-    confirmationVersion,
-  });
-  return requestParticipation(
-    "/api/room-participation/commit",
-    expectedPrincipal,
-    body,
-  );
-}
 export async function queryParticipation(
   operationId: string,
   expectedPrincipal: string,

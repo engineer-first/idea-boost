@@ -24,5 +24,3 @@ export { InviteCodeDialogView } from "./templates/invite-code-dialog-view";
 export { InviteLoadingView } from "./templates/invite-loading-view";
 export { InviteStatusView } from "./templates/invite-status-view";
 export { JoinRoomSectionView } from "./templates/join-room-section-view";
-export { RecentRoomsSectionView } from "./templates/recent-rooms-section-view";
-export { ReturnRoomSectionView } from "./templates/return-room-section-view";

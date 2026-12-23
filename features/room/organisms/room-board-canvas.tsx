@@ -1468,7 +1468,6 @@ export function RoomBoardCanvas({
     !freeVoting &&
     !isAdoptMode &&
     interactionTool === "select";
-  const branchParentIds = new Set(branches.map((branch) => branch.parentId));
   const branchChildIds = new Set(branches.map((branch) => branch.childId));
   // 付箋の＋を出す側。マインドマップの根は左右の両方に出し、ほかは枝の伸びる側に出す。
   const branchSideOf = sidesOf(branches, autoLayout ? leftBranches : undefined);
