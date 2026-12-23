@@ -81,6 +81,7 @@ function buildPieces(
   layer: HTMLElement,
   notes: readonly GatherNote[],
   noteClassName: string,
+  centerY: number,
 ): { pieces: GatherPiece[]; restore: () => void } {
   const { innerWidth, innerHeight } = window;
   const hidden: HTMLElement[] = [];
@@ -109,7 +110,7 @@ function buildPieces(
       ? rect.left + rect.width / 2 - innerWidth / 2
       : Math.cos(angle) * (innerWidth / 2 + 120);
     const y = visible
-      ? rect.top + rect.height / 2 - innerHeight / 2
+      ? rect.top + rect.height / 2 - centerY
       : Math.sin(angle) * (innerHeight / 2 + 120);
     const scale = visible ? rect.width / width : 0.7;
     Object.assign(element.style, {
@@ -144,8 +145,10 @@ export function gatherNotes(
   layer: HTMLElement,
   notes: readonly GatherNote[],
   noteClassName: string,
+  /** 集まる所の高さ（画面の上から）。パックが出る所に合わせる。 */
+  centerY = window.innerHeight / 2,
 ): { finished: Promise<void>; cancel: () => void } {
-  const { pieces, restore } = buildPieces(layer, notes, noteClassName);
+  const { pieces, restore } = buildPieces(layer, notes, noteClassName, centerY);
   const others = pieces.filter((piece) => !piece.decided);
   // 遠い付箋から動き出し、近い付箋が後を追う。
   others.sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y));

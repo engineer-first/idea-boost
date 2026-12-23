@@ -22,6 +22,9 @@ type Feedback = "copied" | "paste" | "attach" | "failed" | null;
 export type DecidedCardShareProps = {
   /** 外へ出す画像。作っている間は null、作れなかったら "failed"。 */
   image: Blob | "failed" | null;
+  /** アイデアのカードも一緒に出すか。image はこの選び方の画像。 */
+  withIdea: boolean;
+  onWithIdeaChange: (withIdea: boolean) => void;
   /** 決めたカードを閉じて、盤面へ進む。 */
   onNext: () => void;
 };
@@ -29,6 +32,8 @@ export type DecidedCardShareProps = {
 /** カードの画像の持ち出し。画像は端末の中で作り、公開のページは作らない。 */
 export function DecidedCardShare({
   image: source,
+  withIdea,
+  onWithIdeaChange,
   onNext,
 }: DecidedCardShareProps) {
   const t = useTranslations("app.decidedCard");
@@ -43,7 +48,10 @@ export function DecidedCardShare({
   useEffect(() => nextRef.current?.focus({ preventScroll: true }), []);
 
   const pressed = (to: DecidedCardShareTarget) =>
-    void captureAnalyticsEvent("decided_card_shared", { to });
+    void captureAnalyticsEvent("decided_card_shared", {
+      to,
+      cards: withIdea ? "with-idea" : "certificate",
+    });
 
   const openSheet = async () => {
     if (!image) return;
@@ -85,6 +93,28 @@ export function DecidedCardShare({
 
   return (
     <div className="flex flex-col items-center gap-3">
+      <fieldset className="flex rounded-full bg-background/50 p-1">
+        <legend className="sr-only">{t("scope")}</legend>
+        {[false, true].map((value) => (
+          <label
+            key={String(value)}
+            className="relative flex h-11 cursor-pointer items-center rounded-full px-5 text-base text-muted-foreground transition-colors has-checked:bg-background has-checked:font-bold has-checked:text-foreground has-focus-visible:outline-3 has-focus-visible:outline-ring"
+          >
+            <input
+              type="radio"
+              name="decided-card-scope"
+              className="absolute inset-0 cursor-pointer opacity-0"
+              checked={withIdea === value}
+              onChange={() => {
+                // 前に選んでいたカードの「コピーしました」を残さない。
+                setFeedback(null);
+                onWithIdeaChange(value);
+              }}
+            />
+            {t(value ? "withIdea" : "certificateOnly")}
+          </label>
+        ))}
+      </fieldset>
       <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
         <div className="flex flex-wrap items-center justify-center gap-2">
           {sheet ? (

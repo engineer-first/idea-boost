@@ -24,7 +24,7 @@
 }
 .note {
   position: absolute;
-  top: 50%;
+  top: var(--cy);
   left: 50%;
   will-change: transform, opacity;
 }
@@ -34,7 +34,7 @@
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    circle at 50% 45%,
+    circle at 50% var(--cy),
     rgb(255 255 255 / 95%),
     rgb(255 236 170 / 55%) 28%,
     rgb(255 255 255 / 0%) 62%
@@ -42,7 +42,7 @@
 }
 .spark {
   position: absolute;
-  top: 50%;
+  top: var(--cy);
   left: 50%;
   pointer-events: none;
   clip-path: polygon(
@@ -57,10 +57,10 @@
   );
 }
 
-/* カードと封は同じ真ん中に置く。大きさは画面の形で決める（--w / --h はコンポーネントが渡す）。 */
+/* カードと封は同じ真ん中に置く。大きさと高さは画面の形で決める（--w / --h / --cy はコンポーネントが渡す）。 */
 .center {
   position: absolute;
-  top: calc(50% - 36px);
+  top: var(--cy);
   left: 50%;
   width: calc(var(--w) * 1px);
   height: calc(var(--h) * 1px);
@@ -71,6 +71,32 @@
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
+}
+.certificateSlot,
+.ideaSlot {
+  position: absolute;
+  perspective: 1200px;
+  transition:
+    transform 420ms cubic-bezier(0.2, 0.85, 0.3, 1),
+    opacity 200ms ease-out,
+    visibility 200ms;
+}
+.certificateSlot {
+  inset: 0;
+}
+/* 選ぶまでは証明書の後ろにしまい、選ぶと横（狭い画面では下）へ出す。 */
+.ideaSlot {
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+.ideaSlot[data-shown="true"] {
+  transform: translate(var(--x), var(--y));
+}
+.ideaSlot[data-shown="false"] {
+  transform: scale(0.8);
+  visibility: hidden;
+  opacity: 0;
 }
 .card {
   --rx: 0deg;
@@ -144,23 +170,6 @@
   mix-blend-mode: overlay;
   opacity: calc(0.15 + var(--hov) * 0.65);
 }
-.sweep {
-  position: absolute;
-  top: -30%;
-  bottom: -30%;
-  left: 0;
-  width: 42%;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgb(255 255 255 / 0%),
-    rgb(255 255 255 / 90%) 48%,
-    rgb(255 255 255 / 0%)
-  );
-  mix-blend-mode: overlay;
-  opacity: 0;
-}
-
 /* 封。--cut（0〜1）が切れた割合で、切れるほど光が漏れる。 */
 .pack {
   --cut: 0;
@@ -323,7 +332,7 @@
 
 .actions {
   position: absolute;
-  top: calc(50% - 36px + var(--h) * 0.5px + 28px);
+  top: var(--actions-y);
   right: 16px;
   left: 16px;
 }
@@ -336,5 +345,9 @@
   .packBody,
   .handle::before {
     animation: none;
+  }
+  .certificateSlot,
+  .ideaSlot {
+    transition: none;
   }
 }
