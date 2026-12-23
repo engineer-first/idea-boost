@@ -739,6 +739,31 @@ test.each(
   },
 );
 
+// 価値の高い付箋ほどマップの上端に置かれるので、発表者の札が上端にかかると話している案が隠れる（#2468）。
+test.each(
+  byViewport({ width: 1280, height: 800 }, { width: 1024, height: 768 }),
+)(
+  "3-2の発表者の札が、$width × $height の全体表示でマップの上端に重ならない",
+  async (viewport) => {
+    const page = await browser.newPage({ viewport });
+    try {
+      await openWorkspace(page);
+      await expect
+        .poll(async () => {
+          const card = await readBounds(page, "sharing-current-presenter");
+          const map = await readBounds(
+            page,
+            "idea-value-feasibility-map-plane",
+          );
+          return map.y - (card.y + card.height);
+        })
+        .toBeGreaterThanOrEqual(0);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
 test("3-2でマイ付箋をマップへ共有でき、画面幅を変えても評価座標を保持する", async () => {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
