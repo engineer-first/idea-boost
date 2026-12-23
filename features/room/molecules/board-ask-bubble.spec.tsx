@@ -67,6 +67,22 @@ describe("BoardAskBubble", () => {
     expect(field).toHaveFocus();
   });
 
+  it("ログインしていない人には、送る前に回答にログインが要ることを知らせ、送ることは止めない", () => {
+    const { unmount } = setup();
+    expect(screen.queryByText(/回答をもらうには/)).toBeNull();
+    unmount();
+    const onGuestSignIn = vi.fn();
+    const { props } = setup({ onGuestSignIn });
+    expect(screen.getByText(/回答をもらうには/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Google でログイン" }));
+    expect(onGuestSignIn).toHaveBeenCalledOnce();
+    expect(props.onPlace).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "困る人を挙げて" },
+    });
+    expect(screen.getByRole("button", { name: "AI に頼む" })).toBeEnabled();
+  });
+
   it("置いたカードと回答待ちのカードは、自分の Claude で実行する入口を出す", () => {
     const { unmount } = setup({ placedRunUrl: "https://claude.example/new" });
     expect(

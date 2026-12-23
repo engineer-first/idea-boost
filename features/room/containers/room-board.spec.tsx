@@ -2057,11 +2057,20 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(
       screen.getByRole("textbox", { name: "AI への指示" }),
     ).toBeInTheDocument();
-    // AI に渡すカードを紫の枠で光らせ、吹き出しへ紫の糸を引く（見た目だけの線）。
-    const threads = screen.getByTestId("board-ask-threads");
-    expect(threads).toHaveAttribute("aria-hidden", "true");
-    expect(threads.querySelectorAll("[data-ask-glow]")).toHaveLength(1);
-    expect(threads.querySelectorAll("[data-ask-thread]")).toHaveLength(1);
+    // AI に渡すカードを紫の枠で光らせる（見た目だけの線）。
+    const glows = screen.getByTestId("board-ask-glows");
+    expect(glows).toHaveAttribute("aria-hidden", "true");
+    expect(glows.querySelectorAll("[data-ask-glow]")).toHaveLength(1);
+    // 頼む欄は下の書く欄と同じ場所に出し、選んでいる間は書く欄を隠す。
+    const composer = screen.getByTestId("free-board-composer");
+    expect(composer.parentElement).toHaveClass("hidden");
+    expect(composer.closest('[data-board-fit-edge="bottom"]')).toContainElement(
+      screen.getByTestId("board-ask-bubble"),
+    );
+    // 選ぶのをやめると、書く欄に戻る。
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByTestId("board-ask-bubble")).toBeNull();
+    expect(composer.parentElement).not.toHaveClass("hidden");
     vi.unstubAllGlobals();
   });
 

@@ -28,7 +28,9 @@ const meta = {
   decorators: [
     (Story) => (
       <div className="bg-canvas p-6">
-        <Story />
+        <div className="max-w-160">
+          <Story />
+        </div>
       </div>
     ),
   ],
@@ -61,6 +63,12 @@ export const PlacedEnglish: Story = {
 export const Run: Story = {
   name: "回答待ちのカード",
   args: { count: 1, chips: undefined, mode: { kind: "run", url: "#" } },
+};
+
+/** ログインしていない人には、送る前から回答にログインが要ることを知らせる。 */
+export const Guest: Story = {
+  name: "ログインしていない人",
+  args: { onGuestSignIn: fn() },
 };
 
 export const PlaceError: Story = {

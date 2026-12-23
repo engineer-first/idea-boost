@@ -133,7 +133,11 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
         return null;
       }
       const known = new Set(before.map((card) => card.id));
-      return result.cards.find((card) => !known.has(card.id))?.id ?? null;
+      // 置いた順に返る。同時にほかの人も置いていることがあるので、自分の最後の 1 枚を取る。
+      return (
+        result.cards.findLast((card) => card.mine && !known.has(card.id))?.id ??
+        null
+      );
     },
     [send],
   );

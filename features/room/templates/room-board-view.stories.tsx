@@ -2622,7 +2622,7 @@ export const FreeBoardContinuationMap: Story = {
   args: { ...FreeBoard.args, boardMap: CONTINUATION_MAP },
 };
 
-// 続きのキャンバスで付箋を 2 枚選び、横の吹き出しで AI に頼む。選んだ物は紫に光り、紫の糸で吹き出しへつながる。
+// 続きのキャンバスで付箋を 2 枚選び、下の決まった場所の欄で AI に頼む。選んだ物は紫に光る。
 const ASK_NOTES = buildNotes(5).map((note) => ({
   ...note,
   visibility: "shared" as const,
@@ -2645,7 +2645,7 @@ export const FreeBoardContinuationAsk: Story = {
           <div
             data-graph-keep=""
             data-board-ask=""
-            className="pointer-events-auto"
+            className="board-hud pointer-events-auto w-[min(640px,100%)]"
           >
             <BoardAskBubble
               from="付箋 1・付箋 5 の先に書く"
@@ -2671,7 +2671,7 @@ export const FreeBoardContinuationAsk: Story = {
   },
 };
 
-// 選んだまま 2 枚続けて置いた直後。吹き出しは、置いたカードを隠さない所へよける。
+// 選んだまま 2 枚続けて置いた直後。欄は動かず、置いたカードを隠さない。
 const ASK_SPOT = placeAskCard(ASK_BOXES, []);
 const ASK_PLACED = [0, 1].map((index) => ({
   x: ASK_SPOT.x,

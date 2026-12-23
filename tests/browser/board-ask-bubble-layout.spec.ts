@@ -2,8 +2,8 @@ import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { boxOf } from "./geometry";
 
-// 「AI に頼む」吹き出しで一度送ると「自分の Claude で実行」が増える。文言の長さが違っても、
-// 下段の操作は吹き出しの枠の中に収まる（はみ出すと右下の地図の下に隠れて押せなくなる）。
+// 「AI に頼む」欄で一度送ると「自分の Claude で実行」が増える。文言の長さが違っても、
+// 操作は欄の枠の中に収まる（はみ出すと右下の地図の下に隠れて押せなくなる）。
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
 let browser: Browser;
 let page: Page;

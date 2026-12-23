@@ -47,7 +47,15 @@ function ContinuationGraph(props: ContinuationGraphOptions) {
   );
 }
 
+const aiConnect = vi.hoisted(() => ({
+  value: null as { open: (entry: string) => void } | null,
+}));
+vi.mock("@/features/ai-connect", () => ({
+  useAiConnect: () => aiConnect.value,
+}));
+
 afterEach(() => {
+  aiConnect.value = null;
   vi.unstubAllGlobals();
   vi.mocked(captureAnalyticsEvent).mockClear();
 });
@@ -218,6 +226,47 @@ it("ゲストが自分の回答待ちの指示を選んでも、自分の Claude
   expect(screen.queryByRole("textbox", { name: "AI への指示" })).toBeNull();
 });
 
+it("ゲストには、頼む前と自分の回答待ちのカードで Google ログインの入口を出し、同じ窓を開く", async () => {
+  const open = vi.fn();
+  aiConnect.value = { open };
+  setup({ signedIn: false });
+  fireEvent.click(
+    await screen.findByRole("button", { name: /3 画面で作ると/ }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Google でログイン" }));
+  expect(open).toHaveBeenLastCalledWith("free-board");
+  fireEvent.click(screen.getByRole("button", { name: /2 案を比べて/ }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Google でログインして実行" }),
+  );
+  await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+});
+
+it("ログインした人には、頼む欄にログインの入口を出さない", async () => {
+  aiConnect.value = { open: vi.fn() };
+  setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: /3 画面で作ると/ }),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Google でログイン" }),
+  ).toBeNull();
+});
+
+it("カードを選び直しても、書きかけの文を残す", async () => {
+  setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: /3 画面で作ると/ }),
+  );
+  fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
+    target: { value: "画面の数を" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /1 画面に絞ると/ }));
+  expect(screen.getByRole("textbox", { name: "AI への指示" })).toHaveValue(
+    "画面の数を",
+  );
+});
+
 function othersOf(
   overrides: Partial<NonNullable<ContinuationGraphOptions["others"]>> = {},
 ): NonNullable<ContinuationGraphOptions["others"]> {
@@ -283,7 +332,7 @@ it.each([
   ["AI に頼む", "AI に頼む"],
   ["メモ", "メモで置く"],
 ])(
-  "ほかの物を選んだまま%sで置いたカードを、吹き出しがよける相手として渡す",
+  "ほかの物を選んだまま%sで置いたカードを、見える所まで寄せる相手として渡す",
   async (_, button) => {
     setup({ others: othersOf() });
     fireEvent.change(

@@ -90,7 +90,6 @@ import {
   useMovePreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { askBubbleAnchor, sidePanelLeft } from "../logic/board-ask";
 import type { BoardExportFormat } from "../logic/board-export-plan";
 import {
   type BoardPermissions,
@@ -157,6 +156,7 @@ import {
 } from "../logic/remote-cursor-store";
 import type { Decision } from "../logic/room-reducer";
 import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
+import { useAskReveal } from "../logic/use-ask-reveal";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardShapesController } from "../logic/use-board-shapes";
 import {
@@ -1205,81 +1205,6 @@ export function RoomBoardCanvas({
     voteBadgeHostRefs.current.set(noteId, ref);
     return ref;
   };
-  // 頼む欄（続きのキャンバス）の高さと、置ける高さ。下に入らなければ上に出すのに使う。
-  const [askPanelWrapper, setAskPanelWrapper] = useState<HTMLDivElement | null>(
-    null,
-  );
-  const [askPanelSize, setAskPanelSize] = useState<{
-    height: number;
-    width: number;
-    availableHeight: number;
-    minLeft: number;
-    minTop: number;
-  } | null>(null);
-  useLayoutEffect(() => {
-    const wrapper = askPanelWrapper;
-    if (!wrapper?.lastElementChild) {
-      setAskPanelSize(null);
-      return;
-    }
-    const board =
-      wrapper.offsetParent instanceof HTMLElement ? wrapper.offsetParent : null;
-    const bottomHud = bottomHudRef.current;
-    const update = () => {
-      // 欄の中身（画面の操作を上に重ねるかどうか）は差し替わるので、毎回いちばん外を取り直す。
-      const stack = wrapper.lastElementChild;
-      if (!stack) return;
-      const stackBox = stack.getBoundingClientRect();
-      const { height, width } = stackBox;
-      // 下の付箋を書く欄・ペンの道具の上までを、欄を置ける高さにする。
-      // 右下の地図は、欄の横の位置がカメラで変わるので、描くたびに askBubbleAnchor で避ける。
-      let availableHeight = board?.clientHeight ?? window.innerHeight;
-      const boardTop = board?.getBoundingClientRect().top ?? 0;
-      const hudBox = bottomHud?.getBoundingClientRect();
-      if (hudBox && hudBox.height > 0)
-        availableHeight = Math.min(availableHeight, hudBox.top - boardTop);
-      // 左に縦に並ぶ道具の列があれば、その右から欄を置く（列の下に欄が潜らないように）。
-      const toolBar = board
-        ?.closest('[data-testid="board-frame"]')
-        ?.querySelector<HTMLElement>('[data-testid="canvas-tool-bar"]')
-        ?.getBoundingClientRect();
-      const minLeft =
-        toolBar && toolBar.height > toolBar.width
-          ? toolBar.right - (board?.getBoundingClientRect().left ?? 0) + 8
-          : 0;
-      // 上の見出しの帯（左上の欄・右上の操作）の下から欄を置く（欄の右上のボタンが帯に隠れないように）。
-      // 帯の行は盤面の高さいっぱいに広がるので、中の欄（board-hud）のうち上のほうにある物の下端を見る。
-      const boardHeight = board?.clientHeight ?? window.innerHeight;
-      let headerBottom = 0;
-      for (const hud of board
-        ?.closest('[data-testid="room-board-view-root"]')
-        ?.querySelector('[data-testid="board-header-row"]')
-        ?.querySelectorAll<HTMLElement>(".board-hud") ?? []) {
-        const hudBox = hud.getBoundingClientRect();
-        if (hudBox.height === 0 || hudBox.top - boardTop > boardHeight * 0.4)
-          continue;
-        headerBottom = Math.max(headerBottom, hudBox.bottom - boardTop);
-      }
-      const minTop = headerBottom > 0 ? Math.ceil(headerBottom + 8) : 0;
-      setAskPanelSize((previous) =>
-        previous?.height === height &&
-        previous.width === width &&
-        previous.availableHeight === availableHeight &&
-        previous.minLeft === minLeft &&
-        previous.minTop === minTop
-          ? previous
-          : { height, width, availableHeight, minLeft, minTop },
-      );
-    };
-    update();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(update);
-    // 外側の高さは中身のいちばん高い物に合わせて変わるので、外側を見れば差し替えにも付いていける。
-    observer.observe(wrapper);
-    if (board) observer.observe(board);
-    if (bottomHud) observer.observe(bottomHud);
-    return () => observer.disconnect();
-  }, [askPanelWrapper]);
   // キーで選び直した付箋へ、描いた後にフォーカスを移す（付箋のキーを続けて受けるため）。
   const focusNoteRef = useRef<string | null>(null);
   const selectByKey = (noteId: string | null) => {
@@ -2615,6 +2540,23 @@ export function RoomBoardCanvas({
   }
 
   const showsBoardMap = boardMap != null && !isPhoneBoard;
+  const boardActions = boardImages?.actions;
+  // 「AI に頼む」欄。選んだ物の場所によらず、下の書く欄と同じ所に出す。
+  const askActions =
+    phase.kind === "free" &&
+    !isIdeaValueFeasibilityMapVisible &&
+    !penActive &&
+    boardActions?.placement === "ask" &&
+    boardActions.boxes.length > 0
+      ? boardActions
+      : null;
+  useAskReveal({
+    ask: askActions,
+    paused: marquee !== null,
+    boardRef: boardScrollerRef,
+    getCamera: () => (liveCamera ? liveCamera.get() : camera),
+    onRevealBounds,
+  });
   // 追加で書くステップは道具の列を持たない（書く欄が主）。コメントの道具も出さない。
   const showCommentTool =
     noteComments?.onToolToggle !== undefined && !isAdditionalWritingStep;
@@ -3393,193 +3335,54 @@ export function RoomBoardCanvas({
                 }}
               </LiveCameraView>
             ) : null}
-            {phase.kind === "free" &&
-            !isIdeaValueFeasibilityMapVisible &&
-            !penActive &&
-            boardImages?.actions?.placement === "ask" &&
-            boardImages.actions.boxes.length > 0 &&
+            {askActions &&
             // 範囲選択の途中と付箋を引きずっている間は隠す。
             !marquee &&
             localDraggingNoteId === null ? (
               <LiveCameraView live={liveCamera} fallback={camera}>
-                {(liveCameraValue) => {
-                  const actions = boardImages.actions;
-                  if (!actions) return null;
-                  // 回答で背が伸びるカードは、描いた高さで測る（板の座標）。
-                  const measured = (box: (typeof actions.boxes)[number]) => {
-                    if (!box.pick) return box;
-                    const element =
-                      boardCanvasRef.current?.querySelector<HTMLElement>(
-                        `[data-board-pick="${box.pick}"]`,
-                      );
-                    return element && element.offsetHeight > 0
-                      ? { ...box, height: element.offsetHeight }
-                      : box;
-                  };
-                  const boxes = actions.boxes.map(measured);
-                  // 付箋の操作の列が出ていれば、同じ側に重ねない。
-                  const noteActions =
-                    onDuplicateNotes &&
-                    onPlaceNotes &&
-                    selectedSharedNotes.length > 0 &&
-                    selectionActionsSize
-                      ? {
-                          height: selectionActionsSize.height,
-                          placement: selectionActionsAnchor(
-                            selectedNoteBoxes,
-                            liveCameraValue,
-                            selectionActionsSize.width > 0 &&
-                              selectionActionsSize.height > 0
-                              ? {
-                                  others: otherNoteBoxes,
-                                  size: selectionActionsSize,
-                                  availableWidth:
-                                    selectionActionsSize.availableWidth,
-                                  availableHeight:
-                                    selectionActionsSize.availableHeight,
-                                }
-                              : undefined,
-                          ).placement,
-                        }
-                      : null;
-                  // 右下の地図と右の欄は、開け閉めや画面の幅で動くので、描くたびに測る（盤面の座標の px）。
-                  // 欄を置く枠（欄の外側の offsetParent）。盤面の要素は中身に合わせて広がるので使わない。
-                  const askBoard =
-                    askPanelWrapper?.offsetParent instanceof HTMLElement
-                      ? askPanelWrapper.offsetParent
-                      : null;
-                  const boardBox = askBoard?.getBoundingClientRect();
-                  const frame = askBoard?.closest(
-                    '[data-testid="board-frame"]',
-                  );
-                  const mapBox = frame
-                    ?.querySelector<HTMLElement>(
-                      '[data-testid="board-map-hud"]',
-                    )
-                    ?.getBoundingClientRect();
-                  const sidePanel = document.querySelector(
-                    "[data-board-side-panel]",
-                  );
-                  const sideLeft = sidePanel ? sidePanelLeft(sidePanel) : null;
-                  const boardLeft = boardBox?.left ?? 0;
-                  const boardTop = boardBox?.top ?? 0;
-                  const anchor = askBubbleAnchor(boxes, liveCameraValue, {
-                    placed: actions.placed.map(measured),
-                    panelHeight: askPanelSize?.height ?? 0,
-                    panelWidth: askPanelSize?.width ?? 0,
-                    viewportHeight:
-                      askPanelSize?.availableHeight ?? Number.POSITIVE_INFINITY,
-                    minTop: askPanelSize?.minTop ?? 0,
-                    minLeft: askPanelSize?.minLeft ?? 0,
-                    maxRight:
-                      sideLeft !== null && boardBox
-                        ? Math.min(boardBox.right, sideLeft) - boardLeft - 8
-                        : boardBox
-                          ? boardBox.width - 8
-                          : Number.POSITIVE_INFINITY,
-                    avoid:
-                      mapBox && mapBox.height > 0
-                        ? [
-                            {
-                              left: mapBox.left - boardLeft,
-                              right: mapBox.right - boardLeft,
-                              top: mapBox.top - boardTop,
-                            },
-                          ]
-                        : [],
-                    reserveAbove:
-                      noteActions?.placement === "above"
-                        ? noteActions.height
-                        : 0,
-                    reserveBelow:
-                      noteActions?.placement === "below"
-                        ? noteActions.height
-                        : 0,
-                  });
-                  // AI に渡す物を紫の枠で光らせ、吹き出しへ紫の糸を引く（見た目だけ。読み上げは吹き出しの数と札で伝える）。
-                  const threadEnd =
-                    anchor.placement === "right"
-                      ? { x: anchor.left, y: anchor.top + 18 }
-                      : { x: anchor.left + 24, y: anchor.top };
-                  // 高さの無い枠（空いた区画の点から頼むとき）は、光らせる物が無いので描かない。
-                  const screenBoxes = boxes
-                    .filter((box) => box.height > 0)
-                    .map((box) => ({
-                      x: liveCameraValue.x + box.x * liveCameraValue.zoom,
-                      y: liveCameraValue.y + box.y * liveCameraValue.zoom,
-                      width: box.width * liveCameraValue.zoom,
-                      height: box.height * liveCameraValue.zoom,
-                    }));
-                  return (
-                    <>
-                      <svg
-                        aria-hidden="true"
-                        data-testid="board-ask-threads"
-                        className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"
-                      >
-                        {screenBoxes.map((box, index) => (
-                          <rect
-                            // biome-ignore lint/suspicious/noArrayIndexKey: 選んだ物の並びは描くたびに同じ順で渡る。
-                            key={`glow-${index}`}
-                            data-ask-glow=""
-                            x={box.x - 4}
-                            y={box.y - 4}
-                            width={box.width + 8}
-                            height={box.height + 8}
-                            rx={10}
-                            fill="none"
-                            stroke="var(--color-ai)"
-                            strokeWidth={2}
-                            style={{
-                              filter:
-                                "drop-shadow(0 0 6px color-mix(in oklab, var(--color-ai) 45%, transparent))",
-                            }}
-                          />
-                        ))}
-                        {screenBoxes.map((box, index) => {
-                          const from = {
-                            x: box.x + box.width + 4,
-                            y: box.y + Math.min(box.height / 2, 40),
-                          };
-                          const bend = Math.max(24, (threadEnd.x - from.x) / 2);
-                          return (
-                            <path
-                              // biome-ignore lint/suspicious/noArrayIndexKey: 選んだ物の並びは描くたびに同じ順で渡る。
-                              key={`thread-${index}`}
-                              data-ask-thread=""
-                              d={`M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${threadEnd.x - bend} ${threadEnd.y}, ${threadEnd.x} ${threadEnd.y}`}
-                              fill="none"
-                              stroke="var(--color-ai)"
-                              strokeWidth={1.5}
-                              strokeDasharray="4 4"
-                            />
-                          );
-                        })}
-                      </svg>
-                      <div
-                        ref={setAskPanelWrapper}
-                        className="pointer-events-none absolute inset-x-2 z-30 flex"
-                        data-placement={anchor.placement}
-                        data-testid="board-ask-anchor"
-                        style={{
-                          top: anchor.top,
-                          transform:
-                            anchor.placement === "above"
-                              ? "translateY(-100%)"
-                              : undefined,
-                        }}
-                      >
-                        <span
-                          aria-hidden="true"
+                {(liveCameraValue) => (
+                  // AI に渡す物を紫の枠で光らせる（見た目だけ。読み上げは欄の札で伝える）。
+                  <svg
+                    aria-hidden="true"
+                    data-testid="board-ask-glows"
+                    className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"
+                  >
+                    {askActions.boxes.map((box, index) => {
+                      // 回答で背が伸びるカードは、描いた高さで測る（板の座標）。
+                      const height =
+                        (box.pick &&
+                          boardCanvasRef.current?.querySelector<HTMLElement>(
+                            `[data-board-pick="${box.pick}"]`,
+                          )?.offsetHeight) ||
+                        box.height;
+                      // 高さの無い枠（空いた区画の点から頼むとき）は、光らせる物が無いので描かない。
+                      if (height <= 0) return null;
+                      return (
+                        <rect
+                          // biome-ignore lint/suspicious/noArrayIndexKey: 選んだ物の並びは描くたびに同じ順で渡る。
+                          key={index}
+                          data-ask-glow=""
+                          x={
+                            liveCameraValue.x + box.x * liveCameraValue.zoom - 4
+                          }
+                          y={
+                            liveCameraValue.y + box.y * liveCameraValue.zoom - 4
+                          }
+                          width={box.width * liveCameraValue.zoom + 8}
+                          height={height * liveCameraValue.zoom + 8}
+                          rx={10}
+                          fill="none"
+                          stroke="var(--color-ai)"
+                          strokeWidth={2}
                           style={{
-                            flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
+                            filter:
+                              "drop-shadow(0 0 6px color-mix(in oklab, var(--color-ai) 45%, transparent))",
                           }}
                         />
-                        {actions.node}
-                      </div>
-                    </>
-                  );
-                }}
+                      );
+                    })}
+                  </svg>
+                )}
               </LiveCameraView>
             ) : null}
             {shapesInteractive &&
@@ -4237,7 +4040,7 @@ export function RoomBoardCanvas({
             ref={bottomHudRef}
             data-board-fit-edge="bottom"
             // 右下の地図があるときは、地図の左までに収める（右の欄の間は欄と地図の左）。
-            className={`pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px] min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[15rem] ${showsBoardMap ? "min-[640px]:pr-[16rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[45rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem]"}`}
+            className={`pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:max-[1099px]:pl-[256px] ${askActions ? "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[5.5rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[15rem]"} ${showsBoardMap ? "min-[640px]:pr-[16rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[45rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem]"}`}
           >
             {freeFollowControl}
             {shapeToolActive ? (
@@ -4308,15 +4111,19 @@ export function RoomBoardCanvas({
                     onCancel={hold.resume}
                   />
                 ) : null}
-                <FreeBoardComposer
-                  onAdd={(content) => onAddPrivateNote(content)}
-                  disabled={!permissions.canCreateNote || isDisconnected}
-                  pending={noteCreationPending}
-                  receipt={noteCreationReceipt}
-                  noteStyle={noteStyle}
-                />
+                {/* 書きかけの文を残すため、「AI に頼む」欄の間は隠すだけにして外さない。 */}
+                <div className={askActions ? "hidden" : "contents"}>
+                  <FreeBoardComposer
+                    onAdd={(content) => onAddPrivateNote(content)}
+                    disabled={!permissions.canCreateNote || isDisconnected}
+                    pending={noteCreationPending}
+                    receipt={noteCreationReceipt}
+                    noteStyle={noteStyle}
+                  />
+                </div>
               </>
             )}
+            {askActions?.node}
           </div>
         ) : null}
         {showsOwnNotesStrip && onPrivateNotePublishToView ? (

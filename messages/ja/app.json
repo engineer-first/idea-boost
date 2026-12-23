@@ -1026,6 +1026,8 @@
     }
   },
   "boardAsk": {
+    "guestLead": "回答をもらうには",
+    "guestSignIn": "Google でログイン",
     "note": "付箋",
     "label": "AI に渡すもの",
     "remove": "{item} を外す",

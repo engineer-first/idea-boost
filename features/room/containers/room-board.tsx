@@ -2484,9 +2484,8 @@ export function RoomBoard({
           </>
         ),
         actions: (() => {
-          if (boardImageDragging) return null;
           const imageActions =
-            selectedBoardImages.length > 0 ? (
+            selectedBoardImages.length > 0 && !boardImageDragging ? (
               <BoardImageActions
                 count={selectedBoardImages.length}
                 canArrange={boardImages.canArrange}
@@ -2499,7 +2498,7 @@ export function RoomBoard({
                 onDelete={() => boardImages.removeSelected()}
               />
             ) : null;
-          // 続きのキャンバスでは、選んだ物すべての下に頼む欄を出す（画面を選んでいれば、画面の操作を上に並べる）。
+          // 続きのキャンバスでは、選んだ物すべての頼む欄を下の決まった場所に出す（画面を選んでいれば、画面の操作を上に並べる）。
           const ask = continuationGraph.actions;
           if (ask)
             return {
@@ -2511,7 +2510,7 @@ export function RoomBoard({
                 <div
                   data-graph-keep=""
                   data-board-ask=""
-                  className="flex flex-col items-start gap-2"
+                  className="flex w-full flex-col items-center gap-2"
                 >
                   {imageActions}
                   {ask.node}
