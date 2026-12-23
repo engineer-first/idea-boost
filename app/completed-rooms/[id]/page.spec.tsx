@@ -116,7 +116,7 @@ it("本人情報が無いときは自動遷移せず、Googleは元の成果へ�
   ).toBeVisible();
   expect(
     screen.getByText(
-      "本人情報を確認できないため、成果を表示できません。成果を残したときと同じブラウザで開いてください。",
+      "成果を残したときと同じブラウザで開いてください。Googleで使っていた場合はGoogleを選ぶと、この成果に戻れます。ゲストで新しく始めても、以前の成果は表示されません。",
     ),
   ).toBeVisible();
   expect(screen.getByRole("link", { name: "始め方を選ぶ" })).toHaveAttribute(
