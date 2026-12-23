@@ -88,8 +88,41 @@ describe("chooseDecidedNotePlacement", () => {
 
     const placement = chooseDecidedNotePlacement(shortNote, neighbors, [label]);
 
-    expect(hitsAny(shortNote, placement, [label])).toBe(false);
+    // 名前の下の余白 (4px) に紙の縁が触れるのはよい。字には何も掛からない。
+    const nameText = { ...label, height: label.height - 4 };
+    expect(hitsAny(shortNote, placement, [nameText])).toBe(false);
+    expect(placement.stampCorner).toBe("top-right");
   });
+
+  it.each(["課題", "学び合う相手探し", "学び合う相手を探しやすくする"])(
+    "1-5：長い付箋を 2 列 2 行にすき間なく並べたグループの左上でも、はんこが名前「%s」の字に重ならない",
+    (name) => {
+      const label = groupNameLabelRect({
+        x: -16,
+        y: -16,
+        width: 444,
+        height: 584,
+        name,
+      });
+      const neighbors = [
+        { x: 212, y: 0, width: 200, height: 270 },
+        { x: 0, y: 282, width: 200, height: 270 },
+      ];
+
+      const placement = chooseDecidedNotePlacement(longNote, neighbors, [
+        label,
+      ]);
+
+      // 欄から、左右の余白（8px）・錠の印の分（20px）・上下の余白（2px）を除いた、字のある所。
+      const nameText = {
+        x: label.x + 8,
+        y: label.y + 2,
+        width: label.width - 36,
+        height: label.height - 4,
+      };
+      expect(hitsAny(longNote, placement, [nameText])).toBe(false);
+    },
+  );
 
   it("どの置き方でも重なるときは、重なる面積が最も小さい置き方を選ぶ", () => {
     const covering = { x: -100, y: -100, width: 400, height: 470 };
@@ -102,27 +135,28 @@ describe("chooseDecidedNotePlacement", () => {
 describe("groupNameLabelRect", () => {
   const frame = { x: 100, y: 200, width: 500, height: 300 };
 
-  it("枠の左から 12px、上の外側に、名前の長さによらず 192px 幅の札を返す", () => {
-    expect(groupNameLabelRect({ ...frame, name: "課題" })).toEqual({
-      x: 112,
-      y: 166,
-      width: 192,
-      height: 34,
+  it("枠の左から 4px、上の外側に、名前の長さに合わせた1行分の欄を返す", () => {
+    // 全角 5 文字（18px）＋左右の余白 16px＋錠の印の分 20px。
+    expect(groupNameLabelRect({ ...frame, name: "課題グルー" })).toEqual({
+      x: 104,
+      y: 168,
+      width: 126,
+      height: 32,
     });
   });
 
-  it("札に1行で入らない名前は、2行分の高さにする", () => {
-    expect(groupNameLabelRect({ ...frame, name: "あ".repeat(12) })).toEqual({
-      x: 112,
-      y: 138,
-      width: 192,
-      height: 62,
-    });
+  it("192px を超える名前も、枠の幅まで伸びた欄にする", () => {
+    expect(groupNameLabelRect({ ...frame, name: "あ".repeat(20) }).width).toBe(
+      396,
+    );
   });
 
-  it("狭い枠では、左右 12px ずつを除いた幅にする", () => {
-    expect(
-      groupNameLabelRect({ ...frame, width: 100, name: "課題" }).width,
-    ).toBe(76);
+  it("枠に1行で入らない名前は、左右 4px ずつを除いた幅の2行にする", () => {
+    expect(groupNameLabelRect({ ...frame, name: "あ".repeat(50) })).toEqual({
+      x: 104,
+      y: 140,
+      width: 492,
+      height: 60,
+    });
   });
 });
