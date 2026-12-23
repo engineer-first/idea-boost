@@ -89,6 +89,7 @@ import {
 import { BoardContext } from "../molecules/board-context";
 import { BoardFailureNotice } from "../molecules/board-failure-notice";
 import { BoardHintButton } from "../molecules/board-hint-button";
+import { BoardHomeCorner } from "../molecules/board-home-link";
 import { useDemoLeadsNext } from "../molecules/demo-bar-context";
 import {
   type FreeBoardDecideProps,
@@ -1226,6 +1227,7 @@ export function RoomBoardHeader({
             data-testid="board-control-hud"
             data-board-fit-edge="top"
           >
+            <BoardHomeCorner className="size-10 shrink-0 min-[640px]:hidden" />
             {activeSharing && !canCompleteSharing ? (
               handOffInAnnouncement || usesPhoneStepBar ? null : (
                 (reclaimButton ?? handOffButton)

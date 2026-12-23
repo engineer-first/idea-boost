@@ -175,6 +175,7 @@ import {
   BoardAreaStart,
   type BoardStartArea,
 } from "../molecules/board-area-start";
+import { BoardHomeContext } from "../molecules/board-home-link";
 import { BoardImageActions } from "../molecules/board-image-actions";
 import {
   BOARD_IMAGE_LABEL_SPACE,
@@ -2955,7 +2956,7 @@ export function RoomBoard({
     drafts.recoverDisconnected,
   ]);
 
-  return (
+  const board = (
     <RoomSharingReactions
       phase={roomState.phase}
       phaseRevision={roomState.phaseRevision}
@@ -3574,5 +3575,9 @@ export function RoomBoard({
         />
       ) : null}
     </RoomSharingReactions>
+  );
+  // 左上のホームへの道は、成果の盤面だけに出す。
+  return (
+    <BoardHomeContext value={outcomeRim !== null}>{board}</BoardHomeContext>
   );
 }

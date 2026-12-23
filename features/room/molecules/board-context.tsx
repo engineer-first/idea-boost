@@ -17,6 +17,7 @@ import { useFreeBoardRoom } from "../logic/free-board-room-context";
 import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import styles from "./board-context.module.css";
+import { BoardHomeCorner } from "./board-home-link";
 import { BoardLocation } from "./board-location";
 import { BoardSheet } from "./board-sheet";
 import type { PhaseStepTrailRestartWriting } from "./phase-step-trail";
@@ -141,23 +142,26 @@ export function BoardContext({
       />
       {/* テーマを付けていないルームでは「テーマ未設定」を出さない（2026-12-03 オーナーの指摘）。
           2 行になるときは文節で折り、行の長さをそろえる（末尾の数文字だけが次の行に落ちないように）。 */}
-      {roomName !== undefined && (roomName !== null || roomNameLoading) ? (
-        <p
-          data-testid="board-room-theme"
-          title={roomName ?? undefined}
-          aria-busy={roomNameLoading || undefined}
-          className="board-hud pointer-events-auto mt-2 line-clamp-2 w-fit max-w-full min-w-0 break-words text-balance [word-break:auto-phrase] rounded-xl border border-border bg-background px-3 py-1 text-sm shadow-tool max-[639px]:hidden"
-        >
-          {roomNameLoading || roomName === null ? (
-            "\u00a0"
-          ) : (
-            <>
-              <span className="text-muted-foreground">{t("themeLabel")}</span>
-              <span className="font-medium">{roomName}</span>
-            </>
-          )}
-        </p>
-      ) : null}
+      <div className="flex items-start gap-1.5 empty:hidden max-[639px]:hidden">
+        <BoardHomeCorner className="board-hud pointer-events-auto mt-2 size-9 rounded-xl border border-border bg-background shadow-tool" />
+        {roomName !== undefined && (roomName !== null || roomNameLoading) ? (
+          <p
+            data-testid="board-room-theme"
+            title={roomName ?? undefined}
+            aria-busy={roomNameLoading || undefined}
+            className="board-hud pointer-events-auto mt-2 line-clamp-2 w-fit max-w-full min-w-0 break-words text-balance [word-break:auto-phrase] rounded-xl border border-border bg-background px-3 py-1 text-sm shadow-tool max-[639px]:hidden"
+          >
+            {roomNameLoading || roomName === null ? (
+              "\u00a0"
+            ) : (
+              <>
+                <span className="text-muted-foreground">{t("themeLabel")}</span>
+                <span className="font-medium">{roomName}</span>
+              </>
+            )}
+          </p>
+        ) : null}
+      </div>
       {disclosures.length > 0 ? (
         <div
           className={`${styles.references} board-hud pointer-events-auto ${usesPhoneRow ? "flex min-w-0 gap-1" : isPhoneBoard ? "flex w-[200px] flex-wrap gap-2 pt-2" : usesIdeaMapViewport ? "grid w-full grid-cols-2 items-stretch gap-2 pt-2 max-[639px]:grid-cols-1" : "w-[200px] space-y-2 pt-2"}`}

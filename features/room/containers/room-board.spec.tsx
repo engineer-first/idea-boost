@@ -1881,6 +1881,51 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it("成果の盤面では、左上にホームへの道を出す（PC とスマホの帯に 1 つずつ。画面の幅でどちらかだけ見せる）", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+      outcomeBreakSeen: true,
+    });
+    await screen.findByTestId("outcome-rim");
+    const homes = screen.getAllByRole("link", { name: "ホームへ戻る" });
+    expect(homes).toHaveLength(2);
+    for (const home of homes) expect(home).toHaveAttribute("href", "/home");
+  });
+
+  it.each([
+    ...([1, 2, 3] as const).flatMap((phase) =>
+      Array.from({ length: PHASE_STEP_COUNTS[phase] }, (_, index) => ({
+        name: `${phase}-${index + 1}`,
+        phase: { kind: "step", phase, step: index + 1 },
+      })),
+    ),
+    { name: "ふつうのフリーボード", phase: { kind: "free" } },
+  ] as { name: string; phase: RoomPhase }[])(
+    "$name には、ホームへの道を出さない",
+    ({ phase }) => {
+      connectWithSnapshot([], { phase });
+      expect(screen.queryByRole("link", { name: "ホームへ戻る" })).toBeNull();
+    },
+  );
+
   it("PRD を横に並べて開くと右の欄に出し、依頼文の雛形の欄を開くと PRD は札へ戻す", () => {
     vi.stubGlobal(
       "fetch",
