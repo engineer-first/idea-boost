@@ -1748,7 +1748,7 @@
     "feasibilityHighEdge": "実現しやすい"
   },
   "ideaMapSettings": {
-    "open": "2軸の軸と背景を変える（いま：{y} × {x}）",
+    "open": "2軸の軸と背景を変える、いま：↑ {y} × → {x}",
     "axes": "軸",
     "custom": "自分で書く",
     "yAxis": "縦の軸",

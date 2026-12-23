@@ -1982,7 +1982,7 @@
     "feasibilityHighEdge": "Easier"
   },
   "ideaMapSettings": {
-    "open": "Change the map axes and background (now: {y} × {x})",
+    "open": "Change the map axes and background, now: ↑ {y} × → {x}",
     "axes": "Axes",
     "custom": "Write your own",
     "yAxis": "Vertical axis",
