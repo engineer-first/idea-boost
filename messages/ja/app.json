@@ -1898,6 +1898,7 @@
     "copyFailed": "{item}をコピーできませんでした。もう一度お試しください。",
     "link": "招待リンク",
     "copyLink": "リンクをコピー",
+    "copyLinkName": "招待リンクをコピー",
     "shareLink": "招待リンクを共有",
     "shareFailed": "共有できませんでした。リンクをコピーして送ってください。",
     "openShareMenu": "端末の共有メニューを開く",

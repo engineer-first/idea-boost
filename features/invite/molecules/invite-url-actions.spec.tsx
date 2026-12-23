@@ -6,7 +6,24 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import appEn from "@/messages/en/app.json";
+import appJa from "@/messages/ja/app.json";
 import { InviteUrlActions } from "./invite-url-actions";
+
+const language = vi.hoisted(() => ({ value: "ja" as "ja" | "en" }));
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>();
+  return {
+    ...actual,
+    useLocale: () => language.value,
+    useTranslations: (namespace?: string) =>
+      actual.createTranslator({
+        locale: language.value,
+        messages: { app: language.value === "en" ? appEn : appJa },
+        namespace: namespace as never,
+      }),
+  };
+});
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
@@ -20,12 +37,30 @@ function stubShare(share: unknown) {
   });
 }
 afterEach(() => {
+  language.value = "ja";
   if (originalShare) Object.defineProperty(navigator, "share", originalShare);
   else Reflect.deleteProperty(navigator, "share");
   vi.restoreAllMocks();
 });
 
 describe("InviteUrlActions", () => {
+  it.each([
+    { locale: "ja", visible: "リンクをコピー", name: "招待リンクをコピー" },
+    { locale: "en", visible: "Copy link", name: "Copy link to invitation" },
+  ] as const)(
+    "$locale の表示で、コピーのボタンの名前に見えている「$visible」を含める",
+    ({ locale, visible, name }) => {
+      language.value = locale;
+      render(<InviteUrlActions value={url} />);
+      const button = screen.getByText(visible).closest("button");
+      // 見えている文字で音声操作できるようにする（WCAG 2.5.3）。
+      expect(name).toContain(visible);
+      expect(button).toHaveAccessibleName(name);
+      // ヒントが名前と違う文だと、同じ意味の説明が続けて読まれる。
+      expect(button).not.toHaveAttribute("aria-description");
+    },
+  );
+
   it("クリックしたときだけURL単独のpayloadを共有し、送信完了とは表示しない", async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     stubShare(share);
