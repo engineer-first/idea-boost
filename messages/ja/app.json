@@ -220,6 +220,11 @@
     "guestSignOutCancel": "キャンセル",
     "logout": "ログアウト"
   },
+  "roomMissing": {
+    "heading": "このルームは開けません",
+    "description": "参加していないか、ルームの利用が終了した可能性があります。参加するときは、招待リンクから入ってください。",
+    "home": "ホームへ戻る"
+  },
   "routeStatus": {
     "notFoundHeading": "ページが見つかりません",
     "notFoundDescription": "URLが間違っているか、ページが移動・削除された可能性があります。",
