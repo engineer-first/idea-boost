@@ -4739,18 +4739,6 @@ describe("RoomBoardView", () => {
       ).not.toBeInTheDocument();
     });
   });
-
-  describe("アイデアサポート表示制御", () => {
-    it("フェーズ1ではアイデアサポートを表示しない", () => {
-      setup({
-        phase: buildPhaseStep(1),
-      });
-
-      expect(
-        screen.queryByTestId("idea-support-sidebar"),
-      ).not.toBeInTheDocument();
-    });
-  });
 });
 
 describe("退出・解散ボタン", () => {

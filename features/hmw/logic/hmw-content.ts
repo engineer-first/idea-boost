@@ -2,9 +2,6 @@
 // テンプレート・具体例の真実は docs/product/sprint-flow.md「問い入力の具体例」。
 // その内容を保ち、付箋を自分の問いへ書き換える操作案内を併記する。
 
-// 持ち越された決定課題の固定表示に付けるラベル。
-export const DECIDED_ISSUE_LABEL = "決定した課題";
-
 // 選ぶと入力の起点（付箋の書き出し）になる修飾語。
 export const HMW_TEMPLATES = [
   "もっと簡単に",

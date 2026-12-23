@@ -166,7 +166,6 @@ import {
   buildGroup,
   buildSharingState,
 } from "@/contracts/room-protocol.fixture";
-import { DECIDED_ISSUE_LABEL } from "@/features/hmw";
 import { MIND_MAP_GAP_X } from "../logic/mind-map-layout";
 import { OutcomeExportActions } from "../molecules/outcome-export-actions";
 import { RoomBoard } from "./room-board";
@@ -5743,7 +5742,7 @@ describe("Step 2-1（問いの個人執筆）", () => {
   it("持ち越された決定課題を表示する", () => {
     connectAtHmwStep();
 
-    expect(screen.getByText(DECIDED_ISSUE_LABEL)).toBeInTheDocument();
+    expect(screen.getByText("決定した課題")).toBeInTheDocument();
     expect(screen.getByText("宿題を後回しにしてしまう")).toBeInTheDocument();
   });
 

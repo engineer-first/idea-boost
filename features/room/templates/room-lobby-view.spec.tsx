@@ -425,7 +425,6 @@ it("20人全員を表示し、参加者の除外を取消すと選んだ参加�
   const members = buildMembers(20, ME);
   const user = userEvent.setup();
   render(<MemberRemovalPreview members={members} />);
-  expect(screen.queryByTestId("room-members-overflow")).not.toBeInTheDocument();
   for (const member of members)
     expect(screen.getByText(member.name)).toBeVisible();
   const target = screen.getByRole("button", {

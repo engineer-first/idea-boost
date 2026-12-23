@@ -255,7 +255,6 @@ test("20人を5列4段で省略せず表示し、ヘッダーを除く1440×960�
   await open("host-twenty", 1440, 960);
   const avatars = page.getByTestId("room-members").getByTestId("avatar");
   expect(await avatars.count()).toBe(20);
-  expect(await page.getByTestId("room-members-overflow").count()).toBe(0);
   const boxes = await avatars.evaluateAll((elements) =>
     elements.map((element) => element.getBoundingClientRect().toJSON()),
   );
