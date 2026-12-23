@@ -113,7 +113,13 @@ export const WithAccountLinkSlot: Story = {
   },
 };
 
-// 何件もたまった一覧。
+// 何件もたまった一覧。テーマを決めた回と、決めていない回が混ざる。
+const THEMES = [
+  "空きコマの過ごし方を良くするには",
+  undefined,
+  // 上限の30文字。付箋の幅に入らない分は「…」で省く。
+  "忘れ物をした人が授業の前にあわてず友だちにも頼らず済むには",
+];
 const IDEAS = [
   "空きコマに学び合う仲間と出会える勉強マッチ",
   "学食の混み具合が、行く前にひと目で分かる札",
@@ -128,6 +134,7 @@ export const Many: Story = {
     rooms: IDEAS.map((idea, index) =>
       completedRoomFixture({
         roomId: `11111111-1111-4111-8111-11111111111${index}`,
+        theme: THEMES[index % THEMES.length],
         idea,
         completedAt: 1790683200000 - index * 9 * 86400000,
         expiresAt: 1790683200000 - index * 9 * 86400000 + 180 * 86400000,

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
@@ -109,3 +109,33 @@ it.each([
     expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
   },
 );
+
+// 短いアイデアだけでは何の回か分からないので、テーマを決めた回だけ付箋の上に添える。
+it("テーマを決めた回の付箋にだけ、採用したアイデアの上にテーマを出す", () => {
+  const room = {
+    idea: "お化け屋敷",
+    completedAt: Date.UTC(2026, 11, 1),
+    expiresAt: Date.UTC(2027, 4, 30),
+  };
+  render(
+    <CompletedRoomsView
+      {...props}
+      rooms={[
+        {
+          ...room,
+          roomId: "11111111-1111-4111-8111-111111111111",
+          theme: "文化祭の出し物を決めるには",
+        },
+        { ...room, roomId: "22222222-2222-4222-8222-222222222222" },
+      ]}
+    />,
+  );
+  const [named, unnamed] = screen.getAllByRole("listitem");
+  const theme = within(named).getByText("文化祭の出し物を決めるには");
+  const label = within(named).getByText("採用したアイデア");
+  expect(
+    theme.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  // 未設定の回は、テーマの行も「未設定」の文字も出さない。
+  expect(within(unnamed).getAllByRole("paragraph")).toHaveLength(1);
+});

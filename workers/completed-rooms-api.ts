@@ -111,6 +111,7 @@ export async function listCompletedRooms(
     if (completed)
       rooms.push({
         roomId: completed.roomId,
+        ...(completed.theme ? { theme: completed.theme } : {}),
         idea: completed.idea,
         completedAt: completed.completedAt,
         expiresAt: completed.expiresAt,
