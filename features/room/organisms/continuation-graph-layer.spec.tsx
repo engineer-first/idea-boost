@@ -54,6 +54,14 @@ function setup(overrides: Partial<ContinuationGraphLayerProps> = {}) {
 }
 
 describe("ContinuationGraphLayer", () => {
+  it("線だけを、渡された下の層に描く。カードはそのままの層に残す", () => {
+    const edgeHost = document.createElement("div");
+    const { list } = setup({ edgeHost });
+    expect(edgeHost.querySelectorAll("svg path").length).toBeGreaterThan(0);
+    expect(edgeHost.querySelector("button")).toBeNull();
+    expect(list.parentElement?.querySelector(":scope > svg")).toBeNull();
+  });
+
   it("元の成果のカードを、動かした所か元の並びの所に置き、名前を出さずに自分のカードだけ「あなた」と示す", () => {
     const { list, card } = setup();
     expect(within(list).getAllByRole("listitem")).toHaveLength(5);

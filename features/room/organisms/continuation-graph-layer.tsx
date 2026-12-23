@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { type PointerEvent, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   GRAPH_ROOT_ID,
   type GraphAnchor,
@@ -43,6 +44,8 @@ export type ContinuationGraphLayerProps = {
   imageSrcOf?: (cardId: string) => string;
   /** 選んだ物（付箋・画面・PRD など）の今の枠。選んだ物から頼んだカードへの線をそこから出す。 */
   anchorBoxOf?: (key: GraphAnchor) => Rect | null;
+  /** 線だけを描く、下の層の置き場。渡すと、カードより下の札（次の道の札など）の上を線が通らない。 */
+  edgeHost?: HTMLElement | null;
 };
 
 // これより小さく動いたときは、押しただけとみなす（画面の px）。
@@ -101,6 +104,7 @@ export function ContinuationGraphLayer({
   onDraggingChange,
   imageSrcOf,
   anchorBoxOf,
+  edgeHost,
 }: ContinuationGraphLayerProps) {
   const t = useTranslations("app.continuationGraph");
   const labelOf = useGraphCardLabel();
@@ -227,28 +231,32 @@ export function ContinuationGraphLayer({
     return [...anchorEdges, ...parentEdges];
   });
 
+  const lines = (
+    <svg
+      aria-hidden="true"
+      className="pointer-events-none absolute top-0 left-0 overflow-visible"
+      width={1}
+      height={1}
+    >
+      {edges.map((edge) => (
+        <path
+          key={edge.id}
+          d={edge.d}
+          fill="none"
+          stroke={
+            edge.onPath
+              ? "var(--color-state-select)"
+              : "var(--color-line-strong)"
+          }
+          strokeWidth={edge.onPath ? 2.5 : 1.5}
+        />
+      ))}
+    </svg>
+  );
+
   return (
     <>
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 overflow-visible"
-        width={1}
-        height={1}
-      >
-        {edges.map((edge) => (
-          <path
-            key={edge.id}
-            d={edge.d}
-            fill="none"
-            stroke={
-              edge.onPath
-                ? "var(--color-state-select)"
-                : "var(--color-line-strong)"
-            }
-            strokeWidth={edge.onPath ? 2.5 : 1.5}
-          />
-        ))}
-      </svg>
+      {edgeHost ? createPortal(lines, edgeHost) : lines}
       <ul aria-label={t("title")} data-graph-keep="">
         {graph.cards.map((card, index) => {
           const point = placed.get(card.id) ?? layout.origin;
