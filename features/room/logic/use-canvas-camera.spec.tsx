@@ -232,6 +232,36 @@ describe("useCanvasCamera", () => {
     });
   });
 
+  it("寄せた範囲が地図などの物に隠れるときだけ、縮めてその上に収める", () => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1100, 800);
+    const { result } = renderHook(() =>
+      useCanvasCamera({
+        viewportRef: { current: viewport },
+        notes: [],
+        getFitInsets: () => ({ top: 72, right: 550, bottom: 72, left: 66 }),
+      }),
+    );
+    const bounds = { x: 0, y: 0, width: 560, height: 664 };
+    const shown = () => {
+      const { x, y, zoom } = result.current.cameraRef.current;
+      return { right: x + 560 * zoom, bottom: y + 664 * zoom, zoom };
+    };
+    const map = { x: 399, y: 500, width: 237, height: 208 };
+    act(() => result.current.fitBounds(bounds));
+    const plain = shown();
+    expect(plain.right).toBeGreaterThan(map.x);
+    expect(plain.bottom).toBeGreaterThan(map.y);
+    act(() => result.current.fitBounds(bounds, { clearOf: map }));
+    expect(shown().bottom).toBeLessThan(map.y);
+    expect(shown().zoom).toBeLessThan(plain.zoom);
+    // かからない所にあれば、大きさを変えない。
+    act(() =>
+      result.current.fitBounds(bounds, { clearOf: { ...map, x: 700 } }),
+    );
+    expect(shown()).toEqual(plain);
+  });
+
   it("地図で指した点を、今の倍率のまま画面の真ん中にする", async () => {
     const viewport = document.createElement("div");
     viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);

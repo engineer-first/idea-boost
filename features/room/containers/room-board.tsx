@@ -311,6 +311,9 @@ const makeGraphPosition = (cardId: string, point: { x: number; y: number }) =>
 const makeOutcomePosition = (item: string, point: { x: number; y: number }) =>
   ({ item: item as OutcomeItemKey, ...point }) as OutcomeItemPosition;
 
+// 横の企画書の欄が右から入り終えるまで（prd-side-panel の 240ms）待つ時間。
+const PRD_SIDE_SETTLE_MS = 260;
+
 export function RoomBoard({
   roomId,
   inviteCode,
@@ -2120,10 +2123,51 @@ export function RoomBoard({
     [revealWorldCenter],
   );
   const fitPrdBounds = boardInteractions.onFitBounds;
+  // 横に開いたら、欄の左に成果と道の札が収まるように寄せる（決めた事を見ながら書く）。
+  const [outcomeFitAfterSide, setOutcomeFitAfterSide] =
+    useState<CanvasBounds | null>(null);
+  useEffect(() => {
+    if (!outcomeFitAfterSide || prdView !== "side" || !prdSideHost) return;
+    // 地図と書く欄が欄の左へ寄り終えてから、残った所に合わせる。
+    const timer = window.setTimeout(() => {
+      const viewport = boardScrollerRef.current?.getBoundingClientRect();
+      const map = boardScrollerRef.current
+        ?.closest('[data-testid="room-board-view-root"]')
+        ?.querySelector('[data-testid="board-map-hud"]')
+        ?.getBoundingClientRect();
+      fitPrdBounds?.(outcomeFitAfterSide, {
+        smooth: true,
+        clearOf:
+          viewport && map
+            ? {
+                x: map.x - viewport.x,
+                y: map.y - viewport.y,
+                width: map.width,
+                height: map.height,
+              }
+            : undefined,
+      });
+      setOutcomeFitAfterSide(null);
+    }, PRD_SIDE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [
+    outcomeFitAfterSide,
+    prdView,
+    prdSideHost,
+    fitPrdBounds,
+    boardScrollerRef,
+  ]);
   const changePrdView = useCallback(
     (next: PrdView) => {
       // 右の欄は 1 つなので、横に並べるときは画面の指示の欄を閉じる。
-      if (next === "side") stitchPrompt.setOpen(false);
+      if (next === "side") {
+        stitchPrompt.setOpen(false);
+        setOutcomeFitAfterSide(
+          prdSideAvailable && outcomeRim
+            ? unionBounds([outcomeRim, ...pathTagRects])
+            : null,
+        );
+      }
       // 盤面で開くときは、札の頭が読める倍率（100% まで）で札の所へ寄る。盤面全体を小さく見ていても読める。
       // スマホは全画面を閉じるだけなので、押す前に見ていた所を動かさない（地図も無く、戻る道が無い）。
       if (next === "board" && prdCardHead && !isPhoneBoard) {
@@ -2138,6 +2182,9 @@ export function RoomBoard({
       isPhoneBoard,
       revealPrdCard,
       fitPrdBounds,
+      prdSideAvailable,
+      outcomeRim,
+      pathTagRects,
     ],
   );
   // 置いた札（または、ほかの人が先に置いていた札）が届いたら、札の頭が丸ごと見える所へ寄る。
