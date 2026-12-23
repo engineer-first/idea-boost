@@ -5,6 +5,13 @@ const meta = {
   title: "CompletedRooms/Unavailable",
   component: CompletedRoomsUnavailableView,
   parameters: { layout: "fullscreen" },
+  decorators: [
+    (Story) => (
+      <div className="flex h-dvh flex-col overflow-hidden">
+        <Story />
+      </div>
+    ),
+  ],
   args: { loginHref: "/login?next=%2Fcompleted-rooms&guest_next=%2Fhome" },
 } satisfies Meta<typeof CompletedRoomsUnavailableView>;
 export default meta;

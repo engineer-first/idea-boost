@@ -13,20 +13,6 @@ it.each([
     loginHref,
   );
   expect(screen.getByText(GUEST_IDENTITY_CHOICE_MESSAGE)).toBeInTheDocument();
-  expect(
-    screen.queryByRole("link", { name: "ホームから新しく始める" }),
-  ).not.toBeInTheDocument();
-});
-
-it("セッションが残る場合はログインへ戻さずホームから始める", () => {
-  render(<GuestIdentityUnavailable />);
-  expect(
-    screen.getByRole("link", { name: "ホームから新しく始める" }),
-  ).toHaveAttribute("href", "/home");
-  expect(
-    screen.queryByRole("link", { name: "始め方を選ぶ" }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByText(GUEST_IDENTITY_CHOICE_MESSAGE),
-  ).not.toBeInTheDocument();
+  // 進む道は「始め方を選ぶ」の 1 つだけにする。
+  expect(screen.getAllByRole("link")).toHaveLength(1);
 });
