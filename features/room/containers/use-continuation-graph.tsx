@@ -62,6 +62,8 @@ export type ContinuationGraphOptions = {
   onGraphPick?: (add: boolean) => void;
   /** 場所を変えない物（次の道の札）。頼んだカードはこの右へよける。 */
   reserved?: readonly Rect[];
+  /** カードへの線だけを描く、札より下の層の置き場。 */
+  edgeHost?: HTMLElement | null;
 };
 
 /** 続きのキャンバスで、カードと一緒に選んで AI に渡す物。 */
@@ -123,6 +125,7 @@ export function useContinuationGraph({
   others,
   onGraphPick,
   reserved = NO_OBSTACLES,
+  edgeHost,
 }: ContinuationGraphOptions): ContinuationGraph {
   const t = useTranslations("app.outcomeGraph");
   // ログインすると同じ本人のまま Google がつながり、この盤面へ戻る（ADR 0023）。
@@ -422,6 +425,7 @@ export function useContinuationGraph({
             onSelect={pick}
             onMove={onMove}
             anchorBoxOf={others?.anchorBox}
+            edgeHost={edgeHost}
             imageSrcOf={(cardId) =>
               `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
             }

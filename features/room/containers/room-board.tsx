@@ -1671,6 +1671,8 @@ export function RoomBoard({
     () => pathTags.map((tag) => tag.bounds),
     [pathTags],
   );
+  // AI のカードへの線は、台紙の上・道の札の下に描く（線が札の字の上を通らない）。
+  const [graphEdgeHost, setGraphEdgeHost] = useState<HTMLElement | null>(null);
   // 元の成果の AI と PRD のカード。
   const continuationGraph = useContinuationGraph({
     originRoomId: continuationOrigin,
@@ -1686,6 +1688,7 @@ export function RoomBoard({
     others: boardAsk.others,
     onGraphPick: boardAsk.onGraphPick,
     reserved: pathTagRects,
+    edgeHost: graphEdgeHost,
   });
   graphSelectionRef.current = continuationGraph.selection;
   if (graphObstaclesForOutcome.length !== continuationGraph.obstacles.length)
@@ -2467,6 +2470,7 @@ export function RoomBoard({
                     outcomeHistory ? () => setHistoryOpen(true) : undefined
                   }
                 />
+                <div ref={setGraphEdgeHost} />
                 <NextPathTags
                   tags={pathTags}
                   disabled={connectionStatus !== "open"}
