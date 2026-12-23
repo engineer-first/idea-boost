@@ -45,14 +45,28 @@ function setupSandbox() {
   stub("security", "exit 44");
   stub("uname", `case "$1" in -s) echo Darwin;; *) echo "Darwin arm64";; esac`);
   // APFS の clone（cp -c）を、どの OS でも通る普通の複製で真似る
-  stub("cp", `[ "$1" = -cRp ] && shift\nexec /bin/cp -Rp "$@"`);
+  // CP_BREAK は、複製した先を欠けさせる。fail は空きが無い時（途中で失敗）、silent は成功を返したまま欠ける時
+  stub(
+    "cp",
+    `[ "$1" = -cRp ] || exec /bin/cp "$@"
+shift
+/bin/cp -Rp "$@" || exit 1
+[ -z "$CP_BREAK" ] || rm -rf "$2/esbuild"
+[ "$CP_BREAK" != fail ]`,
+  );
   stub(
     "npm",
     `echo "$*" >> "${npmLog}"
 case "$*" in
   ci)
     rm -rf node_modules
-    mkdir -p node_modules/wrangler/bin node_modules/.bin
+    mkdir -p node_modules/wrangler/bin node_modules/.bin node_modules/esbuild
+    [ "$NPM_CI" != fail ] || { echo "npm error code ENOSPC" >&2; exit 1; }
+    cp package-lock.json node_modules/.package-lock.json
+    echo '{}' > node_modules/wrangler/package.json
+    [ "$NPM_CI" = missing ] || echo '{}' > node_modules/esbuild/package.json
+    [ "$NPM_CI" != tar-error ] ||
+      echo "npm warn tar TAR_ENTRY_ERROR ENOSPC: no space left on device, write" >&2
     printf '#!/bin/sh\\nexit 0\\n' > node_modules/wrangler/bin/wrangler.js
     chmod +x node_modules/wrangler/bin/wrangler.js
     ln -s ../wrangler/bin/wrangler.js node_modules/.bin/wrangler
@@ -75,7 +89,16 @@ esac`,
       );
     }
     writeFileSync(join(project, "scripts/worktree-env.sh"), "exit 0\n");
-    writeFileSync(join(project, "package-lock.json"), "{}\n");
+    writeFileSync(
+      join(project, "package-lock.json"),
+      JSON.stringify({
+        packages: {
+          "": {},
+          "node_modules/wrangler": {},
+          "node_modules/esbuild": {},
+        },
+      }),
+    );
     writeFileSync(join(project, ".npmrc"), "");
     spawnSync("git", ["init", "-q"], { cwd: project });
     return project;
@@ -135,6 +158,83 @@ describe("scripts/setup-worktree.sh", () => {
     expect(npmCalls()).toContain("ci");
     expect(existsSync(join(entry, "node_modules/.bin/wrangler"))).toBe(true);
   });
+
+  it("数は合っていてもパッケージが欠けたキャッシュは使わず、npm ci で作り直す", () => {
+    const { newProject, run, npmCalls, resetNpmLog, cacheEntries } =
+      setupSandbox();
+    expect(run(newProject()).status).toBe(0);
+    const [entry] = cacheEntries();
+    rmSync(join(entry, "node_modules/esbuild"), { recursive: true });
+    const count = readdirSync(join(entry, "node_modules"), { recursive: true });
+    writeFileSync(join(entry, ".complete"), `${count.length + 1}\n`);
+    resetNpmLog();
+
+    const project = newProject();
+    const result = run(project);
+
+    expect(result.status).toBe(0);
+    expect(npmCalls()).toContain("ci");
+    for (const root of [project, entry])
+      expect(existsSync(join(root, "node_modules/esbuild/package.json"))).toBe(
+        true,
+      );
+  });
+
+  it.each([
+    ["パッケージが欠けた", { NPM_CI: "missing" }],
+    ["ファイルを書けなかった警告が出た", { NPM_CI: "tar-error" }],
+  ])(
+    "npm ci が成功を返しても、%sなら警告してキャッシュに保存しない",
+    (_name, env) => {
+      const { newProject, run, cacheEntries } = setupSandbox();
+
+      const result = run(newProject(), env);
+
+      expect(result.status).toBe(0);
+      expect(result.stderr).toContain("node_modules が欠けています");
+      expect(cacheEntries()).toEqual([]);
+    },
+  );
+
+  it("npm ci が途中で失敗したら setup も失敗し、キャッシュに保存しない", () => {
+    const { newProject, run, cacheEntries } = setupSandbox();
+
+    const result = run(newProject(), { NPM_CI: "fail" });
+
+    expect(result.status).toBe(1);
+    expect(cacheEntries()).toEqual([]);
+  });
+
+  it.each(["fail", "silent"])(
+    "キャッシュへの複製が途中で欠けたら（%s）保存せずに続ける",
+    (mode) => {
+      const { newProject, run, cacheEntries } = setupSandbox();
+
+      expect(run(newProject(), { CP_BREAK: mode }).status).toBe(0);
+
+      expect(cacheEntries()).toEqual([]);
+    },
+  );
+
+  it.each(["fail", "silent"])(
+    "キャッシュからの複製だけが途中で欠けたら（%s）npm ci で入れ直し、正しいキャッシュは消さない",
+    (mode) => {
+      const { newProject, run, npmCalls, resetNpmLog, cacheEntries } =
+        setupSandbox();
+      expect(run(newProject()).status).toBe(0);
+      const [entry] = cacheEntries();
+      resetNpmLog();
+
+      const project = newProject();
+      expect(run(project, { CP_BREAK: mode }).status).toBe(0);
+
+      expect(npmCalls()).toContain("ci");
+      for (const root of [project, entry])
+        expect(
+          existsSync(join(root, "node_modules/esbuild/package.json")),
+        ).toBe(true);
+    },
+  );
 });
 
 describe("scripts/setup-worktree.sh の claude.ai コネクタの除外", () => {
