@@ -86,6 +86,7 @@ import {
   type PhaseProgressState,
   type TimerClientState,
 } from "./room-reducer";
+import { isPhoneBoardNow } from "./use-wide-board";
 
 export type UseRoomStateResult = {
   sharing: SharingState | null;
@@ -138,6 +139,8 @@ export type UseRoomStateResult = {
   writingInterviews: readonly WritingInterview[];
   // 進行中の予告と、残り時間の表示に使うサーバー時刻との差。
   advanceNotice: AdvanceNoticeClientState;
+  // スマホ縦で、予告が「まって！」で止まったことを読み上げだけで知らせる文。無ければ空。
+  advanceNoticeAnnouncement: string;
   applyMessage: (message: ServerMessage, receivedAt?: number) => void;
 };
 
@@ -207,6 +210,8 @@ export function useRoomState(options: {
   const [advanceNotice, setAdvanceNotice] = useState<AdvanceNoticeClientState>(
     INITIAL_ADVANCE_NOTICE,
   );
+  const [advanceNoticeAnnouncement, setAdvanceNoticeAnnouncement] =
+    useState("");
   const [timerState, setTimerState] = useState<TimerClientState>({
     timer: { status: "idle" },
     serverOffsetMs: 0,
@@ -325,12 +330,34 @@ export function useRoomState(options: {
         applyAdvanceNoticeServerMessage(current, message, receivedAt),
       );
       // 予告が進行以外で消えた理由を知らせる。誰が止めたかは届かない。
-      if (message.type === "phase:notice" && message.notice === null) {
-        if (message.reason === "held")
-          roomNotify.advanceNoticeHeld(t, holdLabel);
-        else if (message.reason === "withdrawn")
+      // スマホ縦は帯が消えたこととステップの表示で止まったと分かるので、「まって！」で止めた
+      // 知らせは見た目に出さず、読み上げだけにする（予告を出した人が抜けて止まったときも同じ理由で届き、同じ扱い）。
+      // 次の予告で空に戻し、同じ文でも読み直させる。
+      const endedReason =
+        message.type === "phase:notice" && message.notice === null
+          ? message.reason
+          : undefined;
+      const announceOnly =
+        (endedReason === "held" || endedReason === "withdrawn") &&
+        isPhoneBoardNow();
+      if (announceOnly)
+        setAdvanceNoticeAnnouncement(
+          endedReason === "held"
+            ? t("advanceNoticeHeld", { hold: holdLabel })
+            : t("advanceNoticeWithdrawn"),
+        );
+      else if (
+        message.type === "phase:notice" ||
+        message.type === "phase:updated" ||
+        // 切断中に始まった次の予告は snapshot で届く。
+        message.type === "snapshot"
+      )
+        setAdvanceNoticeAnnouncement("");
+      if (endedReason !== undefined && !announceOnly) {
+        if (endedReason === "held") roomNotify.advanceNoticeHeld(t, holdLabel);
+        else if (endedReason === "withdrawn")
           roomNotify.advanceNoticeWithdrawn(t);
-        else if (message.reason === "unmet") roomNotify.advanceNoticeUnmet(t);
+        else if (endedReason === "unmet") roomNotify.advanceNoticeUnmet(t);
       }
       setTimerState((current) =>
         applyTimerServerMessage(current, message, receivedAt),
@@ -379,6 +406,7 @@ export function useRoomState(options: {
     aiSeats,
     writingInterviews,
     advanceNotice,
+    advanceNoticeAnnouncement,
     applyMessage,
   };
 }
