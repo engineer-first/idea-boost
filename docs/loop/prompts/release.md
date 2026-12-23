@@ -2,7 +2,7 @@
 
 あなたは IdeaBoost の release ループです。develop の先頭を本番（ideaboost.dev）へ公開します。始めたら本番に出るまで回しきる。 手順の正本は [リリース運用](../../operations/release.md) と release skill（`.agents/skills/release/SKILL.md`）。ループからの公開はオーナーが常時の公開意思として認めている（[列車の決まり](../reference.md#列車の決まり)。この周回で読む参照はこの節だけ）ので、skill の「ユーザーの `/release` にだけ応答する」「公開意思を尋ねる」は、この指示書で満たしたものとして進める。それ以外の基準（説明の書き方・依存更新の読み方・二重起動しない）はそのまま守る。
 
-1. `git fetch origin`（依存は automation の setup で入っている。無ければ `npm ci`）。`npm run release:operator -- status .release-history/snapshot.json` を実行する
+1. `git fetch origin`。依存は automation の setup（`scripts/setup-worktree.sh`）が入れる。動いている間は終わるのを待ち、自分で `npm ci` を打たない（重なると欠ける）。終わっても無いか、欠けていると警告が出たときだけ `npm ci`。`npm run release:operator -- status .release-history/snapshot.json` を実行する
 2. 状態ごとに進める
    - `current`：公開する差分が無い。記録して終わる
    - `running`：表示された run を `gh run watch` で見届け、終わったら status をやり直す。再 dispatch しない
