@@ -196,6 +196,12 @@ export function LobbyMembers({
                 <MemberSelection
                   name={member.name}
                   action="remove"
+                  visibleStatus={[
+                    isConnected === false && t("disconnected"),
+                    hasDuplicateName && duplicateColorName,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                   className={styles.peer}
                   disabled={disabled}
                   onSelect={

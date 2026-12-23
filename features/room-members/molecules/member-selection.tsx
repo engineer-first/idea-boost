@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 export function MemberSelection({
   name,
   action,
+  visibleStatus,
   children,
   className,
   describedBy,
@@ -14,6 +15,8 @@ export function MemberSelection({
   name: string;
   /** 押すと名前の人に何をするか。読み上げ名に添えて、押す前に分かるようにする。 */
   action?: "remove";
+  /** 名前の後ろに見えている文字（接続切れなど）。読み上げ名にも含め、見えている文字で音声操作できるようにする（WCAG 2.5.3）。 */
+  visibleStatus?: string;
   children: ReactNode;
   className?: string;
   /** 押せる時は読み上げ名が中身を上書きするので、中身の補足（色見本など）を説明として添える。 */
@@ -23,7 +26,10 @@ export function MemberSelection({
 }) {
   const t = useTranslations("app.members");
   if (!onSelect) return <div className={className}>{children}</div>;
-  const displayName = name || t("unnamed");
+  const baseName = name || t("unnamed");
+  const displayName = visibleStatus
+    ? t("withStatus", { name: baseName, status: visibleStatus })
+    : baseName;
   return (
     <button
       type="button"
