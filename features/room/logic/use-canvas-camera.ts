@@ -346,6 +346,9 @@ const DOUBLE_TAP_ZOOM_FACTOR = 1.35;
 
 const NO_NOTES: Note[] = [];
 
+// 避けたい物（右下の地図など）との間に空ける幅（px）。
+const CLEAR_OF_GAP = 12;
+
 export function useCanvasCamera({
   onManualPanStart,
   onZoomChange,
@@ -911,19 +914,35 @@ export function useCanvasCamera({
 
   // 範囲（地図で選んだ区画）が丸ごと見えるように合わせる。拡大は表示の 100% までにする。
   const fitBounds = useCallback(
-    (bounds: CanvasBounds, options: { smooth?: boolean } = {}): void => {
+    (
+      bounds: CanvasBounds,
+      // clearOf は、盤面の箱の中で範囲を隠したくない物（右下の地図など）。
+      options: { smooth?: boolean; clearOf?: CanvasBounds } = {},
+    ): void => {
       const element = viewportRef.current;
       if (!element || panRef.current || gestureBlockedRef.current) return;
       const size = viewportSize(element);
       if (!size) return;
-      const next = fitCanvasCamera(
-        bounds,
-        size,
-        0,
-        getFitInsetsRef.current?.(element),
-        baseZoom,
-        baseZoom,
-      );
+      const insets = getFitInsetsRef.current?.(element);
+      const fit = (fitInsets: CanvasFitInsets | undefined) =>
+        fitCanvasCamera(bounds, size, 0, fitInsets, baseZoom, baseZoom);
+      let next = fit(insets);
+      const { clearOf } = options;
+      // 狭い画面では右の余白を半分までしか数えないので、地図の下に隠れることがある。そのときは地図の上に収める。
+      if (
+        next &&
+        clearOf &&
+        next.x + (bounds.x + bounds.width) * next.zoom > clearOf.x &&
+        next.x + bounds.x * next.zoom < clearOf.x + clearOf.width &&
+        next.y + (bounds.y + bounds.height) * next.zoom > clearOf.y
+      )
+        next =
+          fit({
+            left: insets?.left ?? 0,
+            right: insets?.right ?? 0,
+            top: insets?.top ?? 0,
+            bottom: size.height - clearOf.y + CLEAR_OF_GAP,
+          }) ?? next;
       if (!next) return;
       hasFitRef.current = true;
       if (options.smooth) moveCameraSmoothly({ camera: next });

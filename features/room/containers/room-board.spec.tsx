@@ -67,7 +67,10 @@ import * as particleBurst from "../logic/particle-burst";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
 import { PHASE_TRANSITION_MS } from "../logic/use-phase-transition";
 import { SOLO_FILL_DELAY_MS } from "../logic/use-solo-demo";
-import { PHONE_BOARD_QUERY } from "../logic/use-wide-board";
+import {
+  PHONE_BOARD_QUERY,
+  SIDE_PANEL_BOARD_QUERY,
+} from "../logic/use-wide-board";
 import { mockPhoneWidth } from "../logic/use-wide-board.fixture";
 
 const noteCommitProbe = vi.hoisted(() => ({
@@ -2752,7 +2755,9 @@ describe("サーバーメッセージ → 画面反映", () => {
     async function openOutcome(width: number, height: number) {
       const original = window.matchMedia;
       window.matchMedia = ((query: string) => ({
-        matches: query === PHONE_BOARD_QUERY && width < 640,
+        matches:
+          (query === PHONE_BOARD_QUERY && width < 640) ||
+          (query === SIDE_PANEL_BOARD_QUERY && width >= 1100),
         media: query,
         addEventListener: () => {},
         removeEventListener: () => {},
@@ -2840,6 +2845,50 @@ describe("サーバーメッセージ → 画面反映", () => {
           screen.queryByRole("textbox", { name: "Stitch への依頼文" }),
         ).toBeNull(),
       );
+    });
+
+    it("企画書を横に並べると、成果と道の札が画面に入るように寄せる。欄を閉じても見ている所は動かさない", async () => {
+      const { socket, canvas, settle } = await openOutcome(1440, 800);
+      act(() =>
+        socket.simulateServerMessage({
+          type: "prd-card:updated",
+          card: { x: 4000, y: 0 },
+        }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "企画書を作る" }));
+      await settle();
+      fireEvent.click(screen.getByRole("button", { name: "横に並べて開く" }));
+      await waitFor(() => {
+        const [x = 0, , , zoom = 0] = (
+          canvas.style.transform.match(/-?[\d.]+(?=px|\))/g) ?? []
+        ).map(Number);
+        const rim = Number.parseFloat(
+          screen.getByTestId("outcome-rim").style.left,
+        );
+        const last = screen.getByRole("button", { name: "企画書を作る" }).style;
+        const right =
+          Number.parseFloat(last.left) + Number.parseFloat(last.width);
+        expect(rim * zoom + x).toBeGreaterThanOrEqual(0);
+        expect(right * zoom + x).toBeLessThanOrEqual(1440);
+      });
+      // 滑らかな動きが止まるのを待つ。
+      let shown = "";
+      await waitFor(
+        async () => {
+          shown = canvas.style.transform;
+          await settle();
+          expect(canvas.style.transform).toBe(shown);
+        },
+        { timeout: 4000 },
+      );
+      fireEvent.click(
+        within(screen.getByRole("complementary", { name: "企画書" })).getByRole(
+          "button",
+          { name: /閉じる/ },
+        ),
+      );
+      await settle();
+      expect(canvas.style.transform).toBe(shown);
     });
 
     it("新しく書いたふきだしは、台紙と札の段をよけた所へ置いてもらう", async () => {
