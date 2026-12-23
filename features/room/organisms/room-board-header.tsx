@@ -1049,14 +1049,12 @@ export function RoomBoardHeader({
         </div>
         {/* 発表者の案内は左上の列の外に置く。スマホ縦の列は縦にスクロールする領域なので、
             中に置くと列の外へ出た案内が切り取られて見えなくなる。 */}
-        {/* スマホ縦では案内が盤面の上部を横いっぱいに覆うので、全体表示（2 軸マップを含む）の
-            上の占有に数える。箱は作らず（contents）、幅が変わっても案内を作り直さない。
-            広い幅の全体表示は変えない。 */}
+        {/* 案内は盤面の上部を覆うので、どの幅でも全体表示（2 軸マップを含む）の上の占有に数える。
+            数えないと、価値の高い付箋ほど案内の下に隠れる（#2468）。
+            箱は作らず（contents）、幅が変わっても案内を作り直さない。 */}
         <div
           className="pointer-events-none contents"
-          data-board-fit-edge={
-            sharingAnnouncement && isPhoneBoard ? "top" : undefined
-          }
+          data-board-fit-edge={sharingAnnouncement ? "top" : undefined}
         >
           {sharingAnnouncement}
         </div>

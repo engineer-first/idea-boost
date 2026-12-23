@@ -7969,7 +7969,7 @@ describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", (
     expect(screen.queryByTestId("sharing-current-presenter")).toBeNull();
   });
 
-  it("広い幅では発表の案内を全体表示の占有に数えない", () => {
+  it("広い幅でも発表の案内を全体表示の占有に数え、マップの上端の付箋を隠さない（#2468）", () => {
     setup({
       phase: buildPhaseStep(2, 3),
       notes: [],
@@ -7979,7 +7979,7 @@ describe("スマホ縦の 2 軸マップ（選んで置き先をタップ）", (
       screen
         .getByTestId("sharing-current-presenter")
         .closest("[data-board-fit-edge]"),
-    ).toBeNull();
+    ).toHaveAttribute("data-board-fit-edge", "top");
   });
 
   it("広い幅ではマップの付箋を選んでもシートを出さず、タップで動かさない", () => {
