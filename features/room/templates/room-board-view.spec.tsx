@@ -8244,6 +8244,32 @@ describe("スマホ縦の上段（ヒントくんと進め方をシートへ）"
     expect(screen.queryByTestId("hirame-peek")).not.toBeInTheDocument();
   });
 
+  it("誰かが発表している間は、一言が終わっても番が替わっても、ひらめが左上に居続ける", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { rerender, props } = setup({
+      phase: buildPhaseStep(2),
+      sharing: buildSharingState({ status: "active", currentIndex: 0 }),
+    });
+    const actor = screen.getByTestId("board-character-actor");
+    expect(screen.getByTestId("board-character-bubble")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(16_000));
+    expect(
+      screen.queryByTestId("board-character-bubble"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("board-character-actor")).toBe(actor);
+    rerender(
+      <TestBoardView
+        {...props}
+        sharing={buildSharingState({ status: "active", currentIndex: 1 })}
+      />,
+    );
+    expect(screen.getByTestId("board-character-actor")).toBe(actor);
+    expect(screen.getAllByTestId("hirame")).toHaveLength(1);
+  });
+
   it("フェーズ2の最初の個人のステップでは、左下のヒントに居るのでのぞかせない", () => {
     setup({ phase: buildPhaseStep(1, 2), timer: { status: "idle" } });
     expect(screen.getByTestId("board-step-bar")).toBeInTheDocument();

@@ -47,6 +47,20 @@ describe("ボードのキャラクター", () => {
     expect(screen.queryByTestId("board-character")).not.toBeInTheDocument();
     expect(status).toBeEmptyDOMElement();
   });
+  it("居続けるときは、一言が無い間も絵を残し、一言が出入りしても絵を出し直さない", () => {
+    const { rerender } = render(<BoardCharacter message={null} stays />);
+    const actor = screen.getByTestId("board-character-actor");
+    expect(
+      screen.queryByTestId("board-character-bubble"),
+    ).not.toBeInTheDocument();
+    rerender(<BoardCharacter message="残り30秒" stays />);
+    expect(screen.getByTestId("board-character-actor")).toBe(actor);
+    expect(screen.getByTestId("board-character-bubble")).toHaveTextContent(
+      "残り30秒",
+    );
+    rerender(<BoardCharacter message={null} stays />);
+    expect(screen.getByTestId("board-character-actor")).toBe(actor);
+  });
   it("吹き出しは一文字ずつ順に出るよう文字を分け、読み上げ用の枠には全文を1回だけ置く", () => {
     render(<BoardCharacter message="次は投票だよ👨‍👩‍👧" />);
     const bubble = screen.getByTestId("board-character-bubble");

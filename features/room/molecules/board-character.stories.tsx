@@ -20,6 +20,8 @@ type Story = StoryObj<typeof meta>;
 
 // 通信しないローカルUIなので loading / error は持たない。
 export const Empty: Story = {};
+/** 誰かが発表している間は、黙っていても左上に居る。 */
+export const StaysQuiet: Story = { args: { stays: true } };
 export const FirstNote: Story = {
   args: { message: "思いついたことを、まず1枚書いてみよう。" },
 };
