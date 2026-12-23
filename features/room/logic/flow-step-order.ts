@@ -227,23 +227,6 @@ export function removeStepFrom(
   return steps.filter((item) => item.id !== id);
 }
 
-// 外した既定のステップを、afterId の行の後ろへ足し戻す（行の間の＋）。
-export function insertStepAfter(
-  steps: readonly FlowStepItem[],
-  key: SkippableStepKey,
-  afterId: string,
-): FlowStepItem[] {
-  const [phase, step] = key.split("-").map(Number) as [PhaseNumber, number];
-  const item: FlowStepItem = {
-    id: key,
-    phase,
-    kind: ROOM_FLOW[phase][step - 1],
-  };
-  const after = steps.findIndex((candidate) => candidate.id === afterId);
-  if (after < 0) return [...steps];
-  return [...steps.slice(0, after + 1), item, ...steps.slice(after + 1)];
-}
-
 // 外せるステップを外しただけの並び（既定の順のまま）。開始待ちでは外したステップとして送り、
 // RoomDO は今と同じ並びとして読む。書く・共有・決定を外した並びや動かした並びは、並びとして送る。
 export function isPresetOrder(

@@ -7,17 +7,6 @@ import { Button } from "@/components/ui/button";
 
 export type AdoptionPhaseNumber = 1 | 2 | 3;
 
-export function getAdoptionTargetLabel(phaseNumber: AdoptionPhaseNumber) {
-  switch (phaseNumber) {
-    case 1:
-      return "付箋";
-    case 2:
-      return "問い";
-    case 3:
-      return "アイデア";
-  }
-}
-
 export type AdoptNoteControlProps = {
   phaseNumber: AdoptionPhaseNumber;
   canSelect?: boolean;

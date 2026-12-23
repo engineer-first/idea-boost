@@ -128,11 +128,3 @@ export const DEMO_VOTES: readonly {
   { subjective: 0, objective: [0, 2, 4] },
   { subjective: 1, objective: [0, 1, 5] },
 ];
-
-export function isDemoSample(
-  theme: DemoThemeId,
-  phase: PhaseNumber,
-  content: string,
-): boolean {
-  return DEMO_THEMES[theme].notes[phase].includes(content);
-}

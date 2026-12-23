@@ -6,10 +6,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  guestIdentityFailure,
-  guestNameLabel,
-} from "../logic/guest-identity-copy";
+import appJa from "@/messages/ja/app.json";
+import { guestIdentityFailure } from "../logic/guest-identity-copy";
 
 const mocks = vi.hoisted(() => ({ prepare: vi.fn() }));
 vi.mock("../logic/guest-identity-actions", () => ({
@@ -25,9 +23,12 @@ const principal = {
 } as const;
 beforeEach(() => vi.resetAllMocks());
 function fill(name: string) {
-  fireEvent.change(screen.getByRole("textbox", { name: guestNameLabel }), {
-    target: { value: name },
-  });
+  fireEvent.change(
+    screen.getByRole("textbox", { name: appJa.guestName.label }),
+    {
+      target: { value: name },
+    },
+  );
 }
 describe("ゲストの名前入力", () => {
   it("入力して送信するとActionを1回呼び本人情報を通知する", async () => {

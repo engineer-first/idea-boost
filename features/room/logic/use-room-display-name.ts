@@ -64,16 +64,12 @@ export function useRoomDisplayName({
           ? document.activeElement
           : null;
       triggerRef.current = active?.closest(
-        '[data-testid="room-members-overflow-dialog"]',
+        "[data-radix-popper-content-wrapper]",
       )
         ? document.querySelector<HTMLElement>(
-            '[data-testid="room-members-overflow"]',
+            '[data-host-transfer-origin][data-state="open"], [data-testid="room-menu-trigger"][data-state="open"]',
           )
-        : active?.closest("[data-radix-popper-content-wrapper]")
-          ? document.querySelector<HTMLElement>(
-              '[data-host-transfer-origin][data-state="open"], [data-testid="room-menu-trigger"][data-state="open"]',
-            )
-          : active;
+        : active;
       void controls.request();
     },
     onConfirm: () => {

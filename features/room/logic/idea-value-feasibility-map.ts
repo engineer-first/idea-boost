@@ -16,8 +16,6 @@ import {
 
 export { IDEA_VALUE_FEASIBILITY_MAP_RANGE } from "@/contracts/board";
 
-export const IDEA_VALUE_FEASIBILITY_MAP_WIDTH = 1600;
-export const IDEA_VALUE_FEASIBILITY_MAP_HEIGHT = 900;
 // 平面外の軸欄64px、grid gap12px、平面border両端2px。
 export const IDEA_MAP_AXIS_SIZE = 64;
 export const IDEA_MAP_GRID_GAP = 12;
@@ -28,9 +26,6 @@ const IDEA_MAP_NOTE_MIN_SCREEN_FONT_SIZE = 12;
 // 最小の枠（NOTE_HEIGHT）から上8px・下48pxを除いた高さに、本文が1行は収まる上限。
 // これより強く縮小したときは、枠からはみ出さないよう画面上12pxを下回ってよい。
 const IDEA_MAP_NOTE_MAX_BODY_FONT_SIZE = Math.floor((NOTE_HEIGHT - 56) / 1.5);
-const AXIS_LABEL_BASE_FONT_SIZE = 48;
-const AXIS_LABEL_MIN_FONT_SIZE = 42;
-const AXIS_LABEL_MAX_FONT_SIZE = 87;
 
 // freeBoardRoom: フリーボードで始めた部屋。投票・決定へ進んでも2軸マップは使わない。
 export function isIdeaMapViewportStep(
@@ -44,13 +39,6 @@ export function isIdeaMapViewportStep(
     ((phase.phase === 3 && !isPersonalWritingStep(phase)) ||
       isIdeaMappingStep(phase))
   );
-}
-
-export function getIdeaValueFeasibilityMapDimensions(level: number): {
-  width: number;
-  height: number;
-} {
-  return getIdeaMapDimensions(level);
 }
 
 // ボード上のマップ面は、広さの段階0で1000×563。PC 幅で以前の固定マップと
@@ -159,17 +147,6 @@ export function getIdeaMapWorldNotePosition(
   };
 }
 
-export function getIdeaMapAxisLabelFontSize(sizeLevel: number): number {
-  const dimensions = getIdeaValueFeasibilityMapDimensions(sizeLevel);
-  const mapScale = dimensions.width / IDEA_MAP_BASE_DIMENSIONS.width;
-  return Math.round(
-    Math.min(
-      AXIS_LABEL_MAX_FONT_SIZE,
-      Math.max(AXIS_LABEL_MIN_FONT_SIZE, AXIS_LABEL_BASE_FONT_SIZE * mapScale),
-    ),
-  );
-}
-
 /**
  * 固定マップ内の付箋表示倍率。付箋ごとの表示中心を保ったまま大きさを変える。
  */
@@ -210,39 +187,9 @@ export function getIdeaMapNoteDisplayMetrics(
   };
 }
 
-// アイデアを価値と実現のしやすさで位置付ける2軸マップの固定表示内容。
-// 文言をコンポーネントから分離し、ガイドやラベルの変更箇所を一つに保つ。
-export const IDEA_VALUE_FEASIBILITY_MAP_LABELS = {
-  ariaLabel: "価値と実現のしやすさの2軸マップ",
-  title: "解決策の位置付け",
-  value: "価値",
-  feasibility: "実現のしやすさ",
-  low: "低",
-  high: "高",
-  // 横軸は「しやすさ」の高低だと向きを読み替える必要があるため、端を言葉で示す。
-  feasibilityLow: "しにくい",
-  feasibilityHigh: "しやすい",
-  valueScaleAriaLabel: "価値: 低から高",
-  feasibilityScaleAriaLabel: "実現のしやすさ: 左ほどしにくく、右ほどしやすい",
-} as const;
-
-export const IDEA_MAP_SIZE_HELP = {
-  scope:
-    "表示範囲は全員に反映されますが、付箋の配置位置と評価値は変わりません。",
-  camera:
-    "個人用ズームは表示範囲と独立しており、自分だけの見え方を調整します。",
-  direction:
-    "＋で表示範囲を広げると付箋は小さく、－で狭めると大きく見えます。付箋の中心位置は変わりません。上ほど価値が高く、右ほど実現しやすいアイデアです。",
-} as const;
-
 export type IdeaValueFeasibilityPoint = {
   value: number;
   feasibility: number;
-};
-
-export type IdeaValueFeasibilityMapPosition = {
-  bottom: string;
-  left: string;
 };
 
 export type IdeaValueFeasibilityMapBounds = {
@@ -262,13 +209,6 @@ export type IdeaMapViewportNoteGrabOffset = {
   y: number;
 };
 
-export type IdeaMapViewportNotePositionOptions = {
-  displayScale?: number;
-  responsiveScale?: number;
-  transformOriginX?: number;
-  transformOriginY?: number;
-};
-
 export function clampIdeaValueFeasibilityMapCoordinate(
   coordinate: number,
 ): number {
@@ -277,18 +217,6 @@ export function clampIdeaValueFeasibilityMapCoordinate(
     IDEA_VALUE_FEASIBILITY_MAP_RANGE.max,
     Math.max(IDEA_VALUE_FEASIBILITY_MAP_RANGE.min, coordinate),
   );
-}
-
-// 将来マップ内の子要素を absolute 配置するときに使う変換。
-// 左下を (0, 0)、右上を (100, 100) とし、カテゴリには分割しない。
-export function getIdeaValueFeasibilityMapPosition({
-  value,
-  feasibility,
-}: IdeaValueFeasibilityPoint): IdeaValueFeasibilityMapPosition {
-  return {
-    bottom: `${clampIdeaValueFeasibilityMapCoordinate(value)}%`,
-    left: `${clampIdeaValueFeasibilityMapCoordinate(feasibility)}%`,
-  };
 }
 
 /**
@@ -315,86 +243,6 @@ export function getIdeaMapNoteGeometry(
     noteHeightLimit,
     maxNoteHeight: Math.min(noteHeightLimit, Math.max(NOTE_HEIGHT, ...heights)),
   };
-}
-export function getIdeaValueFeasibilityMapNotePosition(
-  point: IdeaValueFeasibilityPoint,
-  noteHeight = NOTE_HEIGHT,
-  geometry: IdeaMapNoteGeometry = getIdeaMapNoteGeometry(0, [noteHeight]),
-): IdeaValueFeasibilityMapPosition {
-  const feasibility = clampIdeaValueFeasibilityMapCoordinate(point.feasibility);
-  const value = clampIdeaValueFeasibilityMapCoordinate(point.value);
-  // 全noteの中心を同じ線形有効域へ置く。端で1枚だけclampの傾きが変わらない。
-  const width = Math.max(0, geometry.width - NOTE_WIDTH);
-  const height = Math.max(0, geometry.height - geometry.maxNoteHeight);
-  return {
-    left: `${(feasibility * width) / 100}px`,
-    bottom: `${(value * height) / 100 + (geometry.maxNoteHeight - Math.min(noteHeight, geometry.noteHeightLimit)) / 2}px`,
-  };
-}
-
-/**
- * 評価値はマップ全体に対する付箋の中心座標として描画する。
- * 表示寸法だけを使って外周で補正し、縮小前の寸法による内側余白を作らない。
- */
-export function getIdeaMapViewportNotePosition(
-  point: IdeaValueFeasibilityPoint,
-  noteHeight: number,
-  {
-    displayScale = 1,
-    responsiveScale = 1,
-    transformOriginX = 0.5,
-    transformOriginY = 0.5,
-  }: IdeaMapViewportNotePositionOptions = {},
-): IdeaValueFeasibilityMapPosition {
-  const feasibility = clampIdeaValueFeasibilityMapCoordinate(point.feasibility);
-  const value = clampIdeaValueFeasibilityMapCoordinate(point.value);
-  const safeDisplayScale =
-    Number.isFinite(displayScale) && displayScale > 0 ? displayScale : 1;
-  const safeResponsiveScale =
-    Number.isFinite(responsiveScale) && responsiveScale > 0
-      ? responsiveScale
-      : 1;
-  const safeTransformOriginX = clampScaleFraction(transformOriginX, 0.5);
-  const safeTransformOriginY = clampScaleFraction(transformOriginY, 0.5);
-  const displayedHeight = Math.min(
-    IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT,
-    Math.max(0, noteHeight),
-  );
-  const visibleWidth = NOTE_WIDTH * safeResponsiveScale * safeDisplayScale;
-  const visibleHeight =
-    displayedHeight * safeResponsiveScale * safeDisplayScale;
-  const transformLeft =
-    NOTE_WIDTH * safeTransformOriginX * (1 - safeDisplayScale);
-  const transformBottom =
-    displayedHeight * (1 - safeTransformOriginY) * (1 - safeDisplayScale);
-  return {
-    left: getContainedNotePositionFromCenter(
-      feasibility,
-      visibleWidth,
-      transformLeft,
-    ),
-    bottom: getContainedNotePositionFromCenter(
-      value,
-      visibleHeight,
-      transformBottom,
-    ),
-  };
-}
-
-function getContainedNotePositionFromCenter(
-  coordinate: number,
-  visibleSize: number,
-  transformOffset: number,
-): string {
-  const min = getPercentWithPixelOffset(0, transformOffset);
-  const max = getPercentWithPixelOffset(100, visibleSize + transformOffset);
-  if (coordinate === 0) return min;
-  if (coordinate === 100) return max;
-  const center = getPercentWithPixelOffset(
-    coordinate,
-    visibleSize / 2 + transformOffset,
-  );
-  return `clamp(${min}, ${center}, ${max})`;
 }
 
 /**
@@ -441,15 +289,6 @@ export function getIdeaMapViewportNotePointFromClientPosition(
   };
 }
 
-function clampScaleFraction(value: number, fallback: number): number {
-  if (!Number.isFinite(value)) return fallback;
-  return Math.min(1, Math.max(0, value));
-}
-
-function getPercentWithPixelOffset(percent: number, offset: number): string {
-  if (offset === 0) return `${percent}%`;
-  return `calc(${percent}% ${offset > 0 ? "-" : "+"} ${Math.abs(offset)}px)`;
-}
 export function getIdeaMapNotePointFromClientPosition(
   clientX: number,
   clientY: number,

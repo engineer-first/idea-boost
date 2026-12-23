@@ -1,11 +1,24 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import {
-  IDEA_GUIDE_EXAMPLES,
-  IDEA_GUIDE_HINTS,
-} from "../logic/idea-guide-content";
+import appJa from "@/messages/ja/app.json";
 import { IdeaGuidePanel } from "./idea-guide-panel";
+
+const guide = appJa.boardIdeaGuide;
+const IDEA_GUIDE_HINTS = [
+  guide.hint1,
+  guide.hint2,
+  guide.hint3,
+  guide.hint4,
+  guide.hint5,
+];
+const IDEA_GUIDE_EXAMPLES = [
+  guide.example1,
+  guide.example2,
+  guide.example3,
+  guide.example4,
+  guide.example5,
+];
 
 const { captureAnalyticsEvent } = vi.hoisted(() => ({
   captureAnalyticsEvent: vi.fn(),

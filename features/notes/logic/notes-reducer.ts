@@ -215,17 +215,6 @@ function mergeLocalDotVote(
   };
 }
 
-// 自分自身のドラッグ操作をローカルへ即時反映するための純粋関数。
-// サーバーへの確定（note:move）を待たず、操作の追従性を優先する。
-export function moveNoteLocally(
-  notes: Note[],
-  noteId: string,
-  x: number,
-  y: number,
-): Note[] {
-  return notes.map((n) => (n.id === noteId ? { ...n, x, y } : n));
-}
-
 export type LocalVoteResult = {
   notes: Note[];
   accepted: boolean;

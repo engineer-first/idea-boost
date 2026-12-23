@@ -319,20 +319,6 @@ export function unpublishNoteAtIndex(
   });
 }
 
-export function updateNoteContent(
-  sql: SqlStorage,
-  noteId: string,
-  content: string,
-  updatedAt: string,
-): void {
-  sql.exec(
-    "UPDATE notes SET content = ?2, updated_at = ?3 WHERE id = ?1",
-    noteId,
-    content,
-    updatedAt,
-  );
-}
-
 export function updateNoteFontSize(
   sql: SqlStorage,
   noteId: string,

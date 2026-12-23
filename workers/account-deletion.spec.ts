@@ -6,10 +6,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { PERMISSIONS } from "../contracts/access";
-import {
-  GUEST_IDENTITY_RETENTION_MS,
-  isInactiveGuest,
-} from "../contracts/account-deletion";
+import { GUEST_IDENTITY_RETENTION_MS } from "../contracts/account-deletion";
 import { purgeInactiveGuests } from "./account-deletion";
 import worker from "./api-worker";
 import { upsertUserFromAssertion } from "./lib/db";
@@ -382,7 +379,5 @@ describe("使われなくなったゲストの自動削除", () => {
     expect(GUEST_IDENTITY_RETENTION_MS).toBeGreaterThan(
       7 * 24 * 60 * 60 * 1000,
     );
-    expect(isInactiveGuest(0, GUEST_IDENTITY_RETENTION_MS)).toBe(false);
-    expect(isInactiveGuest(0, GUEST_IDENTITY_RETENTION_MS + 1)).toBe(true);
   });
 });

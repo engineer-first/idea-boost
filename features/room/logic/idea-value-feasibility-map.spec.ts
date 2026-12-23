@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { NOTE_WIDTH } from "@/contracts/board";
+import { getIdeaMapDimensions, NOTE_WIDTH } from "@/contracts/board";
 import {
-  getIdeaMapAxisLabelFontSize,
   getIdeaMapNoteBodyFontSize,
   getIdeaMapNoteDisplayMetrics,
   getIdeaMapNoteDisplayScale,
@@ -9,17 +8,13 @@ import {
   getIdeaMapNotePointFromClientPosition,
   getIdeaMapSizeLevelFromResizePointer,
   getIdeaMapViewportNotePointFromClientPosition,
-  getIdeaMapViewportNotePosition,
   getIdeaMapWorldLayout,
   getIdeaMapWorldNotePosition,
-  getIdeaValueFeasibilityMapDimensions,
-  getIdeaValueFeasibilityMapNotePosition,
   getIdeaValueFeasibilityMapPointFromClientPosition,
-  getIdeaValueFeasibilityMapPosition,
   isIdeaMapViewportStep,
 } from "./idea-value-feasibility-map";
 
-describe("getIdeaValueFeasibilityMapPosition", () => {
+describe("2軸マップの座標の変換", () => {
   it("縮小した付箋を左上へ置くと、実表示の中心をマップ全体の百分率へ保存する", () => {
     expect(
       getIdeaMapViewportNotePointFromClientPosition(
@@ -59,27 +54,6 @@ describe("getIdeaValueFeasibilityMapPosition", () => {
       expect(point?.feasibility).toBeCloseTo(25, 10);
       expect(point?.value).toBeCloseTo(75, 10);
     }
-  });
-
-  it.each([
-    [0, 48],
-    [2, 58],
-    [4, 70],
-    [15, 87],
-  ])(
-    "マップの広さ%iで軸ラベルを適切なサイズへ拡縮する",
-    (sizeLevel, expected) => {
-      expect(getIdeaMapAxisLabelFontSize(sizeLevel)).toBe(expected);
-    },
-  );
-
-  it("固定マップは付箋の表示寸法に合わせて移動範囲を端まで使う", () => {
-    expect(
-      getIdeaMapViewportNotePosition({ feasibility: 0, value: 100 }, 150),
-    ).toEqual({ left: "0%", bottom: "calc(100% - 150px)" });
-    expect(
-      getIdeaMapViewportNotePosition({ feasibility: 100, value: 0 }, 320),
-    ).toEqual({ left: "calc(100% - 200px)", bottom: "0%" });
   });
 
   it("縮小倍率と実際の付箋サイズを使い、四辺で付箋の外側をマップ枠へ合わせる", () => {
@@ -137,38 +111,18 @@ describe("getIdeaValueFeasibilityMapPosition", () => {
     ).toEqual({ feasibility: 50, value: 50 });
   });
 
-  it("縮小表示した付箋は表示倍率と各viewportのtransform originを反映する", () => {
-    expect(
-      getIdeaMapViewportNotePosition({ feasibility: 100, value: 100 }, 150, {
-        displayScale: 0.5,
-        responsiveScale: 0.6,
-        transformOriginX: 0.3,
-        transformOriginY: 0.7,
-      }),
-    ).toEqual({
-      left: "calc(100% - 90px)",
-      bottom: "calc(100% - 67.5px)",
-    });
-  });
-
-  it("サイズ段階でマップだけを10%ずつ拡張し、付箋寸法と座標範囲を保つ", () => {
-    expect(getIdeaValueFeasibilityMapDimensions(0)).toEqual({
+  it("サイズ段階でマップだけを10%ずつ拡張する", () => {
+    expect(getIdeaMapDimensions(0)).toEqual({
       width: 1600,
       height: 900,
     });
-    expect(getIdeaValueFeasibilityMapDimensions(1)).toEqual({
+    expect(getIdeaMapDimensions(1)).toEqual({
       width: 1760,
       height: 990,
     });
-    expect(getIdeaValueFeasibilityMapDimensions(99)).toEqual({
+    expect(getIdeaMapDimensions(99)).toEqual({
       width: 6684,
       height: 3760,
-    });
-    expect(
-      getIdeaValueFeasibilityMapNotePosition({ feasibility: 100, value: 0 }),
-    ).toEqual({
-      left: "1322px",
-      bottom: "0px",
     });
   });
 
@@ -198,37 +152,6 @@ describe("getIdeaValueFeasibilityMapPosition", () => {
       ).toEqual({ feasibility: 75, value: 75 });
     },
   );
-  it("端付近でも付箋全体の寸法を考慮して表示位置を制限する", () => {
-    expect(
-      getIdeaValueFeasibilityMapNotePosition({ feasibility: 1, value: 99 }),
-    ).toEqual({
-      left: "13.22px",
-      bottom: "665.28px",
-    });
-  });
-  it("長文付箋は実高を使って上下端からはみ出さない", () => {
-    expect(
-      getIdeaValueFeasibilityMapNotePosition(
-        { feasibility: 50, value: 100 },
-        600,
-      ),
-    ).toEqual({
-      left: "661px",
-      bottom: "222px",
-    });
-  });
-  it("価値と実現のしやすさの0〜100を連続座標へ変換する", () => {
-    expect(
-      getIdeaValueFeasibilityMapPosition({ value: 0, feasibility: 0 }),
-    ).toEqual({ bottom: "0%", left: "0%" });
-    expect(
-      getIdeaValueFeasibilityMapPosition({ value: 80, feasibility: 65 }),
-    ).toEqual({ bottom: "80%", left: "65%" });
-    expect(
-      getIdeaValueFeasibilityMapPosition({ value: 100, feasibility: 100 }),
-    ).toEqual({ bottom: "100%", left: "100%" });
-  });
-
   it("マップ平面上のポインター位置を価値・実現のしやすさの0〜100へ変換する", () => {
     expect(
       getIdeaValueFeasibilityMapPointFromClientPosition(300, 300, {
@@ -246,12 +169,6 @@ describe("getIdeaValueFeasibilityMapPosition", () => {
         bottom: 500,
       }),
     ).toEqual({ feasibility: 0, value: 0 });
-  });
-
-  it("範囲外の座標は0〜100へ収める", () => {
-    expect(
-      getIdeaValueFeasibilityMapPosition({ value: -1, feasibility: 101 }),
-    ).toEqual({ bottom: "0%", left: "100%" });
   });
 });
 
@@ -273,16 +190,14 @@ it.each([0.25, 1, 2])(
         { feasibility: 100, value: 100 },
       ]) {
         for (const noteHeight of [150, 450]) {
-          const position = getIdeaValueFeasibilityMapNotePosition(
-            point,
-            noteHeight,
-            geometry,
-          );
-          const x =
-            bounds.left + (Number.parseFloat(position.left) + 100) * zoom;
-          const y =
-            bounds.bottom -
-            (Number.parseFloat(position.bottom) + noteHeight / 2) * zoom;
+          // 全部の付箋の中心を同じ線形の範囲へ置いた、マップ面の左下からの位置。
+          const left =
+            (point.feasibility * (geometry.width - NOTE_WIDTH)) / 100;
+          const bottom =
+            (point.value * (geometry.height - geometry.maxNoteHeight)) / 100 +
+            (geometry.maxNoteHeight - noteHeight) / 2;
+          const x = bounds.left + (left + NOTE_WIDTH / 2) * zoom;
+          const y = bounds.bottom - (bottom + noteHeight / 2) * zoom;
           const restored = getIdeaMapNotePointFromClientPosition(
             x,
             y,

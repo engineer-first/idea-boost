@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
-import { guestIdentityNotice } from "../logic/guest-identity-copy";
 import { GuestNameFormView } from "./guest-name-form-view";
 
 const language = vi.hoisted(() => ({ value: "ja" as "ja" | "en" }));
@@ -26,7 +25,10 @@ afterEach(() => {
 
 // ゲストの記録が別の端末へ引き継がれないことを伝える文は、名前の欄の説明だけにある。
 it.each([
-  ["ja", guestIdentityNotice],
+  [
+    "ja",
+    "このブラウザで続きから使えます。別のブラウザや端末には引き継がれません。",
+  ],
   [
     "en",
     "You can continue in this browser. Your guest identity will not carry over to another browser or device.",

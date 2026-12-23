@@ -5,16 +5,13 @@ import {
   getRoomPhaseLabel,
   isAtOrAfterGroupingStep,
   isCursorSharingAllowed,
-  isFreeBoard,
   isGroupingStep,
   isIdeaMappingStep,
   isIdeaSharingStep,
-  isIdeaSupportAvailableStep,
   isLobby,
   isPersonalWritingStep,
   isPhaseStep,
   isPresenterViewFollowStep,
-  isPublishAllowedStep,
   isRestartWritingAllowedStep,
   isResultStep,
   isSharingStep,
@@ -222,8 +219,6 @@ describe("フリーボードの進行状態", () => {
     expect(notePhaseOf({ kind: "free" })).toBe(3);
     expect(notePhaseOf({ kind: "step", phase: 2, step: 1 })).toBe(2);
     expect(notePhaseOf({ kind: "lobby" })).toBeNull();
-    expect(isFreeBoard({ kind: "free" })).toBe(true);
-    expect(isFreeBoard({ kind: "lobby" })).toBe(false);
   });
 });
 
@@ -240,15 +235,11 @@ describe("ステップの判定は、位置でなくステップの種類で決�
     expect(isVotingStep(at(1, 4, "group"))).toBe(false);
     expect(isResultStep(at(2, 1, "decide"))).toBe(true);
     expect(isResultStep(at(2, 4, "vote"))).toBe(false);
-    expect(isPublishAllowedStep(at(1, 1, "share"))).toBe(true);
-    expect(isPublishAllowedStep(at(1, 3, "write"))).toBe(false);
     expect(isCursorSharingAllowed(at(1, 1, "group"))).toBe(true);
     expect(isCursorSharingAllowed(at(1, 3, "write"))).toBe(false);
     expect(isCursorSharingAllowed(at(1, 3, "vote"))).toBe(false);
     expect(isPresenterViewFollowStep(at(2, 3, "share"))).toBe(true);
     expect(isPresenterViewFollowStep(at(3, 2, "share"))).toBe(false);
-    expect(isIdeaSupportAvailableStep(at(3, 4, "write"))).toBe(true);
-    expect(isIdeaSupportAvailableStep(at(3, 2, "map"))).toBe(false);
     expect(isRestartWritingAllowedStep(at(1, 4, "group"))).toBe(true);
     expect(isRestartWritingAllowedStep(at(1, 2, "vote"))).toBe(false);
   });

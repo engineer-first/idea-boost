@@ -14,7 +14,6 @@ import {
   sessionCookieFor,
   startTimerForTest,
 } from "../test-helpers";
-import type { RoomBroadcaster } from "./broadcast";
 
 const host = {
   sub: "11111111-1111-4111-8111-111111111111",

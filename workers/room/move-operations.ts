@@ -10,7 +10,6 @@ import {
   isIdeaDecisionStep,
   isIdeaMappingStep,
   isIdeaSharingStep,
-  isResultStep,
   notePhaseOf,
 } from "../../contracts/phase";
 import type {
@@ -170,19 +169,6 @@ export function hasMoveLock(sql: SqlStorage, noteId?: string): boolean {
       : sql.exec("SELECT 1 FROM note_move_locks LIMIT 1")
     ).toArray().length > 0
   );
-}
-export function releaseUserMoves(sql: SqlStorage, userId: string): void {
-  for (const row of sql
-    .exec(
-      "SELECT operation_id FROM note_move_operations WHERE user_id=?1 AND state='active'",
-      userId,
-    )
-    .toArray())
-    finish(sql, String(row.operation_id), {
-      type: "note:move:result",
-      operationId: String(row.operation_id),
-      status: "cancelled",
-    });
 }
 export function releaseConnectionMoves(
   sql: SqlStorage,

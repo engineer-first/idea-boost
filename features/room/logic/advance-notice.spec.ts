@@ -6,15 +6,13 @@ import { SKIPPABLE_STEP_KEYS } from "@/contracts/skipped-steps";
 import {
   advanceNoticeStopOf,
   getAdvanceNoticeSecondsLeft,
-  getNextLabelKey,
-  getNextStepPhase,
   isBoardAdvanceBlocked,
   nextFlowStepOf,
   nextLabelKeyOf,
   skipsIntoCandidateStep,
 } from "./advance-notice";
 
-describe("getNextStepPhase", () => {
+describe("nextFlowStepOf（並べ替えていないルーム）", () => {
   it.each([
     [
       { kind: "step", phase: 1, step: 1 },
@@ -33,21 +31,29 @@ describe("getNextStepPhase", () => {
       { kind: "step", phase: 3, step: 5 },
     ],
   ] as const)("%o の次は %o", (current, next) => {
-    expect(getNextStepPhase(current)).toEqual(next);
+    expect(nextFlowStepOf(current, listFlowSteps([]))).toEqual(next);
   });
 
   it("開始待ちで外したステップは飛ばし、予告の行き先も同じにする", () => {
     expect(
-      getNextStepPhase({ kind: "step", phase: 1, step: 2 }, ["1-3", "1-4"]),
+      nextFlowStepOf(
+        { kind: "step", phase: 1, step: 2 },
+        listFlowSteps(["1-3", "1-4"]),
+      ),
     ).toEqual({ kind: "step", phase: 1, step: 5 });
     expect(
-      getNextStepPhase({ kind: "step", phase: 3, step: 2 }, ["3-3"]),
+      nextFlowStepOf(
+        { kind: "step", phase: 3, step: 2 },
+        listFlowSteps(["3-3"]),
+      ),
     ).toEqual({ kind: "step", phase: 3, step: 4 });
   });
 
   it("最終ステップ（3-5）と開始待ちには次のステップが無い", () => {
-    expect(getNextStepPhase({ kind: "step", phase: 3, step: 5 })).toBeNull();
-    expect(getNextStepPhase({ kind: "lobby" })).toBeNull();
+    expect(
+      nextFlowStepOf({ kind: "step", phase: 3, step: 5 }, listFlowSteps([])),
+    ).toBeNull();
+    expect(nextFlowStepOf({ kind: "lobby" }, listFlowSteps([]))).toBeNull();
   });
 });
 
@@ -64,16 +70,16 @@ describe("getAdvanceNoticeSecondsLeft", () => {
   });
 });
 
-describe("getNextLabelKey", () => {
+describe("nextLabelKeyOf（並べ替えていないルーム）", () => {
   it("「次:」の呼び方は、外したステップを飛ばした行き先の手前のステップの鍵で引く", () => {
     const at = (phase: 1 | 2 | 3, step: number) =>
       ({ kind: "step", phase, step }) as const;
-    expect(getNextLabelKey(at(1, 2), [])).toBe("1-2");
-    expect(getNextLabelKey(at(1, 2), ["1-3"])).toBe("1-3");
-    expect(getNextLabelKey(at(1, 2), ["1-3", "1-4"])).toBe("1-4");
-    expect(getNextLabelKey(at(3, 2), ["3-3", "3-4"])).toBe("3-4");
-    expect(getNextLabelKey(at(1, 5), [])).toBe("1-5");
-    expect(getNextLabelKey(at(3, 5), ["3-4"])).toBe("3-5");
+    expect(nextLabelKeyOf(at(1, 2), listFlowSteps([]))).toBe("1-2");
+    expect(nextLabelKeyOf(at(1, 2), listFlowSteps(["1-3"]))).toBe("1-3");
+    expect(nextLabelKeyOf(at(1, 2), listFlowSteps(["1-3", "1-4"]))).toBe("1-4");
+    expect(nextLabelKeyOf(at(3, 2), listFlowSteps(["3-3", "3-4"]))).toBe("3-4");
+    expect(nextLabelKeyOf(at(1, 5), listFlowSteps([]))).toBe("1-5");
+    expect(nextLabelKeyOf(at(3, 5), listFlowSteps(["3-4"]))).toBe("3-5");
   });
 });
 
@@ -97,8 +103,8 @@ describe("skipsIntoCandidateStep を種類で決める（ADR 0045）", () => {
     phase: { kind: "step"; phase: 1 | 2 | 3; step: number },
     skippedSteps: readonly string[],
   ): boolean {
-    const next = getNextStepPhase(phase, skippedSteps);
-    const following = getNextStepPhase(phase);
+    const next = nextFlowStepOf(phase, listFlowSteps(skippedSteps));
+    const following = nextFlowStepOf(phase, listFlowSteps([]));
     return (
       next !== null &&
       next.phase === phase.phase &&
