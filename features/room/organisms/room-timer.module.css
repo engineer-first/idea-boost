@@ -80,7 +80,18 @@
   opacity: 0.5;
   cursor: default;
 }
-.circle:focus-visible,
+/* 円は不透明な時計がボタンの outline を隠すので、フォーカスの輪は時計の上に重ねて描く */
+.circle:focus-visible {
+  outline: none;
+}
+.circle:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border: 2px solid var(--foreground);
+  border-radius: 50%;
+  pointer-events: none;
+}
 .actions button:focus-visible {
   outline: 2px solid var(--foreground);
   outline-offset: -4px;
@@ -158,9 +169,10 @@
     font-size: 12px;
   }
 }
-@media (prefers-contrast: more) {
+/* 縁は中の面に隠れないよう、時計の外側に付ける */
+@media (prefers-contrast: more), (forced-colors: active) {
   .floating {
-    border: 2px solid var(--foreground);
+    outline: 2px solid var(--foreground);
   }
 }
 /* 始め直せるタイマーで長さを選ぶ文字。円の中の時計の印の下に重ねる */

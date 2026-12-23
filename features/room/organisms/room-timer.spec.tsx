@@ -111,6 +111,25 @@ describe("RoomTimer", () => {
     );
     expect(floating).toHaveAttribute("data-urgency", "none");
   });
+  it.each([
+    [61_000, "none"],
+    [60_000, "minute"],
+    [30_000, "half"],
+    [10_000, "final"],
+  ])(
+    "残り%dミリ秒の段階（%s）を、色を変える時計まで届ける",
+    (remainingMs, urgency) => {
+      render(
+        <RoomTimer
+          {...props()}
+          timer={buildRunningTimer({ remainingMs, durationMs: 300_000 })}
+        />,
+      );
+      expect(
+        screen.getByTestId("room-timer-disk").parentElement,
+      ).toHaveAttribute("data-urgency", urgency);
+    },
+  );
   it("稼働中は経過に合わせて時計の針を回し、未開始と時間切れでは出さない", () => {
     const { rerender } = render(
       <RoomTimer
