@@ -83,34 +83,31 @@
   margin-top: 6px;
 }
 
-.decision {
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ib-spacing-sm);
-}
-
-/* 止めるボタンが無いときは文が 2 行続くので、書き出しをそろえる。 */
-.decision:not(:has(.stop)) {
-  align-items: flex-start;
-}
-
-.note {
-  max-width: 22em;
+.enough,
+.none {
   font-size: 13px;
   line-height: 1.5;
   color: var(--ib-color-muted);
 }
 
+.content .enough {
+  margin-top: 4px;
+}
+
+.none {
+  flex-shrink: 0;
+  max-width: 12em;
+}
+
 .stop {
-  min-width: 176px;
-  height: 64px;
-  padding-inline: 28px;
-  border: 0;
-  border-radius: var(--ib-rounded-full);
-  background: var(--ib-color-ink);
-  color: var(--ib-color-surface);
+  flex-shrink: 0;
+  min-width: 148px;
+  height: 76px;
+  padding-inline: var(--ib-spacing-xl);
+  border: 2px solid var(--ib-color-ink);
+  border-radius: var(--ib-rounded-lg);
+  background: var(--ib-color-surface);
+  color: var(--ib-color-ink);
   font-size: 24px;
   font-weight: 800;
   white-space: nowrap;
@@ -122,22 +119,18 @@
 
 .stop:focus-visible {
   outline: 3px solid var(--ib-color-primary);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .stop:disabled {
-  border: 2px dashed var(--ib-color-line-strong);
-  background: var(--ib-color-surface);
+  border-style: dashed;
+  border-color: var(--ib-color-line-strong);
   color: var(--ib-color-muted);
   cursor: default;
 }
 
 .stop:hover:not(:disabled) {
-  background: color-mix(
-    in oklab,
-    var(--ib-color-ink) 86%,
-    var(--ib-color-surface)
-  );
+  background: var(--ib-color-surface-muted);
 }
 
 .stop:active:not(:disabled) {
@@ -145,7 +138,7 @@
   transition-duration: 80ms;
 }
 
-/* 狭い画面では、「止めるか」を下段に全幅で置く。 */
+/* 狭い画面では、止めるボタンを下段に全幅で置く。 */
 @media (max-width: 767px) {
   .content {
     flex-wrap: wrap;
@@ -168,13 +161,14 @@
     font-size: 16px;
   }
 
-  .decision {
-    flex-basis: 100%;
-    align-items: stretch;
+  .stop,
+  .none {
+    width: 100%;
+    max-width: none;
   }
 
-  .note {
-    max-width: none;
+  .stop {
+    height: 60px;
   }
 }
 

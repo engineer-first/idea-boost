@@ -14,9 +14,8 @@ import { stepNameKeyAt, useBoardFlowSteps } from "./skipped-steps-context";
 
 // 次のステップへ進む前に、全員の画面の中央へ出す予告の帯（ADR 0037）。
 // 残り時間の真実は RoomDO にあり、ここは配られた終了時刻を数えて見せるだけ。
-// 左に「次は何か」（残り秒・次のステップ・そこでやること）、右に「止めるか」（止めるボタンと
-// いまの目安）を置き、2 つの問いを目の置き場所で分ける。次のステップをいちばん大きくし、
-// 残り秒と止めるボタンはそれと同じ強さにする。
+// 左に「次は何か」（残り秒・次のステップ・そこでやること・いまの目安）、右に止めるボタンだけを
+// 置く。止めるボタンの下には文言を足さない（オーナーの差し戻し。2026-12-23）。
 
 export type AdvanceNoticeStop = {
   // hold: 予告を止める「まって！」。押した本人もほかの人も同じ文言にする
@@ -192,29 +191,27 @@ export function AdvanceNoticeBand({
                 : translate(`todo.${nextLabelKeyOf(phase, flowSteps)}`)}
             </p>
           ) : null}
-        </div>
-        <div className={styles.decision}>
-          {stop ? (
-            <button
-              ref={stopRef}
-              type="button"
-              className={styles.stop}
-              disabled={stop.disabled}
-              onClick={stop.onStop}
-            >
-              {stopLabel}
-            </button>
-          ) : (
-            <p className={styles.note}>{t("extensionUsed")}</p>
-          )}
           {showsStepDetail ? (
-            <p className={styles.note}>
+            <p className={styles.enough}>
               {soloVoting
                 ? t("enoughSoloVote")
                 : translate(`enough.${phaseKey}`)}
             </p>
           ) : null}
         </div>
+        {stop ? (
+          <button
+            ref={stopRef}
+            type="button"
+            className={styles.stop}
+            disabled={stop.disabled}
+            onClick={stop.onStop}
+          >
+            {stopLabel}
+          </button>
+        ) : (
+          <p className={styles.none}>{t("extensionUsed")}</p>
+        )}
       </div>
     </div>
   );

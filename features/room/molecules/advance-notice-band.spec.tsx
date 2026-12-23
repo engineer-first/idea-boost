@@ -95,6 +95,22 @@ describe("AdvanceNoticeBand", () => {
     },
   );
 
+  it.each([
+    ["ふつう", {}],
+    ["押せない間", { stop: { kind: "hold", onStop: vi.fn(), disabled: true } }],
+    [
+      "完成の予告",
+      { phase: { kind: "step", phase: 3, step: 5 }, completes: true },
+    ],
+  ] as const)(
+    "%sでも、「まって！」の後ろ（下）には文言を置かない",
+    (_state, overrides) => {
+      setup(overrides);
+      const band = screen.getByRole("status");
+      expect(band.textContent).toMatch(/まって！$/);
+    },
+  );
+
   it("1 人で投票するステップでは、1 票で進めるので、いまの目安も 1 票にする", () => {
     setup({ phase: { kind: "step", phase: 1, step: 4 }, soloVoting: true });
     const band = screen.getByRole("status");
