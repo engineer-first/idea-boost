@@ -15,13 +15,13 @@ disable-model-invocation: true
 - `ready`: 下の確認へ進む。`savedPlan` があれば保存済み説明を優先して再提示する。`promotionRun` があれば失敗したPromoteへのリンクも示す。
 - `current`: develop は記録済み本番と同じ。新しい公開は不要と伝える。
 - `running`: 表示されたrunのURL（なければリポジトリの `/actions/runs/<id>`）を示し、待機する。再dispatchしない。
-- `abandonedRuns`（`ready` などに付く）: queued のままジョブが 0 件で、作成から 2 時間以上たった run。GitHub 側で止まった残骸として待たずに進む。runのURLを示し、残骸があることを利用者に伝える。遅れて動き出しても、同じ concurrency group で直列になり、release が対象より古いときだけ fast-forward するので二重には出ない。
+- `abandonedRuns`（`ready` などに付く）: queued のままジョブが 0 件で、作成から 2 時間以上たった run。GitHub 側の残骸として待たずに進み、runのURLを伝える（遅れて動き出しても二重には出ない）。
 - `retry-record`: 本番とhealthは成功、履歴だけ未記録。`retry-record / cancel` を提示する。選ばれたら `npm run release:operator -- retry-record --confirm`。run ID / attemptは再取得される。再デプロイしない。
 - `deployment-failed`: 正常Releaseは作らない。runを示して停止し、[詳細運用](../../../docs/operations/release.md#失敗時の判断)に従い失敗箇所を調べる。migration / API / Appの一部が反映済みの可能性があるため、自動で全再実行しない。失敗したrunのURLを本文に書いた直しのPRがdevelopに入り、候補のCIが緑になればstatusが `ready` に戻る（`fixedAfterProduction`）。
 
 ## 内容の確認と編集
 
-`savedPlan` がある場合は `commit === candidate` を確認し、`savedPlan.plan` をそのままdraftの `plan` に戻す。前回保存後に公開開始が失敗しているため、再生成せず同じ説明を提示し、今回の公開意思を確認する。保存済み説明への `edit` は上書きできないことを伝え、保存内容で再開するか `cancel` を選んでもらう。`previousPromotion` は既にdevelopが進んだ古い対象の情報。今回のplanには流用せず、候補が変わったと説明して今回の差分から確認し直す。
+`savedPlan` がある場合は `commit === candidate` を確認し、`savedPlan.plan` をそのままdraftの `plan` に戻す。再生成せず同じ説明を提示し、今回の公開意思を確認する。保存済み説明は `edit` で上書きできないので、再開か `cancel` を選んでもらう。`previousPromotion` は古い対象の情報なので、今回のplanに流用しない。
 
 保存済み説明がない場合、取得した `prs` の本文、`commits`、`files` のpatchを根拠に、利用者に見える変更をまとめる。PRタイトルを並べただけで完成としない。必要なら取得済みcommitのコードを読み取りで確認する。未確認の効果を断言しない。PRのないcommitは `prs: []` として説明できる。
 
@@ -41,4 +41,4 @@ dispatch応答は公開完了ではない。statusを再取得してrunと状態
 
 通常の処理はscripts / 共通Actionsキューに任せる。タグやreleaseブランチの直接更新、品質ゲート・healthの省略、追加の承認・CIゲートは行わない。旧版で説明が保存されていない回復と緊急の手動操作だけは[詳細運用](../../../docs/operations/release.md)を参照する。
 
-手順の説明には[恒久HTML](https://engineer-first.github.io/idea-boost/release-flow/)を案内する。起動ごとのHTML作成やブラウザでの承認待ちは行わない。
+手順の説明には[恒久HTML](https://engineer-first.github.io/idea-boost/release-flow/)を案内する。

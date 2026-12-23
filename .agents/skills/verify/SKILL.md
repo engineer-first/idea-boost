@@ -1,6 +1,6 @@
 ---
 name: verify
-description: このリポジトリの変更をローカルで起動して実際に動かして検証する手順。dev サーバー起動、ログイン、ルーム作成、付箋操作の検証レシピ。
+description: 変更をローカルで起動し、実際に動かして検証する手順（dev サーバー、ログイン、ルーム作成、付箋操作、ブラウザのプロファイル）。
 ---
 
 # 検証手順
@@ -9,26 +9,20 @@ description: このリポジトリの変更をローカルで起動して実際�
 
 ## 前提
 
-- `.env.local` が必要。`.env.example` をコピーすればそのまま動く
-  （`SESSION_SECRET` は workers/wrangler.jsonc の vars と一致していること、
-  `NEXT_PUBLIC_ENABLE_DEV_AUTH=true` を忘れない）。
-- 初回のみ `npm run db:migrate`（ローカル D1 に migration を適用）。
+- `.env.local` とローカル D1 は `scripts/setup-worktree.sh` が用意する。無ければ `bash scripts/worktree-env.sh` と `npm run db:migrate` を走らせる（`.env.example` の `SESSION_SECRET` は実行時に拒否される）。
 - 開発用ユーザーはログイン時に自動作成される（`owner@example.test` / password）。
 
 ## 起動と導線
 
 1. `npm run dev:api`（バックグラウンド、ログをファイルへ）— api-worker (localhost:8787)。
-2. `npm run dev`（バックグラウンド、ログをファイルへ）。**ポート注意**: 別 worktree の dev サーバーが 3000 を掴んでいると起動を拒否する（Next 16 の dev ロック）。ログの `Local:` で実際のポートを確かめる。
+2. `npm run dev`（バックグラウンド、ログをファイルへ）。3000・8787 が使用中なら[別のポート](../../../docs/development/dev-server-lifecycle.md#並行worktreeでの操作)で起動する。
 3. `/login` → 「開発用ユーザーでログイン」→ `/` → 「ルームを作成」→ `/rooms/{id}`。
 4. マイ付箋の「付箋を書く」に本文を入力し、Enterで付箋を作成。
-
-ブラウザ操作は agent-browser CLI で行う（使い方は `agent-browser skills get core`）。
-agent-browser の `click` / `keyboard type` は付箋の追加・入力にそのまま届くので、下記の合成イベントは不要。
 
 ## ブラウザのプロファイル
 
 Orca 内蔵ブラウザの Default プロファイルは、オーナーがほかのサイトにログインしているブラウザそのもの。`--profile` なしで開いたタブは、Browser 設定や `orca repo set --browser-profile` しだいで Default になる。
-Default で `cookies clear` を流すと全サイトのログインが消え、`storage local clear`・`storage session clear` を流すと開いているサイトのログインが消える（2026-11-29・30 にループがこれで connpass などのログインを消した）。
+そこで Cookie・ストレージを消すと、オーナーのほかのサイトのログインが消える（2026-11-29・30 に実際に消した）。
 
 - Orca 内蔵ブラウザで IdeaBoost を試すときは、周回ごとに使い捨てのプロファイルを `--scope isolated` で作り、そのタブだけを操作する。3人で歩く旅は3人それぞれに1つ作る。`--scope imported` は既存のログインを持ち込むので使わない。
 
@@ -40,9 +34,7 @@ Default で `cookies clear` を流すと全サイトのログインが消え、`
   orca tab profile delete --profile <id> --json                                      # プロファイルも消す
   ```
 
-- Cookie・ストレージを触るコマンド（`orca exec --command "cookies clear"`・`orca storage ... clear`・`orca cookie delete`・`orca eval` での `localStorage.clear()` や `document.cookie` の書き換え）は、`--page <page id>` を付け、先に `orca tab profile show --page <page id> --json` で使い捨てのプロファイルだと確かめてから使う。`--page` なしだとオーナーの Default のタブに向くことがある。
-
-- Default プロファイルのタブでは、どの方法でも Cookie・ストレージを消さない。
+- Default プロファイルのタブでは、どの方法でも Cookie・ストレージを消さない。Cookie・ストレージを触るコマンド（`orca exec --command "cookies clear"`・`orca storage ... clear`・`orca cookie delete`・`orca eval` での `localStorage.clear()` や `document.cookie` の書き換え）は、`--page <page id>` を付け、先に `orca tab profile show --page <page id> --json` で使い捨てのプロファイルだと確かめてから使う。`--page` なしだとオーナーの Default のタブに向くことがある。
 
 - 状態を消したいときは、まず新しい使い捨てのプロファイルに作り直す。消すなら自分のサイト（`localhost`・`ideaboost.dev`）の Cookie だけを名前で消す（例：`orca cookie delete --name idea_boost_session --url http://localhost:<port> --page <page id>`）。
 
@@ -55,7 +47,6 @@ Default で `cookies clear` を流すと全サイトのログインが消え、`
 - api-worker への到達は `dev:api` のログに出る（`POST /api/rooms 200` など）。
 - リアルタイム同期の対向クライアントは、ページ内から2本目の WebSocket を張って観測できる:
   `new WebSocket("ws://localhost:8787/api/rooms/<id>/ws")`（Cookie は自動で流れる）。
-  受信メッセージは `contracts/room-protocol.ts` の ServerMessage。
 - 付箋の状態は data 属性で観測できる: `[data-testid="note-card"]` の `data-selected` / `data-editing`。
 - 選択・ドラッグ・キー操作のサーフェスはカード内の `button[aria-label="付箋"]`（編集中はアンマウントされる）。
 - 認可の否定系（非メンバー 404 等）は curl で直接確認できる:
@@ -68,5 +59,4 @@ Default で `cookies clear` を流すと全サイトのログインが消え、`
   - 事前に `HTMLElement.prototype.setPointerCapture = function(){}` で no-op 化（実ポインターが無いと NotFoundError になるため）
   - React 制御の textarea への入力は native setter + `input` イベント dispatch
 - Server Action の form 送信も同様に `.click()` が効かないことがある → `form.requestSubmit()` を evaluate で呼ぶ。
-- D1 をリセットしたのにブラウザの Cookie が残っている場合でも、ルーム作成時に
-  ユーザー行が自己修復される（ensureUser）。挙動が不審なら、使い捨てのプロファイルを作り直して再ログインする（[ブラウザのプロファイル](#ブラウザのプロファイル)）。
+- 挙動が不審なら、使い捨てのプロファイルを作り直して再ログインする。
