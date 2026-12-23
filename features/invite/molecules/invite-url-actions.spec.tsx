@@ -56,6 +56,8 @@ describe("InviteUrlActions", () => {
       // 見えている文字で音声操作できるようにする（WCAG 2.5.3）。
       expect(name).toContain(visible);
       expect(button).toHaveAccessibleName(name);
+      // ヒントが名前と違う文だと、同じ意味の説明が続けて読まれる。
+      expect(button).not.toHaveAttribute("aria-description");
     },
   );
 
