@@ -138,7 +138,7 @@ for (const phase of [2, 3]) {
   });
 }
 
-// 2-1 の 1280 は参照情報を避けると列が4つ入らない。ほかは最大の4列が入る。
+// 2-1 の 1280・1440 は参照情報を避けて列が5つ入らない。1-1 と 1920 は5列が入る。
 for (const { step, viewport } of [
   { step: "2-1", viewport: { width: 1280, height: 800 } },
   { step: "2-1", viewport: { width: 1440, height: 900 } },
@@ -188,13 +188,13 @@ for (const { step, viewport } of [
   });
 }
 
-// 入力欄と付箋を1本の列にそろえる。付箋が増えても入力欄が動かず、書く手を止めない。
+// 付箋の並びは入力欄より広い。付箋が増えても入力欄が動かず、書く手を止めない。
 for (const { viewport, columns } of [
   { viewport: { width: 834, height: 1112 }, columns: 3 },
-  { viewport: { width: 1440, height: 800 }, columns: 4 },
-  { viewport: { width: 1920, height: 1080 }, columns: 4 },
+  { viewport: { width: 1440, height: 800 }, columns: 5 },
+  { viewport: { width: 1920, height: 1080 }, columns: 5 },
 ]) {
-  test(`${viewport.width}×${viewport.height}・1-1: 0〜12枚で入力欄の位置と両端がそろう`, async () => {
+  test(`${viewport.width}×${viewport.height}・1-1: 0〜12枚で入力欄が動かず、付箋が入力欄より広く並ぶ`, async () => {
     page = await browser.newPage({ viewport, reducedMotion: "reduce" });
     await page.goto(
       `${origin}/iframe.html?id=room-roomboardview--writing-from-empty&viewMode=story`,
@@ -231,11 +231,15 @@ for (const { viewport, columns } of [
       if (![1, 4, 5, 12].includes(count)) continue;
       const layout = await measure();
       expect(layout.composer, `${count}枚`).toEqual(empty.composer);
-      expect(Math.abs(layout.left - layout.composer.x)).toBeLessThanOrEqual(1);
       expect(layout.columns).toBe(Math.min(count, columns));
+      // 入力欄は3列分の幅。列の余りを左右に分け、増えた列の分だけ外へ広がる。
+      const spread = ((columns - 3) / 2) * (200 + 12);
+      expect(
+        Math.abs(layout.composer.x - layout.left - spread),
+      ).toBeLessThanOrEqual(1);
       if (count >= columns)
         expect(
-          Math.abs(layout.right - layout.composer.right),
+          Math.abs(layout.right - layout.composer.right - spread),
         ).toBeLessThanOrEqual(1);
     }
 
