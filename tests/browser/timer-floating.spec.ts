@@ -576,3 +576,139 @@ test("終わって文字が揺れる間も、1分延長の押せる範囲を動�
     await page.close();
   }
 });
+
+/**
+ * 時計の中心から 24 方向へ線を引き、縁の近くで color が続く長さ（CSS px）の最小を返す。
+ * 重なった要素に隠れると style では分からないので、実際に描かれた画素を見る。
+ */
+async function thinnestLineAtEdge(
+  page: Page,
+  color: [number, number, number],
+  { inside, outside }: { inside: number; outside: number },
+) {
+  const box = await rect(page, "timer-floating");
+  const png = (await page.screenshot()).toString("base64");
+  return page.evaluate(
+    async ({ png, box, color, inside, outside }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("canvas を使えません");
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      const scale = image.width / innerWidth;
+      const matches = (x: number, y: number) => {
+        const i =
+          (Math.floor(y * scale) * image.width + Math.floor(x * scale)) * 4;
+        return color.every((c, n) => Math.abs((data[i + n] ?? 0) - c) <= 24);
+      };
+      const round = box.width === box.height;
+      const step = 0.25;
+      let thinnest = Number.POSITIVE_INFINITY;
+      for (let n = 0; n < 24; n++) {
+        const angle = (n / 24) * Math.PI * 2;
+        const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+        const edge = round
+          ? box.width / 2
+          : Math.min(
+              box.width / 2 / Math.max(Math.abs(dx), 1e-9),
+              box.height / 2 / Math.max(Math.abs(dy), 1e-9),
+            );
+        let longest = 0;
+        let run = 0;
+        for (let d = edge - inside; d <= edge + outside; d += step) {
+          run = matches(
+            box.x + box.width / 2 + dx * d,
+            box.y + box.height / 2 + dy * d,
+          )
+            ? run + step
+            : 0;
+          longest = Math.max(longest, run);
+        }
+        thinnest = Math.min(thinnest, longest);
+      }
+      return thinnest;
+    },
+    { png, box, color, inside, outside },
+  );
+}
+const INK: [number, number, number] = [18, 29, 47];
+/** 止めた・終わった欄は開いて出るので、閉じた円は Escape で閉じて見る */
+async function closeActions(page: Page) {
+  await page
+    .getByTestId("room-timer-actions")
+    .getByRole("button")
+    .press("Escape");
+  await page.getByTestId("room-timer").waitFor();
+}
+
+test.each([
+  ["始める前", "idle-host", false],
+  ["計っている間", "running-host", false],
+  ["残り1分", "one-minute-left", false],
+  ["残り30秒", "thirty-seconds-left", false],
+  ["残り10秒", "ten-seconds-left", false],
+  ["止めた欄", "paused-host", false],
+  ["止めた円", "paused-host", true],
+  ["終わりの欄", "ended-member", false],
+  ["終わりの円", "ended-member", true],
+])(
+  "%sの時計にキーボードで移ると、フォーカスの輪が途切れず見える",
+  async (_, id, closed) => {
+    const page = await browser.newPage({
+      viewport: { width: 720, height: 320 },
+      deviceScaleFactor: 4,
+      reducedMotion: "reduce",
+    });
+    try {
+      await story(page, `room-roomtimer--${id}`);
+      if (closed) await closeActions(page);
+      await page.keyboard.press("Tab");
+      await page
+        .getByTestId("timer-floating")
+        .getByRole("button")
+        .first()
+        .focus();
+      await expect
+        .poll(() => thinnestLineAtEdge(page, INK, { inside: 14, outside: 0 }), {
+          timeout: 5_000,
+        })
+        .toBeGreaterThanOrEqual(1.5);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+test.each([
+  ["コントラストを上げる設定", { contrast: "more" }, INK],
+  ["強制カラー", { forcedColors: "active" }, [0, 0, 0]],
+] as [
+  string,
+  { contrast?: "more"; forcedColors?: "active" },
+  [number, number, number],
+][])("%sでは、閉じた円も開いた欄も 2px の縁で囲む", async (_, media, color) => {
+  const page = await browser.newPage({
+    viewport: { width: 720, height: 320 },
+    deviceScaleFactor: 4,
+    reducedMotion: "reduce",
+    ...media,
+  });
+  try {
+    for (const id of ["idle-host", "ten-seconds-left", "paused-host"]) {
+      await story(page, `room-roomtimer--${id}`);
+      await expect
+        .poll(
+          () => thinnestLineAtEdge(page, color, { inside: 9, outside: 5 }),
+          { timeout: 5_000 },
+        )
+        .toBeGreaterThanOrEqual(1.5);
+    }
+  } finally {
+    await page.close();
+  }
+});
