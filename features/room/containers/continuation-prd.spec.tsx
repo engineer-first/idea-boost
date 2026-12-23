@@ -20,7 +20,7 @@ import { PrdCardTool } from "../molecules/prd-card-tool";
 import { outcomePrdSections } from "../organisms/outcome-prd-sections-lazy";
 import { ContinuationPrd, usePreloadContinuationPrd } from "./continuation-prd";
 
-// 編集の部品は使うときに読む。読む前の動きは最後の 2 つで確かめる。
+// 編集の部品は使うときに読む。読む前の動きは最後の数件で確かめる。
 beforeAll(async () => {
   await Promise.all([prdDocRuntime.load(), outcomePrdSections.load()]);
 });
@@ -681,4 +681,20 @@ it("札を置くボタンに触れたときだけ編集の部品を先に読む�
   rerender(<Board enabled={false} />);
   fireEvent.pointerOver(openers[0] as HTMLElement);
   expect(load).toHaveBeenCalledTimes(3);
+});
+
+it("入力欄の部品だけ読めないとき、読むだけの札には押せない案内を出さず、届いている文を出す", async () => {
+  stubPrdApi(prdResponseFixture());
+  vi.spyOn(outcomePrdSections, "loaded").mockReturnValue(null);
+  vi.spyOn(outcomePrdSections, "load").mockRejectedValue(
+    new Error("ChunkLoadError"),
+  );
+  const { fake, onViewChange } = renderCard({ inlineEditable: false });
+  const card = await screen.findByRole("region", { name: "企画書" });
+  await vi.waitFor(() =>
+    expect(within(card).queryByRole("alert", { hidden: true })).toBeNull(),
+  );
+  act(() => fake.text("users").insert(0, "通勤する人"));
+  fireEvent.click(await within(card).findByText("通勤する人"));
+  expect(onViewChange).toHaveBeenLastCalledWith("side");
 });

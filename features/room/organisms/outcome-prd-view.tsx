@@ -187,7 +187,7 @@ export function OutcomePrdView({
         </>
       ) : (loading ||
           shownStatus === "connecting" ||
-          (!editing && shownStatus !== "unreachable")) &&
+          (!editing && !unavailable && shownStatus !== "unreachable")) &&
         !loadError ? (
         <p role="status" className="text-base text-muted-foreground">
           {t("loading")}

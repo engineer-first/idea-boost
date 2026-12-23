@@ -27,6 +27,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 // 同時に書く文書の接続の代わり。サーバーから届いた・切れた・閉じたことにする操作を返す。
@@ -334,4 +335,25 @@ it("節の入力欄で「/」から決めた課題を入れる", async () => {
   // つなぐ案内の箱は文書に無いので、「/」にも出さない。
   typeSlash();
   expect(screen.queryByRole("option", { name: "自分の AI に頼む" })).toBeNull();
+});
+
+it("入力欄の部品を読めないままサーバーに閉じられたら、閉じた案内だけを出し、読み込み中とは出さない", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(Response.json(prdResponseFixture())),
+  );
+  vi.spyOn(outcomePrdSections, "loaded").mockReturnValue(null);
+  vi.spyOn(outcomePrdSections, "load").mockRejectedValue(
+    new Error("ChunkLoadError"),
+  );
+  const fake = connected();
+  render(<OutcomePrd roomId="room" connect={fake.connect} />);
+  await screen.findByRole("alert");
+  act(() => {
+    for (const listener of fake.state.closed) listener(4401);
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "この企画書に書けなくなりました。",
+  );
+  expect(screen.queryByText("企画書の下書きを読み込み中…")).toBeNull();
 });

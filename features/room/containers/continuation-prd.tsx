@@ -16,11 +16,16 @@ import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import type { PrdBoardMaterials } from "@/contracts/prd-board-materials";
 import { claudeStartUrl } from "../logic/claude-start-url";
 import { type DemoPrd, showsDemoPrd } from "../logic/demo-outcome";
+import { useLazyModule } from "../logic/lazy-module";
 import { prdBoardMaterialsText } from "../logic/prd-board-materials";
 import type { SizedPrdCard } from "../logic/prd-card-size";
 import type { PrdCaret } from "../logic/prd-caret";
 import { useOutcomePrd } from "../logic/use-outcome-prd";
-import { type ConnectPrdDoc, prdDocRuntime } from "../logic/use-prd-doc";
+import {
+  type ConnectPrdDoc,
+  PRD_DOC_UNREACHABLE_MS,
+  prdDocRuntime,
+} from "../logic/use-prd-doc";
 import {
   PrdBoardCard,
   type PrdBoardCardSection,
@@ -182,6 +187,7 @@ export function ContinuationPrd({
     originRoomId,
     { connect, reading: view !== "board" },
   );
+  const editing = useLazyModule(outcomePrdSections, PRD_DOC_UNREACHABLE_MS);
   const bodies = useSectionBodies(prdDoc.doc);
   // 自分の AI が節に答えたら、節の書き手（AI の印）を読み直す。本文は文書で届いている。
   const answered = ai?.answered ?? 0;
@@ -270,7 +276,11 @@ export function ContinuationPrd({
       sample={isSample}
     />
   );
-  const unavailable = loadError !== null || prdDoc.status === "unreachable";
+  // 入力欄の部品だけ読めないときも、読むだけの札は触れない案内を出さず、届いている文の一覧に任せる。
+  const unavailable =
+    loadError !== null ||
+    prdDoc.status === "unreachable" ||
+    editing.unavailable;
   const boardCard = (
     <PrdBoardCard
       x={card.x}
