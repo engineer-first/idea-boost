@@ -208,7 +208,7 @@ import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
 import { BoardMinimap } from "../organisms/board-minimap";
 import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
-import { ContinuationPrd } from "./continuation-prd";
+import { ContinuationPrd, usePreloadContinuationPrd } from "./continuation-prd";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
 import { OutcomeHistoryRequestProvider } from "./outcome-history-request";
 import { OutcomeMockup } from "./outcome-mockup";
@@ -2100,6 +2100,7 @@ export function RoomBoard({
     ? (roomState.continuation?.originRoomId ?? null)
     : null;
   const prdCard = shownPrdCard;
+  usePreloadContinuationPrd(prdOrigin !== null && !prdCard);
   const stitchAiPending = aiRequests.pending("stitch-prompt") !== null;
   // PRD の開き方。盤面の札・横の欄・全画面のどれか（同じ文書）。
   const [prdView, setPrdView] = useState<PrdView>("board");

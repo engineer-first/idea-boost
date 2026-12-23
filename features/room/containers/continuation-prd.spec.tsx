@@ -1,6 +1,6 @@
 import { EditorView } from "@codemirror/view";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import { prdAiRequestFixture } from "@/contracts/ai-requests.fixture";
@@ -12,11 +12,23 @@ import {
 import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import { prdBoardMaterialsFixture } from "@/contracts/prd-board-materials.fixture";
 import { demoPrdOf } from "../logic/demo-outcome";
-import type { PrdDocConnection } from "../logic/use-prd-doc";
-import { ContinuationPrd } from "./continuation-prd";
+import { LAZY_MODULE_RETRY_MS } from "../logic/lazy-module";
+import { type PrdDocConnection, prdDocRuntime } from "../logic/use-prd-doc";
+import { BoardAreaStart } from "../molecules/board-area-start";
+import { NextPathTags } from "../molecules/outcome-rim";
+import { PrdCardTool } from "../molecules/prd-card-tool";
+import { outcomePrdSections } from "../organisms/outcome-prd-sections-lazy";
+import { ContinuationPrd, usePreloadContinuationPrd } from "./continuation-prd";
+
+// 編集の部品は使うときに読む。読む前の動きは最後の数件で確かめる。
+beforeAll(async () => {
+  await Promise.all([prdDocRuntime.load(), outcomePrdSections.load()]);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 function connected() {
@@ -587,4 +599,102 @@ it("盤面が読むだけの大きさのときに札へ戻したなら、後で�
   await within(card).findByRole("group", { name: "使う人" });
   expect(card.querySelector(".cm-editor.cm-focused")).toBeNull();
   host.remove();
+});
+
+it("入力欄の部品が届くまでは読み込み中と出し、先に届いた文書の文は届いた後の入力欄に全部出る", async () => {
+  stubTextMeasure();
+  stubPrdApi(prdResponseFixture());
+  const sections = await outcomePrdSections.load();
+  vi.spyOn(outcomePrdSections, "loaded").mockReturnValue(null);
+  let arrive = (_: typeof sections) => {};
+  vi.spyOn(outcomePrdSections, "load").mockReturnValue(
+    new Promise((resolve) => {
+      arrive = resolve;
+    }),
+  );
+  const { fake } = renderCard({ view: "full" });
+  const dialog = await screen.findByRole("dialog", { name: "企画書" });
+  act(() => fake.text("users").insert(0, "通勤する人"));
+  expect(
+    await within(dialog).findByText("企画書の下書きを読み込み中…"),
+  ).toBeVisible();
+  expect(within(dialog).queryByRole("textbox")).toBeNull();
+  await act(async () => arrive(sections));
+  expect(
+    await within(dialog).findByRole("textbox", { name: "使う人" }),
+  ).toHaveTextContent("通勤する人");
+  expect(within(dialog).queryByText("企画書の下書きを読み込み中…")).toBeNull();
+});
+
+it("入力欄の部品を読めないと読み込み直す道を出し、読み直せたらそのまま書ける", async () => {
+  stubPrdApi(prdResponseFixture());
+  const sections = await outcomePrdSections.load();
+  vi.useFakeTimers();
+  vi.spyOn(outcomePrdSections, "loaded").mockReturnValue(null);
+  vi.spyOn(outcomePrdSections, "load")
+    .mockRejectedValueOnce(new Error("ChunkLoadError"))
+    .mockResolvedValue(sections);
+  renderCard({ view: "full" });
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  const dialog = screen.getByRole("dialog", { name: "企画書" });
+  expect(within(dialog).getByRole("alert")).toHaveTextContent(
+    "企画書の下書きにつながりません。",
+  );
+  expect(
+    within(dialog).getByRole("button", { name: "読み込み直す" }),
+  ).toBeVisible();
+  await act(() => vi.advanceTimersByTimeAsync(LAZY_MODULE_RETRY_MS));
+  expect(within(dialog).queryByRole("alert")).toBeNull();
+  expect(within(dialog).getByRole("textbox", { name: "使う人" })).toBeVisible();
+});
+
+const bounds = { x: 0, y: 0, width: 100, height: 100 };
+function Board({ enabled }: { enabled: boolean }) {
+  usePreloadContinuationPrd(enabled);
+  return (
+    <>
+      <NextPathTags
+        tags={[
+          { key: "take", bounds },
+          { key: "prd", bounds },
+        ]}
+        onSelect={vi.fn()}
+      />
+      <BoardAreaStart area="prd" bounds={bounds} onStart={vi.fn()} />
+      <PrdCardTool buttonClassName="" side="right" onPress={vi.fn()} />
+    </>
+  );
+}
+
+it("札を置くボタンに触れたときだけ編集の部品を先に読む。盤面を開いただけ・ほかの道に触れただけでは読まない", () => {
+  const load = vi.spyOn(outcomePrdSections, "load");
+  const { rerender } = render(<Board enabled />);
+  const [take, ...openers] = screen.getAllByRole("button");
+  if (!take || openers.length !== 3) throw new Error("ボタンが足りません");
+  fireEvent.pointerOver(take);
+  expect(load).not.toHaveBeenCalled();
+  for (const [index, opener] of openers.entries()) {
+    fireEvent.pointerOver(opener);
+    expect(load).toHaveBeenCalledTimes(index + 1);
+  }
+  // 札がもうあれば、札が自分で読む。
+  rerender(<Board enabled={false} />);
+  fireEvent.pointerOver(openers[0] as HTMLElement);
+  expect(load).toHaveBeenCalledTimes(3);
+});
+
+it("入力欄の部品だけ読めないとき、読むだけの札には押せない案内を出さず、届いている文を出す", async () => {
+  stubPrdApi(prdResponseFixture());
+  vi.spyOn(outcomePrdSections, "loaded").mockReturnValue(null);
+  vi.spyOn(outcomePrdSections, "load").mockRejectedValue(
+    new Error("ChunkLoadError"),
+  );
+  const { fake, onViewChange } = renderCard({ inlineEditable: false });
+  const card = await screen.findByRole("region", { name: "企画書" });
+  await vi.waitFor(() =>
+    expect(within(card).queryByRole("alert", { hidden: true })).toBeNull(),
+  );
+  act(() => fake.text("users").insert(0, "通勤する人"));
+  fireEvent.click(await within(card).findByText("通勤する人"));
+  expect(onViewChange).toHaveBeenLastCalledWith("side");
 });

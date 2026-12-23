@@ -16,17 +16,23 @@ import { prdDocTextKey } from "@/contracts/outcome-prd-doc";
 import type { PrdBoardMaterials } from "@/contracts/prd-board-materials";
 import { claudeStartUrl } from "../logic/claude-start-url";
 import { type DemoPrd, showsDemoPrd } from "../logic/demo-outcome";
+import { useLazyModule } from "../logic/lazy-module";
 import { prdBoardMaterialsText } from "../logic/prd-board-materials";
 import type { SizedPrdCard } from "../logic/prd-card-size";
 import type { PrdCaret } from "../logic/prd-caret";
 import { useOutcomePrd } from "../logic/use-outcome-prd";
-import type { ConnectPrdDoc } from "../logic/use-prd-doc";
+import {
+  type ConnectPrdDoc,
+  PRD_DOC_UNREACHABLE_MS,
+  prdDocRuntime,
+} from "../logic/use-prd-doc";
 import {
   PrdBoardCard,
   type PrdBoardCardSection,
 } from "../molecules/prd-board-card";
 import { PrdSidePanel } from "../molecules/prd-side-panel";
 import type { PrdView } from "../molecules/prd-view-switch";
+import { outcomePrdSections } from "../organisms/outcome-prd-sections-lazy";
 import { OutcomePrdView, type PrdAiAsk } from "../organisms/outcome-prd-view";
 import { PrdCardDialog } from "../organisms/prd-card-dialog";
 
@@ -66,6 +72,35 @@ export type ContinuationPrdProps = {
   /** 展示のデモで、まだ誰も書いていない節に入れる見本。 */
   sample?: DemoPrd | null;
 };
+
+/** 企画書の札を置くボタン：次の道の札と一区切りの窓・空いた区画・道具の列。 */
+const PRD_OPENERS =
+  "[data-next-path=prd], [data-area=prd], [data-prd-card-tool]";
+
+/**
+ * 札を置くボタンに触れた・移ったときに、編集の部品を先に読む。押してから札が届くまでの間も使い、書けるまでの待ちを縮める。
+ * 盤面を開いただけの人には読ませない。読めなければ、札が出たときに読み直す。
+ */
+export function usePreloadContinuationPrd(enabled: boolean): void {
+  useEffect(() => {
+    if (!enabled) return;
+    const events = ["pointerover", "pointerdown", "focusin", "click"] as const;
+    const onIntent = (event: Event) => {
+      if (
+        !(event.target instanceof Element) ||
+        !event.target.closest(PRD_OPENERS)
+      )
+        return;
+      prdDocRuntime.load().catch(() => {});
+      outcomePrdSections.load().catch(() => {});
+    };
+    for (const name of events) document.addEventListener(name, onIntent, true);
+    return () => {
+      for (const name of events)
+        document.removeEventListener(name, onIntent, true);
+    };
+  }, [enabled]);
+}
 
 /** 雛形で最初から入れる節と、入れる決めた内容。 */
 const TEMPLATE_SECTIONS = [
@@ -152,6 +187,7 @@ export function ContinuationPrd({
     originRoomId,
     { connect, reading: view !== "board" },
   );
+  const editing = useLazyModule(outcomePrdSections, PRD_DOC_UNREACHABLE_MS);
   const bodies = useSectionBodies(prdDoc.doc);
   // 自分の AI が節に答えたら、節の書き手（AI の印）を読み直す。本文は文書で届いている。
   const answered = ai?.answered ?? 0;
@@ -240,7 +276,12 @@ export function ContinuationPrd({
       sample={isSample}
     />
   );
-  const unavailable = loadError !== null || prdDoc.status === "unreachable";
+  // 入力欄の部品だけ読めないときも、読むだけの札は触れない案内を出さず、届いている文の一覧に任せる。
+  const unavailable =
+    loadError !== null ||
+    prdDoc.status === "unreachable" ||
+    // 横・全画面が先に読み直せていれば、こちらの読み直しを待たない。
+    (editing.unavailable && outcomePrdSections.loaded() === null);
   const boardCard = (
     <PrdBoardCard
       x={card.x}
