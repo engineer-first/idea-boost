@@ -193,13 +193,12 @@ describe("RoomLobbyView", () => {
     ).toHaveAttribute("tabindex", "0");
   });
 
-  it("進み方の3段階と、3フェーズ全ステップの名前・目安時間を開始前に見せる", () => {
+  it("次のステップへの進み方と、3フェーズ全ステップの名前・目安時間を開始前に見せる", () => {
     renderView();
     const guide = screen.getByRole("region", { name: "進み方と全体の流れ" });
-    const howTo = within(guide).getByRole("list", { name: "進み方" });
-    expect(within(howTo).getAllByRole("listitem")).toHaveLength(3);
-    expect(howTo).toHaveTextContent("次のステップへ");
-    expect(howTo).toHaveTextContent("まって！");
+    expect(guide).toHaveTextContent(
+      "やることをやったら「次のステップへ」を押して次へ",
+    );
     expect(guide).toHaveTextContent("約80分");
     const flow = within(guide).getByRole("list", { name: "全体の流れ" });
     const phases = within(flow).getAllByRole("listitem", {
@@ -218,8 +217,8 @@ describe("RoomLobbyView", () => {
     expect(steps[13]).toHaveTextContent("10分");
   });
 
-  // 最初に見たいのは今日の流れ。説明と設定はその下に置く。
-  it("左のパネルは全体の流れから始まり、部品・種類・見本・進み方の順に続く", () => {
+  // 進み方は 1 行だけ一番上に置き、すぐ下に今日の流れを見せる。設定はその下に置く。
+  it("左のパネルは進み方の 1 行と全体の流れから始まり、部品・種類・見本の順に続く", () => {
     renderView({
       skippedSteps: {
         skippedSteps: [],
@@ -244,12 +243,12 @@ describe("RoomLobbyView", () => {
       screen.getByRole("region", { name: "進み方と全体の流れ" }),
     );
     const order = [
+      guide.getByRole("heading", { name: "進み方" }),
       guide.getByRole("heading", { name: "全体の流れ" }),
       guide.getByRole("list", { name: "全体の流れ" }),
       guide.getByRole("group", { name: "持って足す" }),
       guide.getByRole("group", { name: "進め方" }),
       guide.getByText("見本"),
-      guide.getByRole("heading", { name: "進み方" }),
       guide.getByRole("heading", { name: "AI に相談" }),
     ];
     for (const [index, element] of order.slice(1).entries())

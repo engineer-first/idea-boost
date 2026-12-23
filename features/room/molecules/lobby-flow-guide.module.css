@@ -24,69 +24,23 @@
   font-weight: 700;
 }
 
+/* 文の中に本物の「次のステップへ」を挟む 1 行。 */
 .howTo {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-.howTo li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  font-size: 16px;
-  line-height: 24px;
-}
-.howToNumber {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--ib-rounded-full);
-  background: var(--ib-color-primary-soft);
-  color: var(--ib-color-primary-strong);
-  font-size: 16px;
-  font-weight: 700;
-}
-.howToText {
-  display: flex;
-  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
 }
-/* 実際のボタンに近い形の見本。押せないので影や手の形は付けず、
-   塗りの主ボタンは画面に「スタート」1つだけにするため、淡い面で示す。 */
-.holdSample,
+/* 押せない見本。色と形は本物のまま変えない。 */
 .nextSample {
   display: inline-flex;
   flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding-inline: 14px;
-  border-radius: var(--ib-rounded-lg);
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
   cursor: default;
   user-select: none;
-}
-.holdSample {
-  border: 1px solid var(--ib-color-line-strong);
-  background: var(--ib-color-surface);
-  color: var(--ib-color-ink);
-}
-.nextSample {
-  border: 1px solid
-    color-mix(in oklab, var(--ib-color-primary) 30%, transparent);
-  background: var(--ib-color-primary-soft);
-  color: var(--ib-color-primary-strong);
 }
 
 .flowHeading {
@@ -807,12 +761,6 @@
     flex-direction: column;
     gap: 10px;
   }
-  .settings ~ .title {
-    margin-top: 16px;
-  }
-  .howTo {
-    margin: 0;
-  }
   .builder[data-editable] {
     display: block;
   }
@@ -999,14 +947,24 @@
     }
   }
 }
-/* 低い画面では時間の差を少し縮め、最後のステップまで帯の上に収める。 */
+/* 低い画面では時間の差と余白を少し縮め、進み方の 1 行を足しても流れが帯の上に収まるようにする。 */
 @container lobby-guide (max-height: 660px) {
   .guide[data-layout="timeline"] {
     .inner {
-      padding-top: 10px;
+      gap: 4px;
+      padding-top: 4px;
+    }
+    .howTo {
+      margin-bottom: -4px;
+    }
+    .title {
+      line-height: 24px;
     }
     .phases {
-      gap: 6px;
+      gap: 2px;
+    }
+    .phaseHeading {
+      line-height: 18px;
     }
     .step {
       --step-minute: 3px;
