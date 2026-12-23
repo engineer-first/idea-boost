@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stampColor, wrapWords } from "./decided-card-image";
+import { metaFontSize, stampColor, wrapWords } from "./decided-card-image";
 
 // 1 文字を 10 として測る。
 const context = {
@@ -39,5 +39,29 @@ describe("stampColor", () => {
     expect(stampColor("#DAEBFE")).toBe("#035EDE");
     expect(stampColor("#86B4F9")).toBe("#1E3A8A");
     expect(stampColor("#B8ACFB")).toBe("#1E3A8A");
+  });
+});
+
+describe("metaFontSize", () => {
+  // 1 文字の幅を、字の大きさの半分として測る。
+  const measuring = () => {
+    const context = {
+      font: "",
+      measureText: (text: string) => ({
+        width: (text.length * Number(/([\d.]+)px/.exec(context.font)?.[1])) / 2,
+      }),
+    } as Pick<CanvasRenderingContext2D, "font" | "measureText">;
+    return context;
+  };
+
+  it("はんこの手前に入る長さなら、字の大きさを変えない", () => {
+    expect(metaFontSize(measuring(), "a".repeat(20), 184, "sans")).toBe(13);
+  });
+
+  it("英語で長くなったら、はんこの手前に入るまで字を縮める", () => {
+    const text = "a".repeat(30);
+    const size = metaFontSize(measuring(), text, 184, "sans");
+    expect(size).toBeLessThan(13);
+    expect((text.length * size) / 2).toBeLessThanOrEqual(184);
   });
 });

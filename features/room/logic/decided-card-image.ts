@@ -188,6 +188,28 @@ function drawIdea(
   context.globalAlpha = 1;
 }
 
+// はんこの中心（カードの右下の角から）と、いちばん外の輪の半径。
+const STAMP = { right: PADDING + 34, bottom: 60, radius: 38 };
+// 人数・枚数・日付の行の上端（カードの下の端から）と、はんこの輪との間。
+const META_BOTTOM = 40;
+const META_STAMP_GAP = 4;
+const META_FONT_SIZE = 13;
+const META_MIN_FONT_SIZE = 9;
+
+/** 人数・枚数・日付の字の大きさ。はんこの輪の手前（maxWidth）に入らないとき（英語）だけ縮める。 */
+export function metaFontSize(
+  context: Pick<CanvasRenderingContext2D, "font" | "measureText">,
+  text: string,
+  maxWidth: number,
+  fontFamily: string,
+): number {
+  for (let size = META_FONT_SIZE; size > META_MIN_FONT_SIZE; size -= 0.5) {
+    context.font = `500 ${size}px ${fontFamily}`;
+    if (context.measureText(text).width <= maxWidth) return size;
+  }
+  return META_MIN_FONT_SIZE;
+}
+
 function drawStamp(
   context: CanvasRenderingContext2D,
   fontFamily: string,
@@ -251,14 +273,21 @@ export function drawDecidedCard(
     fontFamily,
     content.stamp,
     stampColor(content.color),
-    width - PADDING - 34,
-    height - 60,
+    width - STAMP.right,
+    height - STAMP.bottom,
   );
   context.font = `900 14px ${fontFamily}`;
   context.fillText(SITE_LABEL, PADDING, height - 62);
   context.globalAlpha = 0.85;
-  context.font = `500 13px ${fontFamily}`;
-  context.fillText(content.meta.join("   "), PADDING, height - 40);
+  const meta = content.meta.join("   ");
+  // 行の高さで輪がいちばん左に張り出す所まで。
+  const stampLeft =
+    width -
+    STAMP.right -
+    Math.sqrt(STAMP.radius ** 2 - (STAMP.bottom - META_BOTTOM) ** 2);
+  const room = stampLeft - META_STAMP_GAP - PADDING;
+  context.font = `500 ${metaFontSize(context, meta, room, fontFamily)}px ${fontFamily}`;
+  context.fillText(meta, PADDING, height - META_BOTTOM);
   context.restore();
 }
 
