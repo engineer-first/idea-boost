@@ -33,7 +33,7 @@ export const Disabled: Story = { args: { disabled: true } };
 export const DisplayOnly: Story = { args: { onSelect: undefined } };
 /** 押すとルームから外す確認を開く行。読み上げは「Hana Sato：ルームから外す」。 */
 export const Removable: Story = { args: { action: "remove" } };
-/** 名前の後ろに「接続切れ」が見えている行。読み上げは「Hana Sato（接続切れ）：ルームから外す」。 */
+/** 名前の後ろに「接続切れ」が見えている行。読み上げは「Hana Sato、接続切れ：ルームから外す」。 */
 export const RemovableDisconnected: Story = {
   args: {
     action: "remove",
@@ -41,8 +41,7 @@ export const RemovableDisconnected: Story = {
     children: (
       <>
         <MemberAvatar name="Hana Sato" color="blue" isConnected={false} />
-        <span>Hana Sato</span>
-        <span>接続切れ</span>
+        <span>Hana Sato</span> <span>接続切れ</span>
       </>
     ),
   },

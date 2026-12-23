@@ -2114,6 +2114,7 @@
     "unknown": "Unknown participant",
     "disconnected": "{name} (disconnected)",
     "withStatus": "{name} ({status})",
+    "nameWithVisibleStatus": "{name}, {status}",
     "votingComplete": "Voting complete",
     "unnamed": "No name set",
     "participants": "Participants",
