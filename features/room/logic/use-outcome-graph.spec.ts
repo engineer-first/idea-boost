@@ -81,7 +81,8 @@ it("書き込みの前に始めた読み直しが後から届いても、書い�
   await act(async () => {
     id = await result.current.place("prompt", [GRAPH_ROOT_ID], "置く");
   });
-  expect(id).toBe(placed.cards[0]?.id);
+  // 返るのは、置いた順でいちばん後ろの自分のカード。
+  expect(id).toBe(placed.cards.findLast((card) => card.mine)?.id);
   await act(async () => {
     releaseStaleRead?.();
   });
@@ -190,4 +191,34 @@ it("AI の回答を人が直すと、直した文を送り、直せたかを返�
     cardId: ids.mvpThree,
     body: "直した文",
   });
+});
+
+it("ほかの人が同時に置いたカードではなく、自分が置いたカードの ID を返す", async () => {
+  const placed = graphResponseFixture();
+  const [first] = placed.cards;
+  if (!first) throw new Error("カードがありません");
+  const theirs = { ...first, id: "00000000-0000-4000-8000-0000000000a1" };
+  const own = { ...first, id: "00000000-0000-4000-8000-0000000000a2" };
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+    Response.json(
+      init?.method === "POST"
+        ? {
+            ...placed,
+            // サーバーは置いた順に返す。相手のカードが先に入っている。
+            cards: [
+              { ...theirs, mine: false },
+              { ...own, mine: true },
+            ],
+          }
+        : emptyGraphResponseFixture(),
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const { result } = renderHook(() => useOutcomeGraph("room"));
+  await waitFor(() => expect(result.current.graph).not.toBeNull());
+  let id: string | null = null;
+  await act(async () => {
+    id = await result.current.place("prompt", [GRAPH_ROOT_ID], "頼む");
+  });
+  expect(id).toBe(own.id);
 });

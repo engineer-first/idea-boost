@@ -1260,6 +1260,8 @@
     }
   },
   "boardAsk": {
+    "guestLead": "To get an answer,",
+    "guestSignIn": "sign in with Google",
     "note": "Note",
     "label": "What to give the AI",
     "remove": "Remove {item}",

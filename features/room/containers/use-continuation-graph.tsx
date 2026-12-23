@@ -12,6 +12,7 @@ import {
   type GraphContextItem,
   type GraphPlaceKind,
 } from "@/contracts/outcome-graph";
+import { useAiConnect } from "@/features/ai-connect";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { pickBand } from "@/lib/analytics/count-band";
 import { askContext, askParents, placeAskCard } from "../logic/board-ask";
@@ -119,25 +120,34 @@ export function useContinuationGraph({
   onGraphPick,
 }: ContinuationGraphOptions): ContinuationGraph {
   const t = useTranslations("app.outcomeGraph");
+  // ログインすると同じ本人のまま Google がつながり、この盤面へ戻る（ADR 0023）。
+  const aiConnect = useAiConnect();
+  const openSignIn =
+    !signedIn && aiConnect ? () => aiConnect.open("free-board") : undefined;
   const state = useOutcomeGraph(originRoomId);
   const graph = state.graph;
   const cards = graph?.cards ?? NO_CARDS;
   const { selected, setSelected, onSelect, byId, numberOf, path, only } =
     useGraphSelection(cards, []);
   const [reading, setReading] = useState(false);
-  const [dragging, setDragging] = useState(false);
   // キーボードでカードを選んだら、頼む欄の入力欄へ移る。
   const [focusKey, setFocusKey] = useState(0);
   // ほかの物と一緒に頼んだときは選んだままにし、置いたカードを実行する入口を出す。
   const [placedId, setPlacedId] = useState<string | null>(null);
-  // ほかの物を選んだまま置いたカード。欄を閉じるまで（選び直しても）欄の下に隠さない。
+  // 欄を閉じるまでに置いたカード。いちばん新しい 1 枚が見える所まで、盤面を寄せる。
   const [placedHere, setPlacedHere] = useState<readonly string[]>([]);
   // 決めた内容の先に頼むときの、欄を出す点（地図の空いた AI の区画から）。何かを選んだらやめる。
   const [rootAsk, setRootAsk] = useState<{ x: number; y: number } | null>(null);
   const othersCount = others?.chips.length ?? 0;
   const runUrl = (cardId: string) =>
     claudeStartUrl(t("runPrompt", { roomId: originRoomId ?? "", cardId }));
-  const graphMode = graphComposerMode({ selected, byId, signedIn, runUrl });
+  const graphMode = graphComposerMode({
+    selected,
+    byId,
+    signedIn,
+    runUrl,
+    onSignIn: openSignIn ? async () => openSignIn() : undefined,
+  });
   // ほかの物も選んでいるときは、選んだカードがどれも続けられれば書く欄を出す。
   const mode: typeof graphMode =
     othersCount === 0 ||
@@ -186,6 +196,8 @@ export function useContinuationGraph({
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || reading) return;
+      // 日本語の変換を取り消す Escape では閉じない（Safari は変換の後に 229 で届く）。
+      if (event.isComposing || event.keyCode === 229) return;
       setSelected([]);
       setRootAsk(null);
       clearOthers?.();
@@ -269,6 +281,7 @@ export function useContinuationGraph({
       const id = await state.place(kind, [GRAPH_ROOT_ID], instruction);
       if (!id) return false;
       onMove(id, rootAsk.x, rootAsk.y);
+      setPlacedHere((current) => [...current, id]);
       setSelected([id]);
       return true;
     }
@@ -288,6 +301,7 @@ export function useContinuationGraph({
         );
         onMove(id, spot.x, spot.y);
       }
+      setPlacedHere((current) => [...current, id]);
       setSelected([id]);
       return true;
     }
@@ -370,7 +384,6 @@ export function useContinuationGraph({
             getZoom={getZoom}
             onSelect={pick}
             onMove={onMove}
-            onDraggingChange={setDragging}
             anchorBoxOf={others?.anchorBox}
             imageSrcOf={(cardId) =>
               `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
@@ -391,88 +404,81 @@ export function useContinuationGraph({
           />
         </>
       ),
-    // 引きずっている間は、頼む欄を隠す（画面の操作の列と同じ）。
-    actions:
-      asking && !dragging
-        ? {
-            boxes:
-              askingRoot && rootAsk
-                ? [{ ...rootAsk, width: GRAPH_CARD_WIDTH, height: 0 }]
-                : [...graphBoxes, ...(others?.boxes ?? [])],
-            placed: boxesOf(placedHere),
-            node: (
-              // 狭い幅では欄を縮めず、カードの左に合わせる余白のほうを縮める。
-              <div
-                data-graph-keep=""
-                data-board-ask=""
-                className="pointer-events-auto max-w-[calc(100vw-1rem)] shrink-0"
-              >
-                <BoardAskBubble
-                  key={
-                    askingRoot
-                      ? "root"
-                      : selected.length === 0
-                        ? "others"
-                        : selected.join(",")
-                  }
-                  from={
-                    askingRoot
-                      ? t("from", { cards: t("root") })
-                      : t("from", {
-                          cards: [
-                            ...selected.map(labelOf),
-                            ...(others?.chips ?? []).map((chip) => chip.label),
-                          ].join("・"),
-                        })
-                  }
-                  count={askingRoot ? 1 : selected.length + othersCount}
-                  chips={
-                    askingRoot ? (
-                      <AskChips
-                        chips={[{ key: "root", label: t("root") }]}
-                        disabled={state.placing}
-                        onRemove={() => setRootAsk(null)}
-                      />
-                    ) : others ? (
-                      <AskChips
-                        chips={[
-                          ...selected.map((id) => ({
-                            key: `graph:${id}`,
-                            label: labelOf(id),
-                          })),
-                          ...others.chips,
-                        ]}
-                        disabled={state.placing}
-                        onRemove={(key) => {
-                          if (key.startsWith("graph:")) {
-                            const cardId = key.slice("graph:".length);
-                            setSelected((current) =>
-                              current.filter((item) => item !== cardId),
-                            );
-                          } else others.remove(key);
-                        }}
-                      />
-                    ) : undefined
-                  }
-                  mode={askingRoot ? { kind: "compose" } : mode}
-                  onPlace={onPlace}
-                  placing={state.placing}
-                  error={state.error === "place" ? t("placeError") : null}
-                  onReadAll={readable ? () => setReading(true) : undefined}
-                  focusKey={focusRequest}
-                  placedRunUrl={
-                    placedId && signedIn && byId.get(placedId)?.answer === null
-                      ? runUrl(placedId)
-                      : undefined
-                  }
-                  onRun={(from) =>
-                    void captureAnalyticsEvent("board_ask_run", { from })
-                  }
-                />
-              </div>
-            ),
-          }
-        : null,
+    // 引きずっている間も欄を出したままにし、書きかけの文を残す。
+    actions: asking
+      ? {
+          boxes:
+            askingRoot && rootAsk
+              ? [{ ...rootAsk, width: GRAPH_CARD_WIDTH, height: 0 }]
+              : [...graphBoxes, ...(others?.boxes ?? [])],
+          placed: boxesOf(placedHere),
+          node: (
+            <div
+              data-graph-keep=""
+              data-board-ask=""
+              className="board-hud pointer-events-auto w-[min(640px,100%)]"
+            >
+              <BoardAskBubble
+                // 選び直しても書きかけの文を残すため、key で作り直さない。
+                onGuestSignIn={openSignIn}
+                from={
+                  askingRoot
+                    ? t("from", { cards: t("root") })
+                    : t("from", {
+                        cards: [
+                          ...selected.map(labelOf),
+                          ...(others?.chips ?? []).map((chip) => chip.label),
+                        ].join("・"),
+                      })
+                }
+                count={askingRoot ? 1 : selected.length + othersCount}
+                chips={
+                  askingRoot ? (
+                    <AskChips
+                      chips={[{ key: "root", label: t("root") }]}
+                      disabled={state.placing}
+                      onRemove={() => setRootAsk(null)}
+                    />
+                  ) : others ? (
+                    <AskChips
+                      chips={[
+                        ...selected.map((id) => ({
+                          key: `graph:${id}`,
+                          label: labelOf(id),
+                        })),
+                        ...others.chips,
+                      ]}
+                      disabled={state.placing}
+                      onRemove={(key) => {
+                        if (key.startsWith("graph:")) {
+                          const cardId = key.slice("graph:".length);
+                          setSelected((current) =>
+                            current.filter((item) => item !== cardId),
+                          );
+                        } else others.remove(key);
+                      }}
+                    />
+                  ) : undefined
+                }
+                mode={askingRoot ? { kind: "compose" } : mode}
+                onPlace={onPlace}
+                placing={state.placing}
+                error={state.error === "place" ? t("placeError") : null}
+                onReadAll={readable ? () => setReading(true) : undefined}
+                focusKey={focusRequest}
+                placedRunUrl={
+                  placedId && signedIn && byId.get(placedId)?.answer === null
+                    ? runUrl(placedId)
+                    : undefined
+                }
+                onRun={(from) =>
+                  void captureAnalyticsEvent("board_ask_run", { from })
+                }
+              />
+            </div>
+          ),
+        }
+      : null,
     obstacles,
     areas,
     selection,

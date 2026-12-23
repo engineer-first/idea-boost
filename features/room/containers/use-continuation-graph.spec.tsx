@@ -47,7 +47,15 @@ function ContinuationGraph(props: ContinuationGraphOptions) {
   );
 }
 
+const aiConnect = vi.hoisted(() => ({
+  value: null as { open: (entry: string) => void } | null,
+}));
+vi.mock("@/features/ai-connect", () => ({
+  useAiConnect: () => aiConnect.value,
+}));
+
 afterEach(() => {
+  aiConnect.value = null;
   vi.unstubAllGlobals();
   vi.mocked(captureAnalyticsEvent).mockClear();
 });
@@ -174,6 +182,25 @@ it("Escape で選ぶのをやめ、書く欄を閉じる", async () => {
   expect(screen.queryByRole("textbox", { name: "AI への指示" })).toBeNull();
 });
 
+it.each([
+  ["変換中", { isComposing: true }],
+  ["変換を取り消した直後（Safari）", { keyCode: 229 }],
+])(
+  "日本語の%sの Escape では、書く欄を閉じず書きかけを残す",
+  async (_, init) => {
+    setup();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /3 画面で作ると/ }),
+    );
+    const field = screen.getByRole("textbox", { name: "AI への指示" });
+    fireEvent.change(field, { target: { value: "書きかけ" } });
+    fireEvent.keyDown(field, { key: "Escape", ...init });
+    expect(screen.getByRole("textbox", { name: "AI への指示" })).toHaveValue(
+      "書きかけ",
+    );
+  },
+);
+
 it("盤面で動かすと、元の成果の位置は変えずに続きのルームへ送る", async () => {
   const { fetch, onMove } = setup();
   const card = await screen.findByRole("button", { name: /1 画面に絞ると/ });
@@ -216,6 +243,47 @@ it("ゲストが自分の回答待ちの指示を選んでも、自分の Claude
     screen.queryByRole("link", { name: /自分の Claude で実行/ }),
   ).toBeNull();
   expect(screen.queryByRole("textbox", { name: "AI への指示" })).toBeNull();
+});
+
+it("ゲストには、頼む前と自分の回答待ちのカードで Google ログインの入口を出し、同じ窓を開く", async () => {
+  const open = vi.fn();
+  aiConnect.value = { open };
+  setup({ signedIn: false });
+  fireEvent.click(
+    await screen.findByRole("button", { name: /3 画面で作ると/ }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Google でログイン" }));
+  expect(open).toHaveBeenLastCalledWith("free-board");
+  fireEvent.click(screen.getByRole("button", { name: /2 案を比べて/ }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Google でログインして実行" }),
+  );
+  await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+});
+
+it("ログインした人には、頼む欄にログインの入口を出さない", async () => {
+  aiConnect.value = { open: vi.fn() };
+  setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: /3 画面で作ると/ }),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Google でログイン" }),
+  ).toBeNull();
+});
+
+it("カードを選び直しても、書きかけの文を残す", async () => {
+  setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: /3 画面で作ると/ }),
+  );
+  fireEvent.change(screen.getByRole("textbox", { name: "AI への指示" }), {
+    target: { value: "画面の数を" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /1 画面に絞ると/ }));
+  expect(screen.getByRole("textbox", { name: "AI への指示" })).toHaveValue(
+    "画面の数を",
+  );
 });
 
 function othersOf(
@@ -283,7 +351,7 @@ it.each([
   ["AI に頼む", "AI に頼む"],
   ["メモ", "メモで置く"],
 ])(
-  "ほかの物を選んだまま%sで置いたカードを、吹き出しがよける相手として渡す",
+  "ほかの物を選んだまま%sで置いたカードを、見える所まで寄せる相手として渡す",
   async (_, button) => {
     setup({ others: othersOf() });
     fireEvent.change(
