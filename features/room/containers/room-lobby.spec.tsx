@@ -1545,8 +1545,8 @@ describe("開始待ちで進め方を選ぶ", () => {
     expect(
       screen.queryByRole("spinbutton", { name: /の時間（分）$/ }),
     ).toBeNull();
-    // フリーボードには次のステップがないので、進め方の説明（次へ・まって！）も出さない。
-    expect(screen.queryByRole("list", { name: "進み方" })).toBeNull();
+    // フリーボードには次のステップがないので、次へ進む説明も出さない。
+    expect(screen.queryByText(/やることをやったら/)).toBeNull();
   });
 
   function openWithStartPhase(
@@ -1759,7 +1759,7 @@ describe("選んだ進み方が決まる前に、別の進み方の画面を描�
         // 全体の流れの「3フェーズ・約80分」のような合計。描いた流れごとに違う。
         overviews: [...new Set(joined.match(/\dフェーズ・約\d+分/g) ?? [])],
         flowTitle: joined.includes("全体の流れ"),
-        howTo: joined.includes("各ステップのやることをやる"),
+        howTo: joined.includes("やることをやったら"),
       };
     };
   }

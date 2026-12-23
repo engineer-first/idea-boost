@@ -84,6 +84,49 @@ test.each([
   },
 );
 
+test.each([
+  { width: 1440, height: 800 },
+  { width: 1024, height: 700 },
+  { width: 700, height: 900 },
+  { width: 402, height: 874 },
+])(
+  "$width × $height で、次のステップへの進み方が流れの上に見え、見本は押せず Tab でも止まらない",
+  async ({ width, height }) => {
+    await open(width, height);
+    const sample = page.getByTestId("next-step-sample");
+    const button = sample.locator("button");
+    const layout = await sample.evaluate((element) => {
+      const line = element.parentElement?.getBoundingClientRect();
+      const first = document
+        .querySelector("[data-flow-step]")
+        ?.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return {
+        aboveFlow: !!line && !!first && line.bottom <= first.top,
+        // スマホは招待コードの下に続くので、最初の画面に入る所までを見る。
+        inFirstView: box.bottom <= innerHeight,
+        notHit: !element.contains(
+          document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          ),
+        ),
+        overflowX: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    expect(layout).toEqual({
+      aboveFlow: true,
+      inFirstView: true,
+      notHit: true,
+      overflowX: false,
+    });
+    await button.evaluate((element) => element.focus());
+    expect(
+      await button.evaluate((element) => element === document.activeElement),
+    ).toBe(false);
+  },
+);
+
 test.each([1024, 1180, 1440])(
   "幅 %i px で、部品 6 つが 1 行に収まって切れず、枠も横にはみ出さない",
   async (width) => {

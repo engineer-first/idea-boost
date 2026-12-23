@@ -22,6 +22,7 @@ import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
 import { getFacilitationGuide } from "../logic/facilitation-guide";
 import { LobbyFlowGuide } from "./lobby-flow-guide";
+import { NextStepButton } from "./next-step-button";
 
 const language = vi.hoisted(() => ({ value: "ja" as "ja" | "en" }));
 vi.mock("next-intl", async (importOriginal) => {
@@ -60,20 +61,71 @@ it("全体の流れはステップ名を進行の定義と同じ文言で示し�
   }
 });
 
-it.each([
-  ["ja", "「まって！」", "「次のステップへ」"],
-  ["en", "“Wait!”", "“Next step”"],
-] as const)(
-  "押すボタンの名前を、表示言語 %s の引用符で読み上げる",
-  (locale, hold, next) => {
-    language.value = locale;
-    render(<LobbyFlowGuide />);
-    const guide = screen.getByTestId("lobby-flow-guide");
-    expect(guide).toHaveTextContent(hold);
-    expect(guide).toHaveTextContent(next);
-    if (locale === "en") expect(guide.textContent).not.toMatch(/[「」]/);
-  },
-);
+describe("進み方の説明", () => {
+  it.each([
+    ["ja", "やることをやったら「次のステップへ」", "を押して次へ"],
+    ["en", "Do the task, then press“Next step”", "to move on"],
+  ] as const)(
+    "やることをやって次のステップのボタンを押すと、表示言語 %s で 1 文にして読み上げる",
+    (locale, before, after) => {
+      language.value = locale;
+      render(<LobbyFlowGuide layout="timeline" />);
+      const guide = screen.getByTestId("lobby-flow-guide");
+      expect(guide).toHaveTextContent(before);
+      expect(guide).toHaveTextContent(after);
+      if (locale === "en") expect(guide.textContent).not.toMatch(/[「」]/);
+    },
+  );
+
+  // 幅の境目は、部屋の中のボタンの出し分け（room-board-header）と同じ。
+  it.each([
+    [1440, "arrow"],
+    [700, "label"],
+    [402, "arrow"],
+  ] as const)(
+    "幅 %i px の見本は、部屋の中と同じ本物のボタン（%s）で、押せず読み上げもしない",
+    (width, appearance) => {
+      vi.stubGlobal("matchMedia", (query: string) => {
+        const [, operator, edge] = /width (>=|<) (\d+)px/.exec(query) ?? [];
+        return {
+          matches:
+            operator === ">="
+              ? width >= Number(edge)
+              : operator === "<" && width < Number(edge),
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        };
+      });
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+      const real = render(
+        <NextStepButton
+          disabled={false}
+          appearance={appearance}
+          onPress={() => {}}
+        />,
+      );
+      const html = real.container.innerHTML;
+      real.unmount();
+      render(<LobbyFlowGuide layout="timeline" />);
+      const sample = screen.getByTestId("next-step-sample");
+      expect(sample.innerHTML).toBe(html);
+      expect(sample).toHaveAttribute("inert");
+      expect(
+        screen.queryByRole("button", { name: "次のステップへ" }),
+      ).toBeNull();
+    },
+  );
+
+  it("フリーボードには次のステップが無いので、説明も見本も出さない", () => {
+    render(<LobbyFlowGuide layout="timeline" boardMode="free" />);
+    expect(screen.queryByTestId("next-step-sample")).toBeNull();
+    expect(screen.getByTestId("lobby-flow-guide")).not.toHaveTextContent(
+      "やることをやったら",
+    );
+  });
+});
 
 describe("時間の打ち替え", () => {
   function setup(stepMinutes: StepMinutesMap = {}) {

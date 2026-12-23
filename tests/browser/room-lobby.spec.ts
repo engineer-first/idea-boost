@@ -187,8 +187,8 @@ test.each([
       count: element.querySelectorAll("li").length,
       overflowX: element.scrollWidth > element.clientWidth + 1,
     }));
-    // 進み方3枚・フェーズ3つ・ステップ14件。
-    expect(layout.count).toBe(20);
+    // フェーズ3つ・ステップ14件。
+    expect(layout.count).toBe(17);
     expect(layout.overflowX).toBe(false);
     expect(layout.guide.bottom).toBeLessThanOrEqual(height);
     const stage = await page.getByTestId("room-members").boundingBox();

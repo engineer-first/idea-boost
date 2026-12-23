@@ -34,7 +34,6 @@ import {
   STEP_KINDS,
   type StepKind,
 } from "@/contracts/room-flow";
-import { ADVANCE_NOTICE_SECONDS } from "@/contracts/room-protocol";
 import {
   isSkippableStepKey,
   type SkippableStepKey,
@@ -73,11 +72,13 @@ import {
 } from "../logic/lobby-flow";
 import { useElementWidth } from "../logic/use-element-width";
 import { useFlowStepDrag } from "../logic/use-flow-step-drag";
+import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
 import { BoardSampleStage } from "./board-sample-stage";
 import { FlowBoardSample } from "./flow-board-sample";
 import { FlowTimeBand } from "./flow-time-band";
 import { IdeaMapSettingsPicker } from "./idea-map-settings-picker";
 import styles from "./lobby-flow-guide.module.css";
+import { NextStepButton } from "./next-step-button";
 import { NoteStylePicker } from "./note-style-picker";
 import { STEP_KIND_ICONS } from "./step-kind-icons";
 
@@ -522,6 +523,38 @@ function LobbyFlowGuideLoading({
   );
 }
 
+// 「次のステップへ」の見本。部屋の中のボタンをそのまま描き、部屋の側が変われば見本も変わるようにする。
+// inert で押せず Tab でも止まらない。読み上げにはボタンではなく、名前の文字だけを渡す。
+function NextStepSample({
+  quoteOpen,
+  quoteClose,
+}: {
+  quoteOpen: string;
+  quoteClose: string;
+}) {
+  const t = useTranslations("app.boardNextPhase");
+  // 部屋の中では、広い画面のステップの帯とスマホ縦の上の帯が矢印、その間の幅は文言つき（room-board-header）。
+  const isWideBoard = useWideBoard();
+  const isPhoneBoard = usePhoneBoard();
+  return (
+    <>
+      <span className="sr-only">{`${quoteOpen}${t("next")}${quoteClose}`}</span>
+      <span
+        aria-hidden="true"
+        inert
+        className={styles.nextSample}
+        data-testid="next-step-sample"
+      >
+        <NextStepButton
+          disabled={false}
+          appearance={isWideBoard || isPhoneBoard ? "arrow" : "label"}
+          onPress={() => {}}
+        />
+      </span>
+    </>
+  );
+}
+
 function LobbyFlowGuideContent({
   ref,
   className,
@@ -558,8 +591,6 @@ function LobbyFlowGuideContent({
   const timeline = layout === "timeline";
   const locale = useLocale();
   const t = useTranslations("app.lobbyFlow");
-  // 予告の帯の止めるボタンと同じ翻訳キーを使い、文言を1か所にそろえる（ADR 0037）。
-  const notice = useTranslations("app.boardAdvanceNotice");
   const translate = t as (
     key: string,
     values?: Record<string, string | number>,
@@ -1058,58 +1089,19 @@ function LobbyFlowGuideContent({
       />
     ) : null;
   const moveHintId = useId();
-  const howToTitleId = useId();
   const flowTitleId = useId();
   const boardModeName = useId();
   const minutesIdPrefix = useId();
-  // 並べる順だけが layout で変わる塊。中身はどちらの形でも同じ。
-  const howToBlock = (
-    <>
-      <h2 id={howToTitleId} className={styles.title}>
-        {t("howTo")}
-      </h2>
-      {/* フリーボードには次のステップがないので、次へ・まって！の説明は出さない。 */}
-      {showHowTo && boardMode !== "free" && (
-        <ol aria-labelledby={howToTitleId} className={styles.howTo}>
-          <li>
-            <span aria-hidden="true" className={styles.howToNumber}>
-              1
-            </span>
-            <span className={styles.howToText}>{t("doStep")}</span>
-          </li>
-          <li>
-            <span aria-hidden="true" className={styles.howToNumber}>
-              2
-            </span>
-            <span className={styles.howToText}>
-              {t("anyone")}
-              {/* 押せない見本。実際のボタンと同じ形で、どれを押すかを伝える。 */}
-              <span className={styles.nextSample}>
-                <span className="sr-only">{quoteOpen}</span>
-                {t("next")}
-                <span className="sr-only">{quoteClose}</span>
-              </span>
-              {t("anyoneAfter")}
-            </span>
-          </li>
-          <li>
-            <span aria-hidden="true" className={styles.howToNumber}>
-              3
-            </span>
-            <span className={styles.howToText}>
-              {t("notice", { seconds: ADVANCE_NOTICE_SECONDS })}
-              <span className={styles.holdSample}>
-                <span className="sr-only">{quoteOpen}</span>
-                {notice("hold")}
-                <span className="sr-only">{quoteClose}</span>
-              </span>
-              {t("noticeAfter")}
-            </span>
-          </li>
-        </ol>
-      )}
-    </>
-  );
+  // フリーボードには次のステップがないので、次への進み方は出さない。
+  const howToLine =
+    showHowTo && boardMode !== "free" ? (
+      <p className={styles.howTo}>
+        {t("doStep")}
+        <NextStepSample quoteOpen={quoteOpen} quoteClose={quoteClose} />
+        {t("pressNext")}
+      </p>
+    ) : null;
+  const howToTitle = <h2 className={styles.title}>{t("howTo")}</h2>;
   const modeBlock = onBoardModeChange && (
     <fieldset className={styles.boardMode}>
       <legend className="sr-only">{t("boardMode.legend")}</legend>
@@ -1200,7 +1192,20 @@ function LobbyFlowGuideContent({
       data-testid="lobby-flow-guide"
     >
       <div className={styles.inner}>
-        {timeline ? null : howToBlock}
+        {/* 開始待ちでは、流れを見る前に目に入る一番上に置く。文だけで分かるので、見出しは読み上げにだけ渡す。 */}
+        {timeline ? (
+          howToLine && (
+            <>
+              <h2 className="sr-only">{t("howTo")}</h2>
+              {howToLine}
+            </>
+          )
+        ) : (
+          <>
+            {howToTitle}
+            {howToLine}
+          </>
+        )}
         {timeline ? null : modeBlock}
         {boardMode === "free" ? (
           timeline ? null : (
@@ -1699,12 +1704,11 @@ function LobbyFlowGuideContent({
           <>
             {/* 種類を選ぶ欄は、どの種類の間も同じ場所に置く。置き直すと選んだ欄のフォーカスが外れる。 */}
             <div className={styles.settings}>
-              {boardMode === "free" ? howToBlock : null}
+              {boardMode === "free" ? howToTitle : null}
               {modeBlock}
               {boardMode === "free" ? noteStyleBlock : recipesBlock}
               {boardMode === "free" ? null : resetBlock}
             </div>
-            {boardMode === "free" || !showHowTo ? null : howToBlock}
             {consultBlock}
           </>
         ) : null}
