@@ -634,10 +634,13 @@ async function handleLookupRoom(
   if (expired) return expired;
   const stub = roomStub(env, room.roomId);
   if (!(await stub.isJoinable())) {
+    // 成果を見返せるかは、成果の API と同じく RoomDO が本人ごとに決める。
+    const viewer = (await stub.getCompletedRoom(session.sub)) !== null;
     return json(
       RoomLookupFailureSchema.parse({
         reason: "ended",
         error: "このルームは終了しています。",
+        ...(viewer ? { completedRoomId: room.roomId } : {}),
       }),
       410,
     );

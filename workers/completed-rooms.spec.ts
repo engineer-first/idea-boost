@@ -1021,6 +1021,57 @@ it("D1にコードが残る解散済みルームの照会は410とendedを返し
   expect(JSON.stringify(body)).not.toContain(room.roomId);
 });
 
+it("完了後の古い招待コードは、成果を見られる本人にだけ、その成果の行き先を返す", async () => {
+  const room = await complete();
+  try {
+    for (const member of [host, guest]) {
+      const mine = await request(
+        `rooms/lookup?code=${room.inviteCode}`,
+        member,
+      );
+      expect(mine.status).toBe(410);
+      expect(await mine.json()).toEqual({
+        error: "このルームは終了しています。",
+        reason: "ended",
+        completedRoomId: room.roomId,
+      });
+    }
+    const other = await request(
+      `rooms/lookup?code=${room.inviteCode}`,
+      outsider,
+    );
+    expect(other.status).toBe(410);
+    expect(await other.json()).not.toHaveProperty("completedRoomId");
+    const anonymous = await worker.fetch(
+      new Request(`https://api.test/api/rooms/lookup?code=${room.inviteCode}`),
+      env,
+    );
+    expect(anonymous.status).toBe(401);
+    expect(await anonymous.text()).not.toContain(room.roomId);
+  } finally {
+    room.socket.close();
+  }
+});
+
+it("別のルームに入っている最中に終わった招待を開いても、成果の行き先を返すだけで今のルームから移さない", async () => {
+  const room = await complete();
+  try {
+    const current = await createRoomAs(guest);
+    const response = await request(
+      `rooms/lookup?code=${room.inviteCode}`,
+      guest,
+    );
+    expect(await response.json()).toMatchObject({
+      completedRoomId: room.roomId,
+    });
+    await runInRoomDO(current.roomId, async (instance) => {
+      expect(instance.isMember(guest.sub)).toBe(true);
+    });
+  } finally {
+    room.socket.close();
+  }
+});
+
 it("存在しない招待コードの照会は404を返す", async () => {
   const code = "ZZZ999";
   expect(

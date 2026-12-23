@@ -80,7 +80,8 @@ export type RoomLookupResult = z.infer<typeof RoomLookupResponseSchema>;
 export type RoomLookupOutcome =
   | { kind: "found"; room: RoomLookupResult }
   | { kind: "not_found" }
-  | { kind: "ended" }
+  // completedRoomId は、その成果を見返せる本人にだけ付く。
+  | { kind: "ended"; completedRoomId?: string }
   | { kind: "expired" }
   | { kind: "locked" }
   | { kind: "unavailable" };
@@ -100,6 +101,11 @@ export async function lookupRoomByInviteCode(
         await res.json().catch(() => null),
       );
       if (!parsed.success) return { kind: "unavailable" };
+      if (parsed.data.reason === "ended" && parsed.data.completedRoomId)
+        return {
+          kind: "ended",
+          completedRoomId: parsed.data.completedRoomId,
+        };
       return {
         kind:
           parsed.data.reason === "invite_expired"

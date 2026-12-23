@@ -88,6 +88,17 @@ describe("招待ページ", () => {
     },
   );
 
+  it("終わったルームの成果を見返せる本人は、知らせを挟まず成果へ送る", async () => {
+    mocks.lookup.mockResolvedValue({
+      kind: "ended",
+      completedRoomId: room.roomId,
+    });
+    await expect(page()).rejects.toThrow(
+      `redirect: /completed-rooms/${room.roomId}`,
+    );
+    expect(mocks.InviteStatusView).not.toHaveBeenCalled();
+  });
+
   it("通信障害の再試行先に正規化済みの招待コードを保持する", async () => {
     mocks.lookup.mockResolvedValue({ kind: "unavailable" });
     const element = await page();

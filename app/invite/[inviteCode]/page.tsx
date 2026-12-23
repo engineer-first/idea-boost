@@ -45,6 +45,9 @@ export default async function InvitePage({
   }
 
   const lookup = await lookupRoomByInviteCode(code);
+  // 参加していた人は、終わりの知らせを挟まずに成果へ送る。
+  if (lookup.kind === "ended" && lookup.completedRoomId)
+    redirect(`/completed-rooms/${lookup.completedRoomId}`);
   if (
     lookup.kind === "not_found" ||
     lookup.kind === "ended" ||
