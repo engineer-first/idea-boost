@@ -117,7 +117,7 @@ export const WithAccountLinkSlot: Story = {
 const THEMES = [
   "空きコマの過ごし方を良くするには",
   undefined,
-  // 上限の30文字。付箋の幅に入らない分は「…」で省く。
+  // 付箋の幅に入らない分は「…」で省く。
   "忘れ物をした人が授業の前にあわてず友だちにも頼らず済むには",
 ];
 const IDEAS = [
