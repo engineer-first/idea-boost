@@ -41,8 +41,6 @@ export const VerifiedSessionSchema = normalizeLegacySession.pipe(
 );
 export type SessionPayload = z.infer<typeof SessionPayloadSchema>;
 export type VerifiedSession = z.infer<typeof VerifiedSessionSchema>;
-export type GuestSession = Extract<VerifiedSession, { kind: "guest" }>;
-export type AccountSession = Extract<VerifiedSession, { kind: "account" }>;
 
 export const GuestIdentityInputSchema = z.strictObject({
   name: RoomDisplayNameSchema,

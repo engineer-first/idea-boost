@@ -14,8 +14,6 @@ import {
   type RoomPhase,
 } from "@/contracts/phase";
 
-export { IDEA_VALUE_FEASIBILITY_MAP_RANGE } from "@/contracts/board";
-
 // 平面外の軸欄64px、grid gap12px、平面border両端2px。
 export const IDEA_MAP_AXIS_SIZE = 64;
 export const IDEA_MAP_GRID_GAP = 12;

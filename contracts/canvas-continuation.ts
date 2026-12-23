@@ -40,9 +40,6 @@ export const ContinueOnCanvasRequestSchema = z.strictObject({
    */
   whenFree: z.literal(true).optional(),
 });
-export type ContinueOnCanvasRequest = z.infer<
-  typeof ContinueOnCanvasRequestSchema
->;
 
 // ほかの人が続きのルームを作っている最中。少し待ってからもう一度押せば同じルームへ入る。
 export const CONTINUATION_PREPARING_REASON = "continuation_preparing";

@@ -139,9 +139,6 @@ export const GROUP_ARRANGE_NOTES_MAX = 200;
 export const RUNOFF_CANDIDATES_MAX = 200;
 export const VoteOperationIdSchema = OptimisticOperationIdSchema;
 export const BulkExclusionOperationIdSchema = z.guid();
-export type BulkExclusionOperationId = z.infer<
-  typeof BulkExclusionOperationIdSchema
->;
 
 export const PhaseProgressSchema = z.object({
   phaseRevision: z.int().nonnegative(),
@@ -1280,9 +1277,6 @@ export const PendingPhaseTransitionSchema = z.object({
   serverNow: TimerMillisecondsSchema,
   confirmedProgressRevision: z.int().nonnegative().nullable().optional(),
 });
-export type PendingPhaseTransition = z.infer<
-  typeof PendingPhaseTransitionSchema
->;
 
 export const ShareReceiptSchema = z.object({
   operationId: OptimisticOperationIdSchema,

@@ -26,11 +26,7 @@ export {
   type MovePreviewStore,
   useMovePreviewNotes,
 } from "./logic/use-peer-note-moves";
-export {
-  type PendingVoteOperation,
-  useRoomNotes,
-  type VoteFeedback,
-} from "./logic/use-room-notes";
+export { useRoomNotes } from "./logic/use-room-notes";
 export {
   type NoteBranchKey,
   NoteCard,

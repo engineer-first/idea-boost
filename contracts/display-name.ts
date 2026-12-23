@@ -6,7 +6,6 @@ export const DisplayNameResponseSchema = z.object({
   // Googleの初期名と旧保存値は、新規入力の15文字上限と独立して読める。
   name: z.string().trim().min(1).nullable(),
 });
-export type DisplayNameResponse = z.infer<typeof DisplayNameResponseSchema>;
 export const SetDisplayNameInputSchema = z.strictObject({
   expectedPrincipal: z.guid(),
   name: RoomDisplayNameSchema,

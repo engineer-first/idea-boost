@@ -68,9 +68,6 @@ export const RoomLookupFailureSchema = z.object({
   // 終わったルームの成果を見返せる本人にだけ返す行き先。ほかの人には付けない。
   completedRoomId: z.guid().optional(),
 });
-export type RoomLookupFailureReason = z.infer<
-  typeof RoomLookupFailureSchema
->["reason"];
 
 export const INVITE_EXPIRED_MESSAGE =
   "この招待コードは有効期限が切れています。ルームの参加者に、新しいルームの招待を頼んでください。";

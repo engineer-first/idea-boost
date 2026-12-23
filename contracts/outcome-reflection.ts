@@ -125,7 +125,6 @@ export const ReflectionResponseSchema = z.object({
 });
 export type ReflectionRequest = z.infer<typeof ReflectionRequestSchema>;
 export type ReflectionContext = z.infer<typeof ReflectionContextSchema>;
-export type ReflectionResearch = z.infer<typeof ReflectionResearchSchema>;
 export type ReflectionPlan = z.infer<typeof ReflectionPlanSchema>;
 export type ReflectionShared = z.infer<typeof ReflectionSharedSchema>;
 export type ReflectionResponse = z.infer<typeof ReflectionResponseSchema>;
