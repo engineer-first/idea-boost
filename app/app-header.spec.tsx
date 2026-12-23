@@ -250,15 +250,11 @@ it.each(
     (["guest", "account"] as const).map((sessionKind) => ({
       pathname,
       sessionKind,
-      lastItem:
-        sessionKind === "guest"
-          ? "このブラウザから本人情報を消す"
-          : "ログアウト",
     })),
   ),
 )(
   "$pathnameの$sessionKindのメニューはホームだけに改名と説明の入口を出し、サインアウトとアカウントの削除を末尾に置く",
-  async ({ pathname, sessionKind, lastItem }) => {
+  async ({ pathname, sessionKind }) => {
     navigationMocks.pathname = pathname;
     await renderHeader(
       <AppHeader
@@ -294,7 +290,7 @@ it.each(
     }
     const menu = within(screen.getByRole("dialog"));
     const items = menu.getAllByRole("button");
-    expect(items.at(-2)).toHaveAccessibleName(lastItem);
+    expect(items.at(-2)).toHaveAccessibleName("ログアウト");
     expect(items.at(-1)).toHaveAccessibleName("アカウントを削除");
     expect(
       menu.queryByRole("link", { name: "アカウントを削除" }),
@@ -381,21 +377,13 @@ describe("本人情報の削除確認", () => {
         screen.queryByRole("button", { name: "ログアウト" }),
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByRole("button", {
-          name: "このブラウザから本人情報を消す",
-        }),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: "ログアウト" }),
-      ).not.toBeInTheDocument();
-      expect(
         screen.getByRole("button", { name: "はな ユーザーメニュー" }),
       ).toHaveTextContent("はな");
       fireEvent.click(
         screen.getByRole("button", { name: "はな ユーザーメニュー" }),
       );
       const removal = screen.getByRole("button", {
-        name: "このブラウザから本人情報を消す",
+        name: "ログアウト",
       });
       removal.focus();
       fireEvent.click(removal);
@@ -416,11 +404,6 @@ describe("本人情報の削除確認", () => {
       navigationMocks.pathname = pathname;
       await renderHeader(<AppHeader userName="はな" sessionKind="guest" />);
       expect(
-        screen.queryByRole("button", {
-          name: "このブラウザから本人情報を消す",
-        }),
-      ).not.toBeInTheDocument();
-      expect(
         screen.queryByRole("button", { name: "ログアウト" }),
       ).not.toBeInTheDocument();
       expect(
@@ -430,7 +413,7 @@ describe("本人情報の削除確認", () => {
         screen.getByRole("button", { name: "はな ユーザーメニュー" }),
       );
       const removal = screen.getByRole("button", {
-        name: "このブラウザから本人情報を消す",
+        name: "ログアウト",
       });
       removal.focus();
       fireEvent.click(removal);
@@ -483,11 +466,6 @@ describe("本人情報の削除確認", () => {
       await renderHeader(<AppHeader userName="はな" sessionKind="account" />);
       expect(
         screen.queryByRole("button", { name: "ログアウト" }),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", {
-          name: "このブラウザから本人情報を消す",
-        }),
       ).not.toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "はな ユーザーメニュー" }),

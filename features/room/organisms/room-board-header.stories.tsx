@@ -236,7 +236,7 @@ export const VoteTotaled: Story = {
   },
 };
 
-/** 前のステップへ戻せるとき。メニューでは、最後のまとまり（退出・ログアウト）の上だけを空ける。 */
+/** 前のステップへ戻せるとき。 */
 export const WithRollback: Story = {
   args: {
     phase: buildPhaseStep(2),
