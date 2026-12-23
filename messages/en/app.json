@@ -2132,6 +2132,7 @@
     "copyFailed": "Couldn’t copy {item}. Please try again.",
     "link": "Invitation link",
     "copyLink": "Copy link",
+    "copyLinkName": "Copy link to invitation",
     "shareLink": "Share invitation link",
     "shareFailed": "Couldn’t share. Copy the link and send it instead.",
     "openShareMenu": "Open your device’s share menu",

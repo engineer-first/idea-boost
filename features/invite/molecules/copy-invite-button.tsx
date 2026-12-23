@@ -14,6 +14,8 @@ export type CopyInviteButtonProps = {
   itemLabel?: string;
   // 値の代わりに見せる文言（例:「リンクをコピー」）。長いURLを画面に出さないときに使う。
   label?: string;
+  // label を見せるときの読み上げ名。label の文字をそのまま含める（WCAG 2.5.3）。既定は対象名から作る。
+  labelName?: string;
   className?: string;
   // 計測で数える種類。招待リンク（招待文ごとのコピーを含む）か招待コードか。既定は招待コード。
   analyticsVia?: "link" | "code";
@@ -30,6 +32,7 @@ function CopyInviteButtonContent({
   value,
   itemLabel,
   label,
+  labelName,
   className,
   analyticsVia = "code",
 }: CopyInviteButtonProps) {
@@ -98,7 +101,9 @@ function CopyInviteButtonContent({
           aria-busy={pending}
           // 見えている値を読み上げ名の先頭に含め、音声操作でも見えている文字で押せるようにする（WCAG 2.5.3）。
           aria-label={
-            label ? t("copy", { item }) : t("copyWithValue", { item, value })
+            label
+              ? (labelName ?? t("copy", { item }))
+              : t("copyWithValue", { item, value })
           }
           data-copy-state={state}
           className={cn(
