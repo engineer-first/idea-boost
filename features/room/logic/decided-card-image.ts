@@ -1,9 +1,4 @@
-import {
-  canvasToBlob,
-  drawRoundedRect,
-  prepareFont,
-  wrapText,
-} from "./canvas-drawing";
+import { drawRoundedRect, prepareFont, wrapText } from "./canvas-drawing";
 
 /** 決まったアイデアのカードの中身。人の名前は受け取らない。 */
 export type DecidedCardContent = {
@@ -21,24 +16,11 @@ export type DecidedCardContent = {
 /** landscape：PC・タブレット / portrait：スマホ縦。画面に出すカードと外へ出す画像は同じ絵にする。 */
 export type DecidedCardShape = "landscape" | "portrait";
 
-type CardGeometry = {
-  width: number;
-  height: number;
-  /** 外へ出す画像の大きさと、その中のカードの倍率。 */
-  image: { width: number; height: number; scale: number };
-};
+type CardGeometry = { width: number; height: number };
 
 export const DECIDED_CARD_GEOMETRY: Record<DecidedCardShape, CardGeometry> = {
-  landscape: {
-    width: 460,
-    height: 310,
-    image: { width: 1200, height: 675, scale: 1.75 },
-  },
-  portrait: {
-    width: 310,
-    height: 340,
-    image: { width: 1080, height: 1350, scale: 2.8 },
-  },
+  landscape: { width: 460, height: 310 },
+  portrait: { width: 310, height: 340 },
 };
 
 // 画像はページの見た目に左右されないよう、DESIGN.md の値を直接使う。
@@ -46,9 +28,6 @@ const COLORS = {
   ink: "#121D2F",
   stamp: "#035EDE",
   stampDeep: "#1E3A8A",
-  backdropTop: "#F1F7FF",
-  backdropBottom: "#D7E7FD",
-  shadow: "rgba(18, 29, 47, 0.28)",
 };
 const PADDING = 28;
 const CORNER = 4;
@@ -306,44 +285,4 @@ export async function paintDecidedCard(
   if (!context) throw new Error("Canvasを利用できません。");
   context.scale(scale, scale);
   drawDecidedCard(context, fontFamily, content, shape);
-}
-
-/**
- * 外へ出す画像（PNG）を端末の中で作る。画面に出ているカードと同じ絵に、淡い地を敷く。
- * サーバーへは何も送らない。
- */
-export async function createDecidedCardPng(
-  content: DecidedCardContent,
-  shape: DecidedCardShape,
-): Promise<Blob> {
-  const geometry = DECIDED_CARD_GEOMETRY[shape];
-  const { image } = geometry;
-  const card = document.createElement("canvas");
-  const canvas = document.createElement("canvas");
-  canvas.width = image.width;
-  canvas.height = image.height;
-  try {
-    await paintDecidedCard(card, content, shape, image.scale);
-    const context = canvas.getContext("2d", { alpha: false });
-    if (!context) throw new Error("Canvasを利用できません。");
-    const backdrop = context.createLinearGradient(0, 0, 0, image.height);
-    backdrop.addColorStop(0, COLORS.backdropTop);
-    backdrop.addColorStop(1, COLORS.backdropBottom);
-    context.fillStyle = backdrop;
-    context.fillRect(0, 0, image.width, image.height);
-    context.shadowColor = COLORS.shadow;
-    context.shadowBlur = 48;
-    context.shadowOffsetY = 24;
-    context.drawImage(
-      card,
-      (image.width - card.width) / 2,
-      (image.height - card.height) / 2,
-    );
-    return await canvasToBlob(canvas);
-  } finally {
-    card.width = 0;
-    card.height = 0;
-    canvas.width = 0;
-    canvas.height = 0;
-  }
 }

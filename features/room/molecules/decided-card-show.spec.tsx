@@ -7,13 +7,36 @@ vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
 
 // jsdom は Canvas を描けないので、画像を作る所だけ差し替える。
 const image = vi.hoisted(() => ({
-  createDecidedCardPng: vi.fn(),
+  createCardSetPng: vi.fn(),
   paintDecidedCard: vi.fn(),
+  paintCertificate: vi.fn(),
 }));
 vi.mock("../logic/decided-card-image", async (original) => ({
   ...(await original<typeof import("../logic/decided-card-image")>()),
-  ...image,
+  paintDecidedCard: image.paintDecidedCard,
 }));
+vi.mock("../logic/certificate-image", async (original) => ({
+  ...(await original<typeof import("../logic/certificate-image")>()),
+  paintCertificate: image.paintCertificate,
+}));
+vi.mock("../logic/card-set-image", async (original) => ({
+  ...(await original<typeof import("../logic/card-set-image")>()),
+  createCardSetPng: image.createCardSetPng,
+}));
+
+const CERTIFICATE_PNG = new Blob(["certificate"], { type: "image/png" });
+const WITH_IDEA_PNG = new Blob(["with-idea"], { type: "image/png" });
+const IDEA = "先輩の失敗メモを集めた入学ガイド";
+const THEME = "新入生が迷わない仕組み";
+
+/** 次の拍で始まる画像づくりを待つ。 */
+const settle = () =>
+  act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+async function chooseWithIdea() {
+  fireEvent.click(screen.getByRole("radio", { name: "アイデアも一緒に" }));
+  await settle();
+}
 
 const NOTES = [
   { id: "a", color: "#FFE86D", decided: false },
@@ -32,25 +55,27 @@ async function setup() {
   await act(async () => {
     render(
       <DecidedCardShow
-        idea="先輩の失敗メモを集めた入学ガイド"
-        theme="新入生が迷わない仕組み"
+        idea={IDEA}
+        theme={THEME}
         memberCount={4}
         notes={NOTES}
         onDone={onDone}
       />,
     );
   });
-  // 画像は次の拍で作り始める。
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  await settle();
   return { onDone };
 }
 
 beforeEach(() => {
   captureAnalyticsEvent.mockReset();
   image.paintDecidedCard.mockReset().mockResolvedValue(undefined);
-  image.createDecidedCardPng
+  image.paintCertificate.mockReset().mockResolvedValue(undefined);
+  image.createCardSetPng
     .mockReset()
-    .mockResolvedValue(new Blob(["png"], { type: "image/png" }));
+    .mockImplementation(async ({ idea }: { idea: unknown }) =>
+      idea === null ? CERTIFICATE_PNG : WITH_IDEA_PNG,
+    );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -65,9 +90,7 @@ describe("DecidedCardShow", () => {
     fireEvent.click(pack);
     expect(await screen.findByRole("button", { name: "次へ" })).toHaveFocus();
     expect(
-      screen.getByRole("img", {
-        name: "決まったアイデアのカード：先輩の失敗メモを集めた入学ガイド",
-      }),
+      screen.getByRole("img", { name: "アイデア出しをやりきった証明書" }),
     ).toBeInTheDocument();
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("decided_card_opened", {
       via: "tear",
@@ -107,23 +130,129 @@ describe("DecidedCardShow", () => {
     });
   });
 
-  it("カードへ渡す中身は、アイデア・テーマ・人数・枚数・日付と付箋の色だけにする", async () => {
+  it("最初は証明書だけを見せ、画像にもアイデア・テーマを渡さない", async () => {
     stubMedia("prefers-reduced-motion");
     await setup();
-    expect(image.createDecidedCardPng).toHaveBeenCalledWith(
+    expect(screen.getByRole("radio", { name: "証明書だけ" })).toBeChecked();
+    expect(screen.getAllByRole("img")).toHaveLength(1);
+    expect(image.createCardSetPng.mock.calls).toEqual([
+      [
+        {
+          certificate: {
+            label: "アイデア出し",
+            title: "やりきった！",
+            kind: "証明書",
+            meta: [
+              "4人",
+              "付箋3枚",
+              expect.stringMatching(/^\d{4}\.\d{2}\.\d{2}$/),
+            ],
+            noteColors: ["#FFE86D", "#86B4F9", "#FDC8CE"],
+          },
+          idea: null,
+        },
+        "landscape",
+      ],
+    ]);
+    const shown = screen.getByTestId("decided-card-show").outerHTML;
+    for (const secret of [IDEA, THEME]) expect(shown).not.toContain(secret);
+  });
+
+  it("アイデアも一緒にを選ぶとアイデアのカードも見せ、証明書だけに戻すとしまう", async () => {
+    stubMedia("prefers-reduced-motion");
+    await setup();
+    await chooseWithIdea();
+    expect(
+      screen.getByRole("img", { name: `決まったアイデアのカード：${IDEA}` }),
+    ).toBeInTheDocument();
+    expect(image.createCardSetPng).toHaveBeenLastCalledWith(
       {
-        idea: "先輩の失敗メモを集めた入学ガイド",
-        theme: "新入生が迷わない仕組み",
-        meta: [
-          "4人",
-          "付箋3枚",
-          expect.stringMatching(/^\d{4}\.\d{2}\.\d{2}$/),
-        ],
-        color: "#86B4F9",
-        stamp: "決定",
+        certificate: expect.objectContaining({ kind: "証明書" }),
+        idea: {
+          idea: IDEA,
+          theme: THEME,
+          meta: [
+            "4人",
+            "付箋3枚",
+            expect.stringMatching(/^\d{4}\.\d{2}\.\d{2}$/),
+          ],
+          color: "#86B4F9",
+          stamp: "決定",
+        },
       },
       "landscape",
     );
+    fireEvent.click(screen.getByRole("radio", { name: "証明書だけ" }));
+    expect(screen.getAllByRole("img")).toHaveLength(1);
+    // 作った画像は使い回す。
+    await settle();
+    expect(image.createCardSetPng).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["証明書だけ", false, CERTIFICATE_PNG, "certificate"],
+    ["アイデアも一緒に", true, WITH_IDEA_PNG, "with-idea"],
+  ])(
+    "%s を選ぶと、コピー・保存・X のどれでもその画像だけが出る",
+    async (_, withIdea, expected, cards) => {
+      stubMedia("prefers-reduced-motion");
+      const written: Blob[] = [];
+      vi.stubGlobal(
+        "ClipboardItem",
+        class {
+          constructor(items: Record<string, Blob>) {
+            written.push(items["image/png"]);
+          }
+        },
+      );
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { write: vi.fn().mockResolvedValue(undefined) },
+      });
+      const saved = vi.fn((_: Blob) => "blob:card");
+      URL.createObjectURL = saved as typeof URL.createObjectURL;
+      URL.revokeObjectURL = vi.fn();
+      const anchor = vi
+        .spyOn(HTMLAnchorElement.prototype, "click")
+        .mockImplementation(() => {});
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      await setup();
+      if (withIdea) await chooseWithIdea();
+      for (const name of ["画像をコピー", "画像を保存", "Xで投稿"])
+        await act(async () => {
+          fireEvent.click(screen.getByRole("button", { name }));
+        });
+      expect(written).toEqual([expected, expected]);
+      expect(written.every((blob) => blob === expected)).toBe(true);
+      expect(saved.mock.calls[0]?.[0]).toBe(expected);
+      // 投稿文とリンクには、どちらを選んでもアイデアの中身を入れない。
+      const url = new URL(String(open.mock.calls[0]?.[0]));
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        text: "アイデアが決まりました！",
+        url: "https://ideaboost.dev/?utm_source=x&utm_medium=social&utm_campaign=decided-card",
+      });
+      for (const to of ["copy", "save", "x"])
+        expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+          "decided_card_shared",
+          { to, cards },
+        );
+      anchor.mockRestore();
+      open.mockRestore();
+      Reflect.deleteProperty(navigator, "clipboard");
+      Reflect.deleteProperty(URL, "createObjectURL");
+      Reflect.deleteProperty(URL, "revokeObjectURL");
+    },
+  );
+
+  it("選び直した直後に押しても、前に選んでいた画像を出さない", async () => {
+    stubMedia("prefers-reduced-motion");
+    await setup();
+    const saved = vi.fn((_: Blob) => "blob:card");
+    URL.createObjectURL = saved as typeof URL.createObjectURL;
+    fireEvent.click(screen.getByRole("radio", { name: "アイデアも一緒に" }));
+    fireEvent.click(screen.getByRole("button", { name: "画像を保存" }));
+    expect(saved).not.toHaveBeenCalled();
+    Reflect.deleteProperty(URL, "createObjectURL");
   });
 
   it("X で投稿は、画像をコピーしてから文とリンク入りの投稿画面を開く", async () => {
@@ -148,6 +277,7 @@ describe("DecidedCardShow", () => {
     ).toBeInTheDocument();
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("decided_card_shared", {
       to: "x",
+      cards: "certificate",
     });
     open.mockRestore();
     Reflect.deleteProperty(navigator, "clipboard");
@@ -163,8 +293,20 @@ describe("DecidedCardShow", () => {
       fireEvent.click(screen.getByRole("button", { name: "シェア" }));
     });
     const data = share.mock.calls[0]?.[0] as ShareData;
+    expect(data.files).toHaveLength(1);
     expect(data.files?.[0]?.type).toBe("image/png");
-    expect(data.text).toContain("utm_source=share-sheet");
+    expect(data.files?.[0]?.size).toBe(CERTIFICATE_PNG.size);
+    expect(data.text).toBe(
+      "アイデアが決まりました！\nhttps://ideaboost.dev/?utm_source=share-sheet&utm_medium=social&utm_campaign=decided-card",
+    );
+    expect(Object.keys(data).sort()).toEqual(["files", "text"]);
+    await chooseWithIdea();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "シェア" }));
+    });
+    expect(
+      (share.mock.calls[1]?.[0] as ShareData | undefined)?.files?.[0]?.size,
+    ).toBe(WITH_IDEA_PNG.size);
     Reflect.deleteProperty(navigator, "share");
     Reflect.deleteProperty(navigator, "canShare");
   });

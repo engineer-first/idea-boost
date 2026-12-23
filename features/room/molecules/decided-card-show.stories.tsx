@@ -53,3 +53,17 @@ export const Solo: Story = {
   args: { idea: "置きランチ", theme: null, memberCount: 1 },
   play: skip,
 };
+
+/** アイデアのカードも一緒に出す。 */
+export const WithIdea: Story = {
+  play: async (context) => {
+    await skip(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await userEvent.click(
+      body.getByRole("radio", { name: "アイデアも一緒に" }),
+    );
+    await expect(
+      await body.findByRole("img", { name: /^決まったアイデアのカード/ }),
+    ).toBeVisible();
+  },
+};
