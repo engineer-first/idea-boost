@@ -1,9 +1,17 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { ideaSupportContents } from "../logic/idea-support-content";
-
+import appJa from "@/messages/ja/app.json";
 import { IdeaSupportSidebarContent } from "./idea-support-sidebar-content";
+
+const { methods } = appJa.ideaSupportPanel;
+const ideaSupportContents = (
+  ["osborn", "scamper", "reverse", "industry"] as const
+).map((id) => ({
+  id,
+  label: methods[id].label,
+  content: Object.values(methods[id].prompts),
+}));
 
 describe("IdeaSupportSidebarContent", () => {
   it.each(ideaSupportContents)(

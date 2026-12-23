@@ -6,7 +6,6 @@ import {
   flowGapsOf,
   flowStepsAfterStartPhaseChange,
   flowWarningsOf,
-  insertStepAfter,
   isPresetOrder,
   moveStepBy,
   moveStepToGap,
@@ -162,19 +161,6 @@ describe("流れの一覧でステップを並べ替える", () => {
     expect(flowStepsAfterStartPhaseChange(["1-3"], 1)).toBeNull();
     // 問いのフェーズを通らない流れは、並びを持たない。
     expect(flowStepsAfterStartPhaseChange([], 3)).toBeNull();
-  });
-
-  it("外したステップを元の位置へ足し戻せる（行の間の＋）", () => {
-    const moved = moveStepBy(PRESET, "1-3", 1, 1) ?? [];
-    const removed = removeStepFrom(moved, "1-4");
-    expect(ids(removed).slice(0, 4)).toEqual(["1-1", "1-2", "1-3", "1-5"]);
-    expect(ids(insertStepAfter(removed, "1-4", "1-3")).slice(0, 5)).toEqual([
-      "1-1",
-      "1-2",
-      "1-3",
-      "1-4",
-      "1-5",
-    ]);
   });
 
   it("外した既定のステップは、並んでいる既定のステップのうち、後ろの番号の行の前へ戻る", () => {

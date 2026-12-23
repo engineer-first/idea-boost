@@ -43,14 +43,6 @@ function stepAfter(
   );
 }
 
-// 外したステップを飛ばした「次のステップへ」の行き先（並べ替えていないルーム）。
-export function getNextStepPhase(
-  phase: RoomPhase,
-  skippedSteps: readonly string[] = [],
-): RoomStepPhase | null {
-  return nextFlowStepOf(phase, listFlowSteps(skippedSteps));
-}
-
 // 「次:」の短い呼び方（nextLabels）を引く鍵。nextLabels は既定の並びの手前のステップの鍵で
 // 次を示すので、次のステップの名前の鍵（並べ替えても種類の名前）のひとつ手前を返す。
 // フェーズをまたぐときと最後のステップでは、そのフェーズの最後の鍵（次のフェーズ・成果を示す）。
@@ -71,14 +63,6 @@ export function nextLabelKeyOf(
     return `${phase.phase}-${ROOM_FLOW[phase.phase].length}`;
   const [p, s] = stepNameKeyOf(nextItem).split("-");
   return `${p}-${Number(s) - 1}`;
-}
-
-// 外したステップを飛ばした「次:」の鍵（並べ替えていないルーム）。
-export function getNextLabelKey(
-  phase: AdvanceFromPhase,
-  skippedSteps: readonly string[] = [],
-): string {
-  return nextLabelKeyOf(phase, listFlowSteps(skippedSteps));
 }
 
 // 開始待ちで外したステップを飛ばして、同じフェーズの投票・決定へ入るか。飛ばさなければ

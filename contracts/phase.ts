@@ -172,12 +172,6 @@ export function getNextRoomPhase(
   return next ? { kind: "step", phase: next.phase, step: next.step } : current;
 }
 
-export function isFreeBoard(
-  phase: RoomPhase,
-): phase is Extract<RoomPhase, { kind: "free" }> {
-  return phase.kind === "free";
-}
-
 // 付箋が属するフェーズ。フリーボードの付箋はアイデアのフェーズ（3）に置く。
 // 開始待ちは付箋を持たない。
 export function notePhaseOf(phase: RoomPhase): 1 | 2 | 3 | null {
@@ -190,16 +184,6 @@ export function isLobby(
   phase: RoomPhase,
 ): phase is Extract<RoomPhase, { kind: "lobby" }> {
   return phase.kind === "lobby";
-}
-
-// 今のステップの識別子（ADR 0045）。時間配分・進行ガイド・既読などを引く鍵。
-// 添えない進行状態（並べ替えていないルーム）は、今と同じ位置の鍵（"1-3"）を使う。
-export function stepIdOf(phase: {
-  phase: number;
-  step: number;
-  stepId?: string;
-}): string {
-  return phase.stepId ?? `${phase.phase}-${phase.step}`;
 }
 
 // 今のステップの種類。開始待ち・フリーボードは null。判定は位置でなくこの種類で行う（ADR 0045）。
@@ -297,22 +281,8 @@ export function isAtOrAfterGroupingStep(phase: RoomPhase): boolean {
   );
 }
 
-export function isPublishAllowedStep(phase: RoomPhase): boolean {
-  return phase.kind === "step" && !isPersonalWritingStep(phase);
-}
-
 export function isResultStep(phase: RoomPhase): boolean {
   return isStepKind(phase, "decide");
-}
-
-// アイデアのフェーズの、書く・共有のステップ。
-export function isIdeaSupportAvailableStep(phase: RoomPhase): boolean {
-  const kind = stepKindOf(phase);
-  return (
-    phase.kind === "step" &&
-    phase.phase === 3 &&
-    (kind === "write" || kind === "share")
-  );
 }
 
 // 共有・整理・2軸からだけ、同じフェーズの個人作業へ戻れる（投票・決定からは戻らない）。

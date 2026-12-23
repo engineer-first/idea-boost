@@ -49,15 +49,6 @@ export function listVoteStickerRows(
   }));
 }
 
-export function hasVote(
-  sql: SqlStorage,
-  noteId: string,
-  userId: string,
-  kind: DotVoteKind,
-): boolean {
-  return countUserNoteVotes(sql, noteId, userId, kind) > 0;
-}
-
 export function countUserNoteVotes(
   sql: SqlStorage,
   noteId: string,
@@ -109,38 +100,6 @@ export function countNoteVotes(
     )
     .toArray();
   return Number(rows[0]?.count ?? 0);
-}
-
-// 投票中は受信者本人のシールだけ、結果では全シールを返す呼び出し方にする。
-// user_id はプロトコルへ写さないため、投票者の特定情報はブラウザへ流れない。
-export function listVoteStickers(
-  sql: SqlStorage,
-  noteId: string,
-  userId?: string,
-): DotVoteSticker[] {
-  const rows =
-    userId === undefined
-      ? sql
-          .exec(
-            `SELECT id, kind, x, y FROM note_vote_stickers
-             WHERE note_id = ?1 ORDER BY created_at, id`,
-            noteId,
-          )
-          .toArray()
-      : sql
-          .exec(
-            `SELECT id, kind, x, y FROM note_vote_stickers
-             WHERE note_id = ?1 AND user_id = ?2 ORDER BY created_at, id`,
-            noteId,
-            userId,
-          )
-          .toArray();
-  return rows.map((row) => ({
-    id: String(row.id),
-    kind: row.kind as DotVoteKind,
-    x: Number(row.x),
-    y: Number(row.y),
-  }));
 }
 
 export function findVoteSticker(
@@ -276,33 +235,6 @@ export function deleteNoteVotes(sql: SqlStorage, noteId: string): void {
   sql.exec("DELETE FROM note_vote_stickers WHERE note_id = ?1", noteId);
   // migration 前の古い値が残っている壊れたローカル状態も、付箋削除時には残さない。
   sql.exec("DELETE FROM note_votes WHERE note_id = ?1", noteId);
-}
-
-// 全メンバーが主観・客観とも上限まで投票し終えたか。
-export function haveAllMembersCompletedVoting(
-  sql: SqlStorage,
-  phase: number,
-): boolean {
-  const rows = sql
-    .exec(
-      `SELECT m.user_id
-       FROM members m
-       LEFT JOIN (
-         SELECT v.user_id, v.kind, COUNT(*) AS vote_count
-         FROM note_vote_stickers v
-         INNER JOIN notes n ON n.id = v.note_id
-         WHERE n.phase = ?1
-         GROUP BY v.user_id, v.kind
-       ) v ON v.user_id = m.user_id
-       GROUP BY m.user_id
-       HAVING COALESCE(SUM(CASE WHEN v.kind = 'subjective' THEN v.vote_count END), 0) != ?2
-           OR COALESCE(SUM(CASE WHEN v.kind = 'objective' THEN v.vote_count END), 0) != ?3`,
-      phase,
-      DOT_VOTE_LIMITS.subjective,
-      DOT_VOTE_LIMITS.objective,
-    )
-    .toArray();
-  return rows.length === 0;
 }
 
 // 1人分の完了状態。票数が上限を超えている壊れた状態は完了扱いにしない。

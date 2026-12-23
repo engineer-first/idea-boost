@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn, userEvent, within } from "storybook/test";
 import { guestIdentityFailure } from "../logic/guest-identity-copy";
-import { guestStartLabel } from "../logic/login-copy";
 import {
   GuestNameFormView,
   type GuestNameFormViewProps,
@@ -112,7 +111,7 @@ export const GuestName: Story = {
   args: { isConfigured: true, showDevAuth: false },
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: guestStartLabel }),
+      within(canvasElement).getByRole("button", { name: "ゲストではじめる" }),
     );
   },
 };

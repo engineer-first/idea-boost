@@ -16,7 +16,3 @@ export const AccountDeletionResultSchema = z.object({
 // （lib/session/cookie.ts の SESSION_TTL_SECONDS）。切れたゲストには誰も戻れないため、
 // 最後の発行から 8 日（1 日の余裕）を過ぎたゲストを毎時の cron で退会と同じ形に消す。
 export const GUEST_IDENTITY_RETENTION_MS = 8 * 24 * 60 * 60 * 1000;
-
-export function isInactiveGuest(sessionIssuedAt: number, now: number): boolean {
-  return now - sessionIssuedAt > GUEST_IDENTITY_RETENTION_MS;
-}

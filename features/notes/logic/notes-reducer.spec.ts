@@ -3,7 +3,6 @@ import { buildPhaseStep } from "@/contracts/phase.fixture";
 import type { ServerMessage } from "@/contracts/room-protocol";
 import {
   applyServerMessage,
-  moveNoteLocally,
   moveVoteStickerLocally,
   type Note,
   voteNoteLocally,
@@ -286,24 +285,6 @@ describe("voteNoteLocally", () => {
       ownCount: 1,
     });
     expect(result.notes[0]?.dotVotes.subjective).not.toHaveProperty("count");
-  });
-});
-
-describe("moveNoteLocally", () => {
-  it("指定した付箋の位置を更新する", () => {
-    const existing = makeNote({ x: 0, y: 0 });
-
-    const result = moveNoteLocally([existing], existing.id, 42, 84);
-
-    expect(result).toEqual([makeNote({ x: 42, y: 84 })]);
-  });
-
-  it("存在しない付箋IDを指定した場合は何もしない", () => {
-    const existing = makeNote();
-
-    const result = moveNoteLocally([existing], "unknown", 1, 1);
-
-    expect(result).toEqual([existing]);
   });
 });
 

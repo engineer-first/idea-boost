@@ -6,12 +6,12 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  guestIdentityFailure,
-  guestIdentitySubmitLabel,
-  guestNameLabel,
-} from "../logic/guest-identity-copy";
+import appJa from "@/messages/ja/app.json";
+import { guestIdentityFailure } from "../logic/guest-identity-copy";
 import { LoginChoice } from "./login-choice";
+
+const { label: guestNameLabel, submit: guestIdentitySubmitLabel } =
+  appJa.guestName;
 
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
