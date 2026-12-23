@@ -483,11 +483,14 @@ export function PrdBoardCard({
           onClick={openFromBody}
         >
           {peers.length > 0 ? (
-            <ul aria-label={tPrd("peers")} className="flex flex-wrap gap-2">
+            <ul
+              aria-label={tPrd("peers")}
+              className="flex flex-wrap gap-x-4 gap-y-1"
+            >
               {peers.map((peer) => (
                 <li
                   key={peer.clientId}
-                  className="inline-flex min-h-8 items-center gap-2 rounded-full border border-border px-3 text-sm"
+                  className="inline-flex min-h-8 items-center gap-2 text-sm text-muted-foreground"
                 >
                   {peer.colorId ? (
                     <MemberColorChip color={peer.colorId} />
@@ -500,7 +503,7 @@ export function PrdBoardCard({
           {sections ? (
             sections.map((section) => (
               <div key={section.key} className="min-w-0">
-                <p className="flex items-center gap-1 text-sm font-semibold text-muted-foreground">
+                <p className="flex items-center gap-1 text-base font-bold">
                   {section.label}
                   {section.byAi ? (
                     <span className="inline-flex items-center gap-0.5 text-xs font-normal text-muted-foreground">
@@ -509,11 +512,11 @@ export function PrdBoardCard({
                     </span>
                   ) : null}
                 </p>
-                <p
-                  className={`wrap-anywhere whitespace-pre-line text-sm ${section.body ? "" : "text-muted-foreground"}`}
-                >
-                  {section.body || t("empty")}
-                </p>
+                {section.body ? (
+                  <p className="wrap-anywhere whitespace-pre-line text-sm">
+                    {section.body}
+                  </p>
+                ) : null}
               </div>
             ))
           ) : (

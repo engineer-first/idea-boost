@@ -1275,7 +1275,6 @@
     "lead": "This is the outcome's PRD. What you write here appears for everyone who has it open at the same time.",
     "resize": "PRD card size",
     "select": "Select the PRD",
-    "empty": "Not written yet",
     "byAi": "AI",
     "loading": "Loading…",
     "unavailable": "Couldn't load the PRD. Open it full screen to try again.",
