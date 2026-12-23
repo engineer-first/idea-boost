@@ -2740,13 +2740,128 @@ describe("サーバーメッセージ → 画面反映", () => {
       if (width < 640) expect(cards.width * zoom).toBeGreaterThan(width * 0.6);
       else {
         const rim = outcomeRimBounds([cards, steps]);
-        const tag = rim && nextPathTags(rim)[0]?.bounds;
+        const tag = rim && nextPathTags(rim, [cards])[2]?.bounds;
         if (!tag) throw new Error("道の札がない");
         expect(steps.x * zoom + x).toBeGreaterThanOrEqual(0);
         expect((tag.x + tag.width) * zoom + x).toBeLessThanOrEqual(width);
       }
     },
   );
+
+  describe("次の道の札と盤面", () => {
+    async function openOutcome(width: number, height: number) {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query === PHONE_BOARD_QUERY && width < 640,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      const continuation = buildRoomContinuation();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) =>
+          String(input).endsWith(
+            `/api/completed-rooms/${continuation.originRoomId}`,
+          )
+            ? Response.json(
+                completedRoomFixture({ roomId: continuation.originRoomId }),
+              )
+            : new Response(null, { status: 404 }),
+        ),
+      );
+      onTestFinished(() => {
+        window.matchMedia = original;
+        vi.unstubAllGlobals();
+      });
+      const { socket } = connectWithSnapshot([], {
+        phase: { kind: "free" },
+        boardMode: "free",
+        continuation,
+        outcomeBreakSeen: true,
+        stitchPrompt: { draft: null, examples: { status: "idle" } },
+      });
+      screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+        new DOMRect(0, 0, width, height);
+      await screen.findByTestId("outcome-rim");
+      const canvas = screen.getByTestId("board-canvas");
+      await waitFor(() =>
+        expect(canvas.style.transform).not.toContain("scale(1)"),
+      );
+      const settle = () =>
+        act(async () => new Promise((done) => setTimeout(done, 400)));
+      await settle();
+      return { socket, canvas, settle };
+    }
+
+    it("スマホで画面案の欄を開いて閉じると、押す前の見え方のまま", async () => {
+      const { canvas, settle } = await openOutcome(390, 844);
+      const before = canvas.style.transform;
+      fireEvent.click(screen.getByRole("button", { name: "画面案を考える" }));
+      await screen.findByRole("textbox", { name: "Stitch への依頼文" });
+      await settle();
+      fireEvent.click(
+        within(screen.getByRole("complementary")).getByRole("button", {
+          name: /閉じる/,
+        }),
+      );
+      await settle();
+      expect(canvas.style.transform).toBe(before);
+    });
+
+    it("スマホで企画書を開いて閉じると、札が後から届いても、押す前の見え方のまま。もう一度開いて閉じても変わらない", async () => {
+      const { socket, canvas, settle } = await openOutcome(390, 844);
+      const before = canvas.style.transform;
+      for (let round = 0; round < 2; round++) {
+        fireEvent.click(screen.getByRole("button", { name: "企画書を作る" }));
+        if (round === 0)
+          act(() =>
+            socket.simulateServerMessage({
+              type: "prd-card:updated",
+              card: { x: 4000, y: 0 },
+            }),
+          );
+        const dialog = await screen.findByRole("dialog");
+        await settle();
+        fireEvent.keyDown(dialog, { key: "Escape" });
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await settle();
+        expect(canvas.style.transform).toBe(before);
+      }
+    });
+
+    it("PC では続けて「企画書を作る」を押すと、画面案の依頼文の欄を閉じる", async () => {
+      await openOutcome(1280, 800);
+      fireEvent.click(screen.getByRole("button", { name: "画面案を考える" }));
+      await screen.findByRole("textbox", { name: "Stitch への依頼文" });
+      fireEvent.click(screen.getByRole("button", { name: "企画書を作る" }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("textbox", { name: "Stitch への依頼文" }),
+        ).toBeNull(),
+      );
+    });
+
+    it("新しく書いたふきだしは、台紙と札の段をよけた所へ置いてもらう", async () => {
+      const { socket } = await openOutcome(1440, 900);
+      submitPrivateNote("駅前で朝市");
+      const { placementArea: area } = socket.sent
+        .map((raw) => JSON.parse(raw))
+        .find((message) => message.type === "note:create");
+      for (const name of ["持って帰る", "画面案を考える", "企画書を作る"]) {
+        const { left, top, width, height } = screen.getByRole("button", {
+          name,
+        }).style;
+        const [x, y, w, h] = [left, top, width, height].map(Number.parseFloat);
+        const apart =
+          x >= area.x + area.width ||
+          x + w <= area.x ||
+          y >= area.y + area.height ||
+          y + h <= area.y;
+        expect(apart).toBe(true);
+      }
+    });
+  });
 
   it("ほかの成果の印では、次の一歩と検証の道具を開かない", async () => {
     const continuation = buildRoomContinuation();

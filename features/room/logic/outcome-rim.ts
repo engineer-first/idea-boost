@@ -1,8 +1,13 @@
-import { BOARD_AREA_PADDING, unionBounds } from "./board-minimap";
+import { placeBoardImageRow, placeBoardImages } from "./board-image-layout";
+import {
+  BOARD_AREA_PADDING,
+  BOARD_EMPTY_AREA_GAP,
+  unionBounds,
+} from "./board-minimap";
 import type { CanvasBounds } from "./canvas-camera";
 
 // 続きの盤面で、成果の物の下に敷く台紙と、そのそばに置く次の道の札の置き場所。
-// 台紙は中の物に合わせて伸び縮みし、人は動かさない。札は盤面の物として台紙の右に縦に並ぶ。
+// 台紙は中の物に合わせて伸び縮みし、人は動かさない。札は盤面の物として台紙のすぐ下に横 1 段に並ぶ。
 
 /** 次の道。持って帰る（保存・共有）、モックアップを考える、PRD を作る。 */
 export const NEXT_PATH_KEYS = ["take", "mockup", "prd"] as const;
@@ -10,10 +15,12 @@ export type NextPathKey = (typeof NEXT_PATH_KEYS)[number];
 export type NextPathTag = { key: NextPathKey; bounds: CanvasBounds };
 
 /** 札の大きさ・間・台紙からの離れ（板の座標）。 */
-export const NEXT_PATH_WIDTH = 280;
+export const NEXT_PATH_MAX_WIDTH = 280;
 export const NEXT_PATH_HEIGHT = 72;
-export const NEXT_PATH_GAP = 16;
-export const NEXT_PATH_OFFSET = 32;
+export const NEXT_PATH_GAP = 8;
+export const NEXT_PATH_OFFSET = 12;
+// 札の段をよけて置いたカードと段の間（板の座標）。
+const BESIDE_TAGS_GAP = 40;
 
 /** 台紙の範囲。地図の「成果」の区画と同じだけ広げる。成果の物が無ければ null。 */
 export function outcomeRimBounds(
@@ -38,89 +45,128 @@ function overlaps(a: CanvasBounds, b: CanvasBounds): boolean {
   );
 }
 
-/**
- * 台紙のそばに並べる札。使い始めた道の札も消さず、3 つとも残す（もう 1 つ画面を考える・PRD へ戻る入口）。
- * ふだんは台紙の右に縦に並べ、右に画面などの物が置かれていたら左へ、左右ともふさがっていたら下に横に並べる。
- * 札が物の下に隠れて押せなくならないようにする。
- */
-export function nextPathTags(
-  rim: CanvasBounds,
-  obstacles: readonly CanvasBounds[] = [],
-): NextPathTag[] {
-  const step = (index: number) => index * (NEXT_PATH_HEIGHT + NEXT_PATH_GAP);
-  const column = (x: number) =>
-    NEXT_PATH_KEYS.map((key, index) => ({
-      key,
-      bounds: {
-        x,
-        y: rim.y + step(index),
-        width: NEXT_PATH_WIDTH,
-        height: NEXT_PATH_HEIGHT,
-      },
-    }));
-  const row = NEXT_PATH_KEYS.map((key, index) => ({
-    key,
-    bounds: {
-      x: rim.x + index * (NEXT_PATH_WIDTH + NEXT_PATH_GAP),
-      y: rim.y + rim.height + NEXT_PATH_OFFSET,
-      width: NEXT_PATH_WIDTH,
-      height: NEXT_PATH_HEIGHT,
-    },
-  }));
-  const candidates = [
-    column(rim.x + rim.width + NEXT_PATH_OFFSET),
-    column(rim.x - NEXT_PATH_OFFSET - NEXT_PATH_WIDTH),
-  ];
+function contains(outer: CanvasBounds, inner: CanvasBounds): boolean {
   return (
-    candidates.find((tags) =>
-      tags.every(
-        (tag) => !obstacles.some((obstacle) => overlaps(tag.bounds, obstacle)),
-      ),
-    ) ?? row
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
   );
 }
 
-// スマホ縦で開いた直後に、右に並ぶ道の札を覗かせる幅（板の座標）。札があると分かるだけ出す。
-const NEXT_PATH_PEEK = 40;
+/**
+ * 台紙のすぐ下に、決めた札の幅で横 1 段に並べる札。使い始めた道の札も消さず、3 つとも残す。
+ * 盤面に何が置かれても場所を変えず、後から置く物のほうがよける（nextPathClearArea・besideTagsX）。
+ */
+export function nextPathTags(
+  rim: CanvasBounds,
+  decisionRects: readonly CanvasBounds[],
+): NextPathTag[] {
+  const over = outcomeRimBounds(decisionRects) ?? rim;
+  const gaps = NEXT_PATH_GAP * (NEXT_PATH_KEYS.length - 1);
+  const width = Math.min(
+    NEXT_PATH_MAX_WIDTH,
+    (over.width - gaps) / NEXT_PATH_KEYS.length,
+  );
+  return NEXT_PATH_KEYS.map((key, index) => ({
+    key,
+    bounds: {
+      x: over.x + index * (width + NEXT_PATH_GAP),
+      y: rim.y + rim.height + NEXT_PATH_OFFSET,
+      width,
+      height: NEXT_PATH_HEIGHT,
+    },
+  }));
+}
+
+/** 頼んだカードの置き場所が札の段にかかるなら、段の右へずらした x。かからなければそのまま。 */
+export function besideTagsX(
+  spot: { x: number; y: number },
+  size: { width: number; height: number },
+  tags: readonly CanvasBounds[],
+): number {
+  const row = unionBounds(tags);
+  if (!row || !overlaps({ ...spot, ...size }, row)) return spot.x;
+  return Math.round(row.x + row.width + BESIDE_TAGS_GAP);
+}
 
 /**
- * スマホ縦で成果を開いた直後に、幅いっぱいに合わせる範囲。決めた札の台紙と、右隣の道の札の左端。
- * 次に試すことの札まで入れると本文が読めない大きさになるので、決めた札だけを囲む（ほかは指で動かして見る）。
+ * 新しいふきだしを置く範囲。見えている所（area）から、台紙と札の段を除いた四方のうち、空きのある広い所を返す。
+ * どこにも入らなければ札の段だけを除き、それでも入らなければ見えている所のまま。
  */
+export function nextPathClearArea(
+  area: CanvasBounds,
+  rim: CanvasBounds | null,
+  tags: readonly CanvasBounds[],
+  note: { width: number; height: number },
+  taken: readonly CanvasBounds[],
+): CanvasBounds {
+  const row = unionBounds(tags);
+  if (!rim || !row) return area;
+  for (const block of [unionBounds([rim, row]) ?? row, row]) {
+    if (!overlaps(area, block)) return area;
+    const right = block.x + block.width;
+    const bottom = block.y + block.height;
+    const sides = [
+      { ...area, width: block.x - area.x },
+      { ...area, x: right, width: area.x + area.width - right },
+      { ...area, height: block.y - area.y },
+      { ...area, y: bottom, height: area.y + area.height - bottom },
+    ]
+      .filter((side) => side.width >= note.width && side.height >= note.height)
+      .sort((a, b) => b.width * b.height - a.width * a.height);
+    const roomy = sides.find((side) => {
+      const [spot] = placeBoardImages([note], side, taken);
+      return spot && !taken.some((other) => overlaps(spot, other));
+    });
+    const side = roomy ?? (block === row ? sides[0] : undefined);
+    if (side) return side;
+  }
+  return area;
+}
+
+/**
+ * 成果を見ているまま貼った画面の置き場所。見えている所（area）に空きがあればそこ、無ければ成果のとなり。
+ * PC は画面案の並びの右（まだ無ければ成果の右）、スマホ縦は指で送れば続きが見えるよう下に置く。
+ */
+export function outcomeImageArea(
+  sizes: readonly { width: number; height: number }[],
+  area: CanvasBounds,
+  outcome: readonly CanvasBounds[],
+  mockups: readonly CanvasBounds[],
+  obstacles: readonly CanvasBounds[],
+  below: boolean,
+): CanvasBounds {
+  const block = unionBounds(outcome);
+  const row = unionBounds(placeBoardImageRow(sizes, area, obstacles));
+  if (!block || !row || !overlaps(area, block) || contains(area, row))
+    return area;
+  const beside = unionBounds(mockups);
+  const spot = {
+    x: beside
+      ? beside.x + beside.width + BESIDE_TAGS_GAP
+      : block.x + block.width + BOARD_EMPTY_AREA_GAP,
+    y: beside?.y ?? block.y,
+    width: row.width,
+    height: row.height,
+  };
+  if (below) {
+    spot.x = block.x + (block.width - row.width) / 2;
+    spot.y = block.y + block.height + BESIDE_TAGS_GAP;
+  }
+  for (;;) {
+    const hit = obstacles.find((other) => overlaps(spot, other));
+    if (!hit) return spot;
+    if (below) spot.y = hit.y + hit.height + BESIDE_TAGS_GAP;
+    else spot.x = hit.x + hit.width + BESIDE_TAGS_GAP;
+  }
+}
+
+/** スマホ縦で成果を開いた直後に、幅いっぱいに合わせる範囲。決めた札の台紙と、その下の道の札。 */
 export function phoneOutcomeFitBounds(
   decisionRects: readonly CanvasBounds[],
   tags: readonly NextPathTag[],
 ): CanvasBounds | null {
   const rim = outcomeRimBounds(decisionRects);
-  if (!rim) return null;
-  const right = rim.x + rim.width;
-  const beside = tags.some(
-    ({ bounds }) =>
-      bounds.x >= right &&
-      bounds.x - right <= NEXT_PATH_OFFSET &&
-      bounds.y < rim.y + rim.height,
-  );
-  return beside
-    ? { ...rim, width: rim.width + NEXT_PATH_OFFSET + NEXT_PATH_PEEK }
-    : rim;
-}
-
-// 札の列と区画がこれより近ければ、隣どうしとみなす（板の座標）。
-const TAG_NEIGHBOR_GAP = 400;
-
-/**
- * 地図の区画へ寄せる範囲。区画のすぐ左に次の道の札が並んでいれば札も含め、
- * 札を画面の端（左の道具の列の下）で半分に切らない。離れていれば区画だけ。
- */
-export function areaFitBounds(
-  area: CanvasBounds,
-  tags: readonly NextPathTag[],
-): CanvasBounds {
-  const column = unionBounds(tags.map((tag) => tag.bounds));
-  if (!column) return area;
-  const gap = area.x - (column.x + column.width);
-  const overlapsVertically =
-    column.y < area.y + area.height && area.y < column.y + column.height;
-  if (gap < 0 || gap > TAG_NEIGHBOR_GAP || !overlapsVertically) return area;
-  return unionBounds([area, column]) ?? area;
+  return rim && unionBounds([rim, ...tags.map((tag) => tag.bounds)]);
 }

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BOARD_AREA_PADDING } from "./board-minimap";
 import {
-  areaFitBounds,
-  NEXT_PATH_GAP,
+  besideTagsX,
   NEXT_PATH_HEIGHT,
   NEXT_PATH_OFFSET,
-  NEXT_PATH_WIDTH,
+  nextPathClearArea,
   nextPathTags,
+  outcomeImageArea,
   outcomeRimBounds,
   phoneOutcomeFitBounds,
 } from "./outcome-rim";
@@ -31,99 +31,142 @@ describe("outcomeRimBounds", () => {
   });
 });
 
-describe("nextPathTags", () => {
-  const rim = { x: 0, y: 0, width: 800, height: 500 };
+const decisions = [{ x: 0, y: 0, width: 480, height: 500 }];
+const rim = { x: -40, y: -40, width: 560, height: 580 };
+const boundsOf = (tags: ReturnType<typeof nextPathTags>) =>
+  tags.map((tag) => tag.bounds);
 
-  it("台紙の右に、持って帰る・モックアップ・PRD の順で縦に並べる", () => {
-    const tags = nextPathTags(rim);
+describe("nextPathTags", () => {
+  it("台紙のすぐ下に、持って帰る・モックアップ・PRD の順で、台紙の幅いっぱいに横 1 段で並べる", () => {
+    const tags = nextPathTags(rim, decisions);
     expect(tags.map((tag) => tag.key)).toEqual(["take", "mockup", "prd"]);
-    expect(tags[0]?.bounds).toEqual({
-      x: 800 + NEXT_PATH_OFFSET,
-      y: 0,
-      width: NEXT_PATH_WIDTH,
+    const [take, , prd] = boundsOf(tags);
+    expect(take).toMatchObject({
+      x: rim.x,
+      y: rim.y + rim.height + NEXT_PATH_OFFSET,
       height: NEXT_PATH_HEIGHT,
     });
-    expect(tags[2]?.bounds.y).toBe((NEXT_PATH_HEIGHT + NEXT_PATH_GAP) * 2);
+    expect((prd?.x ?? 0) + (prd?.width ?? 0)).toBeCloseTo(rim.x + rim.width);
+    expect(prd?.y).toBe(take?.y);
   });
 
-  // 使い始めた後も、もう 1 つ画面を考える・PRD へ戻る入口として 3 つとも残す（メンバーの指摘、12/15）。
-  it("使い始めた道の札も消さず、3 つとも残す", () => {
-    expect(nextPathTags(rim).map((tag) => tag.key)).toEqual([
-      "take",
-      "mockup",
-      "prd",
-    ]);
-  });
-
-  it("台紙の右に物が置かれていたら、札の列を台紙の左へ移して隠さない", () => {
-    const screens = [{ x: 820, y: 0, width: 400, height: 800 }];
-    const tags = nextPathTags(rim, screens);
-    expect(tags.map((tag) => tag.key)).toEqual(["take", "mockup", "prd"]);
-    expect(tags[0]?.bounds.x).toBe(-NEXT_PATH_OFFSET - NEXT_PATH_WIDTH);
-    expect(tags[0]?.bounds.y).toBe(0);
-  });
-
-  it("左右どちらもふさがっていたら、台紙の下に横に並べる", () => {
-    const tags = nextPathTags(rim, [
-      { x: 820, y: 0, width: 400, height: 800 },
-      { x: -700, y: 0, width: 600, height: 800 },
-    ]);
-    expect(tags.map((tag) => tag.bounds.y)).toEqual([
-      500 + NEXT_PATH_OFFSET,
-      500 + NEXT_PATH_OFFSET,
-      500 + NEXT_PATH_OFFSET,
-    ]);
-    expect(tags[1]?.bounds.x).toBe(NEXT_PATH_WIDTH + NEXT_PATH_GAP);
+  it("左に次に試すことの札が並んで台紙が広がっても、決めた札の下から動かさず、大きさも変えない", () => {
+    const wide = { x: -520, y: -40, width: 1040, height: 700 };
+    const tags = boundsOf(nextPathTags(wide, decisions));
+    expect(tags[0]).toMatchObject({
+      x: rim.x,
+      y: 660 + NEXT_PATH_OFFSET,
+      width: boundsOf(nextPathTags(rim, decisions))[0]?.width,
+    });
   });
 });
 
-describe("areaFitBounds", () => {
-  const tags = nextPathTags({ x: 0, y: 0, width: 800, height: 600 });
-  it("区画のすぐ左に次の道の札があれば、札も含めて寄せる（札を画面の端で半分に切らない）", () => {
-    const area = { x: 1200, y: 0, width: 900, height: 700 };
-    expect(areaFitBounds(area, tags)).toEqual({
-      x: 800 + NEXT_PATH_OFFSET,
-      y: 0,
-      width: 1200 + 900 - (800 + NEXT_PATH_OFFSET),
-      height: 700,
-    });
+describe("besideTagsX", () => {
+  const tags = boundsOf(nextPathTags(rim, decisions));
+  const size = { width: 280, height: 200 };
+  it("頼んだカードが札の段にかかるときだけ、段の右へずらす", () => {
+    const x = besideTagsX({ x: 400, y: 500 }, size, tags);
+    expect(x).toBeGreaterThan(rim.x + rim.width);
+    expect(besideTagsX({ x: 600, y: 500 }, size, tags)).toBe(600);
+    expect(besideTagsX({ x: 400, y: 100 }, size, tags)).toBe(400);
+    expect(besideTagsX({ x: 400, y: 500 }, size, [])).toBe(400);
   });
-  it("札から離れた区画や、札が無いときは、区画だけに寄せる", () => {
-    const far = { x: 4000, y: 0, width: 900, height: 700 };
-    expect(areaFitBounds(far, tags)).toEqual(far);
-    const below = { x: 1200, y: 2000, width: 900, height: 700 };
-    expect(areaFitBounds(below, tags)).toEqual(below);
-    const area = { x: 1200, y: 0, width: 900, height: 700 };
-    expect(areaFitBounds(area, [])).toEqual(area);
+});
+
+describe("nextPathClearArea", () => {
+  const tags = boundsOf(nextPathTags(rim, decisions));
+  const row = { x: -40, y: 552, width: 560, height: 72 };
+  const note = { width: 200, height: 120 };
+  const seen = { x: -500, y: -100, width: 1600, height: 900 };
+  const hits = (a: typeof seen, b: typeof seen) =>
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height;
+
+  it("見えている所のうち、台紙と札の段にかからない、いちばん広い側を返す", () => {
+    const area = nextPathClearArea(seen, rim, tags, note, []);
+    expect(area).toEqual({ x: 520, y: -100, width: 580, height: 900 });
+  });
+
+  it("広い側が埋まっていれば、空きのある側へ移す", () => {
+    const filled = [{ x: 520, y: -100, width: 580, height: 900 }];
+    const area = nextPathClearArea(seen, rim, tags, note, filled);
+    expect(area.x + area.width).toBeLessThanOrEqual(rim.x);
+  });
+
+  it("成果で画面がいっぱいのときも、札の段にはかけない", () => {
+    const tight = { x: -60, y: -60, width: 600, height: 720 };
+    const area = nextPathClearArea(tight, rim, tags, note, decisions);
+    expect(hits(area, row)).toBe(false);
+    expect(area.height).toBeGreaterThanOrEqual(note.height);
+  });
+
+  it("成果の盤面でないとき・札から離れた所を見ているとき・入る側が無いときは、見えている所のまま", () => {
+    expect(nextPathClearArea(seen, null, [], note, [])).toEqual(seen);
+    const away = { ...seen, x: 3000 };
+    expect(nextPathClearArea(away, rim, tags, note, [])).toEqual(away);
+    const inRow = { x: 0, y: 540, width: 300, height: 100 };
+    expect(nextPathClearArea(inRow, rim, tags, note, [])).toEqual(inRow);
+  });
+});
+
+describe("outcomeImageArea", () => {
+  const outcome = [rim, ...boundsOf(nextPathTags(rim, decisions))];
+  const size = { width: 220, height: 480 };
+  const tight = { x: -60, y: -60, width: 600, height: 720 };
+
+  it("見えている所に空きがあれば、見えている所のまま", () => {
+    const wide = { x: -60, y: -60, width: 1400, height: 720 };
+    const pick = outcomeImageArea([size], wide, outcome, [], outcome, false);
+    expect(pick).toBe(wide);
+    const away = { ...tight, x: 3000 };
+    expect(outcomeImageArea([size], away, outcome, [], [], false)).toBe(away);
+    expect(outcomeImageArea([size], tight, [], [], [], false)).toBe(tight);
+  });
+
+  it("PC で成果がいっぱいなら成果の右に置き、2 枚目からは前の画面の右に続ける", () => {
+    const first = outcomeImageArea([size], tight, outcome, [], outcome, false);
+    expect(first).toMatchObject({ y: rim.y, ...size });
+    expect(first.x).toBeGreaterThan(rim.x + rim.width);
+    const second = outcomeImageArea(
+      [size],
+      tight,
+      outcome,
+      [first],
+      [...outcome, first],
+      false,
+    );
+    expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+    expect(second.y).toBe(first.y);
+  });
+
+  it("となりに AI の札などがあれば、よけた先に置く", () => {
+    const card = { x: 600, y: 0, width: 300, height: 200 };
+    const taken = [...outcome, card];
+    const area = outcomeImageArea([size], tight, outcome, [], taken, false);
+    expect(area.x).toBeGreaterThanOrEqual(card.x + card.width);
+  });
+
+  it("スマホ縦では道の札の下に置き、続けて貼るとさらに下へ続ける", () => {
+    const first = outcomeImageArea([size], tight, outcome, [], outcome, true);
+    expect(first.y).toBeGreaterThan(552 + NEXT_PATH_HEIGHT);
+    const taken = [...outcome, first];
+    const next = outcomeImageArea([size], tight, outcome, [first], taken, true);
+    expect(next.y).toBeGreaterThan(first.y + first.height);
   });
 });
 
 describe("phoneOutcomeFitBounds", () => {
-  const decisions = [{ x: 0, y: 0, width: 480, height: 500 }];
-  const rim = outcomeRimBounds(decisions);
-  if (!rim) throw new Error("台紙がない");
-
-  it("決めた札の台紙に、右に並ぶ道の札の左端だけを足し、札全体までは広げない", () => {
-    const fit = phoneOutcomeFitBounds(decisions, nextPathTags(rim));
-    if (!fit) throw new Error("範囲がない");
-    const tagLeft = rim.x + rim.width + NEXT_PATH_OFFSET;
-    expect(fit.x).toBe(rim.x);
-    expect(fit.y).toBe(rim.y);
-    expect(fit.x + fit.width).toBeGreaterThan(tagLeft);
-    expect(fit.x + fit.width).toBeLessThan(tagLeft + NEXT_PATH_WIDTH / 2);
+  it("決めた札の台紙と、その下の道の札を全部入れる", () => {
+    const fit = phoneOutcomeFitBounds(decisions, nextPathTags(rim, decisions));
+    expect(fit?.width).toBeCloseTo(rim.width);
+    expect(fit).toMatchObject({ x: rim.x, y: rim.y });
+    expect(fit?.height).toBe(rim.height + NEXT_PATH_OFFSET + NEXT_PATH_HEIGHT);
   });
 
-  it("道の札が右に無い、または離れているときは、台紙だけにする", () => {
-    const away = nextPathTags({ ...rim, width: rim.width + 1000 });
-    const below = nextPathTags(rim, [
-      { x: -2000, y: -100, width: 5000, height: 400 },
-    ]);
-    expect(phoneOutcomeFitBounds(decisions, away)).toEqual(rim);
-    expect(phoneOutcomeFitBounds(decisions, below)).toEqual(rim);
+  it("道の札が無ければ台紙だけ、決めた札が無ければ null", () => {
     expect(phoneOutcomeFitBounds(decisions, [])).toEqual(rim);
-  });
-
-  it("決めた札が無ければ null", () => {
-    expect(phoneOutcomeFitBounds([], nextPathTags(rim))).toBeNull();
+    expect(phoneOutcomeFitBounds([], [])).toBeNull();
   });
 });

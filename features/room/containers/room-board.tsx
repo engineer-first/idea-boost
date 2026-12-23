@@ -21,7 +21,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
+import {
+  getNoteHeight,
+  NOTE_DEFAULT_FONT_SIZE,
+  NOTE_WIDTH,
+} from "@/contracts/board";
 import type { BoardBranchSide } from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
@@ -70,7 +74,11 @@ import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
 import { placeBoardImages } from "../logic/board-image-layout";
 import { boardImageUndoFirst } from "../logic/board-image-undo-order";
-import { BOARD_AREA_PADDING, boardAreas } from "../logic/board-minimap";
+import {
+  BOARD_AREA_PADDING,
+  boardAreas,
+  unionBounds,
+} from "../logic/board-minimap";
 import { getBoardPermissions } from "../logic/board-permissions";
 import {
   type CanvasBounds,
@@ -93,9 +101,10 @@ import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { useMindMapNotes } from "../logic/mind-map-layout";
 import {
-  areaFitBounds,
   type NextPathKey,
+  nextPathClearArea,
   nextPathTags,
+  outcomeImageArea,
   outcomeRimBounds,
   phoneOutcomeFitBounds,
 } from "../logic/outcome-rim";
@@ -1640,6 +1649,25 @@ export function RoomBoard({
     setCards: setAskCards,
   });
   outcomeSelectRef.current = boardAsk.outcome;
+  const outcomeItemRects = continuationOutcome.rects;
+  // 成果の物（引き継いだ札と、元の成果から出した物）。下に台紙を敷き、地図の「成果」の区画にする。
+  const outcomeGroup = useMemo(
+    () => [...continuationAreas, ...outcomeItemRects],
+    [continuationAreas, outcomeItemRects],
+  );
+  const outcomeRim = useMemo(
+    () => (continuationOutcome.outcome ? outcomeRimBounds(outcomeGroup) : null),
+    [continuationOutcome.outcome, outcomeGroup],
+  );
+  // 台紙のすぐ下の次の道の札。使い始めた後も 3 つとも残し、場所を変えない。
+  const pathTags = useMemo(
+    () => (outcomeRim ? nextPathTags(outcomeRim, continuationAreas) : []),
+    [outcomeRim, continuationAreas],
+  );
+  const pathTagRects = useMemo(
+    () => pathTags.map((tag) => tag.bounds),
+    [pathTags],
+  );
   // 元の成果の AI と PRD のカード。
   const continuationGraph = useContinuationGraph({
     originRoomId: continuationOrigin,
@@ -1654,12 +1682,12 @@ export function RoomBoard({
     },
     others: boardAsk.others,
     onGraphPick: boardAsk.onGraphPick,
+    reserved: pathTagRects,
   });
   graphSelectionRef.current = continuationGraph.selection;
   if (graphObstaclesForOutcome.length !== continuationGraph.obstacles.length)
     setGraphObstaclesForOutcome(continuationGraph.obstacles);
   const graphObstacles = continuationGraph.obstacles;
-  const outcomeItemRects = continuationOutcome.rects;
   // 全体を表示と入った直後の表示には、引き継いだ札（とその上の帯）に加えて、元の成果から出した物と PRD の札も入れる。
   const boardFitAreas = useMemo(
     () => [
@@ -1670,31 +1698,10 @@ export function RoomBoard({
     ],
     [continuationAreas, graphObstacles, outcomeItemRects, prdCardBounds],
   );
-  // 成果の物（引き継いだ札と、元の成果から出した物）。下に台紙を敷き、地図の「成果」の区画にする。
-  const outcomeGroup = useMemo(
-    () => [...continuationAreas, ...outcomeItemRects],
-    [continuationAreas, outcomeItemRects],
-  );
-  const outcomeRim = useMemo(
-    () => (continuationOutcome.outcome ? outcomeRimBounds(outcomeGroup) : null),
-    [continuationOutcome.outcome, outcomeGroup],
-  );
   // 画面＝モックアップ。成果に足した画面のカードと、盤面に置いた画面の絵。
   const mockupRects = useMemo(
     () => [...continuationGraph.areas.mockup, ...boardImages.images],
     [continuationGraph.areas.mockup, boardImages.images],
-  );
-  // 台紙のそばの次の道の札。使い始めた後も 3 つとも残し、画面・PRD の札・AI の物に隠れない側へ並べる。
-  const pathTags = useMemo(
-    () =>
-      outcomeRim
-        ? nextPathTags(outcomeRim, [
-            ...mockupRects,
-            ...(prdCardBounds ? [prdCardBounds] : []),
-            ...graphObstacles,
-          ])
-        : [],
-    [outcomeRim, mockupRects, prdCardBounds, graphObstacles],
   );
   const outcomeSettled = continuationOutcome.settled;
   const outcomeInitialFit = useMemo(() => {
@@ -1705,17 +1712,14 @@ export function RoomBoard({
       : null;
     return phoneFit
       ? [phoneFit]
-      : [
-          ...continuationAreas,
-          ...outcomeItemRects,
-          ...pathTags.map((tag) => tag.bounds),
-        ];
+      : [...continuationAreas, ...outcomeItemRects, ...pathTagRects];
   }, [
     continuationOrigin,
     outcomeSettled,
     continuationAreas,
     outcomeItemRects,
     pathTags,
+    pathTagRects,
     isPhoneBoard,
   ]);
   const outcomeBoardOpening = useOutcomeBoardOpening({
@@ -1940,27 +1944,6 @@ export function RoomBoard({
   const freeBoardPhase = roomState.phase.kind === "free";
   const { boardScrollerRef, camera: boardCamera } = boardInteractions;
   const boardLiveCamera = boardInteractions.liveCamera;
-  const handleAddPrivateNote = useCallback(
-    (content?: string): string | null => {
-      const viewport = boardScrollerRef.current;
-      if (!freeBoardPhase || !viewport) return requestAddNote(content);
-      const rect = viewport.getBoundingClientRect();
-      const area = freeBoardPlacementArea({
-        size: { width: rect.width, height: rect.height },
-        insets: getBoardFitInsets(viewport),
-        camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
-      });
-      return requestAddNote(content, area ?? undefined);
-    },
-    [
-      boardCamera,
-      boardLiveCamera,
-      boardScrollerRef,
-      freeBoardPhase,
-      requestAddNote,
-    ],
-  );
-
   // フリーボードの画面のカード（ADR 0046）。貼った・落とした・選んだ画面を、見えている所の空きに置く。
   const imageBoardEnabled =
     freeBoardPhase &&
@@ -1989,7 +1972,7 @@ export function RoomBoard({
       ...graphObstacles,
       ...outcomeItemRects,
       // 次の道の札の上に、画面や PRD の札を置かない（札が隠れて押せなくなる）。
-      ...pathTags.map((tag) => tag.bounds),
+      ...pathTagRects,
     ],
     [
       notes.notes,
@@ -1998,7 +1981,42 @@ export function RoomBoard({
       prdCardBounds,
       graphObstacles,
       outcomeItemRects,
-      pathTags,
+      pathTagRects,
+    ],
+  );
+  const handleAddPrivateNote = useCallback(
+    (content?: string): string | null => {
+      const viewport = boardScrollerRef.current;
+      if (!freeBoardPhase || !viewport) return requestAddNote(content);
+      const rect = viewport.getBoundingClientRect();
+      const area = freeBoardPlacementArea({
+        size: { width: rect.width, height: rect.height },
+        insets: getBoardFitInsets(viewport),
+        camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
+      });
+      if (!area) return requestAddNote(content);
+      // 成果の盤面では、台紙と次の道の札の上に出さない（札が隠れて押せなくなる）。
+      const height = getNoteHeight(content ?? "", NOTE_DEFAULT_FONT_SIZE);
+      return requestAddNote(
+        content,
+        nextPathClearArea(
+          area,
+          outcomeRim,
+          pathTagRects,
+          { width: NOTE_WIDTH, height },
+          boardImageObstacles(),
+        ),
+      );
+    },
+    [
+      boardCamera,
+      boardLiveCamera,
+      boardScrollerRef,
+      freeBoardPhase,
+      requestAddNote,
+      outcomeRim,
+      pathTagRects,
+      boardImageObstacles,
     ],
   );
   const placeBoardImageSources = useCallback(
@@ -2012,7 +2030,25 @@ export function RoomBoard({
         camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
       });
       if (!area) return;
-      void addBoardImages(sources, area, boardImageObstacles(), via);
+      const obstacles = boardImageObstacles();
+      void addBoardImages(
+        sources,
+        (sizes) => {
+          // 成果で見えている所がいっぱいなら、成果のとなりに置き、貼った本人の画面だけをそこへ寄せる。
+          const spot = outcomeImageArea(
+            sizes,
+            area,
+            outcomeRim ? [outcomeRim, ...pathTagRects] : [],
+            mockupRects,
+            obstacles,
+            isPhoneBoard,
+          );
+          if (spot !== area) onRevealBounds?.(spot, BOARD_AREA_PADDING);
+          return spot;
+        },
+        obstacles,
+        via,
+      );
     },
     [
       addBoardImages,
@@ -2020,6 +2056,11 @@ export function RoomBoard({
       boardLiveCamera,
       boardScrollerRef,
       boardImageObstacles,
+      isPhoneBoard,
+      mockupRects,
+      onRevealBounds,
+      outcomeRim,
+      pathTagRects,
     ],
   );
   const { reject: rejectBoardImage } = boardImages;
@@ -2084,13 +2125,20 @@ export function RoomBoard({
       // 右の欄は 1 つなので、横に並べるときは画面の指示の欄を閉じる。
       if (next === "side") stitchPrompt.setOpen(false);
       // 盤面で開くときは、札の頭が読める倍率（100% まで）で札の所へ寄る。盤面全体を小さく見ていても読める。
-      if (next === "board" && prdCardHead) {
+      // スマホは全画面を閉じるだけなので、押す前に見ていた所を動かさない（地図も無く、戻る道が無い）。
+      if (next === "board" && prdCardHead && !isPhoneBoard) {
         if (fitPrdBounds) fitPrdBounds(prdCardHead, { smooth: true });
         else revealPrdCard(prdCardHead);
       }
       setPrdView(next);
     },
-    [stitchPrompt.setOpen, prdCardHead, revealPrdCard, fitPrdBounds],
+    [
+      stitchPrompt.setOpen,
+      prdCardHead,
+      isPhoneBoard,
+      revealPrdCard,
+      fitPrdBounds,
+    ],
   );
   // 置いた札（または、ほかの人が先に置いていた札）が届いたら、札の頭が丸ごと見える所へ寄る。
   // 区画へ寄る途中の倍率のまま中央へ動かすと、札が画面の端で切れる。
@@ -2101,10 +2149,10 @@ export function RoomBoard({
     else revealPrdCard(prdCardHead);
   }, [prdCardHead, revealPrdCard, fitPrdBounds]);
   const pressPrdTool = useCallback(() => {
-    // スマホ縦は盤面の札が小さいので、そのまま全画面で開く。
+    // スマホ縦は盤面の札が小さいので、そのまま全画面で開く。盤面は動かさず、閉じたら押す前の見え方に戻る。
     if (isPhoneBoard) setPrdView("full");
     if (prdCardHead) {
-      revealPrdCard(prdCardHead);
+      if (!isPhoneBoard) revealPrdCard(prdCardHead);
       return;
     }
     const viewport = boardScrollerRef.current;
@@ -2123,7 +2171,7 @@ export function RoomBoard({
       boardImageObstacles(),
     );
     if (!spot) return;
-    prdRevealPending.current = true;
+    prdRevealPending.current = !isPhoneBoard;
     send({
       type: "prd-card:place",
       x: Math.round(spot.x),
@@ -2152,14 +2200,14 @@ export function RoomBoard({
   const boardMapAreas = useMemo(
     () =>
       boardAreas({
-        outcome: [...outcomeGroup, ...pathTags.map((tag) => tag.bounds)],
+        outcome: [...outcomeGroup, ...pathTagRects],
         mockup: mockupRects,
         ai: continuationGraph.areas.ai,
         prd: prdCardBounds ? [prdCardBounds] : [],
       }),
     [
       outcomeGroup,
-      pathTags,
+      pathTagRects,
       mockupRects,
       continuationGraph.areas.ai,
       prdCardBounds,
@@ -2303,12 +2351,18 @@ export function RoomBoard({
     const area = boardMapAreas.find((item) => item.key === key);
     setVisitedEmptyArea(null);
     if (key === "mockup") {
-      if (area) setAreaFitAfterPanel(areaFitBounds(area.bounds, pathTags));
+      // 依頼文は決めた事を見ながら書くので、欄の横に成果と道の札を残す。展示のデモだけは、絵を置く所へ移る。
+      // スマホは欄が下から重なるだけなので盤面を動かさない（閉じたら押す前の見え方に戻る）。
+      const beside = demoTheme
+        ? area?.bounds
+        : unionBounds([...(outcomeRim ? [outcomeRim] : []), ...pathTagRects]);
+      if (beside && (demoTheme || !isPhoneBoard)) setAreaFitAfterPanel(beside);
       startMockup(area?.bounds);
       return;
     }
-    if (area)
-      fitBoardBounds?.(areaFitBounds(area.bounds, pathTags), { smooth: true });
+    // 別の道へ進んだら、画面案の依頼文の欄は閉じる（書きかけは下書きに残る）。
+    stitchPrompt.setOpen(false);
+    if (area && !isPhoneBoard) fitBoardBounds?.(area.bounds, { smooth: true });
     if (prdCard || !area) {
       pressPrdTool();
       return;
@@ -2321,7 +2375,7 @@ export function RoomBoard({
       area.bounds,
       boardImageObstacles(),
     );
-    prdRevealPending.current = true;
+    prdRevealPending.current = !isPhoneBoard;
     send({
       type: "prd-card:place",
       x: Math.round(spot?.x ?? area.bounds.x + BOARD_AREA_PADDING),
@@ -2337,9 +2391,7 @@ export function RoomBoard({
         liveCamera={boardLiveCamera}
         getViewportSize={getBoardViewportSize}
         onAreaSelect={(area) => {
-          fitBoardBounds?.(areaFitBounds(area.bounds, pathTags), {
-            smooth: true,
-          });
+          fitBoardBounds?.(area.bounds, { smooth: true });
           setVisitedEmptyArea(
             area.empty && area.key !== "outcome" ? area.key : null,
           );

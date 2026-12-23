@@ -164,7 +164,11 @@ export function NextPathTags({
             // 持って帰るはブラウザの中で済むので、つながっていなくても押せる。
             disabled={disabled && key !== "take"}
             data-next-path={key}
-            className={cn(BOARD_TAG_CLASS, "whitespace-nowrap")}
+            className={cn(
+              BOARD_TAG_CLASS,
+              // 台紙の幅を 3 つで分けるので、絵を字の上に置いて字を大きく保つ。
+              "flex-col justify-center gap-1 whitespace-nowrap px-1 text-xl [&:lang(en)]:text-lg",
+            )}
             style={{
               left: bounds.x,
               top: bounds.y,
