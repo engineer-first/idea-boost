@@ -2,10 +2,10 @@
 // 顔の透過画像と色を分け、
 // 誰の付箋かをメンバー一覧と対応付けられるようにする。
 //
-// サイズは prop で変更できるが、RoomMembers 側では 36px 固定で使う前提。
+// サイズは prop で変更できるが、一覧側では 36px 固定で使う前提。
 // 「あなた」マーカーは isMe で枠線（ring）として表現する。
 // ホバー時の名前表示は Radix Tooltip で行う。
-// TooltipProvider は一覧側（RoomMembers）に 1 つ置き、ここでは Tooltip のみ。
+// TooltipProvider は一覧側に 1 つ置き、ここでは Tooltip のみ。
 
 import { Check, WifiOff } from "lucide-react";
 import Image from "next/image";

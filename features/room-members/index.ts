@@ -5,7 +5,3 @@ export { NOTE_COLOR_NAMES, NOTE_COLOR_STYLES } from "./logic/note-color";
 export { MemberAvatar } from "./molecules/member-avatar";
 export { MemberColorChip } from "./molecules/member-color-chip";
 export { MemberSelection } from "./molecules/member-selection";
-export {
-  ROOM_MEMBERS_MAX_VISIBLE,
-  RoomMembers,
-} from "./organisms/room-members";
