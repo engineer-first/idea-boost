@@ -3463,6 +3463,10 @@ export function RoomBoard({
         />
       ) : null}
       {outcomePublished || outcomeBoardOpening ? outcomeOpening : null}
+      {/* 読み上げは要素が先にある時だけ効くので、文が無い間も置いておく。 */}
+      <p aria-live="polite" className="sr-only">
+        {roomState.advanceNoticeAnnouncement}
+      </p>
       {/* スマホ縦は決め直すたびに広がるお祝いを出さず、はんこだけにする（案 B）。 */}
       {celebration && !isPhoneBoard ? (
         <DecisionCelebration

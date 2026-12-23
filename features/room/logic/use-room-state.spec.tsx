@@ -19,6 +19,7 @@ import {
   buildMembers,
 } from "@/contracts/room-protocol.fixture";
 import { useRoomState } from "./use-room-state";
+import { mockPhoneWidth } from "./use-wide-board.fixture";
 
 describe("useRoomState", () => {
   beforeEach(() => {
@@ -521,6 +522,107 @@ describe("useRoomState の計測", () => {
     expect(captureAnalyticsEvent).toHaveBeenCalledExactlyOnceWith(
       "room_completed",
       { members: "5-8" },
+    );
+  });
+});
+
+describe("予告が「まって！」で止まった知らせ", () => {
+  const notice = {
+    noticeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    phaseRevision: 0,
+    trigger: "member" as const,
+    initiatorUserId: "22222222-2222-4222-8222-222222222222",
+    endsAt: 5_000,
+  };
+
+  function setup() {
+    toast.mockReset();
+    const { result } = renderHook(() =>
+      useRoomState({ initialMembers: [], initialPhase: buildPhaseStep(1) }),
+    );
+    const start = () =>
+      act(() =>
+        result.current.applyMessage({
+          type: "phase:notice",
+          notice,
+          serverNow: 0,
+        }),
+      );
+    const end = (reason: "held" | "withdrawn" | "unmet") =>
+      act(() =>
+        result.current.applyMessage({
+          type: "phase:notice",
+          notice: null,
+          reason,
+          serverNow: 0,
+        }),
+      );
+    return { result, start, end };
+  }
+
+  it.each([
+    ["withdrawn", "進むのをやめました"],
+    ["held", "「まって！」が押されました"],
+  ] as const)(
+    "スマホ縦では %s のトーストを出さず、読み上げの文だけを持つ",
+    (reason, text) => {
+      mockPhoneWidth();
+      const { result, start, end } = setup();
+      start();
+      end(reason);
+      expect(toast).not.toHaveBeenCalled();
+      expect(result.current.advanceNoticeAnnouncement).toBe(text);
+      // 次の予告で空に戻し、同じ文でももう一度読み上げられるようにする。
+      start();
+      expect(result.current.advanceNoticeAnnouncement).toBe("");
+    },
+  );
+
+  it.each([
+    ["withdrawn", "進むのをやめました"],
+    ["held", "「まって！」が押されました"],
+  ] as const)(
+    "広い画面では %s を今までどおりトーストで出す",
+    (reason, text) => {
+      const { result, start, end } = setup();
+      start();
+      end(reason);
+      expect(toast).toHaveBeenCalledExactlyOnceWith(text, expect.anything());
+      expect(result.current.advanceNoticeAnnouncement).toBe("");
+    },
+  );
+
+  it("予告が再接続の snapshot から始まっても、前の読み上げの文を空に戻す", () => {
+    mockPhoneWidth();
+    const { result, start, end } = setup();
+    start();
+    end("held");
+    act(() =>
+      result.current.applyMessage({
+        type: "snapshot",
+        phaseRevision: 0,
+        notes: [],
+        members: [],
+        completedVoterIds: [],
+        phase: buildPhaseStep(1),
+        decision: null,
+        carryovers: [],
+        timer: { status: "idle" },
+        advanceNotice: notice,
+        serverNow: 0,
+      }),
+    );
+    expect(result.current.advanceNoticeAnnouncement).toBe("");
+  });
+
+  it("条件を満たさなくなって止まったときは、スマホ縦でも理由をトーストで出す", () => {
+    mockPhoneWidth();
+    const { start, end } = setup();
+    start();
+    end("unmet");
+    expect(toast).toHaveBeenCalledExactlyOnceWith(
+      "進める条件を満たさなくなったので、進むのをやめました",
+      expect.anything(),
     );
   });
 });

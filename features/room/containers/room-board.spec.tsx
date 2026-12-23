@@ -5327,6 +5327,36 @@ describe("保存待ちを伴わない工程進行", () => {
     expect(next).not.toHaveAttribute("data-emphasized");
   });
 
+  it("スマホ縦では、止まったことを見た目に出さず読み上げだけで知らせる", () => {
+    mockPhoneWidth();
+    const { socket } = connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(1),
+    });
+    act(() =>
+      socket.simulateServerMessage({
+        type: "phase:notice",
+        notice: NOTICE,
+        serverNow: Date.now(),
+      }),
+    );
+    // 読み上げは、空の要素が先にあって後から文が入った時だけ効く。
+    const emptyRegions = [
+      ...document.querySelectorAll<HTMLElement>(
+        'p.sr-only[aria-live="polite"]:empty',
+      ),
+    ];
+    act(() =>
+      socket.simulateServerMessage({
+        type: "phase:notice",
+        notice: null,
+        reason: "withdrawn",
+        serverNow: Date.now(),
+      }),
+    );
+    expect(notifyMocks.advanceNoticeWithdrawn).not.toHaveBeenCalled();
+    expect(emptyRegions).toContain(screen.getByText("進むのをやめました"));
+  });
+
   it("ほかの人の予告を「まって！」で止めると phase:hold を送り、止まった後は自分の「次のステップへ」を光らせる", () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(1),

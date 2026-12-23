@@ -34,14 +34,15 @@ function subscribePhone(onChange: () => void): () => void {
   return () => query.removeEventListener("change", onChange);
 }
 
-function getPhoneSnapshot(): boolean {
+/** 今スマホ縦の幅か。届いた時に 1 度だけ見る所で使い、描画では usePhoneBoard を使う。 */
+export function isPhoneBoardNow(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
   return window.matchMedia(PHONE_BOARD_QUERY).matches;
 }
 
 /** スマホ縦の幅か。判定できない環境（サーバー描画など）は広い画面として扱う。 */
 export function usePhoneBoard(): boolean {
-  return useSyncExternalStore(subscribePhone, getPhoneSnapshot, () => false);
+  return useSyncExternalStore(subscribePhone, isPhoneBoardNow, () => false);
 }
 
 // 共有の発表者の案内（「あなたの順番です」）がボードの上に見える幅。
