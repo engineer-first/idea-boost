@@ -40,6 +40,8 @@ test.skipIf(!includeMobile)(
     );
     const outcome = page.getByTestId("room-outcome-view");
     await outcome.waitFor();
+    // スクロールの後にフォントが差し替わると、折り返しが変わって末尾の位置がずれる。
+    await page.evaluate(() => document.fonts.ready);
     const idea = outcome.locator('[data-note-id="outcome-idea"]');
     const ideaParagraph = idea.locator("p");
     const ideaContent = await ideaParagraph.evaluate((element) => {
