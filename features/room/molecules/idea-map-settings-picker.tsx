@@ -66,16 +66,11 @@ export function IdeaMapSettingsPicker({
         aria-label={t("open", { y: current.y, x: current.x })}
         data-testid="idea-map-settings-trigger"
       >
-        <span aria-hidden="true" className={styles.axisMark}>
-          ↑
-        </span>
-        <span className={styles.axisName}>{current.y}</span>
-        <span aria-hidden="true" className={styles.times}>
-          ×
-        </span>
-        <span aria-hidden="true" className={styles.axisMark}>
-          →
-        </span>
+        {/* 見えている文字を aria-label とそろえるための空白。flex の中なので見た目には出ない。 */}
+        <span className={styles.axisMark}>↑</span>{" "}
+        <span className={styles.axisName}>{current.y}</span>{" "}
+        <span className={styles.times}>×</span>{" "}
+        <span className={styles.axisMark}>→</span>{" "}
         <span className={styles.axisName}>{current.x}</span>
         <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
       </PopoverTrigger>

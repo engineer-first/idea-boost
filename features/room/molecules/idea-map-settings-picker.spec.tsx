@@ -36,6 +36,18 @@ describe("2軸マップの設定を選ぶ", () => {
     ).toBeInTheDocument();
   });
 
+  it("入口の読み上げ名は、見えている文字を矢印も含めて見える順で含む", () => {
+    setup();
+    // axe の label-content-name-mismatch（WCAG 2.5.3）は、名前の括弧書き（全角も）を
+    // 除いてから見えている文字と比べる。括弧の中に入れると含まれない扱いになる。
+    const trigger = screen.getByTestId("idea-map-settings-trigger");
+    const visible = (trigger.textContent ?? "").replace(/\s+/g, " ").trim();
+    expect(visible).toBe("↑ 価値 × → 実現のしやすさ");
+    expect(trigger).toHaveAccessibleName(
+      `2軸の軸と背景を変える、いま：${visible}`,
+    );
+  });
+
   it("候補を押すと、背景はそのままで軸の名前を送る", async () => {
     const { onChange, user } = setup({ axisLabels: null, background: "plain" });
     await user.click(screen.getByRole("button", { name: /価値/ }));
