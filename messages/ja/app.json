@@ -182,8 +182,6 @@
   "invite": {
     "retry": "もう一度読み込む",
     "home": "ホームへ戻る",
-    "codeLabel": "招待コード",
-    "loading": "招待を確認しています",
     "invalidHeading": "招待コードの形式が正しくありません",
     "invalidDescription": "招待コードは英数字6桁です。届いたリンクやコードを確認してください。",
     "notFoundHeading": "招待されたルームが見つかりません",
@@ -230,7 +228,6 @@
     "notFoundDescription": "URLが間違っているか、ページが移動・削除された可能性があります。",
     "errorHeading": "ページを表示できませんでした",
     "errorDescription": "時間をおいて、もう一度お試しください。",
-    "notFoundTitle": "ページが見つかりません | Idea Boost",
     "errorTitle": "ページを表示できません | Idea Boost",
     "top": "トップへ戻る",
     "back": "前の画面へ戻る"
@@ -269,9 +266,6 @@
     "doStep": "やることをやったら",
     "pressNext": "を押して次へ",
     "total": "{phases}フェーズ・約{minutes}分",
-    "phase1": "課題整理",
-    "phase2": "問いの整理",
-    "phase3": "アイデア決定",
     "flowTitle": "全体の流れ",
     "minuteSuffix": "分",
     "minutesLabel": "{step}の時間（分）",
@@ -490,12 +484,6 @@
     "kind": "考えるヒントの種類",
     "write": "書き出し",
     "expand": "発想を広げる",
-    "example": "例：問い → アイデア",
-    "question": "問い",
-    "idea": "アイデア",
-    "selectWrite": "書き出しを選ぶ",
-    "otherOpen": "ほかの考え方を見る",
-    "otherClose": "ほかの考え方を閉じる",
     "open": "開く",
     "close": "閉じる"
   },
@@ -523,7 +511,6 @@
     "nextStep": "{number} {name}",
     "runoffStep": "決選投票",
     "completeStep": "アイデアの完成",
-    "secondsLeft": "あと{seconds}秒",
     "hold": "まって！",
     "extend": "＋1分",
     "extensionUsed": "延長は使いました。このまま進みます。",
@@ -575,9 +562,7 @@
     "modeTitle": "決定するモード",
     "cancel": "選択をキャンセル",
     "cancelLabel": "キャンセル",
-    "chooseNote": "決定する{target}を選ぶ",
-    "sheetLabel": "採用する{target}",
-    "decide": "これに決める"
+    "chooseNote": "決定する{target}を選ぶ"
   },
   "boardStickyNote": {
     "undo": "確定を取り消す",
@@ -592,7 +577,6 @@
     "noContent": "内容なし",
     "restore": "戻す",
     "exclude": "除外",
-    "processing": "処理中…",
     "candidateActions": "付箋の候補操作",
     "excluded": "除外済み",
     "placeholder": "メモを入力...",
@@ -604,7 +588,6 @@
   },
   "boardVote": {
     "palette": "投票パレット",
-    "target": "投票対象は現在のフェーズの個々の付箋です。",
     "withdrawal": "付箋に貼った自分のシールを投票パレットへ戻すと、その1票を取り消せます。",
     "kinds": "使用するシールの種類",
     "connecting": "接続待ち",
@@ -614,12 +597,7 @@
     "place": "選んで貼る",
     "withdraw": "押すと、この種類の自分の最新の1票を取り消します。",
     "labelSubjective": "主観",
-    "labelObjective": "客観",
-    "stickerSubjective": "イチオシ！",
-    "stickerObjectiveProblem": "いいね",
-    "stickerObjectiveIdea": "需要ありそう",
-    "criterionSubjective": "激しく共感する、取り組みたい",
-    "criterionObjective": "自分以外の人にも価値がありそう"
+    "labelObjective": "客観"
   },
   "notifications": {
     "removedFromRoom": "ほかの参加者にルームから外されました",
@@ -1134,7 +1112,6 @@
     "answer": "回答",
     "mine": "あなた",
     "merged": "{count} 枚から",
-    "selected": "選んだカード",
     "from": "{cards} の先に書く",
     "kind": "種類",
     "kinds": {
@@ -1162,7 +1139,6 @@
     "waitingOthers": "置いた人の AI の回答を待っています。",
     "signIn": "Google でログインして実行",
     "readAll": "全文を読む",
-    "close": "閉じる",
     "model": "{model} の回答",
     "canvasLabel": "カードのキャンバス",
     "after": "{cards} から",
@@ -1405,7 +1381,6 @@
   },
   "freeBoardSession": {
     "label": "タイマー・投票・決定",
-    "short": "タイマー・投票・決定",
     "grouping": "グループ分け",
     "groupingStart": "グループ分けを始める",
     "groupingEnd": "グループ分けをやめる",
@@ -1568,9 +1543,6 @@
     "sendFailed": "送信できませんでした。接続を確認して、もう一度切り替えてください。",
     "resultUnknown": "結果を確認できませんでした。現在の状態を確認して、もう一度切り替えてください。"
   },
-  "boardDecide": {
-    "selectChallenge": "この付箋を取り組む課題に決定"
-  },
   "boardMoveHistory": {
     "label": "付箋の移動履歴",
     "description": "本人の付箋の移動と、フリーボードで消した付箋を元に戻します。本文編集中は通常の文字入力の取り消しです。",
@@ -1623,7 +1595,6 @@
   "boardCanvas": {
     "toolsLabel": "道具",
     "canvasControls": "キャンバス表示操作",
-    "moveHistoryControls": "付箋の移動履歴",
     "navigationDescription": "方向キーで視野を移動、PageUp・PageDownで上下に読む。視野とズームの変更は自分だけの表示です",
     "zoomDescription": "ズームの変更は自分だけの表示です",
     "selectTool": "選択ツール",
@@ -1737,8 +1708,6 @@
   "boardMap": {
     "ariaLabel": "価値と実現のしやすさの2軸マップ",
     "title": "解決策の位置付け",
-    "value": "価値",
-    "feasibility": "実現のしやすさ",
     "low": "低",
     "high": "高",
     "feasibilityLow": "しにくい",
@@ -1772,8 +1741,6 @@
     "collapsePerspectives": "ほかの観点を閉じる",
     "showPerspectives": "ほかの観点を見る（{count}）",
     "description": "気になる観点を1つ選び、決定した問いに当てはめよう。浮かんだ方法は付箋に書こう。",
-    "close": "発想支援を閉じる",
-    "open": "発想支援を開く",
     "methods": {
       "osborn": {
         "label": "オズボーン",
@@ -1893,11 +1860,7 @@
     "nameWithVisibleStatus": "{name}、{status}",
     "votingComplete": "投票完了",
     "unnamed": "名前未設定",
-    "participants": "参加者",
-    "editName": "{name}：表示名を変更",
     "removeFromRoom": "{name}：ルームから外す",
-    "others": "他 {count}人",
-    "otherMembers": "他のメンバー",
     "noteColor": "付箋の色：{color}"
   },
   "inviteActions": {
@@ -2170,8 +2133,7 @@
     "markdownLabel": "まとめマップの Markdown",
     "decided": {
       "issue": "決定した課題",
-      "hmw": "決定した問い",
-      "idea": "採用したアイデア"
+      "hmw": "決定した問い"
     },
     "others": {
       "issue": "ほかに出た課題",

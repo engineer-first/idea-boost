@@ -2,7 +2,6 @@ export type RouteStatusKind = "not_found" | "error";
 
 export const routeStatusCopy = {
   not_found: {
-    title: "ページが見つかりません | Idea Boost",
     heading: "ページが見つかりません",
     description:
       "URLが間違っているか、ページが移動・削除された可能性があります。",
@@ -14,7 +13,7 @@ export const routeStatusCopy = {
   },
 } as const satisfies Record<
   RouteStatusKind,
-  { title: string; heading: string; description: string }
+  { title?: string; heading: string; description: string }
 >;
 
 export const routeStatusActionCopy = {
@@ -29,7 +28,6 @@ export const routeStatusMessagesJa = {
   notFoundDescription: routeStatusCopy.not_found.description,
   errorHeading: routeStatusCopy.error.heading,
   errorDescription: routeStatusCopy.error.description,
-  notFoundTitle: routeStatusCopy.not_found.title,
   errorTitle: routeStatusCopy.error.title,
   top: routeStatusActionCopy.topLabel,
   back: routeStatusActionCopy.backLabel,

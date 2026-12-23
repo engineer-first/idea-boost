@@ -182,8 +182,6 @@
   "invite": {
     "retry": "Reload invitation",
     "home": "Back to home",
-    "codeLabel": "Invitation code",
-    "loading": "Checking invitation",
     "invalidHeading": "Invalid invitation code",
     "invalidDescription": "Invitation codes contain six letters or numbers. Check the link or code you received.",
     "notFoundHeading": "Invited room not found",
@@ -230,7 +228,6 @@
     "notFoundDescription": "The URL may be incorrect, or the page may have moved or been deleted.",
     "errorHeading": "We couldn't display this page",
     "errorDescription": "Please try again in a moment.",
-    "notFoundTitle": "Page not found | Idea Boost",
     "errorTitle": "Unable to display page | Idea Boost",
     "top": "Back to home",
     "back": "Go back"
@@ -269,9 +266,6 @@
     "doStep": "Do the task, then press",
     "pressNext": "to move on",
     "total": "{phases, plural, one {# phase} other {# phases}} · about {minutes} min",
-    "phase1": "Frame the problem",
-    "phase2": "Frame the question",
-    "phase3": "Choose an idea",
     "flowTitle": "Overall flow",
     "minuteSuffix": " min",
     "minutesLabel": "Minutes for {step}",
@@ -490,12 +484,6 @@
     "kind": "Types of thinking prompts",
     "write": "Write ideas",
     "expand": "Explore further",
-    "example": "Example: Question → Idea",
-    "question": "Question",
-    "idea": "Idea",
-    "selectWrite": "Choose a prompt",
-    "otherOpen": "Show more ways to think",
-    "otherClose": "Hide more ways to think",
     "open": "open",
     "close": "close"
   },
@@ -523,7 +511,6 @@
     "nextStep": "{number} {name}",
     "runoffStep": "Runoff vote",
     "completeStep": "Your idea is done",
-    "secondsLeft": "{seconds} seconds left",
     "hold": "Wait!",
     "extend": "+1 min",
     "extensionUsed": "The extra minute has been used. Moving on.",
@@ -575,9 +562,7 @@
     "modeTitle": "Decide mode",
     "cancel": "Cancel selection",
     "cancelLabel": "Cancel",
-    "chooseNote": "Choose the {target} to decide",
-    "sheetLabel": "{target} to adopt",
-    "decide": "Choose this"
+    "chooseNote": "Choose the {target} to decide"
   },
   "boardStickyNote": {
     "undo": "Undo this decision",
@@ -592,7 +577,6 @@
     "noContent": "No content",
     "restore": "Restore",
     "exclude": "Exclude",
-    "processing": "Processing…",
     "candidateActions": "Sticky note candidate actions",
     "excluded": "Excluded",
     "placeholder": "Write a note...",
@@ -604,7 +588,6 @@
   },
   "boardVote": {
     "palette": "Voting palette",
-    "target": "Vote on individual notes in the current phase.",
     "withdrawal": "Return one of your stickers to the voting palette to withdraw that vote.",
     "kinds": "Choose a sticker type",
     "connecting": "Connecting",
@@ -614,12 +597,7 @@
     "place": "Select to place",
     "withdraw": "Select to withdraw your most recent vote of this type.",
     "labelSubjective": "Personal choice",
-    "labelObjective": "Potential value",
-    "stickerSubjective": "Top pick!",
-    "stickerObjectiveProblem": "Like",
-    "stickerObjectiveIdea": "High potential",
-    "criterionSubjective": "I strongly relate to this and want to work on it",
-    "criterionObjective": "It could bring value to people beyond me"
+    "labelObjective": "Potential value"
   },
   "notifications": {
     "removedFromRoom": "You were removed from the room by another participant",
@@ -1368,7 +1346,6 @@
     "answer": "Answer",
     "mine": "You",
     "merged": "From {count} cards",
-    "selected": "Selected cards",
     "from": "Continue from {cards}",
     "kind": "Type",
     "kinds": {
@@ -1396,7 +1373,6 @@
     "waitingOthers": "Waiting for the AI of the person who placed it.",
     "signIn": "Sign in with Google to run",
     "readAll": "Read all",
-    "close": "Close",
     "model": "Answer by {model}",
     "canvasLabel": "Card canvas",
     "after": "After {cards}",
@@ -1639,7 +1615,6 @@
   },
   "freeBoardSession": {
     "label": "Timer, voting and decision",
-    "short": "Timer · Vote · Decide",
     "grouping": "Grouping",
     "groupingStart": "Start grouping",
     "groupingEnd": "Stop grouping",
@@ -1802,9 +1777,6 @@
     "sendFailed": "Couldn't send. Check your connection and try again.",
     "resultUnknown": "Couldn't confirm the result. Check the current state and try again."
   },
-  "boardDecide": {
-    "selectChallenge": "Select this note as the challenge"
-  },
   "boardMoveHistory": {
     "label": "Note movement history",
     "description": "Undo your own note moves and, on the free board, notes you deleted. While editing note text, the shortcut undoes text input instead.",
@@ -1857,7 +1829,6 @@
   "boardCanvas": {
     "toolsLabel": "Tools",
     "canvasControls": "Canvas view controls",
-    "moveHistoryControls": "Sticky note move history",
     "navigationDescription": "Use the arrow keys to pan the canvas and Page Up/Page Down to scroll vertically. Canvas position and zoom are visible only to you.",
     "zoomDescription": "Zoom changes are visible only to you.",
     "selectTool": "Select tool",
@@ -1971,8 +1942,6 @@
   "boardMap": {
     "ariaLabel": "Value and feasibility map",
     "title": "Solution positioning",
-    "value": "Value",
-    "feasibility": "Feasibility",
     "low": "Low",
     "high": "High",
     "feasibilityLow": "Harder",
@@ -2006,8 +1975,6 @@
     "collapsePerspectives": "Hide other perspectives",
     "showPerspectives": "Show more perspectives ({count})",
     "description": "Choose one perspective that interests you and apply it to the question you decided on. Write any ideas that come to mind on sticky notes.",
-    "close": "Close inspiration tools",
-    "open": "Open inspiration tools",
     "methods": {
       "osborn": {
         "label": "Osborn",
@@ -2127,11 +2094,7 @@
     "nameWithVisibleStatus": "{name}, {status}",
     "votingComplete": "Voting complete",
     "unnamed": "No name set",
-    "participants": "Participants",
-    "editName": "{name}: change display name",
     "removeFromRoom": "{name}: remove from room",
-    "others": "{count} more",
-    "otherMembers": "Other participants",
     "noteColor": "Note color: {color}"
   },
   "inviteActions": {
@@ -2404,8 +2367,7 @@
     "markdownLabel": "Summary map in Markdown",
     "decided": {
       "issue": "Selected challenge",
-      "hmw": "Selected question",
-      "idea": "Selected idea"
+      "hmw": "Selected question"
     },
     "others": {
       "issue": "Other challenges",
