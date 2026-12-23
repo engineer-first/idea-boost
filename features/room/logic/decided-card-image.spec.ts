@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickMosaicNotes, wrapWords } from "./decided-card-image";
+import { stampColor, wrapWords } from "./decided-card-image";
 
 // 1 文字を 10 として測る。
 const context = {
@@ -33,20 +33,11 @@ describe("wrapWords", () => {
   });
 });
 
-describe("pickMosaicNotes", () => {
-  const notes = (count: number, decided: number) =>
-    Array.from({ length: count }, (_, index) => ({
-      color: "#FFE86D",
-      decided: index === decided,
-    }));
-
-  it("入りきらない枚数でも、決めた 1 枚を必ず残す", () => {
-    const picked = pickMosaicNotes(notes(80, 70));
-    expect(picked).toHaveLength(30);
-    expect(picked.filter((note) => note.decided)).toHaveLength(1);
-  });
-
-  it("入る枚数ならそのまま並べる", () => {
-    expect(pickMosaicNotes(notes(5, 2))).toHaveLength(5);
+describe("stampColor", () => {
+  it("青が沈む付箋の色では濃い紺にし、読める色では青のままにする", () => {
+    expect(stampColor("#FFE86D")).toBe("#035EDE");
+    expect(stampColor("#DAEBFE")).toBe("#035EDE");
+    expect(stampColor("#86B4F9")).toBe("#1E3A8A");
+    expect(stampColor("#B8ACFB")).toBe("#1E3A8A");
   });
 });

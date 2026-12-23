@@ -12,64 +12,61 @@ export type DecidedCardContent = {
   theme: string | null;
   /** 日付・人数・付箋の枚数の短い文。 */
   meta: readonly string[];
-  /** 盤面にあった付箋の色。決めた 1 枚だけ光らせる。 */
-  notes: readonly { color: string; decided: boolean }[];
+  /** 決めた付箋の色（#RRGGBB）。カードの紙の色にする。 */
+  color: string;
   /** はんこの文字。 */
   stamp: string;
 };
 
-/** landscape：PC・タブレット / portrait：スマホ縦。画面に出す券と外へ出す画像は同じ絵にする。 */
+/** landscape：PC・タブレット / portrait：スマホ縦。画面に出すカードと外へ出す画像は同じ絵にする。 */
 export type DecidedCardShape = "landscape" | "portrait";
-
-const NOTCH = 13;
 
 type CardGeometry = {
   width: number;
   height: number;
-  /** 切り取り線の位置（landscape は左から、portrait は上から）。 */
-  split: number;
-  /** 切り取り線の両端を抜く半円の半径。 */
-  notch: number;
-  /** 外へ出す画像の大きさと、その中の券の倍率。 */
+  /** 外へ出す画像の大きさと、その中のカードの倍率。 */
   image: { width: number; height: number; scale: number };
 };
 
 export const DECIDED_CARD_GEOMETRY: Record<DecidedCardShape, CardGeometry> = {
   landscape: {
-    width: 560,
-    height: 304,
-    split: 381,
-    notch: NOTCH,
+    width: 460,
+    height: 310,
     image: { width: 1200, height: 675, scale: 1.75 },
   },
   portrait: {
-    width: 300,
-    height: 430,
-    split: 290,
-    notch: NOTCH,
-    image: { width: 1080, height: 1350, scale: 2.7 },
+    width: 310,
+    height: 340,
+    image: { width: 1080, height: 1350, scale: 2.8 },
   },
 };
 
 // 画像はページの見た目に左右されないよう、DESIGN.md の値を直接使う。
 const COLORS = {
-  blueTop: "#1C6FF0",
-  blue: "#035EDE",
-  blueBottom: "#0049B4",
-  white: "#FFFFFF",
+  ink: "#121D2F",
+  stamp: "#035EDE",
+  stampDeep: "#1E3A8A",
   backdropTop: "#F1F7FF",
   backdropBottom: "#D7E7FD",
   shadow: "rgba(18, 29, 47, 0.28)",
-  win: "#FFCF4A",
 };
 const PADDING = 28;
-const CORNER = 18;
+const CORNER = 4;
 const SITE_LABEL = "ideaboost.dev";
 
-const GRID = { columns: 6, rows: 5, width: 18, height: 14, gap: 5 };
-const GRID_WIDTH = GRID.columns * (GRID.width + GRID.gap) - GRID.gap;
-const GRID_HEIGHT = GRID.rows * (GRID.height + GRID.gap) - GRID.gap;
-const GRID_LIMIT = GRID.columns * GRID.rows;
+function luminance(hex: string): number {
+  const [red, green, blue] = [1, 3, 5].map((offset) => {
+    const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/** はんこの色。青が紙に沈む色（明るさの差が 3 倍に届かない色）では、濃い紺にする。 */
+export function stampColor(paper: string): string {
+  const contrast = (luminance(paper) + 0.05) / (luminance(COLORS.stamp) + 0.05);
+  return contrast < 3 ? COLORS.stampDeep : COLORS.stamp;
+}
 
 // 行の頭に置かない文字（句読点・閉じ括弧・小書き・長音）と、前の語に付くひらがな（助詞など）。
 const NO_LINE_START =
@@ -148,16 +145,6 @@ function clamp(
   return kept;
 }
 
-/** モザイクに並べる付箋。入りきらない枚数でも、決めた 1 枚は必ず残す。 */
-export function pickMosaicNotes(
-  notes: DecidedCardContent["notes"],
-): DecidedCardContent["notes"] {
-  if (notes.length <= GRID_LIMIT) return notes;
-  const decided = notes.findIndex((note) => note.decided);
-  const kept = notes.slice(0, GRID_LIMIT);
-  return decided >= GRID_LIMIT ? [...kept.slice(0, -1), notes[decided]] : kept;
-}
-
 function drawIdea(
   context: CanvasRenderingContext2D,
   fontFamily: string,
@@ -177,7 +164,7 @@ function drawIdea(
         );
   const themeHeight = theme.length === 0 ? 0 : theme.length * 21 + 8;
   const room = box.bottom - box.top - themeHeight;
-  let size = 32;
+  let size = 52;
   let lines: string[] = [];
   for (; size >= 16; size -= 2) {
     context.font = `900 ${size}px ${fontFamily}`;
@@ -192,73 +179,28 @@ function drawIdea(
     Math.max(1, Math.floor(room / lineHeight)),
     box.width,
   );
-  let y = box.bottom - lines.length * lineHeight;
-  context.fillStyle = COLORS.white;
   for (const [index, line] of lines.entries())
-    context.fillText(line, PADDING, y + index * lineHeight);
-  y -= themeHeight;
+    context.fillText(line, PADDING, box.top + themeHeight + index * lineHeight);
   context.globalAlpha = 0.85;
   context.font = `500 14px ${fontFamily}`;
   for (const [index, line] of theme.entries())
-    context.fillText(line, PADDING, y + index * 21);
+    context.fillText(line, PADDING, box.top + index * 21);
   context.globalAlpha = 1;
-}
-
-function drawMosaic(
-  context: CanvasRenderingContext2D,
-  content: DecidedCardContent,
-  left: number,
-  top: number,
-): void {
-  const notes = pickMosaicNotes(content.notes);
-  const cell = (index: number) => ({
-    x: left + (index % GRID.columns) * (GRID.width + GRID.gap),
-    y: top + Math.floor(index / GRID.columns) * (GRID.height + GRID.gap),
-  });
-  for (const [index, note] of notes.entries()) {
-    if (note.decided) continue;
-    const { x, y } = cell(index);
-    context.globalAlpha = 0.85;
-    context.fillStyle = note.color;
-    drawRoundedRect(context, x, y, GRID.width, GRID.height, 1.5);
-    context.fill();
-  }
-  context.globalAlpha = 1;
-  const decided = notes.findIndex((note) => note.decided);
-  if (decided < 0) return;
-  // 決めた 1 枚だけ、ひと回り大きく光らせる。
-  const { x, y } = cell(decided);
-  context.save();
-  context.shadowColor = COLORS.win;
-  context.shadowBlur = 16;
-  context.fillStyle = COLORS.white;
-  drawRoundedRect(context, x - 4, y - 4, GRID.width + 8, GRID.height + 8, 4);
-  context.fill();
-  context.fill();
-  context.restore();
-  context.fillStyle = COLORS.win;
-  drawRoundedRect(
-    context,
-    x - 1.5,
-    y - 1.5,
-    GRID.width + 3,
-    GRID.height + 3,
-    2,
-  );
-  context.fill();
 }
 
 function drawStamp(
   context: CanvasRenderingContext2D,
   fontFamily: string,
   label: string,
+  color: string,
   x: number,
   y: number,
 ): void {
   context.save();
   context.translate(x, y);
   context.rotate(-0.21);
-  context.strokeStyle = COLORS.white;
+  context.scale(1.25, 1.25);
+  context.strokeStyle = color;
   context.lineWidth = 2.5;
   context.beginPath();
   context.arc(0, 0, 29, 0, Math.PI * 2);
@@ -267,7 +209,7 @@ function drawStamp(
   context.beginPath();
   context.arc(0, 0, 24, 0, Math.PI * 2);
   context.stroke();
-  context.fillStyle = COLORS.white;
+  context.fillStyle = color;
   context.textAlign = "center";
   context.textBaseline = "middle";
   let size = 17;
@@ -277,103 +219,50 @@ function drawStamp(
   context.restore();
 }
 
-/** 券を (0, 0) から等倍で描く。倍率は呼び出し側が scale で決める。 */
+/** 決めた付箋を (0, 0) から等倍で描く。倍率は呼び出し側が scale で決める。 */
 export function drawDecidedCard(
   context: CanvasRenderingContext2D,
   fontFamily: string,
   content: DecidedCardContent,
   shape: DecidedCardShape,
 ): void {
-  const { width, height, split } = DECIDED_CARD_GEOMETRY[shape];
-  const landscape = shape === "landscape";
+  const { width, height } = DECIDED_CARD_GEOMETRY[shape];
   context.save();
-  const fill = context.createLinearGradient(0, 0, width, height);
-  fill.addColorStop(0, COLORS.blueTop);
-  fill.addColorStop(0.45, COLORS.blue);
-  fill.addColorStop(1, COLORS.blueBottom);
-  context.fillStyle = fill;
+  context.fillStyle = content.color;
   drawRoundedRect(context, 0, 0, width, height, CORNER);
   context.fill();
-
-  context.strokeStyle = "rgba(255, 255, 255, 0.55)";
-  context.lineWidth = 3;
-  context.lineCap = "round";
-  context.setLineDash([0, 8]);
-  context.beginPath();
-  if (landscape) {
-    context.moveTo(split, NOTCH + 10);
-    context.lineTo(split, height - NOTCH - 6);
-  } else {
-    context.moveTo(NOTCH + 10, split);
-    context.lineTo(width - NOTCH - 6, split);
-  }
-  context.stroke();
-  context.setLineDash([]);
+  // 紙の反り。下の端だけ少し暗くする。
+  const curl = context.createLinearGradient(0, height * 0.6, 0, height);
+  curl.addColorStop(0, "rgba(18, 29, 47, 0)");
+  curl.addColorStop(1, "rgba(18, 29, 47, 0.07)");
+  context.fillStyle = curl;
+  context.fill();
 
   context.textAlign = "left";
   context.textBaseline = "top";
-  context.fillStyle = COLORS.white;
-  context.font = `900 16px ${fontFamily}`;
-  context.fillText("Idea Boost", PADDING, 26);
-
-  const main = landscape
-    ? { width: split - PADDING * 2, bottom: height }
-    : { width: width - PADDING * 2, bottom: split };
-  context.globalAlpha = 0.9;
-  context.font = `700 13px ${fontFamily}`;
-  context.fillText(content.meta.join("   "), PADDING, main.bottom - 40);
-  context.globalAlpha = 1;
+  context.fillStyle = COLORS.ink;
   drawIdea(context, fontFamily, content, {
-    width: main.width,
-    top: 58,
-    bottom: main.bottom - 54,
+    width: width - PADDING * 2,
+    top: 30,
+    bottom: height - 100,
   });
-
-  const stub = landscape
-    ? { x: split + (width - split - GRID_WIDTH) / 2, y: 30 }
-    : { x: PADDING, y: split + 18 };
-  drawMosaic(context, content, stub.x, stub.y);
-  if (landscape)
-    drawStamp(
-      context,
-      fontFamily,
-      content.stamp,
-      split + (width - split) / 2,
-      stub.y + GRID_HEIGHT + 60,
-    );
-  else
-    drawStamp(
-      context,
-      fontFamily,
-      content.stamp,
-      width - PADDING - 34,
-      stub.y + GRID_HEIGHT / 2,
-    );
-  context.globalAlpha = 0.9;
-  context.font = `700 13px ${fontFamily}`;
-  context.fillStyle = COLORS.white;
-  context.fillText(SITE_LABEL, stub.x, height - (landscape ? 40 : 25));
-  context.globalAlpha = 1;
-
-  // 切り取り線の両端を半円に抜く。
-  context.globalCompositeOperation = "destination-out";
-  for (const [x, y] of landscape
-    ? [
-        [split, 0],
-        [split, height],
-      ]
-    : [
-        [0, split],
-        [width, split],
-      ]) {
-    context.beginPath();
-    context.arc(x, y, NOTCH, 0, Math.PI * 2);
-    context.fill();
-  }
+  drawStamp(
+    context,
+    fontFamily,
+    content.stamp,
+    stampColor(content.color),
+    width - PADDING - 34,
+    height - 60,
+  );
+  context.font = `900 14px ${fontFamily}`;
+  context.fillText(SITE_LABEL, PADDING, height - 62);
+  context.globalAlpha = 0.85;
+  context.font = `500 13px ${fontFamily}`;
+  context.fillText(content.meta.join("   "), PADDING, height - 40);
   context.restore();
 }
 
-/** 画面に出す券を、渡されたキャンバスへ描く。 */
+/** 画面に出すカードを、渡されたキャンバスへ描く。 */
 export async function paintDecidedCard(
   canvas: HTMLCanvasElement,
   content: DecidedCardContent,
@@ -391,7 +280,7 @@ export async function paintDecidedCard(
 }
 
 /**
- * 外へ出す画像（PNG）を端末の中で作る。画面に出ている券と同じ絵に、淡い地を敷く。
+ * 外へ出す画像（PNG）を端末の中で作る。画面に出ているカードと同じ絵に、淡い地を敷く。
  * サーバーへは何も送らない。
  */
 export async function createDecidedCardPng(

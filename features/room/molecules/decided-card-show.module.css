@@ -57,7 +57,7 @@
   );
 }
 
-/* 券と封は同じ真ん中に置く。大きさは画面の形で決める（--w / --h はコンポーネントが渡す）。 */
+/* カードと封は同じ真ん中に置く。大きさは画面の形で決める（--w / --h はコンポーネントが渡す）。 */
 .center {
   position: absolute;
   top: calc(50% - 36px);
@@ -80,7 +80,7 @@
   --hov: 0;
   position: absolute;
   inset: 0;
-  border-radius: 18px;
+  border-radius: 4px;
   transform: rotateX(var(--rx)) rotateY(var(--ry));
   transform-style: preserve-3d;
   touch-action: none;
@@ -93,13 +93,13 @@
   box-shadow: 0 18px 40px 12px rgb(18 29 47 / 26%);
   transform: translateZ(-6px);
 }
-/* 紙の厚み。傾けると縁が見える。 */
+/* 紙の裏と厚み。裏返る間は、字を透かさず付箋の色を少し暗くした無地を見せる。 */
 .card::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgb(10 62 154);
+  background: color-mix(in srgb, var(--paper) 84%, rgb(18 29 47));
   transform: translateZ(-5px);
 }
 .face {
@@ -107,21 +107,6 @@
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
-}
-/* 厚みと光も、絵と同じ半円で抜く。 */
-.card::before,
-.face {
-  --hole: rgb(0 0 0 / 0%) calc(var(--notch) - 0.5px), rgb(0 0 0) var(--notch);
-  mask-composite: intersect;
-  mask-image:
-    radial-gradient(circle at var(--split) 0, var(--hole)),
-    radial-gradient(circle at var(--split) 100%, var(--hole));
-}
-.stage[data-shape="portrait"] .card::before,
-.stage[data-shape="portrait"] .face {
-  mask-image:
-    radial-gradient(circle at 0 var(--split), var(--hole)),
-    radial-gradient(circle at 100% var(--split), var(--hole));
 }
 .canvas {
   display: block;
