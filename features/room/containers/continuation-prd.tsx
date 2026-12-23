@@ -280,7 +280,8 @@ export function ContinuationPrd({
   const unavailable =
     loadError !== null ||
     prdDoc.status === "unreachable" ||
-    editing.unavailable;
+    // 横・全画面が先に読み直せていれば、こちらの読み直しを待たない。
+    (editing.unavailable && outcomePrdSections.loaded() === null);
   const boardCard = (
     <PrdBoardCard
       x={card.x}
