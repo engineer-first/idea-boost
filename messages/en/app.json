@@ -220,6 +220,11 @@
     "guestSignOutCancel": "Cancel",
     "logout": "Sign out"
   },
+  "roomMissing": {
+    "heading": "You can’t open this room",
+    "description": "You may not have joined it, or the room may have ended. To join, use an invite link.",
+    "home": "Back to home"
+  },
   "routeStatus": {
     "notFoundHeading": "Page not found",
     "notFoundDescription": "The URL may be incorrect, or the page may have moved or been deleted.",
