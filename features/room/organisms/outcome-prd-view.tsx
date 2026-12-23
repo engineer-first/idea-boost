@@ -1,8 +1,15 @@
 "use client";
 
+import { EditorView } from "@codemirror/view";
 import { Bot, CloudOff, ListPlus, LoaderCircle, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useId, useMemo, useSyncExternalStore } from "react";
+import {
+  type MouseEvent,
+  useCallback,
+  useId,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import { Button } from "@/components/ui/button";
@@ -179,11 +186,14 @@ export function OutcomePrdView({
         <>
           {sample && !compact ? <DemoSampleMark /> : null}
           {peers.length > 0 ? (
-            <ul aria-label={t("peers")} className="flex flex-wrap gap-2">
+            <ul
+              aria-label={t("peers")}
+              className="flex flex-wrap gap-x-4 gap-y-1"
+            >
               {peers.map((peer) => (
                 <li
                   key={peer.clientId}
-                  className="inline-flex min-h-8 items-center gap-2 rounded-full border border-border px-3 text-sm"
+                  className="inline-flex min-h-8 items-center gap-2 text-sm text-muted-foreground"
                 >
                   {peer.colorId ? (
                     <MemberColorChip color={peer.colorId} />
@@ -233,6 +243,22 @@ export function OutcomePrdView({
       ) : null}
     </div>
   );
+}
+
+/** 節の名前や余白を押しても書けるよう、その節の入力欄の終わりへカーソルを置く。 */
+function writeFromSection(event: MouseEvent<HTMLElement>) {
+  if (
+    event.target instanceof Element &&
+    event.target.closest("button, a, [role=listbox], .cm-editor")
+  )
+    return;
+  const editor = event.currentTarget.querySelector<HTMLElement>(".cm-editor");
+  const view = editor ? EditorView.findFromDOM(editor) : null;
+  if (!view || view.state.readOnly) return;
+  // 本文を引いて選び、節の余白で離したときは、選んだ所を残す。
+  if (view.hasFocus && !view.state.selection.main.empty) return;
+  view.focus();
+  view.dispatch({ selection: { anchor: view.state.doc.length } });
 }
 
 /** 節の今の本文。ほかの人が打つたびに変わる。 */
@@ -296,10 +322,11 @@ function PrdSectionField({
   const continueInPlace =
     aiAsk?.listening === true && !pending && written && !readOnly;
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: キーボードでは入力欄へ直に移れる
     <fieldset
       aria-labelledby={`${id}-label`}
       className={cn("min-w-0", styles.section)}
-      data-written={written}
+      onClick={writeFromSection}
     >
       <div className={styles.head}>
         <h3 id={`${id}-label`} className={styles.label}>
@@ -383,12 +410,6 @@ function PrdSectionField({
         </div>
       </div>
       <div className={styles.body}>
-        {/* 読み上げでは入力欄が空だと分かるので、見た目だけに出す。AI の答えを待つ節には出さない。 */}
-        {!written && !pending ? (
-          <span aria-hidden="true" className={styles.empty}>
-            {tCard("empty")}
-          </span>
-        ) : null}
         <PrdSectionEditor
           text={text}
           awareness={awareness}

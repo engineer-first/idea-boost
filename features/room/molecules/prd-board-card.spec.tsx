@@ -510,4 +510,11 @@ describe("PrdBoardCard", () => {
       screen.getByRole("list", { name: "いま一緒に書いている人" }),
     ).toHaveTextContent("検証B");
   });
+
+  it("文書を渡さない札では、空の節は名前だけを出す", () => {
+    const { card } = setup({
+      sections: [{ key: "users", label: "使う人", body: "", byAi: false }],
+    });
+    expect(card).toHaveTextContent(/使う人$/);
+  });
 });

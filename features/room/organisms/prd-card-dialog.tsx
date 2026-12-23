@@ -92,8 +92,9 @@ export function PrdCardDialog({
             sideAvailable={sideAvailable}
           />
         </div>
-        <div className="mx-auto w-full max-w-[920px] px-10 pt-6 pb-18 max-[639px]:px-5 max-[639px]:pt-4">
-          <DialogTitle className="mb-7 text-2xl font-bold max-[639px]:mb-5">
+        <div className="mx-auto w-full max-w-[1040px] px-10 pt-10 pb-18 max-[639px]:px-5 max-[639px]:pt-4">
+          {/* 節の名前が左の列に並ぶ幅（outcome-prd-view.module.css）では、題も本文の列にそろえる。 */}
+          <DialogTitle className="mb-6 text-[40px]/12 font-bold min-[720px]:pl-42 max-[639px]:mb-4 max-[639px]:text-[30px]/10">
             {t("title")}
           </DialogTitle>
           {children}

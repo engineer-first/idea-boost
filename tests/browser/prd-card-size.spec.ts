@@ -83,7 +83,7 @@ test("空の節に書き始めても、書いている所と下の節が動か�
   const before = [(await boxOf(line)).y, (await boxOf(last)).y];
   await field.locator(".cm-content").click();
   await field.locator(".cm-content").pressSequentially("募集");
-  await field.getByText("まだ書いていません").waitFor({ state: "detached" });
+  await field.getByText("募集").waitFor();
   const after = [(await boxOf(line)).y, (await boxOf(last)).y];
   expect(after[0]).toBeCloseTo(before[0], 0);
   expect(after[1]).toBeCloseTo(before[1], 0);
