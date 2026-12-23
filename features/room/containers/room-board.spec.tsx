@@ -6794,11 +6794,8 @@ describe("ルームメニューの本人情報操作", () => {
       screen.getByRole("button", { name: "ルームメニューを開く" }),
     );
     const menu = screen.getByRole("dialog", { name: "ルームメニュー" });
-    expect(
-      within(menu).queryByRole("button", { name: "ログアウト" }),
-    ).not.toBeInTheDocument();
     const remove = within(menu).getByRole("button", {
-      name: "このブラウザから本人情報を消す",
+      name: "ログアウト",
     });
     fireEvent.click(remove);
     let confirmation = screen.getByRole("alertdialog", {
@@ -6826,11 +6823,6 @@ describe("ルームメニューの本人情報操作", () => {
       screen.getByRole("button", { name: "ルームメニューを開く" }),
     );
     const menu = screen.getByRole("dialog", { name: "ルームメニュー" });
-    expect(
-      within(menu).queryByRole("button", {
-        name: "このブラウザから本人情報を消す",
-      }),
-    ).not.toBeInTheDocument();
     fireEvent.click(within(menu).getByRole("button", { name: "ログアウト" }));
     await waitFor(() => expect(signOutAction).toHaveBeenCalledOnce());
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();

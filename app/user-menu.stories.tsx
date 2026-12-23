@@ -77,9 +77,7 @@ export const GuestRemovalConfirmation: Story = {
     await userEvent.click(
       body.getByRole("button", { name: "はな ユーザーメニュー" }),
     );
-    await userEvent.click(
-      body.getByRole("button", { name: "このブラウザから本人情報を消す" }),
-    );
+    await userEvent.click(body.getByRole("button", { name: "ログアウト" }));
     await waitFor(async () => {
       await expect(
         body.getByRole("alertdialog", { name: "本人情報を消しますか？" }),
