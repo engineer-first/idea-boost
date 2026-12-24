@@ -66,13 +66,13 @@ export function IdeaMapSizeControls({
             variant="ghost"
             size="sm"
             className={`${toolMotion.touchTarget} h-auto gap-1 px-2 py-1 text-foreground max-[639px]:px-1`}
-            aria-label={t("helpLabel")}
+            aria-description={t("helpLabel")}
           >
             <span
               className="flex flex-col items-start gap-0.5 max-[639px]:sr-only"
               data-map-size-label
             >
-              <span className="text-xs font-semibold">{t("label")}</span>
+              <span className="text-xs font-semibold">{t("label")}</span>{" "}
               <span className="text-xs font-normal text-muted-foreground">
                 {t("shared")}
               </span>

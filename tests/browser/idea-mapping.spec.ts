@@ -27,7 +27,7 @@ test.each(widths(640, 1440))(
     await page.goto(
       `${origin}/iframe.html?id=room-roomboardlayout--map-controls&viewMode=story`,
     );
-    const help = page.getByRole("button", { name: "マップの広さについて" });
+    const help = page.getByRole("button", { name: "マップの広さ 全員に反映" });
     await help.waitFor();
     await page.evaluate(() => document.fonts.ready);
     const controls = await page
@@ -126,7 +126,7 @@ test.skipIf(!includeMobile).each([
   await page.goto(
     `${origin}/iframe.html?id=room-ideamapsizecontrols--${story}&viewMode=story`,
   );
-  const help = page.getByRole("button", { name: "マップの広さについて" });
+  const help = page.getByRole("button", { name: "マップの広さ 全員に反映" });
   await help.waitFor();
   expect(
     await page.getByRole("button", { name: "マップを広くする" }).isDisabled(),
@@ -165,7 +165,9 @@ test.each(widths(640, 1440))(
       await page.getByRole("group", { name: "2軸マップの広さ操作" }).count(),
     ).toBe(1);
     expect(
-      await page.getByRole("button", { name: "マップの広さについて" }).count(),
+      await page
+        .getByRole("button", { name: "マップの広さ 全員に反映" })
+        .count(),
     ).toBe(1);
   },
 );
