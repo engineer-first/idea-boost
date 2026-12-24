@@ -16,6 +16,7 @@ import {
   completeRoomCreation,
   creationRoomId,
   creationRoomIdToPrepare,
+  getCreationStatus,
   readCreationRequest,
   reserveRoomCreation,
 } from "./room-creation";
@@ -366,6 +367,47 @@ it.each(["completed", "disbanded", "expired"])(
     ).toBe(creation.room_id);
   },
 );
+
+describe("ルーム作成の待ち時間", () => {
+  /** D1 との往復（問い合わせ 1 回、または batch 1 回）を数える。 */
+  function countingDatabase() {
+    let trips = 0;
+    const statement = (inner: D1PreparedStatement): D1PreparedStatement =>
+      new Proxy(inner, {
+        get(target, key) {
+          if (key === "bind")
+            return (...values: unknown[]) => statement(target.bind(...values));
+          if (key === "inner") return target;
+          if (key === "first" || key === "all" || key === "run") trips++;
+          const value = Reflect.get(target, key);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    const db = {
+      prepare: (sql: string) => statement(env.DB.prepare(sql)),
+      batch: (statements: D1PreparedStatement[]) => {
+        trips++;
+        return env.DB.batch(
+          statements.map((s) => (s as unknown as { inner: typeof s }).inner),
+        );
+      },
+    } as unknown as D1Database;
+    return { db, trips: () => trips };
+  }
+
+  it("1 回の作成の中で繰り返す予約の確かめ直しは、D1 と 1 往復で済む", async () => {
+    const creation = await reserve();
+    const { db, trips } = countingDatabase();
+    await reserveRoomCreation(db, USER.sub, creation.request_id, "test");
+    expect(trips()).toBe(1);
+  });
+  it("作成の結果の照会も、D1 と 1 往復で済む", async () => {
+    const creation = await reserve();
+    const { db, trips } = countingDatabase();
+    await getCreationStatus(db, USER.sub, creation.request_id);
+    expect(trips()).toBe(1);
+  });
+});
 
 describe("新しいルームの RoomDO を先に起こす", () => {
   it("新しい作成の予約は、作る人と作成要求から決まるルーム ID を使う", async () => {

@@ -28,6 +28,12 @@ export class CreationExpired extends Error {}
 export class CreationUpdateRequired extends Error {}
 // D1の秒精度は切上げて期限後予約を防ぐ（最大1秒早く閉じる）。
 const DB_NOW = "((unixepoch()+1)*1000)";
+const READ_POLICY = `SELECT retired_before,${DB_NOW} AS now FROM room_creation_policy WHERE id=1`;
+// 大小の旧二重行は勝者を勝手に選ばない。
+function onlyRow<T>(rows: T[]): T | null {
+  if (rows.length > 1) throw new CreationConflict();
+  return rows[0] ?? null;
+}
 export async function readCreationControl(
   db: D1Database,
   userId: string,
@@ -39,24 +45,40 @@ export async function readCreationControl(
     )
     .bind(userId, requestId.toLowerCase())
     .all<CreationControl>();
-  // 大小の旧二重行は勝者を勝手に選ばない。
-  if (rows.results.length > 1) throw new CreationConflict();
-  return rows.results[0] ?? null;
+  return onlyRow(rows.results);
+}
+/** 詳細（ルーム名・招待コード）は期限後に先に消えるので、無ければ null。 */
+type CreationControlWithDetail = CreationControl & {
+  name: string | null;
+  invite_code: string | null;
+};
+function selectCreation(db: D1Database, userId: string, requestId: string) {
+  return db
+    .prepare(
+      "SELECT c.*,d.name,d.invite_code FROM room_creation_control c LEFT JOIN room_creation_requests d ON d.user_id=c.user_id AND d.request_id=c.request_id WHERE c.user_id=? AND lower(c.request_id)=?",
+    )
+    .bind(userId, requestId.toLowerCase());
+}
+function withDetail(
+  control: CreationControlWithDetail | null,
+): CreationRequest | null {
+  if (!control) return null;
+  const { name, invite_code } = control;
+  return name === null || invite_code === null
+    ? null
+    : { ...control, name, invite_code };
 }
 export async function readCreationRequest(
   db: D1Database,
   userId: string,
   requestId: string,
 ): Promise<CreationRequest | null> {
-  const control = await readCreationControl(db, userId, requestId);
-  if (!control) return null;
-  const detail = await db
-    .prepare(
-      "SELECT name,invite_code FROM room_creation_requests WHERE user_id=? AND request_id=?",
-    )
-    .bind(userId, control.request_id)
-    .first<{ name: string; invite_code: string }>();
-  return detail ? { ...control, ...detail } : null;
+  const rows = await selectCreation(
+    db,
+    userId,
+    requestId,
+  ).all<CreationControlWithDetail>();
+  return withDetail(onlyRow(rows.results));
 }
 export function creationIdentity(
   c: CreationControl | CreationRequest,
@@ -117,16 +139,21 @@ export async function reserveRoomCreation(
 ): Promise<CreationRequest> {
   requestId = requestId.toLowerCase();
   const normalizedName = name?.trim() || "";
-  const policy = await db
-    .prepare("SELECT retired_before FROM room_creation_policy WHERE id=1")
-    .first<{ retired_before: number }>();
-  if (!policy) throw new Error("作成受付policyを読み取れません。");
   const issuedAt = creationIssuedAt(requestId);
   const deadline =
     issuedAt === null ? null : issuedAt + ROOM_CREATION_WINDOW_MS;
 
   for (let attempt = 0; attempt < 10; attempt++) {
-    const control = await readCreationControl(db, userId, requestId);
+    // 作成 1 回の中で何度も確かめ直すので、受付の決まり・予約・D1 の時計を 1 往復で読む。
+    const [policies, creations] = await db.batch([
+      db.prepare(READ_POLICY),
+      selectCreation(db, userId, requestId),
+    ]);
+    const policy = policies.results[0] as
+      | { retired_before: number; now: number }
+      | undefined;
+    if (!policy) throw new Error("作成受付policyを読み取れません。");
+    const control = onlyRow(creations.results as CreationControlWithDetail[]);
     if (control) {
       if (
         Date.now() >= control.expires_at ||
@@ -134,16 +161,10 @@ export async function reserveRoomCreation(
       )
         throw new CreationExpired();
       if (control.status === "closed") throw new CreationGone();
-      const existing = await readCreationRequest(db, userId, requestId);
+      const existing = withDetail(control);
       if (!existing) throw new CreationExpired();
       if (existing.name !== normalizedName) throw new CreationConflict();
-      const accepted = await db
-        .prepare(
-          "SELECT 1 FROM room_creation_policy WHERE id=1 AND retired_before+?<? AND ((unixepoch()+1)*1000)<?",
-        )
-        .bind(ROOM_CREATION_WINDOW_MS, control.expires_at, control.expires_at)
-        .first();
-      if (!accepted) throw new CreationExpired();
+      if (policy.now >= control.expires_at) throw new CreationExpired();
       return existing;
     }
     if (issuedAt !== null && issuedAt > Date.now() + ROOM_CREATION_FUTURE_MS)
@@ -269,11 +290,22 @@ export async function getCreationStatus(
   userId: string,
   requestId: string,
 ): Promise<CreationStatus> {
-  const c = await readCreationControl(db, userId, requestId);
+  const [controls, policies, rooms] = await db.batch([
+    db
+      .prepare(
+        "SELECT * FROM room_creation_control WHERE user_id=? AND lower(request_id)=?",
+      )
+      .bind(userId, requestId.toLowerCase()),
+    db.prepare(READ_POLICY),
+    db
+      .prepare(
+        "SELECT r.invite_code,r.creation_visibility FROM rooms r JOIN room_creation_control c ON c.room_id=r.id WHERE c.user_id=? AND lower(c.request_id)=?",
+      )
+      .bind(userId, requestId.toLowerCase()),
+  ]);
+  const c = onlyRow(controls.results as CreationControl[]);
   const issued = creationIssuedAt(requestId);
-  const policy = await db
-    .prepare("SELECT retired_before FROM room_creation_policy WHERE id=1")
-    .first<{ retired_before: number }>();
+  const policy = policies.results[0] as { retired_before: number } | undefined;
   if (!policy) throw new Error("作成受付policyを読み取れません。");
   const expiresAt =
     c?.expires_at ?? (issued === null ? 0 : issued + ROOM_CREATION_WINDOW_MS);
@@ -284,10 +316,9 @@ export async function getCreationStatus(
       : "open";
   if (!c) return { kind: "unknown", acceptance };
   if (c.status === "closed") return { kind: "closed", acceptance };
-  const room = await db
-    .prepare("SELECT invite_code,creation_visibility FROM rooms WHERE id=?")
-    .bind(c.room_id)
-    .first<{ invite_code: string; creation_visibility: string }>();
+  const room = rooms.results[0] as
+    | { invite_code: string; creation_visibility: string }
+    | undefined;
   if (c.status === "ready")
     return room && room.creation_visibility !== "hidden"
       ? {
