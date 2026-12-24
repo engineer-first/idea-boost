@@ -107,6 +107,7 @@ describe("アプリの Worker へ、届いた要求のまま渡す", () => {
     ["画面の中の移動・先読み", "/guides", { headers: { rsc: "1" } }],
     ["Server Action", "/guides", { method: "POST", body: "x" }],
     ["中身を変えるクエリ", "/?view=lp", {}],
+    ["公開後の確認（deploy.yml）", "/?check=app", {}],
     ["リンクカードを選ぶクエリ", "/?utm_content=og-d", {}],
     ["アプリの画面", "/login", {}],
     ["実行時の設定を読むページ", "/privacy", {}],

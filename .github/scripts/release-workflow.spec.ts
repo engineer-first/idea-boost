@@ -63,6 +63,8 @@ describe("本番公開と履歴の接続", () => {
     );
     expect(check.run).toContain('"$SITE_URL/api/health"');
     expect(check.run).toContain('"$SITE_URL/"');
+    // 入口の Worker の描いた HTML に当たらず、アプリの Worker が描く /（workers/site-worker.spec.ts）。
+    expect(check.run).toContain('"$SITE_URL/?check=app"');
     expect(check.run).toContain('"$SITE_URL/login"');
     // 公開直後の一時的な5xxやタイムアウトで、正常な公開を失敗扱いにしない。
     expect(check.run).toMatch(/http_code.*--retry \d/);

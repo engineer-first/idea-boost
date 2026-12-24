@@ -31,3 +31,5 @@ curl -s -o /dev/null -w "%{http_code}\n" https://ideaboost.dev/api/health
 ## 戻す
 
 公開ページや画面が開けないときは、同じ画面で `ideaboost.dev/*` の経路を消す。消した時点で、アプリの Worker が直接受ける形に戻る。コードの変更もデプロイも要らない。
+
+Worker の版を戻すとき（[緊急の戻し方](release.md#緊急cloudflareのworkerの版を戻す)）と、入口の Worker を無くす変更を出すときは、先に経路を消す。経路が残ると、入口の Worker が前に描いた公開ページを返し続ける。

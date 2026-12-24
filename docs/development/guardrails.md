@@ -47,6 +47,7 @@ AI と人の作業を機械で止める仕組み（柵）を、1 つ 1 行で並
 | `Check dependency graph`（`npm ls`） | 推移依存の optional peer の不整合 | `npm ci` だけでは見つからなかった（ci.yml のコメント） | npm が `ci` で止めるようになったとき |
 | `layout`（PR）・`browser`（便の前） | 画面の配置・到達性の崩れ | [ADR 0053](../adr/0053-layout-check-on-ui-prs.md)、[ADR 0050](../adr/0050-browser-before-release-train.md) | ADR を改めたとき |
 | Deploy の `gate` | 品質ゲートを通らない版の本番公開 | PR と同じ検査を公開する版で回す（ADR 0030） | 外さない |
+| Deploy の `health-check` | `/api/health`・`/`・`/login` のどれかが 200 を返さない公開を、成功として記録すること。`/?check=app` は必ずアプリの Worker が描く | API が動いていても画面だけ壊れることがあるため（#1053、[ADR 0030](../adr/0030-ci-release-fatal-bug-bar.md)）。2026-12-24、`/` を入口の Worker が描いておいた HTML で返すと、アプリの故障に気づけなくなるので `/?check=app` を足した（[ADR 0073](../adr/0073-prerendered-public-pages-from-small-worker.md)） | 外さない。`/?check=app` は、入口の Worker をやめたら外してよい |
 
 ## GitHub の設定
 
