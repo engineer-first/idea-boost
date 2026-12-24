@@ -1,7 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   GraphCardPosition,
   RoomContinuation,
@@ -29,10 +36,12 @@ import {
   GRAPH_CARD_HEIGHT,
   GRAPH_CARD_WIDTH,
   GRAPH_STEP_Y,
+  TOUCH_CARD_HEIGHT,
 } from "../logic/outcome-graph-layout";
 import { besideTagsX } from "../logic/outcome-rim";
 import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
+import type { useTouchScreens } from "../logic/use-touch-screens";
 import { type AskChip, AskChips } from "../molecules/ask-chips";
 import { BoardAskBubble } from "../molecules/board-ask-bubble";
 import { GraphAnswerDialog } from "../molecules/graph-answer-dialog";
@@ -62,6 +71,8 @@ export type ContinuationGraphOptions = {
   onGraphPick?: (add: boolean) => void;
   /** 場所を変えない物（次の道の札）。頼んだカードはこの右へよける。 */
   reserved?: readonly Rect[];
+  /** 触れる画面案（ADR 0074）。画面案のあるカードは、文章の代わりに触れる画面で出す。 */
+  touch?: Pick<ReturnType<typeof useTouchScreens>, "cardIds" | "controlsOf">;
   /** カードへの線だけを描く、札より下の層の置き場。 */
   edgeHost?: HTMLElement | null;
 };
@@ -125,6 +136,7 @@ export function useContinuationGraph({
   others,
   onGraphPick,
   reserved = NO_OBSTACLES,
+  touch,
   edgeHost,
 }: ContinuationGraphOptions): ContinuationGraph {
   const t = useTranslations("app.outcomeGraph");
@@ -231,20 +243,25 @@ export function useContinuationGraph({
     if (keyboard && !additive) setFocusKey((key) => key + 1);
   }
 
+  const touchIds = touch?.cardIds;
+  const heightOf = useCallback(
+    (id: string) => (touchIds?.has(id) ? TOUCH_CARD_HEIGHT : GRAPH_CARD_HEIGHT),
+    [touchIds],
+  );
   const obstacles = useMemo(
     () =>
-      [...placed.values()].map((point) => ({
+      [...placed].map(([id, point]) => ({
         ...point,
         width: GRAPH_CARD_WIDTH,
-        height: GRAPH_CARD_HEIGHT,
+        height: heightOf(id),
       })),
-    [placed],
+    [placed, heightOf],
   );
   const areas = useMemo(() => {
     const rectOf = (id: string) => {
       const point = placed.get(id);
       return point
-        ? [{ ...point, width: GRAPH_CARD_WIDTH, height: GRAPH_CARD_HEIGHT }]
+        ? [{ ...point, width: GRAPH_CARD_WIDTH, height: heightOf(id) }]
         : [];
     };
     return {
@@ -255,7 +272,7 @@ export function useContinuationGraph({
         card.kind === "mockup" ? [] : rectOf(card.id),
       ),
     };
-  }, [cards, placed]);
+  }, [cards, placed, heightOf]);
 
   const boxesOf = (ids: readonly string[]) =>
     ids.flatMap((id) => {
@@ -265,7 +282,7 @@ export function useContinuationGraph({
             {
               ...point,
               width: GRAPH_CARD_WIDTH,
-              height: GRAPH_CARD_HEIGHT,
+              height: heightOf(id),
               pick: `graph:${id}`,
             },
           ]
@@ -273,11 +290,6 @@ export function useContinuationGraph({
     });
   const graphBoxes = boxesOf(selected);
 
-  const cardRect = (point: { x: number; y: number }) => ({
-    ...point,
-    width: GRAPH_CARD_WIDTH,
-    height: GRAPH_CARD_HEIGHT,
-  });
   function besideReserved(
     spot: { x: number; y: number },
     taken: readonly Rect[],
@@ -337,7 +349,7 @@ export function useContinuationGraph({
           [...placed.values()],
           layout,
         );
-        const clear = besideReserved(spot, [...placed.values()].map(cardRect));
+        const clear = besideReserved(spot, obstacles);
         onMove(id, clear.x, clear.y);
       }
       setPlacedHere((current) => [...current, id]);
@@ -426,6 +438,7 @@ export function useContinuationGraph({
             onMove={onMove}
             anchorBoxOf={others?.anchorBox}
             edgeHost={edgeHost}
+            touchScreenOf={touch?.controlsOf}
             imageSrcOf={(cardId) =>
               `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
             }

@@ -168,6 +168,7 @@ import { useRoomState } from "../logic/use-room-state";
 import { useSoloDemo } from "../logic/use-solo-demo";
 import { useSoloDemoTurn } from "../logic/use-solo-demo-turn";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
+import { useTouchScreens } from "../logic/use-touch-screens";
 import { useTrailGather } from "../logic/use-trail-gather";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
@@ -447,6 +448,11 @@ export function RoomBoard({
         stitchPrompt.adopt(request.after);
       if (request.kind === "prd-section") setPrdAnswered((count) => count + 1);
     },
+  });
+  // 続きのキャンバスの触れる画面案（ADR 0074）。
+  const touchScreens = useTouchScreens({
+    connected: connectionStatus === "open",
+    send,
   });
   const aiConnect = useAiConnect();
   useAiConnectListenRoom(
@@ -889,6 +895,7 @@ export function RoomBoard({
     if (stitchPrompt.applyMessage(message)) return;
     if (outcomeBreak.applyMessage(message)) return;
     if (aiRequests.applyMessage(message)) return;
+    if (touchScreens.applyMessage(message)) return;
     if (freePresentation.applyMessage(message)) return;
     if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
@@ -1689,6 +1696,7 @@ export function RoomBoard({
     others: boardAsk.others,
     onGraphPick: boardAsk.onGraphPick,
     reserved: pathTagRects,
+    touch: touchScreens,
     edgeHost: graphEdgeHost,
   });
   graphSelectionRef.current = continuationGraph.selection;
