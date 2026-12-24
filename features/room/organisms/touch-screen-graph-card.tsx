@@ -26,6 +26,7 @@ export function TouchScreenGraphCard({
   selected,
   disabled,
   controls,
+  pickKey,
   pickProps,
 }: {
   card: GraphCard;
@@ -33,6 +34,8 @@ export function TouchScreenGraphCard({
   selected: boolean;
   disabled: boolean;
   controls: TouchScreenControls;
+  /** 範囲選択と、選んだ枠の大きさの測り直しに使う鍵（data-board-pick）。 */
+  pickKey: string;
   /** 見出しの行に付ける、選ぶ・引きずる操作。 */
   pickProps: ComponentProps<"button">;
 }) {
@@ -42,6 +45,9 @@ export function TouchScreenGraphCard({
   const Screen = value?.TouchScreenCard;
   return (
     <div
+      data-board-pick={pickKey}
+      // 中で書いている間も、ピンチ・Ctrl+ホイールは盤面を拡大する（use-canvas-camera）。
+      data-board-zoom-through=""
       className={cn(
         graphCardSurfaceClass,
         "p-0 shadow-tool",
@@ -71,8 +77,9 @@ export function TouchScreenGraphCard({
           {card.instruction}
         </span>
       </button>
-      {/* 中で押す・書く間に、盤面のパンや付箋の選びへ渡さない。 */}
+      {/* 中で押す・書く間に、盤面のパン（手のひらツールも）や付箋の選びへ渡さない。 */}
       <div
+        data-board-native-control=""
         className="px-3 pb-3"
         onPointerDown={(event) => event.stopPropagation()}
       >

@@ -86,7 +86,7 @@ export function graphPositionMap(
  */
 export function placeGraphChildOnBoard(
   parents: readonly Point[],
-  others: readonly Point[],
+  others: readonly (Point & { height?: number })[],
   layout: GraphBoardLayout,
 ): Point {
   const x =
@@ -101,7 +101,8 @@ export function placeGraphChildOnBoard(
     others.some(
       (other) =>
         Math.abs(other.x - x) < GRAPH_CARD_WIDTH &&
-        Math.abs(other.y - y) < GRAPH_CARD_HEIGHT,
+        other.y < y + GRAPH_CARD_HEIGHT &&
+        y < other.y + (other.height ?? GRAPH_CARD_HEIGHT),
     );
   let y = Math.round(top);
   while (overlaps(y)) y += GRAPH_STEP_Y;

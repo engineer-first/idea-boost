@@ -1,113 +1,298 @@
 // 触れる画面案の直しを、届くまで手元に重ね、断られたら今の形に戻し、自分の操作だけを元に戻す。
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { touchPagesFixture } from "@/contracts/touch-screen.fixture";
 import { applyTouchOps, readTouchText } from "@/contracts/touch-screen-ops";
-import { useTouchScreens } from "./use-touch-screens";
+import {
+  TOUCH_IDLE_MS,
+  TOUCH_WRITE_DELAY_MS,
+  useTouchScreens,
+} from "./use-touch-screens";
 
 const cardId = "61111111-1111-4111-8111-111111111111";
-function setup(connected = true) {
-  const sent: Extract<ClientMessage, { type: "touch-screen:edit" }>[] = [];
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+function setup(online = true) {
+  const edits: Extract<ClientMessage, { type: "touch-screen:edit" }>[] = [];
+  const marks: (string | null)[] = [];
   const send = vi.fn((message: ClientMessage) => {
-    if (message.type === "touch-screen:edit") sent.push(message);
+    if (message.type === "touch-screen:edit") edits.push(message);
+    if (message.type === "touch-screen:writing")
+      marks.push(message.writing?.key ?? null);
     return true;
   });
-  const { result } = renderHook(() => useTouchScreens({ connected, send }));
+  const { result, rerender } = renderHook(
+    ({ connected }) => useTouchScreens({ connected, send }),
+    { initialProps: { connected: online } },
+  );
   const receive = (message: unknown) =>
     act(() => {
       result.current.applyMessage(message as ServerMessage);
     });
-  receive({
-    type: "snapshot",
-    touchScreens: [{ cardId, revision: 0, pages: touchPagesFixture() }],
-  });
+  // サーバーに保存されている形。
+  let saved = touchPagesFixture();
+  let revision = 0;
+  const snapshot = (touchWritings: { cardId: string; key: string }[] = []) =>
+    receive({
+      type: "snapshot",
+      touchScreens: [{ cardId, revision, pages: saved }],
+      touchWritings,
+    });
+  snapshot();
   const controls = () => {
     const found = result.current.controlsOf(cardId);
     if (!found) throw new Error("画面案がありません");
     return found;
   };
-  const text = (key: string) => readTouchText(controls().pages, key);
-  /** サーバーが全部の操作を順に当てて配った形。 */
-  const confirm = (revision: number, operationId?: string) => {
-    const pages = sent.reduce(
-      (now, message) => applyTouchOps(now, message.ops)?.pages ?? now,
-      touchPagesFixture(),
-    );
-    receive({
-      type: "touch-screen:updated",
-      operationId,
-      screen: { cardId, revision, pages },
-    });
+  return {
+    edits,
+    marks,
+    send,
+    receive,
+    snapshot,
+    controls,
+    text: (key: string) => readTouchText(controls().pages, key),
+    connect: (connected: boolean) => rerender({ connected }),
+    /** サーバーが受けて配る。操作を渡さなければ、最後に送った物を受ける。 */
+    save: (message = edits.at(-1)) => {
+      if (!message) throw new Error("送った操作がありません");
+      saved = applyTouchOps(saved, message.ops)?.pages ?? saved;
+      revision += 1;
+      receive({
+        type: "touch-screen:updated",
+        operationId: message.operationId,
+        screen: { cardId, revision, pages: saved },
+      });
+    },
+    refuse: (message = edits.at(-1)) =>
+      receive({
+        type: "error",
+        code: "content-conflict",
+        message: "",
+        operationId: message?.operationId,
+      }),
+    /** ほかの人の直しが保存された。配られるのは、つながっているときだけ。 */
+    other: (key: string, value: string, deliver = true) => {
+      saved =
+        applyTouchOps(saved, [{ op: "set", key, text: value }])?.pages ?? saved;
+      revision += 1;
+      if (deliver)
+        receive({
+          type: "touch-screen:updated",
+          screen: { cardId, revision, pages: saved },
+        });
+    },
+    taken: (...keys: string[]) =>
+      receive({
+        type: "touch-screen:writings",
+        writings: keys.map((key) => ({ cardId, key })),
+      }),
+    type: (key: string, value: string) =>
+      act(() => {
+        controls().focusText(key);
+        controls().typeText(key, value, false);
+      }),
+    wait: (ms = TOUCH_WRITE_DELAY_MS) =>
+      act(() => void vi.advanceTimersByTime(ms)),
+    leave: (key: string) => act(() => controls().blurText(key)),
   };
-  return { sent, send, receive, controls, text, confirm };
 }
 
 describe("触れる画面案の直し", () => {
   it("送った直しは届く前から見え、断られたら今の形に戻り、元に戻す物にも残らない", () => {
-    const { sent, receive, controls } = setup();
+    const { controls, refuse } = setup();
     act(() => void controls().edit([{ op: "remove", partId: "c1" }]));
     expect(controls().pages[0]?.parts).toHaveLength(3);
     expect(controls().canUndo).toBe(true);
-    receive({
-      type: "error",
-      code: "content-conflict",
-      message: "",
-      operationId: sent[0]?.operationId,
-    });
+    refuse();
     expect(controls().pages[0]?.parts).toHaveLength(4);
     expect(controls().canUndo).toBe(false);
   });
 
-  it("書いている間の送信は、元に戻すと 1 回で書く前の文に戻る", () => {
-    const { controls, text } = setup();
-    act(() => {
-      controls().write("h1", "今");
-      controls().write("h1", "今の気分");
-      controls().finishWriting("h1", "今日の気分は？", "今の気分");
-    });
-    expect(text("h1")).toBe("今の気分");
-    act(() => controls().undo());
-    expect(text("h1")).toBe("今日の気分は？");
-    expect(controls().canUndo).toBe(false);
-  });
-
   it("自分の後にほかの人が直した文は元に戻さず、その前の自分の操作を戻す", () => {
-    const { controls, text, receive } = setup();
-    act(() => {
-      controls().edit([{ op: "set", key: "b1", text: "行こう" }]);
-      controls().edit([{ op: "set", key: "h1", text: "私の文" }]);
-    });
-    const pages = applyTouchOps(touchPagesFixture(), [
-      { op: "set", key: "b1", text: "行こう" },
-      { op: "set", key: "h1", text: "ほかの人の文" },
-    ])?.pages;
-    receive({
-      type: "snapshot",
-      touchScreens: [{ cardId, revision: 3, pages }],
-    });
+    const { controls, text, save, other } = setup();
+    act(() => void controls().edit([{ op: "set", key: "b1", text: "行こう" }]));
+    save();
+    act(() => void controls().edit([{ op: "set", key: "h1", text: "私の文" }]));
+    save();
+    other("h1", "ほかの人の文");
     act(() => controls().undo());
     expect(text("h1")).toBe("ほかの人の文");
     expect(text("b1")).toBe("みんなに見せて、歩き出そう。");
   });
 
+  it("ほかの人が書いている文は元に戻せず、断られても書き終えた後に戻せる", () => {
+    const { controls, text, save, taken, refuse } = setup();
+    act(() => void controls().edit([{ op: "set", key: "h1", text: "私の文" }]));
+    save();
+    act(() => controls().undo());
+    refuse();
+    taken("h1");
+    expect(controls().canUndo).toBe(false);
+    taken();
+    act(() => controls().undo());
+    expect(text("h1")).toBe("今日の気分は？");
+  });
+
   it("遅れて届いた古い形で、新しい形を戻さない", () => {
-    const { controls, text, confirm, receive, sent } = setup();
+    const { controls, text, save, receive } = setup();
     act(() => void controls().edit([{ op: "set", key: "h1", text: "新しい" }]));
-    confirm(2, sent[0]?.operationId);
+    save();
     receive({
       type: "touch-screen:updated",
-      screen: { cardId, revision: 1, pages: touchPagesFixture() },
+      screen: { cardId, revision: 0, pages: touchPagesFixture() },
     });
     expect(text("h1")).toBe("新しい");
   });
+});
 
-  it("つながっていない間は送らず、画面も変えない", () => {
-    const { controls, send, text } = setup(false);
-    act(() => {
-      expect(controls().write("h1", "送れない")).toBe(false);
-    });
-    expect(send).not.toHaveBeenCalled();
+describe("書きかけの文", () => {
+  it("続けて送った文は、元に戻すと 1 回で書く前の文に戻る", () => {
+    const { edits, type, wait, save, leave, controls, text } = setup();
+    type("h1", "今");
+    wait();
+    type("h1", "今の気分");
+    wait();
+    expect(edits.map((message) => message.ops[0])).toEqual([
+      { op: "set", key: "h1", text: "今", was: "今日の気分は？" },
+      { op: "set", key: "h1", text: "今の気分", was: "今" },
+    ]);
+    save(edits[0]);
+    save(edits[1]);
+    expect(text("h1")).toBe("今の気分");
+    leave("h1");
+    act(() => controls().undo());
     expect(text("h1")).toBe("今日の気分は？");
+    expect(controls().canUndo).toBe(false);
+  });
+
+  it("届かないまま切れた文は、入り直した後に送り直す", () => {
+    const { edits, type, wait, leave, connect, snapshot, text, save } = setup();
+    type("h1", "切れかけの文");
+    wait();
+    leave("h1");
+    connect(false);
+    connect(true);
+    snapshot();
+    expect(text("h1")).toBe("切れかけの文");
+    expect(edits).toHaveLength(2);
+    save();
+    expect(text("h1")).toBe("切れかけの文");
+  });
+
+  it("届いていた文は、返事が来る前に切れても送り直さない", () => {
+    const { edits, type, wait, other, connect, snapshot, text } = setup();
+    type("h1", "届いた文");
+    wait();
+    other("h1", "届いた文", false);
+    connect(false);
+    connect(true);
+    snapshot();
+    expect(text("h1")).toBe("届いた文");
+    expect(edits).toHaveLength(1);
+  });
+
+  it("切れている間にほかの人が直した文は上書きせず、本人が選ぶ", () => {
+    const mine = setup();
+    mine.type("h1", "私の古い書きかけ");
+    mine.connect(false);
+    mine.leave("h1");
+    mine.other("h1", "ほかの人の文", false);
+    mine.connect(true);
+    mine.snapshot();
+    expect(mine.edits).toEqual([]);
+    expect(mine.controls().refused).toEqual(["h1"]);
+    expect(mine.text("h1")).toBe("私の古い書きかけ");
+    act(() => mine.controls().resolveText("h1", true));
+    expect(mine.edits.at(-1)?.ops).toEqual([
+      { op: "set", key: "h1", text: "私の古い書きかけ", was: "ほかの人の文" },
+    ]);
+
+    const theirs = setup();
+    theirs.type("h1", "やめる文");
+    theirs.connect(false);
+    theirs.other("h1", "ほかの人の文", false);
+    theirs.connect(true);
+    theirs.snapshot();
+    theirs.wait();
+    act(() => theirs.controls().resolveText("h1", false));
+    expect(theirs.text("h1")).toBe("ほかの人の文");
+    expect(theirs.edits).toEqual([]);
+  });
+
+  it("ほぼ同時に書き始めて先を越されたら、送らずに持ち、空いたら続きを送る", () => {
+    const { edits, type, wait, taken, leave, text } = setup();
+    type("h1", "後から来た文");
+    taken("h1");
+    wait();
+    leave("h1");
+    expect(edits).toEqual([]);
+    expect(text("h1")).toBe("後から来た文");
+    taken();
+    expect(edits.at(-1)?.ops[0]).toMatchObject({ text: "後から来た文" });
+  });
+
+  it("印が届く前に送って断られた文も消さず、空いたら送り直す", () => {
+    const { edits, type, wait, taken, refuse, leave, text } = setup();
+    type("h1", "断られた文");
+    wait();
+    taken("h1");
+    refuse();
+    leave("h1");
+    expect(text("h1")).toBe("断られた文");
+    expect(edits).toHaveLength(1);
+    taken();
+    expect(edits).toHaveLength(2);
+  });
+
+  it("部品ごと消えた文は、片付けて送らない", () => {
+    const { edits, controls, type, connect, receive } = setup();
+    type("h1", "消える文");
+    connect(false);
+    const pages = touchPagesFixture();
+    pages[0]?.parts.shift();
+    connect(true);
+    receive({
+      type: "snapshot",
+      touchScreens: [{ cardId, revision: 9, pages }],
+    });
+    expect(edits).toEqual([]);
+    expect(controls().refused).toEqual([]);
+  });
+});
+
+describe("書いている印", () => {
+  it("ほかの人が書き終えるのを待って打つと、その時に付く", () => {
+    const { marks, taken, controls } = setup();
+    taken("h1");
+    act(() => controls().focusText("h1"));
+    expect(marks).toEqual([]);
+    taken();
+    act(() => controls().typeText("h1", "続き", false));
+    expect(marks).toEqual(["h1"]);
+  });
+
+  it("欄にいても手が止まったら外し、また打つと付け直す", () => {
+    const { marks, type, wait } = setup();
+    type("h1", "途中");
+    wait(TOUCH_IDLE_MS * 2);
+    expect(marks.at(-1)).toBeNull();
+    const count = marks.length;
+    wait(TOUCH_IDLE_MS);
+    expect(marks).toHaveLength(count);
+    type("h1", "途中から");
+    expect(marks.at(-1)).toBe("h1");
+  });
+
+  it("欄を離れたとき、送ってから外す", () => {
+    const { send, type, leave } = setup();
+    type("h1", "書いた");
+    leave("h1");
+    expect(send.mock.calls.map(([message]) => message.type).slice(-2)).toEqual([
+      "touch-screen:edit",
+      "touch-screen:writing",
+    ]);
   });
 });

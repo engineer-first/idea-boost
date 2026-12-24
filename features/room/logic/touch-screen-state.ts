@@ -3,16 +3,42 @@
 import type { ServerMessage } from "@/contracts/room-protocol";
 import type { TouchPage } from "@/contracts/touch-screen";
 import {
+  applyTouchOp,
   applyTouchOps,
+  readTouchText,
   type TouchOp,
   type TouchScreenState,
   type TouchWriting,
+  touchOpBlocked,
 } from "@/contracts/touch-screen-ops";
 
 export type TouchEdit = {
   operationId: string;
   cardId: string;
   ops: TouchOp[];
+  /** 「元に戻す」で送ったときの、履歴の元の行。断られたら履歴へ戻す。 */
+  undone?: TouchEdit;
+};
+/**
+ * 書きかけの文 1 つ。保存されたと分かるまで手元に持ち、欄が消えても通信が切れても失わない。
+ * 送るときは、もとにした文（base か、最後に送った文）のままのときだけ書き換える。
+ */
+export type TouchDraft = {
+  cardId: string;
+  key: string;
+  text: string;
+  /** 書き始める前の文。元に戻すときに使う。 */
+  before: string;
+  /** 保存されていると分かっている、この文のもと。 */
+  base: string;
+  /** 送って、まだ返事の来ていない文。古い順。 */
+  sent: readonly { operationId: string; text: string }[];
+  /** 欄にいる。 */
+  focused: boolean;
+  /** 変換中か、打った直後。落ち着くまで送らない。 */
+  typing: boolean;
+  /** 書いている間に文が変わった・断られた。本人が選ぶまで送らない。 */
+  refused: boolean;
 };
 export type TouchBoardState = {
   screens: readonly TouchScreenState[];
@@ -22,18 +48,40 @@ export type TouchBoardState = {
   pending: readonly TouchEdit[];
   /** 取り消すときに当てる操作。新しい物が後ろ。 */
   undo: readonly TouchEdit[];
+  drafts: readonly TouchDraft[];
 };
 export const EMPTY_TOUCH_BOARD: TouchBoardState = {
   screens: [],
   writings: [],
   pending: [],
   undo: [],
+  drafts: [],
 };
 /** 1 枚あたりに覚える、元に戻せる操作の数。 */
 const UNDO_MAX = 50;
 
 const without = (edits: readonly TouchEdit[], operationId: string) =>
   edits.filter((edit) => edit.operationId !== operationId);
+
+export function isTaken(
+  state: Pick<TouchBoardState, "writings">,
+  cardId: string,
+  key: string,
+): boolean {
+  return state.writings.some(
+    (item) => item.cardId === cardId && item.key === key,
+  );
+}
+
+/** 保存されている文。画面案か部品が無くなっていれば null。 */
+export function savedTouchText(
+  state: Pick<TouchBoardState, "screens">,
+  cardId: string,
+  key: string,
+): string | null {
+  const screen = state.screens.find((item) => item.cardId === cardId);
+  return screen ? readTouchText(screen.pages, key) : null;
+}
 
 export function receiveTouchMessage(
   state: TouchBoardState,
@@ -47,6 +95,20 @@ export function receiveTouchMessage(
         screens: message.touchScreens ?? [],
         writings: message.touchWritings ?? [],
         pending: [],
+        // 返事の来なかった文は、届いていればそこから、届いていなければもとの文から続ける。
+        drafts: state.drafts.map((draft) => {
+          const saved = message.touchScreens?.find(
+            (item) => item.cardId === draft.cardId,
+          );
+          const text = saved ? readTouchText(saved.pages, draft.key) : null;
+          return {
+            ...draft,
+            base: draft.sent.some((item) => item.text === text)
+              ? (text ?? draft.base)
+              : draft.base,
+            sent: [],
+          };
+        }),
       };
     case "touch-screen:updated": {
       const { screen, operationId } = message;
@@ -61,38 +123,76 @@ export function receiveTouchMessage(
         pending: operationId
           ? without(state.pending, operationId)
           : state.pending,
+        drafts: operationId
+          ? state.drafts.map((draft) => {
+              const at = draft.sent.findIndex(
+                (item) => item.operationId === operationId,
+              );
+              return at < 0
+                ? draft
+                : {
+                    ...draft,
+                    base: draft.sent[at]?.text ?? draft.base,
+                    sent: draft.sent.slice(at + 1),
+                  };
+            })
+          : state.drafts,
       };
     }
     case "touch-screen:writings":
       return { ...state, writings: message.writings };
     case "error": {
       const { operationId } = message;
-      return operationId &&
-        state.pending.some((edit) => edit.operationId === operationId)
-        ? {
-            ...state,
-            pending: without(state.pending, operationId),
-            undo: without(state.undo, operationId),
-          }
-        : state;
+      if (!operationId) return state;
+      const edit = state.pending.find(
+        (item) => item.operationId === operationId,
+      );
+      if (edit)
+        return {
+          ...state,
+          pending: without(state.pending, operationId),
+          undo: edit.undone
+            ? [...state.undo, edit.undone]
+            : without(state.undo, operationId),
+        };
+      return {
+        ...state,
+        drafts: state.drafts.map((draft) =>
+          draft.sent.some((item) => item.operationId === operationId)
+            ? {
+                ...draft,
+                sent: [],
+                // ほかの人が書いているだけなら、空いたときに送り直す。
+                refused: !isTaken(state, draft.cardId, draft.key),
+              }
+            : draft,
+        ),
+      };
     }
     default:
       return state;
   }
 }
 
-/** 届いた形に、返事待ちの自分の操作を重ねた今の画面。画面案の無いカードは null。 */
+/** 届いた形に、返事待ちの自分の操作と書きかけの文を重ねた今の画面。画面案の無いカードは null。 */
 export function touchPagesOf(
   state: TouchBoardState,
   cardId: string,
 ): TouchPage[] | null {
   const screen = state.screens.find((item) => item.cardId === cardId);
   if (!screen) return null;
-  return state.pending
+  const pages = state.pending
     .filter((edit) => edit.cardId === cardId)
     .reduce(
-      (pages, edit) => applyTouchOps(pages, edit.ops)?.pages ?? pages,
+      (now, edit) => applyTouchOps(now, edit.ops)?.pages ?? now,
       screen.pages,
+    );
+  return state.drafts
+    .filter((draft) => draft.cardId === cardId)
+    .reduce(
+      (now, { key, text }) =>
+        applyTouchOp(now, { op: "set", key, text })?.pages ?? now,
+      pages,
     );
 }
 
@@ -125,6 +225,7 @@ export function rememberTouchUndo(
 
 /**
  * 次に元に戻す操作。ほかの人がその後に直した・消した物は戻せないので飛ばす。
+ * ほかの人が書いている物は、書き終えるまで戻さない（null）。
  * rest は、選んだ物と飛ばした物を除いた残り。
  */
 export function nextTouchUndo(
@@ -138,6 +239,12 @@ export function nextTouchUndo(
     const entry = rest.findLast((item) => item.cardId === cardId);
     if (!entry) return null;
     rest = rest.filter((item) => item !== entry);
-    if (applyTouchOps(pages, entry.ops)) return { entry, rest };
+    if (!applyTouchOps(pages, entry.ops)) continue;
+    const taken = state.writings
+      .filter((item) => item.cardId === cardId)
+      .map((item) => item.key);
+    return entry.ops.some((op) => touchOpBlocked(op, taken))
+      ? null
+      : { entry, rest };
   }
 }

@@ -281,7 +281,6 @@ export function ContinuationGraphLayer({
             onPointerMove: continueDrag,
             onPointerUp: endDrag,
             onPointerCancel: endDrag,
-            "data-board-pick": `graph:${card.id}`,
             onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
               // Shift + Enter・Space で、ほかの物と一緒に選ぶ（盤面の Shift + クリックと同じ）。
               if (
@@ -321,11 +320,13 @@ export function ContinuationGraphLayer({
                   selected={isSelected}
                   disabled={disabled}
                   controls={touch}
+                  pickKey={`graph:${card.id}`}
                   pickProps={pickProps}
                 />
               ) : (
                 <button
                   type="button"
+                  data-board-pick={`graph:${card.id}`}
                   className={cn(
                     graphCardSurfaceClass,
                     "block cursor-pointer touch-none shadow-tool",

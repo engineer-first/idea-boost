@@ -4,10 +4,13 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { touchPagesFixture } from "@/contracts/touch-screen.fixture";
+import { applyTouchOps } from "@/contracts/touch-screen-ops";
 import app from "@/messages/ja/app.json";
-import { useTouchScreens } from "../logic/use-touch-screens";
+import {
+  TOUCH_WRITE_DELAY_MS,
+  useTouchScreens,
+} from "../logic/use-touch-screens";
 import { TouchScreenCard } from "./touch-screen-card";
-import { TOUCH_WRITE_DELAY_MS } from "./touch-text";
 
 const cardId = "61111111-1111-4111-8111-111111111111";
 let sent: ClientMessage[] = [];
@@ -48,6 +51,21 @@ const edits = () =>
   sent.flatMap((message) =>
     message.type === "touch-screen:edit" ? message.ops : [],
   );
+/** サーバーが、送った操作を全部受けて配る。 */
+const confirm = () => {
+  let pages = touchPagesFixture();
+  let revision = 0;
+  for (const message of [...sent]) {
+    if (message.type !== "touch-screen:edit") continue;
+    pages = applyTouchOps(pages, message.ops)?.pages ?? pages;
+    revision += 1;
+    receive({
+      type: "touch-screen:updated",
+      operationId: message.operationId,
+      screen: { cardId, revision, pages },
+    });
+  }
+};
 const writings = () =>
   sent.flatMap((message) =>
     message.type === "touch-screen:writing" ? [message.writing] : [],
@@ -115,9 +133,10 @@ describe("直す", () => {
     fireEvent.change(box("見出し"), { target: { value: "今の気分" } });
     expect(edits()).toEqual([]);
     act(() => void vi.advanceTimersByTime(TOUCH_WRITE_DELAY_MS));
-    expect(edits()).toEqual([{ op: "set", key: "h1", text: "今の気分" }]);
+    expect(edits()).toMatchObject([{ key: "h1", text: "今の気分" }]);
     fireEvent.blur(box("見出し"));
     expect(writings().at(-1)).toBeNull();
+    confirm();
     click("元に戻す");
     expect(box("見出し")).toHaveValue("今日の気分は？");
   });
@@ -132,7 +151,7 @@ describe("直す", () => {
     expect(edits()).toEqual([]);
     fireEvent.compositionEnd(box("見出し"));
     act(() => void vi.advanceTimersByTime(TOUCH_WRITE_DELAY_MS));
-    expect(edits()).toEqual([{ op: "set", key: "h1", text: "きぶん" }]);
+    expect(edits()).toMatchObject([{ key: "h1", text: "きぶん" }]);
   });
 
   it("タブの名前も直せる", () => {
@@ -141,7 +160,7 @@ describe("直す", () => {
     fireEvent.focus(box("画面の名前"));
     fireEvent.change(box("画面の名前"), { target: { value: "選ぶ" } });
     fireEvent.blur(box("画面の名前"));
-    expect(edits()).toEqual([{ op: "set", key: "s1.title", text: "選ぶ" }]);
+    expect(edits()).toMatchObject([{ key: "s1.title", text: "選ぶ" }]);
   });
 
   it("ほかの人が書いている文は読めるが書けず、その部品と選択肢は消せない", () => {
@@ -174,16 +193,39 @@ describe("直す", () => {
     expect(edits().map((op) => op.op)).toEqual(["remove", "insert"]);
   });
 
-  it("書いている間に通信が切れても書いた文は残り、つながったら送る", () => {
+  it("書いている間に通信が切れ、使ってみるへ移っても書いた文は残り、つながったら送る", () => {
     const view = open();
     click("直す");
     fireEvent.focus(box("見出し"));
+    fireEvent.change(box("見出し"), { target: { value: "切れる前の文" } });
     view.rerender(board(false));
-    fireEvent.change(box("見出し"), { target: { value: "切れた間の文" } });
-    fireEvent.blur(box("見出し"));
+    click("使ってみる");
     expect(edits()).toEqual([]);
-    expect(box("見出し")).toHaveValue("切れた間の文");
+    expect(screen.getByText("切れる前の文")).toBeInTheDocument();
     view.rerender(board(true));
-    expect(edits()).toEqual([{ op: "set", key: "h1", text: "切れた間の文" }]);
+    receive({
+      type: "snapshot",
+      touchScreens: [{ cardId, revision: 0, pages: touchPagesFixture() }],
+    });
+    expect(edits()).toMatchObject([{ key: "h1", text: "切れる前の文" }]);
+  });
+
+  it("保存されなかった文は、入れるか戻すかをその場で選べる", () => {
+    open();
+    click("直す");
+    fireEvent.focus(box("見出し"));
+    fireEvent.change(box("見出し"), { target: { value: "私の文" } });
+    fireEvent.blur(box("見出し"));
+    const [message] = sent.filter((item) => item.type === "touch-screen:edit");
+    receive({
+      type: "error",
+      code: "content-conflict",
+      message: "",
+      operationId: message?.operationId,
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("保存されていません");
+    click("今の文に戻す");
+    expect(box("見出し")).toHaveValue("今日の気分は？");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

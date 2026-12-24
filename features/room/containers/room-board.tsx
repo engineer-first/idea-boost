@@ -1700,7 +1700,13 @@ export function RoomBoard({
     edgeHost: graphEdgeHost,
   });
   graphSelectionRef.current = continuationGraph.selection;
-  if (graphObstaclesForOutcome.length !== continuationGraph.obstacles.length)
+  // 数が変わったか、文章のカードが触れる画面案になって背が伸びたとき。
+  if (
+    graphObstaclesForOutcome.length !== continuationGraph.obstacles.length ||
+    continuationGraph.obstacles.some(
+      (rect, index) => rect.height !== graphObstaclesForOutcome[index]?.height,
+    )
+  )
     setGraphObstaclesForOutcome(continuationGraph.obstacles);
   const graphObstacles = continuationGraph.obstacles;
   // 全体を表示と入った直後の表示には、引き継いだ札（とその上の帯）に加えて、元の成果から出した物と PRD の札も入れる。

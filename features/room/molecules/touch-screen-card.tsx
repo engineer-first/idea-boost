@@ -69,7 +69,10 @@ function PlayPart({ part, page, pages, play, onPlay }: PartProps) {
       );
     case "choice":
       return (
-        <fieldset className="min-w-0 space-y-1.5">
+        <fieldset
+          className="min-w-0 space-y-1.5"
+          aria-label={part.label || t("text.option")}
+        >
           {part.label ? (
             <legend className="text-xs text-muted-foreground">
               {part.label}
@@ -87,7 +90,7 @@ function PlayPart({ part, page, pages, play, onPlay }: PartProps) {
                 )}
                 onClick={() => onPlay(pick(option.id))}
               >
-                {option.text}
+                {option.text || t("empty")}
               </button>
             ))}
           </div>
@@ -102,7 +105,7 @@ function PlayPart({ part, page, pages, play, onPlay }: PartProps) {
           <input
             className={cn(
               fieldClass,
-              "h-11 w-full px-3 text-base outline-none focus:ring-2 focus:ring-state-focus",
+              "h-11 w-full px-3 text-base outline-none focus:ring-2 focus:ring-ring",
             )}
             maxLength={TOUCH_TEXT_MAX}
             placeholder={part.placeholder}
@@ -126,7 +129,7 @@ function PlayPart({ part, page, pages, play, onPlay }: PartProps) {
               >
                 <span className="min-w-0 flex-1 wrap-anywhere">
                   <span className="block text-base leading-6 font-bold md:text-sm">
-                    {row.title}
+                    {row.title || t("empty")}
                   </span>
                   <span className="block text-xs leading-5 text-muted-foreground">
                     {row.note}
@@ -148,7 +151,7 @@ function PlayPart({ part, page, pages, play, onPlay }: PartProps) {
           className={cn(actionClass, "cursor-pointer wrap-anywhere")}
           onClick={() => onPlay(goToPage(pages, play, part.goTo))}
         >
-          {part.label}
+          {part.label || t("empty")}
         </button>
       );
     case "picked": {
@@ -203,28 +206,33 @@ function EditPart({
   );
   const removeItem = (itemId: string, name: string) => {
     const op: TouchOp = { op: "remove-item", partId: part.id, itemId };
+    const hint = t("removeItem", { name: name || t("empty") });
     return (
-      <button
-        type="button"
-        aria-label={t("removeItem", { name: name || t("empty") })}
-        className="grid size-7 shrink-0 cursor-pointer place-items-center self-center rounded-md text-muted-foreground hover:text-foreground disabled:opacity-50 pointer-coarse:size-9"
-        disabled={disabled || touchOpBlocked(op, controls.writing)}
-        onClick={() => controls.edit([op])}
-      >
-        <X aria-hidden="true" className="size-3.5" />
-      </button>
+      <Hint label={hint}>
+        <button
+          type="button"
+          aria-label={hint}
+          className="grid size-7 shrink-0 cursor-pointer place-items-center self-center rounded-md text-muted-foreground hover:text-foreground disabled:opacity-50 pointer-coarse:size-11"
+          disabled={disabled || touchOpBlocked(op, controls.writing)}
+          onClick={() => controls.edit([op])}
+        >
+          <X aria-hidden="true" className="size-3.5" />
+        </button>
+      </Hint>
     );
   };
   const addItem = (op: TouchOp, name: string) => (
-    <button
-      type="button"
-      aria-label={name}
-      className="grid min-h-10 min-w-10 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50"
-      disabled={disabled}
-      onClick={() => controls.edit([op])}
-    >
-      <Plus aria-hidden="true" className="size-4" />
-    </button>
+    <Hint label={name}>
+      <button
+        type="button"
+        aria-label={name}
+        className="grid min-h-10 min-w-10 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50"
+        disabled={disabled}
+        onClick={() => controls.edit([op])}
+      >
+        <Plus aria-hidden="true" className="size-4" />
+      </button>
+    </Hint>
   );
   switch (part.kind) {
     case "heading":
@@ -234,7 +242,7 @@ function EditPart({
       });
     case "body":
       return text(part.id, part.text, t("text.body"), {
-        className: "-mx-1.5 text-base leading-7 md:text-sm md:leading-6",
+        className: "-mx-1.5 text-base leading-7",
         long: true,
         multiline: true,
       });
@@ -242,10 +250,10 @@ function EditPart({
       return (
         <div className="space-y-1.5">
           {text(`${part.id}.label`, part.label, t("text.label"), {
-            className: "-mx-1.5 text-base text-muted-foreground md:text-xs",
+            className: "-mx-1.5 text-base text-muted-foreground",
           })}
           <div className="flex flex-wrap gap-1.5">
-            {part.options.map((option) => (
+            {part.options.map((option, index) => (
               <span
                 key={option.id}
                 className={cn(optionClass, "flex max-w-full px-1.5 py-1")}
@@ -253,7 +261,7 @@ function EditPart({
                 {text(
                   `${part.id}.${option.id}`,
                   option.text,
-                  t("text.option"),
+                  `${t("text.option")} ${index + 1}`,
                   { className: "min-w-12" },
                 )}
                 {part.options.length > 1
@@ -279,7 +287,7 @@ function EditPart({
       return (
         <div className="space-y-1.5">
           {text(`${part.id}.label`, part.label, t("text.label"), {
-            className: "-mx-1.5 text-base text-muted-foreground md:text-xs",
+            className: "-mx-1.5 text-base text-muted-foreground",
           })}
           {text(
             `${part.id}.placeholder`,
@@ -288,7 +296,7 @@ function EditPart({
             {
               className: cn(
                 fieldClass,
-                "p-1.5 text-base text-muted-foreground md:text-sm",
+                "p-1.5 text-base text-muted-foreground",
               ),
             },
           )}
@@ -297,7 +305,7 @@ function EditPart({
     case "list":
       return (
         <div className="space-y-1.5">
-          {part.rows.map((row) => (
+          {part.rows.map((row, index) => (
             <div
               key={row.id}
               className={cn(fieldClass, "flex min-w-0 px-1.5 py-1.5")}
@@ -306,15 +314,15 @@ function EditPart({
                 {text(
                   `${part.id}.${row.id}.title`,
                   row.title,
-                  t("text.rowTitle"),
-                  { className: "text-base font-bold md:text-sm" },
+                  `${t("text.rowTitle")} ${index + 1}`,
+                  { className: "text-base font-bold" },
                 )}
                 {text(
                   `${part.id}.${row.id}.note`,
                   row.note,
-                  t("text.rowNote"),
+                  `${t("text.rowNote")} ${index + 1}`,
                   {
-                    className: "text-base text-muted-foreground md:text-xs",
+                    className: "text-base text-muted-foreground",
                     long: true,
                   },
                 )}
@@ -371,18 +379,21 @@ function PartActions({
     controls.edit([{ op: "move", partId: part.id, index: next }]);
   const actions = [
     {
+      id: "up",
       name: t("up"),
       icon: <ArrowUp aria-hidden="true" />,
       off: index === 0,
       run: move(index - 1),
     },
     {
+      id: "down",
       name: t("down"),
       icon: <ArrowDown aria-hidden="true" />,
       off: index === page.parts.length - 1,
       run: move(index + 1),
     },
     {
+      id: "remove",
       name: blocked ? t("removeBlocked") : t("remove"),
       icon: <Trash2 aria-hidden="true" />,
       off: blocked,
@@ -390,32 +401,30 @@ function PartActions({
     },
   ];
   return (
-    <TooltipProvider>
-      <div
-        role="toolbar"
-        aria-label={t("actions")}
-        aria-orientation="vertical"
-        className="absolute top-0 left-[calc(100%+20px)] z-10 flex flex-col rounded-lg bg-card p-1 shadow-tool"
-      >
-        {extra}
-        {actions.map((action) => (
-          <Hint key={action.name} label={action.name} side="right">
-            <span>
-              <Button
-                variant="ghost"
-                size="icon-lg"
-                className="pointer-coarse:size-11"
-                aria-label={action.name}
-                disabled={disabled || action.off}
-                onClick={action.run}
-              >
-                {action.icon}
-              </Button>
-            </span>
-          </Hint>
-        ))}
-      </div>
-    </TooltipProvider>
+    <div
+      role="toolbar"
+      aria-label={t("actions")}
+      aria-orientation="vertical"
+      className="absolute top-0 left-[calc(100%+16px)] z-10 flex flex-col rounded-lg bg-card p-1 shadow-tool pointer-coarse:p-0.5"
+    >
+      {extra}
+      {actions.map((action) => (
+        <Hint key={action.id} label={action.name} side="right">
+          <span>
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              className="pointer-coarse:size-11"
+              aria-label={action.name}
+              disabled={disabled || action.off}
+              onClick={action.run}
+            >
+              {action.icon}
+            </Button>
+          </span>
+        </Hint>
+      ))}
+    </div>
   );
 }
 
@@ -441,147 +450,157 @@ export function TouchScreenCard({
   if (!page) return null;
   const carried = editing ? [] : carriedPicks(pages, play.picks, page);
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        {/* biome-ignore lint/a11y/useSemanticElements: 2 つの切り替えのまとまりで、フォームの項目ではない。 */}
-        <div
-          role="group"
-          aria-label={t("mode")}
-          className="flex rounded-lg bg-secondary p-0.5"
-        >
-          {[false, true].map((edit) => (
-            <button
-              key={String(edit)}
-              type="button"
-              aria-pressed={editing === edit}
-              className="min-h-8 cursor-pointer rounded-md px-3 text-sm text-muted-foreground aria-pressed:bg-card aria-pressed:font-bold aria-pressed:text-foreground pointer-coarse:min-h-10"
-              onClick={() => {
-                setEditing(edit);
-                setSelected(null);
-              }}
-            >
-              {edit ? t("edit") : t("play")}
-            </button>
-          ))}
-        </div>
-        {editing ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="pointer-coarse:size-10"
-            aria-label={t("undo")}
-            disabled={disabled || !controls.canUndo}
-            onClick={controls.undo}
+    <TooltipProvider>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          {/* biome-ignore lint/a11y/useSemanticElements: 2 つの切り替えのまとまりで、フォームの項目ではない。 */}
+          <div
+            role="group"
+            aria-label={t("mode")}
+            className="flex rounded-lg bg-secondary p-0.5"
           >
-            <Undo2 aria-hidden="true" />
-          </Button>
-        ) : null}
-      </div>
-      <div className="min-h-80">
-        <div className="mb-3 flex gap-0.5">
-          {pages.map((item) => {
-            const current = item === page;
-            const tabClass =
-              "min-w-0 flex-1 rounded-md px-1 text-center text-base md:text-xs";
-            return editing && current ? (
-              <TouchText
-                key={item.id}
-                textKey={`${item.id}.title`}
-                value={item.title}
-                label={t("text.title")}
-                maxLength={TOUCH_LABEL_MAX}
-                disabled={disabled}
-                controls={controls}
-                className={cn(tabClass, "bg-secondary p-0 font-bold")}
-              />
-            ) : (
+            {[false, true].map((edit) => (
               <button
-                key={item.id}
+                key={String(edit)}
                 type="button"
-                aria-current={current ? "page" : undefined}
-                className={cn(
-                  tabClass,
-                  "min-h-7 cursor-pointer truncate text-muted-foreground hover:bg-secondary aria-[current=page]:bg-secondary aria-[current=page]:font-bold aria-[current=page]:text-foreground pointer-coarse:min-h-9",
-                )}
+                aria-pressed={editing === edit}
+                className="min-h-8 cursor-pointer rounded-md px-3 text-sm text-muted-foreground aria-pressed:bg-card aria-pressed:font-bold aria-pressed:text-foreground pointer-coarse:min-h-11"
                 onClick={() => {
-                  setPlay({ ...play, pageId: item.id });
+                  setEditing(edit);
                   setSelected(null);
                 }}
               >
-                {item.title || t("empty")}
+                {edit ? t("edit") : t("play")}
               </button>
-            );
-          })}
-        </div>
-        {carried.length > 0 ? (
-          <p className="mb-2 text-xs text-muted-foreground wrap-anywhere">
-            {carried.join("・")}
-          </p>
-        ) : null}
-        <div className="space-y-3.5">
-          {page.parts.map((part) =>
-            editing ? (
-              // biome-ignore lint/a11y/noStaticElementInteractions: 中の欄へ移る・押すと、その部品の操作を出すだけ。操作は中の欄とボタンが持つ。
-              <div
-                key={part.id}
-                data-touch-part={part.id}
-                className={cn(
-                  "relative rounded-md",
-                  selected === part.id &&
-                    "ring-2 ring-state-select ring-offset-4 ring-offset-card has-[textarea:focus]:ring-0 has-[textarea:focus]:ring-offset-0",
-                )}
-                onFocus={() => setSelected(part.id)}
-                onPointerDown={() => setSelected(part.id)}
+            ))}
+          </div>
+          {editing ? (
+            <Hint label={t("undo")}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="pointer-coarse:size-11"
+                aria-label={t("undo")}
+                disabled={disabled || !controls.canUndo}
+                onClick={controls.undo}
               >
-                <EditPart part={part} disabled={disabled} controls={controls} />
-                {selected === part.id ? (
-                  <PartActions
+                <Undo2 aria-hidden="true" />
+              </Button>
+            </Hint>
+          ) : null}
+        </div>
+        <div className="min-h-80">
+          <div className="mb-3 flex gap-0.5">
+            {pages.map((item) => {
+              const current = item === page;
+              const tabClass = "min-w-0 flex-1 rounded-md px-1 text-center";
+              return editing && current ? (
+                <TouchText
+                  key={item.id}
+                  textKey={`${item.id}.title`}
+                  value={item.title}
+                  label={t("text.title")}
+                  maxLength={TOUCH_LABEL_MAX}
+                  disabled={disabled}
+                  controls={controls}
+                  className={cn(
+                    tabClass,
+                    "bg-secondary p-0 text-base font-bold",
+                  )}
+                />
+              ) : (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={current ? "page" : undefined}
+                  className={cn(
+                    tabClass,
+                    "min-h-7 cursor-pointer truncate text-sm text-muted-foreground hover:bg-secondary aria-[current=page]:bg-secondary aria-[current=page]:font-bold aria-[current=page]:text-foreground pointer-coarse:min-h-11",
+                  )}
+                  onClick={() => {
+                    setPlay({ ...play, pageId: item.id });
+                    setSelected(null);
+                  }}
+                >
+                  {item.title || t("empty")}
+                </button>
+              );
+            })}
+          </div>
+          {carried.length > 0 ? (
+            <p className="mb-2 text-xs text-muted-foreground wrap-anywhere">
+              {carried.join("・")}
+            </p>
+          ) : null}
+          <div className="space-y-3.5">
+            {page.parts.map((part) =>
+              editing ? (
+                // biome-ignore lint/a11y/noStaticElementInteractions: 中の欄へ移る・押すと、その部品の操作を出すだけ。操作は中の欄とボタンが持つ。
+                <div
+                  key={part.id}
+                  data-touch-part={part.id}
+                  className={cn(
+                    "relative rounded-md",
+                    selected === part.id &&
+                      "ring-2 ring-state-select ring-offset-4 ring-offset-card has-[textarea:focus]:ring-0 has-[textarea:focus]:ring-offset-0",
+                  )}
+                  onFocus={() => setSelected(part.id)}
+                  onPointerDown={() => setSelected(part.id)}
+                >
+                  <EditPart
                     part={part}
-                    page={page}
                     disabled={disabled}
                     controls={controls}
                   />
-                ) : null}
-              </div>
-            ) : (
-              <PlayPart
-                key={part.id}
-                part={part}
-                page={page}
-                pages={pages}
-                play={play}
-                onPlay={setPlay}
-              />
-            ),
-          )}
-          {editing && isDeadEnd(pages, page) ? (
-            <p className="flex items-center justify-between gap-2 text-sm text-warning">
-              {t("deadEnd")}
-              <Button
-                variant="secondary"
-                disabled={disabled || page.parts.length >= TOUCH_PARTS_MAX}
-                onClick={() =>
-                  controls.edit([
-                    {
-                      op: "insert",
-                      pageId: page.id,
-                      index: page.parts.length,
-                      part: {
-                        id: newId(),
-                        kind: "action",
-                        label: t("next"),
-                        goTo: null,
+                  {selected === part.id ? (
+                    <PartActions
+                      part={part}
+                      page={page}
+                      disabled={disabled}
+                      controls={controls}
+                    />
+                  ) : null}
+                </div>
+              ) : (
+                <PlayPart
+                  key={part.id}
+                  part={part}
+                  page={page}
+                  pages={pages}
+                  play={play}
+                  onPlay={setPlay}
+                />
+              ),
+            )}
+            {editing && isDeadEnd(pages, page) ? (
+              <p className="flex flex-wrap items-center justify-between gap-2 text-sm text-warning">
+                {t("deadEnd")}
+                <Button
+                  variant="secondary"
+                  disabled={disabled || page.parts.length >= TOUCH_PARTS_MAX}
+                  onClick={() =>
+                    controls.edit([
+                      {
+                        op: "insert",
+                        pageId: page.id,
+                        index: page.parts.length,
+                        part: {
+                          id: newId(),
+                          kind: "action",
+                          label: t("next"),
+                          goTo: null,
+                        },
                       },
-                    },
-                  ])
-                }
-              >
-                {t("addAction")}
-              </Button>
-            </p>
-          ) : null}
+                    ])
+                  }
+                >
+                  {t("addAction")}
+                </Button>
+              </p>
+            ) : null}
+          </div>
         </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }

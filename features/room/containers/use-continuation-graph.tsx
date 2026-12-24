@@ -215,7 +215,8 @@ export function useContinuationGraph({
       setRootAsk(null);
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape" || reading) return;
+      // 画面案の文を書き終える Escape では、選びを外さない。
+      if (event.key !== "Escape" || event.defaultPrevented || reading) return;
       // 日本語の変換を取り消す Escape では閉じない（Safari は変換の後に 229 で届く）。
       if (event.isComposing || event.keyCode === 229) return;
       setSelected([]);
@@ -346,7 +347,7 @@ export function useContinuationGraph({
             const point = placed.get(parent);
             return point ? [point] : [];
           }),
-          [...placed.values()],
+          obstacles,
           layout,
         );
         const clear = besideReserved(spot, obstacles);
