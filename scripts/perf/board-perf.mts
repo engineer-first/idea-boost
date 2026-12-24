@@ -20,10 +20,13 @@ import {
   advanceStep,
   backgroundPoint,
   cardsAtLeast,
+  followPeer,
   installProbe,
   openedMetrics,
+  startCrowd,
   startPeerMoves,
   startRecording,
+  stopCrowd,
   stopPeerMoves,
   stopRecording,
 } from "./board-perf-page.mjs";
@@ -287,6 +290,7 @@ function nextStep(phaseKey: string) {
 async function applies(page: Page, scenario: string): Promise<boolean> {
   if (scenario === "pen-draw")
     return (await page.getByRole("button", { name: "ペン" }).count()) > 0;
+  if (MOBILE && /marquee|group-drag/.test(scenario)) return false;
   if (scenario === "step-switch") return PHASE_KEY !== "free";
   if (scenario === "pan-drag" && !MOBILE)
     return (
@@ -349,6 +353,47 @@ const scenarios: Record<string, (page: Page) => Promise<void>> = {
     }
     await page.mouse.up();
     await page.keyboard.press("Escape");
+  },
+  // 背景から斜めに引いて、範囲で選ぶ。
+  marquee: async (page) => {
+    const point = await page.evaluate(backgroundPoint);
+    if (!point) throw new Error("盤面の背景が見える点が見つかりません。");
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 60; i += 1)
+      await page.mouse.move(point.x + i * 12, point.y + i * 9);
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+  },
+  // 範囲で選んだ付箋を、まとめて動かす。
+  "group-drag": async (page) => {
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.waitForTimeout(200);
+    await scenarios["note-drag"](page);
+  },
+  // 付箋を開いて文を書く。
+  "note-type": async (page) => {
+    await page
+      .locator("[data-testid='note-card'] button[aria-label='付箋']")
+      .first()
+      .dblclick();
+    await page.locator("[data-testid='note-card'] textarea").first().waitFor();
+    for (let i = 0; i < 40; i += 1) {
+      await page.keyboard.press("a");
+      await page.waitForTimeout(40);
+    }
+    await page.keyboard.press("Escape");
+  },
+  // 4 人が同時に付箋を動かしている間に、本人が付箋を動かす・文を書く。
+  "crowd-note-drag": async (page) => {
+    await page.evaluate(startCrowd, 4);
+    await scenarios["note-drag"](page);
+    await page.evaluate(stopCrowd);
+  },
+  "crowd-note-type": async (page) => {
+    await page.evaluate(startCrowd, 4);
+    await scenarios["note-type"](page);
+    await page.evaluate(stopCrowd);
   },
   // ほかの参加者が付箋を動かし続けている間に、本人がホイールでパンする。
   "peer-move-while-pan": async (page) => {
@@ -421,6 +466,15 @@ async function measure(
     // 擬似のため約 60〜90ms かかる（実際の Chrome では数 ms）ので、計測の前に 1 回触っておく。
     await warmUp(page);
     await cdp.send("Performance.enable");
+    // ほかの人の動きの遅れと滑らかさ。40ms ごとに届く回線と、届く間隔が揺れる回線。
+    if (!countRenders && (!onlyScenarios || onlyScenarios.includes("follow")))
+      for (const [name, intervals] of [
+        ["そろった間隔", Array(60).fill(40)],
+        ["揺れる間隔", Array(30).fill([10, 70]).flat()],
+      ] as const)
+        process.stderr.write(
+          `${String(count).padStart(3)}枚 CPU${cpu}x follow（${name}） ${JSON.stringify(await page.evaluate(followPeer, intervals))}\n`,
+        );
     const results: Record<string, Metrics> = {};
     for (const [name, run] of Object.entries(scenarios)) {
       if (onlyScenarios && !onlyScenarios.includes(name)) continue;
@@ -463,7 +517,11 @@ async function main() {
           cpu,
           false,
         );
-        const { results: renders } = await measure(url, count, cpu, true);
+        // PERF_BOARD_RENDERS=0 で、描画回数を数える 2 回目を省く（時間だけを見るとき）。
+        const { results: renders } =
+          process.env.PERF_BOARD_RENDERS === "0"
+            ? { results: {} as Record<string, Metrics> }
+            : await measure(url, count, cpu, true);
         report.push({
           notes: count,
           cpu: `${cpu}x`,

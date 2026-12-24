@@ -84,6 +84,21 @@ export function installProbe(countRenders) {
   };
   for (const type of ["pointermove", "wheel"])
     window.addEventListener(type, markInput, { capture: true, passive: true });
+  // 文字の入力は、押してからその文字が描かれるまで（次のフレームを描き終えた後）を遅れとする。
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (!state.recording) return;
+      const at = event.timeStamp;
+      requestAnimationFrame(() => {
+        const painted = new MessageChannel();
+        painted.port1.onmessage = () =>
+          state.latencies.push(performance.now() - at);
+        painted.port2.postMessage(null);
+      });
+    },
+    { capture: true, passive: true },
+  );
   // 入力の後に画面の要素（位置・変形）が変わったら、その後の最初のフレームまでを遅れとする。
   document.addEventListener("DOMContentLoaded", () => {
     new MutationObserver(() => {
@@ -177,6 +192,162 @@ export function startPeerMoves(kind = "both") {
       },
     });
   }, 33);
+}
+
+/**
+ * 数人が同時に、それぞれ別の付箋を掴んで動かし続ける（1 人あたり 40ms ごと。本物の送る間隔と同じ）。
+ * 本人が触る 1 枚目の付箋は動かさない。
+ */
+export function startCrowd(people) {
+  const perf = window.__ibPerf;
+  const movers = Array.from({ length: people }, (_, index) => ({
+    userId:
+      index === 0
+        ? perf.peerId
+        : `dddddddd-dddd-4ddd-8ddd-${String(index).padStart(12, "0")}`,
+    noteId: perf.noteIds[index + 1],
+    operationId: crypto.randomUUID(),
+    sequence: 0,
+  }));
+  window.__ibCrowdTimers = movers.map((mover, index) =>
+    setInterval(() => {
+      mover.sequence += 1;
+      const x = 300 + index * 180 + Math.sin(mover.sequence / 6) * 150;
+      const y = 260 + Math.cos(mover.sequence / 9 + index) * 160;
+      perf.serverMessage({
+        type: "notes:move-preview",
+        operationId: mover.operationId,
+        userId: mover.userId,
+        phaseRevision: 0,
+        sequence: mover.sequence,
+        leaseMs: 5000,
+        positions: [
+          {
+            noteId: mover.noteId,
+            x,
+            y,
+            positionRevision: 0,
+            visibilityRevision: 0,
+          },
+        ],
+      });
+      perf.serverMessage({
+        type: "cursor:updated",
+        cursor: {
+          userId: mover.userId,
+          name: `計測の相手 ${index + 1}`,
+          color: ["blue", "pink", "green", "yellow"][index % 4],
+          x: x + 20,
+          y: y + 20,
+          draggingNoteId: mover.noteId,
+        },
+      });
+    }, 40),
+  );
+}
+
+export function stopCrowd() {
+  for (const timer of window.__ibCrowdTimers ?? []) clearInterval(timer);
+}
+
+/**
+ * ほかの人の動きがどれだけ遅れ、どれだけ滑らかに見えるか。相手が一定の速さで付箋を右へ動かし、
+ * 届いた位置と画面に出ている位置の差を、フレームごとに読む。
+ * lagMs は届いた最新の位置からの遅れ、unevenness はフレームごとの進みのばらつき（0 が一定）。
+ */
+export async function followPeer(intervals) {
+  const perf = window.__ibPerf;
+  const noteId = perf.noteIds[1];
+  const operationId = crypto.randomUUID();
+  const speed = 0.4; // 盤面の px / ms
+  const cursorSelector = `[data-testid="remote-cursor-${perf.peerId}"]`;
+  const send = (sequence, x) => {
+    const y = 300;
+    perf.serverMessage({
+      type: "notes:move-preview",
+      operationId,
+      userId: perf.peerId,
+      phaseRevision: 0,
+      sequence,
+      leaseMs: 5000,
+      positions: [{ noteId, x, y, positionRevision: 0, visibilityRevision: 0 }],
+    });
+    perf.serverMessage({
+      type: "cursor:updated",
+      cursor: {
+        userId: perf.peerId,
+        name: "計測の相手",
+        color: "blue",
+        x,
+        y,
+        draggingNoteId: noteId,
+      },
+    });
+  };
+  const card = document.querySelector(`[data-board-note-id="${noteId}"]`);
+  // 付箋は盤面の px がそのまま left に出る。カーソルは拡大率の掛かった transform なので、
+  // 止まっている 2 点で合わせる。カーソルを出さない盤面では付箋だけを読む。
+  const noteX = () => Number.parseFloat(getComputedStyle(card).left);
+  const cursorX = () => {
+    const cursor = document.querySelector(cursorSelector);
+    return cursor ? new DOMMatrix(getComputedStyle(cursor).transform).m41 : 0;
+  };
+  send(1, 100);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  const at100 = cursorX();
+  send(2, 200);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  const scale = (cursorX() - at100) / 100;
+  const samples = [];
+  const startedAt = performance.now();
+  let running = true;
+  const truth = (now) => 200 + (now - startedAt) * speed;
+  const loop = (now) => {
+    if (!running) return;
+    samples.push({
+      at: now,
+      note: noteX(),
+      cursor: 100 + (cursorX() - at100) / scale,
+      truth: truth(now),
+    });
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  let sequence = 2;
+  for (const wait of intervals) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    sequence += 1;
+    send(sequence, truth(performance.now()));
+  }
+  running = false;
+  perf.serverMessage({ type: "notes:move-ended", operationId });
+  const settled = samples.filter((sample) => sample.at - startedAt > 300);
+  const summarize = (key) => {
+    const lags = settled
+      .map((sample) => (sample.truth - sample[key]) / speed)
+      .sort((a, b) => a - b);
+    const steps = settled
+      .slice(1)
+      .map(
+        (sample, index) =>
+          (sample[key] - settled[index][key]) /
+          (sample.at - settled[index].at) /
+          speed,
+      );
+    const mean = steps.reduce((sum, step) => sum + step, 0) / steps.length;
+    const deviation = Math.sqrt(
+      steps.reduce((sum, step) => sum + (step - mean) ** 2, 0) / steps.length,
+    );
+    return {
+      lagMs: Math.round(lags[lags.length >> 1]),
+      lagP95: Math.round(lags[Math.floor(lags.length * 0.95)]),
+      unevenness: Math.round((deviation / mean) * 100) / 100,
+    };
+  };
+  return {
+    note: summarize("note"),
+    cursor: scale > 0 ? summarize("cursor") : null,
+  };
 }
 
 export function stopPeerMoves() {
