@@ -5,6 +5,11 @@ import {
   unionBounds,
 } from "./board-minimap";
 import type { CanvasBounds } from "./canvas-camera";
+import {
+  PRD_CARD_DEFAULT_HEIGHT,
+  PRD_CARD_DEFAULT_WIDTH,
+  PRD_CARD_PLACED_HEIGHT,
+} from "./prd-card-size";
 
 // 続きの盤面で、成果の物の下に敷く台紙と、そのそばに置く次の道の札の置き場所。
 // 台紙は中の物に合わせて伸び縮みし、人は動かさない。札は盤面の物として台紙のすぐ下に横 1 段に並ぶ。
@@ -159,6 +164,40 @@ export function outcomeImageArea(
     if (!hit) return spot;
     if (below) spot.y = hit.y + hit.height + BESIDE_TAGS_GAP;
     else spot.x = hit.x + hit.width + BESIDE_TAGS_GAP;
+  }
+}
+
+/**
+ * 企画書の札を置く所。渡した範囲を順に見て、札の頭が入り、下へ伸びてもほかの物に重ならない所を返す。
+ * どの範囲にも空きが無ければ、最後の範囲から、重ならない所まで右へずらす（重ねて隠さない）。
+ */
+export function prdCardSpot(
+  areas: readonly CanvasBounds[],
+  obstacles: readonly CanvasBounds[],
+): { x: number; y: number } | null {
+  const size = {
+    width: PRD_CARD_DEFAULT_WIDTH,
+    height: PRD_CARD_DEFAULT_HEIGHT,
+  };
+  // 札が頭より下へ伸びる分だけ、避ける物を上へ広げて探す。
+  const growth = PRD_CARD_PLACED_HEIGHT - PRD_CARD_DEFAULT_HEIGHT;
+  const taken = obstacles.map((rect) => ({
+    ...rect,
+    y: rect.y - growth,
+    height: rect.height + growth,
+  }));
+  const hitOf = (spot: CanvasBounds) =>
+    taken.find((other) => overlaps(spot, other));
+  const spots = areas.flatMap((area) => placeBoardImages([size], area, taken));
+  const free = spots.find((spot) => !hitOf(spot));
+  if (free) return free;
+  const last = spots.at(-1);
+  if (!last) return null;
+  const spot = { ...last };
+  for (;;) {
+    const hit = hitOf(spot);
+    if (!hit) return spot;
+    spot.x = hit.x + hit.width + BESIDE_TAGS_GAP;
   }
 }
 

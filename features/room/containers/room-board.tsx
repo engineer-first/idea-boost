@@ -72,7 +72,6 @@ import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe"
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
-import { placeBoardImages } from "../logic/board-image-layout";
 import { boardImageUndoFirst } from "../logic/board-image-undo-order";
 import {
   BOARD_AREA_PADDING,
@@ -107,11 +106,10 @@ import {
   outcomeImageArea,
   outcomeRimBounds,
   phoneOutcomeFitBounds,
+  prdCardSpot,
 } from "../logic/outcome-rim";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import {
-  PRD_CARD_DEFAULT_HEIGHT,
-  PRD_CARD_DEFAULT_WIDTH,
   type PrdCardRect,
   prdCardRect,
   prdCardRevealRect,
@@ -2225,54 +2223,6 @@ export function RoomBoard({
     if (fitPrdBounds) fitPrdBounds(prdCardHead, { smooth: true });
     else revealPrdCard(prdCardHead);
   }, [prdCardHead, revealPrdCard, fitPrdBounds]);
-  const pressPrdTool = useCallback(() => {
-    // スマホ縦は盤面の札が小さいので、そのまま全画面で開く。盤面は動かさず、閉じたら押す前の見え方に戻る。
-    if (isPhoneBoard) setPrdView("full");
-    if (prdCardHead) {
-      if (!isPhoneBoard) revealPrdCard(prdCardHead);
-      return;
-    }
-    const viewport = boardScrollerRef.current;
-    if (!viewport) return;
-    const rect = viewport.getBoundingClientRect();
-    const area = freeBoardPlacementArea({
-      size: { width: rect.width, height: rect.height },
-      insets: getBoardFitInsets(viewport),
-      camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
-    });
-    if (!area) return;
-    // 画面を貼るときと同じく、見えている所で札・付箋・画面と重ならない所に置く。
-    const [spot] = placeBoardImages(
-      [{ width: PRD_CARD_DEFAULT_WIDTH, height: PRD_CARD_DEFAULT_HEIGHT }],
-      area,
-      boardImageObstacles(),
-    );
-    if (!spot) return;
-    prdRevealPending.current = !isPhoneBoard;
-    send({
-      type: "prd-card:place",
-      x: Math.round(spot.x),
-      y: Math.round(spot.y),
-    });
-  }, [
-    isPhoneBoard,
-    prdCardHead,
-    revealPrdCard,
-    boardScrollerRef,
-    boardLiveCamera,
-    boardCamera,
-    boardImageObstacles,
-    send,
-  ]);
-  const prdMaterials = useCallback(
-    () =>
-      boardMaterialsFromRoom(
-        boardImages.images,
-        boardImageTexts,
-        investmentResult,
-      ),
-    [boardImages.images, boardImageTexts, investmentResult],
-  );
   // 続きのキャンバスの右下の地図。区画は中の物の広がりから決め、物が動けば付いていく。
   const boardMapAreas = useMemo(
     () =>
@@ -2289,6 +2239,61 @@ export function RoomBoard({
       continuationGraph.areas.ai,
       prdCardBounds,
     ],
+  );
+  const prdArea = boardMapAreas.find((area) => area.key === "prd")?.bounds;
+  // 札は成果の台紙にも重ねない（台紙の「成果」のつまみの操作が隠れて押せなくなる）。
+  const placePrdCard = useCallback(
+    (areas: readonly CanvasBounds[]) => {
+      const spot = prdCardSpot(areas, [
+        ...boardImageObstacles(),
+        ...(outcomeRim ? [outcomeRim] : []),
+      ]);
+      if (!spot) return;
+      prdRevealPending.current = !isPhoneBoard;
+      send({
+        type: "prd-card:place",
+        x: Math.round(spot.x),
+        y: Math.round(spot.y),
+      });
+    },
+    [boardImageObstacles, outcomeRim, isPhoneBoard, send],
+  );
+  const pressPrdTool = useCallback(() => {
+    // スマホ縦は盤面の札が小さいので、そのまま全画面で開く。盤面は動かさず、閉じたら押す前の見え方に戻る。
+    if (isPhoneBoard) setPrdView("full");
+    if (prdCardHead) {
+      if (!isPhoneBoard) revealPrdCard(prdCardHead);
+      return;
+    }
+    const viewport = boardScrollerRef.current;
+    if (!viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    const area = freeBoardPlacementArea({
+      size: { width: rect.width, height: rect.height },
+      insets: getBoardFitInsets(viewport),
+      camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
+    });
+    if (!area) return;
+    // 見えている所に空きがあればそこ、無ければ道の札から置くときと同じ企画書の区画に置く。
+    placePrdCard(prdArea ? [area, prdArea] : [area]);
+  }, [
+    isPhoneBoard,
+    prdCardHead,
+    revealPrdCard,
+    boardScrollerRef,
+    boardLiveCamera,
+    boardCamera,
+    placePrdCard,
+    prdArea,
+  ]);
+  const prdMaterials = useCallback(
+    () =>
+      boardMaterialsFromRoom(
+        boardImages.images,
+        boardImageTexts,
+        investmentResult,
+      ),
+    [boardImages.images, boardImageTexts, investmentResult],
   );
   const [exportOpen, setExportOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -2447,17 +2452,7 @@ export function RoomBoard({
     // スマホ縦は盤面の札が小さいので、道具から置くときと同じく全画面で開く。
     if (isPhoneBoard) setPrdView("full");
     // 移る先の空いた PRD の区画に、付箋・画面と重ならないように置く（見えている所が動き終わるのを待たない）。
-    const [spot] = placeBoardImages(
-      [{ width: PRD_CARD_DEFAULT_WIDTH, height: PRD_CARD_DEFAULT_HEIGHT }],
-      area.bounds,
-      boardImageObstacles(),
-    );
-    prdRevealPending.current = !isPhoneBoard;
-    send({
-      type: "prd-card:place",
-      x: Math.round(spot?.x ?? area.bounds.x + BOARD_AREA_PADDING),
-      y: Math.round(spot?.y ?? area.bounds.y + BOARD_AREA_PADDING),
-    });
+    placePrdCard([area.bounds]);
   };
   const boardMap =
     continuationOrigin !== null ? (

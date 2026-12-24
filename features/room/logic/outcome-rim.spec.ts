@@ -9,7 +9,12 @@ import {
   outcomeImageArea,
   outcomeRimBounds,
   phoneOutcomeFitBounds,
+  prdCardSpot,
 } from "./outcome-rim";
+import {
+  PRD_CARD_DEFAULT_WIDTH,
+  PRD_CARD_PLACED_HEIGHT,
+} from "./prd-card-size";
 
 describe("outcomeRimBounds", () => {
   it("成果の物の広がりを、地図の区画と同じだけ広げた範囲にする", () => {
@@ -154,6 +159,67 @@ describe("outcomeImageArea", () => {
     const taken = [...outcome, first];
     const next = outcomeImageArea([size], tight, outcome, [first], taken, true);
     expect(next.y).toBeGreaterThan(first.y + first.height);
+  });
+});
+
+describe("prdCardSpot", () => {
+  const outcome = [rim, ...boundsOf(nextPathTags(rim, decisions))];
+  const prdArea = { x: 1000, y: -40, width: 960, height: 660 };
+  const card = (spot: { x: number; y: number } | null) => {
+    if (!spot) throw new Error("置く所が無い");
+    return {
+      ...spot,
+      width: PRD_CARD_DEFAULT_WIDTH,
+      height: PRD_CARD_PLACED_HEIGHT,
+    };
+  };
+  const covered = (
+    rect: ReturnType<typeof card>,
+    others: readonly ReturnType<typeof card>[],
+  ) =>
+    others.filter(
+      (other) =>
+        rect.x < other.x + other.width &&
+        other.x < rect.x + rect.width &&
+        rect.y < other.y + other.height &&
+        other.y < rect.y + rect.height,
+    );
+
+  it("見えている所に空きがあれば、企画書の区画へ移らず見えている所に置く", () => {
+    const wide = { x: -60, y: -60, width: 1400, height: 720 };
+    const rect = card(prdCardSpot([wide, prdArea], outcome));
+    expect(covered(rect, outcome)).toEqual([]);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(wide.x + wide.width);
+  });
+
+  it("見えている所が札より低く空きが無ければ、成果と道の札に重ねず企画書の区画に置く", () => {
+    const low = { x: -60, y: 0, width: 1200, height: 560 };
+    const rect = card(prdCardSpot([low, prdArea], outcome));
+    expect(covered(rect, outcome)).toEqual([]);
+    expect(rect.x).toBeGreaterThanOrEqual(prdArea.x);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(prdArea.x + prdArea.width);
+  });
+
+  it("札の頭は入っても、下へ伸びた先に付箋がある所には置かない", () => {
+    const view = { x: 1000, y: 0, width: 1400, height: 700 };
+    const note = { x: 1000, y: 720, width: 200, height: 200 };
+    expect(covered(card(prdCardSpot([view], [note])), [note])).toEqual([]);
+  });
+
+  it("どの範囲も付箋でふさがっていれば、重ならない所まで右へずらす", () => {
+    const low = { x: -60, y: 0, width: 1200, height: 560 };
+    const taken = [
+      ...outcome,
+      { x: 1300, y: 100, width: 200, height: 200 },
+      { x: 1900, y: 300, width: 200, height: 200 },
+    ];
+    expect(covered(card(prdCardSpot([low, prdArea], taken)), taken)).toEqual(
+      [],
+    );
+  });
+
+  it("置く範囲が無ければ null を返す", () => {
+    expect(prdCardSpot([], outcome)).toBeNull();
   });
 });
 
