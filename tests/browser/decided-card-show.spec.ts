@@ -27,6 +27,8 @@ test.each([
       );
       const next = page.getByRole("button", { name: "次へ" });
       await next.waitFor();
+      // Storybook の文字は遅れて届き、届くと幅が変わって「次へ」がずれるので、そろってから測る。
+      await page.evaluate(() => document.fonts.ready);
       const boxes = async () => {
         const targets = [
           ...(await page.getByRole("img").all()),
