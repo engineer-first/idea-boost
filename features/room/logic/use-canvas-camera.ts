@@ -1686,6 +1686,15 @@ export function useCanvasCamera({
 
   useEffect(() => {
     if (temporaryView || !isViewportEnabled || fitViewport) return;
+    // 最初の位置を決め終えた後は、することが無い。付箋が動くたびに大きさを測り直さない。
+    if (
+      !isCarriedOverRef.current &&
+      hasFitRef.current &&
+      (hasDefaultedRef.current ||
+        (initialFitAreas ?? extraFitAreas).length > 0 ||
+        (!initialFitAreas && notes.length > 0))
+    )
+      return;
     const element = viewportRef.current;
     if (!element) return;
     const size = viewportSize(element);

@@ -108,19 +108,27 @@ export type NoteHeightOptions = {
 // 高さは本文・文字の大きさ・右の余白だけで決まる。グループ枠の近さの判定では付箋の組ごとに
 // 呼ばれ、盤面を描き直すたびに数万回になるので、計算した高さを覚えておく。
 const NOTE_HEIGHT_CACHE_LIMIT = 4096;
-const noteHeightCache = new Map<string, number>();
+// 本文をほかの値とつないだ鍵にすると、引くたびに長い文字列を作るので、本文だけで引く。
+const noteHeightCache = new Map<string, Map<string, number>>();
+let noteHeightCacheSize = 0;
 
 export function getNoteHeight(
   content: string,
   fontSize: number,
   options: NoteHeightOptions = {},
 ): number {
-  const key = `${fontSize}|${options.extraRightSpace ?? 0}|${content}`;
-  const cached = noteHeightCache.get(key);
+  const style = `${fontSize}|${options.extraRightSpace ?? 0}`;
+  const cached = noteHeightCache.get(style)?.get(content);
   if (cached !== undefined) return cached;
   const height = computeNoteHeight(content, fontSize, options);
-  if (noteHeightCache.size >= NOTE_HEIGHT_CACHE_LIMIT) noteHeightCache.clear();
-  noteHeightCache.set(key, height);
+  if (noteHeightCacheSize >= NOTE_HEIGHT_CACHE_LIMIT) {
+    noteHeightCache.clear();
+    noteHeightCacheSize = 0;
+  }
+  const heights = noteHeightCache.get(style) ?? new Map<string, number>();
+  heights.set(content, height);
+  noteHeightCache.set(style, heights);
+  noteHeightCacheSize++;
   return height;
 }
 

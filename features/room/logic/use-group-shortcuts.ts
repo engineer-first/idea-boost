@@ -11,20 +11,25 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
-// 選んだ付箋のグループのキー。Ctrl / Cmd + G でグループにし、Shift も押すと解く。
-// 盤面の中（付箋・盤面の背景）にフォーカスがあるときだけ受ける。
-export function useGroupShortcuts({
-  scopeRef,
-  onGroup,
-  onUngroup,
-}: {
-  scopeRef: RefObject<HTMLElement | null>;
+type GroupActions = {
   onGroup: (() => void) | null;
   onUngroup: (() => void) | null;
+};
+
+// 選んだ付箋のグループのキー。Ctrl / Cmd + G でグループにし、Shift も押すと解く。
+// 盤面の中（付箋・盤面の背景）にフォーカスがあるときだけ受ける。
+// できる操作は押したときに調べる（まとまりの計算が要るので、描くたびには調べない）。
+export function useGroupShortcuts({
+  scopeRef,
+  getActions,
+}: {
+  scopeRef: RefObject<HTMLElement | null>;
+  getActions: (() => GroupActions) | null;
 }): void {
-  const enabled = onGroup !== null || onUngroup !== null;
+  const enabled = getActions !== null;
   const handle = useEffectEvent((event: KeyboardEvent): void => {
-    const action = event.shiftKey ? onUngroup : onGroup;
+    const actions = getActions?.();
+    const action = event.shiftKey ? actions?.onUngroup : actions?.onGroup;
     if (!action) return;
     event.preventDefault();
     action();
