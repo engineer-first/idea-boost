@@ -1363,16 +1363,19 @@ export class AccountDO extends DurableObject<Env> {
       if (op.phase === "joining") {
         let result: Extract<ParticipationResult, { kind: "ready" }>;
         const target = op.confirmation.target;
-        const name =
-          (await findUserDisplayNameById(this.env.DB, userId)) ??
-          defaultDisplayName(userId);
+        const displayName = findUserDisplayNameById(this.env.DB, userId).then(
+          (name) => name ?? defaultDisplayName(userId),
+        );
         if (target.kind === "create") {
-          const creation = await reserveRoomCreation(
-            this.env.DB,
-            userId,
-            target.input.requestId,
-            target.input.name,
-          );
+          const [name, creation] = await Promise.all([
+            displayName,
+            reserveRoomCreation(
+              this.env.DB,
+              userId,
+              target.input.requestId,
+              target.input.name,
+            ),
+          ]);
           await completeRoomCreation(this.env.DB, creation, async () => {
             const result = await this.stub(creation.room_id).initializeCreation(
               creationIdentity(creation),
@@ -1387,6 +1390,7 @@ export class AccountDO extends DurableObject<Env> {
             inviteCode: creation.invite_code,
           };
         } else {
+          const name = await displayName;
           const room = op.destination;
           if (!room) throw new Error("移動先を確認できません。");
           const stub = this.stub(room.roomId);
