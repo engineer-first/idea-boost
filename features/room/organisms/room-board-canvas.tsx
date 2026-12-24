@@ -2278,7 +2278,7 @@ export function RoomBoardCanvas({
   })();
   // 本流の整理。グループは近さで決まるので、選んだ付箋を寄せて並べる・離して並べるよう RoomDO に頼む。
   // 操作の帯は出さず（ADR 0058）、Ctrl / Cmd + G・Shift + G だけで使う。付箋を引きずって重ねる・離すのは今のまま。
-  const flowGroup = (() => {
+  const getFlowGroup = (() => {
     // スマホ縦は、付箋を選ぶとグループへ移すシートが開くので使わない。
     if (
       !isGroupingStep(phase) ||
@@ -2292,24 +2292,24 @@ export function RoomBoardCanvas({
       return null;
     const ids = selectedSharedNotes.map((note) => note.id);
     if (ids.length === 0) return null;
-    // 画面の枠と同じ近さのまとまり（1 枚だけのものはグループでない）。
-    const clusters = calculateClusters(
-      notes.filter((note) => note.visibility === "shared" && !note.excluded),
-    )
-      .filter((cluster) => cluster.length > 1)
-      .map((noteIds) => ({ id: noteIds[0] ?? "", name: "", noteIds }));
-    const { canGroup, containing } = freeBoardGroupActions(ids, clusters);
-    return {
-      onGroup: canGroup ? () => onGroupArrange("group", ids) : null,
-      onUngroup:
-        containing.length > 0 ? () => onGroupArrange("ungroup", ids) : null,
+    return () => {
+      // 画面の枠と同じ近さのまとまり（1 枚だけのものはグループでない）。
+      const clusters = calculateClusters(
+        notes.filter((note) => note.visibility === "shared" && !note.excluded),
+      )
+        .filter((cluster) => cluster.length > 1)
+        .map((noteIds) => ({ id: noteIds[0] ?? "", name: "", noteIds }));
+      const { canGroup, containing } = freeBoardGroupActions(ids, clusters);
+      return {
+        onGroup: canGroup ? () => onGroupArrange("group", ids) : null,
+        onUngroup:
+          containing.length > 0 ? () => onGroupArrange("ungroup", ids) : null,
+      };
     };
   })();
-  const boardGroup = freeBoardGroup ?? flowGroup;
   useGroupShortcuts({
     scopeRef: boardScrollerRef,
-    onGroup: boardGroup?.onGroup ?? null,
-    onUngroup: boardGroup?.onUngroup ?? null,
+    getActions: freeBoardGroup ? () => freeBoardGroup : getFlowGroup,
   });
   // 消す付箋の上にフォーカスがあると、付箋が外れた後に body へ落ち、盤面の Ctrl/Cmd+Z が届かない。
   // 消す前に盤面へ移しておく（文字の入力欄にいるときは動かさない）。

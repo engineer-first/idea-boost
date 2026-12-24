@@ -44,29 +44,33 @@ export function calculateClusters(notes: Note[]): string[][] {
     return [];
   }
 
-  // 1. 隣接リストの構築
-  const adj = new Map<string, string[]>();
-  for (const note of notes) {
-    adj.set(note.id, []);
-  }
-
+  // 1. 近い付箋の組を集める。左から順に見て、横に離れすぎた所で打ち切る
+  // （全部の組を比べると 300 枚で約 4.5 万組になり、付箋を動かす間は毎コマ計算するので重い）。
   const heights = notes.map((note) =>
     getNoteHeight(note.content, note.fontSize),
   );
-  for (let i = 0; i < notes.length; i++) {
-    for (let j = i + 1; j < notes.length; j++) {
-      const noteA = notes[i];
-      const noteB = notes[j];
-      if (isClose(noteA, heights[i] ?? 0, noteB, heights[j] ?? 0)) {
-        const neighborsA = adj.get(noteA.id);
-        const neighborsB = adj.get(noteB.id);
-        if (neighborsA && neighborsB) {
-          neighborsA.push(noteB.id);
-          neighborsB.push(noteA.id);
-        }
+  const fromLeft = notes.map((_, index) => index);
+  fromLeft.sort((a, b) => notes[a].x - notes[b].x);
+  const close: number[][] = notes.map(() => []);
+  for (let left = 0; left < fromLeft.length; left++) {
+    const i = fromLeft[left];
+    const reach = notes[i].x + NOTE_WIDTH + DISTANCE_THRESHOLD;
+    for (let right = left + 1; right < fromLeft.length; right++) {
+      const j = fromLeft[right];
+      if (notes[j].x > reach) break;
+      if (isClose(notes[i], heights[i], notes[j], heights[j])) {
+        close[i].push(j);
+        close[j].push(i);
       }
     }
   }
+  // 隣の並びは渡された付箋の順にそろえる（まとまりの中の並びが、保存するグループの並びになる）。
+  const adj = new Map<string, string[]>();
+  for (const [index, neighbors] of close.entries())
+    adj.set(
+      notes[index].id,
+      neighbors.sort((a, b) => a - b).map((neighbor) => notes[neighbor].id),
+    );
 
   // 2. 連結成分の抽出 (DFS)
   const visited = new Set<string>();
