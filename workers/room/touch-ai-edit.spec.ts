@@ -66,6 +66,41 @@ describe("applyAiEdit", () => {
     ).toEqual(["がっつり", "軽め"]);
   });
 
+  it("途中を消す・先頭に足す答えでも、並び順でなく中身で見分け、関係ない選択肢と人の直しを残す", () => {
+    const [first, second, third] = ["がっつり", "軽め", "あたたかい物"];
+    const human = applyTouchOps(touchPagesFixture(), [
+      { op: "set", key: "c1.o2", text: "人が直した" },
+    ])?.pages;
+    if (!human) throw new Error("直せません");
+    const edited = (
+      pages: ReturnType<typeof touchPagesFixture>,
+      next: string[],
+      writing: string[] = [],
+    ) => options(applyAiEdit(pages, base(), choice(next), [], writing).pages);
+    expect(edited(human, [second, third])).toEqual(["人が直した", third]);
+    expect(edited(touchPagesFixture(), [second, third], ["c1.o2"])).toEqual([
+      second,
+      third,
+    ]);
+    expect(edited(human, ["新しい", first, second, third])).toEqual([
+      "新しい",
+      first,
+      "人が直した",
+      third,
+    ]);
+    // 消しながら言い換えても、同じ並びの所だけが変わる。
+    expect(edited(human, ["肉", third])).toEqual(["肉", "人が直した", third]);
+    const { pages, undo } = applyAiEdit(
+      touchPagesFixture(),
+      base(),
+      choice(["新しい", second]),
+      [],
+      [],
+    );
+    expect(options(pages)).toEqual(["新しい", second]);
+    expect(applyTouchOps(pages, undo)?.pages).toEqual(touchPagesFixture());
+  });
+
   it("足した部品は頼んだ部品のすぐ下に新しい id で入り、行き先の無い goTo は次の画面にする", () => {
     const add = [
       fromWirePart({ id: "h1", component: "Body", text: "迷ったら軽めで" }),

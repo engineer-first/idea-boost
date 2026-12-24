@@ -1264,6 +1264,8 @@ export class RoomDO extends DurableObject {
       );
       // 依頼文の雛形の、自分だけの下書き（ADR 0047）。
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
+      // 自分の AI へのカードの依頼。本人にだけ見える（ADR 0075）。
+      this.sql.exec("DELETE FROM ai_card_requests WHERE user_id=?", userId);
       // 一区切りの案内を見た印。退会したら残さない。
       this.sql.exec("DELETE FROM outcome_break_seen WHERE user_id=?", userId);
       // 発表ごとの投資の途中の額は、本人とつながらない形にして合計に残す（ADR 0049）。
@@ -2104,14 +2106,27 @@ export class RoomDO extends DurableObject {
     return { screen: screen !== null };
   }
 
-  /** もう答えられないカードの、開いたままの依頼をやめる。 */
+  /** もう答えられないカードの、開いたままの依頼を片付ける。答えが入っていれば「答えた」、無ければ「やめた」。 */
   async settleCardRequest(
     userId: string,
     originRoomId: string,
     cardId: string,
+    status: "answered" | "canceled",
   ): Promise<void> {
     if (this.aiRequests.mayServe(userId, originRoomId))
-      this.aiRequests.cards.settleCard(userId, cardId, "canceled");
+      this.aiRequests.cards.settleCard(userId, cardId, status);
+  }
+
+  /** 答えは元の成果に入ったのに、cardAnswered が届く前に止まった依頼か。 */
+  async isCardRequestOpen(
+    userId: string,
+    originRoomId: string,
+    cardId: string,
+  ): Promise<boolean> {
+    return (
+      this.aiRequests.mayServe(userId, originRoomId) &&
+      this.aiRequests.cards.isOpen(userId, { kind: "card", cardId })
+    );
   }
 
   async getWorkingCardRequest(
@@ -2156,16 +2171,19 @@ export class RoomDO extends DurableObject {
           )
         : null;
     const undo = edited?.undo ?? [];
-    this.ctx.storage.transactionSync(() => {
-      if (screen && edited && undo.length > 0) {
-        const saved = saveTouchPages(this.sql, screen, edited.pages);
-        this.broadcaster.broadcastGroup(
-          { type: "touch-screen:updated", screen: saved },
-          (viewerId) => isMember(this.sql, viewerId),
-        );
-      }
+    const saved = this.ctx.storage.transactionSync(() => {
       cards.finish(userId, requestId, answer.reply, undo);
+      return screen && edited && undo.length > 0
+        ? saveTouchPages(this.sql, screen, edited.pages)
+        : null;
     });
+    // 保存できてから、在籍者に画面を、本人に取り消す操作を届ける。
+    if (saved)
+      this.broadcaster.broadcastGroup(
+        { type: "touch-screen:updated", screen: saved },
+        (viewerId) => isMember(this.sql, viewerId),
+      );
+    cards.send(userId);
     return { applied: undo.length };
   }
 

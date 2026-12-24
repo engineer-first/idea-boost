@@ -86,13 +86,13 @@ export async function answerCard(
   const ask = await stub.getGraphCardAsk(userId, cardId);
   const origin = await continuationFor(env, userId, roomId);
   let pages: TouchPage[] | null = null;
-  if (ask?.open && ask.fromIdea && origin) {
+  if (ask?.fromIdea && origin) {
     const parsed =
       input.screen === undefined || input.screen === null
         ? null
         : parseTouchScreen(input.screen);
     if (parsed?.ok) pages = parsed.pages;
-    else {
+    else if (ask.open) {
       const tries = await origin.continuation.countTouchTry(
         userId,
         roomId,
@@ -117,8 +117,28 @@ export async function answerCard(
     input.model ?? null,
   );
   if (result?.kind !== "answered") {
+    // 答えは入ったのに画面を届ける前に止まっていたら、開いたままの依頼の分だけ続きをやり直す。
+    if (
+      result?.kind === "already" &&
+      pages &&
+      (await origin?.continuation.isCardRequestOpen(userId, roomId, cardId))
+    ) {
+      const placed = await origin?.continuation.cardAnswered(
+        userId,
+        roomId,
+        cardId,
+        pages,
+      );
+      if (placed?.screen)
+        return { kind: "answered", card: result.card, screen: true };
+    }
     // もう答えられないカードの依頼を、待ち受けに渡し続けない。
-    await origin?.continuation.settleCardRequest(userId, roomId, cardId);
+    await origin?.continuation.settleCardRequest(
+      userId,
+      roomId,
+      cardId,
+      result?.kind === "already" ? "answered" : "canceled",
+    );
     if (!result || result.kind === "missing") return missing;
     if (result.kind === "invalid")
       return { kind: "failed", message: result.error };

@@ -1,5 +1,6 @@
 // 続きのキャンバスのカードについて、本人がつないだ自分の AI に頼む依頼（ADR 0075）。
 // 待ち受けと、だれの依頼を渡すかの確かめは ai-requests.ts が持ち、ここは表の読み書きだけをする。
+import { z } from "zod";
 import {
   AI_REQUEST_LIST_MAX,
   AI_REQUEST_WORKING_MS,
@@ -15,7 +16,11 @@ import {
   TouchPartSchema,
   toTouchWire,
 } from "../../contracts/touch-screen";
-import type { TouchOp } from "../../contracts/touch-screen-ops";
+import {
+  TOUCH_OPS_MAX,
+  type TouchOp,
+  TouchOpSchema,
+} from "../../contracts/touch-screen-ops";
 import type { RoomBroadcaster } from "./broadcast";
 import { readTouchScreen } from "./touch-screens";
 
@@ -50,13 +55,17 @@ export type TakenCardRequest =
 function findPart(pages: readonly TouchPage[], id: string | null) {
   return pages.flatMap((page) => page.parts).find((part) => part.id === id);
 }
-function toRequest(row: Row): CardRequest | null {
-  let undo: unknown = [];
+const TouchUndoSchema = z.array(TouchOpSchema).max(TOUCH_OPS_MAX);
+function readJson(value: string | null): unknown {
   try {
-    undo = JSON.parse(row.undo_json ?? "[]");
+    return JSON.parse(value ?? "null");
   } catch {
     return null;
   }
+}
+function toRequest(row: Row): CardRequest | null {
+  // 取り消す操作が読めない行も、依頼としては残す（答えられないまま枠を使い続けないように）。
+  const undo = TouchUndoSchema.safeParse(readJson(row.undo_json));
   const parsed = CardRequestSchema.safeParse({
     id: row.id,
     kind: row.kind,
@@ -65,7 +74,11 @@ function toRequest(row: Row): CardRequest | null {
     reply: row.reply,
     createdAt: Number(row.created_at),
     ...(row.kind === "touch-edit"
-      ? { partId: row.part_id, message: row.message, undo }
+      ? {
+          partId: row.part_id,
+          message: row.message,
+          undo: undo.success ? undo.data : [],
+        }
       : {}),
   });
   return parsed.success ? parsed.data : null;
@@ -155,8 +168,24 @@ export class CardRequestStore {
     );
     this.send(userId);
   }
-  /** 受け取ったまま答えの無い依頼は、待ちに戻して渡し直す。 */
+  /**
+   * 受け取ったまま答えの無い依頼は、待ちに戻して渡し直す。直しの依頼は ID も新しくし、
+   * 前に受け取った AI の遅れた答え（古い画面を元にした物）が入らないようにする。
+   */
   expireWorking(userId: string): void {
+    const expired = this.sql
+      .exec<{ id: string }>(
+        "SELECT id FROM ai_card_requests WHERE user_id=? AND kind='touch-edit' AND status='working' AND updated_at<?",
+        userId,
+        Date.now() - AI_REQUEST_WORKING_MS,
+      )
+      .toArray();
+    for (const { id } of expired)
+      this.sql.exec(
+        "UPDATE ai_card_requests SET id=? WHERE id=?",
+        crypto.randomUUID(),
+        id,
+      );
     this.sql.exec(
       "UPDATE ai_card_requests SET status='waiting' WHERE user_id=? AND status='working' AND updated_at<?",
       userId,
@@ -235,9 +264,10 @@ export class CardRequestStore {
     const request = row ? toRequest(row) : null;
     if (!row || !request) return "missing";
     if (row.status !== "working") return "already";
-    const base = TouchPartSchema.safeParse(JSON.parse(row.base_json ?? "null"));
+    const base = TouchPartSchema.safeParse(readJson(row.base_json));
     return { request, base: base.success ? base.data : null };
   }
+  /** 知らせるのは、画面の保存も済ませた呼び出し側。 */
   finish(userId: string, id: string, reply: string, undo: TouchOp[]): void {
     this.sql.exec(
       "UPDATE ai_card_requests SET status='answered', reply=?, undo_json=?, updated_at=? WHERE id=? AND user_id=? AND status='working'",
@@ -247,7 +277,6 @@ export class CardRequestStore {
       id,
       userId,
     );
-    this.send(userId);
   }
   /** カードに答えが入った・もう答えられない。開いているカードの依頼を片付ける。 */
   settleCard(

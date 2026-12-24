@@ -2,7 +2,7 @@
 
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AiConnectionsResponseSchema } from "../contracts/ai-connections";
 import { AI_REQUEST_WORKING_MS } from "../contracts/ai-requests";
 import { GRAPH_ROOT_ID, type GraphResponse } from "../contracts/outcome-graph";
@@ -1615,6 +1615,124 @@ describe("カードと触れる画面案の依頼（ADR 0075）", () => {
       );
     } finally {
       peer.close();
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("やめられるのは本人の、受け取られる前の依頼だけ。渡し直した後に届いた古い答えは入れず、ほかの人の AI は答えられない。退会した人の依頼は残さない", async () => {
+    const { room, continuationId, socket, say } = await openContinuation();
+    try {
+      const token = await connect(host);
+      const cardId = await placeCard(room.roomId, true);
+      await submitScreen(token, room.roomId, cardId);
+      const status = () =>
+        runInRoomDO(continuationId, (_instance, durable) =>
+          durable.storage.sql
+            .exec<{ id: string; status: string }>(
+              "SELECT id, status FROM ai_card_requests ORDER BY created_at, rowid",
+            )
+            .toArray(),
+        );
+      const ask = (partId: string) =>
+        say({
+          type: "card-request:create",
+          request: { kind: "touch-edit", cardId, partId, message: "直して" },
+        });
+      const take = async () => {
+        const got = await streamedTool(token, "wait_for_my_requests", {
+          roomId: room.roomId,
+          maxWaitSeconds: 5,
+        });
+        return ((got.result.structuredContent ?? {}).request as { id: string })
+          .id;
+      };
+      const answer = (as: string, requestId: string, text: string) =>
+        tool(as, "answer_my_request", {
+          roomId: room.roomId,
+          requestId,
+          reply: "直しました",
+          part: { id: "h1", component: "Heading", text },
+        });
+      ask("c1");
+      await vi.waitFor(async () => expect(await status()).toHaveLength(1));
+      const waitingId = (await status())[0]?.id;
+      say({ type: "card-request:cancel", id: waitingId });
+      await vi.waitFor(async () =>
+        expect((await status())[0]?.status).toBe("canceled"),
+      );
+      ask("h1");
+      await vi.waitFor(async () => expect(await status()).toHaveLength(2));
+      const first = await take();
+      say({ type: "card-request:cancel", id: first });
+      // ほかの人（続きのルームの外の人）の AI は、ID を知っていても答えられない。
+      expect(
+        (await answer(await connect(guest), first, "横取り")).isError,
+      ).toBe(true);
+      await runInRoomDO(continuationId, (_instance, durable) => {
+        durable.storage.sql.exec(
+          "UPDATE ai_card_requests SET updated_at=updated_at-? WHERE id=?",
+          AI_REQUEST_WORKING_MS + 1,
+          first,
+        );
+      });
+      const second = await take();
+      expect((await answer(token, first, "古い答え")).isError).toBe(true);
+      expect(
+        (await answer(token, second, "新しい答え")).structuredContent,
+      ).toMatchObject({ applied: true });
+      await runInRoomDO(continuationId, (instance) =>
+        instance.forgetAccount(host.sub),
+      );
+      expect(await status()).toEqual([]);
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("答えを入れた直後に止まっても、送り直せば画面が入り、依頼は「答えた」で終わる", async () => {
+    const { room, continuationId, socket, say } = await openContinuation();
+    try {
+      const token = await connect(host);
+      const cardId = await placeCard(room.roomId, true);
+      say({ type: "card-request:create", request: { kind: "card", cardId } });
+      const got = await streamedTool(token, "wait_for_my_requests", {
+        roomId: room.roomId,
+        maxWaitSeconds: 5,
+      });
+      const { id: requestId } = (got.result.structuredContent ?? {})
+        .request as { id: string };
+      // 元の成果に答えが入ったのに、続きのルームへ届く前に止まった形。
+      await runInRoomDO(room.roomId, async (instance) => {
+        await instance.answerGraphCard(host.sub, cardId, "文章の答え", null);
+      });
+      const again = await tool(token, "answer_my_request", {
+        roomId: room.roomId,
+        requestId,
+        reply: "画面にしました",
+        answer: "文章の答え",
+        screen: wire,
+      });
+      expect(again.structuredContent).toMatchObject({ screen: true });
+      const rows = await runInRoomDO(continuationId, (_instance, durable) =>
+        durable.storage.sql
+          .exec("SELECT status FROM ai_card_requests")
+          .toArray(),
+      );
+      expect(rows).toEqual([{ status: "answered" }]);
+      // 終わったカードには、後から画面を足さない。
+      expect(
+        (
+          await tool(token, "submit_card_answer", {
+            roomId: room.roomId,
+            cardId,
+            answer: "別の答え",
+            screen: wire,
+          })
+        ).isError,
+      ).toBe(true);
+    } finally {
       socket.close();
       room.socket.close();
     }

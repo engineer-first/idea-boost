@@ -434,8 +434,13 @@ async function handleTouchPrd(
     const section = prd?.sections.find((item) => item.key === "screens");
     if (!before || !section) return notFound();
     const merged = mergeTouchPrd(section.body, before.text, text);
-    if (merged.result === "kept" || merged.result === "full")
+    const remember = () =>
+      origin.continuation.rememberTouchPrdText(userId, roomId, cardId, text);
+    if (merged.result === "kept" || merged.result === "full") {
+      // 前に、企画書へ入れてから覚える前に止まっていたら、ここで覚え直す。
+      if (before.text !== text && section.body.includes(text)) await remember();
       return completedJson({ result: merged.result });
+    }
     const saved = await stub.updateOutcomePrd(
       userId,
       { section: "screens", revision: section.revision, body: merged.body },
@@ -444,12 +449,7 @@ async function handleTouchPrd(
     if (!saved) return notFound();
     // ほかの人が先に書いた。最新を読んで入れ直す。
     if (saved.kind === "conflict") continue;
-    await origin.continuation.rememberTouchPrdText(
-      userId,
-      roomId,
-      cardId,
-      text,
-    );
+    await remember();
     return completedJson({ result: merged.result });
   }
   return completedJson({ error: PRD_CONFLICT_ERROR }, 409);

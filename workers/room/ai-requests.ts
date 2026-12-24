@@ -165,7 +165,13 @@ export class AiRequestService {
         ? FULL
         : null;
     if (refusal)
-      ctx.reply({ type: "error", code: "forbidden", message: refusal });
+      ctx.reply({
+        type: "error",
+        code: "forbidden",
+        message: refusal,
+        // 何をすればよいかは本人にしか分からないので、画面の帯で知らせる。
+        ...(refusal === FULL ? { kind: "failure" as const } : {}),
+      });
     return refusal === null;
   }
 
