@@ -12,6 +12,7 @@ import {
   readTouchText,
   type TouchOp,
   TouchOpSchema,
+  TouchScreenStatesSchema,
   touchOpBlocked,
   touchTextKeys,
 } from "./touch-screen-ops";
@@ -282,6 +283,19 @@ describe("触れる画面案を直す操作", () => {
       page.parts.flatMap(touchTextKeys),
     ))
       expect(readTouchText(pages, key)).not.toBeNull();
+  });
+
+  it("読めない画面案は、ほかの画面案を巻き込まずに落とす", () => {
+    const good = {
+      cardId: "61111111-1111-4111-8111-111111111111",
+      revision: 0,
+      pages: pagesOf(),
+    };
+    const unknown = {
+      ...good,
+      pages: [{ id: "s1", title: "", parts: [{ id: "x", kind: "video" }] }],
+    };
+    expect(TouchScreenStatesSchema.parse([unknown, good])).toEqual([good]);
   });
 
   it("操作の形に無い項目は受けない", () => {

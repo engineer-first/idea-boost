@@ -1328,11 +1328,13 @@ export class RoomDO extends DurableObject {
     const retiredSharedNotes = new Set<string>();
     const followedPresenterIds = new Set<string>();
     let hadPresence = false;
+    let hadTouchWriting = false;
     for (const socket of this.roomSockets()) {
       const attachment =
         socket.deserializeAttachment() as SocketAttachment | null;
       if (attachment?.userId !== userId) continue;
 
+      hadTouchWriting ||= attachment.touchWriting !== undefined;
       // attachmentを削除する前に、フォロー先の発表者IDを退避する。
       if (attachment.followingPresenterUserId) {
         followedPresenterIds.add(attachment.followingPresenterUserId);
@@ -1374,6 +1376,11 @@ export class RoomDO extends DurableObject {
         timer: freePresentation.timer,
         serverNow: Date.now(),
       });
+    // 抜けた人が書いていた、触れる画面案の印を残った人の画面から外す。
+    if (hadTouchWriting)
+      this.broadcaster.broadcastTouchWritings((viewerId) =>
+        isMember(this.sql, viewerId),
+      );
     // 退出によってフォロー接続がなくなった発表者へ状態を再通知する。
     for (const presenterUserId of followedPresenterIds) {
       this.broadcaster.broadcastPresenterFollowStatus(presenterUserId);

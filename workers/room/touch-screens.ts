@@ -1,12 +1,15 @@
 // 続きのキャンバスの触れる画面案（ADR 0074）。AI の返事のうち、押せて直せる画面の中身だけを続きのルームに持つ。
 // 直しは部品 1 つずつの操作を今の形に当てて保存し、在籍者全員へその場で配る。だれが直したかは配らない。
 // 見ている画面・押した選択・入力は各自の物なので、ここには届かない。
-import { type TouchPage, TouchPagesSchema } from "../../contracts/touch-screen";
+import type { TouchPage } from "../../contracts/touch-screen";
 import {
   applyTouchOps,
+  readTouchText,
+  TOUCH_PAGES_JSON_MAX,
   TOUCH_SCREEN_CARDS_MAX,
   TOUCH_WRITING_MS,
   type TouchScreenState,
+  TouchScreenStateSchema,
   type TouchWriting,
   touchOpBlocked,
 } from "../../contracts/touch-screen-ops";
@@ -28,14 +31,12 @@ function toState(row: Row): TouchScreenState | null {
   } catch {
     return null;
   }
-  const pages = TouchPagesSchema.safeParse(value);
-  return pages.success
-    ? {
-        cardId: row.card_id,
-        revision: Number(row.revision),
-        pages: pages.data,
-      }
-    : null;
+  const state = TouchScreenStateSchema.safeParse({
+    cardId: row.card_id,
+    revision: Number(row.revision),
+    pages: value,
+  });
+  return state.success ? state.data : null;
 }
 
 export function readTouchScreen(
@@ -51,12 +52,34 @@ export function readTouchScreen(
   return row ? toState(row) : null;
 }
 
-/** AI の返事から画面案を作る。もうあるカード・上限を超えるときは作らず null（文章の返事だけが残る）。 */
+function isOpenBoard(sql: SqlStorage): boolean {
+  return (
+    isContinuationRoom(sql) &&
+    !isRoomClosed(sql) &&
+    getPhase(sql).kind === "free"
+  );
+}
+
+/**
+ * AI の返事から画面案を作る。続きのルームの開いた盤面でない・形や大きさが合わない・もうあるカード・
+ * 上限を超えるときは作らず null（文章の返事だけが残る）。頼んだ人の在籍は呼ぶ側が確かめる。
+ */
 export function createTouchScreen(
   sql: SqlStorage,
   cardId: string,
   pages: TouchPage[],
 ): TouchScreenState | null {
+  const state = TouchScreenStateSchema.safeParse({
+    cardId,
+    revision: 0,
+    pages,
+  });
+  if (
+    !state.success ||
+    JSON.stringify(pages).length > TOUCH_PAGES_JSON_MAX ||
+    !isOpenBoard(sql)
+  )
+    return null;
   const count = Number(
     sql.exec("SELECT COUNT(*) AS n FROM touch_screens").one().n,
   );
@@ -71,7 +94,7 @@ export function createTouchScreen(
       now,
     )
     .toArray().length;
-  return created > 0 ? { cardId, revision: 0, pages } : null;
+  return created > 0 ? state.data : null;
 }
 
 export function saveTouchPages(
@@ -112,9 +135,7 @@ function canEdit(ctx: HandlerCtx): boolean {
   return (
     ctx.authorizeMutation?.() !== false &&
     isMember(ctx.sql, ctx.userId) &&
-    isContinuationRoom(ctx.sql) &&
-    !isRoomClosed(ctx.sql) &&
-    getPhase(ctx.sql).kind === "free"
+    isOpenBoard(ctx.sql)
   );
 }
 
@@ -135,12 +156,12 @@ export const touchScreenHandlers: MessageHandlers<
       before && !message.ops.some((op) => touchOpBlocked(op, writing))
         ? applyTouchOps(before.pages, message.ops)
         : null;
-    // 行き違い（先に消えた・ほかの人が書いている）なので、画面は今の形に戻すだけでよい。
+    // 行き違い（先に消えた・ほかの人が書いている）か上限なので、画面は今の形に戻すだけでよい。
     if (!before || !result) {
       ctx.reply({
         type: "error",
         code: "content-conflict",
-        message: "ほかの人の直しと重なったので、今の形に戻しました。",
+        message: "直しを入れられなかったので、今の形に戻しました。",
       });
       return;
     }
@@ -154,13 +175,23 @@ export const touchScreenHandlers: MessageHandlers<
     );
   },
   "touch-screen:writing": (ctx, message) => {
-    if (!canEdit(ctx)) {
+    const { writing } = message;
+    // 自分の印を外すだけなら、盤面が閉じた・進んだ後でも受ける。
+    if (writing === null && isMember(ctx.sql, ctx.userId)) {
+      ctx.broadcaster.setTouchWriting(ctx.ws, null, (viewerId) =>
+        isMember(ctx.sql, viewerId),
+      );
+      return;
+    }
+    if (writing === null || !canEdit(ctx)) {
       replyForbidden(ctx);
       return;
     }
-    const { writing } = message;
-    const taken =
-      writing !== null &&
+    const screen = readTouchScreen(ctx.sql, writing.cardId);
+    // 無い文や、先に書いている人がいる文には付けない。
+    const refused =
+      !screen ||
+      readTouchText(screen.pages, writing.key) === null ||
       ctx.broadcaster
         .touchWritingsOfOthers(ctx.userId)
         .some(
@@ -168,9 +199,7 @@ export const touchScreenHandlers: MessageHandlers<
         );
     ctx.broadcaster.setTouchWriting(
       ctx.ws,
-      writing && !taken
-        ? { ...writing, until: Date.now() + TOUCH_WRITING_MS }
-        : null,
+      refused ? null : { ...writing, until: Date.now() + TOUCH_WRITING_MS },
       (viewerId) => isMember(ctx.sql, viewerId),
     );
   },

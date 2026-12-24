@@ -340,6 +340,7 @@ function hasUniqueItems(part: TouchPart): boolean {
     (item) => item.id,
   );
   return (
+    ids.length > 0 &&
     new Set(ids).size === ids.length &&
     !(part.kind === "choice" && ids.includes("label"))
   );
@@ -374,9 +375,13 @@ export const TouchScreenStateSchema = z.object({
   pages: TouchPagesSchema,
 });
 export type TouchScreenState = z.infer<typeof TouchScreenStateSchema>;
-export const TouchScreenStatesSchema = z
-  .array(TouchScreenStateSchema)
-  .max(TOUCH_SCREEN_CARDS_MAX);
+/** 読めない画面案（知らない部品など）は、それだけを落とす。ルーム全体を開けなくしない。 */
+export const TouchScreenStatesSchema = z.array(z.unknown()).transform((items) =>
+  items.flatMap((item) => {
+    const parsed = TouchScreenStateSchema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  }),
+);
 
 /** 書いている印が切れるまで。書いている間は TOUCH_WRITING_RENEW_MS ごとに送り直す。 */
 export const TOUCH_WRITING_MS = 20_000;
@@ -387,4 +392,8 @@ export const TouchWritingSchema = z.strictObject({
   key: TouchTextKeySchema,
 });
 export type TouchWriting = z.infer<typeof TouchWritingSchema>;
-export const TouchWritingsSchema = z.array(TouchWritingSchema).max(200);
+/** 一度に配る、書いている文の数。 */
+export const TOUCH_WRITINGS_MAX = 200;
+export const TouchWritingsSchema = z
+  .array(TouchWritingSchema)
+  .max(TOUCH_WRITINGS_MAX);

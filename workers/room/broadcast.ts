@@ -19,7 +19,10 @@ import {
   SHARING_REACTION_DURATION_MS,
   SHARING_REACTION_MIN_GAP_MS,
 } from "../../contracts/sharing-reactions";
-import type { TouchWriting } from "../../contracts/touch-screen-ops";
+import {
+  TOUCH_WRITINGS_MAX,
+  type TouchWriting,
+} from "../../contracts/touch-screen-ops";
 import { visibleTo } from "../visibility";
 
 // WS 接続ごとに serializeAttachment で永続化する状態。
@@ -211,10 +214,11 @@ export class RoomBroadcaster {
       const { cardId, key } = writing;
       found.set(`${cardId}:${key}`, { cardId, key });
     }
-    return [...found.values()];
+    // 上限を超えて配ると、受け取る画面が知らせごと読めなくなる。
+    return [...found.values()].slice(0, TOUCH_WRITINGS_MAX);
   }
 
-  /** この接続が書いている文を覚え、受け取る人ごとに自分の分を除いた一覧を配る。 */
+  /** この接続が書いている文を覚えて、配り直す。 */
   setTouchWriting(
     socket: WebSocket,
     writing: SocketAttachment["touchWriting"] | null,
@@ -227,6 +231,11 @@ export class RoomBroadcaster {
     socket.serializeAttachment(
       writing ? { ...rest, touchWriting: writing } : rest,
     );
+    this.broadcastTouchWritings(isMember);
+  }
+
+  /** 受け取る人ごとに、自分の分を除いた「書いている文」の一覧を配る。 */
+  broadcastTouchWritings(isMember: (viewerId: string) => boolean): void {
     for (const viewer of this.connections.getWebSockets()) {
       const viewerId = (
         viewer.deserializeAttachment() as SocketAttachment | null

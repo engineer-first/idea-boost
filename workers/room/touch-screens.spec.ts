@@ -139,7 +139,13 @@ async function setup(room: "continuation" | "free" | "flow" = "continuation") {
       ? await openContinuation(owner, peer)
       : await openPlainRoom(owner, peer, room === "free");
   await runInRoomDO(roomId, (_room, state) => {
-    createTouchScreen(state.storage.sql, cardId, pages);
+    // 作れない部屋でも、残った行を直せないことを確かめるため、行はじかに入れる。
+    if (!createTouchScreen(state.storage.sql, cardId, pages))
+      state.storage.sql.exec(
+        "INSERT INTO touch_screens(card_id, pages_json, revision, created_at, updated_at) VALUES(?, ?, 0, 0, 0)",
+        cardId,
+        JSON.stringify(pages),
+      );
   });
   const a = await join(owner, roomId);
   const b = await join(peer, roomId);
@@ -227,6 +233,52 @@ describe("触れる画面案", () => {
     expect(await nextOf(b.socket, "touch-screen:writings")).toMatchObject({
       writings: [],
     });
+  });
+
+  it("書いている人が外されたら、残った人の画面から書いている印を外す", async () => {
+    const { owner, a, b } = await setup();
+    send(a.socket, {
+      type: "touch-screen:writing",
+      writing: { cardId, key: "h1" },
+    });
+    await nextOf(b.socket, "touch-screen:writings");
+    send(b.socket, {
+      type: "member:remove",
+      targetUserId: owner.sub,
+      operationId: crypto.randomUUID(),
+    });
+    expect(await nextOf(b.socket, "touch-screen:writings")).toMatchObject({
+      writings: [],
+    });
+  });
+
+  it("画面案に無い文には、書いている印を付けられない", async () => {
+    const { a, b } = await setup();
+    send(a.socket, {
+      type: "touch-screen:writing",
+      writing: { cardId, key: "zzz" },
+    });
+    expect(await nextOf(b.socket, "touch-screen:writings")).toMatchObject({
+      writings: [],
+    });
+  });
+
+  it("盤面から決定の工程へ進んだ後でも、自分の書いている印は外せるが、新しい印は付けられない", async () => {
+    const { roomId, owner, a, b } = await setup();
+    const writing = { cardId, key: "h1" };
+    send(a.socket, { type: "touch-screen:writing", writing });
+    await nextOf(b.socket, "touch-screen:writings");
+    await runInRoomDO(roomId, (room) =>
+      room.setPhase({ kind: "step", phase: 3, step: 5 }, owner.sub),
+    );
+    send(a.socket, { type: "touch-screen:writing", writing: null });
+    expect(await nextOf(b.socket, "touch-screen:writings")).toMatchObject({
+      writings: [],
+    });
+    send(b.socket, { type: "touch-screen:writing", writing });
+    expect(
+      await nextOf(b.socket, "error", "touch-screen:writings"),
+    ).toMatchObject({ code: "forbidden" });
   });
 
   it("先に書いている人がいる文には、後から書いている印を付けられない", async () => {
@@ -322,11 +374,23 @@ describe("触れる画面案", () => {
     const { roomId } = await setup();
     await runInRoomDO(roomId, (_room, state) => {
       const { sql } = state.storage;
-      expect(createTouchScreen(sql, cardId, [])).toBeNull();
+      expect(createTouchScreen(sql, cardId, pages)).toBeNull();
+      // 空の画面と、盤面の id でないカードは保存しない（読めない行を作らない）。
+      expect(createTouchScreen(sql, crypto.randomUUID(), [])).toBeNull();
+      expect(createTouchScreen(sql, "card-1", pages)).toBeNull();
       for (let count = 1; count < TOUCH_SCREEN_CARDS_MAX; count += 1)
         expect(
           createTouchScreen(sql, crypto.randomUUID(), pages),
         ).not.toBeNull();
+      expect(createTouchScreen(sql, crypto.randomUUID(), pages)).toBeNull();
+    });
+  });
+
+  it("閉じたルームには、遅れて届いた返事から作らない", async () => {
+    const { roomId } = await setup();
+    await runInRoomDO(roomId, (_room, state) => {
+      const { sql } = state.storage;
+      sql.exec("UPDATE room_creation_marker SET closed = 1 WHERE id = 1");
       expect(createTouchScreen(sql, crypto.randomUUID(), pages)).toBeNull();
     });
   });

@@ -226,6 +226,10 @@ describe("本人向けの完了ルーム再訪", () => {
       state.storage.sql.exec(
         "INSERT INTO outcome_reflections(cache_key,value_json) VALUES('analysis','{}')",
       );
+      // 続きのルームも完了できるので、触れる画面案（ADR 0074）も期限で消す。
+      state.storage.sql.exec(
+        "INSERT INTO touch_screens(card_id,pages_json,revision,created_at,updated_at) VALUES('card','[]',0,0,0)",
+      );
       state.storage.sql.exec(
         "UPDATE completed_room SET expires_at=?",
         Date.now(),
@@ -237,6 +241,9 @@ describe("本人向けの完了ルーム再訪", () => {
       await instance.alarm();
       expect(
         state.storage.sql.exec("SELECT * FROM outcome_reflections").toArray(),
+      ).toHaveLength(0);
+      expect(
+        state.storage.sql.exec("SELECT * FROM touch_screens").toArray(),
       ).toHaveLength(0);
       expect(
         state.storage.sql.exec("SELECT * FROM members").toArray(),
