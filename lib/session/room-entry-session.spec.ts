@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROOM_ENTRY_MIN_SECONDS } from "@/contracts/room-entry";
 import {
-  SESSION_COOKIE_NAME,
   TOKEN_AUDIENCE,
   type VerifiedSession,
   VerifiedSessionSchema,
 } from "@/contracts/session";
+import { SESSION_COOKIE_NAME } from "@/contracts/session-cookie";
 import { SESSION_TTL_SECONDS } from "./cookie";
 import { prepareRoomEntrySession } from "./room-entry-session";
 import { verifyToken } from "./token";

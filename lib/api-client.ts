@@ -10,7 +10,7 @@ import {
   RoomLookupFailureSchema,
   RoomLookupResponseSchema,
 } from "@/contracts/api";
-import { SESSION_COOKIE_NAME } from "@/contracts/session";
+import { SESSION_COOKIE_NAME } from "@/contracts/session-cookie";
 
 type FetcherLike = {
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;

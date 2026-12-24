@@ -2,7 +2,7 @@
 // Cloudflare のキャッシュから返す。ログイン中や利用者のデータがある画面は今までどおり毎回描く。
 import { describe, expect, it, vi } from "vitest";
 import { LANDING_VARIANT_HEADER } from "../../contracts/landing-test";
-import { SESSION_COOKIE_NAME } from "../../contracts/session";
+import { SESSION_COOKIE_NAME } from "../../contracts/session-cookie";
 import { publicPageCacheKey, servePublicPage } from "./public-page-cache";
 
 const VERSION = "version-1";

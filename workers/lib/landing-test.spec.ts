@@ -6,7 +6,7 @@ import {
   LANDING_FROM_VIDEO,
   LANDING_VARIANT_HEADER,
 } from "../../contracts/landing-test";
-import { SESSION_COOKIE_NAME } from "../../contracts/session";
+import { SESSION_COOKIE_NAME } from "../../contracts/session-cookie";
 import { assignLandingVariant, isCrawler } from "./landing-test";
 
 const RUNNING: LandingTest = { id: "hero-copy-1", variants: ["control", "b"] };

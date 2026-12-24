@@ -3,7 +3,8 @@
 // 本人は JWT のメールで D1 の Google アカウントに引き当て、その人のセッションを
 // この要求の中だけで作って Next と管理用の API へ渡す。ブラウザへは Set-Cookie しない。
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { SESSION_COOKIE_NAME, TOKEN_AUDIENCE } from "../../contracts/session";
+import { TOKEN_AUDIENCE } from "../../contracts/session";
+import { SESSION_COOKIE_NAME } from "../../contracts/session-cookie";
 import { signToken } from "../../lib/session/token";
 import { isAdminApiPath, isAdminPagePath } from "./admin-surface";
 

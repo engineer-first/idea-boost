@@ -4,11 +4,11 @@
 // に従い、認証が必要な箇所は毎回この関数を通す。
 import { cookies } from "next/headers";
 import {
-  SESSION_COOKIE_NAME,
   TOKEN_AUDIENCE,
   type VerifiedSession,
   VerifiedSessionSchema,
 } from "@/contracts/session";
+import { SESSION_COOKIE_NAME } from "@/contracts/session-cookie";
 import { getSessionSecret, isAuthConfigured } from "@/lib/session/env";
 import { verifyToken } from "@/lib/session/token";
 
