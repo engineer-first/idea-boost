@@ -25,6 +25,7 @@ const ALL_TABLES = [
   "advance_notice",
   "advance_notice_sharing_done",
   "advance_notice_votes_hold",
+  "ai_card_requests",
   "ai_listeners",
   "ai_requests",
   "ai_seats",

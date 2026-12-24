@@ -7,6 +7,8 @@ import { AiConnectionsResponseSchema } from "../contracts/ai-connections";
 import { AI_REQUEST_WORKING_MS } from "../contracts/ai-requests";
 import { GRAPH_ROOT_ID, type GraphResponse } from "../contracts/outcome-graph";
 import type { PrdResponse } from "../contracts/outcome-prd";
+import { toTouchWire } from "../contracts/touch-screen";
+import { touchPagesFixture } from "../contracts/touch-screen.fixture";
 import worker, { type ApiWorkerEnv } from "./api-worker";
 import {
   connectRoomAs,
@@ -1138,7 +1140,7 @@ describe("自分の AI に頼む依頼（待ち受け）", () => {
       const got = await streamedTool(token, "wait_for_my_requests", {
         roomId: room.roomId,
       });
-      const request = got.result.structuredContent?.request as {
+      const request = (got.result.structuredContent ?? {}).request as {
         id: string;
         section: { key: string; body: string; revision: number };
       };
@@ -1351,6 +1353,362 @@ describe("自分の AI に頼む依頼（待ち受け）", () => {
       );
       expect(got.type).toMatch(/^application\/json/);
       expect(got.result.structuredContent).toMatchObject({ request: null });
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+});
+
+describe("カードと触れる画面案の依頼（ADR 0075）", () => {
+  const wire = toTouchWire(touchPagesFixture());
+
+  async function openContinuation() {
+    const room = await complete();
+    const { continuationId } = await continueWithMaterials(room.roomId);
+    const socket = await connectRoomAs(host, continuationId);
+    const snapshot = (await socket.next()) as Record<string, unknown>;
+    const say = (message: Record<string, unknown>) =>
+      socket.ws.send(JSON.stringify(message));
+    return { room, continuationId, socket, snapshot, say };
+  }
+  async function placeCard(roomId: string, fromIdea: boolean, parent?: string) {
+    const graph = (await (
+      await call(`/api/completed-rooms/${roomId}/graph`, {
+        method: "POST",
+        headers: {
+          Cookie: await sessionCookieFor(host),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "create",
+          kind: "prompt",
+          parents: [parent ?? GRAPH_ROOT_ID],
+          instruction: "はじめて使う人が触る画面にして",
+          x: 0,
+          y: 0,
+          ...(fromIdea ? { anchors: ["decision:3"] } : {}),
+        }),
+      })
+    ).json()) as GraphResponse;
+    const card = graph.cards.at(-1);
+    if (!card) throw new Error("カードがありません");
+    return card.id;
+  }
+  async function answerOf(roomId: string, cardId: string) {
+    const graph = (await (
+      await call(`/api/completed-rooms/${roomId}/graph`, {
+        headers: { Cookie: await sessionCookieFor(host) },
+      })
+    ).json()) as GraphResponse;
+    return graph.cards.find((card) => card.id === cardId)?.answer;
+  }
+  async function submitScreen(token: string, roomId: string, cardId: string) {
+    const result = await tool(token, "submit_card_answer", {
+      roomId,
+      cardId,
+      answer: "気分を選ぶと 3 軒に絞れる画面です。",
+      screen: wire,
+    });
+    expect(result.structuredContent).toMatchObject({ screen: true });
+  }
+
+  it("待ち受けている本人の AI が答えると画面になり、文章の答えも残る。付け忘れと崩れは直させる", async () => {
+    const { room, socket, snapshot, say } = await openContinuation();
+    try {
+      expect(snapshot.cardRequests).toEqual([]);
+      const cardId = await placeCard(room.roomId, true);
+      say({ type: "card-request:create", request: { kind: "card", cardId } });
+      // 2 重に押しても、依頼は増えない。
+      say({ type: "card-request:create", request: { kind: "card", cardId } });
+      const created = await nextOfType(socket, "card-requests:updated");
+      expect(created.requests).toMatchObject([
+        { kind: "card", cardId, status: "waiting" },
+      ]);
+      const others = await streamedTool(
+        await connect(guest),
+        "wait_for_my_requests",
+        { roomId: room.roomId, maxWaitSeconds: 1 },
+      );
+      expect(others.result.structuredContent?.request).toBeUndefined();
+
+      const token = await connect(host);
+      const got = await streamedTool(token, "wait_for_my_requests", {
+        roomId: room.roomId,
+      });
+      expect(got.result.structuredContent).toMatchObject({
+        request: { kind: "card" },
+        card: { id: cardId, instruction: "はじめて使う人が触る画面にして" },
+        outcome: { idea: "決定3" },
+        screenGuide: expect.stringContaining("Heading"),
+      });
+      const { id: requestId } = (got.result.structuredContent ?? {})
+        .request as {
+        id: string;
+      };
+      const answer = (screen?: unknown) =>
+        tool(token, "answer_my_request", {
+          roomId: room.roomId,
+          requestId,
+          reply: "3 つの画面にしました",
+          answer: "気分を選ぶと 3 軒に絞れる画面です。",
+          ...(screen === undefined ? {} : { screen }),
+        });
+      expect((await answer()).isError).toBe(true);
+      const broken = await answer({
+        components: [{ id: "x", component: "Map" }],
+      });
+      expect(broken.isError).toBe(true);
+      expect(await answerOf(room.roomId, cardId)).toBeNull();
+      const done = await answer(JSON.stringify(wire));
+      expect(done.structuredContent).toMatchObject({
+        answered: true,
+        screen: true,
+      });
+      expect(await nextOfType(socket, "touch-screen:updated")).toMatchObject({
+        screen: { cardId, revision: 0, pages: touchPagesFixture() },
+      });
+      await nextOfType(socket, "outcome-graph:changed");
+      expect(
+        (await nextOfType(socket, "card-requests:updated")).requests,
+      ).toMatchObject([{ status: "answered" }]);
+      expect(await answerOf(room.roomId, cardId)).toMatchObject({
+        body: "気分を選ぶと 3 軒に絞れる画面です。",
+      });
+      expect((await answer(wire)).isError).toBe(true);
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("何度も崩れた画面は文章のカードに落ち、アイデアから頼んでいないカードには画面を付けない", async () => {
+    const { room, socket } = await openContinuation();
+    try {
+      const token = await connect(host);
+      const cardId = await placeCard(room.roomId, true);
+      const submit = (id: string, screen: unknown) =>
+        tool(token, "submit_card_answer", {
+          roomId: room.roomId,
+          cardId: id,
+          answer: "文章の答え",
+          screen,
+        });
+      const broken = '[{"id":';
+      expect((await submit(cardId, broken)).isError).toBe(true);
+      expect((await submit(cardId, broken)).isError).toBe(true);
+      expect((await submit(cardId, broken)).structuredContent).toMatchObject({
+        answered: true,
+        screen: false,
+      });
+      expect(await answerOf(room.roomId, cardId)).toMatchObject({
+        body: "文章の答え",
+      });
+      const plain = await placeCard(room.roomId, false);
+      const context = await tool(token, "get_card_context", {
+        roomId: room.roomId,
+        cardId: plain,
+      });
+      expect(context.structuredContent).not.toHaveProperty("screenGuide");
+      expect((await submit(plain, wire)).structuredContent).toMatchObject({
+        answered: true,
+        screen: false,
+      });
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("選んだ部品だけを直し、待つ間に人が書いた文は残す。取り消す操作は本人にだけ届き、次の頼みには今の画面が渡る", async () => {
+    const { room, continuationId, socket, say } = await openContinuation();
+    await call(`/api/completed-rooms/${room.roomId}/continue`, {
+      method: "POST",
+      headers: {
+        Cookie: await sessionCookieFor(guest),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ expectedPrincipal: guest.sub }),
+    });
+    const peer = await connectRoomAs(guest, continuationId);
+    try {
+      const token = await connect(host);
+      const cardId = await placeCard(room.roomId, true);
+      await submitScreen(token, room.roomId, cardId);
+      await nextOfType(peer, "touch-screen:updated");
+      say({
+        type: "card-request:create",
+        request: {
+          kind: "touch-edit",
+          cardId,
+          partId: "c1",
+          message: "選択肢をもっと具体的に",
+        },
+      });
+      const got = await streamedTool(token, "wait_for_my_requests", {
+        roomId: room.roomId,
+        maxWaitSeconds: 5,
+      });
+      expect(got.result.structuredContent).toMatchObject({
+        request: {
+          kind: "touch-edit",
+          message: "選択肢をもっと具体的に",
+          part: { id: "c1", component: "Choice" },
+        },
+      });
+      const { id: requestId } = (got.result.structuredContent ?? {})
+        .request as {
+        id: string;
+      };
+      peer.ws.send(
+        JSON.stringify({
+          type: "touch-screen:edit",
+          operationId: crypto.randomUUID(),
+          cardId,
+          ops: [{ op: "set", key: "c1.o1", text: "人が書いた" }],
+        }),
+      );
+      await nextOfType(peer, "touch-screen:updated");
+      const answer = (part: unknown) =>
+        tool(token, "answer_my_request", {
+          roomId: room.roomId,
+          requestId,
+          reply: "食べたい物の名前にしました",
+          part,
+        });
+      const other = { id: "h1", component: "Heading", text: "別の部品" };
+      expect((await answer(other)).isError).toBe(true);
+      const done = await answer({
+        id: "c1",
+        component: "Choice",
+        options: ["ラーメン", "サラダ", "スープ"],
+      });
+      expect(done.structuredContent).toMatchObject({ applied: true });
+      const edited = await nextOfType(peer, "touch-screen:updated");
+      expect(JSON.stringify(edited.screen.pages)).toContain("人が書いた");
+      expect(JSON.stringify(edited.screen.pages)).toContain("サラダ");
+      expect(JSON.stringify(edited.screen.pages)).not.toContain("ラーメン");
+      let mine = await nextOfType(socket, "card-requests:updated");
+      while (mine.requests[0]?.status !== "answered")
+        mine = await nextOfType(socket, "card-requests:updated");
+      expect(mine.requests[0]).toMatchObject({
+        kind: "touch-edit",
+        reply: "食べたい物の名前にしました",
+        undo: [
+          { op: "set", key: "c1.o3" },
+          { op: "set", key: "c1.o2", text: "軽め", was: "サラダ" },
+        ],
+      });
+      // ほかの人には、依頼があったことも届かない。
+      const again = await connectRoomAs(guest, continuationId);
+      const snapshot = (await again.next()) as Record<string, unknown>;
+      again.close();
+      expect(snapshot.cardRequests).toEqual([]);
+
+      const child = await placeCard(room.roomId, false, cardId);
+      const context = await tool(token, "get_card_context", {
+        roomId: room.roomId,
+        cardId: child,
+      });
+      expect(JSON.stringify(context.structuredContent?.path)).toContain(
+        "人が書いた",
+      );
+    } finally {
+      peer.close();
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("答えの無い依頼は雛形などと合わせて 3 つまでで、無い部品の直しは頼めない", async () => {
+    const { room, socket, say } = await openContinuation();
+    try {
+      const refusal = async () => {
+        let message = (await socket.next()) as { type: string; code?: string };
+        while (message.type !== "error")
+          message = (await socket.next()) as { type: string; code?: string };
+        return message.code;
+      };
+      say({
+        type: "card-request:create",
+        request: {
+          kind: "touch-edit",
+          cardId: crypto.randomUUID(),
+          partId: "c1",
+          message: "直して",
+        },
+      });
+      expect(await refusal()).toBe("forbidden");
+      say({
+        type: "ai-request:create",
+        request: { kind: "stitch-prompt", message: "1", draft: "" },
+      });
+      for (let i = 0; i < 3; i++)
+        say({
+          type: "card-request:create",
+          request: { kind: "card", cardId: crypto.randomUUID() },
+        });
+      expect(await refusal()).toBe("forbidden");
+      // もう無いカードの依頼は渡さず、片付ける。雛形の依頼が先に渡る。
+      const token = await connect(host);
+      const wait = () =>
+        streamedTool(token, "wait_for_my_requests", {
+          roomId: room.roomId,
+          maxWaitSeconds: 1,
+        });
+      expect((await wait()).result.structuredContent).toMatchObject({
+        request: { kind: "stitch-prompt" },
+      });
+      for (let i = 0; i < 3; i++)
+        expect((await wait()).result.structuredContent).toMatchObject({
+          request: null,
+        });
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("画面案を企画書に入れる。2 回押しても増えず、続きのルームに入っていない人と部外者は入れられない", async () => {
+    const { room, socket } = await openContinuation();
+    try {
+      const token = await connect(host);
+      const cardId = await placeCard(room.roomId, true);
+      await submitScreen(token, room.roomId, cardId);
+      const add = async (user: typeof host, text: string, id = cardId) => {
+        const response = await call(
+          `/api/completed-rooms/${room.roomId}/touch-screens/${id}/prd`,
+          {
+            method: "POST",
+            headers: {
+              Cookie: await sessionCookieFor(user),
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ text }),
+          },
+        );
+        return response.ok
+          ? ((await response.json()) as { result: string }).result
+          : response.status;
+      };
+      const text = "### 触れる画面案 #1\n1. **気分**：今日の気分は？";
+      expect(await add(guest, text)).toBe(404);
+      expect(await add(outsider, text)).toBe(404);
+      expect(await add(host, text, crypto.randomUUID())).toBe(404);
+      expect(await add(host, "")).toBe(400);
+      expect(await add(host, text)).toBe("added");
+      expect(await add(host, text)).toBe("kept");
+      const next = text.replace("今日", "今");
+      expect(await add(host, next)).toBe("updated");
+      const prd = (await (
+        await call(`/api/completed-rooms/${room.roomId}/prd`, {
+          headers: { Cookie: await sessionCookieFor(host) },
+        })
+      ).json()) as PrdResponse;
+      expect(prd.sections.find((s) => s.key === "screens")).toMatchObject({
+        body: next,
+        author: "person",
+      });
     } finally {
       socket.close();
       room.socket.close();

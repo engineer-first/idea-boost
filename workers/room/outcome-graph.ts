@@ -342,6 +342,23 @@ export class OutcomeGraphStorage {
     if (!saved) return { kind: "missing" };
     return { kind: "answered", card: this.card(saved, userId) };
   }
+  /** 本人の AI が今このカードに答えられるか（open）と、アイデアを選んで頼んだカードか。閲覧者でなければ null。 */
+  ask(
+    userId: string,
+    cardId: string,
+  ): { open: boolean; fromIdea: boolean } | null {
+    if (!this.completed.viewer(userId)) return null;
+    const row = this.row(cardId);
+    if (!row) return null;
+    const anchors = JSON.parse(row.anchors_json ?? "[]") as string[];
+    return {
+      open:
+        row.kind === "prompt" &&
+        row.answer === null &&
+        row.requested_by === userId,
+      fromIdea: anchors.includes("decision:3"),
+    };
+  }
   /** 自分が置き、回答を待っている指示のカード。古い順に返す。 */
   waiting(userId: string): GraphCard[] | null {
     if (!this.completed.viewer(userId)) return null;

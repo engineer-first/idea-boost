@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CARD_ANSWER_MAX } from "./outcome-graph";
 import { PRD_SECTION_BODY_MAX, PrdSectionKeySchema } from "./outcome-prd";
 import { STITCH_PROMPT_DRAFT_MAX } from "./stitch-prompt";
 
@@ -136,4 +137,18 @@ export const AnswerMyRequestInputSchema = z.strictObject({
     .describe(
       "prd-section の依頼：受け取った section.revision。重なれば保存せず最新を返す",
     ),
+  answer: z
+    .string()
+    .trim()
+    .min(1)
+    .max(CARD_ANSWER_MAX)
+    .optional()
+    .describe(
+      "card の依頼：カードの指示への回答（Markdown 可）。入れた後は書き換えられない",
+    ),
+  // 形の検査は受け取った後に行う（崩れていても依頼ごと断らず、直せる所を返すため）。
+  screen: z.unknown().optional(),
+  part: z.unknown().optional(),
+  add: z.unknown().optional(),
+  model: z.string().max(100).optional(),
 });

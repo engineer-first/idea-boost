@@ -1,10 +1,8 @@
 import { z } from "zod";
-import {
-  AnswerMyRequestInputSchema,
-  WaitForMyRequestsInputSchema,
-} from "../../contracts/ai-requests";
+import { WaitForMyRequestsInputSchema } from "../../contracts/ai-requests";
 import type { PRD_SECTION_KEYS } from "../../contracts/outcome-prd";
 import {
+  AnswerMyRequestToolSchema,
   GetCardContextInputSchema,
   GetPrdContextInputSchema,
   ListMyRoomsInputSchema,
@@ -13,12 +11,14 @@ import {
   MCP_ROOMS_LIMIT,
   SavePrdDraftInputSchema,
   SubmitCardAnswerInputSchema,
+  SubmitCardAnswerToolSchema,
 } from "../../contracts/prd-mcp";
 import type { ApiWorkerEnv } from "../api-worker";
 import { listCompletedRooms } from "../completed-rooms-api";
 import { namedDurableObject } from "../lib/durable-object-location";
 import { isCreationPublished } from "../lib/room-creation";
 import { answerMyRequest, waitForMyRequests } from "./ai-request-tools";
+import { answerCard, CARD_NOT_FOUND, cardContextFor } from "./card-answer";
 import { ROOM_INSTRUCTIONS, ROOM_TOOLS, runRoomTool } from "./room-mcp-tools";
 
 /**
@@ -31,8 +31,6 @@ const INSTRUCTIONS =
   "グラフのカードを頼まれたら、get_card_context で決めた内容と経路（祖先のカードの指示と回答）を読み、カードの指示に答えて submit_card_answer で入れてください。回答は後から書き換えられません。" +
   "利用者に「待ち受けて」と頼まれたら、wait_for_my_requests を呼び続け、依頼が来たら答えて answer_my_request で入れ、すぐにまた wait_for_my_requests を呼んでください。" +
   ROOM_INSTRUCTIONS;
-const CARD_NOT_FOUND =
-  "カードが見つかりません。成果の期限が過ぎたか、閲覧できない成果です。";
 const NOT_FOUND =
   "成果が見つかりません。期限が過ぎたか、閲覧できない成果です。";
 const SECTION_GUIDE: Record<(typeof PRD_SECTION_KEYS)[number], string> = {
@@ -120,8 +118,8 @@ const TOOLS = [
     name: "submit_card_answer",
     title: "カードに回答を入れる",
     description:
-      "あなたが置いた指示のカードに回答を入れ、カードを固定します。入れられるのは 1 度だけです。すでに回答があれば入れずに、その回答を返します。",
-    schema: SubmitCardAnswerInputSchema,
+      "あなたが置いた指示のカードに回答を入れ、カードを固定します。入れられるのは 1 度だけです。すでに回答があれば入れずに、その回答を返します。get_card_context に screenGuide があれば、盤面で押して試せる画面 screen も付けられます。",
+    schema: SubmitCardAnswerToolSchema,
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
   {
@@ -136,8 +134,8 @@ const TOOLS = [
     name: "answer_my_request",
     title: "依頼に答える",
     description:
-      "wait_for_my_requests で受け取った依頼に答えを入れます。stitch-prompt は draft（整えた依頼文の全文）を、prd-section は body（節の新しい全文）と revision を入れます。答えは 1 度だけです。答えたら、すぐ wait_for_my_requests に戻ってください。",
-    schema: AnswerMyRequestInputSchema,
+      "wait_for_my_requests で受け取った依頼に答えを入れます。stitch-prompt は draft（整えた依頼文の全文）を、prd-section は body（節の新しい全文）と revision を、card は answer（回答）と、screenGuide があれば screen を、touch-edit は part（直した部品の全体）か add（足す部品）を入れます。答えは 1 度だけです。答えたら、すぐ wait_for_my_requests に戻ってください。",
+    schema: AnswerMyRequestToolSchema,
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
 ] as const;
@@ -230,35 +228,32 @@ async function runTool(
     case "get_card_context": {
       const parsed = GetCardContextInputSchema.safeParse(input);
       if (!parsed.success) return fail("入力が不正です。");
-      const stub = await readableStub(env, parsed.data.roomId);
-      const context = stub
-        ? await stub.getGraphCardContext(userId, parsed.data.cardId)
-        : null;
+      const context = await cardContextFor(
+        env,
+        userId,
+        parsed.data.roomId,
+        parsed.data.cardId,
+      );
       if (!context) return fail(CARD_NOT_FOUND);
       return ok({ roomId: parsed.data.roomId, ...context });
     }
     case "submit_card_answer": {
       const parsed = SubmitCardAnswerInputSchema.safeParse(input);
       if (!parsed.success) return fail("入力が不正です。");
-      const { roomId, cardId, answer, model } = parsed.data;
-      const stub = await readableStub(env, roomId);
-      const result = stub
-        ? await stub.answerGraphCard(userId, cardId, answer, model ?? null)
-        : null;
-      if (!result || result.kind === "missing") return fail(CARD_NOT_FOUND);
-      if (result.kind === "invalid") return fail(result.error);
-      if (result.kind === "forbidden")
-        return fail(
-          "このカードは、置いた人の AI だけが答えられます。同じ親から自分のカードを置いてもらい、そのカードに答えてください。",
-        );
-      if (result.kind === "already")
-        return {
-          ...fail(
-            "このカードにはもう回答が入っています。回答は書き換えられません。別の答えを出すときは、利用者に同じ親から新しいカードを置いてもらってください。",
-          ),
-          structuredContent: { already: true, card: result.card },
-        };
-      return ok({ answered: true, card: result.card });
+      const { roomId, ...answer } = parsed.data;
+      const result = await answerCard(env, userId, roomId, answer);
+      if (result.kind === "answered")
+        return ok({
+          answered: true,
+          card: result.card,
+          screen: result.screen,
+        });
+      return {
+        ...fail(result.message),
+        ...(result.kind === "failed" && result.card
+          ? { structuredContent: { already: true, card: result.card } }
+          : {}),
+      };
     }
     case "answer_my_request":
       return answerMyRequest(env, userId, input);

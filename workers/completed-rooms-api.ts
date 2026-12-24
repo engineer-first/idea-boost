@@ -1,4 +1,5 @@
 import { AppLocaleSchema } from "../contracts/app-locale-schema";
+import { TouchPrdInputSchema } from "../contracts/card-requests";
 import {
   COMPLETED_ROOM_DELETED_REASON,
   type CompletedRoomDeleted,
@@ -24,6 +25,7 @@ import { ReflectionRequestSchema } from "../contracts/outcome-reflection";
 import type { ApiWorkerEnv } from "./api-worker";
 import { namedDurableObject } from "./lib/durable-object-location";
 import { isCreationPublished } from "./lib/room-creation";
+import { continuationFor } from "./mcp/continuation-origin";
 import { mcpConnectorUrl } from "./mcp/oauth-gateway";
 import { FOLLOW_THROUGH_CONFLICT_ERROR } from "./room/outcome-follow-through";
 import { PRD_CONFLICT_ERROR } from "./room/outcome-prd";
@@ -34,6 +36,7 @@ import {
   REFLECTION_RESEARCH_LIMIT_ERROR,
 } from "./room/outcome-reflection";
 import { SESSION_EXPIRES_AT_HEADER, USER_ID_HEADER } from "./room/room-do";
+import { mergeTouchPrd } from "./room/touch-prd";
 
 export function completedJson(body: unknown, status = 200): Response {
   return Response.json(body, {
@@ -145,6 +148,11 @@ export async function handleCompletedRooms(
     return handleFollowThrough(request, env, userId, followThrough[1]);
   const prd = url.pathname.match(/^\/api\/completed-rooms\/([^/]+)\/prd$/);
   if (prd) return handlePrd(request, env, userId, prd[1], sessionKind);
+  const touchPrd = url.pathname.match(
+    /^\/api\/completed-rooms\/([^/]+)\/touch-screens\/([^/]+)\/prd$/,
+  );
+  if (touchPrd)
+    return handleTouchPrd(request, env, userId, touchPrd[1], touchPrd[2]);
   const graph = url.pathname.match(/^\/api\/completed-rooms\/([^/]+)\/graph$/);
   if (graph) return handleGraph(request, env, userId, graph[1]);
   const mockupImage = url.pathname.match(
@@ -383,6 +391,68 @@ async function handlePrd(
       409,
     );
   return completedJson({ ...result.value, connector });
+}
+
+/** 書き込みが重なったときに、読み直してやり直す回数。 */
+const TOUCH_PRD_TRIES = 4;
+/**
+ * 触れる画面案を企画書の「画面と流れ」に入れる（ADR 0075）。元の成果の閲覧者で、続きのルームの中の人だけ。
+ * どちらかでなければ、画面案が無いときと同じ 404 にする。
+ */
+async function handleTouchPrd(
+  request: Request,
+  env: ApiWorkerEnv,
+  userId: string,
+  roomId: string,
+  cardId: string,
+): Promise<Response> {
+  if (request.method !== "POST")
+    return completedJson({ error: "利用できない操作です。" }, 405);
+  if (!isUuid(roomId) || !isUuid(cardId)) return notFound();
+  let input: unknown;
+  try {
+    const text = await request.text();
+    if (text.length > PRD_BODY_MAX)
+      return completedJson({ error: "入力が長すぎます。" }, 400);
+    input = JSON.parse(text);
+  } catch {
+    return completedJson({ error: "入力が不正です。" }, 400);
+  }
+  const parsed = TouchPrdInputSchema.safeParse(input);
+  if (!parsed.success) return completedJson({ error: "入力が不正です。" }, 400);
+  const { text } = parsed.data;
+  const origin = await continuationFor(env, userId, roomId);
+  if (!origin) return notFound();
+  const stub = namedDurableObject(env.ROOM_DO, roomId);
+  for (let tries = 0; tries < TOUCH_PRD_TRIES; tries += 1) {
+    const before = await origin.continuation.getTouchPrdText(
+      userId,
+      roomId,
+      cardId,
+    );
+    const prd = before ? await stub.getOutcomePrd(userId) : null;
+    const section = prd?.sections.find((item) => item.key === "screens");
+    if (!before || !section) return notFound();
+    const merged = mergeTouchPrd(section.body, before.text, text);
+    if (merged.result === "kept" || merged.result === "full")
+      return completedJson({ result: merged.result });
+    const saved = await stub.updateOutcomePrd(
+      userId,
+      { section: "screens", revision: section.revision, body: merged.body },
+      "person",
+    );
+    if (!saved) return notFound();
+    // ほかの人が先に書いた。最新を読んで入れ直す。
+    if (saved.kind === "conflict") continue;
+    await origin.continuation.rememberTouchPrdText(
+      userId,
+      roomId,
+      cardId,
+      text,
+    );
+    return completedJson({ result: merged.result });
+  }
+  return completedJson({ error: PRD_CONFLICT_ERROR }, 409);
 }
 
 /**
