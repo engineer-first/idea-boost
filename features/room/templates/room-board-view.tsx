@@ -25,6 +25,7 @@ import type { BoardBranch, BoardBranchSide } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
+import { feedbackTargetOf } from "@/contracts/feedback";
 import {
   boardFlowStepsOf,
   defaultStepKeyOf,
@@ -3822,12 +3823,7 @@ export function RoomBoardView({
                 onOpenFeedback={
                   feedback
                     ? (returnFocusTo) =>
-                        feedback.open(
-                          phase.kind === "step"
-                            ? `${phase.phase}-${phase.step}`
-                            : "unknown",
-                          returnFocusTo,
-                        )
+                        feedback.open(feedbackTargetOf(phase), returnFocusTo)
                     : undefined
                 }
                 hmwDecidedIssue={hmwDecidedIssue}

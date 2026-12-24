@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ROOM_PHASE_STEP_LABELS } from "./phase";
+import { listOrderedFlowSteps, recommendedFlowSteps } from "./flow-steps";
+import { getRoomPhaseLabel, type RoomPhase, stepKindOf } from "./phase";
 
 export const FEEDBACK_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 // UUIDv7 の時刻は再送の鮮度判定だけに使い、保存期限はサーバー受信時刻から決める。
@@ -34,16 +35,35 @@ export const FeedbackKindSchema = z.enum([
   "want",
   "good",
 ]);
+// 対象のステップは、新しいルームの流れ（問いのグループ化を含む）の並びと番号で見せる。
+// 値は位置でなくステップの識別子（問いの投票は番号が 2-4 でも "2-3"）。グループ化の有無で
+// 番号がずれても、同じステップを同じ値で記録し、保存済みの意見もそのまま読むため。
+const FEEDBACK_STEPS = listOrderedFlowSteps(recommendedFlowSteps(1));
+const UNKNOWN_TARGET = "unknown";
 export const FEEDBACK_TARGETS = [
   { value: "app", label: "アプリ全体" },
-  ...Object.entries(ROOM_PHASE_STEP_LABELS).flatMap(([phase, steps]) =>
-    Object.entries(steps).map(([step, label]) => ({
-      value: `${phase}-${step}`,
-      label,
-    })),
-  ),
-  { value: "unknown", label: "ステップ不明" },
+  ...FEEDBACK_STEPS.map(({ id, phase, step, kind }) => ({
+    value: id,
+    label: getRoomPhaseLabel({
+      kind: "step",
+      phase,
+      step,
+      stepKind: kind,
+      stepId: id,
+    }),
+  })),
+  { value: UNKNOWN_TARGET, label: "ステップ不明" },
 ];
+// 今の進行状態にあたる対象。足したステップは、同じフェーズの同じ種類の対象にする。
+export function feedbackTargetOf(phase: RoomPhase): string {
+  if (phase.kind !== "step") return UNKNOWN_TARGET;
+  const kind = stepKindOf(phase);
+  return (
+    FEEDBACK_STEPS.find(
+      (item) => item.phase === phase.phase && item.kind === kind,
+    )?.id ?? UNKNOWN_TARGET
+  );
+}
 export const FeedbackTargetSchema = z
   .string()
   .refine(
