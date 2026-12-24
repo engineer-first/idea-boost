@@ -302,14 +302,22 @@ export async function followPeer(intervals) {
   const startedAt = performance.now();
   let running = true;
   const truth = (now) => 200 + (now - startedAt) * speed;
-  const loop = (now) => {
+  // コマの処理がすべて済んで、画面に出る値になってから読む。
+  const painted = new MessageChannel();
+  let frameAt = 0;
+  painted.port1.onmessage = () => {
     if (!running) return;
     samples.push({
-      at: now,
+      at: frameAt,
       note: noteX(),
       cursor: 100 + (cursorX() - at100) / scale,
-      truth: truth(now),
+      truth: truth(frameAt),
     });
+  };
+  const loop = (now) => {
+    if (!running) return;
+    frameAt = now;
+    painted.port2.postMessage(null);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

@@ -103,6 +103,12 @@ curl -s -o /dev/null --http1.1 -H "Connection: Upgrade" -H "Upgrade: websocket" 
 | `pan-drag` | 手のひらツールで背景をドラッグしてパン（1 本指のパンと同じ経路） |
 | `zoom` | Ctrl + ホイール（トラックパッドのピンチと同じ）でズーム |
 | `note-drag` | 本人の付箋を 1 枚掴んで動かす |
+| `marquee` | 背景から囲んで、付箋をまとめて選ぶ |
+| `group-drag` | 選んだ複数の付箋をまとめて動かす |
+| `note-type` | 付箋に文を書く |
+| `crowd-note-drag` | ほかの数人が同時に付箋を動かしている間に、本人も付箋を動かす |
+| `crowd-note-type` | ほかの数人が同時に付箋を動かしている間に、本人が文を書く |
+| `follow` | ほかの人の付箋とカーソルが、本当の位置からどれだけ遅れ、速さがどれだけ揺れるか（枚数によらない） |
 | `peer-move-while-pan` | ほかの参加者が付箋を動かし続けている（約 30 回/秒）間に、本人がパンする |
 | `peer-cursor-while-pan` | ほかの参加者がカーソルだけを動かしている（約 30 回/秒）間に、本人がパンする |
 | `pen-draw` | フリーボードのペンで 1 本線を描く（`PERF_BOARD_PHASE=free` のときだけ） |
@@ -132,6 +138,7 @@ PERF_BOARD_OUT=tmp/perf/after.json npm run perf:board  # JSON を保存する
 | `PERF_BOARD_OUT` | なし | 結果の JSON を書くファイル |
 | `PERF_BOARD_NAMES` | なし | `1` で描き直した部品の内訳を名前で出す（コードを縮めずにビルドするので、ビルドし直す） |
 | `PERF_BOARD_PROFILE` | なし | `1` で CPU を使った関数の上位と、`getBoundingClientRect` を呼んだ関数を出す（開く間も） |
+| `PERF_BOARD_RENDERS` | `1` | `0` で描き直しの数を数える 2 回目を省く（時間だけを何度も比べるとき） |
 | `PERF_BOARD_COMMITS` | なし | `1` で場面ごとに、React の反映 1 回ずつの `[時刻, 描き直した部品の数, 付箋カード]` を出す |
 
 CPU 4 倍は Chrome DevTools の CPU 低速化と同じ（`Emulation.setCPUThrottlingRate`）。手元の Mac より遅い端末の目安にする。
@@ -147,6 +154,8 @@ CPU 4 倍は Chrome DevTools の CPU 低速化と同じ（`Emulation.setCPUThrot
 | `longtask` | 50ms を超えて画面を止めた処理の回数（合計時間） |
 | `input→frame` | 入力イベントから、画面の要素（位置・変形）が変わった後の最初のフレームまで。体感の遅れの目安 |
 | `commits` | React が画面へ反映した回数 |
+| `lagMs`・`lagP95` | `follow` の、本当の位置からの遅れ（中央値・95%） |
+| `unevenness` | `follow` の、コマごとの速さのばらつき（標準偏差 ÷ 平均）。0 なら一定の速さに見え、1 に近いと止まっては進む |
 | `renders` | React が描き直した部品の数（操作 1 回の合計）。描き直しを省いた枝は数えない（React DevTools と同じ見方） |
 
 - 描き直しの数は、本番ビルドでも呼ばれる React の DevTools フックで数える。木をたどる分だけ重くなるので、
