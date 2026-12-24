@@ -318,6 +318,7 @@ import {
   stitchPromptHandlers,
 } from "./stitch-prompt";
 import { getTimerState, handleTimerAlarm, timerHandlers } from "./timer";
+import { touchScreenHandlers, touchScreensForSnapshot } from "./touch-screens";
 import { listCompletedVoterIds } from "./votes";
 import {
   generateWritingInterview,
@@ -359,6 +360,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...prdCardHandlers,
   ...graphPositionHandlers,
   ...outcomeItemPositionHandlers,
+  ...touchScreenHandlers,
   ...aiRequestHandlers,
   ...freePresentationHandlers,
   ...adoptionFocusHandlers,
@@ -431,6 +433,7 @@ function optimisticOperationIdOf(message: ClientMessage): string | undefined {
     case "group:auto:preview":
     case "group:auto:apply":
     case "group:arrange":
+    case "touch-screen:edit":
       return message.operationId;
     // 付箋のコメントは楽観しないので操作の ID を付けない。上限などで断ったときは、帯（kind: "failure"）で本人に知らせる。
     default:
@@ -1325,11 +1328,13 @@ export class RoomDO extends DurableObject {
     const retiredSharedNotes = new Set<string>();
     const followedPresenterIds = new Set<string>();
     let hadPresence = false;
+    let hadTouchWriting = false;
     for (const socket of this.roomSockets()) {
       const attachment =
         socket.deserializeAttachment() as SocketAttachment | null;
       if (attachment?.userId !== userId) continue;
 
+      hadTouchWriting ||= attachment.touchWriting !== undefined;
       // attachmentを削除する前に、フォロー先の発表者IDを退避する。
       if (attachment.followingPresenterUserId) {
         followedPresenterIds.add(attachment.followingPresenterUserId);
@@ -1371,6 +1376,11 @@ export class RoomDO extends DurableObject {
         timer: freePresentation.timer,
         serverNow: Date.now(),
       });
+    // 抜けた人が書いていた、触れる画面案の印を残った人の画面から外す。
+    if (hadTouchWriting)
+      this.broadcaster.broadcastTouchWritings((viewerId) =>
+        isMember(this.sql, viewerId),
+      );
     // 退出によってフォロー接続がなくなった発表者へ状態を再通知する。
     for (const presenterUserId of followedPresenterIds) {
       this.broadcaster.broadcastPresenterFollowStatus(presenterUserId);
@@ -1548,6 +1558,7 @@ export class RoomDO extends DurableObject {
         "free_investment_result",
         "free_investment_departed",
         "continuation_board_positions",
+        "touch_screens",
       ]) {
         const exists = this.sql
           .exec(
@@ -2423,9 +2434,14 @@ export class RoomDO extends DurableObject {
       hasCursor: _cursor,
       activeDrag: _drag,
       followingPresenterUserId: _followingPresenterUserId,
+      touchWriting,
       ...identity
     } = previousAttachment;
     ws.serializeAttachment(identity);
+    if (touchWriting)
+      this.broadcaster.setTouchWriting(ws, null, (viewerId) =>
+        isMember(this.sql, viewerId),
+      );
     if (followingPresenterUserId) {
       this.broadcaster.broadcastPresenterFollowStatus(followingPresenterUserId);
     }
@@ -3133,6 +3149,7 @@ export class RoomDO extends DurableObject {
       ...prdCardForSnapshot(this.sql),
       graphPositions: graphPositionsForSnapshot(this.sql),
       outcomeItemPositions: outcomeItemPositionsForSnapshot(this.sql),
+      ...touchScreensForSnapshot(this.sql, this.broadcaster, userId),
       recipeConsult: this.recipeConsult.state(),
       // 下書きは本人の分だけ入れる。
       stitchPrompt:

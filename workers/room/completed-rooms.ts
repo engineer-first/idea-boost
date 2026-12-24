@@ -520,6 +520,7 @@ export class CompletedRoomStorage {
           "board_images",
           "board_image_counter",
           "board_branches",
+          "touch_screens",
           "members",
           "retained_outcome_participants",
           "groups",

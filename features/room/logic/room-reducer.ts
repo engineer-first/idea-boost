@@ -542,6 +542,8 @@ export function applyMemberServerMessage(
     case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
+    case "touch-screen:updated":
+    case "touch-screen:writings":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
@@ -660,6 +662,8 @@ export function applyVotingCompletionServerMessage(
     case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
+    case "touch-screen:updated":
+    case "touch-screen:writings":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
@@ -782,6 +786,8 @@ export function applyDecisionServerMessage(
     case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
+    case "touch-screen:updated":
+    case "touch-screen:writings":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
@@ -900,6 +906,8 @@ export function applyPhaseServerMessage(
     case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
+    case "touch-screen:updated":
+    case "touch-screen:writings":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":

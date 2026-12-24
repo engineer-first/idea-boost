@@ -106,6 +106,13 @@ import {
   StitchPromptStateSchema,
 } from "./stitch-prompt";
 import {
+  TouchOpsSchema,
+  TouchScreenStateSchema,
+  TouchScreenStatesSchema,
+  TouchWritingSchema,
+  TouchWritingsSchema,
+} from "./touch-screen-ops";
+import {
   WRITING_INTERVIEW_ROOM_LIMIT,
   WritingInterviewSchema,
 } from "./writing-interview";
@@ -761,6 +768,18 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     item: OutcomeItemPositionSchema.shape.item,
     x: OutcomeItemPositionSchema.shape.x,
     y: OutcomeItemPositionSchema.shape.y,
+  }),
+  // 触れる画面案を直す（ADR 0074）。部品 1 つずつの操作だけを送り、画面全体は送らない。
+  z.strictObject({
+    type: z.literal("touch-screen:edit"),
+    operationId: OptimisticOperationIdSchema,
+    cardId: TouchWritingSchema.shape.cardId,
+    ops: TouchOpsSchema,
+  }),
+  // 今書いている文。書き終えたら null。書いている間はくり返し送る。
+  z.strictObject({
+    type: z.literal("touch-screen:writing"),
+    writing: TouchWritingSchema.nullable(),
   }),
   // 続きのキャンバスから、本人がつないだ自分の AI に頼む（ADR 0057）。
   z.strictObject({
@@ -1473,6 +1492,17 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("outcome-item:moved"),
     position: OutcomeItemPositionSchema,
   }),
+  // 触れる画面案の今の形（ADR 0074）。在籍者全員に送る。だれが直したかは入れない。
+  z.strictObject({
+    type: z.literal("touch-screen:updated"),
+    screen: TouchScreenStateSchema,
+    operationId: OptimisticOperationIdSchema.optional(),
+  }),
+  // ほかの人が今書いている文の一覧。受け取る人ごとに、自分の分を除いて送る。
+  z.strictObject({
+    type: z.literal("touch-screen:writings"),
+    writings: TouchWritingsSchema,
+  }),
   // 自分の AI への依頼と、自分の AI が待ち受けているか（ADR 0057）。本人にだけ送る。
   z.strictObject({
     type: z.literal("ai-requests:updated"),
@@ -1534,6 +1564,9 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     graphPositions: GraphCardPositionsSchema.optional(),
     /** 続きのキャンバスで動かしたまとめマップと次に試すことの札の位置。続きのルームのフリーボードだけ。 */
     outcomeItemPositions: OutcomeItemPositionsSchema.optional(),
+    /** 触れる画面案（ADR 0074）と、ほかの人が今書いている文。続きのルームのフリーボードだけ。 */
+    touchScreens: TouchScreenStatesSchema.optional(),
+    touchWritings: TouchWritingsSchema.optional(),
     /** 自分の AI への依頼（ADR 0057）。続きのルームのフリーボードで、本人の分だけ。 */
     aiRequests: AiRequestsStateSchema.optional(),
     // フリーボードの発表。欠落は旧サーバーかフリーボード以外、null は発表していない。

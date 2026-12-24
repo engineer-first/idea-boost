@@ -19,6 +19,10 @@ import {
   SHARING_REACTION_DURATION_MS,
   SHARING_REACTION_MIN_GAP_MS,
 } from "../../contracts/sharing-reactions";
+import {
+  TOUCH_WRITINGS_MAX,
+  type TouchWriting,
+} from "../../contracts/touch-screen-ops";
 import { visibleTo } from "../visibility";
 
 // WS 接続ごとに serializeAttachment で永続化する状態。
@@ -33,6 +37,8 @@ export type SocketAttachment = {
   // ハイバネーション後も排他ドラッグ権を復元できるよう接続へ保存する。
   activeDrag?: { noteId: string; dragId: string; leaseUntil?: number };
   followingPresenterUserId?: string;
+  // 触れる画面案（ADR 0074）で今書いている文。接続と一緒に消え、更新が途切れたら until で切れる。
+  touchWriting?: TouchWriting & { until: number };
 };
 
 export type ActiveDragOwner = {
@@ -178,6 +184,7 @@ export class RoomBroadcaster {
           | "prd-card:resized"
           | "graph-card:moved"
           | "outcome-item:moved"
+          | "touch-screen:updated"
           | "branch:added"
           | "branch:reordered"
           | "branch:sided"
@@ -191,6 +198,56 @@ export class RoomBroadcaster {
         socket.deserializeAttachment() as SocketAttachment | null;
       if (attachment && canView(attachment.userId))
         this.trySend(socket, JSON.stringify(message));
+    }
+  }
+
+  /** ほかの人が今書いている、触れる画面案の文。だれが書いているかは返さない。 */
+  touchWritingsOfOthers(userId: string): TouchWriting[] {
+    const now = Date.now();
+    const found = new Map<string, TouchWriting>();
+    for (const socket of this.connections.getWebSockets()) {
+      const attachment =
+        socket.deserializeAttachment() as SocketAttachment | null;
+      const writing = attachment?.touchWriting;
+      if (!writing || writing.until <= now || attachment.userId === userId)
+        continue;
+      const { cardId, key } = writing;
+      found.set(`${cardId}:${key}`, { cardId, key });
+    }
+    return [...found.values()];
+  }
+
+  /** この接続が書いている文を覚えて、配り直す。 */
+  setTouchWriting(
+    socket: WebSocket,
+    writing: SocketAttachment["touchWriting"] | null,
+    isMember: (viewerId: string) => boolean,
+  ): void {
+    const attachment =
+      socket.deserializeAttachment() as SocketAttachment | null;
+    if (!attachment) return;
+    const { touchWriting: _before, ...rest } = attachment;
+    socket.serializeAttachment(
+      writing ? { ...rest, touchWriting: writing } : rest,
+    );
+    this.broadcastTouchWritings(isMember);
+  }
+
+  /** 受け取る人ごとに、自分の分を除いた「書いている文」の一覧を配る。 */
+  broadcastTouchWritings(isMember: (viewerId: string) => boolean): void {
+    for (const viewer of this.connections.getWebSockets()) {
+      const viewerId = (
+        viewer.deserializeAttachment() as SocketAttachment | null
+      )?.userId;
+      if (viewerId && isMember(viewerId))
+        this.sendTo(viewer, {
+          type: "touch-screen:writings",
+          // 上限を超えて配ると、受け取る画面が知らせごと読めなくなる。
+          writings: this.touchWritingsOfOthers(viewerId).slice(
+            0,
+            TOUCH_WRITINGS_MAX,
+          ),
+        });
     }
   }
 
