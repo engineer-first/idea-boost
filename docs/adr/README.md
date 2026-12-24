@@ -116,6 +116,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0071](0071-admin-origin-behind-access.md) | 管理の画面と API は、公開とは別のオリジン・別の Worker に置き、手前に Cloudflare Access を置く |
 | [0072](0072-complete-with-advance-notice.md) | 最後の完了も予告で進め、全員の画面で同時に完成を見せる |
 | [0073](0073-prerendered-public-pages-from-small-worker.md) | 公開ページは先に描いておき、小さい入口の Worker から返す |
+| [0074](0074-touch-screens-as-own-parts-in-continuation-room.md) | AI が返す画面は決めた部品の名前と中身だけで受け取り、自作の部品で描いて、続きのルームで部品 1 つずつ直す |
 
 ## 検証
 

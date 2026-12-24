@@ -158,6 +158,8 @@ export function applyServerMessage(
     case "prd-card:resized":
     case "graph-card:moved":
     case "outcome-item:moved":
+    case "touch-screen:updated":
+    case "touch-screen:writings":
     case "ai-requests:updated":
     case "group:auto:state":
     case "group:auto:proposal":
