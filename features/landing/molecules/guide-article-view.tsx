@@ -18,7 +18,8 @@ import {
   guidePath,
 } from "../logic/guide-metadata";
 import type { Guide, GuideBlock } from "../logic/guide-types";
-import { getLandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
+import { getLandingEntry } from "../logic/landing-entry";
+import { landingLinkPrefetch } from "../logic/landing-link-prefetch";
 import { LANDING_PATHS } from "../logic/landing-metadata";
 import { landingLinkClass } from "../logic/landing-styles";
 import { authorPath, GUIDE_AUTHOR } from "../logic/site-author";

@@ -1,4 +1,4 @@
-import type { DemoThemeId } from "@/contracts/demo-room";
+import type { DemoThemeId } from "@/contracts/demo-theme-id";
 import { PRD_SECTION_KEYS, type PrdSectionKey } from "@/contracts/outcome-prd";
 import type { BoardImageSource } from "./board-image-input";
 

@@ -7,7 +7,8 @@ import {
   type SiteFactsEnvironment,
 } from "../logic/about-content";
 import { getAboutStructuredData } from "../logic/about-metadata";
-import { type LandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
+import type { LandingEntry } from "../logic/landing-entry";
+import { landingLinkPrefetch } from "../logic/landing-link-prefetch";
 import { ABOUT_PATHS } from "../logic/landing-metadata";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
 import {

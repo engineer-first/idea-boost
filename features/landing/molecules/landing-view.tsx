@@ -4,7 +4,8 @@ import { Fragment } from "react";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { LOGGED_IN_LANDING_PATHS } from "@/lib/landing-path";
 import { getLandingContent } from "../logic/landing-content";
-import { type LandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
+import type { LandingEntry } from "../logic/landing-entry";
+import { landingLinkPrefetch } from "../logic/landing-link-prefetch";
 import { LANDING_PATHS } from "../logic/landing-metadata";
 import { getLandingStructuredData } from "../logic/landing-structured-data";
 import {

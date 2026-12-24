@@ -14,7 +14,8 @@ import {
   getGuideIndexStructuredData,
   guidePath,
 } from "../logic/guide-metadata";
-import { getLandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
+import { getLandingEntry } from "../logic/landing-entry";
+import { landingLinkPrefetch } from "../logic/landing-link-prefetch";
 import { landingLinkClass } from "../logic/landing-styles";
 import { getIndexVideos, TEAM_YOUTUBE_CHANNEL_URL } from "../logic/team-videos";
 import { GuidePage } from "./guide-page";

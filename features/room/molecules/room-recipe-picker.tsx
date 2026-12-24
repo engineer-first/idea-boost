@@ -7,13 +7,15 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   getRoomRecipe,
+  roomRecipeFlowSteps,
+  roomRecipeTotalMinutes,
+} from "@/contracts/room-recipes";
+import {
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
   ROOM_START_MIND_MAP,
   type RoomStartChoice,
-  roomRecipeFlowSteps,
-  roomRecipeTotalMinutes,
-} from "@/contracts/room-recipes";
+} from "@/contracts/room-start-choice";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   readHomeReturnState,

@@ -1,4 +1,4 @@
-import { type AppLocale, AppLocaleSchema } from "./app-locale";
+import { APP_LOCALES, type AppLocale } from "./app-locale";
 
 /**
  * アプリの Worker が Next.js へ渡す、URL から決まる文書の言語（<html lang>）。
@@ -38,6 +38,5 @@ export function documentLangForPath(pathname: string): AppLocale | null {
 
 /** ヘッダーの値を、対応する言語のときだけ受け取る。 */
 export function readDocumentLang(value: string | null): AppLocale | null {
-  const parsed = AppLocaleSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  return APP_LOCALES.find((locale) => locale === value) ?? null;
 }

@@ -14,7 +14,8 @@ import {
   ContinuationCardSchema,
   type RoomContinuation,
 } from "../../contracts/canvas-continuation";
-import { type DemoThemeId, DemoThemeIdSchema } from "../../contracts/demo-room";
+import { DemoThemeIdSchema } from "../../contracts/demo-room";
+import type { DemoThemeId } from "../../contracts/demo-theme-id";
 import {
   FREE_BOARD_GAP,
   FREE_BOARD_ORIGIN,

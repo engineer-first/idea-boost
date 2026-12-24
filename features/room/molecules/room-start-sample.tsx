@@ -4,13 +4,12 @@ import { useTranslations } from "next-intl";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { boardFlowStepsOf, stepNameKeyOf } from "@/contracts/flow-steps";
 import type { FlowStep } from "@/contracts/room-flow";
+import { getRoomRecipe, roomRecipeFlowSteps } from "@/contracts/room-recipes";
 import {
-  getRoomRecipe,
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
   ROOM_START_MIND_MAP,
-  roomRecipeFlowSteps,
-} from "@/contracts/room-recipes";
+} from "@/contracts/room-start-choice";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { boardSampleSceneAt } from "../logic/board-sample-scene";
 import {

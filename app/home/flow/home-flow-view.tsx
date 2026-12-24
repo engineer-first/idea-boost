@@ -3,7 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { RoomStartChoice } from "@/contracts/room-recipes";
+import type { RoomStartChoice } from "@/contracts/room-start-choice";
 import type { SavedRoomFlow } from "@/contracts/saved-room-flows";
 import {
   FlowSampleSlot,

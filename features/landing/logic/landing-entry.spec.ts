@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { getLandingEntry, landingLinkPrefetch } from "./landing-entry";
+import { getLandingEntry } from "./landing-entry";
+import { landingLinkPrefetch } from "./landing-link-prefetch";
 
 it.each([
   undefined,

@@ -2,10 +2,9 @@ import type { Preview } from "@storybook/nextjs-vite";
 import { Geist_Mono, Noto_Sans_JP } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import appMessages from "../messages/ja/app.json";
-import landingMessages from "../messages/ja/landing.json";
 import "../app/globals.css";
 
-const storybookMessages = { app: appMessages, landing: landingMessages };
+const storybookMessages = { app: appMessages };
 
 const notoSans = Noto_Sans_JP({
   variable: "--font-noto-sans-jp",

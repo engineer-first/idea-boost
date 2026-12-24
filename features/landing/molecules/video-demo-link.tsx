@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { DemoThemeId } from "@/contracts/demo-room";
+import type { DemoThemeId } from "@/contracts/demo-theme-id";
 import { SOLO_DEMO_PATH } from "@/lib/analytics/demo-session";
 import { requestSoloDemo } from "@/lib/room-client/solo-demo";
 import styles from "./video-welcome.module.css";

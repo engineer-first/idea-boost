@@ -2,7 +2,8 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppLocaleSchema, DEFAULT_APP_LOCALE } from "@/contracts/app-locale";
+import { DEFAULT_APP_LOCALE } from "@/contracts/app-locale";
+import { AppLocaleSchema } from "@/contracts/app-locale-schema";
 import {
   type ReflectionContext,
   type ReflectionPrompt,

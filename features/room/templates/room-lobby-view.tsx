@@ -10,7 +10,7 @@ import { Hint } from "@/components/ui/tooltip";
 import type { DemoRoom } from "@/contracts/demo-room";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
 import type { RecipeConsultCard } from "@/contracts/recipe-consult";
-import type { RoomRecipeId } from "@/contracts/room-recipes";
+import type { RoomRecipeId } from "@/contracts/room-start-choice";
 // WebSocket接続と操作の確定はroom-lobby.tsxが持ち、ここでは待機画面を組み立てる。
 import {
   buildInviteMessage,

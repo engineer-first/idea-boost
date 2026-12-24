@@ -63,7 +63,7 @@ it("戻り先がない本人確認の期限切れでは現在のページを再�
 
 it("盤面の札は、待ちと停止を付箋の形で見分けられ、動く操作は停止の 1 つだけにする", () => {
   const gaps = (element: HTMLElement) =>
-    element.querySelectorAll('[class*="gap"][class*="note"]').length;
+    element.querySelectorAll('[class*="border-line-strong/55"]').length;
   const view = render(
     <RoomConnectionNotice status="reconnecting" look="card" />,
   );

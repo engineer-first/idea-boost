@@ -8,9 +8,9 @@ import { listFlowSteps, type PhaseNumber } from "@/contracts/room-flow";
 import {
   ROOM_RECIPES,
   type RoomRecipe,
-  type RoomRecipeId,
   roomRecipeFlowSteps,
 } from "@/contracts/room-recipes";
+import type { RoomRecipeId } from "@/contracts/room-start-choice";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import {
   type StepMinutesKey,

@@ -11,13 +11,14 @@ import {
   useState,
 } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
-import type { DemoThemeId } from "@/contracts/demo-room";
+import type { DemoThemeId } from "@/contracts/demo-theme-id";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import { defaultFlowSteps, type FlowSteps } from "@/contracts/flow-steps";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
 import type { RecipeConsultCard } from "@/contracts/recipe-consult";
 import type { ServerMessage } from "@/contracts/room-protocol";
-import { getRoomRecipe, type RoomRecipeId } from "@/contracts/room-recipes";
+import { getRoomRecipe } from "@/contracts/room-recipes";
+import type { RoomRecipeId } from "@/contracts/room-start-choice";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StartPhase } from "@/contracts/start-phase";
 import { useAiConnect, useAiConnectRefreshOn } from "@/features/ai-connect";

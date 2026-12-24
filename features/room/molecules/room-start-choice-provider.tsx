@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import type { RoomStartChoice } from "@/contracts/room-recipes";
+import type { RoomStartChoice } from "@/contracts/room-start-choice";
 import {
   readHomeReturnState,
   saveHomeReturnState,

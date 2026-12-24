@@ -23,6 +23,10 @@ vi.mock("@/app/full-noto-font", () => ({
     return null;
   },
 }));
+const provided = vi.hoisted(() => ({ messages: [] as unknown[] }));
+vi.mock("@/app/app-messages", () => ({
+  AppMessages: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/lib/session/current-user", () => ({
   getCurrentUser: async () => currentUser.value,
 }));
@@ -37,11 +41,21 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next-intl/server", () => ({
   getLocale: async () => language.value,
-  getMessages: async () => ({}),
+  getMessages: async () => ({
+    app: { common: {}, routeStatus: {}, login: {} },
+  }),
 }));
 vi.mock("next-intl", () => ({
-  NextIntlClientProvider: ({ children }: { children: React.ReactNode }) =>
+  NextIntlClientProvider: ({
     children,
+    messages,
+  }: {
+    children: React.ReactNode;
+    messages: unknown;
+  }) => {
+    provided.messages.push(messages);
+    return children;
+  },
 }));
 
 beforeEach(() => {
@@ -50,6 +64,7 @@ beforeEach(() => {
   documentLang.value = null;
   currentUser.value = null;
   fullNoto.afterLoad = [];
+  provided.messages = [];
 });
 
 it.each([
@@ -172,4 +187,22 @@ it("ログインした人は、公開ページでも最初から Noto を使う"
   expect(document.documentElement.classList.contains("fonts-deferred")).toBe(
     false,
   );
+});
+
+it.each([
+  ["未ログインの公開ページには、使う文言だけ", "ja", null, false],
+  ["公開ページでない画面には、全部の文言", null, null, true],
+  [
+    "ログインした人には、公開ページでも全部の文言",
+    "ja",
+    { sub: "user-1", kind: "account" as const },
+    true,
+  ],
+])("%sを HTML に載せる", async (_name, lang, user, all) => {
+  documentLang.value = lang;
+  currentUser.value = user;
+  const { default: RootLayout } = await import("./layout");
+  renderToStaticMarkup(await RootLayout({ children: <main>本文</main> }));
+  const [messages] = provided.messages as { app: object }[];
+  expect("login" in messages.app).toBe(all);
 });

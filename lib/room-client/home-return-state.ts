@@ -2,9 +2,9 @@
 // 「自分でカスタム」の画面などへ移って戻ったとき（リンクでもブラウザの戻るでも）、元のまま見せる。
 // 同じタブの中だけで引き継ぎ、ルームを作ったら消す。使えないストレージでは引き継がない。
 import {
+  isRoomStartChoice,
   type RoomStartChoice,
-  RoomStartChoiceSchema,
-} from "@/contracts/room-recipes";
+} from "@/contracts/room-start-choice";
 
 const KEY = "idea-boost:home-return";
 
@@ -26,8 +26,7 @@ export function readHomeReturnState(): HomeReturnState {
   const state: HomeReturnState = {};
   if (typeof record.customizeOpen === "boolean")
     state.customizeOpen = record.customizeOpen;
-  const choice = RoomStartChoiceSchema.safeParse(record.choice);
-  if (choice.success) state.choice = choice.data;
+  if (isRoomStartChoice(record.choice)) state.choice = record.choice;
   if (
     typeof record.scrollTop === "number" &&
     Number.isFinite(record.scrollTop) &&

@@ -5,9 +5,9 @@ import { NOTE_HEIGHT, NOTE_WIDTH } from "../../contracts/board";
 import {
   DEMO_NOTICE_MS,
   DEMO_SKIPPED_STEPS,
-  DEMO_THEME_IDS,
   DEMO_THEMES,
 } from "../../contracts/demo-room";
+import { DEMO_THEME_IDS } from "../../contracts/demo-theme-id";
 import { stepKindOf } from "../../contracts/phase";
 import type { ServerMessage } from "../../contracts/room-protocol";
 import {
