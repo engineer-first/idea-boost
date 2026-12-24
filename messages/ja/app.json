@@ -1149,7 +1149,9 @@
       "fitView": "全体を表示"
     },
     "onPath": "AI に渡る",
-    "liked": "良かったところ：{liked}"
+    "liked": "良かったところ：{liked}",
+    "askListening": "自分の AI に頼む",
+    "asked": "自分の AI が答えています。"
   },
   "continuationGraph": {
     "title": "AI と企画書のカード"
@@ -1188,6 +1190,37 @@
       "action": "ボタンの文字",
       "picked": "選んだものの名前",
       "title": "画面の名前"
+    },
+    "ai": {
+      "ask": "AI に頼む",
+      "field": "自分の AI に頼むこと",
+      "placeholder": "例：もっと短く",
+      "send": "頼む",
+      "sendClaude": "自分の Claude で頼む",
+      "waiting": "AI の受け取りを待っています",
+      "pending": "AI が直しています",
+      "openClaude": "Claude を開く",
+      "cancel": "やめる",
+      "connect": "自分の AI をつないで頼む",
+      "done": "AI が直しました",
+      "unchanged": "AI の直しは入りませんでした",
+      "prompt": "Idea Boost の成果（ルーム ID: {roomId}）に、私が頼んだ依頼が届いています。wait_for_my_requests を maxWaitSeconds: 5 で呼んで受け取り、howToAnswer に沿って answer_my_request で答えてください。依頼が無くなるまで続け、無くなったら終わってください。"
+    },
+    "prd": {
+      "add": "企画書に入れる",
+      "adding": "入れています",
+      "added": "企画書に入れました",
+      "updated": "企画書の文を今の形にしました",
+      "kept": "もう企画書に入っています",
+      "full": "企画書の「画面と流れ」がいっぱいです",
+      "denied": "成果を見られる人だけが入れられます",
+      "error": "入れられませんでした。もう一度押してください",
+      "heading": "触れる画面案 #{n}",
+      "choice": "選ぶ（{items}）",
+      "field": "入力（{label}）",
+      "list": "一覧（{items}）",
+      "action": "［{label}］",
+      "separator": "・"
     }
   },
   "continuationOutcome": {

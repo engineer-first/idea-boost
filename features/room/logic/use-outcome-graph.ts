@@ -57,16 +57,25 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
   endpointRef.current = endpoint;
   // 書き込みの最中に読み直した古い結果で、書いた結果を上書きしない。
   const writes = useRef(0);
+  // 続けて読み直したとき、先に頼んだ古い結果が後から届いても入れない。
+  const loads = useRef({ started: 0, applied: 0 });
 
   const load = useCallback(async () => {
     if (endpoint === null) return;
     const startedWrites = writes.current;
+    loads.current.started += 1;
+    const order = loads.current.started;
     try {
       const response = await fetch(endpoint, { cache: "no-store" });
       if (!response.ok) throw new Error(String(response.status));
       const parsed = GraphResponseSchema.parse(await response.json());
-      if (writes.current !== startedWrites || endpointRef.current !== endpoint)
+      if (
+        writes.current !== startedWrites ||
+        endpointRef.current !== endpoint ||
+        order < loads.current.applied
+      )
         return;
+      loads.current.applied = order;
       setGraph(parsed);
       setLoadFailed(false);
     } catch {

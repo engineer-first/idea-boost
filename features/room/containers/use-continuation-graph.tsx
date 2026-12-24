@@ -22,7 +22,13 @@ import {
 import { useAiConnect } from "@/features/ai-connect";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { pickBand } from "@/lib/analytics/count-band";
-import { askContext, askParents, placeAskCard } from "../logic/board-ask";
+import {
+  askContext,
+  askParents,
+  IDEA_ANCHOR,
+  isIdeaAsk,
+  placeAskCard,
+} from "../logic/board-ask";
 import { claudeStartUrl } from "../logic/claude-start-url";
 import {
   graphBoardLayout,
@@ -39,13 +45,16 @@ import {
   TOUCH_CARD_HEIGHT,
 } from "../logic/outcome-graph-layout";
 import { besideTagsX } from "../logic/outcome-rim";
+import type { CardRequestsControls } from "../logic/use-card-requests";
 import { useGraphSelection } from "../logic/use-graph-selection";
 import { useOutcomeGraph } from "../logic/use-outcome-graph";
+import { useTouchCounts } from "../logic/use-touch-counts";
 import type { useTouchScreens } from "../logic/use-touch-screens";
 import { type AskChip, AskChips } from "../molecules/ask-chips";
 import { BoardAskBubble } from "../molecules/board-ask-bubble";
 import { GraphAnswerDialog } from "../molecules/graph-answer-dialog";
 import { ContinuationGraphLayer } from "../organisms/continuation-graph-layer";
+import { useTouchExtras } from "./use-touch-extras";
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -73,6 +82,8 @@ export type ContinuationGraphOptions = {
   reserved?: readonly Rect[];
   /** 触れる画面案（ADR 0074）。画面案のあるカードは、文章の代わりに触れる画面で出す。 */
   touch?: Pick<ReturnType<typeof useTouchScreens>, "cardIds" | "controlsOf">;
+  /** 本人がつないだ自分の AI への、カードの依頼（ADR 0075）。 */
+  ai?: { listening: boolean; requests: CardRequestsControls };
   /** カードへの線だけを描く、札より下の層の置き場。 */
   edgeHost?: HTMLElement | null;
 };
@@ -119,6 +130,8 @@ export type ContinuationGraph = {
   selection: { selected: readonly string[]; replace: (ids: string[]) => void };
   /** 決めた内容（根）の先に頼む欄を、板のこの点に出す（地図の空いた AI の区画から）。置いたカードもここに置く。 */
   askFromRoot: (point: { x: number; y: number }) => void;
+  /** カードに答えが入ったと届いた。間隔を待たずに読み直す。 */
+  reload: () => void;
 };
 
 /**
@@ -137,6 +150,7 @@ export function useContinuationGraph({
   onGraphPick,
   reserved = NO_OBSTACLES,
   touch,
+  ai,
   edgeHost,
 }: ContinuationGraphOptions): ContinuationGraph {
   const t = useTranslations("app.outcomeGraph");
@@ -161,12 +175,32 @@ export function useContinuationGraph({
   const othersCount = others?.chips.length ?? 0;
   const runUrl = (cardId: string) =>
     claudeStartUrl(t("runPrompt", { roomId: originRoomId ?? "", cardId }));
+  const listening = signedIn && ai?.listening === true;
+  const askAi = (cardId: string) =>
+    listening && ai.requests.ask({ kind: "card", cardId });
+  const count = useTouchCounts(cards, touch?.cardIds);
+  const touchExtras = useTouchExtras({
+    originRoomId,
+    signedIn,
+    onConnect: openSignIn,
+    touch,
+    ai,
+    count,
+  });
   const graphMode = graphComposerMode({
     selected,
     byId,
     signedIn,
     runUrl,
     onSignIn: openSignIn ? async () => openSignIn() : undefined,
+    ...(listening ? { listening: { ask: askAi } } : {}),
+    requestOf: (cardId) => {
+      const request = ai?.requests.pendingCard(cardId);
+      if (!request) return null;
+      return request.status === "waiting"
+        ? { onCancel: () => ai?.requests.cancel(request.id) }
+        : {};
+    },
   });
   // ほかの物も選んでいるときは、選んだカードがどれも続けられれば書く欄を出す。
   const mode: typeof graphMode =
@@ -245,9 +279,16 @@ export function useContinuationGraph({
   }
 
   const touchIds = touch?.cardIds;
+  // アイデアから頼んだカードは、画面になって背が伸びる分も、答えを待つ間から空けておく。
   const heightOf = useCallback(
-    (id: string) => (touchIds?.has(id) ? TOUCH_CARD_HEIGHT : GRAPH_CARD_HEIGHT),
-    [touchIds],
+    (id: string) => {
+      const card = byId.get(id);
+      return touchIds?.has(id) ||
+        (card && isIdeaAsk(card) && card.answer === null)
+        ? TOUCH_CARD_HEIGHT
+        : GRAPH_CARD_HEIGHT;
+    },
+    [touchIds, byId],
   );
   const obstacles = useMemo(
     () =>
@@ -294,8 +335,9 @@ export function useContinuationGraph({
   function besideReserved(
     spot: { x: number; y: number },
     taken: readonly Rect[],
+    height = GRAPH_CARD_HEIGHT,
   ) {
-    const size = { width: GRAPH_CARD_WIDTH, height: GRAPH_CARD_HEIGHT };
+    const size = { width: GRAPH_CARD_WIDTH, height };
     const x = besideTagsX(spot, size, reserved);
     if (x === spot.x) return spot;
     // 札の列の右へ移したら、高さは頼んだ物のいちばん上から選び直す。
@@ -331,6 +373,7 @@ export function useContinuationGraph({
     if (askingRoot && rootAsk) {
       const id = await state.place(kind, [GRAPH_ROOT_ID], instruction);
       if (!id) return false;
+      if (kind === "prompt") askAi(id);
       onMove(id, rootAsk.x, rootAsk.y);
       setPlacedHere((current) => [...current, id]);
       setSelected([id]);
@@ -340,6 +383,7 @@ export function useContinuationGraph({
       const parents = [...selected];
       const id = await state.place(kind, parents, instruction);
       if (!id) return false;
+      if (kind === "prompt") askAi(id);
       if (layout) {
         // 盤面では、頼んだカードの右に置く。元の成果の並びは /graph の置き方のまま変えない。
         const spot = placeGraphChildOnBoard(
@@ -382,13 +426,18 @@ export function useContinuationGraph({
       ...others.anchors,
     ]);
     if (!id) return false;
-    const spot = placeAskCard(
-      [...graphBoxes, ...others.boxes],
-      [...obstacles, ...others.obstacles],
-    );
-    const clear = besideReserved(spot, [...obstacles, ...others.obstacles]);
+    const fromIdea = kind === "prompt" && others.anchors.includes(IDEA_ANCHOR);
+    const asked = kind === "prompt" && askAi(id);
+    if (fromIdea)
+      void captureAnalyticsEvent("touch_screen_asked", {
+        via: asked ? "listening" : signedIn ? "link" : "sign-in",
+      });
+    const taken = [...obstacles, ...others.obstacles];
+    const height = fromIdea ? TOUCH_CARD_HEIGHT : GRAPH_CARD_HEIGHT;
+    const spot = placeAskCard([...graphBoxes, ...others.boxes], taken, height);
+    const clear = besideReserved(spot, taken, height);
     onMove(id, clear.x, clear.y);
-    setPlacedId(kind === "prompt" ? id : null);
+    setPlacedId(kind === "prompt" && !asked ? id : null);
     setPlacedHere((current) => [...current, id]);
     return true;
   }
@@ -417,6 +466,7 @@ export function useContinuationGraph({
       areas: NO_AREAS,
       selection,
       askFromRoot,
+      reload: state.reload,
     };
 
   const labelOf = (id: string) => t("number", { n: numberOf.get(id) ?? 0 });
@@ -440,6 +490,7 @@ export function useContinuationGraph({
             anchorBoxOf={others?.anchorBox}
             edgeHost={edgeHost}
             touchScreenOf={touch?.controlsOf}
+            touchExtrasOf={touchExtras}
             imageSrcOf={(cardId) =>
               `/api/completed-rooms/${encodeURIComponent(originRoomId)}/graph/mockups/${encodeURIComponent(cardId)}/image`
             }
@@ -538,5 +589,6 @@ export function useContinuationGraph({
     areas,
     selection,
     askFromRoot,
+    reload: state.reload,
   };
 }

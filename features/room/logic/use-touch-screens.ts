@@ -33,6 +33,8 @@ export const TOUCH_IDLE_MS = 30_000;
 export type TouchScreenControls = {
   /** 書きかけの文も入った、今の画面。 */
   pages: TouchPage[];
+  /** 保存を断られた文を除いた、みんなの画面。企画書に入れるときに使う。 */
+  sharedPages: () => TouchPage[];
   /** ほかの人が今書いている文の鍵。 */
   writing: readonly string[];
   /** 書いている間に変わったなどで保存されず、本人が選ぶのを待つ文の鍵。 */
@@ -266,6 +268,14 @@ export function useTouchScreens({
       if (!pages) return null;
       return {
         pages,
+        sharedPages: () =>
+          touchPagesOf(
+            {
+              ...latest.current,
+              drafts: latest.current.drafts.filter((draft) => !draft.refused),
+            },
+            cardId,
+          ) ?? pages,
         writing: state.writings
           .filter((item) => item.cardId === cardId)
           .map((item) => item.key),

@@ -5,6 +5,7 @@ import {
   GRAPH_ROOT_ID,
   type GraphAnchor,
   GraphAnchorSchema,
+  type GraphCard,
   type GraphContextItem,
 } from "@/contracts/outcome-graph";
 import {
@@ -25,6 +26,12 @@ export type BoardPickKind =
 export const PRD_PICK_KEY = "prd";
 export const OUTCOME_MAP_PICK_KEY = "outcome:map";
 export const NEXT_STEPS_PICK_KEY = "outcome:nextSteps";
+/** 選んだ決定カードのうち、アイデアの鍵。 */
+export const IDEA_ANCHOR: GraphAnchor = "decision:3";
+/** アイデアを選んで AI に頼んだカードか。返事が触れる画面案になる（ADR 0075）。 */
+export function isIdeaAsk(card: Pick<GraphCard, "kind" | "anchors">): boolean {
+  return card.kind === "prompt" && (card.anchors ?? []).includes(IDEA_ANCHOR);
+}
 /** 成果の台紙の決定カード（課題 1・問い 2・アイデア 3）の鍵。 */
 export type DecisionPickKey = `decision:${1 | 2 | 3}`;
 export function decisionPickKey(phase: 1 | 2 | 3): DecisionPickKey {
@@ -101,6 +108,7 @@ const ASK_CARD_GAP = 80;
 export function placeAskCard(
   sources: readonly Rect[],
   obstacles: readonly Rect[],
+  height: number = GRAPH_CARD_HEIGHT,
 ): { x: number; y: number } {
   const x =
     sources.length === 0
@@ -113,7 +121,7 @@ export function placeAskCard(
       (box) =>
         box.x < x + GRAPH_CARD_WIDTH &&
         x < box.x + box.width &&
-        box.y < y + GRAPH_CARD_HEIGHT &&
+        box.y < y + height &&
         y < box.y + box.height,
     );
   let y = Math.round(top);

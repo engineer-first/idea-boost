@@ -47,6 +47,17 @@ export const Placed: Story = {
   args: { placedRunUrl: "#" },
 };
 
+/** 自分の AI が待ち受けているとき、選んだ回答待ちのカードをその場で頼む。 */
+export const AskListening: Story = {
+  name: "待ち受けている AI に頼む",
+  args: { mode: { kind: "ask", onAsk: fn() } },
+};
+
+export const Asked: Story = {
+  name: "自分の AI が答えている",
+  args: { mode: { kind: "asked" } },
+};
+
 export const PlacedEnglish: Story = {
   name: "送った直後（英語）",
   args: { placedRunUrl: "#" },

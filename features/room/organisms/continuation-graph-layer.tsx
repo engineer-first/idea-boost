@@ -27,7 +27,10 @@ import {
   graphCardSurfaceClass,
   useGraphCardLabel,
 } from "../molecules/graph-card-body";
-import { TouchScreenGraphCard } from "./touch-screen-graph-card";
+import {
+  type TouchCardExtras,
+  TouchScreenGraphCard,
+} from "./touch-screen-graph-card";
 
 type Point = { x: number; y: number };
 type Rect = Point & { width: number; height: number };
@@ -54,6 +57,8 @@ export type ContinuationGraphLayerProps = {
   anchorBoxOf?: (key: GraphAnchor) => Rect | null;
   /** 触れる画面案（ADR 0074）のあるカードの、見せて直すための口。無ければ null（文章のカードで出す）。 */
   touchScreenOf?: (cardId: string) => TouchScreenControls | null;
+  /** 触れる画面案のカードの、AI に頼む口と企画書に入れる口。 */
+  touchExtrasOf?: (cardId: string, number: number) => TouchCardExtras;
   /** 線だけを描く、下の層の置き場。渡すと、カードより下の札（次の道の札など）の上を線が通らない。 */
   edgeHost?: HTMLElement | null;
 };
@@ -116,6 +121,7 @@ export function ContinuationGraphLayer({
   anchorBoxOf,
   edgeHost,
   touchScreenOf,
+  touchExtrasOf,
 }: ContinuationGraphLayerProps) {
   const t = useTranslations("app.continuationGraph");
   const labelOf = useGraphCardLabel();
@@ -320,6 +326,7 @@ export function ContinuationGraphLayer({
                   selected={isSelected}
                   disabled={disabled}
                   controls={touch}
+                  extras={touchExtrasOf?.(card.id, index + 1)}
                   pickKey={`graph:${card.id}`}
                   pickProps={pickProps}
                 />

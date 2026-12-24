@@ -9,6 +9,7 @@ import {
   GRAPH_FIXTURE_IDS as ids,
   mockupGraphResponseFixture,
 } from "@/contracts/outcome-graph.fixture";
+import { touchPagesFixture } from "@/contracts/touch-screen.fixture";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   graphBoardLayout,
@@ -81,6 +82,8 @@ function setup(
     graph?: GraphResponse;
     others?: ContinuationGraphOptions["others"];
     onGraphPick?: ContinuationGraphOptions["onGraphPick"];
+    ai?: ContinuationGraphOptions["ai"];
+    touch?: ContinuationGraphOptions["touch"];
   } = {},
 ) {
   const graph = overrides.graph ?? graphResponseFixture();
@@ -117,6 +120,8 @@ function setup(
       onMove={onMove}
       others={overrides.others}
       onGraphPick={overrides.onGraphPick}
+      ai={overrides.ai}
+      touch={overrides.touch}
     />,
   );
   return { fetch, onMove, positions, graph };
@@ -582,4 +587,116 @@ it("回答の入ったカードは、全文を読む画面で人が直せ、直�
       body: "一覧・予約・チャット",
     }),
   );
+});
+
+function aiOf(listening: boolean, pending = false) {
+  return {
+    listening,
+    requests: {
+      pendingCard: vi.fn(() =>
+        pending
+          ? {
+              id: newId,
+              kind: "card" as const,
+              cardId: newId,
+              status: "working" as const,
+              reply: null,
+              createdAt: 1,
+            }
+          : null,
+      ),
+      pendingEdits: vi.fn(() => []),
+      lastEdit: vi.fn(() => null),
+      ask: vi.fn(() => true),
+      cancel: vi.fn(),
+    },
+  };
+}
+async function askFromIdea(listening: boolean, obstacles: Rect[] = []) {
+  const ai = aiOf(listening);
+  const result = setup({
+    ai,
+    others: othersOf({
+      chips: [{ key: "decision:3", label: "アイデア" }],
+      boxes: [{ x: 0, y: 0, width: 200, height: 160 }],
+      anchors: ["decision:3"],
+      obstacles,
+    }),
+  });
+  fireEvent.change(
+    await screen.findByRole("textbox", { name: "AI への指示" }),
+    { target: { value: "触る画面にして" } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
+  await vi.waitFor(() => expect(result.onMove).toHaveBeenCalledTimes(1));
+  return { ai, ...result };
+}
+type Rect = { x: number; y: number; width: number; height: number };
+
+it("待ち受けていれば、置いたカードをそのまま自分の AI に頼み、Claude を開く入口は出さない", async () => {
+  const { ai } = await askFromIdea(true);
+  expect(ai.requests.ask).toHaveBeenCalledWith({ kind: "card", cardId: newId });
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith("touch_screen_asked", {
+    via: "listening",
+  });
+  expect(screen.queryByRole("link", { name: /自分の Claude/ })).toBeNull();
+});
+
+it("待ち受けていなければ依頼を送らず、今までの Claude の入口を残す。アイデアから頼んだカードは、画面になる背の分だけ空いた所に置く", async () => {
+  const { ai, onMove } = await askFromIdea(false, [
+    { x: 280, y: 300, width: 280, height: 100 },
+  ]);
+  expect(ai.requests.ask).not.toHaveBeenCalled();
+  // ふつうのカードの背なら 0 に置けるが、画面案の背では下の物に重なる。
+  expect(onMove.mock.calls[0]?.[2]).toBeGreaterThanOrEqual(400);
+  expect(
+    await screen.findByRole("link", { name: /自分の Claude で実行/ }),
+  ).toBeVisible();
+});
+
+it("画面案を企画書に入れ、結果を出す。計測には画面の中の文を渡さない", async () => {
+  const { fetch } = setup({
+    ai: aiOf(true),
+    touch: {
+      cardIds: new Set([ids.mvpOne]),
+      controlsOf: (cardId) =>
+        cardId === ids.mvpOne
+          ? {
+              pages: touchPagesFixture(),
+              sharedPages: touchPagesFixture,
+              writing: [],
+              refused: [],
+              canUndo: false,
+              edit: vi.fn(() => true),
+              focusText: vi.fn(),
+              typeText: vi.fn(),
+              blurText: vi.fn(),
+              resolveText: vi.fn(),
+              undo: vi.fn(),
+            }
+          : null,
+    },
+  });
+  const add = await screen.findByRole("button", { name: "企画書に入れる" });
+  fetch.mockImplementationOnce(async () => Response.json({ result: "added" }));
+  fireEvent.click(add);
+  expect(await screen.findByText("企画書に入れました")).toBeVisible();
+  // 成果を見られない人は、押し直しても入らないことが分かる。
+  fetch.mockImplementationOnce(async () => new Response("{}", { status: 404 }));
+  fireEvent.click(add);
+  expect(
+    await screen.findByText("成果を見られる人だけが入れられます"),
+  ).toBeVisible();
+  const post = fetch.mock.calls.find((call) => call[1]?.method === "POST");
+  expect(post?.[0]).toBe(
+    `/api/completed-rooms/${origin}/touch-screens/${ids.mvpOne}/prd`,
+  );
+  expect(bodyOf(post ?? []).text).toMatch(/^### 触れる画面案 #\d+\n1\. /);
+  fireEvent.click(screen.getByRole("button", { name: "軽め" }));
+  fireEvent.click(screen.getByRole("button", { name: "がっつり" }));
+  expect(vi.mocked(captureAnalyticsEvent).mock.calls).toEqual([
+    ["touch_screen_to_prd", { result: "added" }],
+    ["touch_screen_to_prd", { result: "denied" }],
+    ["touch_screen_used", {}],
+  ]);
 });
