@@ -8,6 +8,7 @@ import {
   TOUCH_PAGES_JSON_MAX,
   TOUCH_SCREEN_CARDS_MAX,
   TOUCH_WRITING_MS,
+  TOUCH_WRITINGS_MAX,
   type TouchScreenState,
   TouchScreenStateSchema,
   type TouchWriting,
@@ -127,7 +128,9 @@ export function touchScreensForSnapshot(
       )
       .toArray()
       .flatMap((row) => toState(row) ?? []),
-    touchWritings: broadcaster.touchWritingsOfOthers(userId),
+    touchWritings: broadcaster
+      .touchWritingsOfOthers(userId)
+      .slice(0, TOUCH_WRITINGS_MAX),
   };
 }
 
@@ -176,7 +179,7 @@ export const touchScreenHandlers: MessageHandlers<
   },
   "touch-screen:writing": (ctx, message) => {
     const { writing } = message;
-    // 自分の印を外すだけなら、盤面が閉じた・進んだ後でも受ける。
+    // 自分の印を外すだけなら、盤面が決定の工程へ進んだ後でも受ける。
     if (writing === null && isMember(ctx.sql, ctx.userId)) {
       ctx.broadcaster.setTouchWriting(ctx.ws, null, (viewerId) =>
         isMember(ctx.sql, viewerId),

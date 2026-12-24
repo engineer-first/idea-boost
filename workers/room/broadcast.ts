@@ -214,8 +214,7 @@ export class RoomBroadcaster {
       const { cardId, key } = writing;
       found.set(`${cardId}:${key}`, { cardId, key });
     }
-    // 上限を超えて配ると、受け取る画面が知らせごと読めなくなる。
-    return [...found.values()].slice(0, TOUCH_WRITINGS_MAX);
+    return [...found.values()];
   }
 
   /** この接続が書いている文を覚えて、配り直す。 */
@@ -243,7 +242,11 @@ export class RoomBroadcaster {
       if (viewerId && isMember(viewerId))
         this.sendTo(viewer, {
           type: "touch-screen:writings",
-          writings: this.touchWritingsOfOthers(viewerId),
+          // 上限を超えて配ると、受け取る画面が知らせごと読めなくなる。
+          writings: this.touchWritingsOfOthers(viewerId).slice(
+            0,
+            TOUCH_WRITINGS_MAX,
+          ),
         });
     }
   }
