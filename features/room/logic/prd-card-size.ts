@@ -19,6 +19,12 @@ export const PRD_CARD_DEFAULT_WIDTH = PRD_CARD_WIDTH * 1.4;
 export const PRD_CARD_DEFAULT_HEIGHT =
   (PRD_CARD_HEIGHT * PRD_CARD_DEFAULT_WIDTH) / PRD_CARD_WIDTH;
 
+/**
+ * 置いた直後の札が下へ伸びる高さの見込み。空の節まで並ぶので、札の頭（PRD_CARD_DEFAULT_HEIGHT）より長い。
+ * 見えている所には頭が入ればよいが、ほかの物とはこの高さまで重ねない（本文が長い札は、これを超えることがある）。
+ */
+export const PRD_CARD_PLACED_HEIGHT = 960;
+
 /** 画面が持つ札。位置と、角を引いて変えた幅（変えていなければ無い）。境界では位置と幅を別の項目で受け取る。 */
 export type SizedPrdCard = PrdCard & { width?: number };
 

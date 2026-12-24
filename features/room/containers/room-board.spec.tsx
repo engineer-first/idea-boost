@@ -2362,6 +2362,40 @@ describe("サーバーメッセージ → 画面反映", () => {
     vi.unstubAllGlobals();
   });
 
+  it("成果で見えている所がいっぱいのとき、道具の「企画書」は札を成果の台紙と次の道の札に重ねず右に置く", async () => {
+    const continuation = buildRoomContinuation();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith(
+          `/api/completed-rooms/${continuation.originRoomId}`,
+        )
+          ? Response.json(
+              completedRoomFixture({ roomId: continuation.originRoomId }),
+            )
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    const { socket } = connectWithSnapshot([], {
+      phase: { kind: "free" },
+      boardMode: "free",
+      continuation,
+    });
+    screen.getByTestId("board-scroller").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 900, 800);
+    const rim = await screen.findByTestId("outcome-rim");
+    fireEvent.click(screen.getByRole("button", { name: "企画書" }));
+    const placed = socket.sent
+      .map((raw) => JSON.parse(raw) as { type: string; x: number; y: number })
+      .filter((message) => message.type === "prd-card:place");
+    expect(placed).toHaveLength(1);
+    const rimRight =
+      Number.parseFloat(rim.style.left) + Number.parseFloat(rim.style.width);
+    expect(rimRight).toBeGreaterThan(0);
+    expect(placed[0]?.x).toBeGreaterThanOrEqual(rimRight);
+    vi.unstubAllGlobals();
+  });
+
   it("完了して成果の盤面に着いた人の最初の 1 回だけ「一区切り！」を出し、出したら覚えてもらい、選んだ道へ進む", async () => {
     const continuation = buildRoomContinuation();
     vi.stubGlobal(
