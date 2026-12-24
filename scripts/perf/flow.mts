@@ -335,6 +335,9 @@ function wsSeen(types: string[]) {
 }
 
 const createButton = page.getByRole("button", { name: "新しいルームを作成" });
+const loginButton = page.getByRole("button", {
+  name: local ? /開発用ユーザーでログイン/ : "ゲストではじめる",
+});
 const startButton = page.getByRole("button", { name: "スタート", exact: true });
 const nextButton = page.getByRole("button", {
   name: "次のステップへ",
@@ -363,9 +366,10 @@ try {
         .waitFor();
     },
   );
-  const loggedIn = await page
-    .goto(withTag("/home"))
-    .then(() => createButton.isVisible());
+  // 読み込みの完了より後にボタンが出ることがあるので、ホームかログイン画面のどちらかが出るまで待つ。
+  await page.goto(withTag("/home"));
+  await createButton.or(loginButton).first().waitFor();
+  const loggedIn = await createButton.isVisible();
   if (!loggedIn) {
     await page.goto(withTag("/?view=lp"));
     await page.waitForLoadState("networkidle");
@@ -374,11 +378,7 @@ try {
       () => page.getByRole("link", { name: "無料で始める" }).first().click(),
       async () => {
         await page.waitForURL(/\/login/);
-        await page
-          .getByRole("button", {
-            name: local ? /開発用ユーザーでログイン/ : "ゲストではじめる",
-          })
-          .waitFor();
+        await loginButton.waitFor();
       },
     );
     if (!local) {
