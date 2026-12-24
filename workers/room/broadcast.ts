@@ -185,6 +185,7 @@ export class RoomBroadcaster {
           | "graph-card:moved"
           | "outcome-item:moved"
           | "touch-screen:updated"
+          | "outcome-graph:changed"
           | "branch:added"
           | "branch:reordered"
           | "branch:sided"
@@ -203,13 +204,18 @@ export class RoomBroadcaster {
 
   /** ほかの人が今書いている、触れる画面案の文。だれが書いているかは返さない。 */
   touchWritingsOfOthers(userId: string): TouchWriting[] {
+    return this.touchWritings(userId);
+  }
+
+  /** 今だれかが書いている文。except の人の分は除く。 */
+  touchWritings(except?: string): TouchWriting[] {
     const now = Date.now();
     const found = new Map<string, TouchWriting>();
     for (const socket of this.connections.getWebSockets()) {
       const attachment =
         socket.deserializeAttachment() as SocketAttachment | null;
       const writing = attachment?.touchWriting;
-      if (!writing || writing.until <= now || attachment.userId === userId)
+      if (!writing || writing.until <= now || attachment.userId === except)
         continue;
       const { cardId, key } = writing;
       found.set(`${cardId}:${key}`, { cardId, key });

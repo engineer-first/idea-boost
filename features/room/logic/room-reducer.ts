@@ -545,6 +545,8 @@ export function applyMemberServerMessage(
     case "touch-screen:updated":
     case "touch-screen:writings":
     case "ai-requests:updated":
+    case "card-requests:updated":
+    case "outcome-graph:changed":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
@@ -665,6 +667,8 @@ export function applyVotingCompletionServerMessage(
     case "touch-screen:updated":
     case "touch-screen:writings":
     case "ai-requests:updated":
+    case "card-requests:updated":
+    case "outcome-graph:changed":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
@@ -789,6 +793,8 @@ export function applyDecisionServerMessage(
     case "touch-screen:updated":
     case "touch-screen:writings":
     case "ai-requests:updated":
+    case "card-requests:updated":
+    case "outcome-graph:changed":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":
@@ -909,6 +915,8 @@ export function applyPhaseServerMessage(
     case "touch-screen:updated":
     case "touch-screen:writings":
     case "ai-requests:updated":
+    case "card-requests:updated":
+    case "outcome-graph:changed":
     case "group:auto:state":
     case "group:auto:proposal":
     case "ai-seat:joined":

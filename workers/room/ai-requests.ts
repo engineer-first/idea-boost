@@ -14,6 +14,7 @@ import type { PrdSectionKey } from "../../contracts/outcome-prd";
 import type { ClientMessage } from "../../contracts/room-protocol";
 import type { RoomBroadcaster } from "./broadcast";
 import { readContinuation } from "./canvas-continuation";
+import { CardRequestStore, type TakenCardRequest } from "./card-requests";
 import { isRoomClosed } from "./completed-rooms";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { isMember } from "./members";
@@ -39,7 +40,8 @@ export type TakenAiRequest =
       kind: "prd-section";
       message: string;
       section: PrdSectionKey;
-    };
+    }
+  | TakenCardRequest;
 
 const REFUSED = "ここでは自分の AI に頼めません。";
 const FULL =
@@ -69,13 +71,17 @@ function toRequest(row: Row): AiRequest | null {
 export class AiRequestService {
   // 待ち受けている本人ごとの、起こす関数。DO が入れ替わると消えるが、待ち受けの道具が呼び直す。
   private readonly waiters = new Map<string, Set<() => void>>();
+  /** カードについての依頼（ADR 0075）。待ち受けは同じ物を使い、古い順に 1 つずつ渡す。 */
+  readonly cards: CardRequestStore;
 
   constructor(
     private readonly deps: {
       storage: DurableObjectStorage;
       broadcaster: RoomBroadcaster;
     },
-  ) {}
+  ) {
+    this.cards = new CardRequestStore(deps.storage.sql, deps.broadcaster);
+  }
 
   private get sql(): SqlStorage {
     return this.deps.storage.sql;
@@ -93,7 +99,7 @@ export class AiRequestService {
   }
 
   /** AI の側から来た呼び出しが、この成果の続きの、今の中の人のものか。 */
-  private mayServe(userId: string, originRoomId: string): boolean {
+  mayServe(userId: string, originRoomId: string): boolean {
     const continuation = readContinuation(this.sql);
     return (
       continuation !== null &&
@@ -145,24 +151,59 @@ export class AiRequestService {
     for (const resolve of waiters) resolve();
   }
 
-  create(
-    ctx: HandlerCtx,
-    message: Extract<ClientMessage, { type: "ai-request:create" }>,
-  ): void {
+  /** 頼める人か、答えの無い依頼が上限に届いていないか。だめなら本人に知らせる。 */
+  private accepts(ctx: HandlerCtx): boolean {
     const open = this.sql
       .exec<{ count: number }>(
         "SELECT COUNT(*) AS count FROM ai_requests WHERE user_id=? AND status IN ('waiting','working')",
         ctx.userId,
       )
       .one().count;
-    if (!this.mayUse(ctx)) {
+    const refusal = !this.mayUse(ctx)
+      ? REFUSED
+      : Number(open) + this.cards.openCount(ctx.userId) >= AI_REQUEST_OPEN_MAX
+        ? FULL
+        : null;
+    if (refusal)
+      ctx.reply({
+        type: "error",
+        code: "forbidden",
+        message: refusal,
+        // 何をすればよいかは本人にしか分からないので、画面の帯で知らせる。
+        ...(refusal === FULL ? { kind: "failure" as const } : {}),
+      });
+    return refusal === null;
+  }
+
+  createCard(
+    ctx: HandlerCtx,
+    message: Extract<ClientMessage, { type: "card-request:create" }>,
+  ): void {
+    const { request } = message;
+    if (this.mayUse(ctx) && this.cards.isOpen(ctx.userId, request)) return;
+    if (!this.accepts(ctx)) return;
+    if (!this.cards.canAsk(request)) {
       ctx.reply({ type: "error", code: "forbidden", message: REFUSED });
       return;
     }
-    if (Number(open) >= AI_REQUEST_OPEN_MAX) {
-      ctx.reply({ type: "error", code: "forbidden", message: FULL });
+    this.cards.insert(ctx.userId, request);
+    this.wake(ctx.userId);
+  }
+
+  cancelCard(
+    ctx: HandlerCtx,
+    message: Extract<ClientMessage, { type: "card-request:cancel" }>,
+  ): void {
+    if (ctx.authorizeMutation?.() === false || !isMember(ctx.sql, ctx.userId))
       return;
-    }
+    this.cards.cancel(ctx.userId, message.id);
+  }
+
+  create(
+    ctx: HandlerCtx,
+    message: Extract<ClientMessage, { type: "ai-request:create" }>,
+  ): void {
+    if (!this.accepts(ctx)) return;
     const request = message.request;
     const now = Date.now();
     this.sql.exec(
@@ -209,6 +250,12 @@ export class AiRequestService {
         userId,
       )
       .toArray()[0];
+    this.cards.expireWorking(userId);
+    const cardAt = this.cards.oldestWaitingAt(userId);
+    if (cardAt !== null && (!row || cardAt < Number(row.created_at))) {
+      const card = this.cards.take(userId);
+      if (card) return card;
+    }
     if (!row) return null;
     this.sql.exec(
       "UPDATE ai_requests SET status='working', updated_at=? WHERE id=?",
@@ -280,6 +327,7 @@ export class AiRequestService {
       userId,
     );
     this.send(userId);
+    this.cards.release(userId, requestId);
   }
 
   /** 答える前に、本人の受け取った依頼かを確かめる。 */
@@ -338,8 +386,18 @@ export class AiRequestService {
 }
 
 export const aiRequestHandlers: MessageHandlers<
-  "ai-request:create" | "ai-request:cancel"
+  | "ai-request:create"
+  | "ai-request:cancel"
+  | "card-request:create"
+  | "card-request:cancel"
 > = {
+  "card-request:create": (ctx, message) => {
+    if (ctx.aiRequests) ctx.aiRequests.createCard(ctx, message);
+    else ctx.reply({ type: "error", code: "forbidden", message: REFUSED });
+  },
+  "card-request:cancel": (ctx, message) => {
+    ctx.aiRequests?.cancelCard(ctx, message);
+  },
   "ai-request:create": (ctx, message) => {
     if (ctx.aiRequests) ctx.aiRequests.create(ctx, message);
     else ctx.reply({ type: "error", code: "forbidden", message: REFUSED });

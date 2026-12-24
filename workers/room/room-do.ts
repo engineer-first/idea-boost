@@ -137,6 +137,11 @@ import type {
   SharedOutcomeSnapshot,
 } from "../../contracts/shared-outcomes";
 import {
+  type TouchPage,
+  type TouchPart,
+  toTouchWire,
+} from "../../contracts/touch-screen";
+import {
   LEGACY_ROOM_DO_MIGRATION_IDS,
   migrateRoomStorage,
   ROOM_DO_MIGRATIONS,
@@ -192,6 +197,7 @@ import {
   takeOverContinuation,
   writeContinuation,
 } from "./canvas-continuation";
+import type { CardRequestStore } from "./card-requests";
 import {
   CompletedRoomStorage,
   fixCompletion,
@@ -318,7 +324,14 @@ import {
   stitchPromptHandlers,
 } from "./stitch-prompt";
 import { getTimerState, handleTimerAlarm, timerHandlers } from "./timer";
-import { touchScreenHandlers, touchScreensForSnapshot } from "./touch-screens";
+import { applyAiEdit } from "./touch-ai-edit";
+import {
+  createTouchScreen,
+  readTouchScreen,
+  saveTouchPages,
+  touchScreenHandlers,
+  touchScreensForSnapshot,
+} from "./touch-screens";
 import { listCompletedVoterIds } from "./votes";
 import {
   generateWritingInterview,
@@ -481,6 +494,8 @@ export class RoomDO extends DurableObject {
   private readonly stitchPrompt: StitchPromptService;
   private readonly writingInterviews: WritingInterviewService;
   private readonly aiRequests: AiRequestService;
+  /** カード・依頼ごとの、崩れた画面を送り直させた回数。 */
+  private readonly touchTries = new Map<string, number>();
   private readonly followThrough: OutcomeFollowThroughStorage;
   private readonly prd: OutcomePrdStorage;
   private readonly prdDoc: OutcomePrdDoc;
@@ -1249,6 +1264,8 @@ export class RoomDO extends DurableObject {
       );
       // 依頼文の雛形の、自分だけの下書き（ADR 0047）。
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
+      // 自分の AI へのカードの依頼。本人にだけ見える（ADR 0075）。
+      this.sql.exec("DELETE FROM ai_card_requests WHERE user_id=?", userId);
       // 一区切りの案内を見た印。退会したら残さない。
       this.sql.exec("DELETE FROM outcome_break_seen WHERE user_id=?", userId);
       // 発表ごとの投資の途中の額は、本人とつながらない形にして合計に残す（ADR 0049）。
@@ -1559,6 +1576,7 @@ export class RoomDO extends DurableObject {
         "free_investment_departed",
         "continuation_board_positions",
         "touch_screens",
+        "ai_card_requests",
       ]) {
         const exists = this.sql
           .exec(
@@ -2027,6 +2045,176 @@ export class RoomDO extends DurableObject {
     answer: { reply: string; draft?: string },
   ): Promise<AiRequest | "missing" | "already"> {
     return this.aiRequests.finish(userId, originRoomId, requestId, answer);
+  }
+
+  async getGraphCardAsk(
+    userId: string,
+    cardId: string,
+  ): Promise<{ open: boolean; fromIdea: boolean } | null> {
+    return this.graph.ask(userId, cardId);
+  }
+
+  // ---- 触れる画面案と本人の AI（ADR 0075）。どれも続きのルームの側で、この成果の続きの、今の中の人だけが使える。 ----
+
+  /** 本人の AI に渡す、カードごとの今の画面（JSON の文字列）。画面案の無いカードは入れない。 */
+  async getTouchScreensForAi(
+    userId: string,
+    originRoomId: string,
+    cardIds: string[],
+  ): Promise<Record<string, string> | null> {
+    if (!this.aiRequests.mayServe(userId, originRoomId)) return null;
+    return Object.fromEntries(
+      cardIds.flatMap((cardId) => {
+        const screen = readTouchScreen(this.sql, cardId);
+        return screen
+          ? [[cardId, JSON.stringify(toTouchWire(screen.pages))]]
+          : [];
+      }),
+    );
+  }
+
+  /** 崩れた画面を送り直させた回数を数える。DO が入れ替わると 0 に戻るが、直す機会が増えるだけ。 */
+  async countTouchTry(
+    userId: string,
+    originRoomId: string,
+    key: string,
+  ): Promise<number | null> {
+    if (!this.aiRequests.mayServe(userId, originRoomId)) return null;
+    const tries = (this.touchTries.get(key) ?? 0) + 1;
+    this.touchTries.set(key, tries);
+    return tries;
+  }
+
+  /** カードに答えが入った。添えた画面があれば作り、在籍者に知らせ、本人の依頼を片付ける。 */
+  async cardAnswered(
+    userId: string,
+    originRoomId: string,
+    cardId: string,
+    pages: TouchPage[] | null,
+  ): Promise<{ screen: boolean } | null> {
+    if (!this.aiRequests.mayServe(userId, originRoomId)) return null;
+    this.touchTries.delete(cardId);
+    const screen = pages ? createTouchScreen(this.sql, cardId, pages) : null;
+    const canView = (viewerId: string) => isMember(this.sql, viewerId);
+    if (screen)
+      this.broadcaster.broadcastGroup(
+        { type: "touch-screen:updated", screen },
+        canView,
+      );
+    this.broadcaster.broadcastGroup({ type: "outcome-graph:changed" }, canView);
+    this.aiRequests.cards.settleCard(userId, cardId, "answered");
+    return { screen: screen !== null };
+  }
+
+  /** もう答えられないカードの、開いたままの依頼を片付ける。答えが入っていれば「答えた」、無ければ「やめた」。 */
+  async settleCardRequest(
+    userId: string,
+    originRoomId: string,
+    cardId: string,
+    status: "answered" | "canceled",
+  ): Promise<void> {
+    if (this.aiRequests.mayServe(userId, originRoomId))
+      this.aiRequests.cards.settleCard(userId, cardId, status);
+  }
+
+  /** 答えは元の成果に入ったのに、cardAnswered が届く前に止まった依頼か。 */
+  async isCardRequestOpen(
+    userId: string,
+    originRoomId: string,
+    cardId: string,
+  ): Promise<boolean> {
+    return (
+      this.aiRequests.mayServe(userId, originRoomId) &&
+      this.aiRequests.cards.isOpen(userId, { kind: "card", cardId })
+    );
+  }
+
+  async getWorkingCardRequest(
+    userId: string,
+    originRoomId: string,
+    requestId: string,
+  ): Promise<ReturnType<CardRequestStore["working"]>> {
+    return this.aiRequests.mayServe(userId, originRoomId)
+      ? this.aiRequests.cards.working(userId, requestId)
+      : "missing";
+  }
+
+  /** 選んだ部品の直しを、今の画面に部品 1 つずつ当てる。待つ間に人が書いた文は残す。当てた操作の数を返す。 */
+  async finishTouchEdit(
+    userId: string,
+    originRoomId: string,
+    requestId: string,
+    answer: { reply: string; part: TouchPart | null; add: TouchPart[] },
+  ): Promise<{ applied: number } | "missing" | "already"> {
+    if (!this.aiRequests.mayServe(userId, originRoomId)) return "missing";
+    const { cards } = this.aiRequests;
+    const working = cards.working(userId, requestId);
+    if (typeof working === "string") return working;
+    this.touchTries.delete(requestId);
+    const { cardId } = working.request;
+    // 盤面が決定の工程へ進んでいれば、直しは入れずに依頼だけ終える。
+    const screen =
+      getPhase(this.sql).kind === "free"
+        ? readTouchScreen(this.sql, cardId)
+        : null;
+    const edited =
+      screen && working.base
+        ? applyAiEdit(
+            screen.pages,
+            working.base,
+            answer.part,
+            answer.add,
+            this.broadcaster
+              .touchWritings()
+              .filter((writing) => writing.cardId === cardId)
+              .map((writing) => writing.key),
+          )
+        : null;
+    const undo = edited?.undo ?? [];
+    const saved = this.ctx.storage.transactionSync(() => {
+      cards.finish(userId, requestId, answer.reply, undo);
+      return screen && edited && undo.length > 0
+        ? saveTouchPages(this.sql, screen, edited.pages)
+        : null;
+    });
+    // 保存できてから、在籍者に画面を、本人に取り消す操作を届ける。
+    if (saved)
+      this.broadcaster.broadcastGroup(
+        { type: "touch-screen:updated", screen: saved },
+        (viewerId) => isMember(this.sql, viewerId),
+      );
+    cards.send(userId);
+    return { applied: undo.length };
+  }
+
+  /** この画面案から前に企画書へ入れた文。画面案が無い・使えない人なら null。 */
+  async getTouchPrdText(
+    userId: string,
+    originRoomId: string,
+    cardId: string,
+  ): Promise<{ text: string | null } | null> {
+    if (!this.aiRequests.mayServe(userId, originRoomId)) return null;
+    const row = this.sql
+      .exec<{ prd_text: string | null }>(
+        "SELECT prd_text FROM touch_screens WHERE card_id=?",
+        cardId,
+      )
+      .toArray()[0];
+    return row ? { text: row.prd_text } : null;
+  }
+
+  async rememberTouchPrdText(
+    userId: string,
+    originRoomId: string,
+    cardId: string,
+    text: string,
+  ): Promise<void> {
+    if (this.aiRequests.mayServe(userId, originRoomId))
+      this.sql.exec(
+        "UPDATE touch_screens SET prd_text=? WHERE card_id=?",
+        text,
+        cardId,
+      );
   }
 
   /** 続きのルームの側。頼んだ成果の続きで、閉じていないときだけ材料を返す。 */
@@ -3160,6 +3348,10 @@ export class RoomDO extends DurableObject {
       writingInterviews: this.writingInterviews.list(userId),
       aiRequests:
         phase.kind === "free" ? this.aiRequests.state(userId) : undefined,
+      cardRequests:
+        phase.kind === "free" && isContinuationRoom(this.sql)
+          ? this.aiRequests.cards.list(userId)
+          : undefined,
       freePresentation:
         phase.kind === "free" ? getFreePresentation(this.sql) : undefined,
       // 途中の額は本人の分だけ。ほかの人の額と途中の合計は入れない（ADR 0049）。

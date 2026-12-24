@@ -117,6 +117,7 @@ ADRはチームで共有する記録なので、Referencesにはチームの誰�
 | [0072](0072-complete-with-advance-notice.md) | 最後の完了も予告で進め、全員の画面で同時に完成を見せる |
 | [0073](0073-prerendered-public-pages-from-small-worker.md) | 公開ページは先に描いておき、小さい入口の Worker から返す |
 | [0074](0074-touch-screens-as-own-parts-in-continuation-room.md) | AI が返す画面は決めた部品の名前と中身だけで受け取り、自作の部品で描いて、続きのルームで部品 1 つずつ直す |
+| [0075](0075-card-requests-to-waiting-ai.md) | グラフのカードと触れる画面案の直しも待ち受けの AI に頼み、人が直した今の形を渡して、選んだ部品だけ直させる |
 
 ## 検証
 

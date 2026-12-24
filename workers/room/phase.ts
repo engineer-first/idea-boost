@@ -382,6 +382,8 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "touch-screen:writing":
     case "ai-request:create":
     case "ai-request:cancel":
+    case "card-request:create":
+    case "card-request:cancel":
     case "free-presentation:start":
     case "free-presentation:reorder":
     case "free-presentation:advance":

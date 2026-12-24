@@ -61,6 +61,7 @@ import {
   PrdCardWidthSchema,
   RoomContinuationSchema,
 } from "./canvas-continuation";
+import { CardRequestCreateSchema, CardRequestsSchema } from "./card-requests";
 import { DemoNoteSetIdSchema } from "./demo-notes";
 import { DemoRoomSchema, DemoThemeIdSchema } from "./demo-room";
 import { FlowStepsSchema } from "./flow-steps";
@@ -790,6 +791,15 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("ai-request:cancel"),
     id: AiRequestIdSchema,
   }),
+  // カードの答えと、触れる画面案の選んだ部品の直しを、自分の AI に頼む（ADR 0075）。
+  z.strictObject({
+    type: z.literal("card-request:create"),
+    request: CardRequestCreateSchema,
+  }),
+  z.strictObject({
+    type: z.literal("card-request:cancel"),
+    id: AiRequestIdSchema,
+  }),
   // 続きのキャンバスの依頼文の雛形。自分だけの下書きを残す（空なら消して雛形に戻す）。
   z.strictObject({
     type: z.literal("stitch-prompt:draft"),
@@ -1508,6 +1518,13 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("ai-requests:updated"),
     state: AiRequestsStateSchema,
   }),
+  // カードについての自分の AI への依頼（ADR 0075）。本人にだけ送る。
+  z.strictObject({
+    type: z.literal("card-requests:updated"),
+    requests: CardRequestsSchema,
+  }),
+  // 元の成果のグラフのカードに答えが入った。中身は入れず、画面が読み直す合図だけを在籍者全員に送る。
+  z.strictObject({ type: z.literal("outcome-graph:changed") }),
   // 全部締め切った後の案ごとの合計。次の発表を始めると null。
   z.strictObject({
     type: z.literal("free-investment:result"),
@@ -1569,6 +1586,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     touchWritings: TouchWritingsSchema.optional(),
     /** 自分の AI への依頼（ADR 0057）。続きのルームのフリーボードで、本人の分だけ。 */
     aiRequests: AiRequestsStateSchema.optional(),
+    /** カードについての自分の AI への依頼（ADR 0075）。本人の分だけ。 */
+    cardRequests: CardRequestsSchema.optional(),
     // フリーボードの発表。欠落は旧サーバーかフリーボード以外、null は発表していない。
     freePresentation: FreePresentationStateSchema.nullable().optional(),
     freeInvestment: FreeInvestmentSnapshotSchema.optional(),
