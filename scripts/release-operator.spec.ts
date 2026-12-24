@@ -854,7 +854,7 @@ describe("たくさんの過去の Deploy を同時に確かめる", () => {
       if (!id) return base(method, path, data);
       reading.now++;
       reading.max = Math.max(reading.max, reading.now);
-      // 新しい run ほど遅く返し、届く順を一覧の順と逆にする。
+      // run ごとに遅さを変え、届く順を一覧の順と入れ替える。
       await new Promise((resolve) => setTimeout(resolve, (id - 1000) % 7));
       reading.now--;
       if (kind === "api-error" && id === broken) throw new Error("HTTP 502");

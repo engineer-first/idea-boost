@@ -32,7 +32,7 @@ const Run = z.object({
   html_url: z.string().optional(),
 });
 type Run = z.infer<typeof Run>;
-/** GitHub の制限（同時 100・1 分 900 回）に余裕を残す数。 */
+/** GitHub の同時 100 の制限に余裕を残す数。1 分 900 回の制限は、合計が数百回のうちは届かない。 */
 const CONCURRENT_READS = 8;
 /** 読み取りを同時に進め、結果は元の順で返す。1 件でも失敗したら残りを始めず、全体を失敗にする。 */
 async function readAll<T, R>(
