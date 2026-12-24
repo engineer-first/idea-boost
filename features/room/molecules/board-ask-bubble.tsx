@@ -222,6 +222,7 @@ export function BoardAskBubble({
           <p className="w-full text-sm text-muted-foreground @md:w-auto @md:flex-1">
             {tg("runHint")}
           </p>
+          <CancelAsk onCancel={mode.onCancel} />
         </div>
       ) : mode.kind === "signIn" ? (
         <form action={mode.onSignIn}>
@@ -229,14 +230,33 @@ export function BoardAskBubble({
             {tg("signIn")}
           </Button>
         </form>
-      ) : mode.kind === "waitingOthers" ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      ) : mode.kind === "ask" ? (
+        <Button className="min-h-11" onClick={mode.onAsk}>
+          {tg("askListening")}
+        </Button>
+      ) : mode.kind === "waitingOthers" || mode.kind === "asked" ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Hourglass aria-hidden="true" className="size-4" />
-          {tg("waitingOthers")}
-        </p>
+          <p role="status">
+            {mode.kind === "asked" ? tg("asked") : tg("waitingOthers")}
+          </p>
+          {mode.kind === "asked" ? (
+            <CancelAsk onCancel={mode.onCancel} />
+          ) : null}
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground">{tg("cannotContinue")}</p>
       )}
     </section>
   );
+}
+
+/** まだ AI が受け取っていない依頼をやめる。 */
+function CancelAsk({ onCancel }: { onCancel?: () => void }) {
+  const t = useTranslations("app.touchScreen.ai");
+  return onCancel ? (
+    <Button variant="ghost" className="min-h-11" onClick={onCancel}>
+      {t("cancel")}
+    </Button>
+  ) : null;
 }

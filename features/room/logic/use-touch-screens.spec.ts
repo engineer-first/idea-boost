@@ -311,6 +311,55 @@ describe("切断と元に戻す", () => {
   });
 });
 
+describe("自分の AI の直し", () => {
+  const answered = {
+    id: "71111111-1111-4111-8111-111111111111",
+    kind: "touch-edit",
+    cardId,
+    partId: "c1",
+    message: "短く",
+    status: "answered",
+    reply: "短くしました",
+    createdAt: 1,
+    undo: [
+      { op: "remove", partId: "n1" },
+      { op: "set", key: "c1.o1", text: "がっつり", was: "肉" },
+      { op: "set", key: "h1", text: "今日の気分は？", was: "気分は？" },
+    ],
+  };
+  const note = { id: "n1", kind: "body" as const, text: "足した文" };
+
+  it("「元に戻す」で前の形に戻り、その後に人が直した文だけは残す。同じ知らせが 2 度来ても 1 回分", () => {
+    const { controls, receive, other, text, save } = setup();
+    other("c1.o1", "肉");
+    other("h1", "気分は？");
+    receive({ type: "card-requests:updated", requests: [answered] });
+    receive({ type: "card-requests:updated", requests: [answered] });
+    other("h1", "人が直した");
+    act(() => controls().undo());
+    save();
+    expect(text("c1.o1")).toBe("がっつり");
+    expect(text("h1")).toBe("人が直した");
+    expect(controls().canUndo).toBe(false);
+  });
+
+  it("入り直した後でも戻せ、足した部品も消える", () => {
+    const { controls, receive } = setup();
+    const pages = applyTouchOps(touchPagesFixture(), [
+      { op: "insert", pageId: "s1", index: 2, part: note },
+    ])?.pages;
+    receive({
+      type: "snapshot",
+      touchScreens: [{ cardId, revision: 5, pages }],
+      cardRequests: [answered],
+    });
+    act(() => controls().undo());
+    expect(controls().pages[0]?.parts.some((part) => part.id === "n1")).toBe(
+      false,
+    );
+  });
+});
+
 describe("書いている印", () => {
   it("ほかの人が書き終えるのを待って打つと、その時に付く", () => {
     const { marks, taken, controls } = setup();

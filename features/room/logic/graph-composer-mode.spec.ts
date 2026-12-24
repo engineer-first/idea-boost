@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GRAPH_ROOT_ID } from "@/contracts/outcome-graph";
 import {
   graphResponseFixture,
@@ -20,6 +20,26 @@ describe("graphComposerMode", () => {
         runUrl,
       }),
     ).toEqual({ kind: "run", url: `run:${ids.merge}` });
+  });
+
+  it("自分の AI が待ち受けていれば、その場で頼む入口を出し、頼んだ後は答えを待つ。待ち受けが止まっても、受け取られていない依頼はやめられる", () => {
+    const ask = vi.fn();
+    const onCancel = vi.fn();
+    const mode = (listening: boolean, asked: boolean) =>
+      graphComposerMode({
+        selected: [ids.merge],
+        byId,
+        signedIn: true,
+        runUrl,
+        listening: listening ? { ask } : undefined,
+        requestOf: () => (asked ? { onCancel } : null),
+      });
+    const before = mode(true, false);
+    if (before.kind !== "ask") throw new Error("頼む入口がありません");
+    before.onAsk();
+    expect(ask).toHaveBeenCalledWith(ids.merge);
+    expect(mode(true, true)).toEqual({ kind: "asked", onCancel });
+    expect(mode(false, true)).toMatchObject({ kind: "run", onCancel });
   });
 
   it("ゲストには実行の入口を出さず、ログインの道があればそれを、無ければ止める", () => {

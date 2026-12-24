@@ -77,5 +77,5 @@ date: "2026-12-24"
 
 - 判断の出どころ：カードの実行を待ち受けに載せること、頼んだ本人の AI だけが受け取ること、人が直した今の形を渡すこと、待つ間に人が書いた文を残すこと、企画書で人が直した文を上書きしないことは 2026-12-24 のオーナーの依頼。表を分けること、比べて入れる方法、足せる数、Workers AI を使わないことは AI の判断。
 - 関係する ADR：[ADR 0042](0042-prd-character-level-coediting.md)、[ADR 0057](0057-wait-for-my-ai-requests.md)、[ADR 0059](0059-outcome-graph-cards-on-continuation-canvas.md)、[ADR 0074](0074-touch-screens-as-own-parts-in-continuation-room.md)。
-- 実装：[境界](../../contracts/card-requests.ts)、[依頼の保存](../../workers/room/card-requests.ts)、[AI の直しの入れ方](../../workers/room/touch-ai-edit.ts)、[企画書への入れ方](../../workers/room/touch-prd.ts)、[カードの答え](../../workers/mcp/card-answer.ts)。
+- 実装：[境界](../../contracts/card-requests.ts)、[依頼の保存](../../workers/room/card-requests.ts)、[AI の直しの入れ方](../../workers/room/touch-ai-edit.ts)、[企画書への入れ方](../../workers/room/touch-prd.ts)、[カードの答え](../../workers/mcp/card-answer.ts)、[画面の状態](../../features/room/logic/use-card-requests.ts)。
 - コードの確認日：2026-12-24。

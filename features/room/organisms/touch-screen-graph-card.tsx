@@ -11,7 +11,13 @@ import {
   graphCardSelectedClass,
   graphCardSurfaceClass,
 } from "../molecules/graph-card-body";
+import type { TouchScreenCardProps } from "../molecules/touch-screen-card";
 import { touchScreenCard } from "./touch-screen-card-lazy";
+
+export type TouchCardExtras = Pick<
+  TouchScreenCardProps,
+  "ai" | "onAddToPrd" | "onUsed"
+>;
 
 /** 部品が届かないと見なすまで。その後も読み直し続け、それまでは文章の返事を出す。 */
 const STALLED_MS = 5_000;
@@ -26,6 +32,7 @@ export function TouchScreenGraphCard({
   selected,
   disabled,
   controls,
+  extras,
   pickKey,
   pickProps,
 }: {
@@ -34,6 +41,8 @@ export function TouchScreenGraphCard({
   selected: boolean;
   disabled: boolean;
   controls: TouchScreenControls;
+  /** 自分の AI に頼む口、企画書に入れる口、使われたことの知らせ。 */
+  extras?: TouchCardExtras;
   /** 範囲選択と、選んだ枠の大きさの測り直しに使う鍵（data-board-pick）。 */
   pickKey: string;
   /** 見出しの行に付ける、選ぶ・引きずる操作。 */
@@ -85,7 +94,7 @@ export function TouchScreenGraphCard({
         onPointerDown={(event) => event.stopPropagation()}
       >
         {Screen ? (
-          <Screen controls={controls} disabled={disabled} />
+          <Screen controls={controls} disabled={disabled} {...extras} />
         ) : (
           <p className="line-clamp-6 rounded-lg bg-secondary px-2.5 py-2 text-sm leading-6 whitespace-pre-line">
             {card.answer?.edited ?? card.answer?.body}

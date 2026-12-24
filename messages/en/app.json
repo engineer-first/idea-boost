@@ -1383,7 +1383,9 @@
       "fitView": "Fit view"
     },
     "onPath": "Sent to AI",
-    "liked": "What was good: {liked}"
+    "liked": "What was good: {liked}",
+    "askListening": "Ask my AI",
+    "asked": "Your AI is answering."
   },
   "continuationGraph": {
     "title": "AI and PRD cards"
@@ -1422,6 +1424,37 @@
       "action": "Button text",
       "picked": "Name of the pick",
       "title": "Screen name"
+    },
+    "ai": {
+      "ask": "Ask AI",
+      "field": "What to ask your AI",
+      "placeholder": "e.g. Make it shorter",
+      "send": "Ask",
+      "sendClaude": "Ask with my Claude",
+      "waiting": "Waiting for your AI to pick this up",
+      "pending": "AI is editing",
+      "openClaude": "Open Claude",
+      "cancel": "Cancel",
+      "connect": "Connect your AI to ask",
+      "done": "The AI updated it",
+      "unchanged": "The AI made no changes",
+      "prompt": "I sent requests to you on the Idea Boost outcome (room ID: {roomId}). Call wait_for_my_requests with maxWaitSeconds: 5, then follow howToAnswer and answer with answer_my_request. Repeat until there are no more requests, then stop."
+    },
+    "prd": {
+      "add": "Add to PRD",
+      "adding": "Adding",
+      "added": "Added to the PRD",
+      "updated": "Updated in the PRD",
+      "kept": "Already in the PRD",
+      "full": "The PRD's screens section is full",
+      "denied": "Only people who can view this outcome can add it",
+      "error": "Couldn't add it. Please try again",
+      "heading": "Tappable screens #{n}",
+      "choice": "choose ({items})",
+      "field": "input ({label})",
+      "list": "list ({items})",
+      "action": "[{label}]",
+      "separator": ", "
     }
   },
   "continuationOutcome": {

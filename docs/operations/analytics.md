@@ -366,6 +366,11 @@ ORDER BY clicks DESC
 | `outcome_break_chosen` | 札で次の道を押した・閉じた | `path`：`take`（持って帰る）・`mockup`（モックアップを考える）・`prd`（PRD を作る・開く）・`close`（盤面を見る・×・Escape） |
 | `board_ask_placed` | 頼む欄で「置く」を押した | `from`：`card`（AI のカードだけを選んで）・`picks`（付箋・画面・PRD などほかの物も選んで）・`root`（空いた AI の区画から、決めた内容の先に）、`count`（`root` 以外）：選んだ数の帯 `1`・`2-4`・`5-plus`、`kind`：`prompt`（AI に頼む）・`note`（文脈を足す） |
 | `board_ask_run` | 「自分の Claude で実行」を押した | `from`：`placed`（ほかの物と一緒に置いた直後の入口）・`card`（選んだ回答待ちのカード） |
+| `touch_screen_asked` | アイデアを選んで AI に頼むカードを置いた（触れる画面案の始まり） | `via`：`listening`（待ち受けている自分の AI へ、その場で）・`link`（Claude を開く入口を出した）・`sign-in`（ログインの入口を出した） |
+| `touch_screen_answered` | アイデアから頼んだ自分のカードに、盤面を開いている間に返事が届いた | `shape`：`screen`（部品の画面）・`text`（文章のカードに落ちた） |
+| `touch_screen_used` | 「使ってみる」で画面を触った（盤面を開くごと・カードごとに 1 度） | なし |
+| `touch_screen_edited` | 画面案を直した（盤面を開くごと・カードごと・種類ごとに 1 度） | `what`：`text`（文）・`part`（足す・消す・並べ替え）・`ask-ai`（選んだ所を AI に頼んだ） |
+| `touch_screen_to_prd` | 「企画書に入れる」を押して結果が返った | `result`：`added`・`updated`（前に入れた文を今の形にした）・`kept`（もう入っている）・`full`（入りきらない）・`denied`（成果を見られない・ログインが切れた）・`error`（送れなかった） |
 
 ```sql
 -- 直近 7 日：完了後の盤面の次の道・頼む欄・図形・画像（運営チーム・確認用の端末を除く）
@@ -390,6 +395,31 @@ WHERE event IN ('outcome_break_shown', 'outcome_break_chosen', 'board_ask_placed
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 GROUP BY event, kind, detail
+ORDER BY event, n DESC
+```
+
+触れる画面案が、頼む → 返る → 触る → 直す → 企画書に入れる、のどこまで進んだか：
+
+```sql
+-- 直近 7 日：触れる画面案（運営チーム・デモ・確認用の端末を除く）
+SELECT event,
+  coalesce(toString(properties.via), toString(properties.shape), toString(properties.what), toString(properties.result), '') AS kind,
+  count() AS n, count(DISTINCT distinct_id) AS people
+FROM events
+WHERE event IN ('touch_screen_asked', 'touch_screen_answered', 'touch_screen_used', 'touch_screen_edited', 'touch_screen_to_prd')
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND coalesce(toString(properties.is_team), '') != 'true'
+  AND coalesce(toString(properties.demo), '') != 'true'
+  AND distinct_id NOT IN (
+    SELECT distinct_id FROM person_distinct_ids
+    WHERE toString(person.properties.is_team) = 'true'
+  )
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE properties.utm_source = 'agent-check'
+      AND timestamp >= now() - INTERVAL 90 DAY
+  )
+GROUP BY event, kind
 ORDER BY event, n DESC
 ```
 

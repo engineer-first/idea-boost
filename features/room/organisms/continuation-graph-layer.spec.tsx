@@ -218,6 +218,7 @@ describe("ContinuationGraphLayer", () => {
         cardId === ids.mvpOne
           ? {
               pages: touchPagesFixture(),
+              sharedPages: () => touchPagesFixture(),
               writing: [],
               refused: [],
               canUndo: false,

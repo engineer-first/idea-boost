@@ -28,6 +28,7 @@ const meta = {
     pickProps: { onClick: fn() },
     controls: {
       pages: touchPagesFixture(),
+      sharedPages: () => touchPagesFixture(),
       writing: [],
       canUndo: false,
       edit: fn(() => true),

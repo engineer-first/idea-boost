@@ -4,15 +4,24 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronRight,
+  FilePlus,
   Plus,
+  Sparkles,
   Trash2,
   Undo2,
   X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Hint, TooltipProvider } from "@/components/ui/tooltip";
+import type { TouchPrdResult } from "@/contracts/card-requests";
 import {
   TOUCH_LABEL_MAX,
   TOUCH_OPTIONS_MAX,
@@ -33,11 +42,17 @@ import {
   playPage,
   type TouchPlay,
 } from "../logic/touch-screen-play";
+import type { TouchUse } from "../logic/use-touch-counts";
 import type { TouchScreenControls } from "../logic/use-touch-screens";
+import {
+  TouchAiForm,
+  TouchAiPending,
+  type TouchScreenAi,
+} from "./touch-ai-form";
 import { TouchText } from "./touch-text";
 
 const fieldClass = "rounded-lg bg-secondary";
-const optionClass = `${fieldClass} min-h-10 px-3 py-2 text-left text-base leading-6`;
+const optionClass = `${fieldClass} min-h-10 px-3 py-2 text-left text-base leading-6 pointer-coarse:min-h-11`;
 const actionClass =
   "w-full rounded-lg bg-foreground px-3 py-3 text-center text-base font-bold text-background";
 
@@ -226,7 +241,7 @@ function EditPart({
       <button
         type="button"
         aria-label={name}
-        className="grid min-h-10 min-w-10 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50"
+        className="grid min-h-10 min-w-10 pointer-coarse:min-h-11 pointer-coarse:min-w-11 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50"
         disabled={disabled}
         onClick={() => controls.edit([op])}
       >
@@ -363,13 +378,16 @@ function PartActions({
   page,
   disabled,
   controls,
-  extra,
+  asking,
+  onAsk,
 }: {
   part: TouchPart;
   page: TouchPage;
   disabled: boolean;
   controls: TouchScreenControls;
-  extra?: ReactNode;
+  asking: boolean;
+  /** 自分の AI に直しを頼む欄を開く・閉じる。答えを待っている間は押せない。 */
+  onAsk?: (() => void) | null;
 }) {
   const t = useTranslations("app.touchScreen");
   const index = page.parts.indexOf(part);
@@ -378,6 +396,18 @@ function PartActions({
   const move = (next: number) => () =>
     controls.edit([{ op: "move", partId: part.id, index: next }]);
   const actions = [
+    ...(onAsk !== undefined
+      ? [
+          {
+            id: "ask",
+            name: t("ai.ask"),
+            icon: <Sparkles aria-hidden="true" className="text-ai" />,
+            off: onAsk === null,
+            expanded: asking,
+            run: () => onAsk?.(),
+          },
+        ]
+      : []),
     {
       id: "up",
       name: t("up"),
@@ -407,7 +437,6 @@ function PartActions({
       aria-orientation="vertical"
       className="absolute top-0 left-[calc(100%+16px)] z-10 flex flex-col rounded-lg bg-card p-1 shadow-tool pointer-coarse:p-0.5"
     >
-      {extra}
       {actions.map((action) => (
         <Hint key={action.id} label={action.name} side="right">
           <span>
@@ -416,6 +445,7 @@ function PartActions({
               size="icon-lg"
               className="pointer-coarse:size-11"
               aria-label={action.name}
+              aria-expanded={"expanded" in action ? action.expanded : undefined}
               disabled={disabled || action.off}
               onClick={action.run}
             >
@@ -428,30 +458,171 @@ function PartActions({
   );
 }
 
+/** 企画書に入れる。結果はボタンのすぐ下に出す。 */
+function AddToPrd({
+  pages,
+  disabled,
+  onAdd,
+}: {
+  pages: readonly TouchPage[];
+  disabled: boolean;
+  onAdd: () => Promise<TouchPrdState>;
+}) {
+  const t = useTranslations("app.touchScreen.prd");
+  const [last, setLast] = useState<{
+    state: TouchPrdState | "adding";
+    shape: string;
+  } | null>(null);
+  // 結果は、押した時の形のままの間だけ出す。直した後も「入れました」と言わない。
+  const shape = JSON.stringify(pages);
+  const state =
+    last && (last.state === "adding" || last.shape === shape)
+      ? last.state
+      : null;
+  return (
+    <div>
+      <Button
+        variant="secondary"
+        className="w-full pointer-coarse:min-h-11"
+        disabled={disabled || state === "adding"}
+        onClick={async () => {
+          setLast({ state: "adding", shape });
+          setLast({ state: await onAdd(), shape });
+        }}
+      >
+        <FilePlus aria-hidden="true" />
+        {t("add")}
+      </Button>
+      <p
+        role="status"
+        className={cn(
+          "text-center text-xs text-muted-foreground",
+          state && "mt-1.5",
+          state === "full" && "text-warning",
+          (state === "error" || state === "denied") && "text-danger-text",
+        )}
+      >
+        {state ? t(state) : null}
+      </p>
+    </div>
+  );
+}
+
+/** denied は、押し直しても入らない失敗（成果を見られない・ログインが切れた）。 */
+export type TouchPrdState = TouchPrdResult | "denied" | "error";
 export type TouchScreenCardProps = {
   controls: TouchScreenControls;
   disabled?: boolean;
+  /** 選んだ部品の直しを自分の AI に頼む口。無ければ出さない。 */
+  ai?: TouchScreenAi;
+  /** 企画書に入れる。無ければ出さない。 */
+  onAddToPrd?: () => Promise<TouchPrdState>;
+  /** 触った・直した・頼んだ。中身は渡さない。 */
+  onUsed?: (what: TouchUse) => void;
 };
+
+/** 欄が消えてフォーカスの行き先を失った人を、選んでいる部品の操作の帯へ戻す。ほかの所にいる人は動かさない。 */
+function focusActions(root: RefObject<HTMLElement | null>) {
+  if (document.activeElement === document.body)
+    root.current
+      ?.querySelector<HTMLElement>('[role="toolbar"] button:not(:disabled)')
+      ?.focus();
+}
+
+/** 待っていた直しが終わったら、その結果を 1 度だけ持つ。次に頼む・ほかの部品を選ぶと消す。 */
+function useAiResult(ai: TouchScreenAi | undefined) {
+  const [result, setResult] = useState<TouchScreenAi["last"]>(null);
+  const waited = useRef<readonly string[]>([]);
+  const pending = ai?.pending.map((item) => item.partId).join(" ") ?? "";
+  const last = useRef(ai?.last ?? null);
+  last.current = ai?.last ?? null;
+  useEffect(() => {
+    const now = pending === "" ? [] : pending.split(" ");
+    const ended = waited.current.filter((id) => !now.includes(id));
+    waited.current = now;
+    if (last.current && ended.includes(last.current.partId))
+      setResult(last.current);
+  }, [pending]);
+  return { result, clearResult: () => setResult(null) };
+}
 
 /**
  * 触れる画面案（ADR 0074）。「使ってみる」で押して進み、「直す」でその場の文と並びを変える。
  * 見ている画面・押した選択・書いた文は自分の画面だけの物で、直した形だけが全員に届く。
  */
 export function TouchScreenCard({
-  controls,
+  controls: given,
   disabled = false,
+  ai,
+  onAddToPrd,
+  onUsed,
 }: TouchScreenCardProps) {
   const t = useTranslations("app.touchScreen");
   const [editing, setEditing] = useState(false);
   const [play, setPlay] = useState<TouchPlay>(EMPTY_PLAY);
   const [selected, setSelected] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const controls: TouchScreenControls = {
+    ...given,
+    edit: (ops) => {
+      const sent = given.edit(ops);
+      if (sent) onUsed?.("part");
+      return sent;
+    },
+    typeText: (key, text, composing) => {
+      if (!composing) onUsed?.("text");
+      given.typeText(key, text, composing);
+    },
+  };
+  const { result, clearResult } = useAiResult(ai);
+  const root = useRef<HTMLDivElement>(null);
+  const waitingFor = ai?.pending.find((item) => item.partId === selected);
+  /** 答えを待っている部品と、まだ AI が受け取っていないか。 */
+  const waiting = new Map(
+    ai?.pending.map((item) => [item.partId, item.cancel !== undefined]),
+  );
+  // 頼みが受け付けられたら欄を閉じる。答えが届いたときに欄が出直して、書いている所を奪わない。
+  const accepted = waitingFor !== undefined;
+  const cancelable = waitingFor?.cancel !== undefined;
+  useLayoutEffect(() => {
+    if (!accepted || !asking) return;
+    focusActions(root);
+    setAsking(false);
+  }, [accepted, asking]);
+  // 「やめる」を押すとそのボタンも消えるので、押した人だけ操作の帯へ戻す。
+  const canceled = useRef(false);
+  useLayoutEffect(() => {
+    if (cancelable || !canceled.current) return;
+    canceled.current = false;
+    focusActions(root);
+  }, [cancelable]);
+  const select = (partId: string | null) => {
+    if (partId !== selected) {
+      setAsking(false);
+      clearResult();
+    }
+    setSelected(partId);
+  };
   const { pages } = controls;
   const page = playPage(pages, play);
   if (!page) return null;
   const carried = editing ? [] : carriedPicks(pages, play.picks, page);
   return (
     <TooltipProvider>
-      <div className="space-y-2">
+      <div ref={root} className="space-y-2">
+        {ai ? (
+          <p role="status" className="sr-only">
+            {ai.pending.length > 0
+              ? t(
+                  ai.pending.some((item) => !item.cancel)
+                    ? "ai.pending"
+                    : "ai.waiting",
+                )
+              : result
+                ? t(result.changed ? "ai.done" : "ai.unchanged")
+                : null}
+          </p>
+        ) : null}
         <div className="flex items-center justify-between">
           {/* biome-ignore lint/a11y/useSemanticElements: 2 つの切り替えのまとまりで、フォームの項目ではない。 */}
           <div
@@ -467,7 +638,7 @@ export function TouchScreenCard({
                 className="min-h-8 cursor-pointer rounded-md px-3 text-sm text-muted-foreground aria-pressed:bg-card aria-pressed:font-bold aria-pressed:text-foreground pointer-coarse:min-h-11"
                 onClick={() => {
                   setEditing(edit);
-                  setSelected(null);
+                  select(null);
                 }}
               >
                 {edit ? t("edit") : t("play")}
@@ -519,7 +690,8 @@ export function TouchScreenCard({
                   )}
                   onClick={() => {
                     setPlay({ ...play, pageId: item.id });
-                    setSelected(null);
+                    if (!editing) onUsed?.("play");
+                    select(null);
                   }}
                 >
                   {item.title || t("empty")}
@@ -542,10 +714,10 @@ export function TouchScreenCard({
                   className={cn(
                     "relative rounded-md",
                     selected === part.id &&
-                      "ring-2 ring-state-select ring-offset-4 ring-offset-card has-[textarea:focus]:ring-0 has-[textarea:focus]:ring-offset-0",
+                      "ring-2 ring-state-select ring-offset-4 ring-offset-card has-[textarea:not([data-touch-ask]):focus]:ring-0 has-[textarea:not([data-touch-ask]):focus]:ring-offset-0",
                   )}
-                  onFocus={() => setSelected(part.id)}
-                  onPointerDown={() => setSelected(part.id)}
+                  onFocus={() => select(part.id)}
+                  onPointerDown={() => select(part.id)}
                 >
                   <EditPart
                     part={part}
@@ -558,7 +730,55 @@ export function TouchScreenCard({
                       page={page}
                       disabled={disabled}
                       controls={controls}
+                      asking={asking}
+                      onAsk={
+                        ai
+                          ? waitingFor
+                            ? null
+                            : () => {
+                                clearResult();
+                                setAsking((open) => !open);
+                              }
+                          : undefined
+                      }
                     />
+                  ) : null}
+                  {waiting.has(part.id) ? (
+                    // 右の角は、ほかの人が書いている鉛筆の場所。
+                    <Sparkles
+                      aria-label={t(
+                        waiting.get(part.id) ? "ai.waiting" : "ai.pending",
+                      )}
+                      role="img"
+                      className="absolute -top-2 -left-2.5 size-5 rounded-full bg-card p-0.5 text-ai motion-safe:animate-pulse"
+                    />
+                  ) : null}
+                  {ai && selected === part.id ? (
+                    waitingFor ? (
+                      <TouchAiPending
+                        ai={ai}
+                        pending={waitingFor}
+                        onCancel={() => {
+                          canceled.current = true;
+                        }}
+                      />
+                    ) : asking ? (
+                      <TouchAiForm
+                        partId={part.id}
+                        ai={ai}
+                        disabled={disabled}
+                        onSent={() => onUsed?.("ask")}
+                        onClose={() => {
+                          setAsking(false);
+                          requestAnimationFrame(() => focusActions(root));
+                        }}
+                      />
+                    ) : null
+                  ) : null}
+                  {result?.partId === part.id && !result.changed ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t("ai.unchanged")}
+                    </p>
                   ) : null}
                 </div>
               ) : (
@@ -568,7 +788,10 @@ export function TouchScreenCard({
                   page={page}
                   pages={pages}
                   play={play}
-                  onPlay={setPlay}
+                  onPlay={(next) => {
+                    onUsed?.("play");
+                    setPlay(next);
+                  }}
                 />
               ),
             )}
@@ -577,6 +800,7 @@ export function TouchScreenCard({
                 {t("deadEnd")}
                 <Button
                   variant="secondary"
+                  className="pointer-coarse:min-h-11"
                   disabled={disabled || page.parts.length >= TOUCH_PARTS_MAX}
                   onClick={() =>
                     controls.edit([
@@ -600,6 +824,9 @@ export function TouchScreenCard({
             ) : null}
           </div>
         </div>
+        {onAddToPrd ? (
+          <AddToPrd pages={pages} disabled={disabled} onAdd={onAddToPrd} />
+        ) : null}
       </div>
     </TooltipProvider>
   );

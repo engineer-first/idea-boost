@@ -136,6 +136,7 @@ import { type BoardImageVia, useBoardImages } from "../logic/use-board-images";
 import { useBoardShapes } from "../logic/use-board-shapes";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
+import { useCardRequests } from "../logic/use-card-requests";
 import { useCursorPresence } from "../logic/use-cursor-presence";
 import { useDecidedCard } from "../logic/use-decided-card";
 import { useDemoAnalyticsMark } from "../logic/use-demo-analytics-mark";
@@ -454,6 +455,9 @@ export function RoomBoard({
     connected: connectionStatus === "open",
     send,
   });
+  // カードの答えと、画面案の選んだ部品の直しの依頼（ADR 0075）。
+  const cardRequests = useCardRequests({ send });
+  const reloadGraphRef = useRef<() => void>(() => {});
   const aiConnect = useAiConnect();
   useAiConnectListenRoom(
     aiRequests.available
@@ -896,6 +900,11 @@ export function RoomBoard({
     if (outcomeBreak.applyMessage(message)) return;
     if (aiRequests.applyMessage(message)) return;
     if (touchScreens.applyMessage(message)) return;
+    if (cardRequests.applyMessage(message)) return;
+    if (message.type === "outcome-graph:changed") {
+      reloadGraphRef.current();
+      return;
+    }
     if (freePresentation.applyMessage(message)) return;
     if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
@@ -1697,9 +1706,11 @@ export function RoomBoard({
     onGraphPick: boardAsk.onGraphPick,
     reserved: pathTagRects,
     touch: touchScreens,
+    ai: { listening: aiRequests.listening, requests: cardRequests },
     edgeHost: graphEdgeHost,
   });
   graphSelectionRef.current = continuationGraph.selection;
+  reloadGraphRef.current = continuationGraph.reload;
   // 数が変わったか、文章のカードが触れる画面案になって背が伸びたとき。
   if (
     graphObstaclesForOutcome.length !== continuationGraph.obstacles.length ||

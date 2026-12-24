@@ -1,5 +1,6 @@
 // 触れる画面案（ADR 0074）の、この画面での畳み込み。真実は続きのルームの RoomDO で、
 // 送った操作は届くまで手元に重ねて見せる。
+import type { CardRequest } from "@/contracts/card-requests";
 import type { ServerMessage } from "@/contracts/room-protocol";
 import type { TouchPage } from "@/contracts/touch-screen";
 import {
@@ -18,6 +19,8 @@ export type TouchEdit = {
   ops: TouchOp[];
   /** 「元に戻す」で送ったときの、履歴の元の行。断られたら履歴へ戻す。 */
   undone?: TouchEdit;
+  /** 当てられる操作だけを当てる（AI の直しの後に、人が一部を直していても残りを戻せる）。 */
+  partial?: boolean;
 };
 /**
  * 書きかけの文 1 つ。保存されたと分かるまで手元に持ち、欄が消えても通信が切れても失わない。
@@ -49,6 +52,8 @@ export type TouchBoardState = {
   /** 取り消すときに当てる操作。新しい物が後ろ。 */
   undo: readonly TouchEdit[];
   drafts: readonly TouchDraft[];
+  /** もう「元に戻す」に入れた、自分の AI の直しの依頼。 */
+  aiEdits: ReadonlySet<string>;
 };
 export const EMPTY_TOUCH_BOARD: TouchBoardState = {
   screens: [],
@@ -56,7 +61,34 @@ export const EMPTY_TOUCH_BOARD: TouchBoardState = {
   pending: [],
   undo: [],
   drafts: [],
+  aiEdits: new Set(),
 };
+/** 自分の AI の直しも、自分の操作と同じように元に戻せるようにする。 */
+function rememberAiEdits(
+  state: TouchBoardState,
+  requests: readonly CardRequest[],
+): TouchBoardState {
+  let next = state;
+  // 新しい順に届くので、古い方から入れる。
+  for (const request of requests.toReversed()) {
+    if (
+      request.kind !== "touch-edit" ||
+      request.undo.length === 0 ||
+      next.aiEdits.has(request.id)
+    )
+      continue;
+    next = rememberTouchUndo(
+      { ...next, aiEdits: new Set(next.aiEdits).add(request.id) },
+      {
+        operationId: request.id,
+        cardId: request.cardId,
+        ops: request.undo,
+        partial: true,
+      },
+    );
+  }
+  return next;
+}
 /** 1 枚あたりに覚える、元に戻せる操作の数。 */
 const UNDO_MAX = 50;
 
@@ -100,31 +132,36 @@ export function receiveTouchMessage(
   switch (message.type) {
     case "snapshot":
       // 入り直す前に送って返事の無い操作は、届いていれば snapshot に入っている。
-      return {
-        ...state,
-        screens: message.touchScreens ?? [],
-        writings: message.touchWritings ?? [],
-        pending: [],
-        // 返事の来なかった「元に戻す」は履歴へ戻す。届いていれば、次に当てるときに飛ばされる。
-        undo: [
-          ...state.undo,
-          ...state.pending.flatMap((edit) => edit.undone ?? []),
-        ],
-        // 返事の来なかった文は、届いていればそこから、届いていなければもとの文から続ける。
-        drafts: state.drafts.map((draft) => {
-          const saved = message.touchScreens?.find(
-            (item) => item.cardId === draft.cardId,
-          );
-          const text = saved ? readTouchText(saved.pages, draft.key) : null;
-          return {
-            ...draft,
-            base: draft.sent.some((item) => item.text === text)
-              ? (text ?? draft.base)
-              : draft.base,
-            sent: [],
-          };
-        }),
-      };
+      return rememberAiEdits(
+        {
+          ...state,
+          screens: message.touchScreens ?? [],
+          writings: message.touchWritings ?? [],
+          pending: [],
+          // 返事の来なかった「元に戻す」は履歴へ戻す。届いていれば、次に当てるときに飛ばされる。
+          undo: [
+            ...state.undo,
+            ...state.pending.flatMap((edit) => edit.undone ?? []),
+          ],
+          // 返事の来なかった文は、届いていればそこから、届いていなければもとの文から続ける。
+          drafts: state.drafts.map((draft) => {
+            const saved = message.touchScreens?.find(
+              (item) => item.cardId === draft.cardId,
+            );
+            const text = saved ? readTouchText(saved.pages, draft.key) : null;
+            return {
+              ...draft,
+              base: draft.sent.some((item) => item.text === text)
+                ? (text ?? draft.base)
+                : draft.base,
+              sent: [],
+            };
+          }),
+        },
+        message.cardRequests ?? [],
+      );
+    case "card-requests:updated":
+      return rememberAiEdits(state, message.requests);
     case "touch-screen:updated": {
       const { screen, operationId } = message;
       const known = state.screens.find((item) => item.cardId === screen.cardId);
@@ -238,6 +275,15 @@ export function rememberTouchUndo(
   };
 }
 
+function applicableOps(pages: readonly TouchPage[], ops: readonly TouchOp[]) {
+  let now = [...pages];
+  return ops.filter((op) => {
+    const result = applyTouchOp(now, op);
+    if (result) now = result.pages;
+    return result !== null;
+  });
+}
+
 /**
  * 次に元に戻す操作。ほかの人がその後に直した・消した物は戻せないので飛ばす。
  * ほかの人が書いている物は、書き終えるまで戻さない（null）。
@@ -254,12 +300,17 @@ export function nextTouchUndo(
     const entry = rest.findLast((item) => item.cardId === cardId);
     if (!entry) return null;
     rest = rest.filter((item) => item !== entry);
-    if (!applyTouchOps(pages, entry.ops)) continue;
+    const ops = entry.partial
+      ? applicableOps(pages, entry.ops)
+      : applyTouchOps(pages, entry.ops)
+        ? entry.ops
+        : [];
+    if (ops.length === 0) continue;
     const taken = state.writings
       .filter((item) => item.cardId === cardId)
       .map((item) => item.key);
-    return entry.ops.some((op) => touchOpBlocked(op, taken))
+    return ops.some((op) => touchOpBlocked(op, taken))
       ? null
-      : { entry, rest };
+      : { entry: { ...entry, ops }, rest };
   }
 }
