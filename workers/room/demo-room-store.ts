@@ -10,9 +10,9 @@ import {
   DEMO_IDEA_POSITIONS,
   DEMO_THEMES,
   type DemoRoom,
-  type DemoThemeId,
   DemoThemeIdSchema,
 } from "../../contracts/demo-room";
+import type { DemoThemeId } from "../../contracts/demo-theme-id";
 import type { PhaseNumber } from "../../contracts/room-flow";
 import { getMemberColor, listMembers } from "./members";
 import {

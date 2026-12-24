@@ -3,15 +3,14 @@ import type { BoardMode } from "@/contracts/board-mode";
 import type { FlowSteps } from "@/contracts/flow-steps";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
 import type { NoteStyle } from "@/contracts/note-style";
+import { getRoomRecipe, roomRecipeFlowSteps } from "@/contracts/room-recipes";
+import { DEFAULT_ROOM_SETUP, type RoomSetup } from "@/contracts/room-setup";
 import {
-  getRoomRecipe,
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
   ROOM_START_MIND_MAP,
   type RoomStartChoice,
-  roomRecipeFlowSteps,
-} from "@/contracts/room-recipes";
-import { DEFAULT_ROOM_SETUP, type RoomSetup } from "@/contracts/room-setup";
+} from "@/contracts/room-start-choice";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StartPhase } from "@/contracts/start-phase";
 import type { StepMinutesKey, StepMinutesMap } from "@/contracts/step-minutes";

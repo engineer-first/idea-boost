@@ -53,6 +53,25 @@
   --radius-xl: var(--ib-rounded-xl);
   --radius-full: var(--ib-rounded-full);
   --shadow-tool: var(--elevation-tool);
+  --animate-status-note: status-note 1200ms ease-in-out infinite;
+  --animate-status-breathe: status-breathe 3000ms ease-in-out infinite;
+
+  /* 待ちを見せる 3 枚の付箋（components/ui/status-notes.tsx）。 */
+  @keyframes status-note {
+    0%,
+    60%,
+    100% {
+      opacity: 0.25;
+    }
+    25% {
+      opacity: 1;
+    }
+  }
+  @keyframes status-breathe {
+    50% {
+      opacity: 0.55;
+    }
+  }
 }
 
 :root {

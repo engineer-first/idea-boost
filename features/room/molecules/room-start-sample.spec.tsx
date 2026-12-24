@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { type ReactNode, useEffect } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
-import type { RoomStartChoice } from "@/contracts/room-recipes";
+import type { RoomStartChoice } from "@/contracts/room-start-choice";
 import { useRoomStartChoice } from "../logic/room-start-choice";
 import { WIDE_HOME_QUERY } from "../logic/use-wide-home";
 import { RoomStartChoiceProvider } from "./room-start-choice-provider";

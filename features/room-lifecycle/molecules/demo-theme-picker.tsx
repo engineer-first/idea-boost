@@ -4,7 +4,7 @@ import { ArrowRight, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { DEMO_THEME_IDS, type DemoThemeId } from "@/contracts/demo-room";
+import { DEMO_THEME_IDS, type DemoThemeId } from "@/contracts/demo-theme-id";
 
 export type DemoThemePickerProps = {
   pending: boolean;

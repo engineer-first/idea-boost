@@ -5,8 +5,8 @@ import {
   DEMO_STEP_MINUTES,
   DEMO_THEMES,
   DEMO_VOTES,
-  type DemoThemeId,
 } from "../../contracts/demo-room";
+import type { DemoThemeId } from "../../contracts/demo-theme-id";
 import {
   isLobby,
   isPersonalWritingStep,

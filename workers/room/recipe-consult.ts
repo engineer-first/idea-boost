@@ -14,10 +14,10 @@ import {
 } from "../../contracts/recipe-consult";
 import type { ClientMessage } from "../../contracts/room-protocol";
 import {
-  ROOM_RECIPE_IDS,
   ROOM_RECIPES,
   roomRecipeTotalMinutes,
 } from "../../contracts/room-recipes";
+import { ROOM_RECIPE_IDS } from "../../contracts/room-start-choice";
 import type { RoomBroadcaster } from "./broadcast";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { isMember } from "./members";

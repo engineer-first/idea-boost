@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { type ReactNode, useEffect } from "react";
-import type { RoomStartChoice } from "@/contracts/room-recipes";
+import type { RoomStartChoice } from "@/contracts/room-start-choice";
 import { useRoomStartChoice } from "../logic/room-start-choice";
 import { RoomStartChoiceProvider } from "./room-start-choice-provider";
 import { RoomStartSample } from "./room-start-sample";

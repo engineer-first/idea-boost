@@ -2,9 +2,9 @@
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import type { RoomRecipeId } from "@/contracts/room-recipes";
+import type { RoomRecipeId } from "@/contracts/room-start-choice";
 import { saveHomeReturnState } from "@/lib/room-client/home-return-state";
-import { landingLinkPrefetch } from "../logic/landing-entry";
+import { landingLinkPrefetch } from "../logic/landing-link-prefetch";
 import { landingCtaClass } from "../logic/landing-styles";
 
 /** 見出しの「約30分」に合う流れ（時間の合計が 30 分）。ホームの既定は長い流れなので、選んでから渡す。 */

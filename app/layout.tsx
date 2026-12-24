@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
+import { AppMessages } from "@/app/app-messages";
 import { FONTS_READY_STORAGE_KEY } from "@/app/fonts-ready";
 import { FullNotoFont } from "@/app/full-noto-font";
 import { LoggedInShell } from "@/app/logged-in-shell";
@@ -14,6 +15,7 @@ import {
 } from "@/contracts/document-lang";
 import { loadDisplayName, startGoogleAccountLink } from "@/features/auth";
 import { SITE_ORIGIN } from "@/features/landing";
+import { toPublicMessages } from "@/lib/i18n/public-messages";
 import { getCurrentUser } from "@/lib/session/current-user";
 import "./globals.css";
 
@@ -66,16 +68,17 @@ export default async function RootLayout({
   const pageLang = readDocumentLang(requestHeaders.get(DOCUMENT_LANG_HEADER));
   const documentLang = pageLang ?? locale;
   const displayName = user ? await loadDisplayName(user.sub) : null;
-  const fontsAfterLoad = !user && pageLang !== null;
+  // ログインしていない人の公開ページは、最初の表示に要る物だけを載せる（文言は一部、フォントは load の後）。
+  const publicPage = !user && pageLang !== null;
 
   return (
     <html
       lang={documentLang}
-      className={`${notoSansSite.variable} ${geistMono.variable} ${fontsAfterLoad ? FONTS_DEFERRED_CLASS : ""} h-full overflow-hidden antialiased print:h-auto print:overflow-visible`}
+      className={`${notoSansSite.variable} ${geistMono.variable} ${publicPage ? FONTS_DEFERRED_CLASS : ""} h-full overflow-hidden antialiased print:h-auto print:overflow-visible`}
       // 読み込みの後に head のスクリプトが fonts-deferred を外すため（React は html の class を直さない）。
       suppressHydrationWarning
     >
-      {fontsAfterLoad ? (
+      {publicPage ? (
         <head>
           {/* 固定の文字列で、利用者の入力を含まない。React は script の中身を逃がさずに出す。 */}
           <script>{FONTS_AFTER_LOAD_SCRIPT}</script>
@@ -86,28 +89,33 @@ export default async function RootLayout({
         </head>
       ) : null}
       <body className="flex h-full flex-col overflow-hidden print:block print:h-auto print:overflow-visible">
-        <NextIntlClientProvider locale={locale} messages={messages}>
-          {user ? (
-            <LoggedInShell
-              principal={user.sub}
-              signIn={
-                user.kind === "guest" ? startGoogleAccountLink : undefined
-              }
-              header={{
-                currentUserId: user.sub,
-                sessionKind: user.kind,
-                userName: displayName?.ok ? (displayName.name ?? "") : "",
-              }}
-            >
-              {children}
-            </LoggedInShell>
-          ) : (
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible">
-              {children}
-            </div>
-          )}
-          <Toaster />
-          <FullNotoFont afterLoad={fontsAfterLoad} />
+        <NextIntlClientProvider
+          locale={locale}
+          messages={publicPage ? toPublicMessages(messages) : messages}
+        >
+          <AppMessages>
+            {user ? (
+              <LoggedInShell
+                principal={user.sub}
+                signIn={
+                  user.kind === "guest" ? startGoogleAccountLink : undefined
+                }
+                header={{
+                  currentUserId: user.sub,
+                  sessionKind: user.kind,
+                  userName: displayName?.ok ? (displayName.name ?? "") : "",
+                }}
+              >
+                {children}
+              </LoggedInShell>
+            ) : (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible">
+                {children}
+              </div>
+            )}
+            <Toaster />
+            <FullNotoFont afterLoad={publicPage} />
+          </AppMessages>
         </NextIntlClientProvider>
       </body>
     </html>

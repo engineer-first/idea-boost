@@ -1,7 +1,6 @@
-import { z } from "zod";
-
-export const AppLocaleSchema = z.enum(["ja", "en"]);
-export type AppLocale = z.infer<typeof AppLocaleSchema>;
+// 公開ページのブラウザの JS と入口の Worker も読むので、zod を読まない（スキーマは app-locale-schema.ts）。
+export const APP_LOCALES = ["ja", "en"] as const;
+export type AppLocale = (typeof APP_LOCALES)[number];
 export const DEFAULT_APP_LOCALE: AppLocale = "ja";
 
 /**

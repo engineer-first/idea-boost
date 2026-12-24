@@ -1,7 +1,7 @@
 // 1 人で見るデモ（動画から来た人の「1人でデモを見る」）の控え。同じタブの中だけで引き継ぐ。
 // 展示のデモ（/demo）と違い、名前・テーマ・開始待ちを挟まずに始め、見本も自動で入る。
 // RoomDO から見ると展示のデモと同じルームで、違うのは作った本人の画面の進め方だけ。
-import { type DemoThemeId, DemoThemeIdSchema } from "@/contracts/demo-room";
+import { type DemoThemeId, isDemoThemeId } from "@/contracts/demo-theme-id";
 
 const REQUEST_KEY = "idea-boost:solo-demo-request";
 const ROOM_KEY = "idea-boost:solo-demo-room";
@@ -32,8 +32,8 @@ export function requestSoloDemo(theme: DemoThemeId): void {
 }
 
 export function peekSoloDemoRequest(): DemoThemeId | null {
-  const saved = DemoThemeIdSchema.safeParse(read(REQUEST_KEY));
-  return saved.success ? saved.data : null;
+  const saved = read(REQUEST_KEY);
+  return isDemoThemeId(saved) ? saved : null;
 }
 
 /** 合図を受け取って消す。ブラウザの戻るや再読み込みで、もう 1 つ作らないようにする。 */

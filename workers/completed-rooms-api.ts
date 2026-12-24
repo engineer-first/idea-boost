@@ -1,4 +1,4 @@
-import { AppLocaleSchema } from "../contracts/app-locale";
+import { AppLocaleSchema } from "../contracts/app-locale-schema";
 import {
   COMPLETED_ROOM_DELETED_REASON,
   type CompletedRoomDeleted,

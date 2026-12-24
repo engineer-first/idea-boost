@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Fragment } from "react";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
-import { type LandingEntry, landingLinkPrefetch } from "../logic/landing-entry";
+import type { LandingEntry } from "../logic/landing-entry";
+import { landingLinkPrefetch } from "../logic/landing-link-prefetch";
 import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
 import styles from "./landing.module.css";
 

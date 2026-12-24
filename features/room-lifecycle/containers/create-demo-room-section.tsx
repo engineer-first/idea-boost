@@ -1,6 +1,7 @@
 "use client";
 
-import { DEMO_THEMES, type DemoThemeId } from "@/contracts/demo-room";
+import { DEMO_THEMES } from "@/contracts/demo-room";
+import type { DemoThemeId } from "@/contracts/demo-theme-id";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   participationSwitchKey,

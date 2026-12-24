@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEMO_THEME_IDS } from "@/contracts/demo-room";
+import { DEMO_THEME_IDS } from "@/contracts/demo-theme-id";
 import { PRD_SECTION_KEYS } from "@/contracts/outcome-prd";
 import {
   DEMO_MOCKUP_IDS,

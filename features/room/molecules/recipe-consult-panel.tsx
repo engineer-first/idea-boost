@@ -12,10 +12,10 @@ import {
 import {
   getRoomRecipe,
   ROOM_RECIPES,
-  type RoomRecipeId,
   roomRecipeFlowSteps,
   roomRecipeTotalMinutes,
 } from "@/contracts/room-recipes";
+import type { RoomRecipeId } from "@/contracts/room-start-choice";
 import { AiNoTrainingNote } from "./ai-no-training-note";
 import { FlowStepTrack } from "./flow-step-track";
 import styles from "./recipe-consult-panel.module.css";

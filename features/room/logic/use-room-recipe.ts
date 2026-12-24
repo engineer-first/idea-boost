@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { DemoThemeId } from "@/contracts/demo-room";
+import type { DemoThemeId } from "@/contracts/demo-theme-id";
 import type { FlowSteps } from "@/contracts/flow-steps";
+import { getRoomRecipe } from "@/contracts/room-recipes";
+import type { RoomSetup } from "@/contracts/room-setup";
 import {
-  getRoomRecipe,
   ROOM_START_FREE_BOARD,
   ROOM_START_IDEAS_ONLY,
   ROOM_START_MIND_MAP,
-} from "@/contracts/room-recipes";
-import type { RoomSetup } from "@/contracts/room-setup";
+} from "@/contracts/room-start-choice";
 import type { SkippedSteps } from "@/contracts/skipped-steps";
 import type { StepMinutesKey, StepMinutesMap } from "@/contracts/step-minutes";
 import {

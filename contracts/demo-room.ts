@@ -1,12 +1,11 @@
 // 展示ブースで、短い時間に最後まで通して見せるためのデモのルーム。
 // 見本の文は作り物。実際の会の発言・人の名前は入れない。
 import { z } from "zod";
+import { DEMO_THEME_IDS, type DemoThemeId } from "./demo-theme-id";
 import type { PhaseNumber } from "./room-flow";
 import type { SkippedSteps } from "./skipped-steps";
 
-export const DEMO_THEME_IDS = ["lunch", "expo", "cooking"] as const;
 export const DemoThemeIdSchema = z.enum(DEMO_THEME_IDS);
-export type DemoThemeId = z.infer<typeof DemoThemeIdSchema>;
 
 export const DemoRoomSchema = z.object({
   theme: DemoThemeIdSchema,

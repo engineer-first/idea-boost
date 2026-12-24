@@ -12,31 +12,16 @@ import {
   withQuestionGroupStep,
 } from "./flow-steps";
 import type { PhaseNumber } from "./room-flow";
+import {
+  ROOM_RECIPE_IDS,
+  ROOM_START_CHOICES,
+  type RoomRecipeId,
+} from "./room-start-choice";
 import type { SkippedSteps } from "./skipped-steps";
 import type { StepKey } from "./step-minutes";
 
-export const ROOM_RECIPE_IDS = [
-  "thorough",
-  "balanced",
-  "quick",
-  "express",
-] as const;
 export const RoomRecipeIdSchema = z.enum(ROOM_RECIPE_IDS);
-export type RoomRecipeId = z.infer<typeof RoomRecipeIdSchema>;
-
-// 部屋を作るときの選び方。流れの見本のどれか、テーマに対するアイデアのフェーズから始める
-// 「アイデアだけ出す」（contracts/start-phase.ts）、流れを決めずに始めるフリーボード。
-export const ROOM_START_FREE_BOARD = "free-board";
-export const ROOM_START_IDEAS_ONLY = "ideas-only";
-// マインドマップは、フリーボードをテーマの付箋から枝を伸ばして始める形（専用のボードは作らない）。
-export const ROOM_START_MIND_MAP = "mind-map";
-export const RoomStartChoiceSchema = z.union([
-  RoomRecipeIdSchema,
-  z.literal(ROOM_START_IDEAS_ONLY),
-  z.literal(ROOM_START_FREE_BOARD),
-  z.literal(ROOM_START_MIND_MAP),
-]);
-export type RoomStartChoice = z.infer<typeof RoomStartChoiceSchema>;
+export const RoomStartChoiceSchema = z.enum(ROOM_START_CHOICES);
 
 export type RoomRecipe = {
   id: RoomRecipeId;

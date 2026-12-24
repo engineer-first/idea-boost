@@ -4,7 +4,6 @@ import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
 import { server } from "./app/mocks/node";
 import { discardEarlyRoomSockets } from "./lib/room-client/room-client";
 import appMessages from "./messages/ja/app.json";
-import landingMessages from "./messages/ja/landing.json";
 
 declare module "vitest" {
   // 型引数はvitestの宣言と同じ形にそろえる（そろえないと宣言を合成できない）。
@@ -89,7 +88,7 @@ afterAll(() => server.close());
 
 // 単体テストの画面は日本語で描く。本番と同じ next-intl の翻訳処理を通すので、
 // 辞書に無いキーや書式の誤りはテストで分かる。別の言語が要るテストは個別に差し替える。
-const testMessages = { app: appMessages, landing: landingMessages };
+const testMessages = { app: appMessages };
 vi.mock("next-intl", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next-intl")>();
   // フックの依存配列に入れても再実行が続かないよう、名前空間ごとに同じ関数を返す。

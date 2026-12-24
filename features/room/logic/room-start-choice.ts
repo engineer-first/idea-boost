@@ -6,7 +6,7 @@ import {
   ROOM_START_IDEAS_ONLY,
   ROOM_START_MIND_MAP,
   type RoomStartChoice,
-} from "@/contracts/room-recipes";
+} from "@/contracts/room-start-choice";
 
 // ルームを作るときの既定の流れ。主ボタンだけで作ると、課題・問い・アイデアのすべてのステップになる。
 export const ROOM_START_DEFAULT = "thorough" satisfies RoomStartChoice;

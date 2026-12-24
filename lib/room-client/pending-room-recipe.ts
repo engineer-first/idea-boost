@@ -1,10 +1,8 @@
 import { z } from "zod";
 import { DemoThemeIdSchema } from "@/contracts/demo-room";
-import {
-  type RoomStartChoice,
-  RoomStartChoiceSchema,
-} from "@/contracts/room-recipes";
+import { RoomStartChoiceSchema } from "@/contracts/room-recipes";
 import { RoomSetupSchema } from "@/contracts/room-setup";
+import type { RoomStartChoice } from "@/contracts/room-start-choice";
 import { rememberSoloDemoRoom } from "./solo-demo";
 
 // 控える中身。プリセットはその ID、自分で組み立てた流れは設定一式。
