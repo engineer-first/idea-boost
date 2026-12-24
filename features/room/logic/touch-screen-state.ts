@@ -83,6 +83,16 @@ export function savedTouchText(
   return screen ? readTouchText(screen.pages, key) : null;
 }
 
+/** 返事待ちの自分の操作（足したばかりの選択肢など）も重ねた文。書きかけは入れない。 */
+export function shownTouchText(
+  state: TouchBoardState,
+  cardId: string,
+  key: string,
+): string | null {
+  const pages = touchPagesOf({ ...state, drafts: [] }, cardId);
+  return pages ? readTouchText(pages, key) : null;
+}
+
 export function receiveTouchMessage(
   state: TouchBoardState,
   message: ServerMessage,
@@ -95,6 +105,11 @@ export function receiveTouchMessage(
         screens: message.touchScreens ?? [],
         writings: message.touchWritings ?? [],
         pending: [],
+        // 返事の来なかった「元に戻す」は履歴へ戻す。届いていれば、次に当てるときに飛ばされる。
+        undo: [
+          ...state.undo,
+          ...state.pending.flatMap((edit) => edit.undone ?? []),
+        ],
         // 返事の来なかった文は、届いていればそこから、届いていなければもとの文から続ける。
         drafts: state.drafts.map((draft) => {
           const saved = message.touchScreens?.find(

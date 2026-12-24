@@ -37,9 +37,9 @@ import type { TouchScreenControls } from "../logic/use-touch-screens";
 import { TouchText } from "./touch-text";
 
 const fieldClass = "rounded-lg bg-secondary";
-const optionClass = `${fieldClass} min-h-10 px-3 py-2 text-left text-base leading-6 md:text-sm`;
+const optionClass = `${fieldClass} min-h-10 px-3 py-2 text-left text-base leading-6`;
 const actionClass =
-  "w-full rounded-lg bg-foreground px-3 py-3 text-center text-base font-bold text-background md:text-sm";
+  "w-full rounded-lg bg-foreground px-3 py-3 text-center text-base font-bold text-background";
 
 const newId = () => `n${crypto.randomUUID().slice(0, 8)}`;
 

@@ -17,6 +17,7 @@ import {
   receiveTouchMessage,
   rememberTouchUndo,
   savedTouchText,
+  shownTouchText,
   type TouchBoardState,
   type TouchDraft,
   type TouchEdit,
@@ -119,8 +120,11 @@ export function useTouchScreens({
     for (const draft of next.drafts) {
       const { cardId, key, text } = draft;
       const saved = savedTouchText(next, cardId, key);
-      // 部品ごと消えた文は、入れる所が無い。
-      if (saved === null) continue;
+      if (saved === null) {
+        // 足したばかりの選択肢は返事を待つ。部品ごと消えた文は、入れる所が無い。
+        if (shownTouchText(next, cardId, key) !== null) drafts.push(draft);
+        continue;
+      }
       const idle = draft.sent.length === 0;
       if (idle && saved === text) {
         if (draft.focused) drafts.push({ ...draft, base: saved });
@@ -132,6 +136,8 @@ export function useTouchScreens({
           });
         continue;
       }
+      // 送る物が無く、ほかの人がその後に直した。新しい文を見せる。
+      if (idle && text === draft.base) continue;
       const from = draft.sent.at(-1)?.text ?? draft.base;
       if (
         !link.current.connected ||
@@ -182,15 +188,17 @@ export function useTouchScreens({
     [update],
   );
 
-  // つながり直したら、欄にいれば知らせ直す。切れたら、送り直しの時計だけ止める。
+  // つながり直したら（snapshot を受けた後に connected になる）、欄にいれば知らせ直し、書きかけを送る。
+  // 切れたら、送り直しの時計だけ止める。
   useEffect(() => {
     if (connected) {
       holdMark();
+      settle();
       return;
     }
     clearInterval(mark.current?.renew);
     mark.current = null;
-  }, [connected, holdMark]);
+  }, [connected, holdMark, settle]);
   useEffect(
     () => () => {
       clearTimeout(typing.current);
@@ -272,7 +280,7 @@ export function useTouchScreens({
           holdMark();
         },
         typeText: (key, text, composing) => {
-          const saved = savedTouchText(latest.current, cardId, key);
+          const saved = shownTouchText(latest.current, cardId, key);
           if (saved === null) return;
           focus.current = { cardId, key };
           holdMark();

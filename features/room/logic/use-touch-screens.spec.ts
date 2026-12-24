@@ -174,8 +174,8 @@ describe("書きかけの文", () => {
     wait();
     leave("h1");
     connect(false);
-    connect(true);
     snapshot();
+    connect(true);
     expect(text("h1")).toBe("切れかけの文");
     expect(edits).toHaveLength(2);
     save();
@@ -188,8 +188,8 @@ describe("書きかけの文", () => {
     wait();
     other("h1", "届いた文", false);
     connect(false);
-    connect(true);
     snapshot();
+    connect(true);
     expect(text("h1")).toBe("届いた文");
     expect(edits).toHaveLength(1);
   });
@@ -200,8 +200,8 @@ describe("書きかけの文", () => {
     mine.connect(false);
     mine.leave("h1");
     mine.other("h1", "ほかの人の文", false);
-    mine.connect(true);
     mine.snapshot();
+    mine.connect(true);
     expect(mine.edits).toEqual([]);
     expect(mine.controls().refused).toEqual(["h1"]);
     expect(mine.text("h1")).toBe("私の古い書きかけ");
@@ -214,8 +214,8 @@ describe("書きかけの文", () => {
     theirs.type("h1", "やめる文");
     theirs.connect(false);
     theirs.other("h1", "ほかの人の文", false);
-    theirs.connect(true);
     theirs.snapshot();
+    theirs.connect(true);
     theirs.wait();
     act(() => theirs.controls().resolveText("h1", false));
     expect(theirs.text("h1")).toBe("ほかの人の文");
@@ -247,19 +247,67 @@ describe("書きかけの文", () => {
     expect(edits).toHaveLength(2);
   });
 
+  it("保存した後もその欄にいる間に、ほかの人が直したら、その文が見える", () => {
+    const { type, wait, save, other, leave, text } = setup();
+    type("h1", "私の文");
+    wait();
+    save();
+    wait(TOUCH_IDLE_MS * 2);
+    other("h1", "ほかの人の文");
+    expect(text("h1")).toBe("ほかの人の文");
+    leave("h1");
+    expect(text("h1")).toBe("ほかの人の文");
+  });
+
+  it("足したばかりの選択肢にも、返事を待たずに打てる", () => {
+    const { controls, edits, type, leave, save, text } = setup();
+    act(
+      () =>
+        void controls().edit([
+          {
+            op: "add-item",
+            partId: "c1",
+            index: 3,
+            item: { id: "n1", text: "" },
+          },
+        ]),
+    );
+    type("c1.n1", "辛い物");
+    expect(text("c1.n1")).toBe("辛い物");
+    leave("c1.n1");
+    expect(edits).toHaveLength(1);
+    save();
+    expect(edits.at(-1)?.ops[0]).toMatchObject({ text: "辛い物", was: "" });
+  });
+
   it("部品ごと消えた文は、片付けて送らない", () => {
     const { edits, controls, type, connect, receive } = setup();
     type("h1", "消える文");
     connect(false);
     const pages = touchPagesFixture();
     pages[0]?.parts.shift();
-    connect(true);
     receive({
       type: "snapshot",
       touchScreens: [{ cardId, revision: 9, pages }],
     });
+    connect(true);
     expect(edits).toEqual([]);
     expect(controls().refused).toEqual([]);
+  });
+});
+
+describe("切断と元に戻す", () => {
+  it("返事が来る前に切れた「元に戻す」は、もう一度押せる", () => {
+    const { controls, save, connect, snapshot, text } = setup();
+    act(() => void controls().edit([{ op: "set", key: "h1", text: "私の文" }]));
+    save();
+    act(() => controls().undo());
+    connect(false);
+    snapshot();
+    connect(true);
+    expect(text("h1")).toBe("私の文");
+    act(() => controls().undo());
+    expect(text("h1")).toBe("今日の気分は？");
   });
 });
 

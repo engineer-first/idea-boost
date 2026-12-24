@@ -80,6 +80,7 @@ export function TouchScreenGraphCard({
       {/* 中で押す・書く間に、盤面のパン（手のひらツールも）や付箋の選びへ渡さない。 */}
       <div
         data-board-native-control=""
+        data-board-wheel-through=""
         className="px-3 pb-3"
         onPointerDown={(event) => event.stopPropagation()}
       >

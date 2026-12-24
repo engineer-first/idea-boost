@@ -202,11 +202,11 @@ describe("直す", () => {
     click("使ってみる");
     expect(edits()).toEqual([]);
     expect(screen.getByText("切れる前の文")).toBeInTheDocument();
-    view.rerender(board(true));
     receive({
       type: "snapshot",
       touchScreens: [{ cardId, revision: 0, pages: touchPagesFixture() }],
     });
+    view.rerender(board(true));
     expect(edits()).toMatchObject([{ key: "h1", text: "切れる前の文" }]);
   });
 
