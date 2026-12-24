@@ -1154,6 +1154,42 @@
   "continuationGraph": {
     "title": "AI と企画書のカード"
   },
+  "touchScreen": {
+    "title": "触れる画面案",
+    "mode": "画面案の触り方",
+    "play": "使ってみる",
+    "edit": "直す",
+    "refused": "保存されていません",
+    "keepMine": "この文にする",
+    "useCurrent": "今の文に戻す",
+    "undo": "元に戻す",
+    "up": "上へ",
+    "down": "下へ",
+    "remove": "消す",
+    "removeBlocked": "ほかの人が書いています",
+    "actions": "部品の操作",
+    "picked": "選んだもの",
+    "empty": "書く",
+    "taken": "{name}（ほかの人が書いています）",
+    "addOption": "選択肢を足す",
+    "addRow": "行を足す",
+    "removeItem": "「{name}」を消す",
+    "deadEnd": "次の画面へ進めません",
+    "addAction": "ボタンを足す",
+    "next": "次へ",
+    "text": {
+      "heading": "見出し",
+      "body": "文",
+      "label": "ラベル",
+      "option": "選択肢",
+      "placeholder": "入力欄の例",
+      "rowTitle": "行の名前",
+      "rowNote": "行の説明",
+      "action": "ボタンの文字",
+      "picked": "選んだものの名前",
+      "title": "画面の名前"
+    }
+  },
   "continuationOutcome": {
     "move": "{item}を動かす",
     "step": "{date}になったら、{action}"

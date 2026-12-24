@@ -1388,6 +1388,42 @@
   "continuationGraph": {
     "title": "AI and PRD cards"
   },
+  "touchScreen": {
+    "title": "Tappable screens",
+    "mode": "How to use the screens",
+    "play": "Try it",
+    "edit": "Edit",
+    "refused": "Not saved",
+    "keepMine": "Use mine",
+    "useCurrent": "Use the current text",
+    "undo": "Undo",
+    "up": "Move up",
+    "down": "Move down",
+    "remove": "Delete",
+    "removeBlocked": "Someone is writing here",
+    "actions": "Part actions",
+    "picked": "Your pick",
+    "empty": "Write",
+    "taken": "{name} (someone is writing)",
+    "addOption": "Add an option",
+    "addRow": "Add a row",
+    "removeItem": "Delete “{name}”",
+    "deadEnd": "No way to the next screen",
+    "addAction": "Add a button",
+    "next": "Next",
+    "text": {
+      "heading": "Heading",
+      "body": "Text",
+      "label": "Label",
+      "option": "Option",
+      "placeholder": "Example text",
+      "rowTitle": "Row name",
+      "rowNote": "Row note",
+      "action": "Button text",
+      "picked": "Name of the pick",
+      "title": "Screen name"
+    }
+  },
   "continuationOutcome": {
     "move": "Move {item}",
     "step": "On {date}, {action}"

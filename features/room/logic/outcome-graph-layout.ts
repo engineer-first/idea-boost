@@ -3,6 +3,8 @@ import { GRAPH_ROOT_ID, type GraphCard } from "@/contracts/outcome-graph";
 /** キャンバスの上のカードの大きさ。重ならない位置を決めるのに使う（見た目の幅と同じ）。 */
 export const GRAPH_CARD_WIDTH = 280;
 export const GRAPH_CARD_HEIGHT = 200;
+/** 触れる画面案（ADR 0074）のカードの高さの見込み。ほかの物がよける大きさに使う。 */
+export const TOUCH_CARD_HEIGHT = 480;
 /** 親から子へ、右へ進める間隔。 */
 export const GRAPH_STEP_X = GRAPH_CARD_WIDTH + 80;
 export const GRAPH_STEP_Y = GRAPH_CARD_HEIGHT + 40;

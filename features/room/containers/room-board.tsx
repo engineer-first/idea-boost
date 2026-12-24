@@ -168,6 +168,7 @@ import { useRoomState } from "../logic/use-room-state";
 import { useSoloDemo } from "../logic/use-solo-demo";
 import { useSoloDemoTurn } from "../logic/use-solo-demo-turn";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
+import { useTouchScreens } from "../logic/use-touch-screens";
 import { useTrailGather } from "../logic/use-trail-gather";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
@@ -447,6 +448,11 @@ export function RoomBoard({
         stitchPrompt.adopt(request.after);
       if (request.kind === "prd-section") setPrdAnswered((count) => count + 1);
     },
+  });
+  // 続きのキャンバスの触れる画面案（ADR 0074）。
+  const touchScreens = useTouchScreens({
+    connected: connectionStatus === "open",
+    send,
   });
   const aiConnect = useAiConnect();
   useAiConnectListenRoom(
@@ -889,6 +895,7 @@ export function RoomBoard({
     if (stitchPrompt.applyMessage(message)) return;
     if (outcomeBreak.applyMessage(message)) return;
     if (aiRequests.applyMessage(message)) return;
+    if (touchScreens.applyMessage(message)) return;
     if (freePresentation.applyMessage(message)) return;
     if (entryLock.applyMessage(message)) return;
     if (displayName.applyMessage(message)) return;
@@ -1689,10 +1696,17 @@ export function RoomBoard({
     others: boardAsk.others,
     onGraphPick: boardAsk.onGraphPick,
     reserved: pathTagRects,
+    touch: touchScreens,
     edgeHost: graphEdgeHost,
   });
   graphSelectionRef.current = continuationGraph.selection;
-  if (graphObstaclesForOutcome.length !== continuationGraph.obstacles.length)
+  // 数が変わったか、文章のカードが触れる画面案になって背が伸びたとき。
+  if (
+    graphObstaclesForOutcome.length !== continuationGraph.obstacles.length ||
+    continuationGraph.obstacles.some(
+      (rect, index) => rect.height !== graphObstaclesForOutcome[index]?.height,
+    )
+  )
     setGraphObstaclesForOutcome(continuationGraph.obstacles);
   const graphObstacles = continuationGraph.obstacles;
   // 全体を表示と入った直後の表示には、引き継いだ札（とその上の帯）に加えて、元の成果から出した物と PRD の札も入れる。

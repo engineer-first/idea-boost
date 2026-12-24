@@ -1,7 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type PointerEvent, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   GRAPH_ROOT_ID,
@@ -14,12 +20,14 @@ import {
   graphBoardPosition,
 } from "../logic/continuation-graph-layout";
 import { GRAPH_CARD_WIDTH } from "../logic/outcome-graph-layout";
+import type { TouchScreenControls } from "../logic/use-touch-screens";
 import {
   GraphCardBody,
   graphCardSelectedClass,
   graphCardSurfaceClass,
   useGraphCardLabel,
 } from "../molecules/graph-card-body";
+import { TouchScreenGraphCard } from "./touch-screen-graph-card";
 
 type Point = { x: number; y: number };
 type Rect = Point & { width: number; height: number };
@@ -44,6 +52,8 @@ export type ContinuationGraphLayerProps = {
   imageSrcOf?: (cardId: string) => string;
   /** 選んだ物（付箋・画面・PRD など）の今の枠。選んだ物から頼んだカードへの線をそこから出す。 */
   anchorBoxOf?: (key: GraphAnchor) => Rect | null;
+  /** 触れる画面案（ADR 0074）のあるカードの、見せて直すための口。無ければ null（文章のカードで出す）。 */
+  touchScreenOf?: (cardId: string) => TouchScreenControls | null;
   /** 線だけを描く、下の層の置き場。渡すと、カードより下の札（次の道の札など）の上を線が通らない。 */
   edgeHost?: HTMLElement | null;
 };
@@ -105,6 +115,7 @@ export function ContinuationGraphLayer({
   imageSrcOf,
   anchorBoxOf,
   edgeHost,
+  touchScreenOf,
 }: ContinuationGraphLayerProps) {
   const t = useTranslations("app.continuationGraph");
   const labelOf = useGraphCardLabel();
@@ -261,6 +272,38 @@ export function ContinuationGraphLayer({
         {graph.cards.map((card, index) => {
           const point = placed.get(card.id) ?? layout.origin;
           const isSelected = selected.includes(card.id);
+          const touch = touchScreenOf?.(card.id) ?? null;
+          const pickProps = {
+            "aria-label": labelOf(card, index + 1),
+            "aria-pressed": isSelected,
+            onPointerDown: (event: PointerEvent<HTMLElement>) =>
+              startDrag(card.id, event),
+            onPointerMove: continueDrag,
+            onPointerUp: endDrag,
+            onPointerCancel: endDrag,
+            onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+              // Shift + Enter・Space で、ほかの物と一緒に選ぶ（盤面の Shift + クリックと同じ）。
+              if (
+                event.shiftKey &&
+                (event.key === "Enter" || event.key === " ")
+              ) {
+                event.preventDefault();
+                onSelect(card.id, true, true);
+              }
+            },
+            onClick: (event: MouseEvent<HTMLElement>) => {
+              if (suppressClick.current === card.id) {
+                suppressClick.current = null;
+                return;
+              }
+              onSelect(
+                card.id,
+                event.metaKey || event.ctrlKey || event.shiftKey,
+                // キーボード（Enter・Space）で押すと detail が 0 になる。
+                event.detail === 0,
+              );
+            },
+          };
           return (
             <li
               key={card.id}
@@ -270,51 +313,36 @@ export function ContinuationGraphLayer({
               )}
               style={{ left: point.x, top: point.y }}
             >
-              <button
-                type="button"
-                aria-label={labelOf(card, index + 1)}
-                aria-pressed={isSelected}
-                className={cn(
-                  graphCardSurfaceClass,
-                  "block cursor-pointer touch-none shadow-tool",
-                  isSelected && graphCardSelectedClass,
-                )}
-                onPointerDown={(event) => startDrag(card.id, event)}
-                onPointerMove={continueDrag}
-                onPointerUp={endDrag}
-                onPointerCancel={endDrag}
-                data-board-pick={`graph:${card.id}`}
-                onKeyDown={(event) => {
-                  // Shift + Enter・Space で、ほかの物と一緒に選ぶ（盤面の Shift + クリックと同じ）。
-                  if (
-                    event.shiftKey &&
-                    (event.key === "Enter" || event.key === " ")
-                  ) {
-                    event.preventDefault();
-                    onSelect(card.id, true, true);
-                  }
-                }}
-                onClick={(event) => {
-                  if (suppressClick.current === card.id) {
-                    suppressClick.current = null;
-                    return;
-                  }
-                  onSelect(
-                    card.id,
-                    event.metaKey || event.ctrlKey || event.shiftKey,
-                    // キーボード（Enter・Space）で押すと detail が 0 になる。
-                    event.detail === 0,
-                  );
-                }}
-              >
-                <GraphCardBody
+              {touch ? (
+                <TouchScreenGraphCard
                   card={card}
                   number={index + 1}
-                  imageSrc={
-                    card.mockup?.image ? imageSrcOf?.(card.id) : undefined
-                  }
+                  selected={isSelected}
+                  disabled={disabled}
+                  controls={touch}
+                  pickKey={`graph:${card.id}`}
+                  pickProps={pickProps}
                 />
-              </button>
+              ) : (
+                <button
+                  type="button"
+                  data-board-pick={`graph:${card.id}`}
+                  className={cn(
+                    graphCardSurfaceClass,
+                    "block cursor-pointer touch-none shadow-tool",
+                    isSelected && graphCardSelectedClass,
+                  )}
+                  {...pickProps}
+                >
+                  <GraphCardBody
+                    card={card}
+                    number={index + 1}
+                    imageSrc={
+                      card.mockup?.image ? imageSrcOf?.(card.id) : undefined
+                    }
+                  />
+                </button>
+              )}
             </li>
           );
         })}

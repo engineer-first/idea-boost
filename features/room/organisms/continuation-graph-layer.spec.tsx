@@ -7,6 +7,7 @@ import {
   MOCKUP_FIXTURE_IDS,
   mockupGraphResponseFixture,
 } from "@/contracts/outcome-graph.fixture";
+import { touchPagesFixture } from "@/contracts/touch-screen.fixture";
 import {
   graphBoardLayout,
   graphPositionMap,
@@ -209,5 +210,42 @@ describe("ContinuationGraphLayer", () => {
       "src",
       `/images/${MOCKUP_FIXTURE_IDS.home}`,
     );
+  });
+
+  it("触れる画面案のカードは、見出しで選び・引きずり、中を押しても選ばず動かない。範囲選択と枠はカード全体を測る", () => {
+    const { props, list } = setup({
+      touchScreenOf: (cardId) =>
+        cardId === ids.mvpOne
+          ? {
+              pages: touchPagesFixture(),
+              writing: [],
+              refused: [],
+              canUndo: false,
+              edit: vi.fn(() => true),
+              focusText: vi.fn(),
+              typeText: vi.fn(),
+              blurText: vi.fn(),
+              resolveText: vi.fn(),
+              undo: vi.fn(),
+            }
+          : null,
+    });
+    const heading = within(list).getByRole("button", { name: /触れる画面案/ });
+    fireEvent.click(heading, { detail: 1 });
+    expect(props.onSelect).toHaveBeenCalledWith(ids.mvpOne, false, false);
+    const whole = list.querySelector(`[data-board-pick="graph:${ids.mvpOne}"]`);
+    const inside = whole?.querySelector("[data-board-native-control]");
+    expect(whole).toContainElement(heading);
+    if (!inside) throw new Error("中身がありません");
+    fireEvent.pointerDown(inside, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(inside, { pointerId: 1, clientX: 80, clientY: 0 });
+    fireEvent.pointerUp(inside, { pointerId: 1, clientX: 80, clientY: 0 });
+    fireEvent.click(inside);
+    expect(props.onMove).not.toHaveBeenCalled();
+    expect(props.onSelect).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(heading, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(heading, { pointerId: 1, clientX: 80, clientY: 0 });
+    fireEvent.pointerUp(heading, { pointerId: 1, clientX: 80, clientY: 0 });
+    expect(props.onMove).toHaveBeenCalledWith(ids.mvpOne, 940, 1200);
   });
 });
