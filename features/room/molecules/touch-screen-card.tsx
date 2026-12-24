@@ -52,7 +52,7 @@ import {
 import { TouchText } from "./touch-text";
 
 const fieldClass = "rounded-lg bg-secondary";
-const optionClass = `${fieldClass} min-h-10 px-3 py-2 text-left text-base leading-6`;
+const optionClass = `${fieldClass} min-h-10 px-3 py-2 text-left text-base leading-6 pointer-coarse:min-h-11`;
 const actionClass =
   "w-full rounded-lg bg-foreground px-3 py-3 text-center text-base font-bold text-background";
 
@@ -241,7 +241,7 @@ function EditPart({
       <button
         type="button"
         aria-label={name}
-        className="grid min-h-10 min-w-10 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50"
+        className="grid min-h-10 min-w-10 pointer-coarse:min-h-11 pointer-coarse:min-w-11 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50"
         disabled={disabled}
         onClick={() => controls.edit([op])}
       >
@@ -577,13 +577,25 @@ export function TouchScreenCard({
   const { result, clearResult } = useAiResult(ai);
   const root = useRef<HTMLDivElement>(null);
   const waitingFor = ai?.pending.find((item) => item.partId === selected);
+  /** 答えを待っている部品と、まだ AI が受け取っていないか。 */
+  const waiting = new Map(
+    ai?.pending.map((item) => [item.partId, item.cancel !== undefined]),
+  );
   // 頼みが受け付けられたら欄を閉じる。答えが届いたときに欄が出直して、書いている所を奪わない。
   const accepted = waitingFor !== undefined;
+  const cancelable = waitingFor?.cancel !== undefined;
   useLayoutEffect(() => {
     if (!accepted || !asking) return;
     focusActions(root);
     setAsking(false);
   }, [accepted, asking]);
+  // 「やめる」を押すとそのボタンも消えるので、押した人だけ操作の帯へ戻す。
+  const canceled = useRef(false);
+  useLayoutEffect(() => {
+    if (cancelable || !canceled.current) return;
+    canceled.current = false;
+    focusActions(root);
+  }, [cancelable]);
   const select = (partId: string | null) => {
     if (partId !== selected) {
       setAsking(false);
@@ -731,17 +743,25 @@ export function TouchScreenCard({
                       }
                     />
                   ) : null}
-                  {ai?.pending.some((item) => item.partId === part.id) ? (
+                  {waiting.has(part.id) ? (
                     // 右の角は、ほかの人が書いている鉛筆の場所。
                     <Sparkles
-                      aria-label={t("ai.pending")}
+                      aria-label={t(
+                        waiting.get(part.id) ? "ai.waiting" : "ai.pending",
+                      )}
                       role="img"
                       className="absolute -top-2 -left-2.5 size-5 rounded-full bg-card p-0.5 text-ai motion-safe:animate-pulse"
                     />
                   ) : null}
                   {ai && selected === part.id ? (
                     waitingFor ? (
-                      <TouchAiPending ai={ai} pending={waitingFor} />
+                      <TouchAiPending
+                        ai={ai}
+                        pending={waitingFor}
+                        onCancel={() => {
+                          canceled.current = true;
+                        }}
+                      />
                     ) : asking ? (
                       <TouchAiForm
                         partId={part.id}
@@ -780,6 +800,7 @@ export function TouchScreenCard({
                 {t("deadEnd")}
                 <Button
                   variant="secondary"
+                  className="pointer-coarse:min-h-11"
                   disabled={disabled || page.parts.length >= TOUCH_PARTS_MAX}
                   onClick={() =>
                     controls.edit([

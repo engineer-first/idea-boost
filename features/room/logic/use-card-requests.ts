@@ -9,7 +9,7 @@ export type CardRequestsControls = {
   pendingCard: (cardId: string) => CardRequest | null;
   /** 答えを待っている、画面案の部品の直し。 */
   pendingEdits: (cardId: string) => TouchEditRequest[];
-  /** いちばん新しい直しの依頼が答えられて終わっていれば、その部品と、何か変わったか。 */
+  /** いちばん新しい、終わった直しの依頼が答えられていれば、その部品と、何か変わったか。 */
   lastEdit: (cardId: string) => { partId: string; changed: boolean } | null;
   ask: (request: CardRequestCreate) => boolean;
   cancel: (id: string) => void;
@@ -49,7 +49,7 @@ export function useCardRequests({
       ) ?? null,
     pendingEdits: (cardId) => editsOf(cardId).filter(isOpen),
     lastEdit: (cardId) => {
-      const latest = editsOf(cardId)[0];
+      const latest = editsOf(cardId).find((request) => !isOpen(request));
       return latest?.status === "answered"
         ? { partId: latest.partId, changed: latest.undo.length > 0 }
         : null;

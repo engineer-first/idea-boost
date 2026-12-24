@@ -286,9 +286,16 @@ describe("自分の AI に頼む", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "AI の受け取りを待っています",
     );
+    expect(
+      screen.getByRole("img", { name: "AI の受け取りを待っています" }),
+    ).toBeInTheDocument();
+    act(() => screen.getByRole("button", { name: "やめる" }).focus());
     click("やめる");
     expect(cancel).toHaveBeenCalledOnce();
     next({ pending: [{ partId: "h1" }] });
+    expect(screen.getByRole("toolbar")).toContainElement(
+      document.activeElement as HTMLElement,
+    );
     expect(screen.queryByRole("button", { name: "やめる" })).toBeNull();
     act(() => box("見出し").focus());
     fireEvent.change(box("見出し"), { target: { value: "書いている途中" } });

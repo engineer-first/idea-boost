@@ -44,6 +44,15 @@ describe("useCardRequests", () => {
       edit("answered"),
     ]);
     expect(result.current.lastEdit(cardId)?.changed).toBe(true);
+    // 続けて頼んだ依頼がまだ待っていても、先に終わった直しの結果を返す。
+    receive([edit("waiting"), edit("answered")]);
+    expect(result.current.lastEdit(cardId)).toEqual({
+      partId: "c1",
+      changed: false,
+    });
+    // やめた依頼より前の結果は、もう出さない。
+    receive([edit("canceled"), edit("answered")]);
+    expect(result.current.lastEdit(cardId)).toBeNull();
     act(
       () =>
         void result.current.applyMessage({ type: "snapshot" } as ServerMessage),

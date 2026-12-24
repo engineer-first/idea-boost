@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 export type TouchScreenAi = {
   /** 答えを待っている部品。cancel があれば、まだ AI が受け取っていない。 */
   pending: readonly { partId: string; cancel?: () => void }[];
-  /** いちばん新しい依頼が答えられて終わっていれば、その部品と、何か変わったか。 */
+  /** いちばん新しい、終わった依頼が答えられていれば、その部品と、何か変わったか。 */
   last: { partId: string; changed: boolean } | null;
   /** 待ち受けていない人が、自分の Claude で受け取って答えてもらうリンク。待ち受けていれば null。 */
   url: string | null;
@@ -27,9 +27,11 @@ const tapClass = "pointer-coarse:min-h-11";
 export function TouchAiPending({
   ai,
   pending,
+  onCancel,
 }: {
   ai: TouchScreenAi;
   pending: TouchScreenAi["pending"][number];
+  onCancel?: () => void;
 }) {
   const t = useTranslations("app.touchScreen.ai");
   return (
@@ -50,7 +52,10 @@ export function TouchAiPending({
           variant="ghost"
           size="sm"
           className={tapClass}
-          onClick={pending.cancel}
+          onClick={() => {
+            onCancel?.();
+            pending.cancel?.();
+          }}
         >
           {t("cancel")}
         </Button>
@@ -107,7 +112,7 @@ export function TouchAiForm({
         aria-label={t("field")}
         placeholder={t("placeholder")}
         maxLength={AI_REQUEST_MESSAGE_MAX}
-        className="field-sizing-content max-h-32 min-w-0 flex-1 resize-none rounded-lg bg-secondary px-3 py-2 text-base leading-6 placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        className="field-sizing-content max-h-32 min-w-0 flex-1 resize-none rounded-lg bg-secondary px-3 py-2 text-base leading-6 pointer-coarse:min-h-11 placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
         value={message}
         onChange={(event) => setMessage(event.target.value)}
         onKeyDown={(event) => {
