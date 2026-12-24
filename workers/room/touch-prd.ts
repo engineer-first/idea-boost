@@ -19,6 +19,14 @@ export function mergeTouchPrd(
     body.length > PRD_SECTION_BODY_MAX
       ? { result: "full" as const, body: section }
       : { result, body };
+  // 前に、入れてから覚える前に止まった。前の文に足した形なので、差し替えると二重になる。
+  if (
+    before !== null &&
+    text !== before &&
+    text.includes(before) &&
+    section.includes(text)
+  )
+    return { result: "kept", body: section };
   if (before !== null && section.includes(before))
     return before === text
       ? { result: "kept", body: section }

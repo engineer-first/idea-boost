@@ -29,6 +29,18 @@ describe("mergeTouchPrd", () => {
       body: edited,
     });
   });
+  it("前の文に行を足した形がもう入っていれば、重ねて入れない", () => {
+    const longer = `${text}\n4. 足した画面`;
+    expect(mergeTouchPrd(longer, text, longer)).toEqual({
+      result: "kept",
+      body: longer,
+    });
+    expect(mergeTouchPrd(text, text, longer)).toEqual({
+      result: "updated",
+      body: longer,
+    });
+    expect(mergeTouchPrd(longer, longer, text).result).toBe("updated");
+  });
   it("企画書から消した後なら、もう一度入れられる", () => {
     expect(mergeTouchPrd("", text, next)).toEqual({
       result: "added",

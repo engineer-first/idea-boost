@@ -88,8 +88,6 @@ describe("applyAiEdit", () => {
       "人が直した",
       third,
     ]);
-    // 消しながら言い換えても、同じ並びの所だけが変わる。
-    expect(edited(human, ["肉", third])).toEqual(["肉", "人が直した", third]);
     const { pages, undo } = applyAiEdit(
       touchPagesFixture(),
       base(),
@@ -99,6 +97,65 @@ describe("applyAiEdit", () => {
     );
     expect(options(pages)).toEqual(["新しい", second]);
     expect(applyTouchOps(pages, undo)?.pages).toEqual(touchPagesFixture());
+  });
+
+  it("数も言葉も変わって対応が分からない所は、人が触っていれば手を付けない。並べ替えでも二重にせず、人が消した物を戻さない", () => {
+    const [first, second, third] = ["がっつり", "軽め", "あたたかい物"];
+    const change = (op: Parameters<typeof applyTouchOps>[1][number]) => {
+      const pages = applyTouchOps(touchPagesFixture(), [op])?.pages;
+      if (!pages) throw new Error("直せません");
+      return pages;
+    };
+    const set = (key: string) =>
+      change({ op: "set", key: `c1.${key}`, text: "人が直した" });
+    const drop = (itemId: string) =>
+      change({ op: "remove-item", partId: "c1", itemId });
+    const edited = (
+      pages: ReturnType<typeof touchPagesFixture>,
+      next: string[],
+    ) => options(applyAiEdit(pages, base(), choice(next), [], []).pages);
+    expect(edited(set("o2"), ["b", "c"])).toEqual([first, "人が直した", third]);
+    expect(edited(touchPagesFixture(), ["b", "c"])).toEqual(["b", "c"]);
+    expect(edited(set("o1"), [second, first, third])).toEqual([
+      "人が直した",
+      second,
+      third,
+    ]);
+    expect(edited(drop("o1"), [second, first, third])).toEqual([second, third]);
+    expect(edited(touchPagesFixture(), [second, first, third])).toEqual([
+      second,
+      first,
+      third,
+    ]);
+  });
+
+  it("名前が同じ行は、説明まで揃う方を同じ行とみなす", () => {
+    const list = (rows: [string, string][]) =>
+      fromWirePart({
+        id: "l9",
+        component: "List",
+        items: rows.map(([title, note]) => ({ title, note })),
+      });
+    const before = list([
+      ["店", "近い"],
+      ["店", "安い"],
+      ["宿", "静か"],
+    ]);
+    const pages = applyTouchOps(touchPagesFixture(), [
+      { op: "insert", pageId: "s1", index: 0, part: before },
+    ])?.pages;
+    if (!pages) throw new Error("足せません");
+    const next = list([
+      ["店", "安い"],
+      ["宿", "静か"],
+    ]);
+    const { pages: after, undo } = applyAiEdit(pages, before, next, [], []);
+    const part = after[0]?.parts[0];
+    expect(part?.kind === "list" && part.rows.map((row) => row.note)).toEqual([
+      "安い",
+      "静か",
+    ]);
+    expect(undo).toHaveLength(1);
   });
 
   it("足した部品は頼んだ部品のすぐ下に新しい id で入り、行き先の無い goTo は次の画面にする", () => {

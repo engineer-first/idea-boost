@@ -432,7 +432,7 @@ export async function answerMyRequest(
   );
   if (working === "missing" && asked === "missing")
     return fail(
-      "依頼が見つかりません。本人の、受け取った依頼だけに答えられます。",
+      "依頼が見つかりません。本人の、受け取った依頼だけに答えられます。時間がたって渡し直した依頼には、新しい ID が付きます。wait_for_my_requests に戻ってください。",
     );
   if (typeof working === "string")
     return fail(

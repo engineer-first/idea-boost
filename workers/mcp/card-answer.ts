@@ -120,6 +120,7 @@ export async function answerCard(
     // 答えは入ったのに画面を届ける前に止まっていたら、開いたままの依頼の分だけ続きをやり直す。
     if (
       result?.kind === "already" &&
+      result.card.mine &&
       pages &&
       (await origin?.continuation.isCardRequestOpen(userId, roomId, cardId))
     ) {

@@ -191,6 +191,7 @@ export class CardRequestStore {
       userId,
       Date.now() - AI_REQUEST_WORKING_MS,
     );
+    if (expired.length > 0) this.send(userId);
   }
   oldestWaitingAt(userId: string): number | null {
     const row = this.sql

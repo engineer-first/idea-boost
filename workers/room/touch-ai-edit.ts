@@ -25,55 +25,90 @@ const itemsOf = (part: TouchPart): Item[] | null =>
 const nameOf = (item: Item) =>
   "text" in item ? item.text : "title" in item ? item.title : "";
 
+/** 続けて並ぶ、対応する範囲。named は名前が同じ 1 組。 */
+type Span = { before: Item[]; after: Item[]; named: boolean };
+
 /**
  * AI は選択肢と行を id なしの並びで返すので、受け取った時点の物と名前で見分ける。
- * 名前が同じ物を先に組にし（並びの順が入れ替わらない、いちばん長い組）、残りはその間どうしを上から組にする。
- * 返すのは、AI の並びそれぞれの元の id（足した物は null）。
+ * 並びの順のまま名前が同じ物をいちばん多く組にし（説明まで同じ物を優先）、間に残った物は範囲のまま返す。
  */
-function matchItems(before: Item[], after: Item[]): (string | null)[] {
-  const same = (i: number, j: number) => {
+function alignItems(before: Item[], after: Item[]): Span[] {
+  const score = (i: number, j: number) => {
     const [a, b] = [before[i], after[j]];
-    return a !== undefined && b !== undefined && nameOf(a) === nameOf(b);
+    if (!a || !b || nameOf(a) !== nameOf(b)) return 0;
+    return "note" in a && "note" in b && a.note !== b.note ? 2 : 3;
   };
-  // length[i][j]：i 番目からと j 番目からで組にできる数。
-  const length = Array.from({ length: before.length + 1 }, () =>
+  const best = Array.from({ length: before.length + 1 }, () =>
     new Array<number>(after.length + 1).fill(0),
   );
-  const at = (i: number, j: number) => length[i]?.[j] ?? 0;
+  const at = (i: number, j: number) => best[i]?.[j] ?? 0;
+  const paired = (i: number, j: number) =>
+    score(i, j) > 0 ? score(i, j) + at(i + 1, j + 1) : 0;
   for (let i = before.length - 1; i >= 0; i -= 1)
     for (let j = after.length - 1; j >= 0; j -= 1) {
-      const row = length[i];
-      if (row)
-        row[j] = same(i, j)
-          ? at(i + 1, j + 1) + 1
-          : Math.max(at(i + 1, j), at(i, j + 1));
+      const row = best[i];
+      if (row) row[j] = Math.max(paired(i, j), at(i + 1, j), at(i, j + 1));
     }
-  const ids = after.map((): string | null => null);
+  const spans: Span[] = [];
+  let gap: Span = { before: [], after: [], named: false };
+  const close = () => {
+    if (gap.before.length + gap.after.length > 0) spans.push(gap);
+    gap = { before: [], after: [], named: false };
+  };
   let [i, j] = [0, 0];
-  while (i < before.length && j < after.length) {
-    // 次に名前が揃う所まで、間の物を上から組にする。
-    let [nextI, nextJ] = [i, j];
-    while (nextI < before.length && nextJ < after.length && !same(nextI, nextJ))
-      if (at(nextI + 1, nextJ) >= at(nextI, nextJ + 1)) nextI += 1;
-      else nextJ += 1;
-    const found = nextI < before.length && nextJ < after.length;
-    if (!found) [nextI, nextJ] = [before.length, after.length];
-    for (let k = 0; i + k < nextI && j + k < nextJ; k += 1)
-      ids[j + k] = before[i + k]?.id ?? null;
-    if (found) ids[nextJ] = before[nextI]?.id ?? null;
-    [i, j] = [nextI + 1, nextJ + 1];
+  while (i < before.length || j < after.length) {
+    const [a, b] = [before[i], after[j]];
+    if (a && b && paired(i, j) > 0 && paired(i, j) === at(i, j)) {
+      close();
+      spans.push({ before: [a], after: [b], named: true });
+      [i, j] = [i + 1, j + 1];
+    } else if (a && (!b || at(i + 1, j) >= at(i, j + 1))) {
+      gap.before.push(a);
+      i += 1;
+    } else if (b) {
+      gap.after.push(b);
+      j += 1;
+    }
   }
-  return ids;
+  close();
+  return spans;
 }
 
-/** AI の形に、受け取った時点の id を付け直す。増えた分は新しい id。 */
-function withBaseIds(base: TouchPart, next: TouchPart): TouchPart {
-  const ids = matchItems(itemsOf(base) ?? [], itemsOf(next) ?? []);
-  const named = <T extends Item>(items: T[]) =>
-    items.map((item, index) => ({ ...item, id: ids[index] ?? freshId() }));
-  if (next.kind === "choice") return { ...next, options: named(next.options) };
-  if (next.kind === "list") return { ...next, rows: named(next.rows) };
-  return next;
+/**
+ * AI の並びに、受け取った時点の id を付け直す。増えた分は新しい id。
+ * 数も言葉も変わった範囲は、どれがどれの言い換えか分からない。人がその中を触っていたら、その範囲は元のままにする。
+ */
+function planItems(
+  base: TouchPart,
+  next: TouchPart,
+  touched: (item: Item) => boolean,
+): { items: Item[]; removed: Item[] } {
+  const known = itemsOf(base) ?? [];
+  const items: Item[] = [];
+  const removed: Item[] = [];
+  for (const { before, after, named } of alignItems(
+    known,
+    itemsOf(next) ?? [],
+  )) {
+    // 組にならなかった物に元の名前があれば、並べ替えと言い換えが重なっている。
+    const unclear =
+      before.length > 0 &&
+      after.length > 0 &&
+      !named &&
+      (before.length !== after.length ||
+        after.some((item) =>
+          known.some((old) => nameOf(old) === nameOf(item)),
+        ));
+    if (unclear && known.some(touched)) {
+      items.push(...before);
+      continue;
+    }
+    after.forEach((item, index) => {
+      items.push({ ...item, id: before[index]?.id ?? freshId() });
+    });
+    removed.push(...before.slice(after.length));
+  }
+  return { items, removed };
 }
 
 /**
@@ -93,44 +128,58 @@ export function applyAiEdit(
     const result = touchOpBlocked(op, writing)
       ? null
       : applyTouchOps(now, [op]);
-    if (!result) return;
+    if (!result) return false;
     now = result.pages;
     undo.unshift(...result.undo);
+    return true;
   };
   if (next && next.kind === base.kind) {
-    const part = withBaseIds(base, next);
+    const textsOf = (item: Item) =>
+      touchTextKeys(base).filter((key) =>
+        `${key}.`.startsWith(`${base.id}.${item.id}.`),
+      );
+    const touched = (item: Item) =>
+      textsOf(item).some(
+        (key) =>
+          writing.includes(key) ||
+          readTouchText(now, key) !== textIn(base, key),
+      );
+    const known = itemsOf(base) ?? [];
+    const human = known.some(touched);
+    const { items, removed } = planItems(base, next, touched);
+    const part =
+      next.kind === "choice"
+        ? { ...next, options: items.filter((item) => "text" in item) }
+        : next.kind === "list"
+          ? { ...next, rows: items.filter((item) => "title" in item) }
+          : next;
     for (const key of touchTextKeys(part)) {
       const was = textIn(base, key);
       const text = textIn(part, key);
       if (was !== null && text !== null && text !== was)
         run({ op: "set", key, text, was });
     }
-    const items = itemsOf(part) ?? [];
-    const before = itemsOf(base) ?? [];
-    const has = (list: Item[], id: string) =>
-      list.some((item) => item.id === id);
-    for (const item of before) {
-      if (has(items, item.id)) continue;
-      // 人がその間に直した選択肢・行は、AI が減らしても残す。
-      const keys = touchTextKeys(base).filter((key) =>
-        key.startsWith(`${base.id}.${item.id}`),
-      );
-      if (keys.every((key) => readTouchText(now, key) === textIn(base, key)))
-        run({ op: "remove-item", partId: base.id, itemId: item.id });
-    }
+    // 人がその間に直した選択肢・行は、AI が減らしても残す。
+    const gone = removed.filter(
+      (item) =>
+        !touched(item) &&
+        run({ op: "remove-item", partId: base.id, itemId: item.id }),
+    );
     items.forEach((item, position) => {
-      if (has(before, item.id)) return;
+      if (known.some(({ id }) => id === item.id)) return;
+      // 並べ替えは、消して足す形で届く。ここで消せた物だけを足し直し、二重にも、人が消した物を戻すこともしない。
+      const twin = known.find((old) => nameOf(old) === nameOf(item));
+      if (human && twin && !gone.includes(twin)) return;
       const current = now
         .flatMap((page) => page.parts)
         .find((candidate) => candidate.id === base.id);
       const list = (current && itemsOf(current)) ?? [];
+      const at = ({ id }: Item) => list.findIndex((other) => other.id === id);
       // AI の並びで手前にある物のうち、今も残っているいちばん近い物の後ろ。
       const ahead = items
         .slice(0, position)
-        .findLast((candidate) => has(list, candidate.id));
-      const index = ahead
-        ? list.findIndex((candidate) => candidate.id === ahead.id) + 1
-        : 0;
+        .findLast((candidate) => at(candidate) >= 0);
+      const index = ahead ? at(ahead) + 1 : 0;
       run({ op: "add-item", partId: base.id, index, item });
     });
   }
