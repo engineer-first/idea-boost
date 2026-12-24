@@ -2652,7 +2652,7 @@ export function RoomBoardCanvas({
       voteTargetNoteId === note.id;
     // 自分が掴んでいる付箋（複数選択を含む）はポインターから遅らせない。
     // ほかの人の移動は約 40ms ごとに届く。届く間隔より少し長い時間の等速でつなぐと、
-    // 掛け直しても速さが変わらない（ease-out は届くたびに速さが脈打つ）。描き直しは増やさない。
+    // 掛け直しても速さが変わらない。長さはカーソルと同じにする（peer-motion.ts の PEER_MOTION_MS）。
     const ownDragAnchorId = draggingNoteId ?? localDraggingNoteId;
     const isOwnMovingNote =
       ownDragAnchorId !== null &&
@@ -2667,7 +2667,7 @@ export function RoomBoardCanvas({
           autoLayout
           ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
           : peerMovingIds.has(note.id)
-            ? "transition-[left,top] duration-[80ms] delay-[-17ms] ease-linear motion-reduce:transition-none"
+            ? "transition-[left,top] duration-[60ms] ease-linear motion-reduce:transition-none"
             : // フリーボードで寄せてグループにする・元に戻すときは、離れた所から滑らかに寄せる。
               phase.kind === "free" && !isRemoteDrag
               ? "transition-[left,top] duration-300 ease-out motion-reduce:transition-none"
