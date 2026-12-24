@@ -16,7 +16,10 @@ describe("IdeaMapSizeControls", () => {
         onResize={onResize}
       />,
     );
-    const help = screen.getByRole("button", { name: "マップの広さについて" });
+    const help = screen.getByRole("button", {
+      name: "マップの広さ 全員に反映",
+    });
+    expect(help).toHaveAttribute("aria-description", "マップの広さについて");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fireEvent.click(help);
     const explanation = screen.getByRole("dialog", {
@@ -150,7 +153,7 @@ describe("開始待ちで軸の名前を変えた部屋", () => {
       </IdeaMapSettingsProvider>,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "マップの広さについて" }),
+      screen.getByRole("button", { name: "マップの広さ 全員に反映" }),
     );
     expect(
       screen.getByText(/上ほど効果が高く、右ほど手軽さが高いアイデアです。/),
