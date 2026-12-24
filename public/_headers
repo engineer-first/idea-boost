@@ -1,4 +1,0 @@
-# 名前に中身のハッシュが入るファイル（JS・CSS・フォント）。中身が変われば名前も変わるので、端末に残した物を確かめ直さずに使う。
-# 書かないと Cloudflare の既定（max-age=0, must-revalidate）になり、開くたびに全ファイルを問い合わせ直す。
-/_next/static/*
-  Cache-Control: public, max-age=31536000, immutable
