@@ -30,10 +30,7 @@ export function RemoteCursor({
       data-testid={`remote-cursor-${cursor.userId}`}
       data-dragging-note-id={cursor.draggingNoteId ?? undefined}
       data-idle={isIdle || undefined}
-      className={cn(
-        "pointer-events-none absolute z-50 size-0 transition-[transform,left,bottom,opacity] duration-100 ease-out motion-reduce:transition-none",
-        className,
-      )}
+      className={cn("pointer-events-none absolute z-50 size-0", className)}
       style={{
         transform: `translate3d(${cursor.x}px, ${cursor.y}px, 0)`,
         ...style,

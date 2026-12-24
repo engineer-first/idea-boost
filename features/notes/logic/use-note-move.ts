@@ -296,6 +296,7 @@ export function useNoteMove({
     let own: MovePreviewPositions = NO_POSITIONS;
     let merged: MovePreviewPositions = NO_POSITIONS;
     return {
+      isOwn: (noteId) => ownPositions.current.has(noteId),
       get() {
         const nextPeer = peerMoves.previews.get();
         const nextOwn = ownPositions.current;

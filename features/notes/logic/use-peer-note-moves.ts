@@ -26,6 +26,8 @@ export type MovePreviewPositions = ReadonlyMap<
 export type MovePreviewStore = {
   get(): MovePreviewPositions;
   subscribe(listener: () => void): () => void;
+  /** 本人が動かしている付箋か。それ以外の途中位置は、ほかの人が動かしている。 */
+  isOwn?(noteId: string): boolean;
 };
 
 export const NO_POSITIONS: MovePreviewPositions = new Map();
@@ -44,22 +46,80 @@ export function applyMovePreviewPositions<
 
 const noSubscription = () => () => {};
 
+/** 動いている付箋の顔ぶれが同じで、ほかの人の位置だけが進んだか。 */
+function onlyPeersAdvanced(
+  store: MovePreviewStore,
+  before: MovePreviewPositions,
+  after: MovePreviewPositions,
+): boolean {
+  if (!store.isOwn || before.size !== after.size) return false;
+  for (const [noteId, position] of after) {
+    const previous = before.get(noteId);
+    if (!previous) return false;
+    const moved = previous.x !== position.x || previous.y !== position.y;
+    if (moved && store.isOwn(noteId)) return false;
+  }
+  return true;
+}
+
 /**
- * 付箋を描く部品で、ほかの人の移動の途中位置を重ねた付箋を読む。途中位置が届いても、
+ * 途中位置の変化を知らせる。数人が同時に動かすと 1 コマに何度も届くので、ほかの人の位置が
+ * 進んだだけなら次のコマでまとめて 1 回にする。動き始め・終わりと、本人の動きはすぐ知らせる。
+ */
+export function subscribePerFrame(
+  store: MovePreviewStore,
+  listener: () => void,
+): () => void {
+  let frame: number | null = null;
+  let shown = store.get();
+  const show = () => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    shown = store.get();
+    listener();
+  };
+  const unsubscribe = store.subscribe(() => {
+    if (onlyPeersAdvanced(store, shown, store.get()))
+      frame ??= requestAnimationFrame(show);
+    else show();
+  });
+  return () => {
+    unsubscribe();
+    if (frame !== null) cancelAnimationFrame(frame);
+  };
+}
+
+/**
+ * 付箋を描く部品で、移動の途中位置を重ねた付箋と、ほかの人が動かしている付箋を読む。途中位置が届いても、
  * この部品から下だけが描き直す。ストアが無いとき（stories・テスト）は notes のまま。
  */
 export function useMovePreviewNotes<
   T extends { id: string; x: number; y: number },
->(store: MovePreviewStore | undefined, notes: T[]): T[] {
+>(
+  store: MovePreviewStore | undefined,
+  notes: T[],
+): { notes: T[]; peerMovingIds: ReadonlySet<string> } {
+  const subscribe = useMemo(
+    () =>
+      store
+        ? (listener: () => void) => subscribePerFrame(store, listener)
+        : noSubscription,
+    [store],
+  );
   const positions = useSyncExternalStore(
-    store?.subscribe ?? noSubscription,
+    subscribe,
     () => store?.get() ?? NO_POSITIONS,
     () => store?.get() ?? NO_POSITIONS,
   );
-  return useMemo(
+  const shown = useMemo(
     () => applyMovePreviewPositions(notes, positions),
     [notes, positions],
   );
+  const peerMovingIds = useMemo(
+    () => new Set([...positions.keys()].filter((id) => !store?.isOwn?.(id))),
+    [positions, store],
+  );
+  return { notes: shown, peerMovingIds };
 }
 
 export function samePositions(

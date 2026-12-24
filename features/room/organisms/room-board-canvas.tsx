@@ -153,6 +153,7 @@ import {
   type RemoteCursorStore,
   usePeerDraggingNoteIds,
   useRemoteCursors,
+  useSmoothCursors,
 } from "../logic/remote-cursor-store";
 import type { Decision } from "../logic/room-reducer";
 import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
@@ -269,7 +270,7 @@ function RemoteCursorsView({
   fallback: RenderedRemoteCursorPresence[];
   children: (cursors: RenderedRemoteCursorPresence[]) => ReactNode;
 }) {
-  return children(useRemoteCursors(store, fallback));
+  return children(useSmoothCursors(useRemoteCursors(store, fallback)));
 }
 
 // カメラで位置が変わる部品だけを、表示中のカメラで描き直す。盤面全体は描き直さない。
@@ -780,7 +781,10 @@ export function RoomBoardCanvas({
   privateNoteAddRef,
 }: RoomBoardCanvasProps) {
   // ほかの人が動かしている途中の付箋は、ここで位置を重ねる（ルームの画面全体は描き直さない）。
-  const notes = useMovePreviewNotes(movePreviews, boardNotes);
+  const { notes, peerMovingIds } = useMovePreviewNotes(
+    movePreviews,
+    boardNotes,
+  );
   const notesRef = useRef(notes);
   const onSelectRef = useRef(onSelect);
   useLayoutEffect(() => {
@@ -2646,8 +2650,9 @@ export function RoomBoardCanvas({
       draggingNoteId === note.id ||
       isRemoteDrag ||
       voteTargetNoteId === note.id;
-    // 他者の移動は約40msごとに届く。カーソルと同じ補間で位置をつなぎ、
     // 自分が掴んでいる付箋（複数選択を含む）はポインターから遅らせない。
+    // ほかの人の移動は約 40ms ごとに届く。届く間隔より少し長い時間の等速でつなぐと、
+    // 掛け直しても速さが変わらない（ease-out は届くたびに速さが脈打つ）。描き直しは増やさない。
     const ownDragAnchorId = draggingNoteId ?? localDraggingNoteId;
     const isOwnMovingNote =
       ownDragAnchorId !== null &&
@@ -2661,11 +2666,12 @@ export function RoomBoardCanvas({
         : // 並べる部屋では、ほかの人が掴んだ付箋も子や線と同じく動きを付けずに動かす（根だけ遅れない）。
           autoLayout
           ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
-          : // フリーボードで寄せてグループにする・元に戻すときは、離れた所から滑らかに寄せる。
-            // ほかの人が掴んで動かしている間は、届く位置をつなぐだけなので短いまま。
-            phase.kind === "free" && !isRemoteDrag
-            ? "transition-[left,top] duration-300 ease-out motion-reduce:transition-none"
-            : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
+          : peerMovingIds.has(note.id)
+            ? "transition-[left,top] duration-[80ms] delay-[-17ms] ease-linear motion-reduce:transition-none"
+            : // フリーボードで寄せてグループにする・元に戻すときは、離れた所から滑らかに寄せる。
+              phase.kind === "free" && !isRemoteDrag
+              ? "transition-[left,top] duration-300 ease-out motion-reduce:transition-none"
+              : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
 
     const showGrowHandle =
       branchGrowAvailable &&
@@ -3552,8 +3558,7 @@ export function RoomBoardCanvas({
                                   key={cursor.userId}
                                   cursor={cursor}
                                   isIdle={cursor.isIdle}
-                                  // 縮小率は盤面の拡大・縮小と同じコマで変える。位置だけを滑らかに動かす。
-                                  className="z-[2147483647] transition-[left,bottom,opacity]"
+                                  className="z-[2147483647]"
                                   style={{
                                     left: `${cursor.x}%`,
                                     bottom: `${cursor.y}%`,

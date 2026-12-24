@@ -1,12 +1,20 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   CURSOR_IDLE_AFTER_MS,
   isRemoteCursorIdle,
   type RemoteCursorPresence,
   type RenderedRemoteCursorPresence,
 } from "./cursor-presence";
+import { createPeerMotion } from "./peer-motion";
 
 /** ほかの人のカーソル。購読した部品だけが描き直す。 */
 export type RemoteCursorStore = {
@@ -94,6 +102,45 @@ export function useRemoteCursors(
     () => store?.get() ?? fallback,
   );
   return cursors;
+}
+
+function createCursorMotion() {
+  let count = 0;
+  let listener = () => {};
+  const motion = createPeerMotion(() => {
+    count += 1;
+    listener();
+  });
+  return {
+    motion,
+    frames: () => count,
+    subscribe(next: () => void) {
+      listener = next;
+      return () => {
+        listener = () => {};
+      };
+    },
+  };
+}
+
+/**
+ * カーソルを、届いた位置から毎コマつないで見せる。盤面の座標でつなぐので、盤面を動かす・
+ * 拡大するときはカーソルも同じコマで付いていく。動いている間は、使う部品だけを毎コマ描き直す。
+ */
+export function useSmoothCursors(
+  cursors: RenderedRemoteCursorPresence[],
+): RenderedRemoteCursorPresence[] {
+  const [{ motion, subscribe, frames }] = useState(createCursorMotion);
+  // コマの中ですぐ描く。useState だと次のコマに回り、掴んでいる付箋より遅れて見える。
+  useSyncExternalStore(subscribe, frames, frames);
+  useLayoutEffect(() => {
+    motion.aim(new Map(cursors.map((cursor) => [cursor.userId, cursor])));
+  }, [cursors, motion]);
+  useEffect(() => () => motion.stop(), [motion]);
+  return cursors.map((cursor) => {
+    const position = motion.position(cursor.userId);
+    return position ? { ...cursor, x: position.x, y: position.y } : cursor;
+  });
 }
 
 /**
