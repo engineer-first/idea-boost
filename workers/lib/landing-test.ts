@@ -14,7 +14,7 @@ import {
   pickLandingVariant,
   readLandingTestCookie,
 } from "../../contracts/landing-test";
-import { SESSION_COOKIE_NAME } from "../../contracts/session";
+import { hasSessionCookie } from "./anonymous-page-request";
 
 /** 変種を覚えておく日数。1 つのテストの期間より長くする。 */
 const COOKIE_MAX_AGE_SECONDS = 90 * 24 * 60 * 60;
@@ -46,12 +46,6 @@ function isFromYouTube(request: Request): boolean {
   return YOUTUBE_HOSTS.test(URL.parse(referer)?.hostname ?? "");
 }
 
-function hasSessionCookie(cookie: string | null): boolean {
-  return (cookie ?? "")
-    .split(";")
-    .some((part) => part.trim().startsWith(`${SESSION_COOKIE_NAME}=`));
-}
-
 export type AssignedLandingVariant = {
   request: Request;
   /** 初めての訪問者に返す Set-Cookie。覚えている人・対象外は null。 */
@@ -78,7 +72,7 @@ export function assignLandingVariant(
   if (request.method !== "GET" && request.method !== "HEAD") return untouched;
   if (new URL(request.url).pathname !== "/") return untouched;
   const cookie = request.headers.get("cookie");
-  if (hasSessionCookie(cookie)) return untouched;
+  if (hasSessionCookie(request)) return untouched;
   if (isCrawler(request.headers.get("user-agent"))) return untouched;
   if (isFromYouTube(request)) {
     headers.set(LANDING_VARIANT_HEADER, LANDING_FROM_VIDEO);

@@ -2,11 +2,11 @@
 // セッショントークンを、共有秘密 (SESSION_SECRET) で検証する。
 // トークンの署名・検証ロジック自体は lib/session/token.ts を共有する。
 import {
-  SESSION_COOKIE_NAME,
   TOKEN_AUDIENCE,
   type VerifiedSession,
   VerifiedSessionSchema,
 } from "../../contracts/session";
+import { SESSION_COOKIE_NAME } from "../../contracts/session-cookie";
 import { verifyToken } from "../../lib/session/token";
 
 export function getCookieValue(

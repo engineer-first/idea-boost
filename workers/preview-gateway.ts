@@ -8,10 +8,10 @@ import {
 } from "../contracts/preview";
 import {
   LoginAssertionSchema,
-  SESSION_COOKIE_NAME,
   TOKEN_AUDIENCE,
   VerifiedSessionSchema,
 } from "../contracts/session";
+import { SESSION_COOKIE_NAME } from "../contracts/session-cookie";
 import { sessionSecretIssue } from "../lib/session/secret";
 import { signToken, verifyToken } from "../lib/session/token";
 import { isPreviewEmailAllowed } from "./lib/preview-policy";

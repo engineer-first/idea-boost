@@ -1,7 +1,7 @@
 // セッション Cookie の発行・削除（Next サーバー側でのみ使う）。
 // Cookie 名と中身の形式は contracts/session.ts が定める。
 import { cookies } from "next/headers";
-import { SESSION_COOKIE_NAME } from "@/contracts/session";
+import { SESSION_COOKIE_NAME } from "@/contracts/session-cookie";
 
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7日
 

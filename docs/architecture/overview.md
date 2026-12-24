@@ -18,6 +18,8 @@ flowchart LR
 
 ブラウザからの`/api`（WebSocketを含む）は、同じホストのまま、ゾーンの経路でapi-workerが直接受ける（[ADR 0067](../adr/0067-browser-api-direct-to-api-worker.md)）。経路はCloudflareの側に置き、設定ファイルには書かない（[経路の手順](../operations/api-route.md)）。app-workerの`/api`転送は、経路の無い間と、経路の無い入口（専用環境・workers.dev・手元の確認）のために残す。`/api`の入口の確認はapi-workerの中に置く。
 
+公開ページ（トップ・解説・動画の入口）は、公開の前に描いておいたHTMLを、入口の小さいWorker（[site-worker](../../workers/site-worker.ts)）が返す（[ADR 0073](../adr/0073-prerendered-public-pages-from-small-worker.md)）。ほかの要求はapp-workerへそのまま渡す。経路はCloudflareの側に置く（[経路の手順](../operations/site-route.md)）。
+
 UI / Server Actions / api-worker / RoomDOの境界を保つ。ブラウザにセッション秘密や特権アクセスを置かず、境界のデータ形は`contracts/`に定義する。Next側のデータ取得は`lib/api-client.ts`、Workerの入口は`workers/api-worker.ts`。Google OIDCでログインし、HS256 JWT Cookieのセッションを各保護境界で検証する。
 
 ## どこが真実を持つか

@@ -81,7 +81,3 @@ export const TOKEN_AUDIENCE = {
   session: "idea-boost:session",
   loginAssertion: "idea-boost:login-assertion",
 } as const;
-
-// セッショントークンを保持する Cookie の名前。
-// Next（発行側）と api-worker（検証側）の両方が参照する。
-export const SESSION_COOKIE_NAME = "idea_boost_session";

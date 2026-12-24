@@ -7,7 +7,7 @@
 // キーにはデプロイの版を入れ、デプロイすると古いキャッシュ（古い JS・CSS を指す HTML）を使わない。
 import { resolveAppLocale } from "../../contracts/app-locale";
 import { LANDING_VARIANT_HEADER } from "../../contracts/landing-test";
-import { SESSION_COOKIE_NAME } from "../../contracts/session";
+import { isAnonymousPageRequest } from "./anonymous-page-request";
 
 /** CDN に置いておく秒数。解説の更新はデプロイで入れ替わるので、短めでよい。 */
 export const PUBLIC_PAGE_TTL_SECONDS = 600;
@@ -26,27 +26,11 @@ const CACHE_STATUS_HEADER = "x-ideaboost-cache";
 const PUBLIC_PAGES = new Set(["/", "/en", "/terms", "/privacy", "/security"]);
 const PUBLIC_SECTIONS = ["/guides", "/en/guides"];
 
-/** Next.js のクライアント遷移・先読みのリクエスト。HTML でなく RSC を返すので対象にしない。 */
-const RSC_HEADERS = [
-  "rsc",
-  "next-router-prefetch",
-  "next-router-state-tree",
-  "next-router-segment-prefetch",
-];
-
 function isPublicPage(pathname: string): boolean {
   if (PUBLIC_PAGES.has(pathname)) return true;
   return PUBLIC_SECTIONS.some(
     (section) => pathname === section || pathname.startsWith(`${section}/`),
   );
-}
-
-function hasSessionCookie(request: Request): boolean {
-  const cookie = request.headers.get("cookie");
-  if (!cookie) return false;
-  return cookie
-    .split(";")
-    .some((part) => part.trim().startsWith(`${SESSION_COOKIE_NAME}=`));
 }
 
 /**
@@ -62,8 +46,7 @@ export function publicPageCacheKey(
   const url = new URL(request.url);
   if (url.search !== "") return null;
   if (!isPublicPage(url.pathname)) return null;
-  if (hasSessionCookie(request)) return null;
-  if (RSC_HEADERS.some((name) => request.headers.has(name))) return null;
+  if (!isAnonymousPageRequest(request)) return null;
   const locale = resolveAppLocale(request.headers.get("accept-language"));
   const key = new URL(url.pathname, url.origin);
   key.searchParams.set("__ib_locale", locale);
