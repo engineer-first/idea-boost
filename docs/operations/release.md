@@ -75,6 +75,7 @@ Orca automation の `ib release` が、毎日 7:40・12:40・17:40（JST）に `
 | API応答を受け取れなかった | statusから確認し、待機中・成功済みの処理を二重起動しません。 |
 
 `deployment-failed` は本番4段階の成功が揃わない状態です。runのジョブで変更前の失敗か部分反映かを区別します。
+数えるのは、最後のjobが前の公開より後に終わったrunだけです。runの`updated_at`は、約100日後のログの期限切れのように終了後もGitHubが進めるので、失敗の時刻には使いません。jobの終了時刻が読めないrunだけは`updated_at`で判定します（止める側に倒します）。
 gate（品質ゲート・便の前のbrowser）で止まり `deploy-api` がどの試行でも動かなかったDeployは本番を変えていないので、その後developに直しが入れば `ready` に戻り、次の公開で出し直せます（statusの `stoppedBeforeProduction` に残ります）。同じcommitのままなら `deployment-failed` のままです。
 
 `deploy-api` 以降（migration・API・App・health）で落ちたDeployは本番を変えた可能性があるので、次の3つがそろったときだけ `ready` に戻ります（statusの `fixedAfterProduction` に、そのrunと直したPRが残ります）。

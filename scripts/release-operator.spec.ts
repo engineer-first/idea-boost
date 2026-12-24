@@ -192,6 +192,23 @@ it("health未成功は途中失敗、成功した未記録runは自動で記録�
     { ref: "develop", inputs: { run_id: "77", attempt: "2" } },
   );
 });
+it("前の公開より前に終わった失敗は、GitHub が run の updated_at を後から進めても数えない", async () => {
+  // 約 100 日たった run は、ログの期限切れなどで updated_at だけが進む。
+  const base = deploymentServer(false);
+  const api: GitHubApi = async (method, path, data) => {
+    const response = await base(method, path, data);
+    if (!path.includes("/jobs?")) return response;
+    const { jobs, ...rest } = response as { jobs: object[] };
+    return {
+      ...rest,
+      jobs: jobs.map((job) => ({
+        ...job,
+        completed_at: "2026-01-01T00:00:00Z",
+      })),
+    };
+  };
+  expect((await inspectRelease(api)).status).toBe("ready");
+});
 it("読取API障害を新規公開可能と解釈しない", async () => {
   const api = vi.fn<GitHubApi>(async () => {
     throw new Error("HTTP 503");

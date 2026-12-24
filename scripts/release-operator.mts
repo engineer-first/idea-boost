@@ -121,6 +121,27 @@ async function neverReachedProduction(
   }
   return true;
 }
+/**
+ * 失敗した時刻（最後の job が終わった時刻）。run の updated_at は、約 100 日後のログの期限切れのように、
+ * 実行が終わった後も GitHub が進めるので使わない。job の時刻が読めないときだけ updated_at に倒す。
+ */
+async function failedAt(run: Run, api: GitHubApi): Promise<string> {
+  const { total_count, jobs } = z
+    .object({
+      total_count: z.number(),
+      jobs: z.array(z.object({ completed_at: z.string().nullish() })),
+    })
+    .parse(
+      await api(
+        "GET",
+        `/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100&page=1`,
+      ),
+    );
+  const times = jobs.flatMap((job) => job.completed_at ?? []).sort();
+  return total_count === jobs.length
+    ? (times.at(-1) ?? run.updated_at)
+    : run.updated_at;
+}
 const CompareCommit = z.object({
   sha: Commit,
   commit: z.object({ message: z.string() }),
@@ -325,9 +346,11 @@ export async function inspectRelease(
         unrecorded.push(run);
     } catch (error) {
       if (!(error instanceof IncompleteDeploymentError)) throw error;
+      const since = metadata[0]?.deployedAt ?? BASELINE_TIME;
       if (
         !failed &&
-        run.updated_at > (metadata[0]?.deployedAt ?? BASELINE_TIME)
+        run.updated_at > since &&
+        (await failedAt(run, api)) > since
       ) {
         // 同じ commit のままなら同じ失敗を繰り返すので止める。
         if (run.head_sha !== undefined && run.head_sha !== candidate) {
