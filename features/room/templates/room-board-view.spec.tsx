@@ -28,7 +28,7 @@ vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
 import { Toaster } from "@/components/ui/sonner";
 import { getNoteHeight } from "@/contracts/board";
 import { type BoardShape, sortBoardShapes } from "@/contracts/board-shape";
-import { defaultFlowSteps } from "@/contracts/flow-steps";
+import { defaultFlowSteps, recommendedFlowSteps } from "@/contracts/flow-steps";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import {
   buildDecision,
@@ -37,6 +37,7 @@ import {
   buildNotes,
   buildSharingState,
 } from "@/contracts/room-protocol.fixture";
+import { useFeedback } from "@/features/feedback";
 import type { Note } from "@/features/notes";
 import { buildRoomNameControls } from "../logic/room-name.fixture";
 import { stepGuideSeenStorageKey } from "../logic/step-guide-seen";
@@ -458,6 +459,11 @@ function TestBoardView(props: RoomBoardViewProps) {
   return <RoomBoardView {...props} help={props.help ?? help} />;
 }
 
+function TestBoardWithFeedback(props: RoomBoardViewProps) {
+  const feedback = useFeedback("room", vi.fn());
+  return <TestBoardView {...props} feedback={feedback} />;
+}
+
 function setup(
   overrides: Partial<Parameters<typeof RoomBoardView>[0]> = {},
   options: { showOnboarding?: boolean } = {},
@@ -560,6 +566,29 @@ describe("並べ替えたルームのボード（ADR 0045）", () => {
 
     for (const step of screen.getAllByTestId("board-location-step"))
       expect(step).toHaveTextContent("投票");
+  });
+});
+
+describe("ルームメニューのフィードバック", () => {
+  it("グループ化のある問いのフェーズの決定では、画面と同じ「2-5 問い決定」を対象にして開く", async () => {
+    const user = userEvent.setup();
+    const { props, unmount } = setup({
+      phase: {
+        kind: "step",
+        phase: 2,
+        step: 5,
+        stepKind: "decide",
+        stepId: "2-4",
+      },
+      flowSteps: recommendedFlowSteps(1),
+    });
+    unmount();
+    render(<TestBoardWithFeedback {...props} />);
+    await user.click(
+      screen.getByRole("button", { name: "ルームメニューを開く" }),
+    );
+    await user.click(screen.getByRole("button", { name: "フィードバック" }));
+    expect(screen.getByLabelText("対象")).toHaveDisplayValue("2-5 問い決定");
   });
 });
 

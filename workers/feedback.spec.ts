@@ -137,6 +137,21 @@ describe("任意の意見", () => {
         .status,
     ).toBe(200);
   });
+  it("問いのグループ化を対象にした意見を受け付け、その対象で絞り込める", async () => {
+    const { roomId } = await createRoomAs(owner);
+    const path = `/api/rooms/${roomId}/feedback`;
+    const body = input({ target: "xgroup2" });
+    expect((await call(path, outsider, body)).status).toBe(404);
+    expect((await call(path, owner, body)).status).toBe(200);
+    await grant(outsider, "feedback:read");
+    const idsOf = async (target: string) => {
+      const res = await call(`/api/feedback?target=${target}`, outsider);
+      const data = await res.json<{ items: { id: string }[] }>();
+      return data.items.map((item) => item.id);
+    };
+    expect(await idsOf("xgroup2")).toContain(body.id);
+    expect(await idsOf("2-3")).not.toContain(body.id);
+  });
   it("別ルームに受付IDを流用できず、解散後も既存投稿は残るが新規投稿は拒否する", async () => {
     const first = await createRoomAs(owner);
     const second = await createRoomAs(outsider);
