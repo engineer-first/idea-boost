@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
@@ -376,4 +377,79 @@ it("通信に失敗したときは、絞り込みと更新を今までどおり�
   await screen.findByText("意見を取得できませんでした。再試行してください。");
   expect(screen.getByLabelText("種類で絞る")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "更新" })).toBeInTheDocument();
+});
+
+it("共有成果への道は押さずに見え、ルームID・受付ID・期限は「…」から開く", async () => {
+  server.use(
+    http.get("/api/feedback", () =>
+      HttpResponse.json({
+        items: [record],
+        nextCursor: null,
+        canReadOutcomes: true,
+      }),
+    ),
+  );
+  render(<FeedbackList />);
+  await screen.findByText(record.body);
+  expect(screen.getByRole("link", { name: "共有成果を見る" })).toHaveAttribute(
+    "href",
+    `/shared-outcomes?roomId=${record.roomId}`,
+  );
+  expect(screen.queryByText(`受付ID：${record.id}`)).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "ルームID・受付ID・期限" }),
+  );
+  expect(screen.getByText(`ルームID：${record.roomId}`)).toBeInTheDocument();
+  expect(screen.getByText(`受付ID：${record.id}`)).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      `期限：${new Date(record.expiresAt).toLocaleString("ja-JP")}`,
+    ),
+  ).toBeInTheDocument();
+});
+
+it("同じ日の意見を 1 つの日付にまとめ、届いた順のまま日ごとに分ける", async () => {
+  const at = (day: number, hour: number) =>
+    new Date(2026, 11, day, hour).getTime();
+  const expiresAt = Date.now() + 100000;
+  server.use(
+    http.get("/api/feedback", () =>
+      HttpResponse.json({
+        items: [
+          { ...record, body: "24日の夕方", createdAt: at(24, 17), expiresAt },
+          {
+            ...record,
+            id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            body: "24日の朝",
+            createdAt: at(24, 9),
+            expiresAt,
+          },
+          {
+            ...record,
+            id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            body: "23日の夜",
+            createdAt: at(23, 21),
+            expiresAt,
+          },
+        ],
+        nextCursor: null,
+        canReadOutcomes: false,
+      }),
+    ),
+  );
+  render(<FeedbackList />);
+  const newest = await screen.findByRole("region", { name: "12/24(木)" });
+  expect(
+    within(newest)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual([
+    expect.stringContaining("24日の夕方"),
+    expect.stringContaining("24日の朝"),
+  ]);
+  expect(
+    within(screen.getByRole("region", { name: "12/23(水)" })).getByText(
+      "23日の夜",
+    ),
+  ).toBeInTheDocument();
 });

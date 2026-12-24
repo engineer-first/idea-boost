@@ -99,3 +99,26 @@ test.each(widths(390, 1440))(
     expect(await page.locator("main li").count()).toBe(2);
   },
 );
+
+test.each(widths(390, 1440))(
+  "%ipxで意見の画面へTabで入り、PageDownで流して読める",
+  async (width) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(
+      `${origin}/iframe.html?id=feedback-feedbacklistview--many-days&viewMode=story`,
+    );
+    const main = page.getByRole("main", { name: "利用者の意見" });
+    await main.waitFor();
+    await page.keyboard.press("Tab");
+    expect(
+      await main.evaluate((element) => element === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press("PageDown");
+    await expect
+      .poll(() => main.evaluate((e) => e.scrollTop))
+      .toBeGreaterThan(200);
+    expect(await main.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
+      true,
+    );
+  },
+);

@@ -30,6 +30,26 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const List: Story = {};
+// 画面の高さに収まらない件数を、日ごとのまとまりで流して読む。
+export const ManyDays: Story = {
+  args: {
+    items: Array.from({ length: 24 }, (_, index) =>
+      buildFeedback({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(index).padStart(12, "0")}`,
+        target: index % 2 ? "3-1" : "app",
+        rating: index % 2 ? null : 4,
+        createdAt: Date.UTC(2026, 9, 24 - Math.floor(index / 3), 2),
+      }),
+    ),
+  },
+  decorators: [
+    (StoryView) => (
+      <div className="flex h-dvh flex-col">
+        <StoryView />
+      </div>
+    ),
+  ],
+};
 export const Unclear: Story = {
   args: {
     items: [
