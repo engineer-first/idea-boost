@@ -800,3 +800,119 @@ describe("本番を変えた失敗の後に直しが入った Deploy と次の�
     );
   });
 });
+
+// 履歴の途中（端でない所）の 1 件だけがおかしいときも、応答の届く順に関係なく見つける。
+describe("たくさんの過去の Deploy を同時に確かめる", () => {
+  const broken = 1015;
+  function historyServer(
+    kind: "ok" | "health-failure" | "unrecorded" | "unfinished" | "api-error",
+  ) {
+    const { api: base } = server();
+    const time = (id: number, minute: string) =>
+      `2026-10-${String(id - 1000).padStart(2, "0")}T03:${minute}:00Z`;
+    // GitHub と同じく新しい順。
+    const runs = Array.from({ length: 30 }, (_, i) => 1030 - i).map((id) => ({
+      id,
+      run_attempt: 1,
+      status:
+        kind === "unfinished" && id === broken ? "in_progress" : "completed",
+      updated_at: time(id, "10"),
+      head_sha: "b".repeat(40),
+      path: ".github/workflows/deploy.yml",
+      event: "push",
+      head_branch: "release",
+    }));
+    // 途中の run が本番を変えて落ち、その後の便は全部 gate で止まった（記録が無い）履歴。
+    const recorded = runs.filter(({ id }) =>
+      kind === "health-failure"
+        ? id < broken
+        : !(kind === "unrecorded" && id === broken),
+    );
+    const reading = { now: 0, max: 0 };
+    const api = vi.fn<GitHubApi>(async (method, path, data) => {
+      if (path.startsWith("/actions/workflows/deploy.yml/runs?"))
+        return { workflow_runs: runs };
+      if (path.startsWith("/actions/workflows/")) return { workflow_runs: [] };
+      if (path.startsWith("/releases?"))
+        return recorded.map(({ id }) => {
+          const tag = `prod-actions-${id}-1`;
+          const metadata = {
+            tag,
+            commit: "b".repeat(40),
+            previousCommit: BASELINE_COMMIT,
+            deployedAt: time(id, "05"),
+          };
+          return {
+            tag_name: tag,
+            body: `<!-- release-history ${JSON.stringify(metadata)} -->`,
+            draft: false,
+            prerelease: false,
+            html_url: "https://github.com/engineer-first/idea-boost/releases",
+          };
+        });
+      const id = Number(path.match(/^\/actions\/runs\/(\d+)\//)?.[1]);
+      if (!id) return base(method, path, data);
+      reading.now++;
+      reading.max = Math.max(reading.max, reading.now);
+      // run ごとに遅さを変え、届く順を一覧の順と入れ替える。
+      await new Promise((resolve) => setTimeout(resolve, (id - 1000) % 7));
+      reading.now--;
+      if (kind === "api-error" && id === broken) throw new Error("HTTP 502");
+      if (!path.includes("/jobs?")) return runs.find((run) => run.id === id);
+      return {
+        total_count: 4,
+        jobs: ["gate", "deploy-api", "deploy-app", "health-check"].map(
+          (name) => ({
+            name,
+            conclusion:
+              kind !== "health-failure" || id < broken
+                ? "success"
+                : id === broken
+                  ? name === "health-check"
+                    ? "failure"
+                    : "success"
+                  : name === "gate"
+                    ? "failure"
+                    : "skipped",
+            completed_at: time(id, "05"),
+          }),
+        ),
+      };
+    });
+    return { api, reading };
+  }
+  it("全部が記録済みなら通し、run ごとの確認は減らさず、同時に読む数は上限までにする", async () => {
+    const { api, reading } = historyServer("ok");
+    expect((await inspectRelease(api)).status).toBe("ready");
+    const paths = api.mock.calls
+      .map(([, path]) => path)
+      .filter((path) => path.startsWith("/actions/runs/"));
+    expect(paths).toHaveLength(60);
+    expect(new Set(paths).size).toBe(60);
+    expect(reading.max).toBe(8);
+  });
+  it("途中の 1 件が本番を変えて落ちていれば、後の便が gate で止まっていても、その run で止める", async () => {
+    const result = await inspectRelease(historyServer("health-failure").api);
+    expect(result.status).toBe("deployment-failed");
+    expect(result.run?.id).toBe(broken);
+    expect(result.stoppedBeforeProduction?.id).toBe(1030);
+  });
+  it("途中の 1 件が記録の欠けなら、その run を記録の回復へ送る", async () => {
+    const result = await inspectRelease(historyServer("unrecorded").api);
+    expect(result.status).toBe("retry-record");
+    expect(result.run?.id).toBe(broken);
+  });
+  it("途中の 1 件が終わっていなければ、その run を待つ", async () => {
+    const result = await inspectRelease(historyServer("unfinished").api);
+    expect(result.status).toBe("running");
+    expect(result.run?.id).toBe(broken);
+  });
+  it("途中の 1 件を読めなければ、残りを読まずに全体を失敗にする", async () => {
+    const { api } = historyServer("api-error");
+    await expect(inspectRelease(api)).rejects.toThrow("HTTP 502");
+    const calls = api.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(api.mock.calls.length).toBeLessThanOrEqual(calls + 8);
+    expect(calls).toBeLessThan(60);
+  });
+});

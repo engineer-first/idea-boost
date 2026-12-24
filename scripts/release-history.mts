@@ -1,6 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { z } from "zod";
 
 export const REPOSITORY = "engineer-first/idea-boost";
@@ -628,12 +629,15 @@ export const githubApi: GitHubApi = async (method, path, data) => {
       `repos/${REPOSITORY}${path}`,
     ];
     if (data) args.push("--input", "-");
-    const output = execFileSync("gh", args, {
+    // 同期で待つと、呼び出し側が同時に読もうとしても 1 件ずつになる。
+    const running = promisify(execFile)("gh", args, {
       encoding: "utf8",
       maxBuffer: 8 * 1024 * 1024,
-      input: data ? JSON.stringify(data) : undefined,
-      stdio: ["pipe", "pipe", "pipe"],
     });
+    // gh が先に終わったときの書き込みエラーで落とさない。失敗は終了コードで分かる。
+    running.child.stdin?.on("error", () => {});
+    running.child.stdin?.end(data ? JSON.stringify(data) : undefined);
+    const output = (await running).stdout;
     return output.trim() ? JSON.parse(output) : null;
   } catch (error) {
     const stderr =

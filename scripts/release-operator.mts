@@ -32,6 +32,29 @@ const Run = z.object({
   html_url: z.string().optional(),
 });
 type Run = z.infer<typeof Run>;
+/** GitHub の同時 100 の制限に余裕を残す数。1 分 900 回の制限は、合計が数百回のうちは届かない。 */
+const CONCURRENT_READS = 8;
+/** 読み取りを同時に進め、結果は元の順で返す。1 件でも失敗したら残りを始めず、全体を失敗にする。 */
+async function readAll<T, R>(
+  items: T[],
+  read: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      try {
+        results[index] = await read(items[index]);
+      } catch (error) {
+        next = items.length;
+        throw error;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: CONCURRENT_READS }, worker));
+  return results;
+}
 const Pull = z.object({
   number: z.number().int().positive(),
   title: z.string(),
@@ -176,8 +199,8 @@ async function mergedPulls(
   commits: { sha: string }[],
   api: GitHubApi,
 ): Promise<z.infer<typeof Pull>[]> {
-  const prs = new Map<number, z.infer<typeof Pull>>();
-  for (const commit of commits) {
+  const pulls = await readAll(commits, async (commit) => {
+    const found: z.infer<typeof Pull>[] = [];
     for (let page = 1; ; page++) {
       const batch = z
         .array(Pull)
@@ -187,11 +210,13 @@ async function mergedPulls(
             `/commits/${commit.sha}/pulls?per_page=100&page=${page}`,
           ),
         );
-      for (const pr of batch)
-        if (pr.merged_at && pr.base.ref === "develop") prs.set(pr.number, pr);
-      if (batch.length < 100) break;
+      found.push(...batch);
+      if (batch.length < 100) return found;
     }
-  }
+  });
+  const prs = new Map<number, z.infer<typeof Pull>>();
+  for (const pr of pulls.flat())
+    if (pr.merged_at && pr.base.ref === "develop") prs.set(pr.number, pr);
   return [...prs.values()].sort((a, b) => a.number - b.number);
 }
 /**
@@ -331,9 +356,17 @@ export async function inspectRelease(
   if (abandonedRuns.length > 0) snapshot.abandonedRuns = abandonedRuns;
   const unrecorded: Run[] = [];
   let failed: Run | undefined;
-  for (const run of deployments) {
+  // 過去の Deploy を全部確かめるので、公開が増えるほど件数が増える。読むのは同時、判定は元の順。
+  const inspected = await readAll(deployments, (run) =>
+    inspectDeployment(run.id, run.run_attempt, api).catch((error: unknown) => {
+      if (error instanceof IncompleteDeploymentError) return error;
+      throw error;
+    }),
+  );
+  for (const [index, run] of deployments.entries()) {
     try {
-      const evidence = await inspectDeployment(run.id, run.run_attempt, api);
+      const evidence = inspected[index];
+      if (evidence instanceof IncompleteDeploymentError) throw evidence;
       if (evidence.deployedAt <= BASELINE_TIME) continue;
       if (
         !metadata.some(
