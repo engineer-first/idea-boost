@@ -58,7 +58,20 @@ import { useTouchExtras } from "./use-touch-extras";
 
 type Rect = { x: number; y: number; width: number; height: number };
 
-const NO_OBSTACLES: Rect[] = [];
+type GraphObstacle = Rect & { id: string };
+const NO_OBSTACLES: GraphObstacle[] = [];
+
+/** 直している画面案は見込みより背が高いので、物を置くときは盤面のカードの今の背も測る。 */
+export const measureGraphCards = (cards: readonly GraphObstacle[]) =>
+  cards.map((box) => ({
+    ...box,
+    height: Math.max(
+      box.height,
+      document.querySelector<HTMLElement>(
+        `[data-board-pick="${CSS.escape(`graph:${box.id}`)}"]`,
+      )?.offsetHeight ?? 0,
+    ),
+  }));
 const NO_AREAS = { mockup: NO_OBSTACLES, ai: NO_OBSTACLES };
 const NO_CARDS: never[] = [];
 
@@ -123,7 +136,7 @@ export type ContinuationGraph = {
     node: ReactNode;
   } | null;
   /** 画面や PRD の札を置くときに避ける、カードの枠。 */
-  obstacles: Rect[];
+  obstacles: GraphObstacle[];
   /** 右下の地図の区画。成果に足した画面のカードと、それ以外（AI と PRD）のカードの枠。 */
   areas: { mockup: Rect[]; ai: Rect[] };
   /** 選んでいるカード。範囲選択・札の × から差し替える。 */
@@ -333,18 +346,6 @@ export function useContinuationGraph({
     });
   const graphBoxes = boxesOf(selected);
 
-  // 直している画面案は見込みより背が高いので、置くときは今の背も測る。
-  const measuredCards = () =>
-    obstacles.map((box) => ({
-      ...box,
-      height: Math.max(
-        box.height,
-        document.querySelector<HTMLElement>(
-          `[data-board-pick="${CSS.escape(`graph:${box.id}`)}"]`,
-        )?.offsetHeight ?? 0,
-      ),
-    }));
-
   function besideReserved(
     spot: { x: number; y: number },
     taken: readonly Rect[],
@@ -399,7 +400,7 @@ export function useContinuationGraph({
       if (kind === "prompt") askAi(id);
       if (layout) {
         // 盤面では、頼んだカードの右に置く。元の成果の並びは /graph の置き方のまま変えない。
-        const taken = measuredCards();
+        const taken = measureGraphCards(obstacles);
         const spot = placeGraphChildOnBoard(
           parents.flatMap((parent) => {
             const point = placed.get(parent);
@@ -446,7 +447,7 @@ export function useContinuationGraph({
       void captureAnalyticsEvent("touch_screen_asked", {
         via: asked ? "listening" : signedIn ? "link" : "sign-in",
       });
-    const taken = [...measuredCards(), ...others.obstacles];
+    const taken = [...measureGraphCards(obstacles), ...others.obstacles];
     const height = fromIdea ? TOUCH_CARD_HEIGHT : GRAPH_CARD_HEIGHT;
     const spot = placeAskCard([...graphBoxes, ...others.boxes], taken, height);
     const clear = besideReserved(spot, taken, height);

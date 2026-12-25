@@ -251,6 +251,9 @@ describe("ContinuationGraphLayer", () => {
     const other = within(list).getByRole("button", { name: /2 案を比べて/ });
     act(() => other.focus());
     expect(front()).toEqual([other.closest("li")]);
+    // 手前に出したカードが下の物を隠したままにならないよう、外を押したら戻す。
+    fireEvent.pointerDown(document.body);
+    expect(front()).toEqual([]);
     fireEvent.pointerDown(heading, { pointerId: 1, clientX: 0, clientY: 0 });
     fireEvent.pointerMove(heading, { pointerId: 1, clientX: 80, clientY: 0 });
     fireEvent.pointerUp(heading, { pointerId: 1, clientX: 80, clientY: 0 });

@@ -6,11 +6,14 @@ import {
   GRAPH_FIXTURE_IDS as ids,
   mockupGraphResponseFixture,
 } from "@/contracts/outcome-graph.fixture";
+import { touchPagesFixture } from "@/contracts/touch-screen.fixture";
+import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import {
   graphBoardLayout,
   graphPositionMap,
 } from "../logic/continuation-graph-layout";
 import { pathOf } from "../logic/outcome-graph-layout";
+import type { TouchScreenControls } from "../logic/use-touch-screens";
 import { ContinuationGraphLayer } from "./continuation-graph-layer";
 
 const continuation: RoomContinuation = {
@@ -84,4 +87,55 @@ export const Mockups: Story = {
     graph: mockupGraphResponseFixture(),
     imageSrcOf: () => MOCKUP_IMAGE,
   },
+};
+
+// 直していて、置いたときの見込みより背の伸びた画面案。
+const tallPages = touchPagesFixture();
+tallPages[0]?.parts.push({
+  id: "n1",
+  kind: "body",
+  text: "近くの店だけを出すので、迷わずに決められます。",
+});
+const tallControls: TouchScreenControls = {
+  pages: tallPages,
+  sharedPages: () => tallPages,
+  writing: [],
+  refused: [],
+  canUndo: false,
+  edit: () => true,
+  focusText: fn(),
+  typeText: fn(),
+  blurText: fn(),
+  resolveText: fn(),
+  undo: fn(),
+};
+
+/** 背の伸びた画面案は下のカードに重なる。触ったカードが手前に出て、外を押すと戻る。右は隣に置いた付箋。 */
+export const Overlapped: Story = {
+  name: "背が伸びて重なった画面案",
+  args: {
+    positions: graphPositionMap([
+      { cardId: ids.mvpOne, x: 0, y: 600 },
+      { cardId: ids.mvpThree, x: 0, y: 1080 },
+      { cardId: ids.pain, x: 720, y: 600 },
+      { cardId: ids.mockup, x: 720, y: 900 },
+      { cardId: ids.merge, x: 720, y: 1200 },
+    ]),
+    touchScreenOf: (id) => (id === ids.mvpOne ? tallControls : null),
+    touchExtrasOf: () => ({
+      ai: { pending: [], last: null, url: null, ask: () => true },
+      onAddToPrd: async () => "added" as const,
+    }),
+  },
+  render: (args) => (
+    <>
+      <ContinuationGraphLayer {...args} />
+      <div
+        className="absolute top-[600px] left-[290px] z-1 h-[600px] w-[200px] rounded-note p-4"
+        style={{ background: NOTE_COLOR_STYLES.yellow.backgroundColor }}
+      >
+        隣の付箋
+      </div>
+    </>
+  ),
 };

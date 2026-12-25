@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -128,7 +129,17 @@ export function ContinuationGraphLayer({
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   // 触れる画面案は直す間に背が伸びて下のカードに重なるので、最後に触ったカードを手前に出す。
+  // カードの外を押したら、隠れた物に手が届くよう元の重なりに戻す。
   const [frontId, setFrontId] = useState<string | null>(null);
+  const frontRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (frontId === null) return;
+    const release = (event: globalThis.PointerEvent) => {
+      if (!frontRef.current?.contains(event.target as Node)) setFrontId(null);
+    };
+    document.addEventListener("pointerdown", release, true);
+    return () => document.removeEventListener("pointerdown", release, true);
+  }, [frontId]);
   // 引きずった後に届くクリックで、カードを選ばない。
   const suppressClick = useRef<string | null>(null);
 
@@ -276,12 +287,7 @@ export function ContinuationGraphLayer({
   return (
     <>
       {edgeHost ? createPortal(lines, edgeHost) : lines}
-      {/* 手前に出すのはカード同士の間だけ。引きずっている間は、付箋などより手前に出す。 */}
-      <ul
-        aria-label={t("title")}
-        data-graph-keep=""
-        className={cn(!drag?.moved && "isolate")}
-      >
+      <ul aria-label={t("title")} data-graph-keep="">
         {graph.cards.map((card, index) => {
           const point = placed.get(card.id) ?? layout.origin;
           const isSelected = selected.includes(card.id);
@@ -322,10 +328,12 @@ export function ContinuationGraphLayer({
               key={card.id}
               className={cn(
                 "absolute",
-                frontId === card.id && "z-1",
+                // 部品の操作の帯はカードの外へ出るので、出ている間は隣の付箋や画像よりも手前にする。
+                frontId === card.id && "z-1 has-[[role=toolbar]]:z-10",
                 drag?.moved && drag.id === card.id && "z-10",
               )}
               style={{ left: point.x, top: point.y }}
+              ref={frontId === card.id ? frontRef : undefined}
               onPointerDownCapture={() => setFrontId(card.id)}
               onFocusCapture={() => setFrontId(card.id)}
             >
