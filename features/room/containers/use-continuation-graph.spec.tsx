@@ -612,13 +612,17 @@ function aiOf(listening: boolean, pending = false) {
     },
   };
 }
-async function askFromIdea(listening: boolean, obstacles: Rect[] = []) {
+async function askFromIdea(
+  listening: boolean,
+  obstacles: Rect[] = [],
+  box: Rect = { x: 0, y: 0, width: 200, height: 160 },
+) {
   const ai = aiOf(listening);
   const result = setup({
     ai,
     others: othersOf({
       chips: [{ key: "decision:3", label: "アイデア" }],
-      boxes: [{ x: 0, y: 0, width: 200, height: 160 }],
+      boxes: [box],
       anchors: ["decision:3"],
       obstacles,
     }),
@@ -652,6 +656,23 @@ it("待ち受けていなければ依頼を送らず、今までの Claude の�
   expect(
     await screen.findByRole("link", { name: /自分の Claude で実行/ }),
   ).toBeVisible();
+});
+
+it("直していて背の伸びたカードがあれば、その今の背を空けて置く", async () => {
+  const height = vi
+    .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+    .mockImplementation(function (this: HTMLElement) {
+      return this.dataset.boardPick?.startsWith("graph:") ? 900 : 0;
+    });
+  try {
+    // 右どなりの (800, 1400) に、もうカードがある。
+    const box = { x: 520, y: 1400, width: 200, height: 160 };
+    const { onMove } = await askFromIdea(false, [], box);
+    expect(onMove.mock.calls[0]?.[1]).toBe(800);
+    expect(onMove.mock.calls[0]?.[2]).toBeGreaterThanOrEqual(1400 + 900);
+  } finally {
+    height.mockRestore();
+  }
 });
 
 it("画面案を企画書に入れ、結果を出す。計測には画面の中の文を渡さない", async () => {

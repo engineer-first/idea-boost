@@ -330,13 +330,17 @@ describe("自分の AI の直し", () => {
   const note = { id: "n1", kind: "body" as const, text: "足した文" };
 
   it("「元に戻す」で前の形に戻り、その後に人が直した文だけは残す。同じ知らせが 2 度来ても 1 回分", () => {
-    const { controls, receive, other, text, save } = setup();
+    const { controls, receive, other, text, save, send } = setup();
     other("c1.o1", "肉");
     other("h1", "気分は？");
     receive({ type: "card-requests:updated", requests: [answered] });
     receive({ type: "card-requests:updated", requests: [answered] });
     other("h1", "人が直した");
     act(() => controls().undo());
+    // 依頼の ID で送り、読み直した後にもう一度戻せる物として届かないようにする。
+    expect(send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operationId: answered.id }),
+    );
     save();
     expect(text("c1.o1")).toBe("がっつり");
     expect(text("h1")).toBe("人が直した");

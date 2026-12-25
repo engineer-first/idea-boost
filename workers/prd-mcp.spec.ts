@@ -1605,6 +1605,27 @@ describe("カードと触れる画面案の依頼（ADR 0075）", () => {
       again.close();
       expect(snapshot.cardRequests).toEqual([]);
 
+      // 一度戻した直しは、読み直した後にもう一度戻す物として届かない。ほかの人が同じ ID で送っても消えない。
+      const undoAs = async (from: typeof peer, text: string) => {
+        from.ws.send(
+          JSON.stringify({
+            type: "touch-screen:edit",
+            operationId: requestId,
+            cardId,
+            ops: [{ op: "set", key: "c1.o2", text }],
+          }),
+        );
+        await nextOfType(from, "touch-screen:updated");
+        const reader = await connectRoomAs(host, continuationId);
+        const read = (await nextOfType(reader, "snapshot")) as {
+          cardRequests?: { id: string; undo?: unknown[] }[];
+        };
+        reader.close();
+        return read.cardRequests?.find((item) => item.id === requestId)?.undo;
+      };
+      expect(await undoAs(peer, "ほかの人")).toHaveLength(2);
+      expect(await undoAs(socket, "軽め")).toEqual([]);
+
       const child = await placeCard(room.roomId, false, cardId);
       const context = await tool(token, "get_card_context", {
         roomId: room.roomId,

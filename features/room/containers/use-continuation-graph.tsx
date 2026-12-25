@@ -432,7 +432,20 @@ export function useContinuationGraph({
       void captureAnalyticsEvent("touch_screen_asked", {
         via: asked ? "listening" : signedIn ? "link" : "sign-in",
       });
-    const taken = [...obstacles, ...others.obstacles];
+    // 直している画面案は見込みより背が高いので、置くときは今の背も測る。
+    const taken = [
+      ...[...placed].map(([cardId, point]) => ({
+        ...point,
+        width: GRAPH_CARD_WIDTH,
+        height: Math.max(
+          heightOf(cardId),
+          document.querySelector<HTMLElement>(
+            `[data-board-pick="${CSS.escape(`graph:${cardId}`)}"]`,
+          )?.offsetHeight ?? 0,
+        ),
+      })),
+      ...others.obstacles,
+    ];
     const height = fromIdea ? TOUCH_CARD_HEIGHT : GRAPH_CARD_HEIGHT;
     const spot = placeAskCard([...graphBoxes, ...others.boxes], taken, height);
     const clear = besideReserved(spot, taken, height);

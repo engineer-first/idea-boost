@@ -127,6 +127,8 @@ export function ContinuationGraphLayer({
   const labelOf = useGraphCardLabel();
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  // 触れる画面案は直す間に背が伸びて下のカードに重なるので、最後に触ったカードを手前に出す。
+  const [frontId, setFrontId] = useState<string | null>(null);
   // 引きずった後に届くクリックで、カードを選ばない。
   const suppressClick = useRef<string | null>(null);
 
@@ -315,9 +317,12 @@ export function ContinuationGraphLayer({
               key={card.id}
               className={cn(
                 "absolute",
+                frontId === card.id && "z-1",
                 drag?.moved && drag.id === card.id && "z-10",
               )}
               style={{ left: point.x, top: point.y }}
+              onPointerDownCapture={() => setFrontId(card.id)}
+              onFocusCapture={() => setFrontId(card.id)}
             >
               {touch ? (
                 <TouchScreenGraphCard

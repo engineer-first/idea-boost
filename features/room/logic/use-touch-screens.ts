@@ -240,7 +240,10 @@ export function useTouchScreens({
       const pages = touchPagesOf(latest.current, cardId);
       const result = pages ? applyTouchOps(pages, ops) : null;
       if (!link.current.connected || !result) return false;
-      const operationId = crypto.randomUUID();
+      // AI の直しを戻すときは依頼の ID で送る。サーバーが戻し済みと分かり、読み直した後にもう一度戻せる物にしない。
+      const operationId = undone?.partial
+        ? undone.operationId
+        : crypto.randomUUID();
       if (
         !link.current.send({
           type: "touch-screen:edit",
