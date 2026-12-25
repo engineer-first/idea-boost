@@ -294,6 +294,7 @@ export function useContinuationGraph({
     () =>
       [...placed].map(([id, point]) => ({
         ...point,
+        id,
         width: GRAPH_CARD_WIDTH,
         height: heightOf(id),
       })),
@@ -331,6 +332,18 @@ export function useContinuationGraph({
         : [];
     });
   const graphBoxes = boxesOf(selected);
+
+  // 直している画面案は見込みより背が高いので、置くときは今の背も測る。
+  const measuredCards = () =>
+    obstacles.map((box) => ({
+      ...box,
+      height: Math.max(
+        box.height,
+        document.querySelector<HTMLElement>(
+          `[data-board-pick="${CSS.escape(`graph:${box.id}`)}"]`,
+        )?.offsetHeight ?? 0,
+      ),
+    }));
 
   function besideReserved(
     spot: { x: number; y: number },
@@ -386,15 +399,16 @@ export function useContinuationGraph({
       if (kind === "prompt") askAi(id);
       if (layout) {
         // 盤面では、頼んだカードの右に置く。元の成果の並びは /graph の置き方のまま変えない。
+        const taken = measuredCards();
         const spot = placeGraphChildOnBoard(
           parents.flatMap((parent) => {
             const point = placed.get(parent);
             return point ? [point] : [];
           }),
-          obstacles,
+          taken,
           layout,
         );
-        const clear = besideReserved(spot, obstacles);
+        const clear = besideReserved(spot, taken);
         onMove(id, clear.x, clear.y);
       }
       setPlacedHere((current) => [...current, id]);
@@ -432,20 +446,7 @@ export function useContinuationGraph({
       void captureAnalyticsEvent("touch_screen_asked", {
         via: asked ? "listening" : signedIn ? "link" : "sign-in",
       });
-    // 直している画面案は見込みより背が高いので、置くときは今の背も測る。
-    const taken = [
-      ...[...placed].map(([cardId, point]) => ({
-        ...point,
-        width: GRAPH_CARD_WIDTH,
-        height: Math.max(
-          heightOf(cardId),
-          document.querySelector<HTMLElement>(
-            `[data-board-pick="${CSS.escape(`graph:${cardId}`)}"]`,
-          )?.offsetHeight ?? 0,
-        ),
-      })),
-      ...others.obstacles,
-    ];
+    const taken = [...measuredCards(), ...others.obstacles];
     const height = fromIdea ? TOUCH_CARD_HEIGHT : GRAPH_CARD_HEIGHT;
     const spot = placeAskCard([...graphBoxes, ...others.boxes], taken, height);
     const clear = besideReserved(spot, taken, height);

@@ -1606,16 +1606,21 @@ describe("カードと触れる画面案の依頼（ADR 0075）", () => {
       expect(snapshot.cardRequests).toEqual([]);
 
       // 一度戻した直しは、読み直した後にもう一度戻す物として届かない。ほかの人が同じ ID で送っても消えない。
-      const undoAs = async (from: typeof peer, text: string) => {
+      const undoAs = async (
+        from: typeof peer,
+        text: string,
+        key = "c1.o2",
+        reply: "touch-screen:updated" | "error" = "touch-screen:updated",
+      ) => {
         from.ws.send(
           JSON.stringify({
             type: "touch-screen:edit",
             operationId: requestId,
             cardId,
-            ops: [{ op: "set", key: "c1.o2", text }],
+            ops: [{ op: "set", key, text }],
           }),
         );
-        await nextOfType(from, "touch-screen:updated");
+        await nextOfType(from, reply);
         const reader = await connectRoomAs(host, continuationId);
         const read = (await nextOfType(reader, "snapshot")) as {
           cardRequests?: { id: string; undo?: unknown[] }[];
@@ -1624,7 +1629,12 @@ describe("カードと触れる画面案の依頼（ADR 0075）", () => {
         return read.cardRequests?.find((item) => item.id === requestId)?.undo;
       };
       expect(await undoAs(peer, "ほかの人")).toHaveLength(2);
+      // 断られた直しでは、戻し済みにしない。
+      expect(await undoAs(socket, "軽め", "gone", "error")).toHaveLength(2);
       expect(await undoAs(socket, "軽め")).toEqual([]);
+      // 本人のほかのタブにも、戻し済みと届く。
+      mine = await nextOfType(socket, "card-requests:updated");
+      expect(mine.requests[0]).toMatchObject({ id: requestId, undo: [] });
 
       const child = await placeCard(room.roomId, false, cardId);
       const context = await tool(token, "get_card_context", {

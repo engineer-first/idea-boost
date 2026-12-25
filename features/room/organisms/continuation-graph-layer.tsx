@@ -276,7 +276,12 @@ export function ContinuationGraphLayer({
   return (
     <>
       {edgeHost ? createPortal(lines, edgeHost) : lines}
-      <ul aria-label={t("title")} data-graph-keep="">
+      {/* 手前に出すのはカード同士の間だけ。引きずっている間は、付箋などより手前に出す。 */}
+      <ul
+        aria-label={t("title")}
+        data-graph-keep=""
+        className={cn(!drag?.moved && "isolate")}
+      >
         {graph.cards.map((card, index) => {
           const point = placed.get(card.id) ?? layout.origin;
           const isSelected = selected.includes(card.id);

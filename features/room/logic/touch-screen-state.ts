@@ -68,7 +68,18 @@ function rememberAiEdits(
   state: TouchBoardState,
   requests: readonly CardRequest[],
 ): TouchBoardState {
-  let next = state;
+  // 戻し済みと届いた直しは、ほかのタブで戻した物や、返事の前に切れて履歴へ戻した物でも、もう戻せる物に残さない。
+  const used = new Set(
+    requests
+      .filter((item) => item.kind === "touch-edit" && item.undo.length === 0)
+      .map((item) => item.id),
+  );
+  let next = state.undo.some((edit) => used.has(edit.operationId))
+    ? {
+        ...state,
+        undo: state.undo.filter((edit) => !used.has(edit.operationId)),
+      }
+    : state;
   // 新しい順に届くので、古い方から入れる。
   for (const request of requests.toReversed()) {
     if (
@@ -138,7 +149,7 @@ export function receiveTouchMessage(
           screens: message.touchScreens ?? [],
           writings: message.touchWritings ?? [],
           pending: [],
-          // 返事の来なかった「元に戻す」は履歴へ戻す。届いていれば、次に当てるときに飛ばされる。
+          // 返事の来なかった「元に戻す」は履歴へ戻す。届いていれば、次に当てるときに飛ばされる（AI の直しは下で外す）。
           undo: [
             ...state.undo,
             ...state.pending.flatMap((edit) => edit.undone ?? []),

@@ -1,6 +1,12 @@
 // 続きのキャンバスに出す、元の成果の AI と PRD のカード（ADR 0059）。
 // 中身は元の成果のグラフの API で読み書きし、盤面での位置だけを続きのルームへ送る。
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import type { GraphResponse } from "@/contracts/outcome-graph";
@@ -17,6 +23,7 @@ import {
   graphPositionMap,
   placeGraphChildOnBoard,
 } from "../logic/continuation-graph-layout";
+import { GRAPH_STEP_X } from "../logic/outcome-graph-layout";
 import {
   type ContinuationGraphOptions,
   useContinuationGraph,
@@ -84,6 +91,7 @@ function setup(
     onGraphPick?: ContinuationGraphOptions["onGraphPick"];
     ai?: ContinuationGraphOptions["ai"];
     touch?: ContinuationGraphOptions["touch"];
+    positions?: { cardId: string; x: number; y: number }[];
   } = {},
 ) {
   const graph = overrides.graph ?? graphResponseFixture();
@@ -109,7 +117,9 @@ function setup(
   );
   vi.stubGlobal("fetch", fetch);
   const onMove = vi.fn();
-  const positions = [{ cardId: ids.mvpThree, x: 800, y: 1400 }];
+  const positions = overrides.positions ?? [
+    { cardId: ids.mvpThree, x: 800, y: 1400 },
+  ];
   render(
     <ContinuationGraph
       originRoomId={origin}
@@ -670,6 +680,25 @@ it("直していて背の伸びたカードがあれば、その今の背を空�
     const { onMove } = await askFromIdea(false, [], box);
     expect(onMove.mock.calls[0]?.[1]).toBe(800);
     expect(onMove.mock.calls[0]?.[2]).toBeGreaterThanOrEqual(1400 + 900);
+    cleanup();
+
+    // カードだけを選んで頼むときも同じ。
+    const only = setup({
+      positions: [
+        { cardId: ids.mvpThree, x: 800, y: 1400 },
+        { cardId: ids.merge, x: 800 + GRAPH_STEP_X, y: 1400 },
+      ],
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /3 画面で作ると/ }),
+    );
+    fireEvent.change(
+      await screen.findByRole("textbox", { name: "AI への指示" }),
+      { target: { value: "続けて" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "AI に頼む" }));
+    await vi.waitFor(() => expect(only.onMove).toHaveBeenCalledTimes(1));
+    expect(only.onMove.mock.calls[0]?.[2]).toBeGreaterThanOrEqual(1400 + 900);
   } finally {
     height.mockRestore();
   }

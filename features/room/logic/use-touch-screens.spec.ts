@@ -347,6 +347,33 @@ describe("自分の AI の直し", () => {
     expect(controls().canUndo).toBe(false);
   });
 
+  it("戻したと分かれば、返事の前に切れていても、ほかのタブでも、もう一度戻せる物に残さない", () => {
+    const { controls, receive, other, connect } = setup();
+    const used = [{ ...answered, undo: [] }];
+    const pages = applyTouchOps(touchPagesFixture(), [
+      { op: "set", key: "c1.o1", text: "肉" },
+    ])?.pages;
+    other("c1.o1", "肉");
+    receive({ type: "card-requests:updated", requests: [answered] });
+    act(() => controls().undo());
+    connect(false);
+    // 戻した後に、ほかの人がまた同じ文へ直していても。
+    receive({
+      type: "snapshot",
+      touchScreens: [{ cardId, revision: 9, pages }],
+      cardRequests: used,
+    });
+    connect(true);
+    expect(controls().canUndo).toBe(false);
+
+    const tab = setup();
+    tab.other("c1.o1", "肉");
+    tab.receive({ type: "card-requests:updated", requests: [answered] });
+    expect(tab.controls().canUndo).toBe(true);
+    tab.receive({ type: "card-requests:updated", requests: used });
+    expect(tab.controls().canUndo).toBe(false);
+  });
+
   it("入り直した後でも戻せ、足した部品も消える", () => {
     const { controls, receive } = setup();
     const pages = applyTouchOps(touchPagesFixture(), [
