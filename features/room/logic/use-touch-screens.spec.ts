@@ -330,17 +330,57 @@ describe("自分の AI の直し", () => {
   const note = { id: "n1", kind: "body" as const, text: "足した文" };
 
   it("「元に戻す」で前の形に戻り、その後に人が直した文だけは残す。同じ知らせが 2 度来ても 1 回分", () => {
-    const { controls, receive, other, text, save } = setup();
+    const { controls, receive, other, text, save, send } = setup();
     other("c1.o1", "肉");
     other("h1", "気分は？");
     receive({ type: "card-requests:updated", requests: [answered] });
     receive({ type: "card-requests:updated", requests: [answered] });
     other("h1", "人が直した");
     act(() => controls().undo());
+    // 依頼の ID で送り、読み直した後にもう一度戻せる物として届かないようにする。
+    expect(send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operationId: answered.id }),
+    );
     save();
     expect(text("c1.o1")).toBe("がっつり");
     expect(text("h1")).toBe("人が直した");
     expect(controls().canUndo).toBe(false);
+  });
+
+  it("戻したと分かれば、返事の前に切れていても、ほかのタブでも、もう一度戻せる物に残さない", () => {
+    const { controls, receive, other, connect } = setup();
+    const used = [{ ...answered, undo: [] }];
+    const pages = applyTouchOps(touchPagesFixture(), [
+      { op: "set", key: "c1.o1", text: "肉" },
+    ])?.pages;
+    other("c1.o1", "肉");
+    receive({ type: "card-requests:updated", requests: [answered] });
+    act(() => controls().undo());
+    connect(false);
+    // 戻した後に、ほかの人がまた同じ文へ直していても。
+    receive({
+      type: "snapshot",
+      touchScreens: [{ cardId, revision: 9, pages }],
+      cardRequests: used,
+    });
+    connect(true);
+    expect(controls().canUndo).toBe(false);
+
+    const tab = setup();
+    tab.other("c1.o1", "肉");
+    tab.receive({ type: "card-requests:updated", requests: [answered] });
+    expect(tab.controls().canUndo).toBe(true);
+    tab.receive({ type: "card-requests:updated", requests: used });
+    expect(tab.controls().canUndo).toBe(false);
+
+    // 2 つのタブで同時に押し、こちらの分が後から断られたときも。
+    const late = setup();
+    late.other("c1.o1", "肉");
+    late.receive({ type: "card-requests:updated", requests: [answered] });
+    act(() => late.controls().undo());
+    late.receive({ type: "card-requests:updated", requests: used });
+    late.receive({ type: "error", operationId: answered.id });
+    expect(late.controls().canUndo).toBe(false);
   });
 
   it("入り直した後でも戻せ、足した部品も消える", () => {

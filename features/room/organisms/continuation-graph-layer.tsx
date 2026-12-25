@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -127,6 +128,32 @@ export function ContinuationGraphLayer({
   const labelOf = useGraphCardLabel();
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  // 触れる画面案は直す間に背が伸びて下のカードに重なるので、最後に触ったカードを手前に出す。
+  // カードの外を押したら、隠れた物に手が届くよう元の重なりに戻す。
+  const [frontId, setFrontId] = useState<string | null>(null);
+  const frontRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (frontId === null) return;
+    const front = frontRef.current;
+    let outside = false;
+    // 書いている間は、盤面を指でずらしても隠さない。欄を離れたときに戻す。
+    const press = (event: globalThis.PointerEvent) => {
+      outside = !front?.contains(event.target as Node);
+      const writing =
+        front?.contains(document.activeElement) &&
+        document.activeElement?.matches("input, textarea");
+      if (outside && !writing) setFrontId(null);
+    };
+    const leave = () => {
+      if (outside) setFrontId(null);
+    };
+    document.addEventListener("pointerdown", press, true);
+    front?.addEventListener("focusout", leave);
+    return () => {
+      document.removeEventListener("pointerdown", press, true);
+      front?.removeEventListener("focusout", leave);
+    };
+  }, [frontId]);
   // 引きずった後に届くクリックで、カードを選ばない。
   const suppressClick = useRef<string | null>(null);
 
@@ -315,9 +342,14 @@ export function ContinuationGraphLayer({
               key={card.id}
               className={cn(
                 "absolute",
+                // 部品の操作の帯はカードの外へ出るので、出ている間は隣の付箋（重なり順は動かすたびに増える）や画像よりも手前、票の札の層より後ろにする。
+                frontId === card.id && "z-1 has-[[role=toolbar]]:z-2147480000",
                 drag?.moved && drag.id === card.id && "z-10",
               )}
               style={{ left: point.x, top: point.y }}
+              ref={frontId === card.id ? frontRef : undefined}
+              onPointerDownCapture={() => setFrontId(card.id)}
+              onFocusCapture={() => setFrontId(card.id)}
             >
               {touch ? (
                 <TouchScreenGraphCard

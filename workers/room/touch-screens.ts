@@ -168,6 +168,14 @@ export const touchScreenHandlers: MessageHandlers<
       });
       return;
     }
+    // 自分の AI の直しを戻す操作は、依頼の ID で届く。戻し済みにし、読み直した後にもう一度戻して、
+    // その間のほかの人の直しを消さないようにする。
+    const used = ctx.sql.exec(
+      "UPDATE ai_card_requests SET undo_json='[]' WHERE id=? AND user_id=? AND card_id=? AND status='answered'",
+      message.operationId,
+      ctx.userId,
+      message.cardId,
+    ).rowsWritten;
     ctx.broadcaster.broadcastGroup(
       {
         type: "touch-screen:updated",
@@ -176,6 +184,8 @@ export const touchScreenHandlers: MessageHandlers<
       },
       (viewerId) => isMember(ctx.sql, viewerId),
     );
+    // 本人のほかのタブにも、戻し済みと知らせる。
+    if (used > 0) ctx.aiRequests?.cards.send(ctx.userId);
   },
   "touch-screen:writing": (ctx, message) => {
     const { writing } = message;

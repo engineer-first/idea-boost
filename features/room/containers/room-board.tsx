@@ -227,6 +227,7 @@ import {
 } from "./use-board-ask";
 import {
   type ContinuationGraph,
+  measureGraphCards,
   useContinuationGraph,
 } from "./use-continuation-graph";
 import { useContinuationOutcome } from "./use-continuation-outcome";
@@ -1999,7 +2000,7 @@ export function RoomBoard({
       ...boardImages.images,
       ...continuationAreas,
       ...(prdCardBounds ? [prdCardBounds] : []),
-      ...graphObstacles,
+      ...measureGraphCards(graphObstacles),
       ...outcomeItemRects,
       // 次の道の札の上に、画面や PRD の札を置かない（札が隠れて押せなくなる）。
       ...pathTagRects,

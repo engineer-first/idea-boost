@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import {
@@ -244,6 +244,25 @@ describe("ContinuationGraphLayer", () => {
     fireEvent.click(inside);
     expect(props.onMove).not.toHaveBeenCalled();
     expect(props.onSelect).toHaveBeenCalledTimes(1);
+    // 直して背が伸びても操作が隠れないよう、最後に触ったカードを、重なったカードの手前に出す。
+    const front = () =>
+      [...list.children].filter((item) => item.matches(".z-1"));
+    expect(front()).toEqual([whole?.closest("li")]);
+    const other = within(list).getByRole("button", { name: /2 案を比べて/ });
+    act(() => other.focus());
+    expect(front()).toEqual([other.closest("li")]);
+    // 手前に出したカードが下の物を隠したままにならないよう、外を押したら戻す。
+    fireEvent.pointerDown(document.body);
+    expect(front()).toEqual([]);
+    // 書いている間は盤面を指でずらしても隠さず、欄を離れたら戻す。
+    const box = document.createElement("textarea");
+    other.closest("li")?.append(box);
+    act(() => box.focus());
+    fireEvent.pointerDown(document.body);
+    expect(front()).toEqual([other.closest("li")]);
+    act(() => box.blur());
+    expect(front()).toEqual([]);
+    box.remove();
     fireEvent.pointerDown(heading, { pointerId: 1, clientX: 0, clientY: 0 });
     fireEvent.pointerMove(heading, { pointerId: 1, clientX: 80, clientY: 0 });
     fireEvent.pointerUp(heading, { pointerId: 1, clientX: 80, clientY: 0 });
