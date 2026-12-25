@@ -254,6 +254,15 @@ describe("ContinuationGraphLayer", () => {
     // 手前に出したカードが下の物を隠したままにならないよう、外を押したら戻す。
     fireEvent.pointerDown(document.body);
     expect(front()).toEqual([]);
+    // 書いている間は盤面を指でずらしても隠さず、欄を離れたら戻す。
+    const box = document.createElement("textarea");
+    other.closest("li")?.append(box);
+    act(() => box.focus());
+    fireEvent.pointerDown(document.body);
+    expect(front()).toEqual([other.closest("li")]);
+    act(() => box.blur());
+    expect(front()).toEqual([]);
+    box.remove();
     fireEvent.pointerDown(heading, { pointerId: 1, clientX: 0, clientY: 0 });
     fireEvent.pointerMove(heading, { pointerId: 1, clientX: 80, clientY: 0 });
     fireEvent.pointerUp(heading, { pointerId: 1, clientX: 80, clientY: 0 });

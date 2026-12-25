@@ -131,7 +131,7 @@ export const Overlapped: Story = {
     <>
       <ContinuationGraphLayer {...args} />
       <div
-        className="absolute top-[600px] left-[290px] z-1 h-[600px] w-[200px] rounded-note p-4"
+        className="absolute top-[600px] left-[290px] z-50 h-[600px] w-[200px] rounded-note p-4"
         style={{ background: NOTE_COLOR_STYLES.yellow.backgroundColor }}
       >
         隣の付箋

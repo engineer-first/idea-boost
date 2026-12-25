@@ -74,12 +74,18 @@ function rememberAiEdits(
       .filter((item) => item.kind === "touch-edit" && item.undo.length === 0)
       .map((item) => item.id),
   );
-  let next = state.undo.some((edit) => used.has(edit.operationId))
-    ? {
-        ...state,
-        undo: state.undo.filter((edit) => !used.has(edit.operationId)),
-      }
-    : state;
+  const isUsed = (edit?: TouchEdit) => !!edit && used.has(edit.operationId);
+  let next =
+    state.undo.some(isUsed) || state.pending.some((edit) => isUsed(edit.undone))
+      ? {
+          ...state,
+          undo: state.undo.filter((edit) => !isUsed(edit)),
+          // 返事待ちの「元に戻す」が断られても、履歴へ戻さない。
+          pending: state.pending.map((edit) =>
+            isUsed(edit.undone) ? { ...edit, undone: undefined } : edit,
+          ),
+        }
+      : state;
   // 新しい順に届くので、古い方から入れる。
   for (const request of requests.toReversed()) {
     if (

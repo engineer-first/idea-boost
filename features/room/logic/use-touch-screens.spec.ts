@@ -372,6 +372,15 @@ describe("自分の AI の直し", () => {
     expect(tab.controls().canUndo).toBe(true);
     tab.receive({ type: "card-requests:updated", requests: used });
     expect(tab.controls().canUndo).toBe(false);
+
+    // 2 つのタブで同時に押し、こちらの分が後から断られたときも。
+    const late = setup();
+    late.other("c1.o1", "肉");
+    late.receive({ type: "card-requests:updated", requests: [answered] });
+    act(() => late.controls().undo());
+    late.receive({ type: "card-requests:updated", requests: used });
+    late.receive({ type: "error", operationId: answered.id });
+    expect(late.controls().canUndo).toBe(false);
   });
 
   it("入り直した後でも戻せ、足した部品も消える", () => {
