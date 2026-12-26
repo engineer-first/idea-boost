@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, Profiler, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { NoteColor } from "@/contracts/room-protocol";
@@ -2058,6 +2058,56 @@ describe("NoteCard", () => {
       fireEvent.keyDown(textarea, { key: "Enter" });
 
       expect(screen.getByRole("textbox")).toHaveValue("親へ同期する本文");
+    });
+
+    it("Enterで確定した直後の描画に、編集前の本文を挟まない", () => {
+      const vote = {
+        phase: 3 as const,
+        displayMode: "hidden" as const,
+        selectedKind: null,
+        voteRemaining: { subjective: 1, objective: 3 },
+        canVote: true,
+        pendingOperations: [],
+        onVote: vi.fn(),
+        onVoteRemove: vi.fn(),
+      };
+      const painted: string[] = [];
+      render(
+        <Profiler
+          id="note"
+          onRender={() => {
+            const body = document.querySelector("textarea");
+            if (body) painted.push(body.value);
+          }}
+        >
+          <ControlledNoteCard
+            initialNote={buildNote({ content: "編集前の本文" })}
+            vote={vote}
+            editsInPlace
+          />
+        </Profiler>,
+      );
+
+      clickNote();
+      const textarea = screen.getByRole("textbox");
+      fireEvent.change(textarea, { target: { value: "確定した本文" } });
+      painted.length = 0;
+      fireEvent.keyDown(textarea, { key: "Enter" });
+
+      expect(isEditingNote(textarea)).toBe(false);
+      expect(painted.length).toBeGreaterThan(0);
+      expect(painted).not.toContain("編集前の本文");
+    });
+
+    it("Enterで確定した本文を親が受け取らなければ、親の本文へ戻す", () => {
+      setup({ isSelected: true, editsInPlace: true, onContentChange: vi.fn() });
+
+      clickNote();
+      const textarea = screen.getByRole("textbox");
+      fireEvent.change(textarea, { target: { value: "送れなかった本文" } });
+      fireEvent.keyDown(textarea, { key: "Enter" });
+
+      expect(textarea).toHaveValue("付箋の本文");
     });
 
     it("選んだ付箋でF2を押すと編集に入る", () => {
