@@ -74,6 +74,11 @@ if (typeof Element !== "undefined") {
 }
 if (typeof window !== "undefined") {
   delete (window as Partial<Window>).matchMedia;
+  // jsdom のコマの時刻は窓を作ったときが起点で、performance.now() とずれる。ブラウザと同じく、
+  // 同じ時計の時刻を渡す。
+  const request = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) =>
+    request(() => callback(performance.now()));
 }
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
