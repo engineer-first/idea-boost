@@ -58,6 +58,10 @@ export async function playPeerDrag({ arrivals, startX, endAt }) {
   // 台本の始まりに確定させてから掴む（前の台本の終わりの位置を持ち越さない）。
   release(startX);
   await wait(400);
+  // 始まりの位置へ寄せる CSS の動きは実時間で進む。時計を手で進めるテストでも、着いてから掴む。
+  await Promise.allSettled(
+    card.getAnimations().map(({ finished }) => finished),
+  );
   operationId = crypto.randomUUID();
   preview(startX);
   await wait(150);
