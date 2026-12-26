@@ -101,14 +101,17 @@ const linear = (t: number) => t;
 describe("悪い動き方を見つけられるか", () => {
   it.each<[string, () => Motion]>([
     [
-      "#2534 より前（100ms でだんだん遅くなる）",
+      // #2534 より前の動き。
+      "100ms でだんだん遅くなりながら、最新の位置へ向かい直す",
       restarting(100, (t) => 1 - (1 - t) ** 3),
     ],
     [
-      "#2534（80ms の等速を 1 コマ先から始める）",
+      // #2534 の動き。
+      "80ms の等速を 1 コマ先から始めて、最新の位置へ向かい直す",
       restarting(80, linear, 1000 / 60),
     ],
-    ["#2538（60ms の等速で最新の位置へ向かい直す）", restarting(60, linear)],
+    // #2538 の動き。
+    ["60ms の等速で、最新の位置へ向かい直す", restarting(60, linear)],
     ["つながずに届いた位置へ飛ばす", restarting(1, linear)],
     ["300ms かけて遅れて付いてくる", restarting(300, linear)],
     ["行き過ぎて戻る", restarting(120, (t) => t + Math.sin(t * Math.PI) * 0.5)],

@@ -1,7 +1,9 @@
 // ほかの人が付箋を速く動かしたとき、見ている側でどう見えるかを数字にし、悪い見え方を見つける。
 // 相手の手の動き（台本）→ 送る間隔と回線の揺れ → 届く時刻、を決まった値で作り、見えた位置と比べる。
 // 動きの計算だけなら playMotion（Vitest）、実際の盤面なら scripts/perf/peer-motion-page.mjs で読む。
-import type { MotionPoint } from "./peer-motion";
+
+// 計測スクリプト（ブラウザの型が無い）からも読むので、peer-motion は import しない。
+type MotionPoint = { x: number; y: number };
 
 /** 手の動きが画面から読まれる間隔。送る値は最後に読まれた位置になる。 */
 const POINTER_MS = 8;

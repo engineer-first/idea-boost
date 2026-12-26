@@ -3923,6 +3923,64 @@ describe("サーバーメッセージ → 画面反映", () => {
     );
   });
 
+  it("自動で並べる部屋では、ほかの人が離した付箋を途中の位置から運ばず、すぐ並びの位置に置く", async () => {
+    const saved = (x: number, y: number, positionRevision: number) =>
+      protocolNote({
+        authorId: OTHER_USER_ID,
+        visibility: "shared",
+        x,
+        y,
+        positionRevision,
+        visibilityRevision: 0,
+      });
+    const { socket } = connectWithSnapshot([saved(100, 100, 0)], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+      boardMode: "free",
+      boardFeatures: { pen: true, autoLayout: true },
+    });
+    const card = () => screen.getByTestId(`board-note-${NOTE_ID}`);
+    const operationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+    act(() =>
+      socket.simulateServerMessage({
+        type: "notes:move-preview",
+        operationId,
+        userId: OTHER_USER_ID,
+        phaseRevision: 0,
+        sequence: 1,
+        leaseMs: 15000,
+        positions: [
+          {
+            noteId: NOTE_ID,
+            x: 160,
+            y: 130,
+            positionRevision: 0,
+            visibilityRevision: 0,
+          },
+        ],
+      }),
+    );
+    await waitFor(() =>
+      expect(card()).toHaveStyle({ left: "160px", top: "130px" }),
+    );
+    // 動かしている間は、並び替えの動きを重ねない。
+    expect(card().className).not.toMatch(/mapNote/);
+
+    act(() => {
+      socket.simulateServerMessage({
+        type: "notes:moved",
+        operationId,
+        notes: [saved(400, 300, 1)],
+        groups: [],
+        groupRevision: 0,
+      });
+      socket.simulateServerMessage({ type: "notes:move-ended", operationId });
+    });
+    expect(card()).toHaveStyle({ left: "400px", top: "300px" });
+    expect(card().className).toMatch(/mapNote/);
+  });
+
   it("移動の確定応答後は選択中でも永続順へ戻る", () => {
     const dragged = protocolNote({
       content: "移動する付箋",

@@ -94,6 +94,24 @@ describe("ほかの人のカーソルをつなぐ", () => {
     expect(motion.position("a")).toEqual({ x: 1000, y: 0 });
   });
 
+  it("相手の端末がとても重く、間が 190ms ずつ空いても、次が届く前に止まらない", () => {
+    const motion = createPeerMotion(() => {});
+    motion.aim(to(0));
+    const seen: number[] = [];
+    // 190ms ごとに 190px。間を 11 コマと端数に割る。
+    for (let i = 1; i <= 20; i += 1) {
+      for (let j = 0; j < 11; j += 1) {
+        time.frame();
+        seen.push(motion.position("a")?.x ?? Number.NaN);
+      }
+      time.wait(190 - 11 * FRAME);
+      motion.aim(to(i * 190));
+    }
+    const steps = seen.slice(1).map((x, i) => x - seen[i]);
+    // 送る間隔の見積もりが落ち着いた後半だけを見る。
+    expect(Math.min(...steps.slice(110))).toBeGreaterThan(2);
+  });
+
   it("初めての物は、届いた位置に出す", () => {
     const motion = createPeerMotion(() => {});
     motion.aim(to(100));
