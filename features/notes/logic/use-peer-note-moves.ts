@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { ProtocolNote, ServerMessage } from "@/contracts/room-protocol";
+import { createPeerMotion } from "./peer-motion";
 
 type PreviewMessage = Extract<ServerMessage, { type: "notes:move-preview" }>;
 type Preview = PreviewMessage & { expiresAt: number };
@@ -28,6 +29,8 @@ export type MovePreviewStore = {
   subscribe(listener: () => void): () => void;
   /** 本人が動かしている付箋か。それ以外の途中位置は、ほかの人が動かしている。 */
   isOwn?(noteId: string): boolean;
+  /** 次のコマで知らせる予定の本人の動きを、今知らせる（ほかの人の動きと 1 回で描くため）。 */
+  flush?(): void;
 };
 
 export const NO_POSITIONS: MovePreviewPositions = new Map();
@@ -46,46 +49,124 @@ export function applyMovePreviewPositions<
 
 const noSubscription = () => () => {};
 
-/** 動いている付箋の顔ぶれが同じで、ほかの人の位置だけが進んだか。 */
-function onlyPeersAdvanced(
-  store: MovePreviewStore,
-  before: MovePreviewPositions,
-  after: MovePreviewPositions,
-): boolean {
-  if (!store.isOwn || before.size !== after.size) return false;
-  for (const [noteId, position] of after) {
-    const previous = before.get(noteId);
-    if (!previous) return false;
-    const moved = previous.x !== position.x || previous.y !== position.y;
-    if (moved && store.isOwn(noteId)) return false;
-  }
-  return true;
-}
+type SmoothPreviews = {
+  /** 見せる位置。本人の付箋はそのまま、ほかの人の付箋はなめらかにつないだ位置。 */
+  positions: MovePreviewPositions;
+  /** ほかの人が動かしている付箋と、離された後に着くまでの付箋。 */
+  peerMovingIds: ReadonlySet<string>;
+};
+const NOT_MOVING: SmoothPreviews = {
+  positions: NO_POSITIONS,
+  peerMovingIds: new Set(),
+};
 
 /**
- * 途中位置の変化を知らせる。数人が同時に動かすと 1 コマに何度も届くので、ほかの人の位置が
- * 進んだだけなら次のコマでまとめて 1 回にする。動き始め・終わりと、本人の動きはすぐ知らせる。
+ * 移動の途中位置を、盤面に見せる位置へ直す。ほかの人の付箋は、届いた位置をカーソルと同じ計算で
+ * つなぎ、描き直しをコマに 1 回にまとめる。離された付箋も同じ速さのまま、確定の位置まで運ぶ。
+ * 本人の動きと、動き始め・終わりはすぐ知らせる。
  */
-export function subscribePerFrame(
+export function createSmoothPreviews(
   store: MovePreviewStore,
-  listener: () => void,
-): () => void {
-  let frame: number | null = null;
-  let shown = store.get();
-  const show = () => {
-    if (frame !== null) cancelAnimationFrame(frame);
-    frame = null;
-    shown = store.get();
-    listener();
+  // 離された後も運ぶか。自動で並べる部屋では、離すと並びが変わるので運ばない。
+  carryReleased: () => boolean = () => true,
+) {
+  let confirmed: MovePreviewPositions = NO_POSITIONS;
+  // ほかの人の付箋の目指す位置と、掴まれたときの確定の位置。
+  const targets = new Map<string, { x: number; y: number }>();
+  const grabbedFrom = new Map<string, { x: number; y: number } | undefined>();
+  const released = new Set<string>();
+  let shown = NOT_MOVING;
+  let ownShown: MovePreviewPositions = NO_POSITIONS;
+  const listeners = new Set<() => void>();
+
+  const forget = (id: string) => {
+    targets.delete(id);
+    grabbedFrom.delete(id);
+    released.delete(id);
   };
-  const unsubscribe = store.subscribe(() => {
-    if (onlyPeersAdvanced(store, shown, store.get()))
-      frame ??= requestAnimationFrame(show);
-    else show();
+  const show = () => {
+    const positions = new Map(ownShown);
+    for (const id of targets.keys()) {
+      const position = motion.position(id);
+      if (position) positions.set(id, position);
+    }
+    const sameIds =
+      shown.peerMovingIds.size === targets.size &&
+      [...targets.keys()].every((id) => shown.peerMovingIds.has(id));
+    if (sameIds && samePositions(shown.positions, positions)) return;
+    shown = {
+      positions,
+      peerMovingIds: sameIds ? shown.peerMovingIds : new Set(targets.keys()),
+    };
+    for (const listener of listeners) listener();
+  };
+  const motion = createPeerMotion(() => {
+    // 確定の位置を描いた後に手を離す。描く前に離すと、残りをふだんの寄せ方がゆっくり動かす。
+    for (const id of released) {
+      const [at, to] = [shown.positions.get(id), targets.get(id)];
+      if (at?.x === to?.x && at?.y === to?.y) forget(id);
+    }
+    motion.aim(targets, confirmed);
+    store.flush?.();
+    show();
   });
-  return () => {
-    unsubscribe();
-    if (frame !== null) cancelAnimationFrame(frame);
+  const receive = () => {
+    const live = store.get();
+    const before = [...targets.keys()].join();
+    const own = new Map<string, { x: number; y: number }>();
+    for (const [id, position] of live) {
+      if (store.isOwn?.(id)) {
+        own.set(id, position);
+        forget(id);
+        continue;
+      }
+      if (!targets.has(id) || released.has(id))
+        grabbedFrom.set(id, confirmed.get(id));
+      released.delete(id);
+      targets.set(id, position);
+    }
+    for (const [id, target] of targets) {
+      if (live.has(id)) continue;
+      const to = confirmed.get(id);
+      const from = grabbedFrom.get(id);
+      // 確定した移動だけを運ぶ。取り消しや、離した後の別の移動は、盤面のふだんの寄せ方に任せる。
+      const settling = released.has(id)
+        ? to?.x === target.x && to.y === target.y
+        : carryReleased() && to && (to.x !== from?.x || to.y !== from.y);
+      const at = shown.positions.get(id);
+      const arrived = at?.x === to?.x && at?.y === to?.y;
+      if (!to || !settling || arrived) forget(id);
+      else {
+        released.add(id);
+        targets.set(id, to);
+      }
+    }
+    motion.aim(targets, confirmed);
+    const ownMoved = !samePositions(ownShown, own);
+    ownShown = own;
+    if (ownMoved || before !== [...targets.keys()].join()) show();
+  };
+  return {
+    get: () => shown,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    /** 盤面が描いた確定の付箋を渡す。 */
+    confirm(notes: readonly { id: string; x: number; y: number }[]) {
+      confirmed = new Map(notes.map(({ id, x, y }) => [id, { x, y }]));
+      if (targets.size > 0) receive();
+    },
+    start() {
+      receive();
+      const unsubscribe = store.subscribe(receive);
+      return () => {
+        unsubscribe();
+        motion.stop();
+      };
+    },
   };
 }
 
@@ -98,26 +179,28 @@ export function useMovePreviewNotes<
 >(
   store: MovePreviewStore | undefined,
   notes: T[],
+  carryReleased = true,
 ): { notes: T[]; peerMovingIds: ReadonlySet<string> } {
-  const subscribe = useMemo(
+  const carryRef = useRef(carryReleased);
+  const smooth = useMemo(
     () =>
-      store
-        ? (listener: () => void) => subscribePerFrame(store, listener)
-        : noSubscription,
+      store ? createSmoothPreviews(store, () => carryRef.current) : undefined,
     [store],
   );
-  const positions = useSyncExternalStore(
-    subscribe,
-    () => store?.get() ?? NO_POSITIONS,
-    () => store?.get() ?? NO_POSITIONS,
+  useLayoutEffect(() => {
+    carryRef.current = carryReleased;
+    smooth?.confirm(notes);
+  }, [smooth, notes, carryReleased]);
+  useLayoutEffect(() => smooth?.start(), [smooth]);
+  const get = () => smooth?.get() ?? NOT_MOVING;
+  const { positions, peerMovingIds } = useSyncExternalStore(
+    smooth?.subscribe ?? noSubscription,
+    get,
+    get,
   );
   const shown = useMemo(
     () => applyMovePreviewPositions(notes, positions),
     [notes, positions],
-  );
-  const peerMovingIds = useMemo(
-    () => new Set([...positions.keys()].filter((id) => !store?.isOwn?.(id))),
-    [positions, store],
   );
   return { notes: shown, peerMovingIds };
 }

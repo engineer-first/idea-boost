@@ -29,6 +29,8 @@ function perfNoteId(index: number): string {
   return `eeeeeeee-eeee-4eee-8eee-${String(index).padStart(12, "0")}`;
 }
 
+type Note = ReturnType<typeof buildNote>;
+
 function buildPerfNotes(count: number) {
   const columns = Math.max(1, Math.ceil(Math.sqrt(count * 1.6)));
   return Array.from({ length: count }, (_, index) =>
@@ -88,6 +90,8 @@ function PerfBoard({ noteCount, phaseKey }: PerfBoardProps) {
       __ibPerf?: {
         serverMessage: (message: ServerMessage) => void;
         noteIds: string[];
+        /** 動かし終えて確定した付箋（版が進む）。 */
+        movedNote: (id: string, x: number, y: number, revision: number) => Note;
         peerId: string;
         sent: string[];
       };
@@ -95,6 +99,11 @@ function PerfBoard({ noteCount, phaseKey }: PerfBoardProps) {
     target.__ibPerf = {
       serverMessage: server.serverMessage,
       noteIds: notes.map((note) => note.id),
+      movedNote: (id, x, y, positionRevision) => {
+        const note = notes.find((note) => note.id === id);
+        if (!note) throw new Error("計測の付箋がありません。");
+        return { ...note, x, y, positionRevision };
+      },
       peerId: PREVIEW_TARGET,
       sent,
     };

@@ -109,6 +109,7 @@ curl -s -o /dev/null --http1.1 -H "Connection: Upgrade" -H "Upgrade: websocket" 
 | `crowd-note-drag` | ほかの数人が同時に付箋を動かしている間に、本人も付箋を動かす |
 | `crowd-note-type` | ほかの数人が同時に付箋を動かしている間に、本人が文を書く |
 | `follow` | ほかの人の付箋とカーソルが、本当の位置からどれだけ遅れ、速さがどれだけ揺れるか（枚数によらない） |
+| `fast-peer` | ほかの人がとても速く動かす（端から端まで・折り返し・急停止・離す）ときの遅れ・ずれ・飛び・行き過ぎ・カーソルとの距離。回線が揺れる・詰まる・相手の端末が重い場合も流す。数字の意味は `features/notes/logic/peer-motion.fixture.ts` |
 | `peer-move-while-pan` | ほかの参加者が付箋を動かし続けている（約 30 回/秒）間に、本人がパンする |
 | `peer-cursor-while-pan` | ほかの参加者がカーソルだけを動かしている（約 30 回/秒）間に、本人がパンする |
 | `pen-draw` | フリーボードのペンで 1 本線を描く（`PERF_BOARD_PHASE=free` のときだけ） |
@@ -134,6 +135,8 @@ PERF_BOARD_OUT=tmp/perf/after.json npm run perf:board  # JSON を保存する
 | `PERF_BOARD_SCENARIOS` | すべて | 測る場面（カンマ区切り） |
 | `PERF_BOARD_PHASE` | `1-3` | ステップ（`フェーズ-ステップ`）か `free`。整理は `1-3`、投票は `1-4`、2軸評価は `3-3` |
 | `PERF_BOARD_VIEWPORT` | `1440x900` | 画面の大きさ。幅 768 未満はタッチの端末として開き、`pan-drag` は背景を 1 本指でなぞる |
+| `PERF_BOARD_DIR` | `tmp/perf-storybook` | 測るビルドの場所。直す前のビルドを取っておき、`PERF_BOARD_SKIP_BUILD=1` と一緒に使って交互に測る |
+| `PERF_BOARD_SAMPLES` | なし | `1` で `fast-peer` のコマごとの位置も出す |
 | `PERF_BOARD_SKIP_BUILD` | なし | `1` でビルドを省く。計測ストーリーやアプリのコードを変えたら省かない |
 | `PERF_BOARD_OUT` | なし | 結果の JSON を書くファイル |
 | `PERF_BOARD_NAMES` | なし | `1` で描き直した部品の内訳を名前で出す（コードを縮めずにビルドするので、ビルドし直す） |

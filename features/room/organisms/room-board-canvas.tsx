@@ -152,7 +152,6 @@ import { MIND_MAP_MOTION_STYLE } from "../logic/mind-map-motion";
 import {
   type RemoteCursorStore,
   usePeerDraggingNoteIds,
-  useRemoteCursors,
   useSmoothCursors,
 } from "../logic/remote-cursor-store";
 import type { Decision } from "../logic/room-reducer";
@@ -270,7 +269,7 @@ function RemoteCursorsView({
   fallback: RenderedRemoteCursorPresence[];
   children: (cursors: RenderedRemoteCursorPresence[]) => ReactNode;
 }) {
-  return children(useSmoothCursors(useRemoteCursors(store, fallback)));
+  return children(useSmoothCursors(store, fallback));
 }
 
 // カメラで位置が変わる部品だけを、表示中のカメラで描き直す。盤面全体は描き直さない。
@@ -784,6 +783,8 @@ export function RoomBoardCanvas({
   const { notes, peerMovingIds } = useMovePreviewNotes(
     movePreviews,
     boardNotes,
+    // 自動で並べる部屋では、離した付箋を並びの動きに任せる。
+    !isAutoLayoutOn(boardFeatures?.features),
   );
   const notesRef = useRef(notes);
   const onSelectRef = useRef(onSelect);
@@ -1560,6 +1561,7 @@ export function RoomBoardCanvas({
     autoLayout &&
     draggingNoteId === null &&
     localDraggingNoteId === null &&
+    peerMovingIds.size === 0 &&
     peerDraggingNoteIds.size === 0;
   const orderedNotes = mapNotes
     .filter((note) => !hiddenNoteIds.has(note.id))
@@ -2651,8 +2653,7 @@ export function RoomBoardCanvas({
       isRemoteDrag ||
       voteTargetNoteId === note.id;
     // 自分が掴んでいる付箋（複数選択を含む）はポインターから遅らせない。
-    // ほかの人の移動は約 40ms ごとに届く。届く間隔より少し長い時間の等速でつなぐと、
-    // 掛け直しても速さが変わらない。長さはカーソルと同じにする（peer-motion.ts の PEER_MOTION_MS）。
+    // ほかの人が動かしている付箋は、もう毎コマつないだ位置で届く（useMovePreviewNotes）。
     const ownDragAnchorId = draggingNoteId ?? localDraggingNoteId;
     const isOwnMovingNote =
       ownDragAnchorId !== null &&
@@ -2667,7 +2668,7 @@ export function RoomBoardCanvas({
           autoLayout
           ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
           : peerMovingIds.has(note.id)
-            ? "transition-[left,top] duration-[60ms] ease-linear motion-reduce:transition-none"
+            ? ""
             : // フリーボードで寄せてグループにする・元に戻すときは、離れた所から滑らかに寄せる。
               phase.kind === "free" && !isRemoteDrag
               ? "transition-[left,top] duration-300 ease-out motion-reduce:transition-none"

@@ -297,6 +297,12 @@ export function useNoteMove({
     let merged: MovePreviewPositions = NO_POSITIONS;
     return {
       isOwn: (noteId) => ownPositions.current.has(noteId),
+      flush() {
+        if (frameRef.current === null || committing.current) return;
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+        publishOwn();
+      },
       get() {
         const nextPeer = peerMoves.previews.get();
         const nextOwn = ownPositions.current;
@@ -321,7 +327,7 @@ export function useNoteMove({
         };
       },
     };
-  }, [peerMoves.previews]);
+  }, [peerMoves.previews, publishOwn]);
   const sendStart = useCallback(
     (operation: Operation) => {
       send({

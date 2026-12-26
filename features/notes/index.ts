@@ -18,6 +18,7 @@ export {
 } from "./logic/decided-note-placement";
 export { markNoteArrived } from "./logic/note-arrival";
 export type { Note } from "./logic/notes-reducer";
+export { createPeerMotion } from "./logic/peer-motion";
 export { useDeleteUndo } from "./logic/use-delete-undo";
 export { useMoveHistory } from "./logic/use-move-history";
 export { useNoteAutosave } from "./logic/use-note-autosave";
