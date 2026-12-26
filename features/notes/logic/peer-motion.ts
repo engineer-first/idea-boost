@@ -15,6 +15,8 @@ const FOLLOW_INTERVAL = 0.3;
 const REST_MS = 200;
 /** 次の点へ着くまでの最短。遅れを取り戻すときも、手の動きの 1.7 倍より速く見せない。 */
 const SHORTEST_LEG_MS = 24;
+/** 届いてから着くまでの最長。長く詰まった後も、遅れを残さず追い付く。 */
+const LONGEST_MS = 150;
 /** 着く時刻を、届いた時刻へ合わせ直す強さ（0〜1）。小さいほど回線の揺れが見えない。 */
 const FOLLOW_ARRIVAL = 0.3;
 /** これより短い間に続けて届いた位置は、回線で溜まっていた分とみなす。 */
@@ -57,9 +59,12 @@ function arrivalTime(last: Step, now: number, interval: number): number {
   if (now - last.at > REST_MS) return latest;
   // 次が遅れて途切れた後。急ぐと先に着いてまた止まり、ゆっくりだと遅れが残るので、送る間隔で着く。
   if (now > evenly) return now + SEND_INTERVAL_MS;
-  return Math.max(
-    Math.max(now, last.at) + SHORTEST_LEG_MS,
-    evenly + FOLLOW_ARRIVAL * (latest - evenly),
+  return Math.min(
+    now + LONGEST_MS,
+    Math.max(
+      Math.max(now, last.at) + SHORTEST_LEG_MS,
+      evenly + FOLLOW_ARRIVAL * (latest - evenly),
+    ),
   );
 }
 

@@ -86,6 +86,14 @@ describe("ほかの人のカーソルをつなぐ", () => {
     expect(x).toBeLessThan(100);
   });
 
+  it("長く詰まって多くの位置が一度に届いても、着くのが溜まった数だけ遅れない", () => {
+    const motion = createPeerMotion(() => {});
+    motion.aim(to(0));
+    for (let i = 1; i <= 25; i += 1) motion.aim(to(i * 40));
+    for (let ms = 0; ms < 160; ms += FRAME) time.frame();
+    expect(motion.position("a")).toEqual({ x: 1000, y: 0 });
+  });
+
   it("初めての物は、届いた位置に出す", () => {
     const motion = createPeerMotion(() => {});
     motion.aim(to(100));

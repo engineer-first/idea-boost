@@ -3858,7 +3858,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     });
   });
 
-  it("ほかの人が動かしている途中の付箋は盤面で途中の位置に出て、確定すると確定の位置に移る", () => {
+  it("ほかの人が動かしている途中の付箋は盤面で途中の位置に出て、確定すると確定の位置に移る", async () => {
     const { socket } = connectWithSnapshot([
       protocolNote({
         authorId: OTHER_USER_ID,
@@ -3891,7 +3891,10 @@ describe("サーバーメッセージ → 画面反映", () => {
         ],
       }),
     );
-    expect(card()).toHaveStyle({ left: "160px", top: "130px" });
+    // 届いた位置へは、数コマかけてなめらかに着く。
+    await waitFor(() =>
+      expect(card()).toHaveStyle({ left: "160px", top: "130px" }),
+    );
 
     act(() => {
       socket.simulateServerMessage({
@@ -3915,7 +3918,9 @@ describe("サーバーメッセージ → 画面反映", () => {
         operationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       });
     });
-    expect(card()).toHaveStyle({ left: "170px", top: "140px" });
+    await waitFor(() =>
+      expect(card()).toHaveStyle({ left: "170px", top: "140px" }),
+    );
   });
 
   it("移動の確定応答後は選択中でも永続順へ戻る", () => {
