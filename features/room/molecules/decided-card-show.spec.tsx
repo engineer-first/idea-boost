@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DecidedCardShow } from "./decided-card-show";
 
@@ -88,7 +94,9 @@ describe("DecidedCardShow", () => {
     expect(pack).not.toHaveAttribute("aria-label");
     expect(pack).toHaveAccessibleName(/^Idea Boost\s*カードを開ける$/);
     fireEvent.click(pack);
-    expect(await screen.findByRole("button", { name: "次へ" })).toHaveFocus();
+    const next = await screen.findByRole("button", { name: "次へ" });
+    // ボタンが出た後の effect でフォーカスが移るので、移るまで待つ。
+    await waitFor(() => expect(next).toHaveFocus());
     expect(
       screen.getByRole("img", { name: "アイデア出しをやりきった証明書" }),
     ).toBeInTheDocument();
