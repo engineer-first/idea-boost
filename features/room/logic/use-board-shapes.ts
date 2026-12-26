@@ -108,6 +108,13 @@ export function useBoardShapes({
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
   const seqRef = useRef(0);
+  const timersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
+  }, []);
   const view = useMemo(() => overlay(shapes, pending), [shapes, pending]);
   const latest = useRef({
     shapes: view,
@@ -164,7 +171,8 @@ export function useBoardShapes({
         }
         return next;
       });
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        timersRef.current.delete(timer);
         setPending((current) => {
           if (!changes.some(({ id }) => current.get(id)?.seq === seq))
             return current;
@@ -174,6 +182,7 @@ export function useBoardShapes({
           return next;
         });
       }, PENDING_TTL_MS);
+      timersRef.current.add(timer);
     },
     [],
   );

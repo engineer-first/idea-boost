@@ -314,3 +314,14 @@ describe("置いた物の計測", () => {
     expect(captureAnalyticsEvent).not.toHaveBeenCalled();
   });
 });
+
+describe("閉じた後", () => {
+  it("届く前の操作を捨てるタイマーを残さない", () => {
+    vi.useFakeTimers();
+    const { hook } = setup();
+    act(() => hook.result.current.add(draft));
+    hook.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+});
