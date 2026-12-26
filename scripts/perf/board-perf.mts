@@ -8,7 +8,7 @@
 //
 // 環境変数: PERF_BOARD_COUNTS（例 "20,300"）、PERF_BOARD_CPU（例 "1,4"）、
 // PERF_BOARD_SCENARIOS（例 "pan-wheel,zoom"）、PERF_BOARD_OUT（JSON の出力先）、
-// PERF_BOARD_SKIP_BUILD（1 でビルドを省く）。
+// PERF_BOARD_SKIP_BUILD（1 でビルドを省く）、PERF_BOARD_DIR（測るビルドの場所）。
 import { spawnSync } from "node:child_process";
 import { createReadStream } from "node:fs";
 import { stat, writeFile } from "node:fs/promises";
@@ -16,6 +16,15 @@ import { createServer, type Server } from "node:http";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type CDPSession, chromium, type Page } from "playwright";
+import {
+  arrivalsOf,
+  DRAGS,
+  endOf,
+  gapOf,
+  LINKS,
+  qualityOf,
+  type Sample,
+} from "../../features/notes/logic/peer-motion.fixture.ts";
 import {
   advanceStep,
   backgroundPoint,
@@ -30,9 +39,11 @@ import {
   stopPeerMoves,
   stopRecording,
 } from "./board-perf-page.mjs";
+import { playPeerDrag } from "./peer-motion-page.mjs";
 
 const projectDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const outDir = join(projectDir, "tmp/perf-storybook");
+const outDir =
+  process.env.PERF_BOARD_DIR ?? join(projectDir, "tmp/perf-storybook");
 const counts = (process.env.PERF_BOARD_COUNTS ?? "20,100,300")
   .split(",")
   .map(Number);
@@ -475,6 +486,29 @@ async function measure(
         process.stderr.write(
           `${String(count).padStart(3)}枚 CPU${cpu}x follow（${name}） ${JSON.stringify(await page.evaluate(followPeer, intervals))}\n`,
         );
+    // ほかの人がとても速く動かしたときの見え方。
+    if (
+      !countRenders &&
+      (!onlyScenarios || onlyScenarios.includes("fast-peer"))
+    )
+      for (const [link, conditions] of Object.entries(LINKS))
+        for (const [name, drag] of Object.entries(DRAGS)) {
+          const arrivals = arrivalsOf(drag, conditions);
+          const samples = (await page.evaluate(playPeerDrag, {
+            arrivals,
+            startX: drag.startX,
+            endAt: endOf(drag, arrivals),
+          })) as Sample[];
+          const note = qualityOf(
+            drag,
+            samples.map(({ at, note }) => ({ at, x: note })),
+          );
+          process.stderr.write(
+            `${String(count).padStart(3)}枚 CPU${cpu}x fast-peer（${link}・${name}） ${JSON.stringify({ ...note, gapPx: gapOf(samples) })}\n`,
+          );
+          if (process.env.PERF_BOARD_SAMPLES === "1")
+            process.stderr.write(`    samples ${JSON.stringify(samples)}\n`);
+        }
     const results: Record<string, Metrics> = {};
     for (const [name, run] of Object.entries(scenarios)) {
       if (onlyScenarios && !onlyScenarios.includes(name)) continue;

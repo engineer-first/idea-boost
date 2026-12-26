@@ -8,13 +8,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { createPeerMotion } from "@/features/notes";
 import {
   CURSOR_IDLE_AFTER_MS,
   isRemoteCursorIdle,
   type RemoteCursorPresence,
   type RenderedRemoteCursorPresence,
 } from "./cursor-presence";
-import { createPeerMotion } from "./peer-motion";
 
 /** ほかの人のカーソル。購読した部品だけが描き直す。 */
 export type RemoteCursorStore = {
@@ -87,23 +87,6 @@ export function createRemoteCursorStore() {
   } satisfies RemoteCursorStore & Record<string, unknown>;
 }
 
-/** カーソルを描く部品で読む。ストアが無いとき（stories・テスト）は fallback を使う。 */
-export function useRemoteCursors(
-  store: RemoteCursorStore | undefined,
-  fallback: RenderedRemoteCursorPresence[],
-): RenderedRemoteCursorPresence[] {
-  const subscribe = useCallback(
-    (listener: () => void) => store?.subscribe(listener) ?? (() => {}),
-    [store],
-  );
-  const cursors = useSyncExternalStore(
-    subscribe,
-    () => store?.get() ?? fallback,
-    () => store?.get() ?? fallback,
-  );
-  return cursors;
-}
-
 function createCursorMotion() {
   let count = 0;
   let listener = () => {};
@@ -124,23 +107,40 @@ function createCursorMotion() {
 }
 
 /**
- * カーソルを、届いた位置から毎コマつないで見せる。盤面の座標でつなぐので、盤面を動かす・
- * 拡大するときはカーソルも同じコマで付いていく。動いている間は、使う部品だけを毎コマ描き直す。
+ * カーソルを描く部品で読む。届いた位置から毎コマつないで見せる。盤面の座標でつなぐので、盤面を動かす・
+ * 拡大するときはカーソルも同じコマで付いていく。購読した部品だけが描き直す。
+ * ストアが無いとき（stories・テスト）は fallback を使う。
  */
 export function useSmoothCursors(
-  cursors: RenderedRemoteCursorPresence[],
+  store: RemoteCursorStore | undefined,
+  fallback: RenderedRemoteCursorPresence[],
 ): RenderedRemoteCursorPresence[] {
   const [{ motion, subscribe, frames }] = useState(createCursorMotion);
   // コマの中ですぐ描く。useState だと次のコマに回り、掴んでいる付箋より遅れて見える。
   useSyncExternalStore(subscribe, frames, frames);
+  const get = () => store?.get() ?? fallback;
+  const subscribeCursors = useCallback(
+    (listener: () => void) =>
+      store?.subscribe(() => {
+        // 描くのを待たず、届いたその時に渡す。待つと、付箋と届いた時刻がずれて離れて見える。
+        motion.aim(positionsOf(store.get()));
+        listener();
+      }) ?? (() => {}),
+    [store, motion],
+  );
+  const cursors = useSyncExternalStore(subscribeCursors, get, get);
   useLayoutEffect(() => {
-    motion.aim(new Map(cursors.map((cursor) => [cursor.userId, cursor])));
+    motion.aim(positionsOf(cursors));
   }, [cursors, motion]);
   useEffect(() => () => motion.stop(), [motion]);
   return cursors.map((cursor) => {
     const position = motion.position(cursor.userId);
     return position ? { ...cursor, x: position.x, y: position.y } : cursor;
   });
+}
+
+function positionsOf(cursors: readonly RenderedRemoteCursorPresence[]) {
+  return new Map(cursors.map((cursor) => [cursor.userId, cursor]));
 }
 
 /**

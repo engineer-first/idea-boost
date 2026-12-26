@@ -3858,7 +3858,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     });
   });
 
-  it("ほかの人が動かしている途中の付箋は盤面で途中の位置に出て、確定すると確定の位置に移る", () => {
+  it("ほかの人が動かしている途中の付箋は盤面で途中の位置に出て、確定すると確定の位置に移る", async () => {
     const { socket } = connectWithSnapshot([
       protocolNote({
         authorId: OTHER_USER_ID,
@@ -3891,7 +3891,10 @@ describe("サーバーメッセージ → 画面反映", () => {
         ],
       }),
     );
-    expect(card()).toHaveStyle({ left: "160px", top: "130px" });
+    // 届いた位置へは、数コマかけてなめらかに着く。
+    await waitFor(() =>
+      expect(card()).toHaveStyle({ left: "160px", top: "130px" }),
+    );
 
     act(() => {
       socket.simulateServerMessage({
@@ -3915,7 +3918,67 @@ describe("サーバーメッセージ → 画面反映", () => {
         operationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       });
     });
-    expect(card()).toHaveStyle({ left: "170px", top: "140px" });
+    await waitFor(() =>
+      expect(card()).toHaveStyle({ left: "170px", top: "140px" }),
+    );
+  });
+
+  it("自動で並べる部屋では、ほかの人が離した付箋を途中の位置から運ばず、すぐ並びの位置に置く", async () => {
+    const saved = (x: number, y: number, positionRevision: number) =>
+      protocolNote({
+        authorId: OTHER_USER_ID,
+        visibility: "shared",
+        x,
+        y,
+        positionRevision,
+        visibilityRevision: 0,
+      });
+    const { socket } = connectWithSnapshot([saved(100, 100, 0)], {
+      phase: { kind: "free" },
+      timer: { status: "idle" },
+      boardMode: "free",
+      boardFeatures: { pen: true, autoLayout: true },
+    });
+    const card = () => screen.getByTestId(`board-note-${NOTE_ID}`);
+    const operationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+    act(() =>
+      socket.simulateServerMessage({
+        type: "notes:move-preview",
+        operationId,
+        userId: OTHER_USER_ID,
+        phaseRevision: 0,
+        sequence: 1,
+        leaseMs: 15000,
+        positions: [
+          {
+            noteId: NOTE_ID,
+            x: 160,
+            y: 130,
+            positionRevision: 0,
+            visibilityRevision: 0,
+          },
+        ],
+      }),
+    );
+    await waitFor(() =>
+      expect(card()).toHaveStyle({ left: "160px", top: "130px" }),
+    );
+    // 動かしている間は、並び替えの動きを重ねない。
+    expect(card().className).not.toMatch(/mapNote/);
+
+    act(() => {
+      socket.simulateServerMessage({
+        type: "notes:moved",
+        operationId,
+        notes: [saved(400, 300, 1)],
+        groups: [],
+        groupRevision: 0,
+      });
+      socket.simulateServerMessage({ type: "notes:move-ended", operationId });
+    });
+    expect(card()).toHaveStyle({ left: "400px", top: "300px" });
+    expect(card().className).toMatch(/mapNote/);
   });
 
   it("移動の確定応答後は選択中でも永続順へ戻る", () => {
