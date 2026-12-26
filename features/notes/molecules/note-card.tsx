@@ -448,6 +448,8 @@ export function NoteCard({
   const t = useTranslations("app.boardStickyNote");
   const [localContent, setLocalContent] = useState(draftValue ?? note.content);
   const [isEditing, setIsEditing] = useState(false);
+  // 編集を終えてから、blur で本文を親へ渡し終えるまでも true。この間は親の古い本文を映さない。
+  const [isContentHeld, setIsContentHeld] = useState(false);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
   const [isTouchActionVisible, setIsTouchActionVisible] = useState(false);
   const [isPointerActionVisible, setIsPointerActionVisible] = useState(false);
@@ -713,10 +715,10 @@ export function NoteCard({
   // ただし自分が編集モードの間は上書きしない
   // （タイピング中に他人の更新で巻き戻るのを防ぐ）。
   useEffect(() => {
-    if (!isEditing) {
+    if (!isEditing && !isContentHeld) {
       setLocalContent(draftValue ?? note.content);
     }
-  }, [note.content, draftValue, isEditing]);
+  }, [note.content, draftValue, isEditing, isContentHeld]);
 
   // 選択が外れたら編集モードも終了する（選択は編集の前提状態）。
   useEffect(() => {
@@ -894,6 +896,8 @@ export function NoteCard({
       surfaceRef.current?.focus({ preventScroll: true });
     }
     wasEditingRef.current = isEditing;
+    // 上の focus で blur が起き、確定した本文は親へ渡っている。ここから親の本文に合わせる。
+    setIsContentHeld(isEditing);
   }, [isEditing, isSelected]);
 
   // 押してから動き出す前に、捕捉を失った・ボタンが離れた移動が届いたときの待ち。
