@@ -8,6 +8,7 @@ import {
   VoiceClipQuerySchema,
   type VoiceTranscript,
 } from "../contracts/voice-input";
+import { usageDay } from "./ai-usage";
 import { transcribeVoice, VOICE_NEURONS_PER_MINUTE } from "./voice-input-model";
 
 // Workers AI の無料枠は、アカウント全体で 1 日 10,000 neurons。ほかの AI 機能（1 日の最大は
@@ -20,11 +21,13 @@ export const VOICE_DAILY_SECONDS = Math.floor(
 /** 1 人で使い切らないための、1 人 1 日の上限（秒）。 */
 export const VOICE_DAILY_SECONDS_PER_USER = 10 * 60;
 
-const TOTAL = "all";
+/**
+ * 声とほかの AI 機能の合計がここに達したら、声を送らない。無料枠の残り 3,000 は、
+ * 声が止まった後のほかの AI 機能と、ここで数えられない分（Preview・手元の開発）に空けておく。
+ */
+export const VOICE_STOP_TOTAL_NEURONS = 7_000;
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+const TOTAL = "all";
 
 function reply(body: VoiceTranscript | { error: string }, status = 200) {
   return Response.json(body, {
@@ -33,7 +36,7 @@ function reply(body: VoiceTranscript | { error: string }, status = 200) {
   });
 }
 
-/** 使う分を先に数える。全員・1 人のどちらかの上限を超えるなら、どちらも増やさず false。 */
+/** 使う分を先に数える。全員・1 人・ほかの AI との合計のどれかの上限を超えるなら、増やさず false。 */
 async function reserveSeconds(
   db: D1Database,
   userId: string,
@@ -47,17 +50,21 @@ async function reserveSeconds(
        SELECT ?1,scopes.scope,?3 FROM (SELECT ?4 AS scope UNION ALL SELECT ?2) AS scopes
        WHERE ?3+COALESCE((SELECT seconds FROM voice_input_usage WHERE day=?1 AND scope=?4),0)<=?5
          AND ?3+COALESCE((SELECT seconds FROM voice_input_usage WHERE day=?1 AND scope=?2),0)<=?6
+         AND (?3+COALESCE((SELECT seconds FROM voice_input_usage WHERE day=?1 AND scope=?4),0))*?7
+             +COALESCE((SELECT neurons FROM ai_neuron_usage WHERE day=?1),0)<=?8
          AND NOT EXISTS (SELECT 1 FROM users WHERE id=?2 AND deleted_at IS NOT NULL)
        ON CONFLICT(day,scope) DO UPDATE SET seconds=seconds+excluded.seconds
        RETURNING scope`,
     )
     .bind(
-      today(),
+      usageDay(),
       userId,
       seconds,
       TOTAL,
       VOICE_DAILY_SECONDS,
       VOICE_DAILY_SECONDS_PER_USER,
+      VOICE_NEURONS_PER_MINUTE / 60,
+      VOICE_STOP_TOTAL_NEURONS,
     )
     .all();
   return results.length > 0;
@@ -67,10 +74,10 @@ async function reserveSeconds(
 export async function deleteExpiredVoiceInputUsage(
   db: D1Database,
 ): Promise<void> {
-  await db
-    .prepare("DELETE FROM voice_input_usage WHERE day<?")
-    .bind(today())
-    .run();
+  await db.batch([
+    db.prepare("DELETE FROM voice_input_usage WHERE day<?").bind(usageDay()),
+    db.prepare("DELETE FROM ai_neuron_usage WHERE day<?").bind(usageDay()),
+  ]);
 }
 
 /** 16kHz・モノラル・16bit の PCM に WAV のヘッダーを付ける。 */
@@ -120,12 +127,18 @@ export async function handleVoiceInput(
   if (limiter && !(await limiter.limit({ key: userId })).success)
     return reply({ ok: false, reason: "busy" });
   const seconds = Math.ceil(pcm.byteLength / VOICE_BYTES_PER_SECOND);
-  if (!(await reserveSeconds(env.DB, userId, seconds)))
-    return reply({ ok: false, reason: "limit" });
+  // 使った量を読めないときは、超えているかもしれないので送らない。
+  const reserve = () =>
+    reserveSeconds(env.DB, userId, seconds).catch(() => {
+      console.error("voice_input_usage_failed");
+      return false;
+    });
 
   const wav = toWav(pcm);
   // 混雑で断られることがある（計測で約 2%）ので、1 回だけやり直す。
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    // 断られた声も枠を使ったかもしれないので、やり直しの分も数える。
+    if (!(await reserve())) return reply({ ok: false, reason: "limit" });
     try {
       const text = await transcribeVoice(env.AI, wav, query.data.lang);
       return reply({ ok: true, text });
