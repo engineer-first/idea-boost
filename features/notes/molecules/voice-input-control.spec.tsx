@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   type FakeSpeechRecognitionControl,
@@ -19,7 +25,9 @@ let fake: FakeSpeechRecognitionControl | undefined;
 const endpoint = "/api/rooms/room-1/voice";
 const mic = () => screen.queryByRole("button", { name: "声で書く" });
 
-async function show(props: { endpoint?: string | null } = {}) {
+async function show(
+  props: { endpoint?: string | null; onPressed?: () => void } = {},
+) {
   render(<VoiceInputControl onText={vi.fn()} disabled={false} {...props} />);
   await act(async () => {});
 }
@@ -50,6 +58,34 @@ it("端末の中で文字にできないブラウザでは、声を送ること�
   await press(mic());
   await press(mic());
   expect(microphone.open).toHaveBeenCalledTimes(2);
+});
+
+it("声を送る前の確認は名前つきで開き、Esc で閉じるとマイクのボタンへフォーカスが戻る", async () => {
+  await show({ endpoint });
+  await press(mic());
+  const dialog = screen.getByRole("dialog", { name: "声で書く" });
+  await act(async () => {
+    fireEvent.keyDown(dialog, { key: "Escape" });
+  });
+  await waitFor(() => expect(mic()).toHaveFocus());
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(microphone.open).not.toHaveBeenCalled();
+});
+
+it("Esc で閉じた後に開き直して「はじめる」を押すと、マイクではなく入力欄へフォーカスが移る", async () => {
+  const input = document.body.appendChild(document.createElement("textarea"));
+  await show({ endpoint, onPressed: () => input.focus() });
+  await press(mic());
+  await act(async () => {
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  });
+  await waitFor(() => expect(mic()).toHaveFocus());
+  await press(mic());
+  await press(screen.getByRole("button", { name: "はじめる" }));
+  // フォーカスを戻す処理は、吹き出しが消えた次のタスクで走る。
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(input).toHaveFocus();
+  input.remove();
 });
 
 it("認識データが端末にあれば、声を送らず端末の中だけで聞く", async () => {
