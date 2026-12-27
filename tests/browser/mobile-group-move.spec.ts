@@ -46,11 +46,17 @@ function distance(a: Box, b: Box) {
 test.skipIf(!includeMobile)(
   "スマホ縦の通知は、閉じるボタンを札の中に置き、「元に戻す」と重ねない",
   async () => {
-    page = await browser.newPage({ viewport: { width: 402, height: 874 } });
+    // 通知は上から滑り込む。札とボタンは順に測るので、動きを止め、出終えた位置で比べる。
+    page = await browser.newPage({
+      viewport: { width: 402, height: 874 },
+      reducedMotion: "reduce",
+    });
     await page.goto(
       `${origin}/iframe.html?id=ui-toaster--close-inside-with-action&viewMode=story`,
     );
-    const card = await boxOf(page.locator("[data-sonner-toast]"));
+    const card = await boxOf(
+      page.locator('[data-sonner-toast][data-mounted="true"]'),
+    );
     const close = await boxOf(page.locator("[data-close-button]"));
     const action = await boxOf(page.locator("[data-action]"));
     expect(close.x).toBeGreaterThanOrEqual(action.x + action.width);
