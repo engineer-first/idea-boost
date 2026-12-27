@@ -1,7 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   type CheckIn,
   FOLLOW_THROUGH_SECTION_KEYS,
@@ -118,7 +124,8 @@ export function OutcomeFollowThrough({
   }, [load]);
 
   const steps = data?.plan.steps;
-  useEffect(() => {
+  // 一歩が画面に出た時点で「成果をコピー」の文にも入っているよう、描画の前に渡す。
+  useLayoutEffect(() => {
     if (steps) onStepsChange?.(steps);
   }, [steps, onStepsChange]);
 

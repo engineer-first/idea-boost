@@ -883,3 +883,28 @@ it("読み込んだ次の一歩と、足した後の一覧を、成果の保存�
     ]),
   );
 });
+
+it("読み込んだ次の一歩が画面に出た時点で、親にも同じ次の一歩が渡っている", async () => {
+  const current = followThroughResponseFixture();
+  const action = current.plan.steps[0].action;
+  const onStepsChange = vi.fn();
+  let respond: (response: Response) => void = () => {};
+  vi.stubGlobal(
+    "fetch",
+    () =>
+      new Promise<Response>((resolve) => {
+        respond = resolve;
+      }),
+  );
+  render(<OutcomeFollowThrough roomId="room" onStepsChange={onStepsChange} />);
+  let callsWhenShown: unknown[][] | null = null;
+  const observer = new MutationObserver(() => {
+    if (callsWhenShown || !document.body.textContent?.includes(action)) return;
+    callsWhenShown = [...onStepsChange.mock.calls];
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  respond(Response.json(current));
+  await waitFor(() => expect(callsWhenShown).not.toBeNull());
+  observer.disconnect();
+  expect(callsWhenShown).toEqual([[current.plan.steps]]);
+});
