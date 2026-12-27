@@ -17,14 +17,30 @@ import {
 const DEFAULT_LANG = "ja-JP";
 /** 押し忘れてマイクが開いたままにならないよう、押して聞き始めてから（マイクの許可を待つ間も含めて）この時間で止める。 */
 export const VOICE_INPUT_MAX_MS = 60_000;
+/** 声がしないまま、この長さが過ぎたら止める（マイクを開いたままにしない）。 */
+export const VOICE_INPUT_SILENCE_MS = 10_000;
+
+/** 止めてから、文字が確定するのを待つ長さ。 */
+const VOICE_INPUT_STOP_WAIT_MS = 2_000;
 
 export type VoiceInputStatus =
-  "unsupported" | "checking" | "idle" | "preparing" | "listening";
-export type VoiceInputError = "denied" | "failed";
+  | "unsupported"
+  | "checking"
+  | "idle"
+  | "preparing"
+  | "listening"
+  // マイクは止めた。話した分が文字になるのを待っている。
+  | "finishing";
+/** マイクを出せるときの状態。 */
+export type ActiveVoiceInputStatus = Exclude<
+  VoiceInputStatus,
+  "unsupported" | "checking"
+>;
+export type VoiceInputError = "denied" | "failed" | "limit";
 
 /** 失敗を数える。理由は種類だけ（ブラウザが返す error の値は決まった英字の種類名）で、声も文字も送らない。 */
-function captureVoiceInputFailed(
-  reason: "denied" | "recognition" | "install" | "start",
+export function captureVoiceInputFailed(
+  reason: "denied" | "recognition" | "install" | "start" | "limit",
   code?: string,
 ) {
   void captureAnalyticsEvent(
@@ -37,13 +53,20 @@ export function useVoiceInput({
   enabled,
   lang = DEFAULT_LANG,
   onText,
+  onInterim,
 }: {
   enabled: boolean;
   /** 聞く言語（BCP 47）。画面の言語に合わせる。 */
   lang?: string;
   /** 確定した文だけを渡す。途中の文は渡さない。 */
   onText: (text: string) => void;
+  /** まだ確定していない文。確定したか、聞き終えたら空にする。 */
+  onInterim?: (text: string) => void;
 }): {
+  /** 認識データが端末にあり、押したらすぐ聞けるか。 */
+  ready: boolean;
+  /** 次から端末の中で聞けるよう、認識データを先に取る。聞き始めはしない。 */
+  prepare: () => void;
   status: VoiceInputStatus;
   error: VoiceInputError | null;
   toggle: () => Promise<void>;
@@ -53,10 +76,20 @@ export function useVoiceInput({
   );
   const [error, setError] = useState<VoiceInputError | null>(null);
   const recognitionRef = useRef<LocalSpeechRecognition | null>(null);
+  const finishRef = useRef<(() => void) | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
+  const onInterimRef = useRef(onInterim);
+  onInterimRef.current = onInterim;
+  // 端末に認識データがあるか。ref は待った後に読むため、state は画面に伝えるため。
   const installedRef = useRef(false);
+  const [ready, setReady] = useState(false);
+  const setInstalled = useCallback((installed: boolean) => {
+    installedRef.current = installed;
+    setReady(installed);
+  }, []);
   // 認識データを取得している間か。もう一度押されたら取り消す。
   const installingRef = useRef<{ cancelled: boolean; lang: string } | null>(
     null,
@@ -76,7 +109,7 @@ export function useVoiceInput({
     }
     let cancelled = false;
     // 言語が変わったら、前の言語の取得済みを引き継がず、取得中なら取り消す。
-    installedRef.current = false;
+    setInstalled(false);
     if (installingRef.current) {
       installingRef.current.cancelled = true;
       installingRef.current = null;
@@ -85,7 +118,7 @@ export function useVoiceInput({
     Recognition.available(recognitionOptions(lang)).then(
       (availability) => {
         if (cancelled) return;
-        installedRef.current = availability === "available";
+        setInstalled(availability === "available");
         setStatus(availability === "unavailable" ? "unsupported" : "idle");
       },
       () => {
@@ -95,12 +128,25 @@ export function useVoiceInput({
     return () => {
       cancelled = true;
     };
-  }, [enabled, lang]);
+  }, [enabled, lang, setInstalled]);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = null;
+    if (silenceTimerRef.current !== null) clearTimeout(silenceTimerRef.current);
+    silenceTimerRef.current = null;
   }, []);
+
+  const stop = useCallback(() => {
+    recognitionRef.current?.stop();
+    setStatus("finishing");
+    // 終わりの知らせが来ないブラウザでも、必ず止まるようにする。
+    clearTimer();
+    timerRef.current = setTimeout(
+      () => finishRef.current?.(),
+      VOICE_INPUT_STOP_WAIT_MS,
+    );
+  }, [clearTimer]);
 
   // 認識データの取得を待つ間に画面から外れたら、取得が終わっても聞き始めない。
   const unmountedRef = useRef(false);
@@ -109,8 +155,10 @@ export function useVoiceInput({
     return () => {
       unmountedRef.current = true;
       clearTimer();
-      recognitionRef.current?.abort();
+      if (!recognitionRef.current) return;
+      recognitionRef.current.abort();
       recognitionRef.current = null;
+      onInterimRef.current?.("");
     };
   }, [clearTimer]);
 
@@ -119,21 +167,33 @@ export function useVoiceInput({
       const recognition = new Recognition();
       recognition.lang = lang;
       recognition.continuous = true;
-      recognition.interimResults = false;
+      // 短い文では、止めても確定の知らせが来ないことがある。途中の文を控え、終わったときに渡す。
+      recognition.interimResults = true;
+      let unconfirmed = "";
       recognition.processLocally = true;
+      const waitForVoice = () => {
+        if (silenceTimerRef.current !== null)
+          clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = setTimeout(stop, VOICE_INPUT_SILENCE_MS);
+      };
       recognition.onstart = () => {
         if (recognitionRef.current !== recognition) return;
+        waitForVoice();
         setStatus("listening");
-        void captureAnalyticsEvent("voice_input_started", {});
+        void captureAnalyticsEvent("voice_input_started", { engine: "device" });
       };
       recognition.onresult = (event) => {
         if (recognitionRef.current !== recognition) return;
+        // 止めた後に届く文では、待ち直さない（止めたら null になっている）。
+        if (silenceTimerRef.current !== null) waitForVoice();
+        unconfirmed = "";
         for (let i = event.resultIndex; i < event.results.length; i += 1) {
           const result = event.results[i];
-          if (!result?.isFinal) continue;
-          const text = result[0]?.transcript.trim();
-          if (text) onTextRef.current(text);
+          const text = result?.[0]?.transcript.trim() ?? "";
+          if (!result?.isFinal) unconfirmed += text;
+          else if (text) onTextRef.current(text);
         }
+        onInterimRef.current?.(unconfirmed);
       };
       recognition.onerror = (event) => {
         if (recognitionRef.current !== recognition) return;
@@ -143,11 +203,19 @@ export function useVoiceInput({
         setError(denied ? "denied" : "failed");
         captureVoiceInputFailed(denied ? "denied" : "recognition", event.error);
       };
-      recognition.onend = () => {
+      const finish = () => {
         if (recognitionRef.current !== recognition) return;
         recognitionRef.current = null;
         clearTimer();
         setStatus("idle");
+        onInterimRef.current?.("");
+        if (unconfirmed) onTextRef.current(unconfirmed);
+      };
+      recognition.onend = finish;
+      finishRef.current = () => {
+        // もう聞き取りは要らない。途中の文を渡してから、認識も終わらせる。
+        finish();
+        recognition.abort();
       };
       recognitionRef.current = recognition;
       // マイクの許可を待つ間も、押したことが分かるようにする。
@@ -156,9 +224,7 @@ export function useVoiceInput({
         recognition.start();
         // 押してから上限の時間で止める（開始の知らせが遅れても・来なくても）。
         clearTimer();
-        timerRef.current = setTimeout(() => {
-          recognition.stop();
-        }, VOICE_INPUT_MAX_MS);
+        timerRef.current = setTimeout(stop, VOICE_INPUT_MAX_MS);
       } catch {
         // 端末内で始められない（言語や processLocally を受け付けない）ときは、準備中のままにしない。
         recognitionRef.current = null;
@@ -167,13 +233,12 @@ export function useVoiceInput({
         captureVoiceInputFailed("start");
       }
     },
-    [clearTimer, lang],
+    [clearTimer, lang, stop],
   );
 
   const toggle = useCallback(async () => {
-    const current = recognitionRef.current;
-    if (current) {
-      current.stop();
+    if (recognitionRef.current) {
+      stop();
       void captureAnalyticsEvent("voice_input_pressed", { action: "stop" });
       return;
     }
@@ -200,8 +265,7 @@ export function useVoiceInput({
         recognitionOptions(lang),
       ).catch(() => false);
       // 取り消した後でも、同じ言語の取得が済んでいれば次に押したときに取得し直さない。
-      if (installed && current.lang === langRef.current)
-        installedRef.current = true;
+      if (installed && current.lang === langRef.current) setInstalled(true);
       if (unmountedRef.current || current.cancelled) return;
       installingRef.current = null;
       if (!installed) {
@@ -210,10 +274,23 @@ export function useVoiceInput({
         captureVoiceInputFailed("install");
         return;
       }
-      installedRef.current = true;
     }
     start(Recognition);
-  }, [lang, start, status]);
+  }, [lang, setInstalled, start, status, stop]);
 
-  return { status, error, toggle };
+  const prepare = useCallback(() => {
+    const Recognition = getRecognitionConstructor();
+    if (!Recognition?.install || installedRef.current || installingRef.current)
+      return;
+    Recognition.install(recognitionOptions(lang)).then(
+      (installed) => {
+        if (installed && !unmountedRef.current && lang === langRef.current)
+          setInstalled(true);
+      },
+      // 取れなくても、今はほかの方法で聞けている。次に押したときにまた試す。
+      () => {},
+    );
+  }, [lang, setInstalled]);
+
+  return { ready, prepare, status, error, toggle };
 }

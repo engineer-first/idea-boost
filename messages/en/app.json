@@ -474,7 +474,13 @@
       "listening": "Listening",
       "preparing": "Getting ready",
       "denied": "Microphone is not available",
-      "failed": "Could not turn speech into text"
+      "failed": "Could not turn speech into text",
+      "hintSending": "Write by voice. Your voice is sent to Cloudflare's AI to turn it into text and is not saved. People nearby can hear you",
+      "finishing": "Turning speech into text",
+      "limit": "Used up for today",
+      "limitRetry": "Press again to continue",
+      "sendingNotice": "Your voice is sent to Cloudflare's AI to turn it into text. It is not saved or used to train AI.",
+      "sendingAccept": "Start"
     }
   },
   "boardHelp": {

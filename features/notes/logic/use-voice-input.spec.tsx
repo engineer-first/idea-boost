@@ -4,7 +4,11 @@ import {
   type FakeSpeechRecognition,
   installFakeSpeechRecognition,
 } from "./fake-speech-recognition.fixture";
-import { useVoiceInput, VOICE_INPUT_MAX_MS } from "./use-voice-input";
+import {
+  useVoiceInput,
+  VOICE_INPUT_MAX_MS,
+  VOICE_INPUT_SILENCE_MS,
+} from "./use-voice-input";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
@@ -72,10 +76,9 @@ describe("useVoiceInput", () => {
     expect(recognition.started).toBe(true);
     act(() => recognition.emitStart());
     expect(result.current.status).toBe("listening");
-    expect(captureAnalyticsEvent).toHaveBeenCalledWith(
-      "voice_input_started",
-      {},
-    );
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("voice_input_started", {
+      engine: "device",
+    });
 
     act(() => recognition.emitResult("忘れ物を知らせるアプリ", false));
     expect(onText).not.toHaveBeenCalled();
@@ -89,6 +92,49 @@ describe("useVoiceInput", () => {
     });
     act(() => recognition.emitEnd());
     expect(result.current.status).toBe("idle");
+  });
+
+  it("止めたときに確定していない文は、捨てずに渡す", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const onText = vi.fn();
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    await act(() => result.current.toggle());
+    const recognition = fake.last() as FakeSpeechRecognition;
+    act(() => {
+      recognition.emitStart();
+      recognition.emitResult("課題の締め切りを忘れる", false);
+    });
+    await act(() => result.current.toggle());
+    expect(result.current.status).toBe("finishing");
+    act(() => recognition.emitEnd());
+    expect(onText.mock.calls).toEqual([["課題の締め切りを忘れる"]]);
+    expect(result.current.status).toBe("idle");
+  });
+
+  it("止めても終わりの知らせが来なければ、待たせずに終える", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const onText = vi.fn();
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    vi.useFakeTimers();
+    await act(() => result.current.toggle());
+    const recognition = fake.last() as FakeSpeechRecognition;
+    act(() => {
+      recognition.emitStart();
+      recognition.emitResult("空いている席", false);
+    });
+    await act(() => result.current.toggle());
+    act(() => vi.advanceTimersByTime(2000));
+    expect(result.current.status).toBe("idle");
+    expect(recognition.aborted).toBe(true);
+    expect(onText.mock.calls).toEqual([["空いている席"]]);
   });
 
   it("日本語の認識データが端末に無ければ、押したときだけ取得してから聞き始める", async () => {
@@ -213,10 +259,56 @@ describe("useVoiceInput", () => {
     await act(() => result.current.toggle());
     const recognition = fake.last() as FakeSpeechRecognition;
     act(() => recognition.emitStart());
-    act(() => vi.advanceTimersByTime(VOICE_INPUT_MAX_MS - 1));
+    // 話し続けている間は、声がしないときの停止は働かない。
+    for (let at = 5_000; at < VOICE_INPUT_MAX_MS; at += 5_000)
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+        recognition.emitResult("話し", false);
+      });
+    act(() => vi.advanceTimersByTime(4_999));
     expect(recognition.stopped).toBe(false);
     act(() => vi.advanceTimersByTime(1));
     expect(recognition.stopped).toBe(true);
+  });
+
+  it("声がしないまま時間が過ぎたら、押さなくても止める", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    vi.useFakeTimers();
+    await act(() => result.current.toggle());
+    const recognition = fake.last() as FakeSpeechRecognition;
+    // マイクの許可を待つ間は数えない。
+    act(() => vi.advanceTimersByTime(VOICE_INPUT_SILENCE_MS));
+    expect(recognition.stopped).toBe(false);
+    act(() => recognition.emitStart());
+    act(() => vi.advanceTimersByTime(VOICE_INPUT_SILENCE_MS - 1));
+    act(() => recognition.emitResult("空いている席", false));
+    act(() => vi.advanceTimersByTime(VOICE_INPUT_SILENCE_MS - 1));
+    expect(recognition.stopped).toBe(false);
+    act(() => vi.advanceTimersByTime(1));
+    expect(recognition.stopped).toBe(true);
+  });
+
+  it("途中の文が出ている間に画面から外れたら、薄い文を残さない", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const onInterim = vi.fn();
+    const { result, unmount } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn(), onInterim }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    await act(() => result.current.toggle());
+    act(() => {
+      fake.last()?.emitStart();
+      fake.last()?.emitResult("空いている", false);
+    });
+    expect(onInterim).toHaveBeenLastCalledWith("空いている");
+    unmount();
+    expect(onInterim).toHaveBeenLastCalledWith("");
   });
 
   it("画面から外れたら聞くのをやめる", async () => {

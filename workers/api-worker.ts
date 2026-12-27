@@ -143,6 +143,10 @@ import {
   isSavedRoomFlowsPath,
 } from "./saved-room-flows-api";
 import { handleSharedOutcomes } from "./shared-outcomes-api";
+import {
+  deleteExpiredVoiceInputUsage,
+  handleVoiceInput,
+} from "./voice-input-api";
 
 export { AccountDO, RoomDO };
 
@@ -1268,6 +1272,22 @@ export function createApiWorker(
         return error(405, "利用できない操作です。");
       }
 
+      // /voice は声で書く（マイ付箋の入力欄のマイク）。文字は送った本人にだけ返す。
+      const voiceMatch = pathname.match(/^\/api\/rooms\/([^/]+)\/voice$/);
+      if (voiceMatch?.[1]) {
+        const voiceRoomId = voiceMatch[1];
+        if (!isUuid(voiceRoomId))
+          return error(404, "ルームが見つかりませんでした。");
+        if (method !== "POST") return error(405, "利用できない操作です。");
+        return handleVoiceInput(
+          request,
+          env,
+          session.sub,
+          async () => roomStub(env, voiceRoomId).isMember(session.sub),
+          readLimitedBody,
+        );
+      }
+
       // /leave は /ws /members と同じく「/rooms/:id/...」のサフィックス。
       const leaveMatch = pathname.match(/^\/api\/rooms\/([^/]+)\/leave$/);
       if (method === "POST" && leaveMatch?.[1]) {
@@ -1296,6 +1316,7 @@ export function createApiWorker(
         // 対象を選べなくても、後ろの削除・後片付けは続ける。
       });
       await deleteExpiredOperatorAudit(env.DB);
+      await deleteExpiredVoiceInputUsage(env.DB);
       await deleteExpiredCompletedRoomDeletionNotices(env.DB);
       await cleanupRoomCreations(env);
     },

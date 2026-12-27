@@ -474,7 +474,13 @@
       "listening": "聞いています",
       "preparing": "準備中",
       "denied": "マイクを使えません",
-      "failed": "声を文字にできませんでした"
+      "failed": "声を文字にできませんでした",
+      "hintSending": "声で書く。声を Cloudflare の AI に送って文字にし、保存しません。声はまわりの人にも聞こえます",
+      "finishing": "文字にしています",
+      "limit": "今日の分を使い切りました",
+      "limitRetry": "もう一度押してください",
+      "sendingNotice": "声を Cloudflare の AI に送って、文字にします。声は保存されず、AI の学習にも使われません。",
+      "sendingAccept": "はじめる"
     }
   },
   "boardHelp": {

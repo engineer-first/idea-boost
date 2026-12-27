@@ -28,3 +28,9 @@ export const Failed: Story = { args: { error: "failed" } };
 
 /** 入力欄が使えない間（押す前だけ）。小さいアイコンのボタンなので破線にせず薄くする。 */
 export const Disabled: Story = { args: { disabled: true } };
+
+/** 止めた後、話した分が文字になるのを待つ間。もう一度押すと続けて話せる。 */
+export const Finishing: Story = { args: { status: "finishing" } };
+
+/** その日の上限に達した。 */
+export const Limit: Story = { args: { error: "limit" } };
