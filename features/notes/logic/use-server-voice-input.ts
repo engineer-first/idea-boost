@@ -23,6 +23,8 @@ import { openMicrophone } from "./voice-microphone";
 
 /** 1 回の返事を待つ上限。回線が黙って切れても、待ち続けない（計測では最大 7 秒）。 */
 const REQUEST_TIMEOUT_MS = 15_000;
+/** 声を送る間は待つ上限を延ばす。上り 256kbps（1 ミリ秒に 32 バイト）の回線まで待てる。 */
+const UPLOAD_BYTES_PER_MS = 32;
 /** 送れなかったときに、待ってからやり直す間隔。 */
 const RETRY_DELAYS_MS = [500, 2_000];
 
@@ -38,7 +40,9 @@ async function requestTranscript(
         method: "POST",
         headers: { "Content-Type": "application/octet-stream" },
         body,
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(
+          REQUEST_TIMEOUT_MS + body.byteLength / UPLOAD_BYTES_PER_MS,
+        ),
       });
       const parsed = VoiceTranscriptSchema.safeParse(
         response.ok ? await response.json() : null,

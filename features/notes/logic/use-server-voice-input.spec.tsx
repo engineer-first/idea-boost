@@ -165,6 +165,16 @@ describe("useServerVoiceInput", () => {
     expect(props.onText).toHaveBeenCalledWith("空いている席");
   });
 
+  it("長い話は、遅い回線でも送り終えられるだけ待つ", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { result } = setup();
+    await act(() => result.current.toggle());
+    act(() => microphone.samples(audio(3, 0.2)));
+    await act(() => result.current.toggle());
+    // 3 秒の声は 96,000 バイト。上り 256kbps で送ると 3 秒かかる。
+    expect(timeout.mock.calls[0]?.[0]).toBeGreaterThanOrEqual(18_000);
+  });
+
   it("送れない声があったら止めるが、話している途中の分は送る", async () => {
     const { result, props } = setup();
     await act(() => result.current.toggle());
