@@ -235,6 +235,19 @@ describe("Renovateの更新方針 (#395)", () => {
     expect(devDependencies["@biomejs/biome"]).toMatch(/^\^/);
   });
 
+  it("OpenNextがoptional peerにdiff 9系を求める間は、diffを10以降へ上げない (#2569、#2570)", () => {
+    // diffはこのpeerを満たすためだけに置いている。10にすると必須チェックの npm ls --all がinvalidで落ちる。
+    const lock = JSON.parse(read("package-lock.json"));
+    const peer =
+      lock.packages["node_modules/@opennextjs/aws"].peerDependencies?.diff;
+    const { devDependencies } = JSON.parse(read("package.json"));
+    const major = resolve(devDep("diff", "major", "9.0.0"));
+    expect(major.allowedVersions).toBe("<10");
+    // OpenNextのpeerが変わったら落ちる。止めるルールを外すか、diffを消す（docs/development/dependencies.md）
+    expect(peer).toBe("^9.0.0");
+    expect(devDependencies.diff).toBe(peer);
+  });
+
   it("overridesの固定版はまとめPRに混ぜず、自動マージせずにエージェントがレビューする", () => {
     const override = resolve(dep("glob", "patch", "10.5.0", "overrides"));
     expect(override.groupName).toBeUndefined();
