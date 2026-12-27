@@ -88,6 +88,18 @@ it("Esc で閉じた後に開き直して「はじめる」を押すと、マイ
   input.remove();
 });
 
+it("Esc で閉じてすぐ別の欄へ移ったら、吹き出しが消えた後もフォーカスを奪わない", async () => {
+  const input = document.body.appendChild(document.createElement("textarea"));
+  await show({ endpoint });
+  await press(mic());
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  input.focus();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(input).toHaveFocus();
+  input.remove();
+});
+
 it("認識データが端末にあれば、声を送らず端末の中だけで聞く", async () => {
   fake = installFakeSpeechRecognition({ availability: "available" });
   await show({ endpoint });

@@ -46,7 +46,6 @@ export function VoiceInputControl({
   const lang = speechLangFor(useLocale());
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
-  const closedByEscape = useRef(false);
   const [limited, setLimited] = useState(false);
   const [lastUsed, setLastUsed] = useState<"device" | "server">("device");
   const [canSend] = useState(() => endpoint !== null && canUseMicrophone());
@@ -116,15 +115,9 @@ export function VoiceInputControl({
         side="top"
         aria-label={t("label")}
         className="w-64 space-y-3 text-sm"
-        onEscapeKeyDown={() => {
-          closedByEscape.current = true;
-        }}
-        // 戻すのは Esc で閉じたときだけ。「はじめる」は入力欄へ移り、外を押したら押した先を奪わない。
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          if (closedByEscape.current) buttonRef.current?.focus();
-          closedByEscape.current = false;
-        }}
+        // 戻すのは Esc で閉じたときだけ。消える動きの後に戻すと、その間に移った先から奪うので、すぐ戻す。
+        onEscapeKeyDown={() => buttonRef.current?.focus()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <p>{t("sendingNotice")}</p>
         <Button
