@@ -107,6 +107,28 @@ describe("PrivateNotesToolbar の音声入力", () => {
     );
   });
 
+  it("聞き取りの途中の文は欄の続きに薄く見せるだけで、付箋には入れない", async () => {
+    const props = renderToolbar(withVoice);
+    const mic = await screen.findByRole("button", { name: /声で書く/ });
+    const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+    fireEvent.change(composer, { target: { value: "地図で" } });
+    await act(async () => {
+      fireEvent.click(mic);
+    });
+    const recognition = fake.last();
+    act(() => {
+      recognition?.emitStart();
+      recognition?.emitResult("空いて いる", false);
+    });
+    expect(screen.getByText("空いている")).toBeInTheDocument();
+    expect(composer).toHaveValue("地図で");
+    fireEvent.keyDown(composer, { key: "Enter" });
+    expect(props.onAdd).toHaveBeenCalledWith("地図で");
+    act(() => recognition?.emitResult("空いている席", true));
+    expect(screen.queryByText("空いている")).not.toBeInTheDocument();
+    expect(composer).toHaveValue("空いている席");
+  });
+
   it("声を使わずに書いた付箋は、音声から書いた付箋として数えない", async () => {
     const props = renderToolbar(withVoice);
     await screen.findByRole("button", { name: /声で書く/ });

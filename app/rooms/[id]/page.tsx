@@ -147,7 +147,15 @@ export default async function RoomPage({
     <main className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       {follow && <VerificationFollower roomId={id} />}
       <div className="min-h-0 flex-1 overflow-hidden">
-        <VoiceInputSettingProvider enabled={settings.voiceInput}>
+        <VoiceInputSettingProvider
+          enabled={settings.voiceInput}
+          // AI を使わない環境では声も送らず、端末内の認識だけを使う。
+          endpoint={
+            settings.aiFeatures
+              ? `/api/rooms/${parsed.data.roomId}/voice`
+              : null
+          }
+        >
           <RoomBoard
             key={parsed.data.roomId}
             roomId={parsed.data.roomId}

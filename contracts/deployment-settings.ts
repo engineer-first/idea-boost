@@ -15,7 +15,7 @@ export type DeploymentSettings = {
   operatorOutcomeAccess: boolean;
   // false: 成果画面の AI ボタンを出さず、AI の API を拒否する。
   aiFeatures: boolean;
-  // false: マイ付箋の入力欄にマイクのボタンを出さない。音声は端末内で文字にし、サーバーへ送らない。
+  // false: マイ付箋の入力欄にマイクのボタンを出さず、声を文字にする API も止める。
   voiceInput: boolean;
   // null は制限なし。配列なら Google アカウントのうちこのドメインだけを入れ、ゲストを禁止する。
   allowedEmailDomains: readonly string[] | null;

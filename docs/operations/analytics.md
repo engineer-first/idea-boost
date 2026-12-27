@@ -43,9 +43,9 @@
 | - | - | - |
 | `room_create_submitted` | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`・`demo`（展示のデモ）。LP の 1 画面目の付箋に書いた困りごとを書き換えずに作ったときだけ `from`：`landing`（同じタブの控えから 1 回だけ。ホームで書き換えたテーマでは付けない） |
 | `voice_input_pressed` | マイクのボタンを押した | `action`：`start`（聞き始める）・`stop`（止める）・`cancel`（認識データの取得中に取り消す） |
-| `voice_input_started` | マイクの許可が済み、聞き始めた | なし |
+| `voice_input_started` | マイクの許可が済み、聞き始めた | `engine`：`device`（端末の中で文字にする）・`server`（Workers AI へ送る） |
 | `voice_input_note_added` | 声で入力欄に足した文が残ったまま、付箋として出した | なし |
-| `voice_input_failed` | 聞けなかった（話さずに終わった・自分で止めたは数えない） | `reason`：`denied`（マイクの権限なし・マイクが使えない）・`recognition`（認識の途中で失敗）・`install`（認識データを取れない）・`start`（始められない）。`code`：ブラウザが返した種類（例：`not-allowed`・`network`） |
+| `voice_input_failed` | 聞けなかった（話さずに終わった・自分で止めたは数えない） | `reason`：`denied`（マイクの権限なし・マイクが使えない）・`recognition`（認識の途中で失敗）・`install`（認識データを取れない）・`start`（始められない）・`limit`（その日の上限に達した）。`code`：ブラウザが返した種類（例：`not-allowed`・`network`） |
 
 ```sql
 -- 直近 7 日の音声入力：押した → 聞けた → 付箋になった、失敗の種類（運営チームの端末を除く）

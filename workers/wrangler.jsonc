@@ -27,6 +27,12 @@
       "name": "INVITE_CODE_RATE_LIMITER",
       "namespace_id": "1001",
       "simple": { "limit": 30, "period": 60 }
+    },
+    // 声で書く（POST /api/rooms/:id/voice）を、1 人 1 分 40 回までにする。1 日の長さの上限は D1 で数える。
+    {
+      "name": "VOICE_INPUT_RATE_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 40, "period": 60 }
     }
   ],
   "durable_objects": {

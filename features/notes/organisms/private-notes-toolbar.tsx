@@ -36,7 +36,12 @@ import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 import { hasLocalSpeechRecognition } from "../logic/local-speech-recognition";
 import type { Note } from "../logic/notes-reducer";
-import { appendVoiceText, speechLangFor } from "../logic/voice-text";
+import { canUseMicrophone } from "../logic/voice-microphone";
+import {
+  appendVoiceText,
+  endsSentence,
+  speechLangFor,
+} from "../logic/voice-text";
 import { NoteCard } from "../molecules/note-card";
 import { StickyNote } from "../molecules/sticky-note";
 import { useVoiceInputSetting } from "../molecules/voice-input-setting";
@@ -386,9 +391,17 @@ export function PrivateNotesToolbar({
   const voiceInputSetting = useVoiceInputSetting();
   const [voiceInputSupported, setVoiceInputSupported] = useState(false);
   useEffect(() => {
-    if (voiceInputSetting) setVoiceInputSupported(hasLocalSpeechRecognition());
+    if (voiceInputSetting.enabled)
+      setVoiceInputSupported(
+        (voiceInputSetting.endpoint !== null && canUseMicrophone()) ||
+          hasLocalSpeechRecognition(),
+      );
   }, [voiceInputSetting]);
-  const hasVoiceInput = voiceInputSetting && voiceInputSupported;
+  const hasVoiceInput = voiceInputSetting.enabled && voiceInputSupported;
+  // 聞き取りの途中の文。欄の続きに薄く見せるだけで、付箋には入れない。
+  const [voiceInterim, setVoiceInterim] = useState("");
+  // 声の文が句点で終わったときの、欄の文。欄がそのままなら、次の声との間に句点を入れる。
+  const spokenSentenceEndsRef = useRef(new Set<string>());
   const speechLang = speechLangFor(useLocale());
   const composerComposingRef = useRef(false);
   // 日本語を変換している間に確定した声の文。変換を壊さないよう、変換が終わってから足す。
@@ -397,10 +410,17 @@ export function PrivateNotesToolbar({
     (texts: readonly string[]) => {
       // 声で書いた文は入力欄に足すだけ。付箋にはせず、本人が直して Enter で出す。
       setComposerValue((value) => {
-        const next = texts.reduce(
-          (current, text) => appendVoiceText(current, text, speechLang),
-          value,
-        );
+        const sentenceEnds = spokenSentenceEndsRef.current;
+        const next = texts.reduce((current, text) => {
+          const appended = appendVoiceText(
+            current,
+            text,
+            speechLang,
+            sentenceEnds.has(current),
+          );
+          if (endsSentence(text)) sentenceEnds.add(appended);
+          return appended;
+        }, value);
         // 実際に足せた分（字数の上限で切れた後）を、声から書いた印にする。
         const added = next.slice(value.length).trim();
         if (added) composerVoiceTextRef.current = added;
@@ -581,6 +601,7 @@ export function PrivateNotesToolbar({
       else if (!sendComposerNote(composerValue)) return;
       const voiceText = composerVoiceTextRef.current;
       composerVoiceTextRef.current = null;
+      spokenSentenceEndsRef.current.clear();
       if (voiceText !== null && composerValue.includes(voiceText))
         void captureAnalyticsEvent("voice_input_note_added", {});
       setComposerValue("");
@@ -1027,6 +1048,11 @@ export function PrivateNotesToolbar({
       ) : null}
     </div>
   );
+  const voiceInterimTail = voiceInterim
+    ? appendVoiceText(composerValue, voiceInterim, speechLang).slice(
+        composerValue.length,
+      )
+    : "";
   const composer = canCreateNote ? (
     <div
       className={cn(
@@ -1046,7 +1072,13 @@ export function PrivateNotesToolbar({
         className={cn(composerTextLayout, "invisible overflow-hidden")}
       >
         {/* 末尾の改行の後にも1行分の高さを確保する。 */}
-        {`${composerValue}\u200b`}
+        {composerValue}
+        {voiceInterimTail ? (
+          <span className="visible text-muted-foreground">
+            {voiceInterimTail}
+          </span>
+        ) : null}
+        {"\u200b"}
       </div>
       <textarea
         ref={composerRef}
@@ -1070,8 +1102,7 @@ export function PrivateNotesToolbar({
         onCompositionEnd={() => {
           composerComposingRef.current = false;
           flushUnsavedContents();
-          // マイクを出すのは端末内の認識を持つ Chromium 系だけで、変換を確定した input は
-          // compositionend より前に届く。待たせず足しても確定した文の後ろに並ぶ。
+          // 変換を確定した input は compositionend より前に届く。待たせず足しても確定した文の後ろに並ぶ。
           flushPendingVoiceTexts();
         }}
         onBlur={() => {
@@ -1081,7 +1112,11 @@ export function PrivateNotesToolbar({
           flushPendingVoiceTexts();
         }}
         onKeyDown={handleComposerKeyDown}
-        placeholder={t(writesQuestion ? "questionPlaceholder" : "placeholder")}
+        placeholder={
+          voiceInterimTail
+            ? undefined
+            : t(writesQuestion ? "questionPlaceholder" : "placeholder")
+        }
         rows={1}
         value={composerValue}
         className={cn(
@@ -1093,7 +1128,9 @@ export function PrivateNotesToolbar({
       {hasVoiceInput ? (
         <Suspense fallback={null}>
           <VoiceInputControl
+            endpoint={voiceInputSetting.endpoint}
             onText={handleVoiceText}
+            onInterim={setVoiceInterim}
             // 押した後も入力欄で直せるよう、書く場所へ戻す。
             onPressed={() => composerRef.current?.focus()}
             disabled={disabled || editingDisabled}
