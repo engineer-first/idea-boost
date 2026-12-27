@@ -549,6 +549,22 @@ function setup(
   return { ...renderResult, props: resolvedProps };
 }
 
+describe("盤面の大見出し", () => {
+  it.each<[string, RoomBoardViewProps["phase"], string]>([
+    ["1-1", buildPhaseStep(1, 1), "自分の課題（個人）"],
+    ["2-1", buildPhaseStep(1, 2), "課題に対する問い（個人）"],
+    ["3-1", buildPhaseStep(1, 3), "アイデアを書き出す（個人）"],
+    ["フリーボード", { kind: "free" }, "フリーボード"],
+  ])("%s では、今いる所の名前の h1 が 1 つだけある", (_, phase, name) => {
+    setup({ phase });
+    expect(
+      screen
+        .getAllByRole("heading", { level: 1 })
+        .map(({ textContent }) => textContent),
+    ).toEqual([name]);
+  });
+});
+
 describe("並べ替えたルームのボード（ADR 0045）", () => {
   it("ルームの並びを受け取り、現在地にその位置のステップの名前を出す", () => {
     const moved = defaultFlowSteps([], 1);
