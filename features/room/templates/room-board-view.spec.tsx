@@ -563,6 +563,16 @@ describe("盤面の大見出し", () => {
         .map(({ textContent }) => textContent),
     ).toEqual([name]);
   });
+
+  it("ルームの並びが届く前は、違うかもしれないステップの名前ではなくフェーズの名前にする", () => {
+    setup({
+      phase: buildPhaseStep(1, 2),
+      roomName: buildRoomNameControls({ name: null, loaded: false }),
+    });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "問いの整理",
+    );
+  });
 });
 
 describe("並べ替えたルームのボード（ADR 0045）", () => {
