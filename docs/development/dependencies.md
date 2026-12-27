@@ -97,7 +97,7 @@ OpenNext 1.20.12のpeer条件はNext `>=15.5.28 <16 || >=16.4.1`、Wrangler `^4.
 
 Biome 2.6からMarkdownも整形・lint対象になったが、Markdownはこれまでどおり `npm run format:md`（remark）に任せ、`biome.json` の `markdown` で無効にする。2つの整形が同じファイルを別の形へ書き換え合うのを避けるため。YAML・CSSはBiomeの整形に揃える。
 
-`diff` はアプリから直接使わないが、devDependenciesに `^9.0.0` を置く。OpenNext 1.20.16 と同梱の `@opennextjs/aws` 4.1.15 は `diff ^9.0.0` を optional peer に持ち、shadcn が使う diff 8 がルートに置かれると `npm ls --all` がinvalidで失敗するため。peer条件の書換え・検査の省略では通さない。shadcnがdiff 9へ移るか、OpenNextがこのpeerを外したら削除する。
+`diff` はアプリから直接使わないが、devDependenciesに `^9.0.0` を置く。OpenNext 1.20.16 と同梱の `@opennextjs/aws` 4.1.15 は `diff ^9.0.0` を optional peer に持ち、shadcn が使う diff 8 がルートに置かれると `npm ls --all` がinvalidで失敗するため。peer条件の書換え・検査の省略では通さない。shadcnがdiff 9へ移るか、OpenNextがこのpeerを外したら削除する。同梱の `@opennextjs/aws` 4.3.1もpeerは `^9.0.0` のままなので、diff 10以降への更新は `renovate.json` で止めている（#2569）。peerが変わると、OpenNextを含む更新PR（まとめPR・lockfileメンテナンス）で `.github/scripts/renovate-config.spec.ts` が落ちるので、そのPRで止めるルールか `diff` の依存を外す（#2570）。テストで気付けるため、[止めたルールを外す](#止めたルールを外す)の「待つ部品を単独の更新PRに分けて版を固定する」の例外とし、OpenNextは自動マージのまま残す。
 
 ## TypeScript 7の併用
 

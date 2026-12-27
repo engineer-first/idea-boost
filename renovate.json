@@ -133,6 +133,11 @@
       "matchDepTypes": ["tools", "engines"]
     },
     {
+      "description": "diffはアプリから使わず、OpenNext（@opennextjs/aws）のoptional peer（diff ^9.0.0）を満たすためだけに置いている。10に上げると必須チェックの npm ls --all がinvalidで落ちる（#2569）ので、10以降を止める。OpenNextのpeerが10を受け入れたらこのルールを外し、peerが無くなったらdiffごと消す（#2570、docs/development/dependencies.md）",
+      "matchPackageNames": ["diff"],
+      "allowedVersions": "<10"
+    },
+    {
       "description": "overridesは脆弱性対応で固定した版。lockfileの別の版と比べてパッチと誤判定されるため、まとめPRに混ぜず自動マージもしない。ループがdocs/development/dependencies.mdの限定overrideの条件で確かめてマージするか、ルールで止める",
       "matchDepTypes": ["overrides"],
       "automerge": false
