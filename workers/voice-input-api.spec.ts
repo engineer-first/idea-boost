@@ -11,6 +11,7 @@ import {
   handleVoiceInput,
   VOICE_DAILY_SECONDS,
   VOICE_DAILY_SECONDS_PER_USER,
+  VOICE_STOP_TOTAL_NEURONS,
 } from "./voice-input-api";
 
 const member = {
@@ -73,10 +74,19 @@ async function setUsed(scope: string, seconds: number, day = today()) {
     .run();
 }
 
+async function setOthers(neurons: number, day = today()) {
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO ai_neuron_usage(day,neurons) VALUES(?,?)",
+  )
+    .bind(day, neurons)
+    .run();
+}
+
 describe("POST /api/rooms/:id/voice", () => {
   beforeEach(async () => {
     run.mockReset().mockResolvedValue({ text: "空いている席を探す。" });
     await env.DB.prepare("DELETE FROM voice_input_usage").run();
+    await env.DB.prepare("DELETE FROM ai_neuron_usage").run();
     roomId = (await createRoomAs(member)).roomId;
   });
   afterEach(() => vi.restoreAllMocks());
@@ -164,6 +174,47 @@ describe("POST /api/rooms/:id/voice", () => {
     expect(await short.json()).toMatchObject({ ok: true });
   });
 
+  it("ほかの AI 機能との合計が無料枠に近づいたら、声を AI に渡さず上限と返す", async () => {
+    // 3 秒の声は 2.33 neurons。
+    await setOthers(VOICE_STOP_TOTAL_NEURONS - 2);
+    expect(await (await send()).json()).toEqual({ ok: false, reason: "limit" });
+    expect(run).not.toHaveBeenCalled();
+    expect(await used("all")).toBe(0);
+    await setOthers(VOICE_STOP_TOTAL_NEURONS - 3);
+    expect(await (await send()).json()).toMatchObject({ ok: true });
+    // 声の分も合計に入る。
+    expect(await (await send()).json()).toEqual({ ok: false, reason: "limit" });
+  });
+
+  it("使った量を読めなければ、声を AI に渡さず上限と返す", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const db = {
+      prepare: (sql: string) =>
+        env.DB.prepare(sql.replaceAll("ai_neuron_usage", "missing_table")),
+    } as unknown as D1Database;
+    const response = await handleVoiceInput(
+      new Request("https://api.test/voice?lang=ja", { method: "POST" }),
+      voiceEnv({ DB: db }),
+      member.sub,
+      async () => true,
+      async () => new ArrayBuffer(VOICE_BYTES_PER_SECOND),
+    );
+    expect(await response.json()).toEqual({ ok: false, reason: "limit" });
+    expect(run).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+
+  it("やり直しの分も使った長さに数え、上限を超えるならやり直さない", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    run.mockRejectedValueOnce(new Error("3040"));
+    await send();
+    expect(await used("all")).toBe(6);
+    run.mockClear().mockRejectedValue(new Error("3040"));
+    await setUsed("all", VOICE_DAILY_SECONDS - 3);
+    expect(await (await send()).json()).toEqual({ ok: false, reason: "limit" });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it("1 人の上限を超えたら、その人だけ止め、全員の分は減らさない", async () => {
     await setUsed(member.sub, VOICE_DAILY_SECONDS_PER_USER);
     expect(await (await send()).json()).toEqual({ ok: false, reason: "limit" });
@@ -206,10 +257,16 @@ describe("POST /api/rooms/:id/voice", () => {
   it("前の日の記録は消し、今日の分は残す", async () => {
     await setUsed("all", 10, "2020-01-01");
     await setUsed("all", 5);
+    await setOthers(10, "2020-01-01");
+    await setOthers(5);
     await deleteExpiredVoiceInputUsage(env.DB);
     const rows = await env.DB.prepare("SELECT day FROM voice_input_usage").all<{
       day: string;
     }>();
     expect(rows.results).toEqual([{ day: today() }]);
+    const others = await env.DB.prepare(
+      "SELECT day FROM ai_neuron_usage",
+    ).all();
+    expect(others.results).toEqual([{ day: today() }]);
   });
 });

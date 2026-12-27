@@ -38,6 +38,7 @@ import {
   type ParticipationSource,
 } from "../../contracts/room-participation";
 import { SessionExpiresAtSchema } from "../../contracts/session";
+import { meteredAi } from "../ai-usage";
 import { namedDurableObject } from "../lib/durable-object-location";
 import {
   AiRequestService,
@@ -547,6 +548,9 @@ export class RoomDO extends DurableObject {
       this.cursorIdentity(userId),
     );
     this.graph = new OutcomeGraphStorage(ctx, this.completed);
+    // 声を送ってよいかを決めるため、使った量を数える（ADR 0076）。env.AI を直接呼ばない。
+    const ai = () =>
+      meteredAi(env.AI, env.DB, (promise) => this.ctx.waitUntil(promise));
     this.reflection = new OutcomeReflectionStorage(
       ctx,
       this.completed,
@@ -554,7 +558,7 @@ export class RoomDO extends DurableObject {
         // API でも拒否する。RPC を直接呼ばれても AI へ本文を渡さない。
         if (!settings.aiFeatures)
           throw new Error("AI_FEATURES=disabled の環境では AI を使えません。");
-        return generateReflection(env.AI, mode, input, locale);
+        return generateReflection(ai(), mode, input, locale);
       },
     );
     this.autoGrouping = new AutoGroupingService({
@@ -562,7 +566,7 @@ export class RoomDO extends DurableObject {
       broadcaster: this.broadcaster,
       // AI_FEATURES=disabled の環境では付箋の本文を AI に渡さない。
       generate: settings.aiFeatures
-        ? (request) => generateAutoGrouping(env.AI, request)
+        ? (request) => generateAutoGrouping(ai(), request)
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
       onApplied: () =>
@@ -573,7 +577,7 @@ export class RoomDO extends DurableObject {
       broadcaster: this.broadcaster,
       // AI_FEATURES=disabled の環境では場面の文を AI に渡さない。
       generate: settings.aiFeatures
-        ? (request) => generateRecipeConsult(env.AI, request)
+        ? (request) => generateRecipeConsult(ai(), request)
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
@@ -582,7 +586,7 @@ export class RoomDO extends DurableObject {
       broadcaster: this.broadcaster,
       // AI_FEATURES=disabled の環境では決めた内容を AI に渡さず、例の欄を出さない。
       generate: settings.aiFeatures
-        ? (request) => generateStitchPromptExamples(env.AI, request)
+        ? (request) => generateStitchPromptExamples(ai(), request)
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
@@ -591,7 +595,7 @@ export class RoomDO extends DurableObject {
       broadcaster: this.broadcaster,
       // AI_FEATURES=disabled の環境では付箋の文を AI に渡さず、インタビューを出さない。
       generate: settings.aiFeatures
-        ? (request) => generateWritingInterview(env.AI, request)
+        ? (request) => generateWritingInterview(ai(), request)
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
