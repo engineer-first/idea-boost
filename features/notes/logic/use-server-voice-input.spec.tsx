@@ -1,10 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VOICE_SAMPLE_RATE } from "@/contracts/voice-input";
-import {
-  useServerVoiceInput,
-  VOICE_INPUT_SILENCE_MS,
-} from "./use-server-voice-input";
+import { useServerVoiceInput } from "./use-server-voice-input";
+import { VOICE_INPUT_SILENCE_MS } from "./use-voice-input";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
@@ -61,12 +59,13 @@ describe("useServerVoiceInput", () => {
     microphone.open.mockReset().mockImplementation(async (handlers) => {
       microphone.samples = handlers.onSamples;
       microphone.lost = handlers.onLost;
-      return { close: microphone.close };
+      handlers.signal.addEventListener("abort", microphone.close);
     });
     vi.stubGlobal("fetch", request);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -141,6 +140,57 @@ describe("useServerVoiceInput", () => {
     });
   });
 
+  it("返事が来ないままなら、待つのをやめて送り直す", async () => {
+    const timeouts: AbortController[] = [];
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+      const controller = new AbortController();
+      timeouts.push(controller);
+      return controller.signal;
+    });
+    request.mockImplementationOnce(
+      (...args: unknown[]) =>
+        new Promise((_, reject) => {
+          const { signal } = args[1] as RequestInit;
+          signal?.addEventListener("abort", () => reject(signal.reason));
+        }),
+    );
+    const { result, props } = setup();
+    await act(() => result.current.toggle());
+    vi.useFakeTimers();
+    act(speak);
+    await act(async () => timeouts[0]?.abort());
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(request).toHaveBeenCalledTimes(2);
+    await act(async () => replies[0]?.({ ok: true, text: "空いている席" }));
+    expect(props.onText).toHaveBeenCalledWith("空いている席");
+  });
+
+  it("送れない声があったら止めるが、話している途中の分は送る", async () => {
+    const { result, props } = setup();
+    await act(() => result.current.toggle());
+    act(() => {
+      speak();
+      microphone.samples(audio(1, 0.2));
+    });
+    await act(async () => replies[0]?.({ ok: false }, 404));
+    expect(microphone.close).toHaveBeenCalled();
+    expect(request).toHaveBeenCalledTimes(2);
+    await act(async () => replies[1]?.({ ok: true, text: "続き" }));
+    expect(props.onText).toHaveBeenCalledWith("続き");
+    expect(result.current.error).toBe("failed");
+  });
+
+  it("前に止めた録音の失敗で、今の録音は止めない", async () => {
+    const { result } = setup();
+    await act(() => result.current.toggle());
+    act(() => microphone.samples(audio(1, 0.2)));
+    await act(() => result.current.toggle());
+    await act(() => result.current.toggle());
+    expect(result.current.status).toBe("listening");
+    await act(async () => replies[0]?.({ ok: false }, 404));
+    expect(result.current.status).toBe("listening");
+  });
+
   it("ルームから外れていたら（404）、やり直さずに失敗を知らせる", async () => {
     const { result } = setup();
     await act(() => result.current.toggle());
@@ -162,19 +212,20 @@ describe("useServerVoiceInput", () => {
     });
   });
 
-  it("許可を待つ間に取り消したら、許可された後でもマイクを閉じる", async () => {
+  it("マイクが開くのを待つ間に取り消したら、開き終わるのを待たずに閉じる", async () => {
     let allow = (_: unknown) => {};
-    microphone.open.mockReturnValue(
-      new Promise((resolve) => {
+    microphone.open.mockImplementation((handlers) => {
+      handlers.signal.addEventListener("abort", microphone.close);
+      return new Promise((resolve) => {
         allow = resolve;
-      }),
-    );
+      });
+    });
     const { result } = setup();
     act(() => void result.current.toggle());
     await waitFor(() => expect(result.current.status).toBe("preparing"));
     await act(() => result.current.toggle());
-    await act(async () => allow({ close: microphone.close }));
     expect(microphone.close).toHaveBeenCalled();
+    await act(async () => allow(undefined));
     expect(result.current.status).toBe("idle");
   });
 

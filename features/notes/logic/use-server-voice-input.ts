@@ -11,17 +11,18 @@ import {
   type ActiveVoiceInputStatus,
   captureVoiceInputFailed,
   VOICE_INPUT_MAX_MS,
+  VOICE_INPUT_SILENCE_MS,
   type VoiceInputError,
 } from "./use-voice-input";
 import { createVoiceSegmenter, toPcm16 } from "./voice-audio";
-import { type Microphone, openMicrophone } from "./voice-microphone";
+import { openMicrophone } from "./voice-microphone";
 
 // 端末の中で文字にできないブラウザ（Safari・Firefox・スマホ・初めての Chrome）で、声で付箋の本文を書く。
 // 話の切れ目ごとに声をサーバーへ送り、話しながら文字を入れる。
 // 声のある所だけを送り、ブラウザにもサーバーにも残さない。
 
-/** 声がしないまま、この長さが過ぎたら止める（マイクを開いたままにしない）。 */
-export const VOICE_INPUT_SILENCE_MS = 10_000;
+/** 1 回の返事を待つ上限。回線が黙って切れても、待ち続けない（計測では最大 7 秒）。 */
+const REQUEST_TIMEOUT_MS = 15_000;
 /** 送れなかったときに、待ってからやり直す間隔。 */
 const RETRY_DELAYS_MS = [500, 2_000];
 
@@ -37,6 +38,7 @@ async function requestTranscript(
         method: "POST",
         headers: { "Content-Type": "application/octet-stream" },
         body,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       const parsed = VoiceTranscriptSchema.safeParse(
         response.ok ? await response.json() : null,
@@ -46,7 +48,7 @@ async function requestTranscript(
       // 権限や形の誤りは、やり直しても変わらない。
       if (response.status >= 400 && response.status < 500) break;
     } catch {
-      // 回線が切れた。少し待ってやり直す。
+      // 回線が切れた・返事が来ない。少し待ってやり直す。
     }
     if (delay !== null) await wait(delay);
   }
@@ -105,7 +107,7 @@ export function useServerVoiceInput({
   }, [isWaiting]);
 
   const send = useCallback(
-    (samples: Float32Array) => {
+    (samples: Float32Array, stop: (keep: boolean) => void) => {
       if (!endpoint) return;
       const language =
         VOICE_LANGUAGES.find((value) => lang.startsWith(value)) ?? "ja";
@@ -125,7 +127,8 @@ export function useServerVoiceInput({
         const limited = transcript.reason === "limit";
         setError(limited ? "limit" : "failed");
         captureVoiceInputFailed(limited ? "limit" : "recognition");
-        stopRef.current?.(false);
+        // この声を録っていた録音だけを止める。上限でなければ、話の途中までは送る。
+        stop(!limited);
         if (limited) callbacks.current.onLimit();
       });
     },
@@ -146,31 +149,32 @@ export function useServerVoiceInput({
     void captureAnalyticsEvent("voice_input_pressed", { action: "start" });
 
     const segmenter = createVoiceSegmenter();
-    let microphone: Microphone | null = null;
+    const closing = new AbortController();
     let stopped = false;
     const stop = (keep: boolean) => {
       if (stopped) return;
       stopped = true;
       stopRef.current = null;
       clearTimeout(timer);
-      microphone?.close();
+      closing.abort();
       callbacks.current.onLevel(0);
       if (unmountedRef.current) return;
       setStatus("idle");
-      if (keep) for (const samples of segmenter.flush()) send(samples);
+      if (keep) for (const samples of segmenter.flush()) send(samples, stop);
     };
     // マイクの許可を待つ間も含めて、押してから上限の時間で止める。
     const timer = setTimeout(() => stop(true), VOICE_INPUT_MAX_MS);
     stopRef.current = stop;
     try {
-      microphone = await openMicrophone({
+      await openMicrophone({
         onSamples: (samples) => {
           if (stopped) return;
-          for (const segment of segmenter.push(samples)) send(segment);
+          for (const segment of segmenter.push(samples)) send(segment, stop);
           callbacks.current.onLevel(segmenter.level());
           if (segmenter.silentMs() >= VOICE_INPUT_SILENCE_MS) stop(true);
         },
         onLost: () => stop(true),
+        signal: closing.signal,
       });
     } catch (cause) {
       // 待つ間に取り消していたら、断られても知らせない。
@@ -186,10 +190,7 @@ export function useServerVoiceInput({
       );
       return;
     }
-    if (stopped) {
-      microphone.close();
-      return;
-    }
+    if (stopped) return;
     setStatus("listening");
     void captureAnalyticsEvent("voice_input_started", { engine: "server" });
   }, [endpoint, send, status]);

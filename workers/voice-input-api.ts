@@ -40,12 +40,14 @@ async function reserveSeconds(
   seconds: number,
 ): Promise<boolean> {
   // 確かめるのと増やすのを 1 文で行い、同時に来ても上限を超えないようにする。
+  // 声が届くまでの間に退会した人の行は、作り直さない。
   const { results } = await db
     .prepare(
       `INSERT INTO voice_input_usage(day,scope,seconds)
        SELECT ?1,scopes.scope,?3 FROM (SELECT ?4 AS scope UNION ALL SELECT ?2) AS scopes
        WHERE ?3+COALESCE((SELECT seconds FROM voice_input_usage WHERE day=?1 AND scope=?4),0)<=?5
          AND ?3+COALESCE((SELECT seconds FROM voice_input_usage WHERE day=?1 AND scope=?2),0)<=?6
+         AND NOT EXISTS (SELECT 1 FROM users WHERE id=?2 AND deleted_at IS NOT NULL)
        ON CONFLICT(day,scope) DO UPDATE SET seconds=seconds+excluded.seconds
        RETURNING scope`,
     )

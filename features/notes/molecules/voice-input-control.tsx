@@ -66,13 +66,14 @@ export function VoiceInputControl({
     device.status === "unsupported" || device.status === "checking"
       ? null
       : device.status;
-  if (!canSend && deviceStatus === null) return null;
+  // 端末の中で聞けるか分かるまでは出さない。その間に押すと、送らなくてよい声を送ってしまう。
+  if (device.status === "checking" || (!canSend && deviceStatus === null))
+    return null;
 
   const deviceActive = deviceStatus !== null && deviceStatus !== "idle";
   const serverActive = server.status !== "idle";
   const prefersDevice =
-    deviceStatus !== null &&
-    (!canSend || limited || (device.ready && device.error !== "failed"));
+    deviceStatus !== null && (!canSend || limited || device.ready);
   const usesDevice = deviceActive || (!serverActive && prefersDevice);
 
   const startServer = () => {

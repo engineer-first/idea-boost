@@ -129,6 +129,22 @@ describe("PrivateNotesToolbar の音声入力", () => {
     expect(composer).toHaveValue("空いている席");
   });
 
+  it("言いよどみだけの声の後でも、手で書いた文に句点を足さない", async () => {
+    renderToolbar(withVoice);
+    const mic = await screen.findByRole("button", { name: /声で書く/ });
+    const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+    fireEvent.change(composer, { target: { value: "新しい" } });
+    await act(async () => {
+      fireEvent.click(mic);
+    });
+    act(() => {
+      fake.last()?.emitStart();
+      fake.last()?.emitResult("えーと。", true);
+    });
+    act(() => fake.last()?.emitResult("カフェ", true));
+    expect(composer).toHaveValue("新しいカフェ");
+  });
+
   it("声を使わずに書いた付箋は、音声から書いた付箋として数えない", async () => {
     const props = renderToolbar(withVoice);
     await screen.findByRole("button", { name: /声で書く/ });

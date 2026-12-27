@@ -418,7 +418,8 @@ export function PrivateNotesToolbar({
             speechLang,
             sentenceEnds.has(current),
           );
-          if (endsSentence(text)) sentenceEnds.add(appended);
+          if (appended !== current && endsSentence(text))
+            sentenceEnds.add(appended);
           return appended;
         }, value);
         // 実際に足せた分（字数の上限で切れた後）を、声から書いた印にする。

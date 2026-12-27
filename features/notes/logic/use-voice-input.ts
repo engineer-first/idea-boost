@@ -17,6 +17,8 @@ import {
 const DEFAULT_LANG = "ja-JP";
 /** 押し忘れてマイクが開いたままにならないよう、押して聞き始めてから（マイクの許可を待つ間も含めて）この時間で止める。 */
 export const VOICE_INPUT_MAX_MS = 60_000;
+/** 声がしないまま、この長さが過ぎたら止める（マイクを開いたままにしない）。 */
+export const VOICE_INPUT_SILENCE_MS = 10_000;
 
 /** 止めてから、文字が確定するのを待つ長さ。 */
 const VOICE_INPUT_STOP_WAIT_MS = 2_000;
@@ -76,6 +78,7 @@ export function useVoiceInput({
   const recognitionRef = useRef<LocalSpeechRecognition | null>(null);
   const finishRef = useRef<(() => void) | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
   const onInterimRef = useRef(onInterim);
@@ -130,7 +133,20 @@ export function useVoiceInput({
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = null;
+    if (silenceTimerRef.current !== null) clearTimeout(silenceTimerRef.current);
+    silenceTimerRef.current = null;
   }, []);
+
+  const stop = useCallback(() => {
+    recognitionRef.current?.stop();
+    setStatus("finishing");
+    // 終わりの知らせが来ないブラウザでも、必ず止まるようにする。
+    clearTimer();
+    timerRef.current = setTimeout(
+      () => finishRef.current?.(),
+      VOICE_INPUT_STOP_WAIT_MS,
+    );
+  }, [clearTimer]);
 
   // 認識データの取得を待つ間に画面から外れたら、取得が終わっても聞き始めない。
   const unmountedRef = useRef(false);
@@ -139,8 +155,10 @@ export function useVoiceInput({
     return () => {
       unmountedRef.current = true;
       clearTimer();
-      recognitionRef.current?.abort();
+      if (!recognitionRef.current) return;
+      recognitionRef.current.abort();
       recognitionRef.current = null;
+      onInterimRef.current?.("");
     };
   }, [clearTimer]);
 
@@ -153,13 +171,21 @@ export function useVoiceInput({
       recognition.interimResults = true;
       let unconfirmed = "";
       recognition.processLocally = true;
+      const waitForVoice = () => {
+        if (silenceTimerRef.current !== null)
+          clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = setTimeout(stop, VOICE_INPUT_SILENCE_MS);
+      };
       recognition.onstart = () => {
         if (recognitionRef.current !== recognition) return;
+        waitForVoice();
         setStatus("listening");
         void captureAnalyticsEvent("voice_input_started", { engine: "device" });
       };
       recognition.onresult = (event) => {
         if (recognitionRef.current !== recognition) return;
+        // 止めた後に届く文では、待ち直さない（止めたら null になっている）。
+        if (silenceTimerRef.current !== null) waitForVoice();
         unconfirmed = "";
         for (let i = event.resultIndex; i < event.results.length; i += 1) {
           const result = event.results[i];
@@ -198,9 +224,7 @@ export function useVoiceInput({
         recognition.start();
         // 押してから上限の時間で止める（開始の知らせが遅れても・来なくても）。
         clearTimer();
-        timerRef.current = setTimeout(() => {
-          recognition.stop();
-        }, VOICE_INPUT_MAX_MS);
+        timerRef.current = setTimeout(stop, VOICE_INPUT_MAX_MS);
       } catch {
         // 端末内で始められない（言語や processLocally を受け付けない）ときは、準備中のままにしない。
         recognitionRef.current = null;
@@ -209,20 +233,12 @@ export function useVoiceInput({
         captureVoiceInputFailed("start");
       }
     },
-    [clearTimer, lang],
+    [clearTimer, lang, stop],
   );
 
   const toggle = useCallback(async () => {
-    const current = recognitionRef.current;
-    if (current) {
-      current.stop();
-      setStatus("finishing");
-      // 終わりの知らせが来ないブラウザでも、押したら必ず止まるようにする。
-      clearTimer();
-      timerRef.current = setTimeout(
-        () => finishRef.current?.(),
-        VOICE_INPUT_STOP_WAIT_MS,
-      );
+    if (recognitionRef.current) {
+      stop();
       void captureAnalyticsEvent("voice_input_pressed", { action: "stop" });
       return;
     }
@@ -260,7 +276,7 @@ export function useVoiceInput({
       }
     }
     start(Recognition);
-  }, [clearTimer, lang, setInstalled, start, status]);
+  }, [lang, setInstalled, start, status, stop]);
 
   const prepare = useCallback(() => {
     const Recognition = getRecognitionConstructor();

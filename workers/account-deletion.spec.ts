@@ -137,6 +137,11 @@ describe("本人による退会", () => {
       .bind(user.sub, PERMISSIONS.readSharedOutcomes)
       .run();
     await env.DB.prepare(
+      "INSERT INTO voice_input_usage(day,scope,seconds) VALUES('2026-12-28',?,3)",
+    )
+      .bind(user.sub)
+      .run();
+    await env.DB.prepare(
       "INSERT INTO completed_room_deletion_notices(user_id,room_id,deleted_at,expires_at) VALUES(?,?,?,?)",
     )
       .bind(user.sub, crypto.randomUUID(), Date.now(), Date.now() + 60_000)
@@ -183,6 +188,11 @@ describe("本人による退会", () => {
           .bind(user.sub)
           .first(),
       ).toBeNull();
+    expect(
+      await env.DB.prepare("SELECT 1 FROM voice_input_usage WHERE scope=?")
+        .bind(user.sub)
+        .first(),
+    ).toBeNull();
     expect(await listMemberIds(active.roomId)).toEqual([other.sub]);
     expect(await noteContents(active.roomId)).toEqual(["本人が共有した付箋"]);
     expect(

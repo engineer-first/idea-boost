@@ -31,7 +31,7 @@ const press = (button: HTMLElement | null) =>
 beforeEach(() => {
   window.localStorage.clear();
   microphone.usable = true;
-  microphone.open.mockReset().mockResolvedValue({ close: vi.fn() });
+  microphone.open.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => {
   fake?.restore();
@@ -59,6 +59,31 @@ it("認識データが端末にあれば、声を送らず端末の中だけで�
   expect(fake.last()?.processLocally).toBe(true);
   expect(microphone.open).not.toHaveBeenCalled();
   expect(screen.queryByText(/Cloudflare/)).not.toBeInTheDocument();
+});
+
+it("端末の中の認識が失敗しても、声を送る方へは切り替えない", async () => {
+  window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
+  fake = installFakeSpeechRecognition({ availability: "available" });
+  await show({ endpoint });
+  await press(mic());
+  act(() => {
+    fake?.last()?.emitError("network");
+    fake?.last()?.emitEnd();
+  });
+  await press(mic());
+  expect(fake.instances).toHaveLength(2);
+  expect(microphone.open).not.toHaveBeenCalled();
+});
+
+it("端末の中で聞けるか分かるまでは、マイクを出さない", async () => {
+  window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
+  fake = installFakeSpeechRecognition({ availability: "available" });
+  render(
+    <VoiceInputControl onText={vi.fn()} disabled={false} endpoint={endpoint} />,
+  );
+  expect(mic()).toBeNull();
+  await act(async () => {});
+  expect(mic()).toBeInTheDocument();
 });
 
 it("認識データがまだ無ければ、待たせずにサーバーで聞き、裏で次のために取る", async () => {

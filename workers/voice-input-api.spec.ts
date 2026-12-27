@@ -8,6 +8,7 @@ import worker from "./api-worker";
 import { createRoomAs, sessionCookieFor } from "./test-helpers";
 import {
   deleteExpiredVoiceInputUsage,
+  handleVoiceInput,
   VOICE_DAILY_SECONDS,
   VOICE_DAILY_SECONDS_PER_USER,
 } from "./voice-input-api";
@@ -112,10 +113,32 @@ describe("POST /api/rooms/:id/voice", () => {
     const [, input] = run.mock.calls[0] as [string, Record<string, unknown>];
     expect(input.language).toBe("ja");
     expect(input.vad_filter).toBe(true);
+    // 聞き取れない声では、指示の言葉がそのまま文になって出る。言葉は渡さない。
+    expect(input.initial_prompt).not.toMatch(/[\p{L}\p{N}]/u);
     // 長さの分かる WAV にして渡す。
     expect(atob(String(input.audio)).slice(0, 4)).toBe("RIFF");
     expect(await used("all")).toBe(3);
     expect(await used(member.sub)).toBe(3);
+  });
+
+  it("声が届くまでの間に退会した人の記録は作らず、文字にもしない", async () => {
+    const leaving = { ...member, sub: crypto.randomUUID() };
+    await env.DB.prepare(
+      "INSERT INTO users(id,created_at,deleted_at) VALUES(?,?,?)",
+    )
+      .bind(leaving.sub, Date.now(), Date.now())
+      .run();
+    const response = await handleVoiceInput(
+      new Request("https://api.test/voice?lang=ja", { method: "POST" }),
+      voiceEnv(),
+      leaving.sub,
+      async () => true,
+      async () => new ArrayBuffer(VOICE_BYTES_PER_SECOND),
+    );
+    expect(await response.json()).toEqual({ ok: false, reason: "limit" });
+    expect(run).not.toHaveBeenCalled();
+    expect(await used(leaving.sub)).toBe(0);
+    expect(await used("all")).toBe(0);
   });
 
   it("知らない言語・空・奇数バイト・長すぎる声は受け付けない", async () => {

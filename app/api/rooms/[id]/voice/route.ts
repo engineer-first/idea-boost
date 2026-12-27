@@ -1,5 +1,6 @@
 import { VOICE_CLIP_MAX_BYTES } from "@/contracts/voice-input";
 import { apiFetch } from "@/lib/api-client";
+import { readLimitedBody } from "@/lib/read-limited-body";
 import { getCurrentUser } from "@/lib/session/current-user";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -19,21 +20,22 @@ export async function POST(
     );
   if (!(await getCurrentUser()))
     return Response.json({ error: "unauthorized" }, { status: 401, headers });
-  if (!(Number(request.headers.get("Content-Length")) <= VOICE_CLIP_MAX_BYTES))
-    return Response.json(
-      { error: "声が長すぎます。" },
-      { status: 413, headers },
-    );
+  const tooLong = () =>
+    Response.json({ error: "声が長すぎます。" }, { status: 413, headers });
+  if (Number(request.headers.get("Content-Length") ?? 0) > VOICE_CLIP_MAX_BYTES)
+    return tooLong();
   const { id } = await context.params;
   const lang = new URL(request.url).searchParams.get("lang") ?? "";
   try {
+    const body = await readLimitedBody(request, VOICE_CLIP_MAX_BYTES);
+    if (!body) return tooLong();
     const response = await apiFetch(
       `/api/rooms/${encodeURIComponent(id)}/voice?${new URLSearchParams({ lang })}`,
       {
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/octet-stream" },
-        body: await request.arrayBuffer(),
+        body,
         signal: request.signal,
       },
       30_000,

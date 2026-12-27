@@ -74,8 +74,10 @@ export function createVoiceSegmenter(): VoiceSegmenter {
       frames.length - Math.max(0, quiet - PADDING_FRAMES),
     );
     const enough = voiced >= MIN_VOICED_FRAMES;
-    // 次の話の出だしに使う分だけ残す。
-    frames = frames.slice(-PADDING_FRAMES);
+    // 次の話の出だしに使う分だけ残す。送った所は、語が重なるので残さない。
+    frames = frames.slice(
+      Math.max(spoken.length, frames.length - PADDING_FRAMES),
+    );
     voiced = 0;
     quiet = 0;
     if (!enough) return [];

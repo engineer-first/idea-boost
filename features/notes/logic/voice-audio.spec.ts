@@ -59,9 +59,16 @@ describe("createVoiceSegmenter", () => {
 
   it("話し続けても、一度に送れる長さより短く切る", () => {
     const segmenter = createVoiceSegmenter();
-    const segments = segmenter.push(voice(40));
+    // 同じ大きさの音が続くと雑音とみなすので、話し声のように短い切れ目を入れる。
+    const segments = Array.from({ length: 100 }, () => [
+      ...segmenter.push(voice(0.3)),
+      ...segmenter.push(room(0.1)),
+    ]).flat();
     expect(segments).toHaveLength(1);
-    expect((segments[0]?.length ?? 0) / VOICE_SAMPLE_RATE).toBeLessThan(30);
+    expect((segments[0]?.length ?? 0) / VOICE_SAMPLE_RATE).toBeCloseTo(28, 1);
+    // 切った所の声を、次の話にも入れない（語が重なる）。
+    const all = [...segments, ...segmenter.flush()];
+    expect(all.reduce((sum, { length }) => sum + length, 0)).toBe(seconds(40));
   });
 });
 

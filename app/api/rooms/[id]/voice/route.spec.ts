@@ -30,6 +30,17 @@ it("未認証・ほかのサイト・長すぎる声はWorkerへ送らない", a
   expect(mocks.api).not.toHaveBeenCalled();
 });
 
+it("長さの申告が無くても、上限を超えた声はWorkerへ送らない", async () => {
+  const request = new Request("https://app.test/api/rooms/room/voice?lang=ja", {
+    method: "POST",
+    headers: { Origin: "https://app.test" },
+    body: new Uint8Array(VOICE_CLIP_MAX_BYTES + 2),
+  });
+  expect(request.headers.get("Content-Length")).toBeNull();
+  expect((await POST(request, context)).status).toBe(413);
+  expect(mocks.api).not.toHaveBeenCalled();
+});
+
 it("声と言語だけをWorkerへ渡し、結果をそのまま返す", async () => {
   mocks.api.mockResolvedValue(Response.json({ ok: true, text: "席" }));
   const response = await POST(voice(), context);

@@ -6,10 +6,11 @@ const MODEL = "@cf/openai/whisper-large-v3-turbo";
 /** 1 分の音声で使う無料枠（neurons）。https://developers.cloudflare.com/workers-ai/platform/pricing/ */
 export const VOICE_NEURONS_PER_MINUTE = 46.63;
 
-// 句読点の有無が録音ごとにばらつくので、句読点のある文を手本として渡す。話の中身は入れない。
-const STYLE: Record<VoiceLanguage, string> = {
-  ja: "以下は、日本語の短いメモです。句読点を付けます。",
-  en: "The following is a short note, with punctuation.",
+// 句読点の有無が録音ごとにばらつくので、手本として記号だけを渡す（計測で、付く割合が 2 割から 10 割になった）。
+// 言葉は入れない。聞き取れない声のとき、手本の言葉が話した文として出てしまう。
+const PUNCTUATION: Record<VoiceLanguage, string> = {
+  ja: "、。、。",
+  en: ", . , .",
 };
 
 // 無音や雑音だけのとき、Whisper が学習した動画の決まり文句を作ることがある。全体がこれだけなら捨てる。
@@ -35,8 +36,9 @@ export async function transcribeVoice(
     // 声のある所だけを聞かせる。無音で文を作るのを防ぐ。
     vad_filter: true,
     condition_on_previous_text: false,
-    initial_prompt: STYLE[language],
+    initial_prompt: PUNCTUATION[language],
   });
   const text = result.text.trim();
-  return SILENCE_PHRASES.test(text) || text === STYLE[language] ? "" : text;
+  const hasWords = /[\p{L}\p{N}]/u.test(text);
+  return hasWords && !SILENCE_PHRASES.test(text) ? text : "";
 }
