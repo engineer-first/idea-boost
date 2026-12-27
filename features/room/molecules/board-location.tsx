@@ -123,18 +123,19 @@ export function BoardLocation({
   // 並べ替えたルームは、その位置の種類の名前で示す（ADR 0045）。
   const flowSteps = useBoardFlowSteps();
   // 並びが届く前は、既定の並びから出したステップの名前・次が違う進み方のことがある。
+  // 既定の並びに無い位置（2-5）は名前も引けないので、見える文字にも読み上げ名にも出さない。
   const flowKnown = useBoardFlowStepsKnown();
   const stepLabel =
-    phase.kind === "step"
+    phase.kind === "step" && flowKnown
       ? translate(`stepNames.${stepNameKeyAt(flowSteps, phase)}`)
-      : "";
+      : "\u00a0";
   const customMapStepName = useCustomMapStepName();
   const fullStepLabel =
-    phase.kind === "step"
+    phase.kind === "step" && flowKnown
       ? stepNameKeyAt(flowSteps, phase) === "3-3" && customMapStepName
         ? customMapStepName
         : translate(`fullSteps.${stepNameKeyAt(flowSteps, phase)}`)
-      : title;
+      : null;
   // フリーボードは 3 つのフェーズを通らず、名前だけの札は役に立たないので出さない（2026-12-12 のオーナーの指摘）。
   if (phase.kind === "free") return null;
   if (actionOnly)
@@ -235,7 +236,7 @@ export function BoardLocation({
                     className={styles.currentStep}
                     data-testid="board-location-step"
                   >
-                    {flowKnown ? stepLabel : "\u00a0"}
+                    {stepLabel}
                   </span>
                 </>
               ) : (
@@ -249,7 +250,7 @@ export function BoardLocation({
               )}
             </span>
             <span className="sr-only">
-              {phase.kind === "step"
+              {fullStepLabel !== null
                 ? t("currentLocationToggle", {
                     phase: title,
                     step: fullStepLabel,

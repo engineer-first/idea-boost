@@ -148,4 +148,22 @@ describe("ステップの並びが届く前の現在地", () => {
       /^\s*$/,
     );
   });
+
+  // 既定の並びに無い位置（問いの整理を挟んだ 2-5）は名前を引けず、ある位置も別のステップの名前になりうる。
+  it.each([
+    [2, 5],
+    [2, 3],
+  ] as const)(
+    "%i-%i の現在地ボタンの読み上げ名は、フェーズと押した結果だけにする",
+    (phase, step) => {
+      render(
+        <SkippedStepsProvider skippedSteps={[]} known={false}>
+          <BoardLocation phase={buildPhaseStep(step, phase)} />
+        </SkippedStepsProvider>,
+      );
+      expect(screen.getByTestId("board-location-trigger")).toHaveAccessibleName(
+        /^現在地：\s*②\s*問い\s*。全体の流れを開く$/,
+      );
+    },
+  );
 });
