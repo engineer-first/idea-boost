@@ -82,7 +82,7 @@ it("Esc で閉じた後に開き直して「はじめる」を押すと、マイ
   await waitFor(() => expect(mic()).toHaveFocus());
   await press(mic());
   await press(screen.getByRole("button", { name: "はじめる" }));
-  // フォーカスを戻す処理は、吹き出しが消えた次のタスクで走る。
+  // 吹き出しが消えた後の処理（次のタスク）でも、入力欄から奪われないことを見る。
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(input).toHaveFocus();
   input.remove();
