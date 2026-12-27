@@ -113,7 +113,10 @@ export function VoiceInputControl({
       </PopoverAnchor>
       <PopoverContent
         side="top"
+        aria-label={t("label")}
         className="w-64 space-y-3 text-sm"
+        // 戻すのは Esc で閉じたときだけ。消える動きの後に戻すと、その間に移った先から奪うので、すぐ戻す。
+        onEscapeKeyDown={() => buttonRef.current?.focus()}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <p>{t("sendingNotice")}</p>
