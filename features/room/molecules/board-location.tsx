@@ -37,6 +37,19 @@ export type BoardLocationProps = {
   restartWriting?: PhaseStepTrailRestartWriting;
 };
 
+// 今のステップの名前（例：課題に対する問い（個人））。ステップの外と、並びが届く前は null。
+export function useFullStepName(phase: RoomPhase): string | null {
+  const t = useTranslations("app.boardLocation");
+  const flowSteps = useBoardFlowSteps();
+  const flowKnown = useBoardFlowStepsKnown();
+  const customMapStepName = useCustomMapStepName();
+  if (phase.kind !== "step" || !flowKnown) return null;
+  const key = stepNameKeyAt(flowSteps, phase);
+  return key === "3-3" && customMapStepName
+    ? customMapStepName
+    : t(`fullSteps.${key}` as Parameters<typeof t>[0]);
+}
+
 export function BoardLocation({
   phase,
   outcomePublished = false,
@@ -129,13 +142,7 @@ export function BoardLocation({
     phase.kind === "step" && flowKnown
       ? translate(`stepNames.${stepNameKeyAt(flowSteps, phase)}`)
       : "\u00a0";
-  const customMapStepName = useCustomMapStepName();
-  const fullStepLabel =
-    phase.kind === "step" && flowKnown
-      ? stepNameKeyAt(flowSteps, phase) === "3-3" && customMapStepName
-        ? customMapStepName
-        : translate(`fullSteps.${stepNameKeyAt(flowSteps, phase)}`)
-      : null;
+  const fullStepLabel = useFullStepName(phase);
   // フリーボードは 3 つのフェーズを通らず、名前だけの札は役に立たないので出さない（2026-12-12 のオーナーの指摘）。
   if (phase.kind === "free") return null;
   if (actionOnly)

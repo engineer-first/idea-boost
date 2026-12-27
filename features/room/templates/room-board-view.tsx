@@ -156,6 +156,7 @@ import autoGroupEntranceStyles from "../molecules/auto-group-entrance.module.css
 import { BoardAlert } from "../molecules/board-alert";
 import { BoardCharacter } from "../molecules/board-character";
 import { BoardFitAllButton } from "../molecules/board-fit-all-button";
+import { BoardHeading } from "../molecules/board-heading";
 import {
   DemoNotesButton,
   type DemoNotesButtonProps,
@@ -3794,6 +3795,7 @@ export function RoomBoardView({
               }}
               onPointerLeave={() => setVoteStampPointer(null)}
             >
+              <BoardHeading phase={phase} />
               <RoomBoardHeader
                 failureNotice={failureNotice}
                 characterMessage={characterHint.message}
