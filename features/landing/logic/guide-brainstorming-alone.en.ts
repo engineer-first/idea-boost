@@ -209,6 +209,7 @@ export const brainstormingAloneGuideEn: Guide = {
   ],
   related: [
     "brainstorming",
+    "online-brainstorming-tools",
     "brainstorming-rules",
     "crazy-8s",
     "how-might-we",
