@@ -75,10 +75,10 @@ WHERE event LIKE 'voice_input_%'
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 ```
@@ -107,10 +107,10 @@ WHERE event IN ('theme_example_used', 'room_customize_opened', 'room_preset_sele
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 GROUP BY event, example, preset, source, start
@@ -154,7 +154,7 @@ FROM (
     )
     AND distinct_id NOT IN (
       SELECT DISTINCT distinct_id FROM events
-      WHERE properties.utm_source = 'agent-check'
+      WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
         AND timestamp >= now() - INTERVAL 90 DAY
     )
   GROUP BY distinct_id
@@ -186,7 +186,7 @@ FROM (
     )
     AND distinct_id NOT IN (
       SELECT DISTINCT distinct_id FROM events
-      WHERE properties.utm_source = 'agent-check'
+      WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
         AND timestamp >= now() - INTERVAL 90 DAY
     )
   GROUP BY distinct_id
@@ -218,10 +218,10 @@ WHERE event IN ('ai_requested', 'ai_finished')
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 GROUP BY feature
@@ -274,10 +274,10 @@ WHERE event = 'cta_clicked'
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 GROUP BY page, guide, cta
@@ -299,10 +299,10 @@ WHERE event IN ('cta_clicked', 'room_create_submitted')
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 ```
@@ -326,10 +326,10 @@ WHERE event = 'video_clicked'
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 GROUP BY page, guide, video, action
@@ -407,10 +407,10 @@ WHERE event IN ('outcome_break_shown', 'outcome_break_chosen', 'board_ask_placed
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 GROUP BY event, kind, detail
@@ -435,7 +435,7 @@ WHERE event IN ('touch_screen_asked', 'touch_screen_answered', 'touch_screen_use
   )
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 GROUP BY event, kind
@@ -459,10 +459,10 @@ WHERE event IN ('room_completed', 'decided_card_opened', 'decided_card_shared')
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 GROUP BY event, kind
@@ -496,10 +496,10 @@ WHERE event = 'landing_section_viewed'
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
   -- YouTube の保存時に来る Google の安全確認を除く（下の「Google の安全確認を除く」）
@@ -545,10 +545,10 @@ FROM (
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
   GROUP BY distinct_id, session, phase
@@ -572,10 +572,10 @@ WHERE event IN ('note_comment_opened', 'note_comment_added', 'writing_hint_used'
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 GROUP BY event, kind, action, starter
@@ -610,10 +610,10 @@ WHERE event IN ('$pageview', 'login_method_chosen', 'login_completed', 'login_fa
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 ```
@@ -648,10 +648,10 @@ WHERE event = '$pageview'
     SELECT distinct_id FROM person_distinct_ids
     WHERE toString(person.properties.is_team) = 'true'
   )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
   -- YouTube の保存時に来る Google の安全確認を除く（下の「Google の安全確認を除く」）
@@ -673,12 +673,13 @@ WHERE event = '$pageview'
 2026-12-07 に本番のプロジェクトで実行し、文法が通ることと、印がまだ無い状態では件数が条件なしと同じ（273 件・83 人）になることを確かめた。
 
 確認用のアクセス（エージェントや人が本番の画面を確かめるときに `?utm_source=agent-check` を付けて開く）も、端末（`distinct_id`）ごと除く。
-`utm_source` は流入したページのイベントにしか付かず、同じ端末の後の操作（2026-12-14 の診断では `branch_tool_used` の 41 件中 11 件）には付かないため、イベント単位で `utm_source` を見るだけでは混ざる。上の例はどれも、次の条件を足している。
+`utm_source` は流入したページのイベントにしか付かず、同じ端末の後の操作（2026-12-14 の診断では `branch_tool_used` の 41 件中 11 件）には付かないため、イベント単位で `utm_source` を見るだけでは混ざる。人の数を数える SQL には、どれも次の条件を足している。
+UA に `Electron` を含む端末も除く。Orca 内蔵ブラウザ（AI の確認）で、`utm_source=agent-check` を付け忘れた分が人の数字に混ざるため（2026-12-21 からの `/login` の閲覧 14 件のうち 9 件がこれだった）。
 
 ```sql
   AND distinct_id NOT IN (
     SELECT DISTINCT distinct_id FROM events
-    WHERE properties.utm_source = 'agent-check'
+    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 ```
@@ -722,6 +723,12 @@ WITH visits AS (
   FROM events
   WHERE event = '$pageview' AND startsWith(toString(properties.utm_content), 'og-')
     AND timestamp >= now() - INTERVAL 30 DAY
+    -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
+        AND timestamp >= now() - INTERVAL 90 DAY
+    )
   GROUP BY distinct_id
 )
 SELECT visits.card AS card,
@@ -766,10 +773,10 @@ WITH visits AS (
     AND toString(properties.lp_test) = 'hero-copy-1'
     AND coalesce(toString(properties.is_team), '') != 'true'
     AND coalesce(toString(properties.demo), '') != 'true'
-    -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+    -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
     AND distinct_id NOT IN (
       SELECT DISTINCT distinct_id FROM events
-      WHERE properties.utm_source = 'agent-check'
+      WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
     )
   GROUP BY distinct_id
 )
@@ -811,10 +818,10 @@ WITH visits AS (
   WHERE event = '$pageview' AND properties.$pathname = '/yt'
     AND timestamp >= now() - INTERVAL 30 DAY
     AND coalesce(toString(properties.is_team), '') != 'true'
-    -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+    -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
     AND distinct_id NOT IN (
       SELECT DISTINCT distinct_id FROM events
-      WHERE properties.utm_source = 'agent-check'
+      WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
         AND timestamp >= now() - INTERVAL 90 DAY
     )
     -- YouTube の保存時に来る Google の安全確認を除く（下の「Google の安全確認を除く」）
@@ -886,10 +893,10 @@ WITH visits AS (
     )
     AND timestamp >= now() - INTERVAL 30 DAY
     AND coalesce(toString(properties.is_team), '') != 'true'
-    -- 確認用のアクセス（utm_source=agent-check で来た端末）は、その端末の後の操作ごと除く
+    -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
     AND distinct_id NOT IN (
       SELECT DISTINCT distinct_id FROM events
-      WHERE properties.utm_source = 'agent-check'
+      WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
         AND timestamp >= now() - INTERVAL 90 DAY
     )
     -- YouTube の保存時に来る Google の安全確認を除く（下の「Google の安全確認を除く」）
