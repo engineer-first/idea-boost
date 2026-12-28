@@ -8,6 +8,7 @@ import {
   type LocalSpeechRecognitionConstructor,
   recognitionOptions,
 } from "./local-speech-recognition";
+import { hasVoiceWords } from "./voice-text";
 
 // 声で付箋の本文を書く。ブラウザの音声認識（Web Speech API）を端末内だけで動かす（processLocally）。
 // 端末内で画面の言語を認識できないブラウザ（Safari・Firefox・スマホなど）では使えない扱いにし、
@@ -54,6 +55,17 @@ export function captureVoiceInputFailed(
   );
 }
 
+/** 1 回の聞き取りが終わったことを、文が入力欄に入ったかどうかだけで数える。声も文も文字数も送らない。 */
+export function captureVoiceInputFinished(
+  engine: "device" | "server",
+  hasText: boolean,
+) {
+  void captureAnalyticsEvent("voice_input_finished", {
+    engine,
+    result: hasText ? "text" : "empty",
+  });
+}
+
 export function useVoiceInput({
   enabled,
   lang = DEFAULT_LANG,
@@ -85,6 +97,8 @@ export function useVoiceInput({
   const [error, setError] = useState<VoiceInputError | null>(null);
   const recognitionRef = useRef<LocalSpeechRecognition | null>(null);
   const finishRef = useRef<(() => void) | null>(null);
+  // 今の聞き取りの結果を数える。聞き始めていなければ null。
+  const reportRef = useRef<(() => void) | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onTextRef = useRef(onText);
@@ -167,6 +181,8 @@ export function useVoiceInput({
       recognitionRef.current.abort();
       recognitionRef.current = null;
       onInterimRef.current?.("");
+      reportRef.current?.();
+      reportRef.current = null;
     };
   }, [clearTimer]);
 
@@ -178,6 +194,12 @@ export function useVoiceInput({
       // 短い文では、止めても確定の知らせが来ないことがある。途中の文を控え、終わったときに渡す。
       recognition.interimResults = true;
       let unconfirmed = "";
+      let hasText = false;
+      const deliver = (text: string) => {
+        hasText ||= hasVoiceWords(text, lang);
+        onTextRef.current(text);
+      };
+      reportRef.current = null;
       recognition.processLocally = true;
       const waitForVoice = () => {
         if (silenceTimerRef.current !== null)
@@ -189,6 +211,7 @@ export function useVoiceInput({
         waitForVoice();
         setStatus("listening");
         void captureAnalyticsEvent("voice_input_started", { engine: "device" });
+        reportRef.current = () => captureVoiceInputFinished("device", hasText);
       };
       recognition.onresult = (event) => {
         if (recognitionRef.current !== recognition) return;
@@ -199,7 +222,7 @@ export function useVoiceInput({
           const result = event.results[i];
           const text = result?.[0]?.transcript.trim() ?? "";
           if (!result?.isFinal) unconfirmed += text;
-          else if (text) onTextRef.current(text);
+          else if (text) deliver(text);
         }
         onInterimRef.current?.(unconfirmed);
       };
@@ -217,7 +240,9 @@ export function useVoiceInput({
         clearTimer();
         setStatus("idle");
         onInterimRef.current?.("");
-        if (unconfirmed) onTextRef.current(unconfirmed);
+        if (unconfirmed) deliver(unconfirmed);
+        reportRef.current?.();
+        reportRef.current = null;
       };
       recognition.onend = finish;
       finishRef.current = () => {

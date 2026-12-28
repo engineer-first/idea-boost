@@ -8,6 +8,7 @@ import {
   PopoverAnchor,
   PopoverContent,
 } from "@/components/ui/popover";
+import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { useServerVoiceInput } from "../logic/use-server-voice-input";
 import { useVoiceInput } from "../logic/use-voice-input";
 import { canUseMicrophone } from "../logic/voice-microphone";
@@ -31,6 +32,11 @@ export type VoiceInputControlProps = {
   className?: string;
 };
 
+/** 声を送る前の確認の吹き出しが、出た・はじめた・閉じたを数える。 */
+function captureNotice(action: "open" | "start" | "close") {
+  void captureAnalyticsEvent("voice_input_notice", { action });
+}
+
 // マイ付箋の入力欄のマイク。初回表示の JS に含めないよう、入力欄から遅れて読み込む。
 // 端末の中で文字にできるブラウザ（認識データを持つ PC の Chrome）では端末の中だけで聞く。
 // 話しながら文字が出て、声を送らず、枠も使わない。それ以外はサーバーの Whisper で文字にする。
@@ -46,6 +52,8 @@ export function VoiceInputControl({
   const lang = speechLangFor(useLocale());
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
+  // 確認が出ているか。Esc で閉じると、フォーカスが戻るときにも閉じる知らせが来るので、数えるのは最初の 1 回だけにする。
+  const noticeOpenRef = useRef(false);
   const [limited, setLimited] = useState(false);
   const [lastUsed, setLastUsed] = useState<"device" | "server">("device");
   const [canSend] = useState(() => endpoint !== null && canUseMicrophone());
@@ -109,7 +117,12 @@ export function VoiceInputControl({
       if (installed) return startDevice();
     }
     if (accepted) toggleServer();
-    else setAsking(true);
+    else {
+      setAsking(true);
+      // 出ている間に押し直したときは、閉じる知らせより先にここへ来る。出た数を増やさない。
+      if (!noticeOpenRef.current) captureNotice("open");
+      noticeOpenRef.current = true;
+    }
   };
   const press = () => {
     if (usesDevice) startDevice();
@@ -118,7 +131,16 @@ export function VoiceInputControl({
   };
 
   return (
-    <Popover open={asking} onOpenChange={setAsking}>
+    <Popover
+      open={asking}
+      onOpenChange={(open) => {
+        setAsking(open);
+        // 「はじめる」はここを通らない。Esc か外を押して閉じたときだけ来る。
+        if (open || !noticeOpenRef.current) return;
+        noticeOpenRef.current = false;
+        captureNotice("close");
+      }}
+    >
       <PopoverAnchor asChild>
         <div className={className}>
           <VoiceInputButton
@@ -149,6 +171,8 @@ export function VoiceInputControl({
           className="w-full"
           onClick={() => {
             acceptVoiceSending();
+            noticeOpenRef.current = false;
+            captureNotice("start");
             setAsking(false);
             void start(true);
           }}

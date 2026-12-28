@@ -256,4 +256,82 @@ describe("useServerVoiceInput", () => {
     expect(microphone.close).toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
   });
+
+  describe("聞き取りの結果を数える", () => {
+    const finished = () =>
+      captureAnalyticsEvent.mock.calls.filter(
+        ([event]) => event === "voice_input_finished",
+      );
+    const result = (value: string) => [
+      ["voice_input_finished", { engine: "server", result: value }],
+    ];
+
+    it("止めた後、送った声の返事がすべて済んでから 1 回だけ数える", async () => {
+      const hook = setup();
+      await act(() => hook.result.current.toggle());
+      act(() => {
+        speak();
+        microphone.samples(audio(1, 0.2));
+      });
+      await act(async () => replies[0]?.({ ok: true, text: "一つ目" }));
+      await act(() => hook.result.current.toggle());
+      expect(finished()).toEqual([]);
+      await act(async () => replies[1]?.({ ok: true, text: "" }));
+      expect(finished()).toEqual(result("text"));
+      hook.unmount();
+      await act(async () => {});
+      expect(finished()).toHaveLength(1);
+    });
+
+    it.each([
+      ["返事が空", { ok: true, text: "" }],
+      ["返事が言いよどみだけ", { ok: true, text: "えーと、" }],
+      ["今日の上限に達した", { ok: false, reason: "limit" }],
+    ])("%sなら、空として数える", async (_, reply) => {
+      const hook = setup();
+      await act(() => hook.result.current.toggle());
+      act(() => microphone.samples(audio(1, 0.2)));
+      await act(() => hook.result.current.toggle());
+      await act(async () => replies[0]?.(reply));
+      expect(finished()).toEqual(result("empty"));
+    });
+
+    it("声がしないまま止まったら、空として数える", async () => {
+      const hook = setup();
+      await act(() => hook.result.current.toggle());
+      await act(async () =>
+        microphone.samples(audio(VOICE_INPUT_SILENCE_MS / 1000 + 1, 0)),
+      );
+      expect(finished()).toEqual(result("empty"));
+    });
+
+    it("前の録音の返事を待つ間に押し直しても、録音ごとに分けて数える", async () => {
+      const hook = setup();
+      await act(() => hook.result.current.toggle());
+      act(() => microphone.samples(audio(1, 0.2)));
+      await act(() => hook.result.current.toggle());
+      await act(() => hook.result.current.toggle());
+      await act(() => hook.result.current.toggle());
+      expect(finished()).toEqual([]);
+      await act(async () => replies[0]?.({ ok: true, text: "一つ目" }));
+      expect(finished()).toEqual([...result("text"), ...result("empty")]);
+    });
+
+    it("聞いている間に画面から外れても、そこまでの結果を数える", async () => {
+      const hook = setup();
+      await act(() => hook.result.current.toggle());
+      hook.unmount();
+      await act(async () => {});
+      expect(finished()).toEqual(result("empty"));
+    });
+
+    it("マイクを断られて聞き始めなかったら数えない", async () => {
+      microphone.open.mockRejectedValue(
+        new DOMException("", "NotAllowedError"),
+      );
+      const hook = setup();
+      await act(() => hook.result.current.toggle());
+      expect(finished()).toEqual([]);
+    });
+  });
 });

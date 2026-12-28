@@ -35,7 +35,7 @@
 
 展示のデモ（`/demo`・デモのルーム・その QR から来た端末）で見て回った分には、どのイベントにも `demo: true` が付く（`lib/analytics/demo-session.ts`）。印は同じタブの続きに残り、ホームへ戻るかふつうのルームを開くと外れる。流入・作成・完了を数えるときは `coalesce(toString(properties.demo), '') != 'true'` で除く。下の SQL にはこの条件を入れてある。PostHog の画面で作ったグラフには、同じ条件のフィルター（`demo` が `true` でない）を足す。管理の概要の利用の数は、D1 の成果の `snapshot_json.demo` でデモを除く（2026-12-19 より前に終えたデモには印が無く、テーマが「デモ：」で始まるルームがデモ）。
 
-カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。計測の読み込み（ページの load か 3 秒後）より前に起きた操作は、読み込みを待ってから送る（2026-12-21 まではその間の操作を捨てていたので、LP の 1 画面目やすぐ押されたログインのボタンは数えられていなかった）。管理の画面（admin.ideaboost.dev）では計測を読み込まず、何も送らない（2026-12-21 から。それまでは `/admin` の閲覧が訪問に混ざっていた）。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない（例外は `video` の公開している YouTube の動画 ID だけ）。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`experiment`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
+カスタムイベントは `lib/analytics/capture-event.ts` の `captureAnalyticsEvent` だけから送る。計測の読み込み（ページの load か 3 秒後）より前に起きた操作は、読み込みを待ってから送る（2026-12-21 まではその間の操作を捨てていたので、LP の 1 画面目やすぐ押されたログインのボタンは数えられていなかった）。管理の画面（admin.ideaboost.dev）では計測を読み込まず、何も送らない（2026-12-21 から。それまでは `/admin` の閲覧が訪問に混ざっていた）。`cta_clicked` だけは、読み込みを待つ間にページごと離れても消えないよう、種類と時刻をタブ（sessionStorage）に控え、次に開いたページが押した時刻のまま送る（`lib/analytics/held-events.ts`。下の「押したボタンの数の読み方」）。値は英小文字・数字・ハイフンの短い種類名（`pickEventProperties`）に限り、本文・名前・ID は通さない（例外は `video` の公開している YouTube の動画 ID だけ）。今あるのは `ai_handoff_opened`（`purpose`：`competition`・`interview`・`experiment`・`business-plan`・`pitch`・`mockup`・`artifact-brief`、`service`：`chatgpt`・`claude`・`gemini`・`perplexity`・`v0`・`bolt`・`stitch`、`delivery`：`send`・`fill`・`paste`）。
 
 ルームの作り方と音声入力が使われているかを見るイベント：
 
@@ -44,14 +44,25 @@
 | `room_create_submitted` | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`・`demo`（展示のデモ）。LP の 1 画面目の付箋に書いた困りごとを書き換えずに作ったときだけ `from`：`landing`（同じタブの控えから 1 回だけ。ホームで書き換えたテーマでは付けない） |
 | `voice_input_pressed` | マイクのボタンを押した | `action`：`start`（聞き始める）・`stop`（止める）・`cancel`（認識データの取得中に取り消す） |
 | `voice_input_started` | マイクの許可が済み、聞き始めた | `engine`：`device`（端末の中で文字にする）・`server`（Workers AI へ送る） |
+| `voice_input_finished` | 1 回の聞き取りが終わった（`voice_input_started` 1 件につき 1 件。`server` は送った声の返事がすべて済んでから。タブを閉じたときは届かない） | `engine`：`device`・`server`、`result`：`text`（文が入力欄に入った）・`empty`（何も入らなかった。話さなかった・言いよどみだけ・途中で失敗した） |
+| `voice_input_notice` | 声を送る前の確認の吹き出し（送るブラウザで初めて押したときだけ） | `action`：`open`（出た）・`start`（「はじめる」を押した）・`close`（Esc か外を押して閉じた） |
 | `voice_input_note_added` | 声で入力欄に足した文が残ったまま、付箋として出した | なし |
 | `voice_input_failed` | 聞けなかった（話さずに終わった・自分で止めたは数えない） | `reason`：`denied`（マイクの権限なし・マイクが使えない）・`recognition`（認識の途中で失敗）・`install`（認識データを取れない）・`start`（始められない）・`limit`（その日の上限に達した）。`code`：ブラウザが返した種類（例：`not-allowed`・`network`） |
 
+声・文・文字数は送らない。確認の吹き出しで止まった人は `voice_input_pressed` に入らない（押した数は、聞き始めようとしたときに数える）ので、`voice_input_notice` の `open` から `start` と `close` を引いた残りを「何も押さずに離れた」と読む。`voice_input_finished` と `voice_input_notice` は 2026-12-28 の変更から。それより前の 0 件は「起きなかった」ではない。
+
 ```sql
--- 直近 7 日の音声入力：押した → 聞けた → 付箋になった、失敗の種類（運営チームの端末を除く）
+-- 直近 7 日の音声入力：確認 → 押した → 聞けた → 文が入った → 付箋になった、失敗の種類（運営チームの端末を除く）
 SELECT
+  countIf(event = 'voice_input_notice' AND properties.action = 'open') AS notice_open,
+  countIf(event = 'voice_input_notice' AND properties.action = 'start') AS notice_start,
+  countIf(event = 'voice_input_notice' AND properties.action = 'close') AS notice_close,
   countIf(event = 'voice_input_pressed' AND properties.action = 'start') AS pressed,
   countIf(event = 'voice_input_started') AS started,
+  countIf(event = 'voice_input_finished' AND properties.engine = 'device' AND properties.result = 'text') AS device_text,
+  countIf(event = 'voice_input_finished' AND properties.engine = 'device' AND properties.result = 'empty') AS device_empty,
+  countIf(event = 'voice_input_finished' AND properties.engine = 'server' AND properties.result = 'text') AS server_text,
+  countIf(event = 'voice_input_finished' AND properties.engine = 'server' AND properties.result = 'empty') AS server_empty,
   countIf(event = 'voice_input_note_added') AS notes,
   countIf(event = 'voice_input_failed' AND properties.reason = 'denied') AS denied,
   countIf(event = 'voice_input_failed' AND properties.reason != 'denied') AS failed
@@ -242,6 +253,14 @@ ORDER BY requested DESC
 | イベント | いつ | 値 |
 | - | - | - |
 | `cta_clicked` | 印の付いたリンクを押した | `cta`：`hero`・`hero-issue`・`start`・`closing`・`header`・`header-login`・`header-home`・`video-start`・`video-demo`（トップ。最後の 2 つは YouTube から来た人だけに出す）、`guide-header`・`guide-start`（解説の上の帯・本文の終わり）、`guide-index-start`（解説の一覧の終わり）、`start`・`demo`・`x`（`/yt`）。`page`：`top`・`about`・`guides`・`guide`・`video`（`/yt`）・`other`、`guide`：解説の slug |
+
+押したボタンの数の読み方（2026-12-28 に確かめた）：
+
+- LP の 1 画面目の付箋（`hero`・`hero-issue`）は、作った 2026-12-10 からページの読み込み直しで `/login` へ進む。ほかのボタンは画面内の移動（`pushState`）で進む。どちらも、計測の読み込みが済んだ後に押せば届く。
+- 2026-12-28 の直しより前は、計測の読み込み（ページの load か 3 秒後）より前に押してページごと離れると、`cta_clicked` が消えた。`hero`・`hero-issue` と、画面が操作できるようになる前に押したほかのボタンが当たる。このときは `/` の `$pageview` も届かず、流入元も付かないので、`/` の人数を分母にした率では分母と分子の両方から抜けている。消えた数は後から分からない。
+- 直した後も、ページの JavaScript が届く前（回線が遅いときの最初の数秒）に押した分は数えられない。
+- 直した後も、読み込み前に離れた人の `/` の `$pageview` は届かない。その人の `cta_clicked` は次のページから届き、`$pathname` は次のページ（`/login` など）になる。押したページは `$pathname` でなく `page` で見る。
+- `/` の次に `/login` を見ていても、押したとは限らない。URL を直接開いた移動も同じ形になる。エージェントの確認は UA に `Electron`（Orca 内蔵ブラウザ）が入ることが多い。
 
 ```sql
 -- 直近 7 日：どのページのどのボタンからアプリへ進んだか（運営チームの端末を除く）
@@ -483,6 +502,20 @@ WHERE event = 'landing_section_viewed'
     WHERE properties.utm_source = 'agent-check'
       AND timestamp >= now() - INTERVAL 90 DAY
   )
+  -- YouTube の保存時に来る Google の安全確認を除く（下の「Google の安全確認を除く」）
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE timestamp >= now() - INTERVAL 90 DAY
+      AND (
+        toString(properties.$raw_user_agent) LIKE '%Google-Safety%'
+        OR (
+          properties.utm_source = 'youtube'
+          AND properties.$referring_domain = 'www.google.com'
+          AND toFloat(properties.$screen_width) = 1920 AND toFloat(properties.$screen_height) = 1080
+          AND toFloat(properties.$viewport_width) = 1366 AND toFloat(properties.$viewport_height) = 768
+        )
+      )
+  )
 GROUP BY page, section
 ORDER BY page, people DESC
 ```
@@ -492,7 +525,7 @@ ORDER BY page, people DESC
 | イベント | いつ | 値 |
 | - | - | - |
 | `sharing_reaction_sent` | 共有のステップでリアクションを押した。連打で大量に送らないよう、ステップごと・端末ごとに、最初の 1 回と、押した数の帯が変わったとき（2 回目・5 回目）だけ送る | `presses`：`1`・`2-4`・`5-plus`（そのステップでこの端末が押した数の帯）、`kind`：その時に押した種類（`like`・`clap`・`surprised`・`insight`・`question`）、`phase`：`1`・`2`・`3` |
-| `note_comment_opened` | 付箋のコメントの欄を開いた（同じ付箋を開き直しても数えない） | `mode`：`read`（件数の印から読むために開いた）・`write`（コメントの道具で付箋を押して書くために開いた） |
+| `note_comment_opened` | 付箋のコメントの欄を開いた（同じ付箋を開き直しても数えない） | `mode`：`read`（件数の印から読むために開いた）・`write`（コメントの道具で付箋を押すか、スマホ縦で付箋を長押しして「コメント」を押し、書くために開いた） |
 | `note_comment_added` | 付箋にコメントを書いて送った | なし |
 | `writing_hint_used` | 書くステップの書き出し・考えるヒントを押した | `hint`：`idea-starter`（アイデアの「書き出しを選ぶ」）・`hmw-starter`（問いの書き出しのテンプレート）・`hmw-character`（問いのヒントのキャラクター）。`action`：`pick`（書き出しを押した）・`open`（ヒントを開いた）・`word`（考え方のワードを選んだ）・`use`（この問いにした）。`starter`：書き出しの番号（`hint-1`〜`hint-5`・`template-1`〜`template-5`）か、ワードの種類（`enjoy`・`prevent` など。`features/hmw/logic/hmw-hints.ts` の `id`） |
 
@@ -621,6 +654,20 @@ WHERE event = '$pageview'
     WHERE properties.utm_source = 'agent-check'
       AND timestamp >= now() - INTERVAL 90 DAY
   )
+  -- YouTube の保存時に来る Google の安全確認を除く（下の「Google の安全確認を除く」）
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE timestamp >= now() - INTERVAL 90 DAY
+      AND (
+        toString(properties.$raw_user_agent) LIKE '%Google-Safety%'
+        OR (
+          properties.utm_source = 'youtube'
+          AND properties.$referring_domain = 'www.google.com'
+          AND toFloat(properties.$screen_width) = 1920 AND toFloat(properties.$screen_height) = 1080
+          AND toFloat(properties.$viewport_width) = 1366 AND toFloat(properties.$viewport_height) = 768
+        )
+      )
+  )
 ```
 
 2026-12-07 に本番のプロジェクトで実行し、文法が通ることと、印がまだ無い状態では件数が条件なしと同じ（273 件・83 人）になることを確かめた。
@@ -635,6 +682,28 @@ WHERE event = '$pageview'
       AND timestamp >= now() - INTERVAL 90 DAY
   )
 ```
+
+### Google の安全確認を除く
+
+YouTube の概要欄を保存すると、貼ったリンクを Google の安全確認が開き、`/yt` の訪問に混ざる（2026-12-24 10:07〜10:09 の 44 件・44 端末。押した記録は 0 件）。`/yt`・YouTube・画面閲覧・LP の場面の SQL には、次の条件を足している。
+
+```sql
+  AND distinct_id NOT IN (
+    SELECT DISTINCT distinct_id FROM events
+    WHERE timestamp >= now() - INTERVAL 90 DAY
+      AND (
+        toString(properties.$raw_user_agent) LIKE '%Google-Safety%'
+        OR (
+          properties.utm_source = 'youtube'
+          AND properties.$referring_domain = 'www.google.com'
+          AND toFloat(properties.$screen_width) = 1920 AND toFloat(properties.$screen_height) = 1080
+          AND toFloat(properties.$viewport_width) = 1366 AND toFloat(properties.$viewport_height) = 768
+        )
+      )
+  )
+```
+
+UA に `Google-Safety` と名乗るのは 10 件だけで、残りの 34 件はふつうの Chrome の UA で来る。34 件は「`utm_source=youtube` なのに参照元が [www.google.com」「画面](http://www.google.com」「画面) 1920×1080 に表示域 1366×768」がすべてそろっていた。どちらか片方だけでは、Google のアプリからリンクを開いた人や、窓を小さくした人を巻き込むので、全部そろったときだけ除く。2026-12-28 に過去 90 日で当たったのは、この 44 端末だけだった。
 
 計測が届くかを確かめるときは、Orca 内蔵ブラウザか普段のブラウザで操作する。Playwright などの自動操作のブラウザ（`navigator.webdriver` が `true`、または UA に `HeadlessChrome`）のイベントは、posthog-js が bot とみなして送る前に捨てるため、作りが正しくても 0 件になる（コンソールに `Events are being dropped because the user agent looks like a bot` と出る）。送ったイベントは数秒〜数分で読める。
 
@@ -748,6 +817,20 @@ WITH visits AS (
       WHERE properties.utm_source = 'agent-check'
         AND timestamp >= now() - INTERVAL 90 DAY
     )
+    -- YouTube の保存時に来る Google の安全確認を除く（下の「Google の安全確認を除く」）
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE timestamp >= now() - INTERVAL 90 DAY
+        AND (
+          toString(properties.$raw_user_agent) LIKE '%Google-Safety%'
+          OR (
+            properties.utm_source = 'youtube'
+            AND properties.$referring_domain = 'www.google.com'
+            AND toFloat(properties.$screen_width) = 1920 AND toFloat(properties.$screen_height) = 1080
+            AND toFloat(properties.$viewport_width) = 1366 AND toFloat(properties.$viewport_height) = 768
+          )
+        )
+    )
   GROUP BY distinct_id
 )
 SELECT visits.campaign AS campaign,
@@ -808,6 +891,20 @@ WITH visits AS (
       SELECT DISTINCT distinct_id FROM events
       WHERE properties.utm_source = 'agent-check'
         AND timestamp >= now() - INTERVAL 90 DAY
+    )
+    -- YouTube の保存時に来る Google の安全確認を除く（下の「Google の安全確認を除く」）
+    AND distinct_id NOT IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE timestamp >= now() - INTERVAL 90 DAY
+        AND (
+          toString(properties.$raw_user_agent) LIKE '%Google-Safety%'
+          OR (
+            properties.utm_source = 'youtube'
+            AND properties.$referring_domain = 'www.google.com'
+            AND toFloat(properties.$screen_width) = 1920 AND toFloat(properties.$screen_height) = 1080
+            AND toFloat(properties.$viewport_width) = 1366 AND toFloat(properties.$viewport_height) = 768
+          )
+        )
     )
   GROUP BY distinct_id
 )

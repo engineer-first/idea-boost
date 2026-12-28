@@ -75,6 +75,11 @@ export function appendVoiceText(
   );
 }
 
+/** 欄に足す言葉がある声か。言いよどみだけなら false。 */
+export function hasVoiceWords(text: string, speechLang: string): boolean {
+  return appendVoiceText("", text, speechLang).trim() !== "";
+}
+
 /** 認識が文の終わりとした声か（次の声との間に句点を入れるかを決める）。 */
 export function endsSentence(text: string): boolean {
   return /。\s*$/u.test(text);

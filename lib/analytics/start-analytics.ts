@@ -1,5 +1,6 @@
 import type { PostHog } from "posthog-js";
 import { getAnalyticsSettings, isAnalyticsHost } from "./analytics-config";
+import { sendHeldEvents } from "./held-events";
 
 let started: Promise<PostHog | null> | undefined;
 let markStarted: (posthog: PostHog | null) => void = () => {};
@@ -50,6 +51,8 @@ async function start(): Promise<PostHog | null> {
       loaded: (instance) =>
         instance.register(landingTestProperties(document.cookie)),
     });
+    // 前のページで、計測の読み込み前に押されたボタンの記録を送る。
+    sendHeldEvents(posthog);
     return posthog;
   } catch (error) {
     // 計測の失敗で画面を止めない。

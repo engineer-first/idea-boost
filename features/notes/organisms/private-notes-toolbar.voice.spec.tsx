@@ -1,7 +1,14 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildNote } from "@/contracts/room-protocol.fixture";
+import { VOICE_SAMPLE_RATE } from "@/contracts/voice-input";
 import {
   type FakeSpeechRecognitionControl,
   installFakeSpeechRecognition,
@@ -11,6 +18,18 @@ import { PrivateNotesToolbar } from "./private-notes-toolbar";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+const microphone = vi.hoisted(() => ({
+  usable: false,
+  samples: (_: Float32Array) => {},
+}));
+vi.mock("../logic/voice-microphone", () => ({
+  canUseMicrophone: () => microphone.usable,
+  openMicrophone: async (handlers: {
+    onSamples: (samples: Float32Array) => void;
+  }) => {
+    microphone.samples = handlers.onSamples;
+  },
+}));
 // 文言は共通の設定（日本語）のまま、画面の言語だけを差し替える。
 const locale = vi.hoisted(() => ({ value: "ja" }));
 vi.mock("next-intl", async (importOriginal) => {
@@ -63,6 +82,9 @@ describe("PrivateNotesToolbar の音声入力", () => {
   afterEach(() => {
     fake.restore();
     locale.value = "ja";
+    microphone.usable = false;
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
   });
 
   it("設定が無い画面ではマイクのボタンを出さない", async () => {
@@ -230,4 +252,54 @@ describe("PrivateNotesToolbar の音声入力", () => {
     act(() => recognition?.emitResult("窓の近く", true));
     expect(composer).toHaveValue("空いている席窓の近く");
   });
+
+  it.each([
+    ["認識データがまだ無い Chrome", "downloadable"],
+    ["端末の中の認識が使えないブラウザ", "unavailable"],
+  ] as const)(
+    "%sで、確認の後に声を送って書いた文も、声から書いた付箋として数える",
+    async (_, availability) => {
+      fake.restore();
+      fake = installFakeSpeechRecognition({ availability });
+      microphone.usable = true;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => Response.json({ ok: true, text: "空いている席。" })),
+      );
+      const props = renderToolbar((children) => (
+        <VoiceInputSettingProvider enabled endpoint="/api/rooms/room-1/voice">
+          {children}
+        </VoiceInputSettingProvider>
+      ));
+      const mic = await screen.findByRole("button", { name: /声で書く/ });
+      const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+      fireEvent.click(mic);
+      const start = await screen.findByRole("button", { name: "はじめる" });
+      await act(async () => {
+        fireEvent.click(start);
+      });
+      act(() =>
+        microphone.samples(
+          Float32Array.from(
+            { length: VOICE_SAMPLE_RATE },
+            (_, i) =>
+              0.2 * Math.sin((2 * Math.PI * 200 * i) / VOICE_SAMPLE_RATE),
+          ),
+        ),
+      );
+      await act(async () => {
+        fireEvent.click(mic);
+      });
+      await waitFor(() => expect(composer).toHaveValue("空いている席"));
+      fireEvent.keyDown(composer, { key: "Enter" });
+      expect(props.onAdd).toHaveBeenCalledWith("空いている席");
+      expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+        "voice_input_note_added",
+        {},
+      );
+      expect(JSON.stringify(captureAnalyticsEvent.mock.calls)).not.toContain(
+        "席",
+      );
+    },
+  );
 });

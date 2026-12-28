@@ -10,12 +10,14 @@ import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   type ActiveVoiceInputStatus,
   captureVoiceInputFailed,
+  captureVoiceInputFinished,
   VOICE_INPUT_MAX_MS,
   VOICE_INPUT_SILENCE_MS,
   type VoiceInputError,
 } from "./use-voice-input";
 import { createVoiceSegmenter, toPcm16 } from "./voice-audio";
 import { openMicrophone } from "./voice-microphone";
+import { hasVoiceWords } from "./voice-text";
 
 // 端末の中で文字にできないブラウザ（Safari・Firefox・スマホ・認識データがまだ無い Chrome）で、声で付箋の本文を書く。
 // 話の切れ目ごとに声をサーバーへ送り、話しながら文字を入れる。
@@ -111,7 +113,11 @@ export function useServerVoiceInput({
   }, [isWaiting]);
 
   const send = useCallback(
-    (samples: Float32Array, stop: (keep: boolean) => void) => {
+    (
+      samples: Float32Array,
+      stop: (keep: boolean) => void,
+      onWords: () => void,
+    ) => {
       if (!endpoint) return;
       const language =
         VOICE_LANGUAGES.find((value) => lang.startsWith(value)) ?? "ja";
@@ -125,7 +131,10 @@ export function useServerVoiceInput({
         if (unmountedRef.current) return;
         setWaiting((count) => count - 1);
         if (transcript.ok) {
-          if (transcript.text) callbacks.current.onText(transcript.text);
+          if (transcript.text) {
+            if (hasVoiceWords(transcript.text, lang)) onWords();
+            callbacks.current.onText(transcript.text);
+          }
           return;
         }
         const limited = transcript.reason === "limit";
@@ -155,6 +164,18 @@ export function useServerVoiceInput({
     const segmenter = createVoiceSegmenter();
     const closing = new AbortController();
     let stopped = false;
+    let listening = false;
+    let hasText = false;
+    const onWords = () => {
+      hasText = true;
+    };
+    // 送った声の返事がすべて済んでから、この録音の結果を 1 回だけ数える。
+    const reportWhenSettled = () => {
+      if (!listening) return;
+      deliveredRef.current = deliveredRef.current.then(() =>
+        captureVoiceInputFinished("server", hasText),
+      );
+    };
     const stop = (keep: boolean) => {
       if (stopped) return;
       stopped = true;
@@ -162,9 +183,14 @@ export function useServerVoiceInput({
       clearTimeout(timer);
       closing.abort();
       callbacks.current.onLevel(0);
-      if (unmountedRef.current) return;
+      if (unmountedRef.current) {
+        reportWhenSettled();
+        return;
+      }
       setStatus("idle");
-      if (keep) for (const samples of segmenter.flush()) send(samples, stop);
+      if (keep)
+        for (const samples of segmenter.flush()) send(samples, stop, onWords);
+      reportWhenSettled();
     };
     // マイクの許可を待つ間も含めて、押してから上限の時間で止める。
     const timer = setTimeout(() => stop(true), VOICE_INPUT_MAX_MS);
@@ -173,7 +199,8 @@ export function useServerVoiceInput({
       await openMicrophone({
         onSamples: (samples) => {
           if (stopped) return;
-          for (const segment of segmenter.push(samples)) send(segment, stop);
+          for (const segment of segmenter.push(samples))
+            send(segment, stop, onWords);
           callbacks.current.onLevel(segmenter.level());
           if (segmenter.silentMs() >= VOICE_INPUT_SILENCE_MS) stop(true);
         },
@@ -195,6 +222,7 @@ export function useServerVoiceInput({
       return;
     }
     if (stopped) return;
+    listening = true;
     setStatus("listening");
     void captureAnalyticsEvent("voice_input_started", { engine: "server" });
   }, [endpoint, send, status]);
