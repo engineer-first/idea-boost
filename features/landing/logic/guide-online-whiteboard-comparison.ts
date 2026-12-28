@@ -3,6 +3,9 @@ import type { Guide } from "./guide-types";
 /** 他社の料金・機能を各社の公式ページで確かめた日。表と本文はこの日の内容。 */
 const CHECKED_ON = "2026年12月3日";
 
+/** Miro の Education プランの受付の状態を確かめ直した日。 */
+const MIRO_EDUCATION_CHECKED_ON = "2026年12月28日";
+
 export const onlineWhiteboardComparisonGuide: Guide = {
   slug: "online-whiteboard-comparison",
   title: "MiroとFigJamの違いは？ホワイトボード6つ比較 | Idea Boost",
@@ -17,7 +20,7 @@ export const onlineWhiteboardComparisonGuide: Guide = {
     "Mural Lucidspark 比較",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-10",
+  dateModified: "2026-12-28",
   sections: [
     {
       id: "miro-vs-figjam",
@@ -55,7 +58,7 @@ export const onlineWhiteboardComparisonGuide: Guide = {
             ],
             [
               "学生・教員",
-              "学生・教員向けの無料プランがある（認定校）",
+              `無料のEducationプランは、新しい申し込みを受け付けていない（${MIRO_EDUCATION_CHECKED_ON}に確認）`,
               "認証された学生・教員は無料で使える",
             ],
           ],
@@ -201,7 +204,7 @@ export const onlineWhiteboardComparisonGuide: Guide = {
             [
               "Idea Boost",
               "進行役なしで、課題→問い→案→投票の順にチームの一案を決めたい",
-              "図や画面を自由に描きたい。進め方を自分たちで組み立てたい",
+              "細かい図や画面を描きたい。用意されたステップに収まらない進め方をしたい",
             ],
           ],
         },
@@ -214,7 +217,7 @@ export const onlineWhiteboardComparisonGuide: Guide = {
         {
           kind: "list",
           items: [
-            "授業で使う：学生・教員の無料プランがあるFigJam・Miro、小中高ならCanvaの教育向けも候補。生徒がアカウントを作れない場合は、アカウントなしで参加できる方法があるかを先に確かめる",
+            `授業で使う：学生・教員が無料で使えるFigJam、小中高ならCanvaの教育向けも候補。Miroにも無料のEducationプランがあるが、新しい申し込みは受け付けていない（${MIRO_EDUCATION_CHECKED_ON}に確認）。生徒がアカウントを作れない場合は、アカウントなしで参加できる方法があるかを先に確かめる`,
             "社外の人を招いたワークショップ：アカウントなしで編集できるMiro（Starter以上）・Mural（Team+以上）・FigJam（オープンセッション）",
             "無料で、進行の機能（タイマー・投票・非公開モード）まで使いたい：Mural",
             "進行役がいない、慣れていないチームで一案を決めたい：Idea Boost。決めたあとの図や画面はFigJamやMiroで描く",
@@ -228,12 +231,12 @@ export const onlineWhiteboardComparisonGuide: Guide = {
       blocks: [
         {
           kind: "paragraph",
-          text: "Idea Boostは、何でも描けるホワイトボードではありません。困りごとを出し、「どうしたら〜できる？」の問いにし、案を出して、ほかの人の票を見ずに投票する、という決まった順番を画面のガイドとタイマーで進めるWebアプリです。",
+          text: "Idea Boostは、何でも描けるホワイトボードの代わりになるものではありません。困りごとを出し、「どうしたら〜できる？」の問いにし、案を出して、ほかの人の票を見ずに投票する、という用意された順番を画面のガイドとタイマーで進めるWebアプリです。ステップは、始める前に足す・外す・並べ替えることができます。付箋・ペン・簡単な図形を使えるフリーボードもあります。",
         },
         {
           kind: "list",
           items: [
-            "できないこと：図や画面を自由に描く、進め方を組み替える、試作やユーザーの検証まで行う",
+            "足りないこと：細かい図や画面を描く、用意されたステップ（書く・共有・整理・2軸で比べる・投票・決定）に収まらない進め方をする、試作やユーザーの検証まで行う",
             "成果を見返せる期間：初回の完了から180日間。コピーするか、テキストかPNG画像で保存して持ち帰る",
             "組み合わせ方の例：Idea Boostで一案を決め、その案の画面や仕組みの図はFigJamやMiroで描く",
           ],
@@ -268,7 +271,14 @@ export const onlineWhiteboardComparisonGuide: Guide = {
   ],
   sources: [
     { label: "Miro — 料金プラン", url: "https://miro.com/ja/pricing/" },
-    { label: "Miro — 教育向け（英語）", url: "https://miro.com/education/" },
+    {
+      label: "Miro Help Center — Education plan（英語）",
+      url: "https://help.miro.com/hc/en-us/articles/360017730473-Education-plan",
+    },
+    {
+      label: "Miro — Educationプランの申し込みページ（英語）",
+      url: "https://miro.com/contact/education/",
+    },
     {
       label: "Figma — 料金プラン",
       url: "https://www.figma.com/ja-jp/pricing/",

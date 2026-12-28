@@ -17,7 +17,7 @@ export const brainstormingToolsGuide: Guide = {
     "オンライン ブレスト ツール",
   ],
   datePublished: "2026-11-28",
-  dateModified: "2026-12-10",
+  dateModified: "2026-12-28",
   sections: [
     {
       id: "summary",
@@ -35,7 +35,7 @@ export const brainstormingToolsGuide: Guide = {
         },
         {
           kind: "paragraph",
-          text: "FigJam・Miro・Canva・Excalidrawは、何でも描ける自由なキャンバスです。進め方はチームで決めます。Idea Boostはキャンバスではなく、困りごと・問い・案の決まった順番に沿って、使われるアイデアを探すWebアプリです。目的が違うため、組み合わせて使うこともできます。",
+          text: "FigJam・Miro・Canva・Excalidrawは、何でも描ける自由なキャンバスです。進め方はチームで決めます。Idea Boostは、困りごと・問い・案の用意された順番に沿って、使われるアイデアを探すWebアプリです。目的が違うため、組み合わせて使うこともできます。",
         },
       ],
     },
@@ -201,8 +201,8 @@ export const brainstormingToolsGuide: Guide = {
         {
           kind: "list",
           items: [
-            "図・画面の案・資料を自由に描き込みたい（自由に描けるキャンバスはない）",
-            "進め方を自分たちで組み立てたい（流れは決まっている）",
+            "細かい図・画面の案・資料を描き込みたい（フリーボードで使えるのは、付箋・ペン・簡単な図形など）",
+            "進め方を一から組み立てたい（ステップは始める前に足す・外す・並べ替えができるが、種類は用意されたものだけ）",
             "決めた案の試作やユーザーの検証まで行いたい（範囲は一案を決めるまで）",
             "成果をずっと残しておきたい（見返せるのは初回の完了から180日間。コピーするか、テキストかPNG画像で保存して持ち帰る）",
           ],

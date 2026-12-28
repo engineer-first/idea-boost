@@ -3,6 +3,9 @@ import type { Guide } from "./guide-types";
 /** The date we checked competitors' pricing and features on their official pages. */
 const CHECKED_ON = "December 3, 2026";
 
+/** The date we rechecked whether Miro accepts new Education plan requests. */
+const MIRO_EDUCATION_CHECKED_ON = "December 28, 2026";
+
 export const onlineWhiteboardComparisonGuideEn: Guide = {
   slug: "online-whiteboard-comparison",
   title:
@@ -14,7 +17,7 @@ export const onlineWhiteboardComparisonGuideEn: Guide = {
   summary: `Miro and FigJam are both collaborative whiteboards, but Miro is stronger for carrying a brainstorm into planning and retros on one board, while FigJam connects directly to UI design in Figma. For ideation workshops, the real differences are which plans include voting, timers, a private mode for writing without seeing others' notes, and editing without an account. For example, Miro's voting, timer, and private mode start at the paid Starter plan; Mural includes them on its free plan; FigJam's timer is on every plan, but voting needs a paid plan. Competitor details were checked on official pages on ${CHECKED_ON}.`,
   keywords: ["miro vs figjam", "figjam vs miro for workshops", "mural vs miro"],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-28",
   sections: [
     {
       id: "miro-vs-figjam",
@@ -52,7 +55,7 @@ export const onlineWhiteboardComparisonGuideEn: Guide = {
             ],
             [
               "Students and educators",
-              "Free Student and Educator plans for accredited institutions",
+              `Not accepting new requests for the free Education plan (checked ${MIRO_EDUCATION_CHECKED_ON})`,
               "Free for verified students and educators",
             ],
           ],
@@ -198,7 +201,7 @@ export const onlineWhiteboardComparisonGuideEn: Guide = {
             [
               "Idea Boost",
               "Teams without a facilitator who need to go from problems to a question to one idea",
-              "Free-form drawing; designing your own process",
+              "Detailed diagrams or screens; workshop formats that go beyond its steps",
             ],
           ],
         },
@@ -211,7 +214,7 @@ export const onlineWhiteboardComparisonGuideEn: Guide = {
         {
           kind: "list",
           items: [
-            "For classrooms: FigJam and Miro have free plans for students and educators, and Canva is free for K-12. If students cannot create accounts, check account-free options first.",
+            `For classrooms: FigJam is free for verified students and educators, and Canva is free for K-12. Miro has a free Education plan but is not accepting new requests for it (checked ${MIRO_EDUCATION_CHECKED_ON}). If students cannot create accounts, check account-free options first.`,
             "For workshops with outside guests: Miro (Starter and up), Mural (Team+ and up), or FigJam open sessions allow editing without an account.",
             "For facilitation features on a free plan: Mural.",
             "For a team without a facilitator that needs to pick one idea: Idea Boost—then sketch the result in FigJam or Miro.",
@@ -225,12 +228,12 @@ export const onlineWhiteboardComparisonGuideEn: Guide = {
       blocks: [
         {
           kind: "paragraph",
-          text: "Idea Boost is not a free-form whiteboard. It is a web app that walks a team through a fixed sequence—share problems, turn them into a “How might we…?” question, write ideas, and vote without seeing others' votes—with on-screen guides and timers.",
+          text: "Idea Boost is not a replacement for a general-purpose whiteboard. It is a web app that walks a team through a ready-made sequence—share problems, turn them into a “How might we…?” question, write ideas, and vote without seeing others' votes—with on-screen guides and timers. You can add, remove, or reorder steps before the session starts, and there is a free board with sticky notes, a pen, and simple shapes.",
         },
         {
           kind: "list",
           items: [
-            "It cannot: draw diagrams or screens, rearrange the process, or run prototyping and user testing.",
+            "It is not enough for: detailed diagrams or screens, workshop formats that go beyond its steps (write, share, group, map, vote, decide), or prototyping and user testing.",
             "Results stay available for 180 days after the first completion; copy them or save them as text or a PNG image.",
             "A common pairing: decide on one idea in Idea Boost, then sketch its screens or system diagram in FigJam or Miro.",
           ],
@@ -260,7 +263,14 @@ export const onlineWhiteboardComparisonGuideEn: Guide = {
   ],
   sources: [
     { label: "Miro — Pricing", url: "https://miro.com/pricing/" },
-    { label: "Miro — Education", url: "https://miro.com/education/" },
+    {
+      label: "Miro Help Center — Education plan",
+      url: "https://help.miro.com/hc/en-us/articles/360017730473-Education-plan",
+    },
+    {
+      label: "Miro — Education account request form",
+      url: "https://miro.com/contact/education/",
+    },
     { label: "Figma — Pricing", url: "https://www.figma.com/pricing/" },
     {
       label: "Figma Learn — Stay on track with the timer in FigJam",
