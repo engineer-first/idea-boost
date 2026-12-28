@@ -33,11 +33,12 @@ function CardHeader({
 CardHeader.displayName = "CardHeader";
 
 function CardTitle({
+  as: Heading = "h3",
   className,
   ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) {
+}: React.HTMLAttributes<HTMLHeadingElement> & { as?: "h2" | "h3" }) {
   return (
-    <h3
+    <Heading
       data-slot="card-title"
       className={cn("font-semibold leading-none tracking-tight", className)}
       {...props}

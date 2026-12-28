@@ -1028,7 +1028,10 @@ export function PrivateNotesToolbar({
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {canCreateNote ? (
-          <CardTitle className="whitespace-nowrap font-normal text-sm/none md:text-base/none">
+          <CardTitle
+            as="h2"
+            className="whitespace-nowrap font-normal text-sm/none md:text-base/none"
+          >
             {t("title")}
           </CardTitle>
         ) : null}
