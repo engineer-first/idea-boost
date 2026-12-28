@@ -42,6 +42,7 @@ beforeEach(() => {
   microphone.open.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   fake?.restore();
   fake = undefined;
 });
@@ -138,7 +139,7 @@ it("認識データがまだ無ければ、待たせずにサーバーで聞き�
   fake = installFakeSpeechRecognition({ availability: "downloadable" });
   await show({ endpoint });
   await press(mic());
-  await press(screen.getByRole("button", { name: "はじめる" }));
+  await press(await screen.findByRole("button", { name: "はじめる" }));
   expect(microphone.open).toHaveBeenCalledTimes(1);
   expect(fake.installCalls).toHaveLength(1);
   await press(mic());
@@ -146,6 +147,118 @@ it("認識データがまだ無ければ、待たせずにサーバーで聞き�
   await press(mic());
   expect(fake.last()?.started).toBe(true);
   expect(microphone.open).toHaveBeenCalledTimes(1);
+});
+
+it("認識データを持つ Chrome では、このサイトで初めて押したときも声を送らない", async () => {
+  fake = installFakeSpeechRecognition({
+    availability: "downloadable",
+    alreadyInstalled: true,
+  });
+  await show({ endpoint });
+  // 押すまでは、データの取得につながる問い合わせをしない。
+  expect(fake.installCalls).toHaveLength(0);
+  await press(mic());
+  expect(fake.last()?.started).toBe(true);
+  expect(fake.last()?.processLocally).toBe(true);
+  expect(screen.queryByText(/Cloudflare/)).not.toBeInTheDocument();
+  expect(microphone.open).not.toHaveBeenCalled();
+});
+
+it("声を送ることを承諾済みでも、認識データを持つ Chrome では送らない", async () => {
+  window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
+  fake = installFakeSpeechRecognition({
+    availability: "downloadable",
+    alreadyInstalled: true,
+  });
+  await show({ endpoint });
+  await press(mic());
+  expect(fake.last()?.started).toBe(true);
+  expect(microphone.open).not.toHaveBeenCalled();
+});
+
+it("認識データがあるかを確かめる間に続けて押しても、二重に始めない", async () => {
+  window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
+  fake = installFakeSpeechRecognition({ availability: "downloadable" });
+  await show({ endpoint });
+  await press(mic());
+  await press(mic());
+  expect(microphone.open).not.toHaveBeenCalled();
+  await waitFor(() => expect(microphone.open).toHaveBeenCalledTimes(1));
+  expect(fake.installCalls).toHaveLength(1);
+  expect(screen.getByText("聞いています")).toBeInTheDocument();
+});
+
+it("認識データの取得が続いている間は、次に押したときに待たせない", async () => {
+  window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
+  fake = installFakeSpeechRecognition({ availability: "downloadable" });
+  await show({ endpoint });
+  await press(mic());
+  await waitFor(() => expect(microphone.open).toHaveBeenCalledTimes(1));
+  await press(mic());
+  await press(mic());
+  expect(microphone.open).toHaveBeenCalledTimes(2);
+  expect(fake.installCalls).toHaveLength(1);
+});
+
+it("知らせを読む間に認識データがそろったら、「はじめる」を押しても声を送らない", async () => {
+  fake = installFakeSpeechRecognition({ availability: "downloadable" });
+  await show({ endpoint });
+  await press(mic());
+  const start = await screen.findByRole("button", { name: "はじめる" });
+  await act(async () => fake?.finishInstall(true));
+  await press(start);
+  expect(fake.last()?.started).toBe(true);
+  expect(microphone.open).not.toHaveBeenCalled();
+});
+
+it("端末の中の認識が無いブラウザ（Safari など）では、押した操作の中ですぐマイクを開く", async () => {
+  window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
+  await show({ endpoint });
+  const button = mic();
+  act(() => {
+    if (button) fireEvent.click(button);
+    expect(microphone.open).toHaveBeenCalledTimes(1);
+  });
+  await act(async () => {});
+});
+
+it("認識データがあるかを確かめる間に入力欄が使えなくなったら、聞き始めない", async () => {
+  window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
+  fake = installFakeSpeechRecognition({ availability: "downloadable" });
+  const props = { onText: vi.fn(), endpoint };
+  const { rerender } = render(
+    <VoiceInputControl {...props} disabled={false} />,
+  );
+  await act(async () => {});
+  await press(mic());
+  rerender(<VoiceInputControl {...props} disabled />);
+  await act(async () => fake?.finishInstall(true));
+  expect(fake.instances).toHaveLength(0);
+  expect(microphone.open).not.toHaveBeenCalled();
+});
+
+it("承諾を保存できないブラウザでも、「はじめる」を押せば聞き始める", async () => {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("denied", "SecurityError");
+  });
+  await show({ endpoint });
+  await press(mic());
+  await press(screen.getByRole("button", { name: "はじめる" }));
+  expect(microphone.open).toHaveBeenCalledTimes(1);
+});
+
+it("認識データがあるかを確かめる間に画面から外れたら、マイクを開かない", async () => {
+  window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
+  fake = installFakeSpeechRecognition({ availability: "downloadable" });
+  const { unmount } = render(
+    <VoiceInputControl onText={vi.fn()} disabled={false} endpoint={endpoint} />,
+  );
+  await act(async () => {});
+  await press(mic());
+  unmount();
+  await act(async () => fake?.finishInstall(true));
+  expect(fake.instances).toHaveLength(0);
+  expect(microphone.open).not.toHaveBeenCalled();
 });
 
 it("声を送らない環境では、端末の中で聞けるときだけマイクを出す", async () => {

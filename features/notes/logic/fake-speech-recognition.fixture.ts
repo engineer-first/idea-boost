@@ -32,12 +32,15 @@ export function installFakeSpeechRecognition({
   availability,
   autoStart = false,
   startThrows = false,
+  alreadyInstalled = false,
 }: {
   availability: Availability;
   /** start() で、すぐに start イベントを起こす（stories で押したらすぐ聞いている形にする）。 */
   autoStart?: boolean;
   /** start() で例外を投げる（端末内の認識を始められないブラウザ）。 */
   startThrows?: boolean;
+  /** 認識データは端末にある。install() がすぐ済む（そのサイトで初めての Chrome は、あっても downloadable と答える）。 */
+  alreadyInstalled?: boolean;
 }): FakeSpeechRecognitionControl {
   const control: FakeSpeechRecognitionControl = {
     availableCalls: [],
@@ -73,6 +76,7 @@ export function installFakeSpeechRecognition({
 
     static install(options: Options): Promise<boolean> {
       control.installCalls.push(options);
+      if (alreadyInstalled) return Promise.resolve(true);
       return new Promise((resolve) => {
         control.finishInstall = resolve;
       });

@@ -22,6 +22,11 @@ export const VOICE_INPUT_SILENCE_MS = 10_000;
 
 /** 止めてから、文字が確定するのを待つ長さ。 */
 const VOICE_INPUT_STOP_WAIT_MS = 2_000;
+/**
+ * 認識データが端末にあるかを見分けるために待つ上限。Chrome は、データがあってもそのサイトで初めてなら
+ * available() に downloadable と答える。install() は、データがあれば 1ms ほど、無ければ取得に数秒以上かかる。
+ */
+const INSTALLED_CHECK_MS = 200;
 
 export type VoiceInputStatus =
   | "unsupported"
@@ -65,8 +70,11 @@ export function useVoiceInput({
 }): {
   /** 認識データが端末にあり、押したらすぐ聞けるか。 */
   ready: boolean;
-  /** 次から端末の中で聞けるよう、認識データを先に取る。聞き始めはしない。 */
-  prepare: () => void;
+  /**
+   * 端末の中ですぐ聞けるなら true。認識データが無ければ、待たせずに false を返し、次のために取得を続ける。
+   * 聞き始めはしない。取得が始まりうるので、押したときだけ呼ぶ。
+   */
+  prepare: () => Promise<boolean>;
   status: VoiceInputStatus;
   error: VoiceInputError | null;
   toggle: () => Promise<void>;
@@ -278,18 +286,34 @@ export function useVoiceInput({
     start(Recognition);
   }, [lang, setInstalled, start, status, stop]);
 
-  const prepare = useCallback(() => {
+  // prepare で取得している言語。取得が続く間は、押すたびに待たせず、取得も重ねない。
+  const preparingLangRef = useRef<string | null>(null);
+  const prepare = useCallback(async () => {
+    if (installedRef.current) return true;
     const Recognition = getRecognitionConstructor();
-    if (!Recognition?.install || installedRef.current || installingRef.current)
-      return;
-    Recognition.install(recognitionOptions(lang)).then(
-      (installed) => {
-        if (installed && !unmountedRef.current && lang === langRef.current)
-          setInstalled(true);
-      },
-      // 取れなくても、今はほかの方法で聞けている。次に押したときにまた試す。
-      () => {},
-    );
+    if (
+      !Recognition?.install ||
+      installingRef.current ||
+      preparingLangRef.current === lang
+    )
+      return false;
+    preparingLangRef.current = lang;
+    const installed = Recognition.install(recognitionOptions(lang))
+      // 取れなくても、ほかの方法で聞ける。次に押したときにまた試す。
+      .catch(() => false)
+      .then((ok) => {
+        if (preparingLangRef.current === lang) preparingLangRef.current = null;
+        if (!ok || unmountedRef.current || lang !== langRef.current)
+          return false;
+        setInstalled(true);
+        return true;
+      });
+    return Promise.race([
+      installed,
+      new Promise<boolean>((resolve) => {
+        setTimeout(() => resolve(false), INSTALLED_CHECK_MS);
+      }),
+    ]);
   }, [lang, setInstalled]);
 
   return { ready, prepare, status, error, toggle };
