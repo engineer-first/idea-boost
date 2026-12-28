@@ -28,6 +28,19 @@ it("テーマ・お題の例と、オンラインのアイスブレイクの解�
     expect(getGuide(slug, "ja")).toBeDefined();
 });
 
+it("表の列見出しはどれも空にせず、左端の列が何かも読み上げで伝わる", () => {
+  const blankHeads = [...GUIDES, ...EN_GUIDES].flatMap((guide) =>
+    guide.sections.flatMap((section) =>
+      section.blocks.flatMap((block) =>
+        block.kind === "table" && block.head.some((cell) => !cell.trim())
+          ? [`${guide.heading} / ${block.caption}`]
+          : [],
+      ),
+    ),
+  );
+  expect(blankHeads).toEqual([]);
+});
+
 it("競争の少ない語に答える解説（HMWの例文・LDJ・ブレストのルール）を日本語と英語で公開する", () => {
   for (const slug of [
     "how-might-we-examples",

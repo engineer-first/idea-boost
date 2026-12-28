@@ -35,7 +35,7 @@ export const brainstormingAloneGuideEn: Guide = {
         {
           kind: "table",
           caption: "Solo vs. group brainstorming",
-          head: ["", "Alone", "Group"],
+          head: ["Aspect", "Alone", "Group"],
           rows: [
             [
               "Good for",

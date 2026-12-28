@@ -26,7 +26,7 @@ export const onlineWhiteboardComparisonGuideEn: Guide = {
         {
           kind: "table",
           caption: "Miro vs FigJam",
-          head: ["", "Miro", "FigJam"],
+          head: ["Aspect", "Miro", "FigJam"],
           rows: [
             [
               "Strength",
