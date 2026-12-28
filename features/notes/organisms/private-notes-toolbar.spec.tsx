@@ -746,8 +746,9 @@ describe("PrivateNotesToolbar", () => {
     expect(toolbar).not.toHaveClass("h-fit");
     expect(toolbar).not.toHaveClass("max-h-[min(48rem,calc(100vh-6rem))]");
     const controls = screen.getByTestId("private-notes-controls");
+    // 盤面の大見出し（h1）の次の段。h3 にすると見出しの段が飛んで読まれる。
     expect(
-      screen.getByRole("heading", { name: "マイ付箋" }),
+      screen.getByRole("heading", { level: 2, name: "マイ付箋" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("private-notes-header")).toContainElement(
       screen.getByRole("textbox", { name: "付箋を書く" }),
