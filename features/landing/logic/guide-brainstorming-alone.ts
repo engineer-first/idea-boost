@@ -78,7 +78,10 @@ export const brainstormingAloneGuide: Guide = {
           rows: [
             FACTS.price,
             FACTS.signUp,
-            ["人数", "1人から。途中で招待でき、1ルーム20人まで"],
+            [
+              "人数",
+              "1人から。途中で招待コードを渡して人を呼べ、1ルーム20人まで",
+            ],
             [
               "進行",
               "書く・比べる・投票する・決める、の手順とタイマーが入っている",

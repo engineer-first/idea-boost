@@ -45,7 +45,7 @@ export const classroomBrainstormingGuide: Guide = {
       blocks: [
         {
           kind: "paragraph",
-          text: "Idea Boostは、班ごとに課題・問い・アイデアの順で一案を決めるWebアプリです。ブラウザで動き、班の代表がルームを作って、招待コードか招待のURLを班のメンバーに渡します。学習管理システムや授業の連絡の場所にURLを貼っておくこともできます。",
+          text: "Idea Boostは、班ごとに課題・問い・アイデアの順で一案を決めるWebアプリです。付箋は共有するまで自分にしか見えません。ブラウザで動き、班の代表がルームを作って、招待コードか招待のURLを班のメンバーに渡します。学習管理システムや授業の連絡の場所にURLを貼っておくこともできます。",
         },
         {
           kind: "table",
@@ -57,6 +57,7 @@ export const classroomBrainstormingGuide: Guide = {
             ["人数", "1ルーム20人まで。クラスでは班ごとにルームを作る"],
             FACTS.voting,
             FACTS.process,
+            FACTS.time,
           ],
         },
         {
@@ -68,7 +69,7 @@ export const classroomBrainstormingGuide: Guide = {
         },
         {
           kind: "paragraph",
-          text: "クラス全員で1枚のボードに自由に貼ったり、図を描いたりする授業には、FigJamのほうが向いています。Figmaの公式ページによると、学生と教員は無料で使え、24時間のオープンセッションを開くと、生徒はアカウントなしで編集できます（2026年12月28日に確認）。",
+          text: "クラス全員で1枚のボードに自由に貼ったり、図を描いたりする授業には、FigJamのほうが向いています。Figmaの公式ページによると、認証された学生と教員は無料で使え、24時間のオープンセッションを開くと、生徒はアカウントなしで編集できます（2026年12月28日に確認）。",
         },
       ],
     },

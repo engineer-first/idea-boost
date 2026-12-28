@@ -86,10 +86,7 @@ export const designSprintOneDayGuide: Guide = {
             FACTS.people,
             FACTS.voting,
             FACTS.process,
-            [
-              "時間",
-              "既定のタイマーは全ステップで合計84分。始める前に、ステップを外したり時間を変えたりできる",
-            ],
+            FACTS.time,
           ],
         },
         {

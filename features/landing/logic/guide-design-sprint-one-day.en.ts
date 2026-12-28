@@ -87,10 +87,7 @@ export const designSprintOneDayGuideEn: Guide = {
             FACTS.people,
             FACTS.voting,
             FACTS.process,
-            [
-              "Time",
-              "Default timers add up to 84 minutes. Before you start, you can remove steps or change their length",
-            ],
+            FACTS.time,
           ],
         },
         {

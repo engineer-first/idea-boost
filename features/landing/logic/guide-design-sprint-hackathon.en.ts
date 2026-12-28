@@ -61,7 +61,7 @@ export const designSprintHackathonGuideEn: Guide = {
       blocks: [
         {
           kind: "paragraph",
-          text: "Idea Boost is a web app that walks a team through picking a problem, turning it into a “How might we…?” question, writing ideas, and voting for one. In the plans below, it can stand in for everything from “Map and target” to “Decide,” before you start building.",
+          text: "Idea Boost is a web app that walks a team through picking a problem, turning it into a “How might we…?” question, writing ideas, and voting for one. In the plans below, use it for the part before building where you pick one target and one idea.",
         },
         {
           kind: "table",
@@ -73,15 +73,12 @@ export const designSprintHackathonGuideEn: Guide = {
             FACTS.people,
             FACTS.voting,
             FACTS.process,
-            [
-              "Time",
-              "Default timers add up to 84 minutes. Before you start, you can remove steps or shorten them",
-            ],
+            FACTS.time,
           ],
         },
         {
           kind: "paragraph",
-          text: "It has no steps for comparing drawn sketches, storyboarding, building, or user testing. If your team already knows what to build, skip it and start with the build plan.",
+          text: "It has no steps for comparing drawn sketches, building, or user testing. You can write a storyboard of the demo flow, in text, on the results screen after you decide. If your team already knows what to build, skip it and start with the build plan.",
         },
       ],
     },

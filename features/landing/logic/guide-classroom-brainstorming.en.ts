@@ -45,7 +45,7 @@ export const classroomBrainstormingGuideEn: Guide = {
       blocks: [
         {
           kind: "paragraph",
-          text: "Idea Boost is a web app where each group goes from problems to a question to one idea. It runs in the browser: one student per group creates a room and shares the invite code or link. You can also post the link in your learning management system or class page.",
+          text: "Idea Boost is a web app where each group goes from problems to a question to one idea. Sticky notes stay private until each student shares them. It runs in the browser: one student per group creates a room and shares the invite code or link. You can also post the link in your learning management system or class page.",
         },
         {
           kind: "table",
@@ -60,6 +60,7 @@ export const classroomBrainstormingGuideEn: Guide = {
             ],
             FACTS.voting,
             FACTS.process,
+            FACTS.time,
           ],
         },
         {
@@ -71,7 +72,7 @@ export const classroomBrainstormingGuideEn: Guide = {
         },
         {
           kind: "paragraph",
-          text: "If you want the whole class to post freely on one board or draw diagrams, FigJam fits better. According to Figma, it is free for students and educators, and a 24-hour open session lets students edit without an account (checked on December 28, 2026).",
+          text: "If you want the whole class to post freely on one board or draw diagrams, FigJam fits better. According to Figma, it is free for verified students and educators, and a 24-hour open session lets students edit without an account (checked on December 28, 2026).",
         },
       ],
     },

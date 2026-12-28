@@ -78,7 +78,7 @@ export const brainstormingAloneGuideEn: Guide = {
             FACTS.signUp,
             [
               "People",
-              "Starts with one. You can invite others partway through, up to 20 people in a room",
+              "Starts with one. Share the invite code to add others partway through, up to 20 people in a room",
             ],
             [
               "Process",
