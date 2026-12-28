@@ -20,7 +20,13 @@ async function open(page: Page) {
 }
 /** 今を示す面と、今のステップの左端・幅のずれ */
 function gap(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
+    // 書体が届くと名前の幅が変わり、面は次の描画の直前（ResizeObserver）に置き直される。
+    // 描画の前に測ると画面には出ないずれを拾うので、1 回描き終わるまで待つ。
+    await document.fonts.ready;
+    await new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done())),
+    );
     const trail = document.querySelector('[data-testid="phase-step-trail"]');
     const plate = trail?.querySelector("[data-plate]")?.getBoundingClientRect();
     const step = trail
