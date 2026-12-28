@@ -1,12 +1,15 @@
 import type { Guide } from "./guide-types";
+import { IDEA_BOOST_FACTS } from "./idea-boost-facts";
+
+const FACTS = IDEA_BOOST_FACTS.ja;
 
 export const classroomBrainstormingGuide: Guide = {
   slug: "classroom-brainstorming",
-  title: "授業・ゼミ・研修のアイデア出しワークの進め方 | Idea Boost",
+  title: "授業のアイデア出しワークの進め方と登録不要の無料ツール | Idea Boost",
   heading:
     "授業・ゼミ・研修でアイデア出しのワークをする進め方：先生の準備と時間割の例（50分／90分／3回／3時間）",
   description:
-    "授業・ゼミ・研修でアイデア出しのワークをする進め方。先生や進行役が準備すること、50分・90分・ゼミ3回・研修3時間の時間割、見回り方と評価、オンラインでの進め方まで。",
+    "授業・ゼミ・研修でアイデア出しのワークをする進め方。先生の準備、50分・90分・ゼミ3回・研修3時間の時間割、評価の仕方と、生徒がアカウント登録なしで使える無料のオンライン付箋。",
   summary:
     "授業やゼミ、研修でアイデア出しのワークをするときは、先生や進行役が、①お題を「どうしたら〜できる？」の問いの形にしておく、②4〜6人の班に分ける、③黙って書く時間と共有する時間を分けた時間割を作る、④選ぶ基準を先に示す、の4つを準備します。50分なら問いを先生が渡して案出しと投票から、90分なら困りごとから一案まで、ゼミなら3回に分けて進めるのが目安です。進行中の先生は、案の良し悪しに口を出さず、時間と順番を守る役に回ります。",
   keywords: [
@@ -15,7 +18,7 @@ export const classroomBrainstormingGuide: Guide = {
     "研修 アイデア出し ワーク",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-10",
+  dateModified: "2026-12-28",
   howTo: { sectionId: "ninety-minutes", totalTime: "PT90M" },
   sections: [
     {
@@ -33,6 +36,40 @@ export const classroomBrainstormingGuide: Guide = {
         {
           kind: "paragraph",
           text: "どれも、先生や進行役が事前に「問い」「時間の区切り」「決め方」を用意しておけば防げます。以下は、その準備と、場面ごとの時間割の例です。",
+        },
+      ],
+    },
+    {
+      id: "idea-boost",
+      heading: "生徒のアカウント登録なしで使える無料ツール：Idea Boost",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "Idea Boostは、班ごとに課題・問い・アイデアの順で一案を決めるWebアプリです。付箋は共有するまで自分にしか見えません。ブラウザで動き、班の代表がルームを作って、招待コードか招待のURLを班のメンバーに渡します。学習管理システムや授業の連絡の場所にURLを貼っておくこともできます。",
+        },
+        {
+          kind: "table",
+          caption: "Idea Boostを授業で使う前に確かめること",
+          head: ["確かめること", "Idea Boost"],
+          rows: [
+            FACTS.price,
+            FACTS.signUp,
+            ["人数", "1ルーム20人まで。クラスでは班ごとにルームを作る"],
+            FACTS.voting,
+            FACTS.process,
+            FACTS.time,
+          ],
+        },
+        {
+          kind: "list",
+          items: [
+            "先生がルームを開いている間は参加者の1人として数えられ、投票のステップは先生も含めた全員の投票がそろうまで自動では進みません（班の誰かが「次のステップへ」を押せば進めます）。全部の班を1画面で見る機能はないので、見回りは、教室を歩いて各班の画面をのぞく形が向いています。",
+            "ルームの中身は、24時間だれも入らないと消えます。ゼミで何回かに分けるときは、1回の中でルームを終えるようにします。",
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "クラス全員で1枚のボードに自由に貼ったり、図を描いたりする授業には、FigJamのほうが向いています。Figmaの公式ページによると、認証された学生と教員は無料で使え、24時間のオープンセッションを開くと、生徒はアカウントなしで編集できます（2026年12月28日に確認）。",
         },
       ],
     },
@@ -214,27 +251,6 @@ export const classroomBrainstormingGuide: Guide = {
         },
       ],
     },
-    {
-      id: "idea-boost",
-      heading: "Idea Boostで授業・研修を進める",
-      blocks: [
-        {
-          kind: "paragraph",
-          text: "Idea Boostは、班ごとに課題・問い・アイデアの順で一案を決めるWebアプリです。班の代表がルームを作り、招待コードか招待のURLを班のメンバーに渡します。学習管理システムや授業の連絡の場所にURLを貼っておくこともできます。ブラウザだけで使え、Googleアカウントがない生徒・学生も、ゲストとして名前を入れるだけで参加できます。",
-        },
-        {
-          kind: "paragraph",
-          text: "付箋は共有するまで自分にしか見えず、投票もほかの人の票を見ずに入れるので、声の大きい人の案に寄りにくくなります。各ステップの進め方は画面のガイドとタイマーが案内し、時間は始める前の待機室で変えられるので、先生が一つひとつ説明しなくても、どの班も同じ順番で進みます。現在は無料で使えます。",
-        },
-        {
-          kind: "list",
-          items: [
-            "先生がルームを開いている間は参加者の1人として数えられ、投票のステップは先生も含めた全員の投票がそろうまで自動では進みません（班の誰かが「次のステップへ」を押せば進めます）。見回りは、教室を歩いて各班の画面をのぞく形が向いています。",
-            "ルームの中身は、24時間だれも入らないと消えます。ゼミで何回かに分けるときは、1回の中でルームを終えるようにします。",
-          ],
-        },
-      ],
-    },
   ],
   faq: [
     {
@@ -264,6 +280,14 @@ export const classroomBrainstormingGuide: Guide = {
     },
   ],
   sources: [
+    {
+      label: "Figma — Figma for Education（英語）",
+      url: "https://www.figma.com/education/",
+    },
+    {
+      label: "Figma Learn — Invite visitors to an open session（英語）",
+      url: "https://help.figma.com/hc/en-us/articles/4410786053911",
+    },
     {
       label:
         "Diehl & Stroebe (1987) Productivity loss in brainstorming groups（英語）",

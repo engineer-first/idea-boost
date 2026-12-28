@@ -1,16 +1,16 @@
 import type { Guide } from "./guide-types";
 
 /** The date competitor features and plans were checked on official pages. */
-const CHECKED_ON = "December 5, 2026";
+const CHECKED_ON = "December 28, 2026";
 
 export const ideaBoostVsMiroFigjamGuideEn: Guide = {
   slug: "idea-boost-vs-miro-figjam",
   title:
-    "Idea Boost vs Miro and FigJam: Which to Use for Ideation | Idea Boost",
+    "Idea Boost vs Miro and FigJam: A Simple Free Alternative? | Idea Boost",
   heading:
     "Idea Boost vs Miro and FigJam: a free-form whiteboard or a guided ideation session?",
   description:
-    "Idea Boost vs Miro and FigJam: Miro or FigJam for a free-form whiteboard, Idea Boost for a short ideation session with a set process, and how to combine them.",
+    "Idea Boost vs Miro and FigJam on free plans, joining without an account, anonymous voting, and timers: when it is a simple alternative, and when it is not.",
   summary: `Miro and FigJam are online whiteboards where you can draw anything and carry on into planning or UI design. Idea Boost is a web app built mainly to help a team pick one idea quickly, in a ready-made order: problems, a question, ideas, then a vote. Choose Miro or FigJam if you want to draw diagrams or screens or design your own workshop format; choose Idea Boost if you want to reach one idea without a facilitator. You can also combine them: decide in Idea Boost, then draw the screens and diagrams in Miro or FigJam. Competitor details were checked on official pages on ${CHECKED_ON}.`,
   keywords: [
     "idea boost vs miro figjam",
@@ -24,14 +24,6 @@ export const ideaBoostVsMiroFigjamGuideEn: Guide = {
       id: "difference",
       heading: "The core difference: draw freely, or follow a set process",
       blocks: [
-        {
-          kind: "paragraph",
-          text: "Miro and FigJam are whiteboards where you can draw anything with sticky notes, shapes, connectors, and templates. Your team decides what to think about and in what order. That flexibility lets an experienced facilitator run everything from workshops to design and retros on a single board.",
-        },
-        {
-          kind: "paragraph",
-          text: "Idea Boost starts from a ready-made order—list problems, turn one into a “How might we…?” question, generate ideas, and vote—and on-screen guides and timers walk the team through it. A first-time team can start without designing a process. You can add, remove, or reorder steps before the session starts. There is also a free board with sticky notes, a pen, and simple shapes, but it does far less than Miro or FigJam.",
-        },
         {
           kind: "table",
           caption: "Miro, FigJam, and Idea Boost compared",
@@ -50,10 +42,28 @@ export const ideaBoostVsMiroFigjamGuideEn: Guide = {
               "Built in, with on-screen guides and timers; steps can be changed before you start",
             ],
             [
-              "Voting and timer",
-              "Voting, timer, and private mode start at Starter (not on Free)",
-              "Timer on every plan; voting on paid plans",
-              "Free",
+              "Free plan",
+              "3 editable boards; unlimited team members",
+              "3 team files",
+              "Everything is free (no paid plans at the moment); up to 20 people in a room",
+            ],
+            [
+              "Joining without an account",
+              "View only on Free; editing starts at Starter",
+              "Paid and Education plans, during a 24-hour open session",
+              "Enter just a name to create or join a room",
+            ],
+            [
+              "Voting",
+              "Starter and up (not on Free); anonymous",
+              "Paid and Education plans; hidden during the vote, then shows how each person voted",
+              "Free; counts stay hidden during voting, and it never shows who cast a vote",
+            ],
+            [
+              "Timer",
+              "Starter and up (private mode too)",
+              "Every plan",
+              "Free; built into each step",
             ],
             [
               "AI",
@@ -68,6 +78,14 @@ export const ideaBoostVsMiroFigjamGuideEn: Guide = {
               "Rough sketches only: a pen, simple shapes, lines, arrows, and text on the free board",
             ],
           ],
+        },
+        {
+          kind: "paragraph",
+          text: "Miro and FigJam are whiteboards where you can draw anything with sticky notes, shapes, connectors, and templates. Your team decides what to think about and in what order. That flexibility lets an experienced facilitator run everything from workshops to design and retros on a single board.",
+        },
+        {
+          kind: "paragraph",
+          text: "Idea Boost starts from a ready-made order—list problems, turn one into a “How might we…?” question, generate ideas, and vote—and on-screen guides and timers walk the team through it. A first-time team can start without designing a process. You can add, remove, or reorder steps before the session starts. There is also a free board with sticky notes, a pen, and simple shapes, but it does far less than Miro or FigJam.",
         },
       ],
     },
@@ -163,6 +181,18 @@ export const ideaBoostVsMiroFigjamGuideEn: Guide = {
     {
       label: "Figma Learn — Use AI tools in FigJam",
       url: "https://help.figma.com/hc/en-us/articles/16822138920343",
+    },
+    {
+      label: "Miro Help Center — Voting",
+      url: "https://help.miro.com/hc/en-us/articles/360017572274-Voting",
+    },
+    {
+      label: "Figma Learn — Compare Figma plans and features",
+      url: "https://help.figma.com/hc/en-us/articles/360040328273",
+    },
+    {
+      label: "Figma Learn — Invite visitors to an open session",
+      url: "https://help.figma.com/hc/en-us/articles/4410786053911",
     },
   ],
   related: [

@@ -89,6 +89,44 @@ it("SNSで繰り返し聞かれる問いに答える解説（AI時代のデザ�
   }
 });
 
+// AI は道具を薦める前に、無料の範囲・登録の要否・人数・投票の見え方・進行の手順を確かめに来る。
+it.each([
+  [
+    "ja",
+    {
+      common: [/無料/, /登録|ログイン/, /20人/, /手順|ガイド/],
+      vote: /誰が入れたか|誰の票か/,
+    },
+  ],
+  [
+    "en",
+    {
+      common: [/free/i, /account|sign-?up/i, /20 people/, /steps|guides/i],
+      vote: /who cast/i,
+    },
+  ],
+] as const)(
+  "道具を探す場面の解説（%s）は、前のほうの表で、無料・登録・人数・投票・進行に答える",
+  (locale, { common, vote }) => {
+    for (const slug of [
+      "classroom-brainstorming",
+      "design-sprint-hackathon",
+      "design-sprint-one-day",
+      "idea-boost-vs-miro-figjam",
+      "brainstorming-alone",
+    ]) {
+      const tables = getGuide(slug, locale)
+        ?.sections.slice(0, 2)
+        .flatMap((section) => section.blocks)
+        .filter((block) => block.kind === "table");
+      const text = JSON.stringify(tables);
+      for (const answer of common) expect(text, slug).toMatch(answer);
+      // 1人で使う場面では、票を隠す相手がいない。
+      if (slug !== "brainstorming-alone") expect(text, slug).toMatch(vote);
+    }
+  },
+);
+
 it("知らない slug には解説ページを返さない", () => {
   expect(getGuide("no-such-guide", "ja")).toBeUndefined();
   expect(getGuide("no-such-guide", "en")).toBeUndefined();

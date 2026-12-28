@@ -1,11 +1,14 @@
 import type { Guide } from "./guide-types";
+import { IDEA_BOOST_FACTS } from "./idea-boost-facts";
+
+const FACTS = IDEA_BOOST_FACTS.en;
 
 export const brainstormingAloneGuideEn: Guide = {
   slug: "brainstorming-alone",
   title: "Brainstorming Alone: How to Brainstorm by Yourself | Idea Boost",
   heading: "How to brainstorm alone: five steps to generate ideas and pick one",
   description:
-    "Brainstorming alone works: frame one question, write against a timer, switch angles, step away, then choose with criteria. Plus how to offset solo blind spots.",
+    "Brainstorming alone: frame one question, write against a timer, switch angles, step away, then choose. Plus a free tool that works solo without an account.",
   summary:
     "To brainstorm alone: (1) write the problem as one “How might we…?” question, (2) set a timer for about 10 minutes and write ideas without judging them, (3) switch angles and write again, (4) take a break before you review, and (5) pick one idea against criteria you set in advance. The key is to separate generating from choosing. Working alone removes waiting for your turn and worrying about others' reactions, but makes it harder to escape your own assumptions, so you change angles on purpose.",
   keywords: [
@@ -14,7 +17,7 @@ export const brainstormingAloneGuideEn: Guide = {
     "solo brainstorming",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-10",
+  dateModified: "2026-12-28",
   howTo: { sectionId: "steps", totalTime: "PT45M" },
   sections: [
     {
@@ -50,6 +53,42 @@ export const brainstormingAloneGuideEn: Guide = {
               "Write silently before sharing, vote without seeing others' votes",
             ],
           ],
+        },
+      ],
+    },
+    {
+      id: "idea-boost",
+      heading:
+        "A free brainstorming tool that works for one person: Idea Boost",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "Idea Boost is a web app for teams that goes from problems to a question to one idea, but it also works with just one person in the room. Create a room, start without inviting anyone, and follow the on-screen guide and timers: write problems, turn one into a question, write solutions, compare them on a value vs. ease map, and vote to pick one.",
+        },
+        {
+          kind: "paragraph",
+          text: "When the timer runs out, a notice appears before the next step so you can hold it if you need more time. Because the app keeps generating and choosing in separate steps, you avoid judging ideas while you write them.",
+        },
+        {
+          kind: "table",
+          caption: "What to check before using Idea Boost alone",
+          head: ["Question", "Idea Boost"],
+          rows: [
+            FACTS.price,
+            FACTS.signUp,
+            [
+              "People",
+              "Starts with one. Share the invite code to add others partway through, up to 20 people in a room",
+            ],
+            [
+              "Process",
+              "Steps and timers for writing, comparing, voting, and deciding are built in",
+            ],
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "If you only want to jot down a few thoughts, paper or a notes app is quicker to start.",
         },
       ],
     },
@@ -142,20 +181,6 @@ export const brainstormingAloneGuideEn: Guide = {
             "Note who you could ask, or what you could look at, to check it.",
             "Keep the ideas you didn't pick. If the assumption turns out wrong, they are your next candidates.",
           ],
-        },
-      ],
-    },
-    {
-      id: "idea-boost",
-      heading: "You can run Idea Boost on your own",
-      blocks: [
-        {
-          kind: "paragraph",
-          text: "Idea Boost is a web app for teams that goes from problems to a question to one idea, but it also works with just one person in the room. Create a room, start without inviting anyone, and follow the on-screen guide and timers: write problems, turn one into a question, write solutions, compare them on a value vs. ease map, and vote to pick one.",
-        },
-        {
-          kind: "paragraph",
-          text: "When the timer runs out, a notice appears before the next step so you can hold it if you need more time. Because the app keeps generating and choosing in separate steps, you avoid judging ideas while you write them. If you want others to join later, share the invite code and they enter the same room.",
         },
       ],
     },

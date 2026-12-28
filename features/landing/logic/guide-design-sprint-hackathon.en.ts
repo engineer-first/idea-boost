@@ -1,4 +1,7 @@
 import type { Guide } from "./guide-types";
+import { IDEA_BOOST_FACTS } from "./idea-boost-facts";
+
+const FACTS = IDEA_BOOST_FACTS.en;
 
 export const designSprintHackathonGuideEn: Guide = {
   slug: "design-sprint-hackathon",
@@ -6,7 +9,7 @@ export const designSprintHackathonGuideEn: Guide = {
   heading:
     "How to use a design sprint in a hackathon: a 24- and 48-hour plan from problem to tested demo",
   description:
-    "Run a hackathon on design sprint steps: map, sketch, decide, build, then test with real people before the demo. 24- and 48-hour plans, roles, organizer tips.",
+    "Run a design sprint hackathon without a facilitator: 24- and 48-hour plans from problem to tested demo, team roles, and a free tool for choosing the idea.",
   summary:
     "A design sprint fits a hackathon when you use its order—understand, sketch, decide, prototype, test—as the skeleton of the event and swap the paper prototype for working code. Spend the first two to three hours mapping the problem, sketching alone, and having one decider pick a solution. Then build only the path you will demo, and show it to three to five people before the final presentation. The test is the step teams most often skip, and it is what turns a demo into evidence.",
   keywords: [
@@ -15,7 +18,7 @@ export const designSprintHackathonGuideEn: Guide = {
     "design thinking hackathon",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-11",
+  dateModified: "2026-12-28",
   howTo: { sectionId: "plan-24", totalTime: "PT24H" },
   sections: [
     {
@@ -48,6 +51,34 @@ export const designSprintHackathonGuideEn: Guide = {
               "This page",
             ],
           ],
+        },
+      ],
+    },
+    {
+      id: "idea-boost",
+      heading:
+        "A free tool for teams without a facilitator to decide what to build",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "Idea Boost is a web app that walks a team through picking a problem, turning it into a “How might we…?” question, writing ideas, and voting for one. In the plans below, use it for the part before building where you pick one target and one idea.",
+        },
+        {
+          kind: "table",
+          caption: "What to check before using Idea Boost at a hackathon",
+          head: ["Question", "Idea Boost"],
+          rows: [
+            FACTS.price,
+            FACTS.signUp,
+            FACTS.people,
+            FACTS.voting,
+            FACTS.process,
+            FACTS.time,
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "It has no steps for comparing drawn sketches, building, or user testing. You can write a storyboard of the demo flow, in text, on the results screen after you decide. If your team already knows what to build, skip it and start with the build plan.",
         },
       ],
     },

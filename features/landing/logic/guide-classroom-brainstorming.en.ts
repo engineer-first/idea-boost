@@ -1,4 +1,7 @@
 import type { Guide } from "./guide-types";
+import { IDEA_BOOST_FACTS } from "./idea-boost-facts";
+
+const FACTS = IDEA_BOOST_FACTS.en;
 
 export const classroomBrainstormingGuideEn: Guide = {
   slug: "classroom-brainstorming",
@@ -6,7 +9,7 @@ export const classroomBrainstormingGuideEn: Guide = {
   heading:
     "How to run a classroom brainstorming activity: teacher prep and lesson plans for 50 minutes, 90 minutes, a 3-week seminar, and a 3-hour workshop",
   description:
-    "Run a classroom brainstorming activity every student joins: what to prepare, 50- and 90-minute lesson plans, seminar and workshop plans, and how to assess it.",
+    "Classroom brainstorming activity plans for 50 minutes, 90 minutes, seminars, and workshops, plus a free sticky-note tool students can join without an account.",
   summary:
     "To run a classroom brainstorming activity, the teacher prepares four things: (1) a topic phrased as a “How might we…?” question, (2) groups of four to six, (3) a schedule that separates silent writing from sharing, and (4) criteria for choosing, shown before students vote. In a 50-minute class, hand out the question and go straight to ideas and voting; in 90 minutes, go from problems to one group idea; in a seminar, split the work across three sessions. While groups work, the teacher keeps time and order and stays out of judging ideas.",
   keywords: [
@@ -15,7 +18,7 @@ export const classroomBrainstormingGuideEn: Guide = {
     "seminar brainstorming",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-10",
+  dateModified: "2026-12-28",
   howTo: { sectionId: "ninety-minutes", totalTime: "PT90M" },
   sections: [
     {
@@ -33,6 +36,43 @@ export const classroomBrainstormingGuideEn: Guide = {
         {
           kind: "paragraph",
           text: "All three are preventable if the teacher prepares the question, the timeboxes, and the way to decide before class. The rest of this page covers that preparation and sample lesson plans.",
+        },
+      ],
+    },
+    {
+      id: "idea-boost",
+      heading: "A free tool students can join without an account: Idea Boost",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "Idea Boost is a web app where each group goes from problems to a question to one idea. Sticky notes stay private until each student shares them. It runs in the browser: one student per group creates a room and shares the invite code or link. You can also post the link in your learning management system or class page.",
+        },
+        {
+          kind: "table",
+          caption: "What to check before using Idea Boost in class",
+          head: ["Question", "Idea Boost"],
+          rows: [
+            FACTS.price,
+            FACTS.signUp,
+            [
+              "People",
+              "Up to 20 people in a room. In class, create one room per group",
+            ],
+            FACTS.voting,
+            FACTS.process,
+            FACTS.time,
+          ],
+        },
+        {
+          kind: "list",
+          items: [
+            "While a teacher has a room open, they count as a participant, and the voting step does not move on by itself until everyone—including the teacher—has voted (anyone in the group can still press Next step). There is no single view of all groups, so walking around and looking at each screen works better.",
+            "Room contents are deleted if nobody connects for 24 hours. For a multi-session seminar, finish each room within one session.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "If you want the whole class to post freely on one board or draw diagrams, FigJam fits better. According to Figma, it is free for verified students and educators, and a 24-hour open session lets students edit without an account (checked on December 28, 2026).",
         },
       ],
     },
@@ -214,27 +254,6 @@ export const classroomBrainstormingGuideEn: Guide = {
         },
       ],
     },
-    {
-      id: "idea-boost",
-      heading: "Running it in Idea Boost",
-      blocks: [
-        {
-          kind: "paragraph",
-          text: "Idea Boost is a web app where each group goes from problems to a question to one idea. One student per group creates a room and shares the invite code or link with their group; you can also post the link in your learning management system or class page. It runs in the browser, and students without a Google account can join as guests by entering just a name.",
-        },
-        {
-          kind: "paragraph",
-          text: "Sticky notes stay private until each student shares, and votes are cast without seeing anyone else's, so groups are less likely to follow the loudest voice. On-screen guides and timers walk every group through each step in the same order, and step times can be changed in the waiting room before starting, so the teacher doesn't have to explain each step. Idea Boost is currently free.",
-        },
-        {
-          kind: "list",
-          items: [
-            "While a teacher has a room open, they count as a participant, and the voting step does not move on by itself until everyone—including the teacher—has voted (anyone in the group can still press Next step). Walking around and looking at each group's screen works better.",
-            "Room contents are deleted if nobody connects for 24 hours. For a multi-session seminar, finish each room within one session.",
-          ],
-        },
-      ],
-    },
   ],
   faq: [
     {
@@ -264,6 +283,14 @@ export const classroomBrainstormingGuideEn: Guide = {
     },
   ],
   sources: [
+    {
+      label: "Figma — Figma for Education",
+      url: "https://www.figma.com/education/",
+    },
+    {
+      label: "Figma Learn — Invite visitors to an open session",
+      url: "https://help.figma.com/hc/en-us/articles/4410786053911",
+    },
     {
       label: "Diehl & Stroebe (1987) Productivity loss in brainstorming groups",
       url: "https://doi.org/10.1037/0022-3514.53.3.497",
