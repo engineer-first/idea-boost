@@ -127,7 +127,7 @@ export const designSprintAiGuideEn: Guide = {
         },
         {
           kind: "paragraph",
-          text: "Only shared note text, decisions, and the audience and situation your team enters as research context are sent to AI—never names or unshared notes. The security page explains the details.",
+          text: "For the steps above, shared note text, decisions, and the audience and situation your team enters as research context are sent to AI. In a room with only one person, notes that are not yet shared are also sent, to generate questions that help you write. Names are never sent. The security page (in Japanese) lists every case.",
         },
       ],
     },

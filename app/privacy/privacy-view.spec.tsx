@@ -38,6 +38,13 @@ it("AI を使う環境では、整理のステップに入ったときに付箋�
   ).toBeInTheDocument();
 });
 
+it("AI を使う環境では、1人のルームで共有前の付箋も AI で処理することを示す", () => {
+  render(<PrivacyView />);
+  expect(
+    screen.getByText(/共有する前の付箋の本文.*Workers AIで処理します/),
+  ).toBeInTheDocument();
+});
+
 it("AI を出さない環境（AI_FEATURES=disabled）では、AI で文を作る説明の代わりに AI を使わないことを示す", () => {
   render(<PrivacyView aiFeatures={false} />);
   expect(
@@ -46,6 +53,10 @@ it("AI を出さない環境（AI_FEATURES=disabled）では、AI で文を作�
   expect(
     screen.getByRole("heading", { name: "AIは使いません" }),
   ).toBeInTheDocument();
+  // 外部の AI を開くボタンも出さないので、その説明も出さない。
+  expect(
+    screen.queryByRole("heading", { name: "成果を外部のAIで続けるとき" }),
+  ).not.toBeInTheDocument();
 });
 
 it("保存期間は既定で 180 日と示す", () => {

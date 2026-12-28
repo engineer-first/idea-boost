@@ -230,6 +230,19 @@ describe("本人向けの完了ルーム再訪", () => {
       state.storage.sql.exec(
         "INSERT INTO touch_screens(card_id,pages_json,revision,created_at,updated_at) VALUES('card','[]',0,0,0)",
       );
+      // AI に渡した文と AI が作った文も、期限で消す。
+      state.storage.sql.exec(
+        "INSERT INTO recipe_consultations(scene, cards_json, created_at) VALUES('場面', NULL, 0)",
+      );
+      state.storage.sql.exec(
+        "INSERT INTO writing_interviews(phase, step, user_id, status, prompts_json, created_at) VALUES(3, 9, 'u', 'ready', '[]', 0)",
+      );
+      state.storage.sql.exec(
+        "INSERT INTO ai_requests(id, user_id, kind, message, status, created_at, updated_at) VALUES('r', 'u', 'stitch-prompt', '短くして', 'waiting', 0, 0)",
+      );
+      state.storage.sql.exec(
+        "INSERT INTO ai_listeners(user_id, seen_at) VALUES('u', 0)",
+      );
       state.storage.sql.exec(
         "UPDATE completed_room SET expires_at=?",
         Date.now(),
@@ -239,6 +252,16 @@ describe("本人向けの完了ルーム再訪", () => {
         Date.now(),
       );
       await instance.alarm();
+      for (const table of [
+        "recipe_consultations",
+        "writing_interviews",
+        "ai_requests",
+        "ai_listeners",
+      ])
+        expect(
+          state.storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
+          table,
+        ).toHaveLength(0);
       expect(
         state.storage.sql.exec("SELECT * FROM outcome_reflections").toArray(),
       ).toHaveLength(0);
