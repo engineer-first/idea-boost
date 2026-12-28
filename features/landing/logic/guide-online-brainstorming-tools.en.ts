@@ -91,7 +91,7 @@ export const brainstormingToolsGuideEn: Guide = {
               "Excalidraw",
               "1 scene; unlimited collaborators; the code is open source (MIT)",
               "Not listed",
-              "Invite by link; guests are free",
+              "Yes; the free version has no user accounts, and you invite people by link",
             ],
             [
               "Coggle",
@@ -101,7 +101,7 @@ export const brainstormingToolsGuideEn: Guide = {
             ],
             [
               "MindMeister",
-              "3 mind maps; unlimited collaborators",
+              "3 mind maps, plus unlimited whiteboards during beta; unlimited collaborators",
               "Not listed",
               "Not listed",
             ],
@@ -135,7 +135,7 @@ export const brainstormingToolsGuideEn: Guide = {
             ],
             [
               "Canva Whiteboards",
-              "$18/month for one person (Pro)",
+              "$144/year for one person, or $18 billed monthly (Pro)",
               "Premium templates and photos, a larger AI allowance",
             ],
             [
@@ -180,7 +180,7 @@ export const brainstormingToolsGuideEn: Guide = {
             [
               "Mind map: Coggle, MindMeister",
               "One person or a small group breaks a topic into branches",
-              "The first branches steer everyone, and there is no built-in way to choose",
+              "The first branches steer everyone, and we found no voting feature on either tool's plan page",
             ],
             [
               "Guided session: Idea Boost",
@@ -214,7 +214,7 @@ export const brainstormingToolsGuideEn: Guide = {
         },
         {
           kind: "paragraph",
-          text: "If you need hidden votes every week, pay for Miro Starter or run that part in Mural or Idea Boost.",
+          text: "If you need built-in voting every week, pay for Miro Starter or run that part in Mural or Idea Boost.",
         },
       ],
     },
@@ -315,7 +315,7 @@ export const brainstormingToolsGuideEn: Guide = {
     {
       question: "Which brainstorming websites work without an account?",
       answer:
-        "Canva says people can work on a whiteboard with you even without a Canva account, and Idea Boost guests join with just a name. In FigJam, Miro, and Mural, editing without an account requires the board owner to be on a paid plan.",
+        "Canva says people can work on a whiteboard with you even without a Canva account, and Idea Boost guests join with just a name. Excalidraw's free version has no user accounts: you share a link. In FigJam, Miro, and Mural, editing without an account requires the board owner to be on a paid plan.",
     },
     {
       question:
