@@ -85,3 +85,14 @@ it("運営者が成果を閲覧すると、本文なしで記録し、365 日で
     ),
   ).toBeInTheDocument();
 });
+
+it("声で書く説明では、端末の中で文字にできるブラウザでも声を送ることがあり、その前に知らせることを示す", () => {
+  render(<PrivacyView />);
+  const section = screen.getByRole("heading", { name: "声で書くとき" })
+    .parentElement as HTMLElement;
+  expect(section).toHaveTextContent(
+    /端末の中で文字にできるブラウザでも、.*送ることがあります。どのブラウザでも、そのブラウザで初めて送る前に必ずお知らせします/,
+  );
+  // 送る場合が残るので、言い切らない。
+  expect(section).not.toHaveTextContent("音声を送りません");
+});
