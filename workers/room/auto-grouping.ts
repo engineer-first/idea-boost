@@ -427,7 +427,10 @@ export class AutoGroupingService {
     };
     const running = (async (): Promise<Prepared> => {
       try {
-        const merged = merge(result, sent, await generate(request));
+        const output = await generate(request);
+        // 待つ間にルームが閉じて記録を消していたら、書き戻さない。
+        if (isRoomClosed(this.sql)) return { kind: "failed" };
+        const merged = merge(result, sent, output);
         // 送らなかった付箋（上限を超えた分）も見たことにして、呼び直しを繰り返さない。
         merged.covered = [...new Set([...merged.covered, ...missing])];
         const key = await setKey(ids);
@@ -444,7 +447,8 @@ export class AutoGroupingService {
           event: "auto_grouping_failed",
           error: error instanceof Error ? error.name : "unknown",
         });
-        this.write(`${prefix}failedAt`, Date.now());
+        if (!isRoomClosed(this.sql))
+          this.write(`${prefix}failedAt`, Date.now());
         return { kind: "failed" };
       } finally {
         this.running.delete(prefix);

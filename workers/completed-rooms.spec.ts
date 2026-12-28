@@ -244,6 +244,12 @@ describe("本人向けの完了ルーム再訪", () => {
         "INSERT INTO ai_listeners(user_id, seen_at) VALUES('u', 0)",
       );
       state.storage.sql.exec(
+        "INSERT INTO perspective_questions(phase, step, user_id, status, questions_json, created_at) VALUES(3, 9, 'u', 'ready', '[]', 0)",
+      );
+      state.storage.sql.exec(
+        "INSERT INTO note_move_operations(operation_id, user_id, connection_id, request_json, state, lease_until, result_json, created_at) VALUES('m', 'u', 'c', '{}', 'committed', 0, '{}', 0)",
+      );
+      state.storage.sql.exec(
         "UPDATE completed_room SET expires_at=?",
         Date.now(),
       );
@@ -257,6 +263,8 @@ describe("本人向けの完了ルーム再訪", () => {
         "writing_interviews",
         "ai_requests",
         "ai_listeners",
+        "perspective_questions",
+        "note_move_operations",
       ])
         expect(
           state.storage.sql.exec(`SELECT * FROM ${table}`).toArray(),

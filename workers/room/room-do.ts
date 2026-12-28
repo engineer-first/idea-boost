@@ -1561,6 +1561,8 @@ export class RoomDO extends DurableObject {
         "phase_rollback_checkpoints",
         "recipe_consultations",
         "writing_interviews",
+        // writing_interviews の元の表（写した後も行が残っている）。
+        "perspective_questions",
         "auto_groupings",
         "ai_requests",
         "ai_listeners",

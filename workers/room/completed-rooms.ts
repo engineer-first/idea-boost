@@ -553,6 +553,10 @@ export class CompletedRoomStorage {
           "stitch_prompt_drafts",
           "stitch_prompt_examples",
           "writing_interviews",
+          // writing_interviews の元の表（写した後も行が残っている）。
+          "perspective_questions",
+          // 当てはめたグループの名前を含む。
+          "note_move_operations",
           "recipe_consultations",
           "ai_requests",
           "ai_listeners",

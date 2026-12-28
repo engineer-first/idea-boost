@@ -2469,7 +2469,7 @@
     },
     "title": "Connect your own AI",
     "lead": "Once connected, your AI reads your outcomes, drafts the PRD, and saves it here.",
-    "scope": "Your AI reads the outcomes and PRDs you can see; screen summaries, investment totals, items you select when asking, and the cards linked to them on the follow-up canvas; and the theme, decisions, and shared notes of a room it joins. It doesn't read names or anyone's unshared notes. Usage is paid under your own AI plan.",
+    "scope": "Your AI reads the outcomes and PRDs you can see; the text on screens, investment totals, items you select when asking, and the cards linked to them on the follow-up canvas; and the theme, decisions, and shared notes of a room it joins. It doesn't read names or anyone's unshared notes. Usage is paid under your own AI plan.",
     "loading": "Checking connections…",
     "connected": "Connected",
     "disconnect": "Disconnect",
