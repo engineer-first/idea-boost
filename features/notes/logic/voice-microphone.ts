@@ -26,12 +26,15 @@ export async function openMicrophone({
 }): Promise<void> {
   const context = new AudioContext();
   let stream: MediaStream | null = null;
+  let closed = false;
   const close = () => {
     for (const track of stream?.getTracks() ?? []) {
       track.onended = null;
       track.stop();
     }
-    if (context.state !== "closed") void context.close();
+    // Firefox は閉じた直後も state が変わらず、もう一度閉じると失敗する。
+    if (!closed) void context.close();
+    closed = true;
   };
   signal.addEventListener("abort", close, { once: true });
   try {
