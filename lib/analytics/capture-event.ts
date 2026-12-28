@@ -1,4 +1,5 @@
 import { getAnalyticsSettings } from "./analytics-config";
+import { holdEvent, sendHeldEvents } from "./held-events";
 import { analyticsStarted } from "./start-analytics";
 
 /** イベントの値に許す形。選んだ項目の種類（英小文字・数字・ハイフン）だけで、本文や名前は通さない。 */
@@ -34,6 +35,9 @@ export async function captureAnalyticsEvent(
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
   });
   if (!settings) return;
+  const picked = pickEventProperties(properties);
+  // 待つ前に控える。押した直後にページごと離れるボタンの記録を、次のページが送れるようにする。
+  const held = holdEvent(event, picked);
   try {
     const { default: posthog } = await import("posthog-js");
     // 計測の読み込みはページの load か 3 秒後（instrumentation-client.ts）。それより前に起きた操作
@@ -41,7 +45,8 @@ export async function captureAnalyticsEvent(
     // 読み込んでも始まらない（Do Not Track・管理の画面など）ときは送らない。
     if (!posthog.__loaded) await analyticsStarted();
     if (!posthog.__loaded) return;
-    posthog.capture(event, pickEventProperties(properties));
+    if (held) sendHeldEvents(posthog);
+    else posthog.capture(event, picked);
   } catch (error) {
     // 計測の失敗で操作を止めない。
     console.warn("[analytics] failed to capture", error);

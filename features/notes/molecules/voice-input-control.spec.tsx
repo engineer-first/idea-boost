@@ -12,9 +12,12 @@ import {
 } from "../logic/fake-speech-recognition.fixture";
 import { VoiceInputControl } from "./voice-input-control";
 
-vi.mock("@/lib/analytics/capture-event", () => ({
-  captureAnalyticsEvent: vi.fn(),
-}));
+const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
+const noticeActions = () =>
+  captureAnalyticsEvent.mock.calls
+    .filter(([event]) => event === "voice_input_notice")
+    .map(([, properties]) => properties.action);
 const microphone = vi.hoisted(() => ({ open: vi.fn(), usable: true }));
 vi.mock("../logic/voice-microphone", () => ({
   openMicrophone: microphone.open,
@@ -38,6 +41,7 @@ const press = (button: HTMLElement | null) =>
 
 beforeEach(() => {
   window.localStorage.clear();
+  captureAnalyticsEvent.mockClear();
   microphone.usable = true;
   microphone.open.mockReset().mockResolvedValue(undefined);
 });
@@ -270,4 +274,43 @@ it("マイクを扱えないブラウザでは出さない", async () => {
   microphone.usable = false;
   await show({ endpoint });
   expect(mic()).toBeNull();
+});
+
+it("声を送る前の確認が、出た・閉じた・はじめたを 1 回ずつ数え、承諾した後は数えない", async () => {
+  await show({ endpoint });
+  await press(mic());
+  expect(noticeActions()).toEqual(["open"]);
+  await act(async () => {
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  });
+  expect(noticeActions()).toEqual(["open", "close"]);
+  await waitFor(() => expect(mic()).toHaveFocus());
+  await press(mic());
+  await press(screen.getByRole("button", { name: "はじめる" }));
+  expect(noticeActions()).toEqual(["open", "close", "open", "start"]);
+  await press(mic());
+  await press(mic());
+  expect(noticeActions()).toHaveLength(4);
+});
+
+it("端末の中で聞けて確認を出さないときは、確認の数を増やさない", async () => {
+  fake = installFakeSpeechRecognition({ availability: "available" });
+  await show({ endpoint });
+  await press(mic());
+  expect(noticeActions()).toEqual([]);
+});
+
+it("確認が出ている間にマイクを押し直して閉じても、出た・閉じたを 1 回ずつ数える", async () => {
+  await show({ endpoint });
+  await press(mic());
+  // 外を押したことを見張り始めるのは、出た次のタスクから。
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  const button = mic() as HTMLElement;
+  await act(async () => {
+    fireEvent.pointerDown(button, { button: 0, pointerType: "mouse" });
+    fireEvent.click(button);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(noticeActions()).toEqual(["open", "close"]);
 });

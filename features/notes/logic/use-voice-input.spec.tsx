@@ -447,4 +447,72 @@ describe("useVoiceInput", () => {
     expect(fake.installCalls).toHaveLength(1);
     expect(fake.last()?.started).toBe(true);
   });
+
+  describe("聞き取りの結果を数える", () => {
+    const finished = () =>
+      captureAnalyticsEvent.mock.calls.filter(
+        ([event]) => event === "voice_input_finished",
+      );
+    async function listen() {
+      const fake = installFakeSpeechRecognition({ availability: "available" });
+      restore = fake.restore;
+      const hook = renderHook(() =>
+        useVoiceInput({ enabled: true, onText: vi.fn() }),
+      );
+      await waitFor(() => expect(hook.result.current.status).toBe("idle"));
+      await act(() => hook.result.current.toggle());
+      return { ...hook, recognition: fake.last() as FakeSpeechRecognition };
+    }
+
+    it.each([
+      ["確定した文が入った", "空いている席", true, "text"],
+      ["止めたときに途中の文が入った", "空いている席", false, "text"],
+      ["言いよどみだけで何も入らなかった", "えーと、", true, "empty"],
+    ])("%s", async (_, transcript, isFinal, expected) => {
+      const { recognition } = await listen();
+      act(() => {
+        recognition.emitStart();
+        recognition.emitResult(transcript, isFinal);
+      });
+      expect(finished()).toEqual([]);
+      act(() => recognition.emitEnd());
+      expect(finished()).toEqual([
+        ["voice_input_finished", { engine: "device", result: expected }],
+      ]);
+    });
+
+    it("何も話さずに終わったら、空として 1 回だけ数える", async () => {
+      const { recognition, unmount } = await listen();
+      act(() => {
+        recognition.emitStart();
+        recognition.emitEnd();
+        recognition.emitEnd();
+      });
+      unmount();
+      expect(finished()).toEqual([
+        ["voice_input_finished", { engine: "device", result: "empty" }],
+      ]);
+    });
+
+    it("聞いている間に画面から外れても、そこまでの結果を数える", async () => {
+      const { recognition, unmount } = await listen();
+      act(() => {
+        recognition.emitStart();
+        recognition.emitResult("空いている席", true);
+      });
+      unmount();
+      expect(finished()).toEqual([
+        ["voice_input_finished", { engine: "device", result: "text" }],
+      ]);
+    });
+
+    it("マイクを断られて聞き始めなかったら数えない", async () => {
+      const { recognition } = await listen();
+      act(() => {
+        recognition.emitError("not-allowed");
+        recognition.emitEnd();
+      });
+      expect(finished()).toEqual([]);
+    });
+  });
 });

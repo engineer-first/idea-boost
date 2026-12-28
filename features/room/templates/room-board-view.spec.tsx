@@ -1938,6 +1938,42 @@ describe("スマホ縦の長押し（除外とコメント）", () => {
     expect(screen.getByTestId("note-comment-sheet")).toBeInTheDocument();
   });
 
+  it("長押しから開いて書いたコメントも、開いた数と書いた数に入る", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    mockPhoneWidth();
+    captureAnalyticsEvent.mockClear();
+    const onNoteCommentAdd = vi.fn();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+      onNoteCommentAdd,
+    });
+    longPress(screen.getByRole("button", { name: "採用する付箋: 候補A" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "選んだ付箋" })).getByRole(
+        "button",
+        { name: "コメント" },
+      ),
+      { detail: 0 },
+    );
+    expect(captureAnalyticsEvent.mock.calls).toEqual([
+      ["note_comment_opened", { mode: "write" }],
+    ]);
+    const sheet = screen.getByTestId("note-comment-sheet");
+    fireEvent.change(within(sheet).getByRole("textbox"), {
+      target: { value: "通学中の話です" },
+    });
+    fireEvent.keyDown(within(sheet).getByRole("textbox"), { key: "Enter" });
+    // 書いた数（note_comment_added）は、ここで渡す addNoteComment が送る。
+    expect(onNoteCommentAdd).toHaveBeenCalledExactlyOnceWith(
+      "note-1",
+      "通学中の話です",
+    );
+  });
+
   it("短いタップは今までどおり決める", () => {
     vi.useFakeTimers();
     onTestFinished(() => {
