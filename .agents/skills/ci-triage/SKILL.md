@@ -15,7 +15,7 @@ gh run view <run-id> --log-failed
 
 コマンドと前処理は対象版の [CI](../../../.github/workflows/ci.yml)・[Browser](../../../.github/workflows/browser.yml) と [package.json](../../../package.json)、検査の目的は[テスト方針](../../../docs/development/testing.md)を読む。未コミットの変更は保持し、失敗版の再現が要るなら別 worktree を使う。
 
-- `test` と `browser` は集約ジョブ。`unit (N/4)`・`workers (N/2)`・`layout (N/2)`・`browser (N/3)` のどれが落ちたかを見る。layout は `layout-N`、browser は `board-layout-N` artifact の画像とログも見る
+- `test` と `browser` は集約ジョブ。`unit (N/4)`・`workers (N/2)`・`layout (N/4)`・`browser (N/3)` のどれが落ちたかを見る。layout は `layout-N`、browser は `board-layout-N` artifact の画像とログも見る
 - 時刻依存の失敗は、要求 ID・期限などが同じ基準時刻から作られるかを見る
 - 単独で通る失敗は、共有ファイル、git index、ポート、タイマー、後始末の競合を調べる
 - browser で押せない場合は、実際の hit target・重なり・viewport を観測する。固定座標の書き換えで製品の不具合を隠さない

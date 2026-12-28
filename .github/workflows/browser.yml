@@ -61,7 +61,7 @@ jobs:
         run: npm run build-storybook > storybook-test.log 2>&1
 
       - name: Serve built Storybook
-        run: python3 -m http.server 6006 --bind 127.0.0.1 --directory storybook-static >> storybook-test.log 2>&1 &
+        run: python3 scripts/serve-static.py storybook-static 6006 >> storybook-test.log 2>&1 &
 
       # 落ちたテストのファイルだけをその場で1回やり直し、2回とも落ちたテストを本物、
       # やり直しで通ったテストを揺れとして Summary に出す。本物があるときだけ失敗にする（揺れで便を止めない）。

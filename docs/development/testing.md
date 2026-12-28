@@ -78,7 +78,7 @@
 | browser（PC・iPad・スマホ幅） | 画面を変えた PR で関係する spec だけ（PC・iPad） | なし | 毎回（落ちたファイルを1回やり直す） |
 | smoke（本番構成の疎通） | 依存・ツールの版・ビルド設定・Worker に入るコードの変更 | 毎回 | 毎回 |
 
-- 必須チェック `test` は `unit (N/4)`・`workers (N/2)`・`layout (N/2)` をまとめて報告する。落ちたら分けた先のジョブのログを読み、手元では `npm run test -- --shard=3/4` のように再現する。
+- 必須チェック `test` は `unit (N/4)`・`workers (N/2)`・`layout (N/4)` をまとめて報告する。落ちたら分けた先のジョブのログを読み、手元では `npm run test -- --shard=3/4` のように再現する。
 - 対象外の検査は、ステップを飛ばしてジョブを成功で終える。ジョブごと skipped にすると、走っていないことが結果から読めない（[ADR 0041](../adr/0041-pr-smoke-before-merge.md)）。
 - 便の前の browser（[ADR 0050](../adr/0050-browser-before-release-train.md)）は、2回とも落ちたテストを本物、やり直しで通ったテストを揺れとし、本物があると本番を変える前に止まる（[ADR 0054](../adr/0054-train-browser-flaky-and-culprits.md)）。全部を先に確かめたいときは `gh workflow run browser.yml --ref <ブランチ>`。
 - develop の Worker テストが落ちたら、その PR の作業者が直す。smoke などの赤は [mend](../loop/prompts/mend.md)、便の前の browser は [release](../loop/prompts/release.md) のループが直すか戻す。
