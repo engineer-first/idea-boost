@@ -27,7 +27,7 @@ export const ideaBoostVsMiroFigjamGuideEn: Guide = {
         {
           kind: "table",
           caption: "Miro, FigJam, and Idea Boost compared",
-          head: ["", "Miro", "FigJam", "Idea Boost"],
+          head: ["Aspect", "Miro", "FigJam", "Idea Boost"],
           rows: [
             [
               "What it is",

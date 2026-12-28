@@ -38,7 +38,7 @@ export const brainstormingAloneGuide: Guide = {
         {
           kind: "table",
           caption: "一人のブレストとグループのブレストの違い",
-          head: ["", "一人", "グループ"],
+          head: ["比べる点", "一人", "グループ"],
           rows: [
             [
               "向いていること",
