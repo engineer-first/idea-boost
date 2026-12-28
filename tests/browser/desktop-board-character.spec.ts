@@ -201,6 +201,7 @@ describe.each(sizes([1440, 800], [1280, 800], [1100, 800], [1024, 768]))(
     test.each(["guide-phase-2-step-2-sharing", "guide-phase-3-step-2-sharing"])(
       "%s でひらめが左上で話し、発表者の帯や道筋を隠さず、一言が終わってもどれも動かない",
       async (story) => {
+        await page.clock.install();
         await page.setViewportSize({ width, height });
         await page.goto(
           `${origin}/iframe.html?id=room-roomboardview--${story}&viewMode=story`,
@@ -233,11 +234,12 @@ describe.each(sizes([1440, 800], [1280, 800], [1100, 800], [1024, 768]))(
           expect(overlaps(bubbleBox, other)).toBe(false);
           if (character) expect(overlaps(character, other)).toBe(false);
         }
-        // 一言は 15 秒で終わる。
-        await expect.poll(() => bubble.count(), { timeout: 17_000 }).toBe(0);
+        // 一言は 15 秒で終わる。実時間では待たず、時計を進める。fastForward は期限の来たタイマーを
+        // 1 回しか動かさず、出し直し続ける不具合を見逃すので使わない。
+        await page.clock.runFor(15_000);
+        await expect.poll(() => bubble.count(), { timeout: 2000 }).toBe(0);
         expect(await Promise.all(still.map(box))).toEqual(speaking);
       },
-      30_000,
     );
   },
 );

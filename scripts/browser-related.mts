@@ -1,5 +1,5 @@
 // 変更したファイルに関係する browser の spec（tests/browser）だけを、手元で Storybook を build して回す。
-// PR の CI でも必須チェック test の中で同じ選び方で回す（ADR 0051）。手元では push の前に回し、
+// PR の CI でも必須チェック test の中で同じ選び方で回す（ADR 0053）。手元では push の前に回し、
 // スマホ幅も含めて確かめる。
 // 使い方: npm run test:browser:related              （origin/develop からの差分と、未 commit の変更）
 //         npm run test:browser:related -- --list    （選んだ spec を出すだけ）
@@ -10,7 +10,7 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SPEC = /^tests\/browser\/.+\.spec\.ts$/;
 const STORIES = /\.stories\.tsx?$/;
@@ -121,21 +121,17 @@ function git(args: string[]): string[] {
     .filter(Boolean);
 }
 
-// `python3 -m http.server` の既定（HTTP/1.0）は応答のたびに接続を閉じ、広い範囲を回すと手元の Mac の
-// 一時ポートを使い切る（#2296）。接続を使い回す --protocol は Python 3.11 からで、macOS に付く 3.9 には無い。
-const SERVER = `
-import functools, sys
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-SimpleHTTPRequestHandler.protocol_version = "HTTP/1.1"
-handler = functools.partial(SimpleHTTPRequestHandler, directory=sys.argv[1])
-ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), handler).serve_forever()
-`;
-
 /** build した Storybook を 127.0.0.1 で配信する。止めるのは呼び出し側。 */
 export function serveStatic(directory: string, port: number): ChildProcess {
-  return spawn("python3", ["-c", SERVER, directory, `${port}`], {
-    stdio: "ignore",
-  });
+  return spawn(
+    "python3",
+    [
+      join(dirname(fileURLToPath(import.meta.url)), "serve-static.py"),
+      directory,
+      `${port}`,
+    ],
+    { stdio: "ignore" },
+  );
 }
 
 async function main(): Promise<number> {

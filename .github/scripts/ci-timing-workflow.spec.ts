@@ -168,7 +168,9 @@ describe("PRごとのCIで待つ検査", () => {
       (s) => s.name === "Check related layout in Chromium",
     );
     expect(run?.if).toBe("steps.scope.outputs.browser == 'true'");
-    expect(run?.run).toContain("--shard=${{ matrix.shard }}/");
+    // 2つでは1つ約6分半かかり、PR の CI の律速だった（2026-12-29）。
+    expect(layout.strategy?.matrix.shard).toEqual([1, 2, 3, 4]);
+    expect(run?.run).toContain("--shard=${{ matrix.shard }}/4");
     // 揺れで PR を止めないよう、落ちたテストだけ1回やり直す。
     expect(run?.run).toContain("--retry=1");
     expect(run?.run).toContain("--passWithNoTests");
@@ -177,6 +179,19 @@ describe("PRごとのCIで待つ検査", () => {
     expect(gate.needs).toEqual(["unit", "workers", "layout"]);
     expect(JSON.stringify(gate.steps)).toContain("needs.layout.result");
   });
+
+  it.each([
+    ["ci.yml", ci.jobs.layout],
+    ["browser.yml", browser.jobs.shard],
+  ])(
+    "%s の Storybook は、接続を使い回す scripts/serve-static.py で配信する",
+    (_, job) => {
+      // 1画面で約360本を読む。`python3 -m http.server` は1本ごとに接続を張り直し、画面を開くのが約1.5倍遅い。
+      const run = job.steps.map((s) => s.run ?? "").join("\n");
+      expect(run).toContain("python3 scripts/serve-static.py storybook-static");
+      expect(run).not.toContain("http.server");
+    },
+  );
 
   it("unit は worker_threads で回す（子プロセスより起動が軽い。分離は保つ）", async () => {
     const { default: config } = await import("../../vitest.config.mts");
