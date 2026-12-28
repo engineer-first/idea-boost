@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   readHomeThemeDraft,
@@ -75,3 +76,26 @@ it("ルームのテーマに入る長さまでしか書けない", async () => {
     screen.getByRole("textbox", { name: "最近、何に困ってる？" }),
   ).toHaveAttribute("maxLength", "30");
 });
+
+it.each([
+  ["ログインしていない人", false],
+  ["ログイン中の人", true],
+])(
+  "JavaScript が届く前に%sが押しても、書いた文を URL に載せずに始め方へ進む",
+  (_, isLoggedIn) => {
+    const target = getLandingEntry(isLoggedIn);
+    // サーバーが返す HTML だけの画面。ブラウザが標準の動きで送る先を組み立てる。
+    const page = document.createElement("div");
+    page.innerHTML = renderToStaticMarkup(<LandingIssueStart entry={target} />);
+    const form = page.querySelector("form") as HTMLFormElement;
+    const box = page.querySelector("textarea") as HTMLTextAreaElement;
+    box.value = "朝、起きられない";
+    expect(form.method).toBe("get");
+    const sent = new URL(form.action);
+    // GET の送信では、action のクエリは欄の中身で置き換わる。
+    sent.search = new URLSearchParams(
+      [...new FormData(form)].map(([key, value]) => [key, String(value)]),
+    ).toString();
+    expect(sent.pathname + sent.search).toBe(target.href);
+  },
+);

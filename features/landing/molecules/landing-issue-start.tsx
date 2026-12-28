@@ -56,16 +56,24 @@ export function LandingIssueStart({
     navigate(entry.href);
   }
 
+  // JavaScript が届く前に押されると、ブラウザが標準の動きでこの form を送り、名前の付いた欄を URL に載せる。
+  // 書いた文が URL（履歴・共有・サーバーの記録）に残らないよう、文の欄には name を付けない（文は引き継がれない）。
+  // 送り先のクエリ（戻り先）は欄の中身で置き換わるので、隠した欄で渡して同じ始め方へ進める。
+  const [action, query] = entry.href.split("?");
+
   return (
     <form
+      action={action}
       className={styles.issueNote}
       onSubmit={(event) => {
         event.preventDefault();
         start();
       }}
     >
+      {[...new URLSearchParams(query)].map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       <textarea
-        name="issue"
         className={styles.issueInput}
         value={issue}
         onChange={(event) => setIssue(event.target.value.replace(/\n/g, ""))}
