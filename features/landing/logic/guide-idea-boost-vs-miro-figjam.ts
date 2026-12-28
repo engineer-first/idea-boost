@@ -1,15 +1,15 @@
 import type { Guide } from "./guide-types";
 
 /** 他社の機能・プランを各社の公式ページで確かめた日。本文と表はこの日の内容。 */
-const CHECKED_ON = "2026年12月5日";
+const CHECKED_ON = "2026年12月28日";
 
 export const ideaBoostVsMiroFigjamGuide: Guide = {
   slug: "idea-boost-vs-miro-figjam",
-  title: "Miro・FigJamとIdea Boostの違いと使い分け | Idea Boost",
+  title: "MiroやFigJamの代わりに？Idea Boostとの違い | Idea Boost",
   heading:
     "Miro・FigJamとIdea Boostの違い：自由なホワイトボードか、進め方が決まったアイデア出しか",
   description:
-    "Miro・FigJamとIdea Boostの違いと使い分け。自由に描けるホワイトボードが要るならMiro・FigJam、進め方が決まった短時間のアイデア出しならIdea Boost。組み合わせ方も紹介。",
+    "Miro・FigJamとIdea Boostの違いを、無料の範囲・登録なしの参加・匿名の投票・タイマー・進め方で比較。簡単な代わりになる場面、Miro・FigJamが向く場面、組み合わせ方も紹介。",
   summary: `Miro・FigJamは、何でも自由に描けて、計画や画面づくりまで続けられるオンラインホワイトボードです。Idea Boostは、課題→問い→案→投票という用意された順番で、チームの一案を短時間で決めることを中心にしたWebアプリです。図や画面を描きたい、進め方を自分たちで組み立てたいならMiro・FigJam、進行役がいなくても迷わず一案を決めたいならIdea Boostが向いています。決めるところまでIdea Boost、そのあとの図や画面はMiro・FigJam、という組み合わせもできます。他社の内容は${CHECKED_ON}に各社の公式ページで確かめたものです。`,
   keywords: [
     "Miro FigJam Idea Boost 違い",
@@ -23,14 +23,6 @@ export const ideaBoostVsMiroFigjamGuide: Guide = {
       id: "difference",
       heading: "一番の違いは「自由に描く」か「決まった順に進む」か",
       blocks: [
-        {
-          kind: "paragraph",
-          text: "MiroとFigJamは、付箋・図形・線・テンプレートを使って何でも描けるホワイトボードです。どの順番で何を考えるかは、使うチームが決めます。自由度が高いぶん、慣れた進行役がいると、ワークショップから設計や振り返りまで1つのボードで続けられます。",
-        },
-        {
-          kind: "paragraph",
-          text: "Idea Boostは、困りごとを出し、「どうしたら〜できる？」の問いにし、案を出して投票する、という順番が最初から用意されていて、画面のガイドとタイマーがその順番に沿って進めます。初めてのチームでも、進め方を決めずに始められます。ステップは、始める前に足す・外す・並べ替えることができます。付箋・ペン・簡単な図形を使えるフリーボードもありますが、できることはMiroやFigJamよりずっと少なめです。",
-        },
         {
           kind: "table",
           caption: "Miro・FigJamとIdea Boostの違い",
@@ -49,10 +41,28 @@ export const ideaBoostVsMiroFigjamGuide: Guide = {
               "用意されていて、画面のガイドとタイマーで進む。始める前にステップを変えられる",
             ],
             [
-              "投票・タイマー",
-              "投票・タイマー・非公開モードはStarter以上（無料プランは含まない）",
-              "タイマーは全プラン。投票は有料プラン",
-              "無料で使える",
+              "無料の範囲",
+              "編集できるボード3つ。メンバーは無制限",
+              "チームで使えるファイル3つ",
+              "すべて無料（現在、有料プランはない）。1ルーム20人まで",
+            ],
+            [
+              "アカウント登録なしの参加",
+              "無料プランは閲覧のみ。編集はStarter以上",
+              "有料・教育プランで、24時間のオープンセッションを開いたとき",
+              "名前を入れるだけで、ルームを作ることも参加することもできる",
+            ],
+            [
+              "投票",
+              "Starter以上（無料プランは含まない）。匿名",
+              "有料・教育プラン。投票中は隠れ、終わると誰がどう投票したかも見られる",
+              "無料。投票中は票数も見えず、終わっても誰の票かは出ない",
+            ],
+            [
+              "タイマー",
+              "Starter以上（非公開モードも）",
+              "全プラン",
+              "無料。ステップごとに入っている",
             ],
             [
               "AI",
@@ -67,6 +77,14 @@ export const ideaBoostVsMiroFigjamGuide: Guide = {
               "簡単な図だけ。フリーボードで、ペン・図形・線・矢印・文字を使える",
             ],
           ],
+        },
+        {
+          kind: "paragraph",
+          text: "MiroとFigJamは、付箋・図形・線・テンプレートを使って何でも描けるホワイトボードです。どの順番で何を考えるかは、使うチームが決めます。自由度が高いぶん、慣れた進行役がいると、ワークショップから設計や振り返りまで1つのボードで続けられます。",
+        },
+        {
+          kind: "paragraph",
+          text: "Idea Boostは、困りごとを出し、「どうしたら〜できる？」の問いにし、案を出して投票する、という順番が最初から用意されていて、画面のガイドとタイマーがその順番に沿って進めます。初めてのチームでも、進め方を決めずに始められます。ステップは、始める前に足す・外す・並べ替えることができます。付箋・ペン・簡単な図形を使えるフリーボードもありますが、できることはMiroやFigJamよりずっと少なめです。",
         },
       ],
     },
@@ -165,6 +183,18 @@ export const ideaBoostVsMiroFigjamGuide: Guide = {
     {
       label: "Figma Learn — Use AI tools in FigJam（英語）",
       url: "https://help.figma.com/hc/en-us/articles/16822138920343",
+    },
+    {
+      label: "Miro Help Center — Voting（英語）",
+      url: "https://help.miro.com/hc/en-us/articles/360017572274-Voting",
+    },
+    {
+      label: "Figma Learn — Compare Figma plans and features（英語）",
+      url: "https://help.figma.com/hc/en-us/articles/360040328273",
+    },
+    {
+      label: "Figma Learn — Invite visitors to an open session（英語）",
+      url: "https://help.figma.com/hc/en-us/articles/4410786053911",
     },
   ],
   related: [

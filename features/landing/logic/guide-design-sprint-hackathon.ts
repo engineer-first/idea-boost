@@ -1,4 +1,7 @@
+import { IDEA_BOOST_FACTS } from "./guide-idea-boost-facts";
 import type { Guide } from "./guide-types";
+
+const FACTS = IDEA_BOOST_FACTS.ja;
 
 export const designSprintHackathonGuide: Guide = {
   slug: "design-sprint-hackathon",
@@ -6,7 +9,7 @@ export const designSprintHackathonGuide: Guide = {
   heading:
     "ハッカソンでデザインスプリントを使う：24時間・48時間で、課題からテスト済みのデモまで",
   description:
-    "ハッカソンをデザインスプリントの順番で進める方法。課題の地図・スケッチ・決定のあと開発し、発表前に人に試してもらう24時間・48時間の時間割と、役割、運営側のコツ。",
+    "ハッカソンをデザインスプリントの順番で進める方法。課題の地図・スケッチ・決定から開発、発表前のテストまでの24時間・48時間の時間割と役割、進行役のいない学生チームが使える無料ツール。",
   summary:
     "ハッカソンでデザインスプリントを使うときは、スプリントの順番（課題の理解→スケッチ→決定→試作→テスト）をイベント全体の骨組みにし、紙の試作の代わりに動くものを作ります。最初の2〜3時間で課題を地図にし、各自で案を描き、決める人が1つに決めてから開発に入ります。作るのはデモで見せる流れだけにし、発表の前に3〜5人に触ってもらいます。いちばん省かれやすいのがこのテストで、デモを「作ったもの」から「確かめたもの」に変えるのもこのテストです。",
   keywords: [
@@ -15,7 +18,7 @@ export const designSprintHackathonGuide: Guide = {
     "デザインスプリント 開発",
   ],
   datePublished: "2026-12-05",
-  dateModified: "2026-12-10",
+  dateModified: "2026-12-28",
   howTo: { sectionId: "plan-24", totalTime: "PT24H" },
   sections: [
     {
@@ -48,6 +51,36 @@ export const designSprintHackathonGuide: Guide = {
               "このページ",
             ],
           ],
+        },
+      ],
+    },
+    {
+      id: "idea-boost",
+      heading: "進行役のいないチームが、作るものを決めるまでの無料ツール",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "Idea Boostは、課題を選ぶ→「どうしたら〜できる？」の問いにする→案を出す→投票で1つに決める、をチームで順に進めるWebアプリです。下の時間割では、開発に入る前の「地図と狙う所」から「決定」までの代わりに使えます。",
+        },
+        {
+          kind: "table",
+          caption: "Idea Boostをハッカソンで使う前に確かめること",
+          head: ["確かめること", "Idea Boost"],
+          rows: [
+            FACTS.price,
+            FACTS.signUp,
+            FACTS.people,
+            FACTS.voting,
+            FACTS.process,
+            [
+              "時間",
+              "既定のタイマーは全ステップで合計84分。始める前に、ステップを外したり時間を短くしたりできる",
+            ],
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "案を絵で描き比べるスケッチ、絵コンテ、開発、利用者のテストの手順は入っていません。作るものがもう決まっているチームは、使わずに開発の計画から始めるほうが早く進みます。",
         },
       ],
     },

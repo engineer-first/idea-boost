@@ -1,4 +1,7 @@
+import { IDEA_BOOST_FACTS } from "./guide-idea-boost-facts";
 import type { Guide } from "./guide-types";
+
+const FACTS = IDEA_BOOST_FACTS.en;
 
 export const designSprintOneDayGuideEn: Guide = {
   slug: "design-sprint-one-day",
@@ -7,7 +10,7 @@ export const designSprintOneDayGuideEn: Guide = {
   heading:
     "How to run a one-day design sprint: agendas for a full day, three hours, and 90 minutes",
   description:
-    "A one day design sprint agenda for students and hackathons, plus 3-hour and 90-minute versions: what to keep from GV's 5-day sprint and what to cut.",
+    "A one day design sprint agenda for first-time teams, with 3-hour and 90-minute versions: what to cut from 5 days, plus a free tool if you lack a facilitator.",
   summary:
     "A one-day design sprint compresses the five-day GV sprint—understand, sketch, decide, prototype, test—into a single day of about six and a half hours plus lunch, with a paper prototype shown to three to five people. A three-hour version gets you to a decision and a paper prototype; a 90-minute version gets a team from a question to one chosen idea. The sprint's creators recommend five days, so treat shorter versions as lightweight adaptations with shallower expert input and user testing.",
   keywords: [
@@ -16,7 +19,7 @@ export const designSprintOneDayGuideEn: Guide = {
     "mini design sprint",
   ],
   datePublished: "2026-12-03",
-  dateModified: "2026-12-03",
+  dateModified: "2026-12-28",
   howTo: { sectionId: "one-day", totalTime: "PT6H30M" },
   sections: [
     {
@@ -29,7 +32,7 @@ export const designSprintOneDayGuideEn: Guide = {
         },
         {
           kind: "paragraph",
-          text: "The agendas below shrink each day so student teams and hackathons can run the whole arc. They are not an official format—use them as lightweight adaptations that keep the sprint's order and principles.",
+          text: "The agendas below shrink each day so company teams, students, and hackathons without five days to spare can run the whole arc. They are not an official format—use them as lightweight adaptations that keep the sprint's order and principles.",
         },
         {
           kind: "table",
@@ -63,6 +66,36 @@ export const designSprintOneDayGuideEn: Guide = {
             ],
             ["Test (Fri)", "Show 3–5 people", "Cut (test later)", "Cut"],
           ],
+        },
+      ],
+    },
+    {
+      id: "idea-boost",
+      heading: "A free tool for teams without an experienced facilitator",
+      blocks: [
+        {
+          kind: "paragraph",
+          text: "Idea Boost is a web app that walks a team through picking a problem, turning it into a “How might we…?” question, writing ideas, and voting for one. On-screen guides and timers cover the deciding part, which is what the 90-minute version below does.",
+        },
+        {
+          kind: "table",
+          caption: "What to check before using Idea Boost",
+          head: ["Question", "Idea Boost"],
+          rows: [
+            FACTS.price,
+            FACTS.signUp,
+            FACTS.people,
+            FACTS.voting,
+            FACTS.process,
+            [
+              "Time",
+              "Default timers add up to 84 minutes. Before you start, you can remove steps or change their length",
+            ],
+          ],
+        },
+        {
+          kind: "paragraph",
+          text: "It has no steps for sketching, prototyping, or user testing, so it cannot run a full one-day sprint on its own. To draw and compare three-panel sketches, use paper or an online whiteboard.",
         },
       ],
     },
