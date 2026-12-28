@@ -216,6 +216,37 @@ const failing = vi.fn<AutoGroupingGenerator>(async () => {
 });
 
 describe("AI でグループ分け", () => {
+  it("AI の返事を待つ間にルームが閉じたら、消した記録を書き戻さない", async () => {
+    for (const fails of [false, true]) {
+      let answer = () => {};
+      const waiting = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      await setup(
+        `auto-closed-${fails}`,
+        async (h) => {
+          h.service.prepare(h.ctx);
+          h.ctx.sql.exec(
+            "INSERT INTO room_creation_marker(id, host_id, closed) VALUES(1, 'x', 1) ON CONFLICT(id) DO UPDATE SET closed=1",
+          );
+          h.ctx.sql.exec("DELETE FROM auto_groupings");
+          answer();
+          await h.settle();
+          expect(
+            h.ctx.sql.exec("SELECT * FROM auto_groupings").toArray(),
+          ).toEqual([]);
+        },
+        {
+          generate: async (request) => {
+            await waiting;
+            if (fails) throw new Error("failed");
+            return byTopic(request);
+          },
+        },
+      );
+    }
+  });
+
   it("1-3 に来た画面の準備要求で1回だけ先に計算し、押すと AI を呼ばずにすぐ案を返す", () =>
     setup("auto-group-prepare-once", async (h) => {
       h.service.prepare(h.ctx);

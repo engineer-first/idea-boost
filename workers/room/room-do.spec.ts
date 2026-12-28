@@ -532,6 +532,34 @@ describe("RoomDO 解散", () => {
         Date.now(),
       ),
     );
+    // 本人の付箋から作ったインタビューも、付箋と同じく消す。
+    await runInRoomDO(roomId, (_instance, state) =>
+      state.storage.sql.exec(
+        "INSERT INTO writing_interviews(phase, step, user_id, status, prompts_json, created_at) VALUES(1, 1, ?, 'ready', ?, ?)",
+        crypto.randomUUID(),
+        JSON.stringify(["だれが困る？"]),
+        Date.now(),
+      ),
+    );
+    // AI が作ったグループ名と、自分の AI への頼みの文も消す。
+    await runInRoomDO(roomId, (_instance, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO auto_groupings(cache_key, value_json) VALUES('latest', '{}')",
+      );
+      state.storage.sql.exec(
+        "INSERT INTO ai_requests(id, user_id, kind, message, status, created_at, updated_at) VALUES(?, ?, 'stitch-prompt', '短くして', 'waiting', 0, 0)",
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+      );
+      state.storage.sql.exec(
+        "INSERT INTO ai_listeners(user_id, seen_at) VALUES(?, 0)",
+        crypto.randomUUID(),
+      );
+      state.storage.sql.exec(
+        "INSERT INTO perspective_questions(phase, step, user_id, status, created_at) VALUES(1, 1, ?, 'failed', 0)",
+        crypto.randomUUID(),
+      );
+    });
     // フリーボードの手描きの線も利用者が描いたものなので消す。
     await runInRoomDO(roomId, (_instance, state) =>
       state.storage.sql.exec(
@@ -570,6 +598,23 @@ describe("RoomDO 解散", () => {
         state.storage.sql.exec("SELECT * FROM recipe_consultations").toArray(),
       ),
     ).toEqual([]);
+    expect(
+      await runInRoomDO(roomId, (_instance, state) =>
+        state.storage.sql.exec("SELECT * FROM writing_interviews").toArray(),
+      ),
+    ).toEqual([]);
+    for (const table of [
+      "auto_groupings",
+      "ai_requests",
+      "ai_listeners",
+      "perspective_questions",
+    ])
+      expect(
+        await runInRoomDO(roomId, (_instance, state) =>
+          state.storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
+        ),
+        table,
+      ).toEqual([]);
     expect(
       await runInRoomDO(roomId, (_instance, state) =>
         state.storage.sql.exec("SELECT * FROM board_strokes").toArray(),
