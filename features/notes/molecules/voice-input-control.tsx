@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -50,6 +50,17 @@ export function VoiceInputControl({
   const [lastUsed, setLastUsed] = useState<"device" | "server">("device");
   const [canSend] = useState(() => endpoint !== null && canUseMicrophone());
   const device = useVoiceInput({ enabled: true, lang, onText, onInterim });
+  // 認識データが端末にあるかを確かめている間か。続けて押しても二重に始めない。
+  const choosingRef = useRef(false);
+  const unmountedRef = useRef(false);
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+    };
+  }, []);
   const onLevel = useCallback((level: number) => {
     buttonRef.current?.style.setProperty("--voice-level", level.toFixed(2));
   }, []);
@@ -76,21 +87,34 @@ export function VoiceInputControl({
     deviceStatus !== null && (!canSend || limited || device.ready);
   const usesDevice = deviceActive || (!serverActive && prefersDevice);
 
-  const startServer = () => {
-    // 次からは端末の中で聞けるよう、取れるブラウザでは認識データを取っておく。
-    if (deviceStatus !== null) device.prepare();
+  const startDevice = () => {
+    setLastUsed("device");
+    void device.toggle();
+    onPressed?.();
+  };
+  const toggleServer = () => {
     setLastUsed("server");
     void server.toggle();
+    onPressed?.();
+  };
+  // 声を送る前に、端末の中で聞けないかを確かめる。端末の中の認識が無いブラウザでは待たない
+  // （Safari は、押した操作の中でマイクを開き始める必要がある）。
+  const start = async (accepted: boolean) => {
+    if (choosingRef.current) return;
+    if (deviceStatus !== null) {
+      choosingRef.current = true;
+      const installed = await device.prepare();
+      choosingRef.current = false;
+      if (unmountedRef.current || disabledRef.current) return;
+      if (installed) return startDevice();
+    }
+    if (accepted) toggleServer();
+    else setAsking(true);
   };
   const press = () => {
-    if (usesDevice) {
-      setLastUsed("device");
-      void device.toggle();
-    } else if (!serverActive && !hasAcceptedVoiceSending()) {
-      setAsking(true);
-      return;
-    } else startServer();
-    onPressed?.();
+    if (usesDevice) startDevice();
+    else if (serverActive) toggleServer();
+    else void start(hasAcceptedVoiceSending());
   };
 
   return (
@@ -126,8 +150,7 @@ export function VoiceInputControl({
           onClick={() => {
             acceptVoiceSending();
             setAsking(false);
-            startServer();
-            onPressed?.();
+            void start(true);
           }}
         >
           {t("sendingAccept")}

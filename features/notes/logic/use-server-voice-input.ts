@@ -17,7 +17,7 @@ import {
 import { createVoiceSegmenter, toPcm16 } from "./voice-audio";
 import { openMicrophone } from "./voice-microphone";
 
-// 端末の中で文字にできないブラウザ（Safari・Firefox・スマホ・初めての Chrome）で、声で付箋の本文を書く。
+// 端末の中で文字にできないブラウザ（Safari・Firefox・スマホ・認識データがまだ無い Chrome）で、声で付箋の本文を書く。
 // 話の切れ目ごとに声をサーバーへ送り、話しながら文字を入れる。
 // 声のある所だけを送り、ブラウザにもサーバーにも残さない。
 
