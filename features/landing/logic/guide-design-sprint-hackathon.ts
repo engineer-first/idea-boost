@@ -1,5 +1,5 @@
-import { IDEA_BOOST_FACTS } from "./guide-idea-boost-facts";
 import type { Guide } from "./guide-types";
+import { IDEA_BOOST_FACTS } from "./idea-boost-facts";
 
 const FACTS = IDEA_BOOST_FACTS.ja;
 
