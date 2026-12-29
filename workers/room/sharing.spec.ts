@@ -643,6 +643,25 @@ describe("押し間違えた発表者が自分の番に戻す", () => {
     member.close();
   });
 
+  it("次の人が時間切れの後に 1 分延長した直後は、前の発表者が戻せない", async () => {
+    const { owner, member, roomId, handed } = await handedOff();
+    await makeTurnDue(roomId);
+    await runInRoomDO(roomId, (_, state) => {
+      state.storage.sql.exec("UPDATE timer_state SET ends_at = 1 WHERE id = 1");
+    });
+    member.ws.send(JSON.stringify({ type: "timer:extend" }));
+    await vi.waitFor(async () =>
+      expect((await currentSnapshot(roomId)).timer).toMatchObject({
+        status: "running",
+        extensionUsed: true,
+      }),
+    );
+    reclaim(owner, handed.revision);
+    await expectUnchanged(owner, roomId, handed.revision);
+    owner.close();
+    member.close();
+  });
+
   it("次の発表者は、前の人の番に戻せない", async () => {
     const { owner, member, roomId, handed } = await handedOff();
     reclaim(member, handed.revision);

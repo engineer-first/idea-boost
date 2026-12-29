@@ -76,6 +76,20 @@ describe("自分の番に戻せるか", () => {
       }),
     ).toBe(false);
   });
+
+  it("1 分延長した直後でも、前の発表者は戻せない", () => {
+    expect(
+      canReclaimSharingTurn({
+        ...base,
+        timer: {
+          status: "running",
+          durationMs: 60_000,
+          endsAt: NOW + 60_000 - 1000,
+          extensionUsed: true,
+        },
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("sharing:reclaim の形", () => {

@@ -31,8 +31,10 @@ export function canReclaimSharingTurn({
   )
     return false;
   if (startsAt !== null) return true;
+  // 延長するとタイマーが始まり直し、下の計算では延長した時刻が発表の始まりに見える。
   return (
     timer.status === "running" &&
+    !timer.extensionUsed &&
     now - (timer.endsAt - timer.durationMs) < SHARING_RECLAIM_MS
   );
 }
