@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { getRoomTimerDisplay } from "./room-timer-display";
 
 describe("円形タイマーの表示", () => {
+  it("時間切れなら残りを 00:00 と示し、円の残りも空にする", () => {
+    expect(
+      getRoomTimerDisplay({ status: "ended", durationMs: 300_000 }, 0, 1000),
+    ).toMatchObject({ label: "00:00", remainingRatio: 0, ended: true });
+  });
+
   it.each([
     [1, 0],
     [0.75, 90],
@@ -122,11 +128,6 @@ describe("円形タイマーの残り時間の段階", () => {
 });
 
 describe("円形タイマーの設定時間", () => {
-  it("時間切れなら残りを 00:00 と示し、円の残りも空にする", () => {
-    expect(
-      getRoomTimerDisplay({ status: "ended", durationMs: 300_000 }, 0, 1000),
-    ).toMatchObject({ label: "00:00", remainingRatio: 0, ended: true });
-  });
   it.each([
     ["未開始で規定3分", "3分", { status: "idle" } as const, 180_000],
     [
