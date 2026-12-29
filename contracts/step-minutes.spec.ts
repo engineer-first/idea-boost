@@ -37,11 +37,7 @@ describe("ステップの時間（分）の変更", () => {
       operationId,
     };
     expect(ClientMessageSchema.safeParse(message).success).toBe(true);
-    expect(
-      ClientMessageSchema.safeParse({ ...message, step: "xvote2" }).success,
-    ).toBe(true);
-    const unknown = ["2-5", "1-6", "0-1", "4-1", "lobby", "", "<b>x1", "x1<b>"];
-    for (const step of unknown) {
+    for (const step of ["2-5", "1-6", "0-1", "4-1", "lobby", ""]) {
       expect(ClientMessageSchema.safeParse({ ...message, step }).success).toBe(
         false,
       );

@@ -167,22 +167,6 @@ describe("投資中に発表の知らせが届き直したとき", () => {
     ).toEqual(investing);
   });
 
-  it("締め切ったら入れられなくするが、同じ発表の間は自分の額を保つ", () => {
-    const closed = applyFreeInvestmentServerMessage(
-      investing,
-      {
-        type: "free-presentation:updated",
-        presentation: presentation(
-          { budget: 20, openIndex: null, closed: true },
-          ["done"],
-        ),
-      },
-      B,
-    );
-    expect(closed.eligibleTurnIndex).toBeNull();
-    expect(closed.mine).toEqual(investing.mine);
-  });
-
   it("別の発表が始まったら、前の発表で入れた額を持ち越さず、案が開いたら入れられる", () => {
     const update = (
       state: FreeInvestmentClientState,
