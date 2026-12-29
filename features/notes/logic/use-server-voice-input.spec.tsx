@@ -226,6 +226,38 @@ describe("useServerVoiceInput", () => {
       expect(result.current.error).toBeNull();
     });
 
+    it("前の声の失敗の直後に、聞き始める前の確認が上限と返っても、声を捨てず次に押したときに送り直す", async () => {
+      const { result, props } = setup();
+      await act(() => result.current.toggle());
+      act(() => microphone.samples(audio(1, 0.2)));
+      await act(() => result.current.toggle());
+      vi.useFakeTimers();
+      const busy = { ok: false, reason: "busy" };
+      await act(async () => replies[0]?.(busy));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      await act(async () => replies[1]?.(busy));
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      let answer = (_: Response) => {};
+      check.mockImplementation(
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      act(() => void result.current.toggle());
+      await act(async () => replies[2]?.(busy));
+      expect(result.current.hasUnsent).toBe(true);
+      await act(async () =>
+        answer(Response.json({ ok: false, reason: "limit" })),
+      );
+      expect(result.current.error).toBe("limit");
+      expect(result.current.hasUnsent).toBe(true);
+      act(() => void result.current.toggle());
+      await act(async () => replies[3]?.({ ok: true, text: "前の文" }));
+      expect(props.onText).toHaveBeenCalledWith("前の文");
+      expect(result.current.hasUnsent).toBe(false);
+    });
+
     it("どの送り直しにも同じ番号を付け、別の声には別の番号を付ける", async () => {
       const { result } = await failAll();
       await act(() => result.current.toggle());

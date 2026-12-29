@@ -1,6 +1,7 @@
 // POST /api/rooms/:id/voice — 声で書く。在籍者の声を文字にして、本人にだけ返す。
 // GET は、聞き始める前に、今日はまだ文字にできるかだけを返す。
-// 声も文字も保存せず、ログにも出さない。残すのは、無料枠を守るための秒数だけ。
+// 声も文字も保存せず、ログにも出さない。残すのは、無料枠を守るための秒数と、
+// 同じ声を 1 人の分に二重に数えないための番号だけ。
 import { readDeploymentSettings } from "../contracts/deployment-settings";
 import {
   VOICE_BYTES_PER_SECOND,
@@ -166,18 +167,16 @@ export async function handleVoiceInput(
   // 声を AI に渡さない環境では、存在しない API として扱う。ルームの有無も教えない。
   if (!settings.voiceInput || !settings.aiFeatures || !(await isMember()))
     return reply({ error: "ルームが見つかりませんでした。" }, 404);
-  // 使った量を読めないときは、超えているかもしれないので送らない。
-  const withinLimit = (check: Promise<boolean>) =>
-    check.catch(() => {
+  const readUsage = (usage: Promise<boolean>) =>
+    usage.catch(() => {
       console.error("voice_input_usage_failed");
-      return false;
+      return null;
     });
-  if (request.method === "GET")
-    return reply(
-      (await withinLimit(canStartRecording(env.DB, userId)))
-        ? { ok: true }
-        : { ok: false, reason: "limit" },
-    );
+  if (request.method === "GET") {
+    const ready = await readUsage(canStartRecording(env.DB, userId));
+    if (ready === null) return reply({ error: "unavailable" }, 503);
+    return reply(ready ? { ok: true } : { ok: false, reason: "limit" });
+  }
   const query = VoiceClipQuerySchema.safeParse(
     Object.fromEntries(new URL(request.url).searchParams),
   );
@@ -194,8 +193,12 @@ export async function handleVoiceInput(
   const seconds = Math.ceil(pcm.byteLength / VOICE_BYTES_PER_SECOND);
   // 番号の無い声（公開前に開いた画面）は、毎回別の声として数える。
   const clip = query.data.clip ?? crypto.randomUUID();
-  if (!(await withinLimit(reserveSeconds(env.DB, userId, clip, seconds))))
-    return reply({ ok: false, reason: "limit" });
+  const reserved = await readUsage(
+    reserveSeconds(env.DB, userId, clip, seconds),
+  );
+  // 使った量を読めないときは、超えているかもしれないので AI に渡さない。画面が後で送り直せるよう、上限とは言わない。
+  if (!reserved)
+    return reply({ ok: false, reason: reserved === null ? "busy" : "limit" });
   try {
     const text = await transcribeVoice(env.AI, toWav(pcm), query.data.lang);
     return reply({ ok: true, text });

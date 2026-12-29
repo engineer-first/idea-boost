@@ -91,10 +91,10 @@ export function VoiceInputControl({
 
   const deviceActive = deviceStatus !== null && deviceStatus !== "idle";
   const serverActive = server.status !== "idle";
-  // 送れなかった声があれば、端末の中で聞けるようになっても、先にサーバーへ送り直す。
+  // 送れなかった声があれば、端末の中で聞けるときも、先にサーバーへ送り直す。
   const prefersDevice =
     deviceStatus !== null &&
-    (!canSend || limited || (device.ready && !server.hasUnsent));
+    (!canSend || ((limited || device.ready) && !server.hasUnsent));
   const usesDevice = deviceActive || (!serverActive && prefersDevice);
 
   const startDevice = () => {

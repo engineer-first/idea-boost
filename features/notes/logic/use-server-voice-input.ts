@@ -155,10 +155,8 @@ export function useServerVoiceInput({
   const reachLimit = useCallback(() => {
     setError("limit");
     captureVoiceInputFailed("limit");
-    // 今日はもう送れない。
-    keepUnsent([]);
     callbacks.current.onLimit();
-  }, [keepUnsent]);
+  }, []);
 
   const sendClip = useCallback(
     (clip: VoiceClip, stop: (keep: boolean) => void, onWords: () => void) => {

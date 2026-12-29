@@ -201,7 +201,7 @@ describe("POST /api/rooms/:id/voice", () => {
     expect(await (await send()).json()).toEqual({ ok: false, reason: "limit" });
   });
 
-  it("使った量を読めなければ、声を AI に渡さず上限と返す", async () => {
+  it("使った量を読めなければ、声を AI に渡さず、上限ではなく busy と返して送り直せるようにする", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const db = {
       prepare: (sql: string) =>
@@ -214,9 +214,18 @@ describe("POST /api/rooms/:id/voice", () => {
       async () => true,
       async () => new ArrayBuffer(VOICE_BYTES_PER_SECOND),
     );
-    expect(await response.json()).toEqual({ ok: false, reason: "limit" });
+    expect(await response.json()).toEqual({ ok: false, reason: "busy" });
     expect(run).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledTimes(1);
+    // 聞き始める前の確認でも、上限とは言わない。
+    const checked = await handleVoiceInput(
+      new Request("https://api.test/voice"),
+      voiceEnv({ DB: db }),
+      member.sub,
+      async () => true,
+      async () => null,
+    );
+    expect(checked.status).toBe(503);
   });
 
   it("やり直しの分も使った長さに数え、上限を超えるならやり直さない", async () => {
