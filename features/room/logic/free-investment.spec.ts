@@ -4,6 +4,7 @@ import type { FreePresentationState } from "@/contracts/free-presentation";
 import {
   applyFreeInvestmentServerMessage,
   EMPTY_FREE_INVESTMENT,
+  type FreeInvestmentClientState,
   investmentTotalsByImage,
   openInvestmentCaseOf,
 } from "./free-investment";
@@ -148,7 +149,7 @@ describe("投資中に発表の知らせが届き直したとき", () => {
   const opened = presentation({ budget: 20, openIndex: 0, closed: false }, [
     "done",
   ]);
-  const investing = {
+  const investing: FreeInvestmentClientState = {
     presentationId: ID,
     openIndex: 0,
     eligibleTurnIndex: 0,
@@ -166,13 +167,13 @@ describe("投資中に発表の知らせが届き直したとき", () => {
     ).toEqual(investing);
   });
 
-  it("案が閉じたら入れられなくするが、同じ発表の間は自分の額を保つ", () => {
+  it("締め切ったら入れられなくするが、同じ発表の間は自分の額を保つ", () => {
     const closed = applyFreeInvestmentServerMessage(
       investing,
       {
         type: "free-presentation:updated",
         presentation: presentation(
-          { budget: 20, openIndex: null, closed: false },
+          { budget: 20, openIndex: null, closed: true },
           ["done"],
         ),
       },
@@ -182,31 +183,54 @@ describe("投資中に発表の知らせが届き直したとき", () => {
     expect(closed.mine).toEqual(investing.mine);
   });
 
-  it("別の発表が始まったら、前の発表で入れた額を持ち越さず、開いた案に入れられる", () => {
-    const next = applyFreeInvestmentServerMessage(
-      { ...investing, eligibleTurnIndex: null },
-      {
-        type: "free-presentation:updated",
-        presentation: { ...opened, id: OTHER_ID },
-      },
-      B,
-    );
-    expect(next.presentationId).toBe(OTHER_ID);
-    expect(next.eligibleTurnIndex).toBe(0);
-    expect(next.mine).toEqual([]);
+  it("別の発表が始まったら、前の発表で入れた額を持ち越さず、案が開いたら入れられる", () => {
+    const update = (
+      state: FreeInvestmentClientState,
+      openIndex: number | null,
+      results: FreePresentationState["results"],
+    ) =>
+      applyFreeInvestmentServerMessage(
+        state,
+        {
+          type: "free-presentation:updated",
+          presentation: {
+            ...presentation({ budget: 20, openIndex, closed: false }, results),
+            id: OTHER_ID,
+          },
+        },
+        B,
+      );
+    const started = update(investing, null, []);
+    expect(started).toEqual({
+      ...EMPTY_FREE_INVESTMENT,
+      presentationId: OTHER_ID,
+    });
+    expect(update(started, 0, ["done"]).eligibleTurnIndex).toBe(0);
   });
 
-  it("入り直した人は、snapshot の自分の額と結果を引き継ぐ", () => {
-    const joined = applyFreeInvestmentServerMessage(
-      EMPTY_FREE_INVESTMENT,
-      {
-        type: "snapshot",
-        freePresentation: opened,
-        freeInvestment: { mine: investing.mine, eligible: true, result },
-      } as never,
-      B,
-    );
-    expect(joined).toEqual({ ...investing, result });
+  it("投資中に入り直した人は自分の額と入れられる案を、締め切り後に入り直した人は結果を引き継ぐ", () => {
+    const join = (
+      freePresentation: FreePresentationState,
+      freeInvestment: object,
+    ) =>
+      applyFreeInvestmentServerMessage(
+        EMPTY_FREE_INVESTMENT,
+        { type: "snapshot", freePresentation, freeInvestment } as never,
+        B,
+      );
+    expect(
+      join(opened, { mine: investing.mine, eligible: true, result: null }),
+    ).toEqual(investing);
+    const closed = presentation({ budget: 20, openIndex: null, closed: true }, [
+      "done",
+      "done",
+      "done",
+    ]);
+    expect(join(closed, { mine: [], eligible: false, result })).toEqual({
+      ...EMPTY_FREE_INVESTMENT,
+      presentationId: ID,
+      result,
+    });
   });
 });
 
