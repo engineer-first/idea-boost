@@ -44,8 +44,11 @@ beforeEach(() => {
   captureAnalyticsEvent.mockClear();
   microphone.usable = true;
   microphone.open.mockReset().mockResolvedValue(undefined);
+  // 聞き始める前の確認。今日はまだ送れる。
+  vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   fake?.restore();
   fake = undefined;
@@ -189,7 +192,7 @@ it("認識データがあるかを確かめる間に続けて押しても、二�
   expect(microphone.open).not.toHaveBeenCalled();
   await waitFor(() => expect(microphone.open).toHaveBeenCalledTimes(1));
   expect(fake.installCalls).toHaveLength(1);
-  expect(screen.getByText("聞いています")).toBeInTheDocument();
+  expect(await screen.findByText("聞いています")).toBeInTheDocument();
 });
 
 it("認識データの取得が続いている間は、次に押したときに待たせない", async () => {
