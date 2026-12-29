@@ -1,6 +1,6 @@
 # ループ開発の参照
 
-[README](README.md) が全ループの核。この文書は、各ループの[指示書](prompts/)が「この周回で読む参照」に名指しした節だけを読む。判断の経緯は [ADR の一覧](../adr/README.md)、完成台帳は [completion.json](completion.json)、旅と重大度は [ux-rubric.md](ux-rubric.md)、Issue と PR の本文は [writing.md](writing.md)、付箋の移動の計測は [note-move-reliability.md](note-move-reliability.md)、判定と着手のスクリプトは [scripts/loop/](../../scripts/loop/)。
+[README](README.md) が全ループの核。この文書は、各ループの[指示書](prompts/)が「この周回で読む参照」に名指しした節だけを読む。判断の経緯は [ADR の探し方](../adr/README.md)、完成台帳は [completion.json](completion.json)、旅と重大度は [ux-rubric.md](ux-rubric.md)、Issue と PR の本文は [writing.md](writing.md)、付箋の移動の計測は [note-move-reliability.md](note-move-reliability.md)、判定と着手のスクリプトは [scripts/loop/](../../scripts/loop/)。
 
 ## ループの一覧
 

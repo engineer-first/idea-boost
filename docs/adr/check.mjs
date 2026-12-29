@@ -68,7 +68,7 @@ export function checkDirectory(directory) {
   const names = readdirSync(directory).filter((name) =>
     /^\d{4}-.+\.md$/.test(name),
   );
-  const index = readFileSync(resolve(directory, "README.md"), "utf8");
+  const index = readFileSync(resolve(directory, "index.md"), "utf8");
   for (const name of names) {
     const text = readFileSync(resolve(directory, name), "utf8");
     errors.push(...validateAdr(name, text));
@@ -80,7 +80,13 @@ export function checkDirectory(directory) {
     if (successor && row && !row.includes(`](${successor})`))
       errors.push(`${name}: 索引の行に後継 ${successor} へのリンクが無い`);
   }
-  for (const name of [...names, "README.md", "template.md"]) {
+  for (const name of [
+    ...names,
+    "README.md",
+    "index.md",
+    "template.md",
+    "writing.md",
+  ]) {
     const text = readFileSync(resolve(directory, name), "utf8");
     for (const match of text.matchAll(/\]\(([^)]+)\)/g)) {
       const target = match[1];

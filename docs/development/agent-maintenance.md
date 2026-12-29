@@ -6,7 +6,7 @@
 
 - 1 行ずつ「無いと実際に間違えるか」で決める。コードや設定を読めば分かる事、モデルが言わなくてもできる事、CI・lint・テスト・hook が守る事、終わった話は書かない。残す決まりは、理由ごと短くする。
 - 毎回要る判断だけを `AGENTS.md` に置く。作業ごとの知識は参照先、特定の画面や文言の決まりは ADR・[開発規約](conventions.md)・DESIGN.md に置く。機械で検査できる細則は [ast-grep](../../rules/ast-grep/)・[配置検査](../../scripts/check-feature-layout.mts)・[DB lint](../../.tbls/) に任せる。
-- 柵（hook・CI の検査・GitHub の保護）は、背景と外してよい条件を[柵の台帳](guardrails.md)に書く。ADR の書き方は [ADR運用](../adr/README.md) が正本で、指示や skill に写さない。
+- 柵（hook・CI の検査・GitHub の保護）は、背景と外してよい条件を[柵の台帳](guardrails.md)に書く。ADR の書き方は [writing.md](../adr/writing.md) が正本で、指示や skill に写さない。
 - メンバーの AI エージェントは作業ディレクトリの指示ファイルを 1 種類だけ読み、確実に読まれるのはルートの `AGENTS.md` だけなので、メンバー向けの決まりもそこに置く。
 - `AGENTS.md` の末尾の Next.js の節は `next dev` が書き戻すので消さない。
 

@@ -40,7 +40,7 @@
 | `contracts/`・共有状態・WS・可視性・認可（クライアント側を含む） | [共有状態と認可](docs/development/conventions.md#共有状態と認可) |
 | D1 / RoomDO のスキーマ・migration | [Migration](docs/development/conventions.md#migration) |
 | Issue の作成・編集・振り分け・状態判断 | [Issue 運用](docs/team/issues.md)、[Issue記述ルール](docs/team/issue-writing.md) |
-| 重要な設計判断・ADR の追加・変更・レビュー | [ADR運用](docs/adr/README.md) |
+| 重要な設計判断・ADR の追加・変更・レビュー | [ADRの書き方](docs/adr/writing.md)（過去の判断は[探し方](docs/adr/README.md)） |
 | エージェント指示・skill・hook の保守 | [保守記録](docs/development/agent-maintenance.md) |
 | ループの周回（Orca automation で起動された作業） | [ループ開発](docs/loop/README.md)、自分のループの指示書（`docs/loop/prompts/`） |
 
