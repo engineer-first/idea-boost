@@ -1278,7 +1278,8 @@ export function createApiWorker(
         const voiceRoomId = voiceMatch[1];
         if (!isUuid(voiceRoomId))
           return error(404, "ルームが見つかりませんでした。");
-        if (method !== "POST") return error(405, "利用できない操作です。");
+        if (method !== "POST" && method !== "GET")
+          return error(405, "利用できない操作です。");
         return handleVoiceInput(
           request,
           env,

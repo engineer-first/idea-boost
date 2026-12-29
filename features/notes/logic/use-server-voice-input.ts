@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   VOICE_LANGUAGES,
+  VoiceReadySchema,
   type VoiceTranscript,
   VoiceTranscriptSchema,
 } from "@/contracts/voice-input";
@@ -21,7 +22,8 @@ import { hasVoiceWords } from "./voice-text";
 
 // 端末の中で文字にできないブラウザ（Safari・Firefox・スマホ・認識データがまだ無い Chrome）で、声で付箋の本文を書く。
 // 話の切れ目ごとに声をサーバーへ送り、話しながら文字を入れる。
-// 声のある所だけを送り、ブラウザにもサーバーにも残さない。
+// 声のある所だけを送り、保存しない。送れなかった声だけは、もう一度押したときに送り直せるよう、
+// この画面のメモリーに短い間だけ持つ。
 
 /** 1 回の返事を待つ上限。回線が黙って切れても、待ち続けない（計測では最大 7 秒）。 */
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -29,13 +31,33 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const UPLOAD_BYTES_PER_MS = 32;
 /** 送れなかったときに、待ってからやり直す間隔。 */
 const RETRY_DELAYS_MS = [500, 2_000];
+/** 今日の上限に達していないかの返事を待つ上限。過ぎたら、待たせずに聞き始める。 */
+const READY_TIMEOUT_MS = 2_000;
+/** 送れなかった声を持っておく長さ。過ぎるか、画面から外れたら捨てる。 */
+export const VOICE_UNSENT_KEEP_MS = 5 * 60_000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function requestTranscript(
-  url: string,
-  body: Uint8Array<ArrayBuffer>,
-): Promise<VoiceTranscript> {
+/** 1 つの声。url に付けた番号は送り直しても変えず、同じ声が 1 人の上限に 2 度数えられないようにする。 */
+type VoiceClip = { url: string; body: Uint8Array<ArrayBuffer> };
+
+/** 今日の上限に達していて、話しても文字にできないか。分からないときは false。 */
+async function isLimitReached(endpoint: string): Promise<boolean> {
+  const check = async () => {
+    const response = await fetch(endpoint);
+    return !VoiceReadySchema.parse(await response.json()).ok;
+  };
+  return Promise.race([
+    check().catch(() => false),
+    wait(READY_TIMEOUT_MS).then(() => false),
+  ]);
+}
+
+/** refused は、もう一度送っても変わらない（権限や形の誤り）。 */
+async function requestTranscript({
+  url,
+  body,
+}: VoiceClip): Promise<VoiceTranscript | { ok: false; reason: "refused" }> {
   for (const delay of [...RETRY_DELAYS_MS, null]) {
     try {
       const response = await fetch(url, {
@@ -52,7 +74,8 @@ async function requestTranscript(
       if (parsed.success && (parsed.data.ok || parsed.data.reason === "limit"))
         return parsed.data;
       // 権限や形の誤りは、やり直しても変わらない。
-      if (response.status >= 400 && response.status < 500) break;
+      if (response.status >= 400 && response.status < 500)
+        return { ok: false, reason: "refused" };
     } catch {
       // 回線が切れた・返事が来ない。少し待ってやり直す。
     }
@@ -84,6 +107,8 @@ export function useServerVoiceInput({
 }): {
   status: ActiveVoiceInputStatus;
   error: VoiceInputError | null;
+  /** 送れなかった声を持っているか。次に押すと、その声から送り直す。 */
+  hasUnsent: boolean;
   toggle: () => Promise<void>;
 } {
   const [status, setStatus] = useState<ActiveVoiceInputStatus>("idle");
@@ -96,12 +121,27 @@ export function useServerVoiceInput({
   // 返事が前後しても、話した順に入れる。
   const deliveredRef = useRef<Promise<void>>(Promise.resolve());
   const unmountedRef = useRef(false);
+  const unsentRef = useRef<VoiceClip[]>([]);
+  const unsentTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [hasUnsent, setHasUnsent] = useState(false);
+  const keepUnsent = useCallback((clips: VoiceClip[]) => {
+    clearTimeout(unsentTimerRef.current);
+    unsentRef.current = clips;
+    setHasUnsent(clips.length > 0);
+    if (clips.length > 0)
+      unsentTimerRef.current = setTimeout(
+        () => keepUnsent([]),
+        VOICE_UNSENT_KEEP_MS,
+      );
+  }, []);
 
   useEffect(() => {
     unmountedRef.current = false;
     return () => {
       unmountedRef.current = true;
       stopRef.current?.(false);
+      clearTimeout(unsentTimerRef.current);
+      unsentRef.current = [];
     };
   }, []);
 
@@ -112,19 +152,17 @@ export function useServerVoiceInput({
     return () => callbacks.current.onInterim?.("");
   }, [isWaiting]);
 
-  const send = useCallback(
-    (
-      samples: Float32Array,
-      stop: (keep: boolean) => void,
-      onWords: () => void,
-    ) => {
-      if (!endpoint) return;
-      const language =
-        VOICE_LANGUAGES.find((value) => lang.startsWith(value)) ?? "ja";
-      const request = requestTranscript(
-        `${endpoint}?lang=${language}`,
-        toPcm16(samples),
-      );
+  const reachLimit = useCallback(() => {
+    setError("limit");
+    captureVoiceInputFailed("limit");
+    // 今日はもう送れない。
+    keepUnsent([]);
+    callbacks.current.onLimit();
+  }, [keepUnsent]);
+
+  const sendClip = useCallback(
+    (clip: VoiceClip, stop: (keep: boolean) => void, onWords: () => void) => {
+      const request = requestTranscript(clip);
       setWaiting((count) => count + 1);
       deliveredRef.current = deliveredRef.current.then(async () => {
         const transcript = await request;
@@ -137,15 +175,39 @@ export function useServerVoiceInput({
           }
           return;
         }
-        const limited = transcript.reason === "limit";
-        setError(limited ? "limit" : "failed");
-        captureVoiceInputFailed(limited ? "limit" : "recognition");
         // この声を録っていた録音だけを止める。上限でなければ、話の途中までは送る。
-        stop(!limited);
-        if (limited) callbacks.current.onLimit();
+        if (transcript.reason === "limit") {
+          stop(false);
+          reachLimit();
+          return;
+        }
+        if (transcript.reason === "busy")
+          keepUnsent([...unsentRef.current, clip]);
+        setError("failed");
+        captureVoiceInputFailed("recognition");
+        stop(true);
       });
     },
-    [endpoint, lang],
+    [keepUnsent, lang, reachLimit],
+  );
+  const send = useCallback(
+    (
+      samples: Float32Array,
+      stop: (keep: boolean) => void,
+      onWords: () => void,
+    ) => {
+      const language =
+        VOICE_LANGUAGES.find((value) => lang.startsWith(value)) ?? "ja";
+      sendClip(
+        {
+          url: `${endpoint}?lang=${language}&clip=${crypto.randomUUID()}`,
+          body: toPcm16(samples),
+        },
+        stop,
+        onWords,
+      );
+    },
+    [endpoint, lang, sendClip],
   );
 
   const toggle = useCallback(async () => {
@@ -195,6 +257,12 @@ export function useServerVoiceInput({
     // マイクの許可を待つ間も含めて、押してから上限の時間で止める。
     const timer = setTimeout(() => stop(true), VOICE_INPUT_MAX_MS);
     stopRef.current = stop;
+    // 前に送れなかった声を、新しく話す声より先に送り直す。
+    const unsent = unsentRef.current;
+    keepUnsent([]);
+    for (const clip of unsent) sendClip(clip, stop, onWords);
+    // 上限に達していたら、話し始める前に止める。マイクは待たずに開く（Safari は押した操作の中で開く必要がある）。
+    const limitReached = isLimitReached(endpoint);
     try {
       await openMicrophone({
         onSamples: (samples) => {
@@ -221,15 +289,22 @@ export function useServerVoiceInput({
       );
       return;
     }
+    const limited = await limitReached;
     if (stopped) return;
+    if (limited) {
+      stop(false);
+      reachLimit();
+      return;
+    }
     listening = true;
     setStatus("listening");
     void captureAnalyticsEvent("voice_input_started", { engine: "server" });
-  }, [endpoint, send, status]);
+  }, [endpoint, keepUnsent, reachLimit, send, sendClip, status]);
 
   return {
     status: status === "idle" && isWaiting ? "finishing" : status,
     error,
+    hasUnsent,
     toggle,
   };
 }

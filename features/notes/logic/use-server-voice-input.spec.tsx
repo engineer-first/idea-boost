@@ -1,7 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VOICE_SAMPLE_RATE } from "@/contracts/voice-input";
-import { useServerVoiceInput } from "./use-server-voice-input";
+import {
+  useServerVoiceInput,
+  VOICE_UNSENT_KEEP_MS,
+} from "./use-server-voice-input";
 import { VOICE_INPUT_SILENCE_MS } from "./use-voice-input";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
@@ -38,6 +41,9 @@ const request = vi.fn(
     }),
 );
 
+/** 聞き始める前の「今日はまだ送れるか」への返事。 */
+const check = vi.fn();
+
 function setup() {
   const props = {
     endpoint: "/api/rooms/room-1/voice",
@@ -54,6 +60,9 @@ describe("useServerVoiceInput", () => {
   beforeEach(() => {
     replies.length = 0;
     request.mockClear();
+    check
+      .mockReset()
+      .mockImplementation(async () => Response.json({ ok: true }));
     captureAnalyticsEvent.mockClear();
     microphone.close.mockClear();
     microphone.open.mockReset().mockImplementation(async (handlers) => {
@@ -61,7 +70,11 @@ describe("useServerVoiceInput", () => {
       microphone.lost = handlers.onLost;
       handlers.signal.addEventListener("abort", microphone.close);
     });
-    vi.stubGlobal("fetch", request);
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? (request as (...args: unknown[]) => Promise<Response>)(url, init)
+        : check(url),
+    );
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -79,7 +92,9 @@ describe("useServerVoiceInput", () => {
     });
     expect(request).toHaveBeenCalledTimes(2);
     expect(request.mock.calls[0]).toEqual([
-      "/api/rooms/room-1/voice?lang=ja",
+      expect.stringMatching(
+        /^\/api\/rooms\/room-1\/voice\?lang=ja&clip=[0-9a-f-]{36}$/,
+      ),
       expect.objectContaining({ method: "POST" }),
     ]);
     expect(props.onInterim).toHaveBeenLastCalledWith("…");
@@ -137,6 +152,94 @@ describe("useServerVoiceInput", () => {
     expect(props.onLimit).toHaveBeenCalled();
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("voice_input_failed", {
       reason: "limit",
+    });
+  });
+
+  it("今日の上限に達していたら、話し始める前に止めて知らせる", async () => {
+    check.mockImplementation(async () =>
+      Response.json({ ok: false, reason: "limit" }),
+    );
+    const { result, props } = setup();
+    await act(() => result.current.toggle());
+    expect(check).toHaveBeenCalledWith("/api/rooms/room-1/voice");
+    expect(captureAnalyticsEvent).not.toHaveBeenCalledWith(
+      "voice_input_started",
+      expect.anything(),
+    );
+    expect(microphone.close).toHaveBeenCalled();
+    expect(result.current.status).toBe("idle");
+    expect(result.current.error).toBe("limit");
+    expect(props.onLimit).toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["失敗した", async () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["返ってこない", () => new Promise<Response>(() => {})],
+  ])("上限の確認が%sときは、待たせ続けずに聞き始める", async (_, reply) => {
+    check.mockImplementation(reply);
+    vi.useFakeTimers();
+    const { result } = setup();
+    act(() => void result.current.toggle());
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(result.current.status).toBe("listening");
+  });
+
+  describe("送り直しがすべて失敗したとき", () => {
+    const clipOf = (call: number) =>
+      new URL(
+        String((request.mock.calls as unknown[][])[call]?.[0]),
+        "https://app.test",
+      ).searchParams.get("clip");
+    const bodyOf = (call: number) =>
+      (
+        (request.mock.calls as unknown[][])[call]?.[1] as
+          | RequestInit
+          | undefined
+      )?.body;
+
+    async function failAll() {
+      const hook = setup();
+      await act(() => hook.result.current.toggle());
+      vi.useFakeTimers();
+      act(speak);
+      for (const [index, delay] of [500, 2_000, 0].entries()) {
+        await act(async () => replies[index]?.(new TypeError("offline")));
+        await act(() => vi.advanceTimersByTimeAsync(delay));
+      }
+      expect(request).toHaveBeenCalledTimes(3);
+      expect(hook.result.current.error).toBe("failed");
+      expect(hook.result.current.hasUnsent).toBe(true);
+      return hook;
+    }
+
+    it("もう一度押すと、同じ声を送り直して、新しく話した文より先に入れる", async () => {
+      const { result, props } = await failAll();
+      await act(() => result.current.toggle());
+      expect(request).toHaveBeenCalledTimes(4);
+      expect(bodyOf(3)).toBe(bodyOf(0));
+      act(speak);
+      await act(async () => replies[4]?.({ ok: true, text: "新しい文" }));
+      await act(async () => replies[3]?.({ ok: true, text: "前の文" }));
+      expect(props.onText.mock.calls).toEqual([["前の文"], ["新しい文"]]);
+      expect(result.current.hasUnsent).toBe(false);
+      expect(result.current.error).toBeNull();
+    });
+
+    it("どの送り直しにも同じ番号を付け、別の声には別の番号を付ける", async () => {
+      const { result } = await failAll();
+      await act(() => result.current.toggle());
+      act(speak);
+      expect(new Set([0, 1, 2, 3].map(clipOf)).size).toBe(1);
+      expect(clipOf(4)).not.toBe(clipOf(0));
+    });
+
+    it("押さないまま時間が過ぎたら、声を捨てる", async () => {
+      const { result } = await failAll();
+      await act(() => vi.advanceTimersByTimeAsync(VOICE_UNSENT_KEEP_MS));
+      expect(result.current.hasUnsent).toBe(false);
+      await act(() => result.current.toggle());
+      expect(request).toHaveBeenCalledTimes(3);
     });
   });
 
@@ -208,6 +311,8 @@ describe("useServerVoiceInput", () => {
     await act(async () => replies[0]?.({ ok: false }, 404));
     expect(request).toHaveBeenCalledTimes(1);
     expect(result.current.error).toBe("failed");
+    // もう一度送っても変わらないので、声を持ち続けない。
+    expect(result.current.hasUnsent).toBe(false);
   });
 
   it("マイクを断られたら、断られたことを知らせる", async () => {

@@ -137,9 +137,9 @@ describe("本人による退会", () => {
       .bind(user.sub, PERMISSIONS.readSharedOutcomes)
       .run();
     await env.DB.prepare(
-      "INSERT INTO voice_input_usage(day,scope,seconds) VALUES('2026-12-28',?,3)",
+      "INSERT INTO voice_input_usage(day,scope,seconds) VALUES('2026-12-28',?1,3),('2026-12-28',?1||':'||?2,3),('2026-12-28',?3,3)",
     )
-      .bind(user.sub)
+      .bind(user.sub, crypto.randomUUID(), other.sub)
       .run();
     await env.DB.prepare(
       "INSERT INTO completed_room_deletion_notices(user_id,room_id,deleted_at,expires_at) VALUES(?,?,?,?)",
@@ -189,10 +189,17 @@ describe("本人による退会", () => {
           .first(),
       ).toBeNull();
     expect(
-      await env.DB.prepare("SELECT 1 FROM voice_input_usage WHERE scope=?")
+      await env.DB.prepare(
+        "SELECT 1 FROM voice_input_usage WHERE scope LIKE ?||'%'",
+      )
         .bind(user.sub)
         .first(),
     ).toBeNull();
+    expect(
+      await env.DB.prepare("SELECT 1 FROM voice_input_usage WHERE scope=?")
+        .bind(other.sub)
+        .first(),
+    ).not.toBeNull();
     expect(await listMemberIds(active.roomId)).toEqual([other.sub]);
     expect(await noteContents(active.roomId)).toEqual(["本人が共有した付箋"]);
     expect(
