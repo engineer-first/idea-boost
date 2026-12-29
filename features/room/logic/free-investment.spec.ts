@@ -143,6 +143,73 @@ describe("applyFreeInvestmentServerMessage", () => {
   });
 });
 
+describe("投資中に発表の知らせが届き直したとき", () => {
+  const OTHER_ID = "88888888-8888-4888-8888-888888888888";
+  const opened = presentation({ budget: 20, openIndex: 0, closed: false }, [
+    "done",
+  ]);
+  const investing = {
+    presentationId: ID,
+    openIndex: 0,
+    eligibleTurnIndex: 0,
+    mine: [{ turnIndex: 0, amount: 4 }],
+    result: null,
+  };
+
+  it("同じ案が開いたままなら、入れられる案と自分の額を保つ", () => {
+    expect(
+      applyFreeInvestmentServerMessage(
+        investing,
+        { type: "free-presentation:updated", presentation: opened },
+        B,
+      ),
+    ).toEqual(investing);
+  });
+
+  it("案が閉じたら入れられなくするが、同じ発表の間は自分の額を保つ", () => {
+    const closed = applyFreeInvestmentServerMessage(
+      investing,
+      {
+        type: "free-presentation:updated",
+        presentation: presentation(
+          { budget: 20, openIndex: null, closed: false },
+          ["done"],
+        ),
+      },
+      B,
+    );
+    expect(closed.eligibleTurnIndex).toBeNull();
+    expect(closed.mine).toEqual(investing.mine);
+  });
+
+  it("別の発表が始まったら、前の発表で入れた額を持ち越さず、開いた案に入れられる", () => {
+    const next = applyFreeInvestmentServerMessage(
+      { ...investing, eligibleTurnIndex: null },
+      {
+        type: "free-presentation:updated",
+        presentation: { ...opened, id: OTHER_ID },
+      },
+      B,
+    );
+    expect(next.presentationId).toBe(OTHER_ID);
+    expect(next.eligibleTurnIndex).toBe(0);
+    expect(next.mine).toEqual([]);
+  });
+
+  it("入り直した人は、snapshot の自分の額と結果を引き継ぐ", () => {
+    const joined = applyFreeInvestmentServerMessage(
+      EMPTY_FREE_INVESTMENT,
+      {
+        type: "snapshot",
+        freePresentation: opened,
+        freeInvestment: { mine: investing.mine, eligible: true, result },
+      } as never,
+      B,
+    );
+    expect(joined).toEqual({ ...investing, result });
+  });
+});
+
 describe("openInvestmentCaseOf", () => {
   it("開いている案の発表者・自分の額・残りを返す", () => {
     const opened = presentation({ budget: 20, openIndex: 1, closed: false }, [

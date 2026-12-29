@@ -4,7 +4,12 @@ import { buildBoxShape, buildTextShape } from "@/contracts/board-shape.fixture";
 import { DEFAULT_IDEA_MAP_SETTINGS } from "@/contracts/idea-map-settings";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
-import type { ProtocolMember, ServerMessage } from "@/contracts/room-protocol";
+import type {
+  AdvanceNotice,
+  ProtocolMember,
+  ServerMessage,
+  SharingState,
+} from "@/contracts/room-protocol";
 import {
   buildCarryover,
   buildDecision,
@@ -29,9 +34,11 @@ import {
   applyMemberServerMessage,
   applyNoteStyleServerMessage,
   applyOutcomeItemPositionsServerMessage,
+  applyOutcomePublishedServerMessage,
   applyPhaseProgressServerMessage,
   applyPhaseServerMessage,
   applyPrdCardServerMessage,
+  applySharingServerMessage,
   applySkippedStepsServerMessage,
   applyStartPhaseServerMessage,
   applyStepMinutesServerMessage,
@@ -216,6 +223,30 @@ describe("applyVotingCompletionServerMessage", () => {
         isComplete: false,
       }),
     ).toEqual([]);
+  });
+
+  it("ほかの人が残っていても、取り消した人・抜けた人だけを完了から外し、同じ人を重ねない", () => {
+    const both = [A.userId, B.userId];
+    expect(
+      applyVotingCompletionServerMessage(both, {
+        type: "member_vote_status",
+        userId: A.userId,
+        isComplete: false,
+      }),
+    ).toEqual([B.userId]);
+    expect(
+      applyVotingCompletionServerMessage(both, {
+        type: "member_left",
+        userId: A.userId,
+      }),
+    ).toEqual([B.userId]);
+    expect(
+      applyVotingCompletionServerMessage(both, {
+        type: "member_vote_status",
+        userId: A.userId,
+        isComplete: true,
+      }),
+    ).toEqual(both);
   });
 
   it("フェーズ変更では前フェーズの完了状態を持ち越さない", () => {
@@ -1004,6 +1035,21 @@ describe("applyBoardStrokeServerMessage", () => {
       }),
     ).toEqual([]);
   });
+
+  it("ほかの線があるとき、届いた線はその後ろへ足し、消した線だけを除く", () => {
+    const other = { ...line, id: "44444444-4444-4444-8444-444444444444" };
+    const both = applyBoardStrokeServerMessage([line], {
+      type: "stroke:added",
+      stroke: other,
+    });
+    expect(both).toEqual([line, other]);
+    expect(
+      applyBoardStrokeServerMessage(both, {
+        type: "stroke:deleted",
+        strokeId: line.id,
+      }),
+    ).toEqual([other]);
+  });
 });
 
 describe("applyBoardFeaturesServerMessage", () => {
@@ -1116,6 +1162,12 @@ describe("applyBoardBranchSideServerMessage", () => {
         childId: left,
       }),
     ]).toEqual([other]);
+    expect([
+      ...applyBoardBranchSideServerMessage(sided, {
+        type: "note:deleted",
+        noteId: left,
+      }),
+    ]).toEqual([other]);
     // 関係のない知らせでは、同じものを返す（描き直さない）。
     expect(
       applyBoardBranchSideServerMessage(sided, {
@@ -1181,6 +1233,22 @@ describe("applyBoardBranchServerMessage", () => {
         noteId: childId,
       }),
     ).toEqual([]);
+  });
+
+  it("関係のない枝は、枝を足したとき・付箋が消えたときも残す", () => {
+    const thirdId = "77777777-7777-4777-8777-777777777777";
+    const kept = { parentId, childId };
+    const added = applyBoardBranchServerMessage([kept], {
+      type: "branch:added",
+      branch: { parentId, childId: otherId },
+    });
+    expect(added).toEqual([kept, { parentId, childId: otherId }]);
+    expect(
+      applyBoardBranchServerMessage(
+        [...added, { parentId: otherId, childId: thirdId }],
+        { type: "note:deleted", noteId: otherId },
+      ),
+    ).toEqual([kept]);
   });
 });
 
@@ -1496,5 +1564,138 @@ describe("applyOutcomeItemPositionsServerMessage", () => {
       { item: "map", x: 1, y: 2 },
       { item: "nextSteps", x: 7, y: 8 },
     ]);
+  });
+});
+
+describe("入り直したときと、ほかの物がある盤面への知らせ", () => {
+  const snapshot = {
+    type: "snapshot",
+    members: [A, B],
+    notes: [],
+    phase: buildPhaseStep(1),
+    phaseRevision: 0,
+    decision: null,
+    carryovers: [],
+    completedVoterIds: [],
+    timer: { status: "idle" },
+    serverNow: 1_000,
+  } satisfies ServerMessage;
+  const first = "33333333-3333-4333-8333-333333333333";
+  const second = "44444444-4444-4444-8444-444444444444";
+
+  it("入り直したら、snapshot の進行の版と、つながっている人を引き継ぐ", () => {
+    const restored = {
+      progressRevision: 7,
+      connectedUserIds: [A.userId, B.userId],
+    };
+    const progress = {
+      ...restored,
+      phaseRevision: 0,
+      readyUserIds: [],
+      notReadyUserIds: [],
+      canAdvance: false,
+      allReady: false,
+    };
+    expect(
+      applyPhaseProgressServerMessage(
+        { progressRevision: 0, connectedUserIds: [] },
+        { ...snapshot, progress },
+      ),
+    ).toEqual(restored);
+  });
+
+  it("入り直したら、snapshot の枝を引き継ぎ、欠落は枝なしにする", () => {
+    const branch = { parentId: first, childId: second };
+    expect(
+      applyBoardBranchServerMessage([], { ...snapshot, branches: [branch] }),
+    ).toEqual([branch]);
+    expect(applyBoardBranchServerMessage([branch], snapshot)).toEqual([]);
+  });
+
+  it("別のステップのインタビューは、前のステップの分を残して足す", () => {
+    const prompts = ["使う人は？", "反対する人は？", "ほかの業界なら？"];
+    const shown = { phase: 1, step: 1, prompts };
+    for (const next of [
+      { phase: 2, step: 1, prompts },
+      { phase: 1, step: 2, prompts },
+    ])
+      expect(
+        applyWritingInterviewServerMessage([shown], {
+          type: "writing-interview:ready",
+          interview: next,
+        }),
+      ).toEqual([shown, next]);
+  });
+
+  it("別のカードをもう動かしていても、初めて動かしたカードの位置を足す", () => {
+    const moved = { cardId: first, x: 1, y: 2 };
+    const position = { cardId: second, x: 5, y: 6 };
+    expect(
+      applyGraphPositionsServerMessage([moved], {
+        type: "graph-card:moved",
+        position,
+      }),
+    ).toEqual([moved, position]);
+  });
+
+  it("まとめマップを動かしても、次に試すことの札は動かない", () => {
+    const map = { item: "map" as const, x: 1, y: 2 };
+    const next = { item: "nextSteps" as const, x: 3, y: 4 };
+    const position = { ...map, x: 50, y: 60 };
+    expect(
+      applyOutcomeItemPositionsServerMessage([map, next], {
+        type: "outcome-item:moved",
+        position,
+      }),
+    ).toEqual([position, next]);
+  });
+
+  it("成果を公開したら次へ進む予告を消し、フェーズが戻ったら公開済みを解く", () => {
+    const published = {
+      type: "outcome:published",
+      published: true,
+    } satisfies ServerMessage;
+    const notice = {
+      noticeId: first,
+      phaseRevision: 1,
+      trigger: "timer",
+      initiatorUserId: null,
+      endsAt: 5_000,
+    } satisfies AdvanceNotice;
+    expect(
+      applyAdvanceNoticeServerMessage(
+        { notice, serverOffsetMs: 10 },
+        published,
+        0,
+      ),
+    ).toEqual({ notice: null, serverOffsetMs: 10 });
+    expect(applyOutcomePublishedServerMessage(false, published)).toBe(true);
+    expect(
+      applyOutcomePublishedServerMessage(true, {
+        type: "phase:updated",
+        phaseRevision: 1,
+        phase: buildPhaseStep(5),
+      }),
+    ).toBe(false);
+  });
+
+  it("共有中に名前を変えると、発表の順のその人の名前だけが変わる", () => {
+    const sharing = {
+      revision: first,
+      order: [A, B],
+      status: "active",
+      currentIndex: 0,
+      results: [],
+      durationMs: 60_000,
+      startsAt: null,
+    } satisfies SharingState;
+    const renamed = { ...B, name: "Jiro Yamada" };
+    expect(
+      applySharingServerMessage(sharing, {
+        type: "member:renamed",
+        member: renamed,
+        operationId: second,
+      }),
+    ).toEqual({ ...sharing, order: [A, renamed] });
   });
 });

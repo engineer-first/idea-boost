@@ -44,6 +44,52 @@ describe("全体の時間を合わせる", () => {
     expect(after[longest]).toBeGreaterThanOrEqual(after[shortest]);
   });
 
+  it("半分・2 倍にすると、どのステップも今の時間の比率のまま伸び縮みする", () => {
+    const keys = ["3-1", "3-2", "3-3", "3-4", "3-5"] as const;
+    const setupOf = (minutes: readonly number[]): RoomSetup => ({
+      ...DEFAULT_ROOM_SETUP,
+      startPhase: 3,
+      stepMinutes: Object.fromEntries(
+        keys.map((key, index) => [key, minutes[index]]),
+      ),
+    });
+    const setup = setupOf([10, 6, 4, 2, 8]);
+    expect(fitStepMinutes(setup, 15)).toEqual(
+      setupOf([5, 3, 2, 1, 4]).stepMinutes,
+    );
+    expect(fitStepMinutes(setup, 60)).toEqual(
+      setupOf([20, 12, 8, 4, 16]).stepMinutes,
+    );
+  });
+
+  it("割り切れない目標は、丸めで一番損・得をしたステップで 1 分ずつ合わせる", () => {
+    const setup: RoomSetup = {
+      ...DEFAULT_ROOM_SETUP,
+      startPhase: 3,
+      skippedSteps: ["3-3", "3-4"],
+      stepMinutes: { "3-1": 10, "3-2": 7, "3-5": 3 },
+    };
+    // 比率どおりなら 5.5・3.85・1.65。四捨五入の合計 12 を 11 にするため、一番得をした 3-1 を 1 分戻す。
+    expect(fitStepMinutes(setup, 11)).toEqual({
+      "3-1": 5,
+      "3-2": 4,
+      "3-5": 2,
+    });
+    // 比率どおりなら 6.5・4.55・1.95。四捨五入の合計 14 を 13 にするため、3-1 を 1 分戻す。
+    expect(fitStepMinutes(setup, 13)).toEqual({
+      "3-1": 6,
+      "3-2": 5,
+      "3-5": 2,
+    });
+    // 比率どおりなら 4.23・3.38・3.38。四捨五入の合計 10 を 11 にするため、一番損をした 3-2 に 1 分足す。
+    expect(
+      fitStepMinutes(
+        { ...setup, stepMinutes: { "3-1": 5, "3-2": 4, "3-5": 4 } },
+        11,
+      ),
+    ).toEqual({ "3-1": 4, "3-2": 4, "3-5": 3 });
+  });
+
   it("外したステップと、アイデアから始めるときの課題・問いは数えない", () => {
     const setup: RoomSetup = {
       ...DEFAULT_ROOM_SETUP,

@@ -114,6 +114,12 @@ describe("ルームごとのステップの並び（ADR 0045）", () => {
     ],
     ["形の違う識別子", [item("1 1", 1, "write")]],
     ["足したステップの識別子が x で始まらない", [item("a1", 1, "write")]],
+    ["識別子の前に余分な文字がある", [item("<b>x1", 1, "write")]],
+    ["識別子の後ろに余分な文字がある", [item("x1<b>", 1, "write")]],
+    [
+      "正しい行に、既定の鍵を取り違えた行が混ざる",
+      [item("1-1", 1, "write"), item("1-3", 1, "vote")],
+    ],
     ["知らない項目", [{ ...item("1-1", 1, "write"), extra: 1 }]],
   ])("壊れた並び（%s）は通さない", (_, steps) => {
     expect(FlowStepsSchema.safeParse(steps).success).toBe(false);

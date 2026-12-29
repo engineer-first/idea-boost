@@ -238,6 +238,7 @@ describe("ステップの判定は、位置でなくステップの種類で決�
     expect(isCursorSharingAllowed(at(1, 1, "group"))).toBe(true);
     expect(isCursorSharingAllowed(at(1, 3, "write"))).toBe(false);
     expect(isCursorSharingAllowed(at(1, 3, "vote"))).toBe(false);
+    expect(isCursorSharingAllowed({ kind: "lobby" })).toBe(false);
     expect(isPresenterViewFollowStep(at(2, 3, "share"))).toBe(true);
     expect(isPresenterViewFollowStep(at(3, 2, "share"))).toBe(false);
     expect(isRestartWritingAllowedStep(at(1, 4, "group"))).toBe(true);
