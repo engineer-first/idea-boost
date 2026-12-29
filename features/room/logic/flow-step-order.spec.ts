@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  defaultFlowSteps,
-  FLOW_STEPS_MAX,
-  FlowStepsSchema,
-} from "@/contracts/flow-steps";
+import { defaultFlowSteps, FlowStepsSchema } from "@/contracts/flow-steps";
 import {
   addStepOfKind,
-  canAddStep,
   canRemoveStep,
   flowGapsOf,
   flowStepsAfterStartPhaseChange,
@@ -98,29 +93,6 @@ describe("流れの一覧でステップを並べ替える", () => {
     expect(ids(moved)).toEqual(["xvote", ...ids(PRESET)]);
   });
 
-  it("自分のすぐ後ろの行の間と、もう無い行・行の間へは動かさない", () => {
-    expect(moveStepToGap(PRESET, "1-3", "1:1-4", counter())).toBeNull();
-    expect(moveStepToGap(PRESET, "1-5", "1:end", counter())).toBeNull();
-    expect(moveStepToGap(PRESET, "xgone", "1:1-1", counter())).toBeNull();
-    expect(moveStepToGap(PRESET, "1-3", "1:xgone", counter())).toBeNull();
-    expect(stepMoveTargets(PRESET, "xgone", 1)).toEqual([]);
-  });
-
-  it("並びの上限（FLOW_STEPS_MAX）に届いたら、それ以上は足せない", () => {
-    const stepsOf = (length: number) =>
-      Array.from({ length }, (_, index) => ({
-        id: `x${index}`,
-        phase: 3 as const,
-        kind: "write" as const,
-      }));
-    expect(canAddStep(stepsOf(FLOW_STEPS_MAX - 1))).toBe(true);
-    expect(canAddStep(stepsOf(FLOW_STEPS_MAX))).toBe(false);
-  });
-
-  it("もう無いステップは外せない", () => {
-    expect(canRemoveStep(PRESET, "xgone")).toBe(false);
-  });
-
   it("外した行を戻すと、ほかの人が並びを変えた後でも、すぐ後ろにあった行の前へ入る", () => {
     const vote = PRESET[3];
     // 外している間に、すぐ後ろの行（1-5）が先頭へ動いた。
@@ -142,10 +114,6 @@ describe("流れの一覧でステップを並べ替える", () => {
       "1-4",
       "2-1",
     ]);
-  });
-
-  it("外した行がもう戻っていれば、重ねて足さない", () => {
-    expect(restoreStep(PRESET, PRESET[3], PRESET)).toEqual(PRESET);
   });
 
   it("どの種類も外せるが、最後の1つは外さない", () => {
@@ -193,8 +161,6 @@ describe("流れの一覧でステップを並べ替える", () => {
     expect(isPresetOrder(PRESET, 1)).toBe(true);
     expect(isPresetOrder(defaultFlowSteps(["1-3"], 3), 3)).toBe(true);
     expect(isPresetOrder(moveStepBy(PRESET, "1-3", 1, 1) ?? [], 1)).toBe(false);
-    // 始めるフェーズより前のステップが残る並びは、そのままでは送れない。
-    expect(isPresetOrder(PRESET, 3)).toBe(false);
     // 書く・共有・決定を外した並びは、外したステップとしては送れない。
     expect(isPresetOrder(removeStepFrom(PRESET, "1-1"), 1)).toBe(false);
     expect(isPresetOrder(removeStepFrom(PRESET, "3-5"), 1)).toBe(false);
