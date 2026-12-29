@@ -146,3 +146,50 @@ describe("円形タイマーの設定時間", () => {
     expect(getRoomTimerDisplay(timer, initial, 1000).durationLabel).toBe(label);
   });
 });
+
+describe("円形タイマーの残り時間の文字と時間切れ", () => {
+  it.each([
+    [
+      "稼働中の残り 2 分 5 秒",
+      { status: "running", endsAt: 126_000, durationMs: 300_000 },
+      "02:05",
+      false,
+    ],
+    [
+      "稼働中の残り 0.1 秒",
+      { status: "running", endsAt: 1100, durationMs: 300_000 },
+      "00:01",
+      false,
+    ],
+    [
+      "稼働中で終了時刻を過ぎた",
+      { status: "running", endsAt: 500, durationMs: 300_000 },
+      "00:00",
+      true,
+    ],
+    [
+      "一時停止中の残り 12 分 30 秒",
+      { status: "paused", remainingMs: 750_000, durationMs: 900_000 },
+      "12:30",
+      false,
+    ],
+    ["時間切れ", { status: "ended", durationMs: 300_000 }, "00:00", true],
+    ["未開始で規定 3 分", { status: "idle" }, "03:00", false],
+  ] as const)(
+    "%sの残り時間の文字と、時間切れかどうかを示す",
+    (_name, timer, label, ended) => {
+      const display = getRoomTimerDisplay(timer, 180_000, 1000);
+      expect({ label: display.label, ended: display.ended }).toEqual({
+        label,
+        ended,
+      });
+    },
+  );
+
+  it("時間切れなら円の残りも空にする", () => {
+    expect(
+      getRoomTimerDisplay({ status: "ended", durationMs: 300_000 }, 0, 1000)
+        .remainingRatio,
+    ).toBe(0);
+  });
+});

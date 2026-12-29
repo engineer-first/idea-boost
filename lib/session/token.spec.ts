@@ -1,6 +1,7 @@
 // @vitest-environment node
 // jose は Web Crypto を使う純ロジックのため node 環境で実行する。
 // jsdom 環境では realm を跨いだ Uint8Array の instanceof 判定に失敗する。
+import { SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
 import {
   SessionPayloadSchema,
@@ -65,6 +66,25 @@ describe("signToken / verifyToken", () => {
       audience: TOKEN_AUDIENCE.session,
     });
     expect(verified).toBeNull();
+  });
+
+  it("発行元が Idea Boost でない・無いトークンは、鍵と用途が合っていても null になる", async () => {
+    const issuedBy = (issuer?: string) => {
+      const jwt = new SignJWT(PAYLOAD)
+        .setProtectedHeader({ alg: "HS256" })
+        .setAudience(TOKEN_AUDIENCE.session)
+        .setExpirationTime("1m");
+      if (issuer !== undefined) jwt.setIssuer(issuer);
+      return jwt.sign(new TextEncoder().encode(SECRET));
+    };
+    const verify = async (token: string) =>
+      verifyToken(token, SessionPayloadSchema, {
+        secret: SECRET,
+        audience: TOKEN_AUDIENCE.session,
+      });
+    expect(await verify(await issuedBy("idea-boost"))).not.toBeNull();
+    expect(await verify(await issuedBy("another-app"))).toBeNull();
+    expect(await verify(await issuedBy())).toBeNull();
   });
 
   it("期限切れのトークンは null になる", async () => {

@@ -44,6 +44,8 @@
 認可・可視性・セッションの純粋なロジックは、`npm run test:mutation`（[stryker.config.json](../../stryker.config.json)）で変異を入れ、テストが気づくかを測る。検出率が 90% を下回ると CI の unit が落ちる。
 
 - 生き残った変異には、その振る舞いを確かめるテストを足す。結果が同じになる書き換えは追わない。
+- 一覧から消す・一覧の中を書き換える処理は、対象でない要素も入れた 2 件以上のデータで確かめる。1 件だけだと、全部を消す・全部を書き換える誤りに気づけない（2026-12-29 に、ペンの線・枝・投票シールなどで見つかった）。
+- 道具は StrykerJS だけを使う。`@mizchi/mutator` 0.5.15 も同じ対象で比べたが、共通の変異 1,287 件で判定の違いが無く、速くもなかった。PR の差分だけを回す `--since` も、2 ファイルの変更で約 2 分かかるので CI に入れない（2026-12-29）。
 - 対象を足すときは、純粋な関数とテストを `stryker.config.json` の `mutate` と [vitest.mutation.config.mts](../../vitest.mutation.config.mts) の `include` に足す。`contracts/`・`lib/`・`workers/` の外なら `ignorePatterns` に `!/<場所>` も足す。
 
 ## 実行経路

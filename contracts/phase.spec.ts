@@ -249,6 +249,7 @@ describe("ステップの判定は、位置でなくステップの種類で決�
       ({ kind: "step", phase, step }) as RoomPhase;
     expect(stepKindOf(plain(1, 3))).toBe("group");
     expect(stepKindOf({ kind: "lobby" })).toBeNull();
+    expect(isCursorSharingAllowed({ kind: "lobby" })).toBe(false);
     expect(isVotingStep(plain(2, 3))).toBe(true);
     expect(isResultStep(plain(3, 5))).toBe(true);
     expect(isRestartWritingAllowedStep(plain(3, 3))).toBe(true);
