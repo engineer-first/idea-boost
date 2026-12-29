@@ -20,7 +20,7 @@ precheck は `run: <理由>` か `skip: <理由>` の1行を出し、理由に�
 
 ### Orca automation の登録
 
-全部 `--provider claude`、`--workspace-mode new-per-run`、`--base-branch develop`、`--setup run`（replan・tidy は `skip`）、project は `github:engineer-first/idea-boost`。precheck は次の形で、`<loop>` を名前に変える。
+全部 `--provider claude`、`--workspace-mode new-per-run`、`--base-branch develop`、`--setup run`（agent を起こさない tidy だけ `skip`。`skip` だと、[起動の前に置く設定](../../README.md#orca-の-worktree)も入らない）、project は `github:engineer-first/idea-boost`。precheck は次の形で、`<loop>` を名前に変える。
 
 ```bash
 d=$(mktemp -d) && git fetch -q origin develop && git show origin/develop:scripts/loop/precheck.mts > "$d/precheck.mts" && node --no-warnings "$d/precheck.mts" <loop>; rc=$?; rm -rf "$d"; exit $rc
