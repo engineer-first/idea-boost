@@ -123,6 +123,17 @@ bash scripts/setup-worktree.sh
 
 同じ Mac mini の Orca では、idea-boost の作業で使わないコネクタ・道具・skill の説明を載せない設定も `.claude/settings.local.json` に足します
 （一覧は [scripts/trim-agent-startup.sh](scripts/trim-agent-startup.sh)）。メンバーの PC では何もしません。
+Claude Code は設定を起動時に 1 回だけ読むので、この Mac mini の Orca だけ、Hooks を次の形にしています。
+
+- 「セットアップが完了するまで待ってから Agent を開始する」をオン。
+- Setup Script は、設定を書くところまでを待たせ、残りを裏で流す。待つ設定では、Setup Script が失敗すると Claude Code が起動しないため。
+
+```bash
+bash ./scripts/trim-agent-startup.sh || true
+log="$(git rev-parse --absolute-git-dir)/setup-worktree.log"
+nohup bash ./scripts/setup-worktree.sh </dev/null >"$log" 2>&1 &
+echo "残りの setup は裏で続きます: $log"
+```
 
 ### 認証のローカル開発
 

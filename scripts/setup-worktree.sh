@@ -6,7 +6,8 @@ readonly project_dir="$(git rev-parse --show-toplevel)"
 
 cd "$project_dir"
 
-# Orca は setup と同時に Claude Code を起動するので、設定を読まれる前に済むよう最初に走らせる
+# ループの Mac mini では、Orca の Setup Script が起動の前に済ませている（README の「Orca の worktree」）。
+# ここは手で走らせ直した時のため。setup は Claude Code の起動と並ぶので、ここからでは間に合わない
 bash scripts/trim-agent-startup.sh || echo "warning: 使わない道具を外せませんでした。setup は続けます。" >&2
 
 if ! command -v mise >/dev/null 2>&1; then

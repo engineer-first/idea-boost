@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# この worktree の Claude Code に、idea-boost の作業で使わない物を最初から載せない。scripts/setup-worktree.sh から呼ぶ。
+# この worktree の Claude Code に、idea-boost の作業で使わない物を最初から載せない。Orca の Setup Script と scripts/setup-worktree.sh から呼ぶ。
 #
 # - 載る物は会話の最初と圧縮のたびに入り、サブエージェントにも入る。2026-12-07〜29 の idea-boost の会話 553 本で
 #   使われた物だけを残した（数え直すときは npm run context:usage）。
