@@ -11,6 +11,8 @@ import {
   handleVoiceInput,
   VOICE_DAILY_SECONDS,
   VOICE_DAILY_SECONDS_PER_USER,
+  VOICE_DAILY_SENT_SECONDS_PER_USER,
+  VOICE_RECORDING_SECONDS,
   VOICE_STOP_TOTAL_NEURONS,
 } from "./voice-input-api";
 
@@ -52,6 +54,19 @@ async function send(
       },
     ),
     options.env ?? voiceEnv(),
+  );
+}
+
+/** 聞き始める前の確認。 */
+async function check(
+  user: typeof member | null = member,
+  vars: Record<string, unknown> = {},
+): Promise<Response> {
+  return worker.fetch(
+    new Request(`https://api.test/api/rooms/${roomId}/voice`, {
+      headers: user ? { Cookie: await sessionCookieFor(user) } : {},
+    }),
+    voiceEnv(vars),
   );
 }
 
@@ -186,7 +201,7 @@ describe("POST /api/rooms/:id/voice", () => {
     expect(await (await send()).json()).toEqual({ ok: false, reason: "limit" });
   });
 
-  it("使った量を読めなければ、声を AI に渡さず上限と返す", async () => {
+  it("使った量を読めなければ、声を AI に渡さず、上限ではなく busy と返して送り直せるようにする", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const db = {
       prepare: (sql: string) =>
@@ -199,24 +214,41 @@ describe("POST /api/rooms/:id/voice", () => {
       async () => true,
       async () => new ArrayBuffer(VOICE_BYTES_PER_SECOND),
     );
-    expect(await response.json()).toEqual({ ok: false, reason: "limit" });
+    expect(await response.json()).toEqual({ ok: false, reason: "busy" });
     expect(run).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledTimes(1);
+    // 聞き始める前の確認でも、上限とは言わない。
+    const checked = await handleVoiceInput(
+      new Request("https://api.test/voice"),
+      voiceEnv({ DB: db }),
+      member.sub,
+      async () => true,
+      async () => null,
+    );
+    expect(checked.status).toBe(503);
   });
 
   it("やり直しの分も使った長さに数え、上限を超えるならやり直さない", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
+    const query = `?lang=ja&clip=${crypto.randomUUID()}`;
     run.mockRejectedValueOnce(new Error("3040"));
-    await send();
+    await send({ query });
+    await send({ query });
     expect(await used("all")).toBe(6);
-    run.mockClear().mockRejectedValue(new Error("3040"));
-    await setUsed("all", VOICE_DAILY_SECONDS - 3);
-    expect(await (await send()).json()).toEqual({ ok: false, reason: "limit" });
-    expect(run).toHaveBeenCalledTimes(1);
+    run.mockClear();
+    await setUsed("all", VOICE_DAILY_SECONDS - 2);
+    expect(await (await send({ query })).json()).toEqual({
+      ok: false,
+      reason: "limit",
+    });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("1 人の上限を超えたら、その人だけ止め、全員の分は減らさない", async () => {
-    await setUsed(member.sub, VOICE_DAILY_SECONDS_PER_USER);
+    await setUsed(
+      member.sub,
+      VOICE_DAILY_SECONDS_PER_USER + VOICE_RECORDING_SECONDS,
+    );
     expect(await (await send()).json()).toEqual({ ok: false, reason: "limit" });
     expect(run).not.toHaveBeenCalled();
     expect(await used("all")).toBe(0);
@@ -229,6 +261,97 @@ describe("POST /api/rooms/:id/voice", () => {
     expect(await used("all")).toBe(VOICE_DAILY_SECONDS - 1);
   });
 
+  it("同じ声を何度送り直しても、1 人の分は 1 回だけ数え、全員の分は送った回数だけ数える", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const query = `?lang=ja&clip=${crypto.randomUUID()}`;
+    run.mockRejectedValueOnce(new Error("3040"));
+    for (let i = 0; i < 3; i += 1) await send({ query });
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(await used(member.sub)).toBe(3);
+    expect(await used("all")).toBe(9);
+    // 同時に届いても 1 回だけ。
+    const other = `?lang=ja&clip=${crypto.randomUUID()}`;
+    await Promise.all([send({ query: other }), send({ query: other })]);
+    expect(await used(member.sub)).toBe(6);
+    expect(await used("all")).toBe(15);
+  });
+
+  it("番号の無い声は、送るたびに 1 人の分も数える", async () => {
+    await send();
+    await send();
+    expect(await used(member.sub)).toBe(6);
+  });
+
+  it("番号の形が違う声は受け付けない", async () => {
+    expect((await send({ query: "?lang=ja&clip=all" })).status).toBe(400);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("同じ番号を使い回しても、1 人が実際に送れる長さには上限がある", async () => {
+    const query = `?lang=ja&clip=${crypto.randomUUID()}`;
+    await send({ query });
+    await env.DB.prepare(
+      "UPDATE voice_input_usage SET seconds=? WHERE scope LIKE ?",
+    )
+      .bind(VOICE_DAILY_SENT_SECONDS_PER_USER - 2, `${member.sub}:%`)
+      .run();
+    run.mockClear();
+    expect(await (await send({ query })).json()).toEqual({
+      ok: false,
+      reason: "limit",
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(await (await check()).json()).toEqual({
+      ok: false,
+      reason: "limit",
+    });
+    // ほかの人の分には数えない。
+    expect(await used(member.sub)).toBe(3);
+  });
+
+  it("1 人の上限の直前に聞き始めた声は最後まで文字にし、次は聞き始める前に上限と返す", async () => {
+    await setUsed(member.sub, VOICE_DAILY_SECONDS_PER_USER - 1);
+    expect(await (await check()).json()).toEqual({ ok: true });
+    expect(await (await send()).json()).toMatchObject({ ok: true });
+    expect(await (await send()).json()).toMatchObject({ ok: true });
+    run.mockClear();
+    expect(await (await check()).json()).toEqual({
+      ok: false,
+      reason: "limit",
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("全員の残りが 1 回の録音に足りなければ、聞き始める前に上限と返す", async () => {
+    await setUsed("all", VOICE_DAILY_SECONDS - VOICE_RECORDING_SECONDS);
+    expect(await (await check()).json()).toEqual({ ok: true });
+    await setUsed("all", VOICE_DAILY_SECONDS - VOICE_RECORDING_SECONDS + 1);
+    expect(await (await check()).json()).toEqual({
+      ok: false,
+      reason: "limit",
+    });
+    await setUsed("all", 0);
+    // 1 回の録音（120 秒）は 93.26 neurons。
+    await setOthers(VOICE_STOP_TOTAL_NEURONS - 94);
+    expect(await (await check()).json()).toEqual({ ok: true });
+    await setOthers(VOICE_STOP_TOTAL_NEURONS - 93);
+    expect(await (await check()).json()).toEqual({
+      ok: false,
+      reason: "limit",
+    });
+  });
+
+  it("聞き始める前の確認も、在籍者だけに答え、何も数えない", async () => {
+    expect((await check(null)).status).toBe(401);
+    expect((await check(outsider)).status).toBe(404);
+    expect((await check(member, { VOICE_INPUT: "disabled" })).status).toBe(404);
+    expect((await check()).status).toBe(200);
+    const { results } = await env.DB.prepare(
+      "SELECT scope FROM voice_input_usage",
+    ).all();
+    expect(results).toEqual([]);
+  });
+
   it("短い間に送りすぎたら、AI に渡さず busy と返す", async () => {
     const limit = vi.fn().mockResolvedValue({ success: false });
     const response = await send({
@@ -239,13 +362,11 @@ describe("POST /api/rooms/:id/voice", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("AI が混んでいたら 1 回だけやり直し、だめなら busy。声と文字はログに出さない", async () => {
+  it("AI が混んでいたら、やり直しは画面に任せて busy と返す。声と文字はログに出さない", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    run.mockRejectedValueOnce(new Error("3040: Capacity temporarily exceeded"));
-    expect(await (await send()).json()).toMatchObject({ ok: true });
-    run.mockReset().mockRejectedValue(new Error("3040: 空いている席"));
+    run.mockRejectedValue(new Error("3040: 空いている席"));
     expect(await (await send()).json()).toEqual({ ok: false, reason: "busy" });
-    expect(run).toHaveBeenCalledTimes(2);
+    expect(run).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(log.mock.calls)).not.toContain("空いている席");
   });
 

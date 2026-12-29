@@ -58,7 +58,12 @@ function forgetInD1(
       .prepare("DELETE FROM completed_room_deletion_notices WHERE user_id=?")
       .bind(userId),
     db.prepare("DELETE FROM saved_room_flows WHERE user_id=?").bind(userId),
-    db.prepare("DELETE FROM voice_input_usage WHERE scope=?").bind(userId),
+    // 本人の合計と、声ごとの行（「id:声の番号」）。
+    db
+      .prepare(
+        "DELETE FROM voice_input_usage WHERE scope=?1 OR (scope>=?1||':' AND scope<?1||';')",
+      )
+      .bind(userId),
   ];
 }
 

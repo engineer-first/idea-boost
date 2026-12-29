@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ user: vi.fn(), api: vi.fn() }));
 vi.mock("@/lib/session/current-user", () => ({ getCurrentUser: mocks.user }));
 vi.mock("@/lib/api-client", () => ({ apiFetch: mocks.api }));
 
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 function voice(bytes = 4, origin = "https://app.test") {
   return new Request("https://app.test/api/rooms/room/voice?lang=ja&extra=1", {
@@ -47,6 +47,32 @@ it("声と言語だけをWorkerへ渡し、結果をそのまま返す", async (
   expect(await response.json()).toEqual({ ok: true, text: "席" });
   expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   expect(mocks.api.mock.calls[0]?.[0]).toBe("/api/rooms/room/voice?lang=ja");
+});
+
+it("送り直しの番号があれば、Workerへ渡す", async () => {
+  mocks.api.mockResolvedValue(Response.json({ ok: true, text: "席" }));
+  const request = new Request(
+    "https://app.test/api/rooms/room/voice?lang=ja&clip=c1",
+    {
+      method: "POST",
+      headers: { Origin: "https://app.test" },
+      body: new Uint8Array(4),
+    },
+  );
+  await POST(request, context);
+  expect(mocks.api.mock.calls[0]?.[0]).toBe(
+    "/api/rooms/room/voice?lang=ja&clip=c1",
+  );
+});
+
+it("聞き始める前の確認は、ログインした人だけWorkerへ渡す", async () => {
+  const request = new Request("https://app.test/api/rooms/room/voice");
+  mocks.api.mockResolvedValue(Response.json({ ok: true }));
+  expect(await (await GET(request, context)).json()).toEqual({ ok: true });
+  mocks.api.mockClear();
+  mocks.user.mockResolvedValue(null);
+  expect((await GET(request, context)).status).toBe(401);
+  expect(mocks.api).not.toHaveBeenCalled();
 });
 
 it("通信の失敗は503", async () => {

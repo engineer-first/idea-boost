@@ -5,6 +5,28 @@ import { getCurrentUser } from "@/lib/session/current-user";
 
 const headers = { "Cache-Control": "private, no-store" };
 
+/** 聞き始める前に、今日はまだ文字にできるかを確かめる。 */
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> },
+): Promise<Response> {
+  if (!(await getCurrentUser()))
+    return Response.json({ error: "unauthorized" }, { status: 401, headers });
+  const { id } = await context.params;
+  try {
+    const response = await apiFetch(
+      `/api/rooms/${encodeURIComponent(id)}/voice`,
+      { cache: "no-store" },
+    );
+    return Response.json(await response.json(), {
+      status: response.status,
+      headers,
+    });
+  } catch {
+    return Response.json({ error: "unavailable" }, { status: 503, headers });
+  }
+}
+
 /**
  * 声で書く。声は残さず api-worker へ渡すだけで、在籍・長さ・1 日の上限の確かめは api-worker が行う。
  * 本番のブラウザからの /api は api-worker に直接届き、ここは通らない（docs/operations/api-route.md）。
@@ -25,12 +47,15 @@ export async function POST(
   if (Number(request.headers.get("Content-Length") ?? 0) > VOICE_CLIP_MAX_BYTES)
     return tooLong();
   const { id } = await context.params;
-  const lang = new URL(request.url).searchParams.get("lang") ?? "";
+  const { searchParams } = new URL(request.url);
+  const query = new URLSearchParams({ lang: searchParams.get("lang") ?? "" });
+  const clip = searchParams.get("clip");
+  if (clip !== null) query.set("clip", clip);
   try {
     const body = await readLimitedBody(request, VOICE_CLIP_MAX_BYTES);
     if (!body) return tooLong();
     const response = await apiFetch(
-      `/api/rooms/${encodeURIComponent(id)}/voice?${new URLSearchParams({ lang })}`,
+      `/api/rooms/${encodeURIComponent(id)}/voice?${query}`,
       {
         method: "POST",
         cache: "no-store",

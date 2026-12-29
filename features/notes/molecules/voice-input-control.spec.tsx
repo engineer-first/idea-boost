@@ -44,8 +44,11 @@ beforeEach(() => {
   captureAnalyticsEvent.mockClear();
   microphone.usable = true;
   microphone.open.mockReset().mockResolvedValue(undefined);
+  // 聞き始める前の確認。今日はまだ送れる。
+  vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   fake?.restore();
   fake = undefined;
@@ -189,7 +192,7 @@ it("認識データがあるかを確かめる間に続けて押しても、二�
   expect(microphone.open).not.toHaveBeenCalled();
   await waitFor(() => expect(microphone.open).toHaveBeenCalledTimes(1));
   expect(fake.installCalls).toHaveLength(1);
-  expect(screen.getByText("聞いています")).toBeInTheDocument();
+  expect(await screen.findByText("聞いています")).toBeInTheDocument();
 });
 
 it("認識データの取得が続いている間は、次に押したときに待たせない", async () => {
@@ -314,3 +317,61 @@ it("確認が出ている間にマイクを押し直して閉じても、出た�
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(noticeActions()).toEqual(["open", "close"]);
 });
+
+it.each([
+  ["認識データがそろった後", { ok: true }],
+  ["今日の上限に達した後", { ok: false, reason: "limit" }],
+])(
+  "送れなかった声があれば、%sに押しても、その声を先に送り直す",
+  async (_, ready) => {
+    window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
+    const sent: unknown[] = [];
+    let online = false;
+    let check: unknown = { ok: true };
+    vi.stubGlobal("fetch", async (_: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json(check);
+      sent.push(init.body);
+      if (!online) throw new TypeError("offline");
+      return Response.json({ ok: true, text: "前の文" });
+    });
+    let hear = (_: Float32Array) => {};
+    microphone.open.mockImplementation(async (handlers) => {
+      hear = handlers.onSamples;
+    });
+    fake = installFakeSpeechRecognition({ availability: "downloadable" });
+    const onText = vi.fn();
+    render(
+      <VoiceInputControl
+        onText={onText}
+        disabled={false}
+        endpoint={endpoint}
+      />,
+    );
+    await act(async () => {});
+    await press(mic());
+    await waitFor(() =>
+      expect(screen.getByText("聞いています")).toBeInTheDocument(),
+    );
+    act(() =>
+      hear(
+        Float32Array.from({ length: 16_000 }, (_, i) => 0.2 * Math.sin(i / 8)),
+      ),
+    );
+    vi.useFakeTimers();
+    await press(mic());
+    await act(() => vi.advanceTimersByTimeAsync(2_500));
+    // 押し直しても、まだ送れない。
+    check = ready;
+    await press(mic());
+    await act(() => vi.advanceTimersByTimeAsync(2_500));
+    vi.useRealTimers();
+    expect(screen.getByText("声を文字にできませんでした")).toBeInTheDocument();
+    await act(async () => fake?.finishInstall(true));
+    online = true;
+    await press(mic());
+    expect(sent).toHaveLength(7);
+    expect(onText).toHaveBeenCalledWith("前の文");
+    expect(fake.instances).toHaveLength(0);
+    vi.unstubAllGlobals();
+  },
+);

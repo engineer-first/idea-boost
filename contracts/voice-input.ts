@@ -15,7 +15,16 @@ export const VOICE_LANGUAGES = ["ja", "en"] as const;
 export type VoiceLanguage = (typeof VOICE_LANGUAGES)[number];
 export const VoiceClipQuerySchema = z.object({
   lang: z.enum(VOICE_LANGUAGES),
+  /** 1 つの声に付けるでたらめな番号。送り直しでも変えず、1 人の上限に同じ声を 2 度数えないために使う。 */
+  clip: z.uuid().optional(),
 });
+
+/** 聞き始める前の確認（GET）の返事。limit なら、話しても文字にできない。 */
+export const VoiceReadySchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), reason: z.literal("limit") }),
+]);
+export type VoiceReady = z.infer<typeof VoiceReadySchema>;
 
 /** limit は今日の無料枠を使い切った（端末内の認識へ切り替える）。busy は短い間に送りすぎ・混雑。 */
 export const VoiceTranscriptSchema = z.discriminatedUnion("ok", [
