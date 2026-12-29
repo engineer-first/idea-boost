@@ -82,7 +82,7 @@ esac`,
     count += 1;
     const project = join(dir, `project-${count}`);
     mkdirSync(join(project, "scripts"), { recursive: true });
-    for (const name of ["setup-worktree.sh", "deny-unused-connectors.sh"]) {
+    for (const name of ["setup-worktree.sh", "trim-agent-startup.sh"]) {
       copyFileSync(
         join(repoRoot, "scripts", name),
         join(project, "scripts", name),
@@ -126,7 +126,7 @@ esac`,
       ? readdirSync(cache).map((name) => join(cache, name))
       : [];
 
-  return { newProject, run, npmCalls, resetNpmLog, cacheEntries };
+  return { home: dir, newProject, run, npmCalls, resetNpmLog, cacheEntries };
 }
 
 describe("scripts/setup-worktree.sh", () => {
@@ -237,7 +237,7 @@ describe("scripts/setup-worktree.sh", () => {
   );
 });
 
-describe("scripts/setup-worktree.sh の claude.ai コネクタの除外", () => {
+describe("scripts/setup-worktree.sh の、使わない物を載せない設定", () => {
   // ループの Mac mini で、Orca が作業フォルダを作ったとき
   const orcaOnMini = {
     ORCA_WORKTREE_PATH: "/tmp/worktree",
@@ -254,15 +254,25 @@ describe("scripts/setup-worktree.sh の claude.ai コネクタの除外", () => 
     writeFileSync(settingsPath(project), text);
   };
 
-  it("設定が無ければ、使わないコネクタだけを外す設定を作る", () => {
+  it("設定が無ければ、使わない物だけを外す設定を作る", () => {
     const { newProject, run } = setupSandbox();
     const project = newProject();
 
     const result = run(project, orcaOnMini);
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("コネクタを外しました");
+    expect(result.stdout).toContain(
+      "使わない道具・コネクタ・skill の説明を外しました",
+    );
 
-    const names = readSettings(project).deniedMcpServers.map(
+    const settings = readSettings(project);
+    expect(settings.enableArtifact).toBe(false);
+    expect(settings.enabledPlugins).toEqual({
+      "cloudflare@synced": false,
+      "engineering@synced": false,
+    });
+    // 人が見る会話では、人に選んでもらう道具を外さない
+    expect(settings.permissions).toBeUndefined();
+    const names = settings.deniedMcpServers.map(
       (entry: { serverName: string }) => entry.serverName,
     );
     expect([...names].sort()).toEqual(
@@ -280,8 +290,53 @@ describe("scripts/setup-worktree.sh の claude.ai コネクタの除外", () => 
         "claude.ai Granola",
         "claude.ai datadog",
         "claude.ai github",
+        "claude.ai kobe-student-hub",
+        "claude-in-chrome",
+        "ksh-docs",
       ].sort(),
     );
+  });
+
+  it("使っている skill は説明ごと残し、ほかのユーザーの skill は名前だけにする", () => {
+    const { newProject, run, home } = setupSandbox();
+    const project = newProject();
+    for (const name of ["orca-cli", "artifact-publish", "slides", "synced"])
+      mkdirSync(join(home, ".claude/skills", name), { recursive: true });
+
+    expect(run(project, orcaOnMini).status).toBe(0);
+    const { skillOverrides } = readSettings(project);
+    expect(skillOverrides).toMatchObject({
+      slides: "name-only",
+      dataviz: "name-only",
+    });
+    for (const name of ["orca-cli", "artifact-publish", "synced"])
+      expect(skillOverrides).not.toHaveProperty(name);
+    // 隠して呼べなくする値は使わない
+    expect(new Set(Object.values(skillOverrides))).toEqual(
+      new Set(["name-only"]),
+    );
+  });
+
+  it("ループの run では、人に選んでもらう道具と plugin も外す", () => {
+    const { newProject, run } = setupSandbox();
+    const project = newProject();
+    writeSettings(project, '{"permissions":{"deny":["Workflow","WebFetch"]}}');
+
+    expect(
+      run(project, {
+        ...orcaOnMini,
+        ORCA_WORKTREE_PATH: "/tmp/auto-ib-build-run-1-20261229T0000",
+      }).status,
+    ).toBe(0);
+
+    const settings = readSettings(project);
+    expect(settings.permissions.deny).toEqual([
+      "Workflow",
+      "WebFetch",
+      "AskUserQuestion",
+      "ReportFindings",
+    ]);
+    expect(settings.enabledPlugins["bestofn@bestofn"]).toBe(false);
   });
 
   it("すでにある設定は残し、足りない名前だけを足す", () => {
@@ -291,6 +346,9 @@ describe("scripts/setup-worktree.sh の claude.ai コネクタの除外", () => 
       project,
       JSON.stringify({
         permissions: { allow: ["Bash(ls:*)"] },
+        enableArtifact: true,
+        enabledPlugins: { "cloudflare@synced": true },
+        skillOverrides: { dataviz: "on" },
         deniedMcpServers: [
           { serverName: "my-server" },
           { serverName: "claude.ai Canva" },
@@ -302,7 +360,10 @@ describe("scripts/setup-worktree.sh の claude.ai コネクタの除外", () => 
 
     const settings = readSettings(project);
     expect(settings.permissions).toEqual({ allow: ["Bash(ls:*)"] });
-    expect(settings.deniedMcpServers).toHaveLength(14);
+    expect(settings.deniedMcpServers).toHaveLength(17);
+    expect(settings.enableArtifact).toBe(true);
+    expect(settings.enabledPlugins["cloudflare@synced"]).toBe(true);
+    expect(settings.skillOverrides.dataviz).toBe("on");
     expect(settings.deniedMcpServers.slice(0, 2)).toEqual([
       { serverName: "my-server" },
       { serverName: "claude.ai Canva" },

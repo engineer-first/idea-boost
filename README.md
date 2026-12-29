@@ -121,8 +121,8 @@ bash scripts/setup-worktree.sh
 [.env.tpl](.env.tpl) の参照を `op inject` で埋めて `GOOGLE_CLIENT_ID` などの値も入れます。
 トークンや `op` が無い環境では今までどおり example の値で作ります（[秘密の置き場](docs/loop/reference.md#秘密の置き場)）。
 
-同じ Mac mini の Orca では、使わない claude.ai コネクタを外す設定も `.claude/settings.local.json` に足します
-（一覧は [scripts/deny-unused-connectors.sh](scripts/deny-unused-connectors.sh)）。メンバーの PC では何もしません。
+同じ Mac mini の Orca では、idea-boost の作業で使わないコネクタ・道具・skill の説明を載せない設定も `.claude/settings.local.json` に足します
+（一覧は [scripts/trim-agent-startup.sh](scripts/trim-agent-startup.sh)）。メンバーの PC では何もしません。
 
 ### 認証のローカル開発
 
