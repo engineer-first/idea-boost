@@ -45,18 +45,14 @@
 | `voice_input_pressed` | マイクのボタンを押した | `action`：`start`（聞き始める）・`stop`（止める）・`cancel`（認識データの取得中に取り消す） |
 | `voice_input_started` | マイクの許可が済み、聞き始めた | `engine`：`device`（端末の中で文字にする）・`server`（Workers AI へ送る） |
 | `voice_input_finished` | 1 回の聞き取りが終わった（`voice_input_started` 1 件につき 1 件。`server` は送った声の返事がすべて済んでから。タブを閉じたときは届かない） | `engine`：`device`・`server`、`result`：`text`（文が入力欄に入った）・`empty`（何も入らなかった。話さなかった・言いよどみだけ・途中で失敗した） |
-| `voice_input_notice` | 声を送る前の確認の吹き出し（送るブラウザで初めて押したときだけ） | `action`：`open`（出た）・`start`（「はじめる」を押した）・`close`（Esc か外を押して閉じた） |
 | `voice_input_note_added` | 声で入力欄に足した文が残ったまま、付箋として出した | なし |
 | `voice_input_failed` | 聞けなかった（話さずに終わった・自分で止めたは数えない） | `reason`：`denied`（マイクの権限なし・マイクが使えない）・`recognition`（認識の途中で失敗）・`install`（認識データを取れない）・`start`（始められない）・`limit`（その日の上限に達した）。`code`：ブラウザが返した種類（例：`not-allowed`・`network`） |
 
-声・文・文字数は送らない。確認の吹き出しで止まった人は `voice_input_pressed` に入らない（押した数は、聞き始めようとしたときに数える）ので、`voice_input_notice` の `open` から `start` と `close` を引いた残りを「何も押さずに離れた」と読む。`voice_input_finished` と `voice_input_notice` は 2026-12-28 の変更から。それより前の 0 件は「起きなかった」ではない。
+声・文・文字数は送らない。`voice_input_finished` は 2026-12-28 の変更から。それより前の 0 件は「起きなかった」ではない。声を送る前の確認の吹き出しは 2026-12-30 の変更で無くし、`voice_input_notice` も送らなくなった。
 
 ```sql
--- 直近 7 日の音声入力：確認 → 押した → 聞けた → 文が入った → 付箋になった、失敗の種類（運営チームの端末を除く）
+-- 直近 7 日の音声入力：押した → 聞けた → 文が入った → 付箋になった、失敗の種類（運営チームの端末を除く）
 SELECT
-  countIf(event = 'voice_input_notice' AND properties.action = 'open') AS notice_open,
-  countIf(event = 'voice_input_notice' AND properties.action = 'start') AS notice_start,
-  countIf(event = 'voice_input_notice' AND properties.action = 'close') AS notice_close,
   countIf(event = 'voice_input_pressed' AND properties.action = 'start') AS pressed,
   countIf(event = 'voice_input_started') AS started,
   countIf(event = 'voice_input_finished' AND properties.engine = 'device' AND properties.result = 'text') AS device_text,

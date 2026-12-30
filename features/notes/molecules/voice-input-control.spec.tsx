@@ -14,10 +14,6 @@ import { VoiceInputControl } from "./voice-input-control";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics/capture-event", () => ({ captureAnalyticsEvent }));
-const noticeActions = () =>
-  captureAnalyticsEvent.mock.calls
-    .filter(([event]) => event === "voice_input_notice")
-    .map(([, properties]) => properties.action);
 const microphone = vi.hoisted(() => ({ open: vi.fn(), usable: true }));
 vi.mock("../logic/voice-microphone", () => ({
   openMicrophone: microphone.open,
@@ -27,6 +23,7 @@ vi.mock("../logic/voice-microphone", () => ({
 let fake: FakeSpeechRecognitionControl | undefined;
 const endpoint = "/api/rooms/room-1/voice";
 const mic = () => screen.queryByRole("button", { name: "声で書く" });
+const notice = () => screen.queryByText("声を AI に送ります");
 
 async function show(
   props: { endpoint?: string | null; onPressed?: () => void } = {},
@@ -48,64 +45,61 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   fake?.restore();
   fake = undefined;
 });
 
-it("端末の中で文字にできないブラウザでは、声を送ることを伝えてからマイクを開く", async () => {
+it("声を送るブラウザでは、1 回押すだけで聞き始め、送ることを 3 秒だけ伝える", async () => {
   await show({ endpoint });
+  vi.useFakeTimers();
   await press(mic());
-  expect(microphone.open).not.toHaveBeenCalled();
-  expect(screen.getByText(/Cloudflare の AI に送って/)).toBeInTheDocument();
-  await press(screen.getByRole("button", { name: "はじめる" }));
   expect(microphone.open).toHaveBeenCalledTimes(1);
-  expect(screen.getByText("聞いています")).toBeInTheDocument();
-  // 一度伝えたら、次からはすぐ聞く。
+  expect(mic()).toHaveAttribute("aria-pressed", "true");
+  expect(notice()).toBeVisible();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(2_900));
+  expect(notice()).toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(200));
+  expect(notice()).not.toBeInTheDocument();
+  // 一度伝えたら、次からは出さない。
   await press(mic());
   await press(mic());
   expect(microphone.open).toHaveBeenCalledTimes(2);
+  expect(notice()).not.toBeInTheDocument();
 });
 
-it("声を送る前の確認は名前つきで開き、Esc で閉じるとマイクのボタンへフォーカスが戻る", async () => {
+it("マイクの許可を待つ間も送ることを伝え、聞き始めてから 3 秒は残す", async () => {
+  let allow = () => {};
+  microphone.open.mockReturnValue(
+    new Promise<void>((resolve) => {
+      allow = resolve;
+    }),
+  );
+  await show({ endpoint });
+  vi.useFakeTimers();
+  await press(mic());
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(notice()).toBeInTheDocument();
+  await act(async () => allow());
+  await act(() => vi.advanceTimersByTimeAsync(2_900));
+  expect(notice()).toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(200));
+  expect(notice()).not.toBeInTheDocument();
+});
+
+it("マイクを断られたら送る知らせを消し、次に押したときにもう一度伝える", async () => {
+  microphone.open.mockRejectedValueOnce(
+    new DOMException("denied", "NotAllowedError"),
+  );
   await show({ endpoint });
   await press(mic());
-  const dialog = screen.getByRole("dialog", { name: "声で書く" });
-  await act(async () => {
-    fireEvent.keyDown(dialog, { key: "Escape" });
-  });
-  await waitFor(() => expect(mic()).toHaveFocus());
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(microphone.open).not.toHaveBeenCalled();
-});
-
-it("Esc で閉じた後に開き直して「はじめる」を押すと、マイクではなく入力欄へフォーカスが移る", async () => {
-  const input = document.body.appendChild(document.createElement("textarea"));
-  await show({ endpoint, onPressed: () => input.focus() });
+  expect(screen.getByText("マイクを使えません")).toBeInTheDocument();
+  expect(notice()).not.toBeInTheDocument();
   await press(mic());
-  await act(async () => {
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-  });
-  await waitFor(() => expect(mic()).toHaveFocus());
-  await press(mic());
-  await press(screen.getByRole("button", { name: "はじめる" }));
-  // 吹き出しが消えた後の処理（次のタスク）でも、入力欄から奪われないことを見る。
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-  expect(input).toHaveFocus();
-  input.remove();
-});
-
-it("Esc で閉じてすぐ別の欄へ移ったら、吹き出しが消えた後もフォーカスを奪わない", async () => {
-  const input = document.body.appendChild(document.createElement("textarea"));
-  await show({ endpoint });
-  await press(mic());
-  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-  input.focus();
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(input).toHaveFocus();
-  input.remove();
+  expect(notice()).toBeInTheDocument();
 });
 
 it("認識データが端末にあれば、声を送らず端末の中だけで聞く", async () => {
@@ -114,7 +108,7 @@ it("認識データが端末にあれば、声を送らず端末の中だけで�
   await press(mic());
   expect(fake.last()?.processLocally).toBe(true);
   expect(microphone.open).not.toHaveBeenCalled();
-  expect(screen.queryByText(/Cloudflare/)).not.toBeInTheDocument();
+  expect(notice()).not.toBeInTheDocument();
 });
 
 it("端末の中の認識が失敗しても、声を送る方へは切り替えない", async () => {
@@ -146,8 +140,8 @@ it("認識データがまだ無ければ、待たせずにサーバーで聞き�
   fake = installFakeSpeechRecognition({ availability: "downloadable" });
   await show({ endpoint });
   await press(mic());
-  await press(await screen.findByRole("button", { name: "はじめる" }));
-  expect(microphone.open).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(microphone.open).toHaveBeenCalledTimes(1));
+  expect(notice()).toBeInTheDocument();
   expect(fake.installCalls).toHaveLength(1);
   await press(mic());
   await act(async () => fake?.finishInstall(true));
@@ -167,11 +161,11 @@ it("認識データを持つ Chrome では、このサイトで初めて押し�
   await press(mic());
   expect(fake.last()?.started).toBe(true);
   expect(fake.last()?.processLocally).toBe(true);
-  expect(screen.queryByText(/Cloudflare/)).not.toBeInTheDocument();
+  expect(notice()).not.toBeInTheDocument();
   expect(microphone.open).not.toHaveBeenCalled();
 });
 
-it("声を送ることを承諾済みでも、認識データを持つ Chrome では送らない", async () => {
+it("声を送ることを伝えた後でも、認識データを持つ Chrome では送らない", async () => {
   window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
   fake = installFakeSpeechRecognition({
     availability: "downloadable",
@@ -207,17 +201,6 @@ it("認識データの取得が続いている間は、次に押したときに�
   expect(fake.installCalls).toHaveLength(1);
 });
 
-it("知らせを読む間に認識データがそろったら、「はじめる」を押しても声を送らない", async () => {
-  fake = installFakeSpeechRecognition({ availability: "downloadable" });
-  await show({ endpoint });
-  await press(mic());
-  const start = await screen.findByRole("button", { name: "はじめる" });
-  await act(async () => fake?.finishInstall(true));
-  await press(start);
-  expect(fake.last()?.started).toBe(true);
-  expect(microphone.open).not.toHaveBeenCalled();
-});
-
 it("端末の中の認識が無いブラウザ（Safari など）では、押した操作の中ですぐマイクを開く", async () => {
   window.localStorage.setItem("voice-input-sending-accepted:r1", "1");
   await show({ endpoint });
@@ -244,14 +227,49 @@ it("認識データがあるかを確かめる間に入力欄が使えなくな�
   expect(microphone.open).not.toHaveBeenCalled();
 });
 
-it("承諾を保存できないブラウザでも、「はじめる」を押せば聞き始める", async () => {
+it("前に話した声が文字にならなくても、聞いている間は送る知らせを 3 秒残す", async () => {
+  let hear = (_: Float32Array) => {};
+  microphone.open.mockImplementation(async (handlers) => {
+    hear = handlers.onSamples;
+  });
+  let refuse = (_: Response) => {};
+  vi.stubGlobal("fetch", (_: string, init?: RequestInit) =>
+    init?.method === "POST"
+      ? new Promise<Response>((resolve) => {
+          refuse = resolve;
+        })
+      : Promise.resolve(Response.json({ ok: true })),
+  );
+  await show({ endpoint });
+  vi.useFakeTimers();
+  await press(mic());
+  act(() =>
+    hear(
+      Float32Array.from({ length: 16_000 }, (_, i) => 0.2 * Math.sin(i / 8)),
+    ),
+  );
+  await press(mic());
+  await press(mic());
+  await act(async () => refuse(new Response(null, { status: 403 })));
+  await act(() => vi.advanceTimersByTimeAsync(2_900));
+  expect(mic()).toHaveAttribute("aria-pressed", "true");
+  expect(notice()).toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(200));
+  expect(notice()).not.toBeInTheDocument();
+});
+
+it("伝えたことを保存できないブラウザでも聞き始め、次もまた伝える", async () => {
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new DOMException("denied", "SecurityError");
   });
   await show({ endpoint });
+  vi.useFakeTimers();
   await press(mic());
-  await press(screen.getByRole("button", { name: "はじめる" }));
   expect(microphone.open).toHaveBeenCalledTimes(1);
+  await act(() => vi.advanceTimersByTimeAsync(3_100));
+  await press(mic());
+  await press(mic());
+  expect(notice()).toBeInTheDocument();
 });
 
 it("認識データがあるかを確かめる間に画面から外れたら、マイクを開かない", async () => {
@@ -277,45 +295,6 @@ it("マイクを扱えないブラウザでは出さない", async () => {
   microphone.usable = false;
   await show({ endpoint });
   expect(mic()).toBeNull();
-});
-
-it("声を送る前の確認が、出た・閉じた・はじめたを 1 回ずつ数え、承諾した後は数えない", async () => {
-  await show({ endpoint });
-  await press(mic());
-  expect(noticeActions()).toEqual(["open"]);
-  await act(async () => {
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-  });
-  expect(noticeActions()).toEqual(["open", "close"]);
-  await waitFor(() => expect(mic()).toHaveFocus());
-  await press(mic());
-  await press(screen.getByRole("button", { name: "はじめる" }));
-  expect(noticeActions()).toEqual(["open", "close", "open", "start"]);
-  await press(mic());
-  await press(mic());
-  expect(noticeActions()).toHaveLength(4);
-});
-
-it("端末の中で聞けて確認を出さないときは、確認の数を増やさない", async () => {
-  fake = installFakeSpeechRecognition({ availability: "available" });
-  await show({ endpoint });
-  await press(mic());
-  expect(noticeActions()).toEqual([]);
-});
-
-it("確認が出ている間にマイクを押し直して閉じても、出た・閉じたを 1 回ずつ数える", async () => {
-  await show({ endpoint });
-  await press(mic());
-  // 外を押したことを見張り始めるのは、出た次のタスクから。
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-  const button = mic() as HTMLElement;
-  await act(async () => {
-    fireEvent.pointerDown(button, { button: 0, pointerType: "mouse" });
-    fireEvent.click(button);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(noticeActions()).toEqual(["open", "close"]);
 });
 
 it.each([

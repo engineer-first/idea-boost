@@ -1,20 +1,13 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-} from "@/components/ui/popover";
-import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { useServerVoiceInput } from "../logic/use-server-voice-input";
 import { useVoiceInput } from "../logic/use-voice-input";
 import { canUseMicrophone } from "../logic/voice-microphone";
 import {
-  acceptVoiceSending,
-  hasAcceptedVoiceSending,
+  hasNoticedVoiceSending,
+  rememberVoiceSendingNotice,
 } from "../logic/voice-sending-notice";
 import { speechLangFor } from "../logic/voice-text";
 import { VoiceInputButton } from "./voice-input-button";
@@ -32,10 +25,8 @@ export type VoiceInputControlProps = {
   className?: string;
 };
 
-/** 声を送る前の確認の吹き出しが、出た・はじめた・閉じたを数える。 */
-function captureNotice(action: "open" | "start" | "close") {
-  void captureAnalyticsEvent("voice_input_notice", { action });
-}
+/** 声を送る知らせを、聞き始めてから残す長さ。 */
+const SENDING_NOTICE_MS = 3_000;
 
 // マイ付箋の入力欄のマイク。初回表示の JS に含めないよう、入力欄から遅れて読み込む。
 // 端末の中で文字にできるブラウザ（認識データを持つ PC の Chrome）では端末の中だけで聞く。
@@ -48,12 +39,9 @@ export function VoiceInputControl({
   disabled,
   className,
 }: VoiceInputControlProps) {
-  const t = useTranslations("app.boardPrivateNotes.voice");
   const lang = speechLangFor(useLocale());
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const [asking, setAsking] = useState(false);
-  // 確認が出ているか。Esc で閉じると、フォーカスが戻るときにも閉じる知らせが来るので、数えるのは最初の 1 回だけにする。
-  const noticeOpenRef = useRef(false);
+  const [showsNotice, setShowsNotice] = useState(false);
   const [limited, setLimited] = useState(false);
   const [lastUsed, setLastUsed] = useState<"device" | "server">("device");
   const [canSend] = useState(() => endpoint !== null && canUseMicrophone());
@@ -80,6 +68,23 @@ export function VoiceInputControl({
     onLevel,
     onLimit: () => setLimited(true),
   });
+  // 声を送る知らせは、マイクの許可を待つ間から出し、聞き始めて 3 秒で消す。
+  // 3 秒出したときだけ、伝えたと記録する。その前に終わったら、次に押したときにまた出す。
+  const heard = server.status === "listening" || server.status === "finishing";
+  // 失敗の文が出たら、知らせは引っ込める。聞いている間に前の声が失敗しただけなら残す。
+  const ended =
+    server.status === "idle" ||
+    (server.status === "finishing" && server.error !== null);
+  useEffect(() => {
+    if (!showsNotice) return;
+    if (ended) setShowsNotice(false);
+    if (ended || !heard) return;
+    const timer = setTimeout(() => {
+      rememberVoiceSendingNotice();
+      setShowsNotice(false);
+    }, SENDING_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [showsNotice, heard, ended]);
 
   const deviceStatus =
     device.status === "unsupported" || device.status === "checking"
@@ -104,12 +109,15 @@ export function VoiceInputControl({
   };
   const toggleServer = () => {
     setLastUsed("server");
+    // 押したときに出すので、最初の声を送るより先に見えている。
+    if (server.status === "idle" || server.status === "finishing")
+      setShowsNotice(!hasNoticedVoiceSending());
     void server.toggle();
     onPressed?.();
   };
   // 声を送る前に、端末の中で聞けないかを確かめる。端末の中の認識が無いブラウザでは待たない
   // （Safari は、押した操作の中でマイクを開き始める必要がある）。
-  const start = async (accepted: boolean) => {
+  const start = async () => {
     if (choosingRef.current) return;
     if (deviceStatus !== null) {
       choosingRef.current = true;
@@ -118,70 +126,28 @@ export function VoiceInputControl({
       if (unmountedRef.current || disabledRef.current) return;
       if (installed) return startDevice();
     }
-    if (accepted) toggleServer();
-    else {
-      setAsking(true);
-      // 出ている間に押し直したときは、閉じる知らせより先にここへ来る。出た数を増やさない。
-      if (!noticeOpenRef.current) captureNotice("open");
-      noticeOpenRef.current = true;
-    }
+    toggleServer();
   };
   const press = () => {
     if (usesDevice) startDevice();
     else if (serverActive || server.hasUnsent) toggleServer();
-    else void start(hasAcceptedVoiceSending());
+    else void start();
   };
 
   return (
-    <Popover
-      open={asking}
-      onOpenChange={(open) => {
-        setAsking(open);
-        // 「はじめる」はここを通らない。Esc か外を押して閉じたときだけ来る。
-        if (open || !noticeOpenRef.current) return;
-        noticeOpenRef.current = false;
-        captureNotice("close");
-      }}
-    >
-      <PopoverAnchor asChild>
-        <div className={className}>
-          <VoiceInputButton
-            ref={buttonRef}
-            status={usesDevice && deviceStatus ? deviceStatus : server.status}
-            // 使った側の失敗を、次に押すまで見せる。
-            error={lastUsed === "device" ? device.error : server.error}
-            // 上限に達しても端末の中で聞けるなら、もう一度押せば続けられる。
-            canRetryOnLimit={deviceStatus !== null}
-            sendsVoice={!usesDevice}
-            // 準備中・聞いている間は、入力欄が使えなくなっても取り消し・止められるようにする。
-            disabled={!deviceActive && !serverActive && disabled}
-            onToggle={press}
-          />
-        </div>
-      </PopoverAnchor>
-      <PopoverContent
-        side="top"
-        aria-label={t("label")}
-        className="w-64 space-y-3 text-sm"
-        // 戻すのは Esc で閉じたときだけ。消える動きの後に戻すと、その間に移った先から奪うので、すぐ戻す。
-        onEscapeKeyDown={() => buttonRef.current?.focus()}
-        onCloseAutoFocus={(event) => event.preventDefault()}
-      >
-        <p>{t("sendingNotice")}</p>
-        <Button
-          size="sm"
-          className="w-full"
-          onClick={() => {
-            acceptVoiceSending();
-            noticeOpenRef.current = false;
-            captureNotice("start");
-            setAsking(false);
-            void start(true);
-          }}
-        >
-          {t("sendingAccept")}
-        </Button>
-      </PopoverContent>
-    </Popover>
+    <VoiceInputButton
+      ref={buttonRef}
+      className={className}
+      status={usesDevice && deviceStatus ? deviceStatus : server.status}
+      // 使った側の失敗を、次に押すまで見せる。
+      error={lastUsed === "device" ? device.error : server.error}
+      // 上限に達しても端末の中で聞けるなら、もう一度押せば続けられる。
+      canRetryOnLimit={deviceStatus !== null}
+      sendsVoice={!usesDevice}
+      showSendingNotice={showsNotice}
+      // 準備中・聞いている間は、入力欄が使えなくなっても取り消し・止められるようにする。
+      disabled={!deviceActive && !serverActive && disabled}
+      onToggle={press}
+    />
   );
 }

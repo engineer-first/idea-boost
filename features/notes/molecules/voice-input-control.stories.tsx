@@ -12,7 +12,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 端末内で認識できるブラウザ。押すと「聞いています」になる。 */
+/** 端末内で認識できるブラウザ。押すと波が動き、聞いていることを見せる。 */
 export const Available: Story = {
   beforeEach: () =>
     installFakeSpeechRecognition({ availability: "available", autoStart: true })
