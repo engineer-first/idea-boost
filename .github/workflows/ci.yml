@@ -69,6 +69,10 @@ jobs:
       - name: Check agent skills and instruction docs
         run: npm run check:agent-harness
 
+      # 見えない文字に隠したコード（GlassWorm）は、GitHub のレビュー画面でも見えない。
+      - name: Check invisible characters
+        run: npm run check:invisible-chars
+
       # commit に秘密の値（トークン・鍵）が混ざっていないかを、PR か push の範囲で調べる。値は出さない。
       - name: Scan commits for secrets (gitleaks)
         env:
