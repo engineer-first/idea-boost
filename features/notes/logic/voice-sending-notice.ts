@@ -1,8 +1,8 @@
-// 声をサーバーへ送って文字にすることを、初めて押したときに 1 回だけ伝えた記録（この端末だけ）。
+// 声をサーバーへ送って文字にすることを、このブラウザで伝え終えた記録（この端末だけ）。
 // 送り先や扱いを変えたら版を上げ、もう一度伝える。
 const STORAGE_KEY = "voice-input-sending-accepted:r1";
 
-export function hasAcceptedVoiceSending(): boolean {
+export function hasNoticedVoiceSending(): boolean {
   try {
     return window.localStorage.getItem(STORAGE_KEY) === "1";
   } catch {
@@ -10,7 +10,7 @@ export function hasAcceptedVoiceSending(): boolean {
   }
 }
 
-export function acceptVoiceSending(): void {
+export function rememberVoiceSendingNotice(): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, "1");
   } catch {

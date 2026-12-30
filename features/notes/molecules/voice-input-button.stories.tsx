@@ -17,8 +17,18 @@ export const Idle: Story = {};
 /** 初回に日本語の認識データを取得している間・マイクの許可を待つ間。 */
 export const Preparing: Story = { args: { status: "preparing" } };
 
-/** 聞いている間。赤い点と「聞いています」で、マイクが開いていることを見せる。 */
+/** 聞いている間。動く波と赤いマイクで、マイクが開いていることを見せる。 */
 export const Listening: Story = { args: { status: "listening" } };
+
+/** 声を送るブラウザで初めて押し、マイクの許可を待つ間。 */
+export const PreparingWithSendingNotice: Story = {
+  args: { status: "preparing", sendsVoice: true, showSendingNotice: true },
+};
+
+/** 声を送るブラウザで初めて聞き始めたとき。送ることを 3 秒だけ伝える。 */
+export const ListeningWithSendingNotice: Story = {
+  args: { status: "listening", sendsVoice: true, showSendingNotice: true },
+};
 
 /** マイクを拒否された後。次に押すまで理由を出す。 */
 export const Denied: Story = { args: { error: "denied" } };

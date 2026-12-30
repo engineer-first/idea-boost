@@ -257,7 +257,7 @@ describe("PrivateNotesToolbar の音声入力", () => {
     ["認識データがまだ無い Chrome", "downloadable"],
     ["端末の中の認識が使えないブラウザ", "unavailable"],
   ] as const)(
-    "%sで、確認の後に声を送って書いた文も、声から書いた付箋として数える",
+    "%sで、声を送って書いた文も、声から書いた付箋として数える",
     async (_, availability) => {
       fake.restore();
       fake = installFakeSpeechRecognition({ availability });
@@ -274,10 +274,7 @@ describe("PrivateNotesToolbar の音声入力", () => {
       const mic = await screen.findByRole("button", { name: /声で書く/ });
       const composer = screen.getByRole("textbox", { name: "付箋を書く" });
       fireEvent.click(mic);
-      const start = await screen.findByRole("button", { name: "はじめる" });
-      await act(async () => {
-        fireEvent.click(start);
-      });
+      await waitFor(() => expect(mic).toHaveAttribute("aria-pressed", "true"));
       act(() =>
         microphone.samples(
           Float32Array.from(

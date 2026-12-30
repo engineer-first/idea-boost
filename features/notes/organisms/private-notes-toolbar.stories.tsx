@@ -248,13 +248,43 @@ export const WithVoiceInput: Story = {
   ],
 };
 
-/** たたんだ入力欄（追加執筆）で、マイクを押して聞いている間。右端に「聞いています」が並んでも入力欄が潰れないか。 */
+/** たたんだ入力欄（追加執筆）で、マイクを押して聞いている間。右端に波が並んでも入力欄が潰れないか。 */
 export const WithVoiceInputListeningCollapsed: Story = {
   args: { workspaceCollapsible: true, presentation: "workspace" },
   beforeEach: () =>
     installFakeSpeechRecognition({ availability: "available", autoStart: true })
       .restore,
   decorators: WithVoiceInput.decorators,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "声で書く" }),
+    );
+  },
+};
+
+/** たたんだ入力欄で、声を送ることを伝えている間（マイクの許可を待つ所で止める）。スマホ幅でも入力欄が潰れないか。 */
+export const WithVoiceInputSendingNoticeCollapsed: Story = {
+  args: { workspaceCollapsible: true, presentation: "workspace" },
+  beforeEach: () => {
+    window.localStorage.clear();
+    const speech = installFakeSpeechRecognition({
+      availability: "unavailable",
+    });
+    const { mediaDevices } = navigator;
+    const getUserMedia = mediaDevices.getUserMedia;
+    mediaDevices.getUserMedia = () => new Promise(() => {});
+    return () => {
+      mediaDevices.getUserMedia = getUserMedia;
+      speech.restore();
+    };
+  },
+  decorators: [
+    (Story) => (
+      <VoiceInputSettingProvider enabled endpoint="/api/rooms/room-1/voice">
+        <Story />
+      </VoiceInputSettingProvider>
+    ),
+  ],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
       await canvas.findByRole("button", { name: "声で書く" }),

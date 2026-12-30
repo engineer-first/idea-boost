@@ -1126,7 +1126,9 @@ export function PrivateNotesToolbar({
         className={cn(
           composerTextLayout,
           "size-full min-h-0 resize-none bg-transparent placeholder:text-muted-foreground focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
-          isWritingCollapsed && "px-3 py-2",
+          // 右にマイクの知らせが出て狭くなっても、見本の文を折り返して切らない。
+          isWritingCollapsed &&
+            "px-3 py-2 placeholder-shown:overflow-hidden placeholder-shown:whitespace-nowrap",
         )}
       />
       {hasVoiceInput ? (

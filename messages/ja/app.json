@@ -479,8 +479,7 @@
       "finishing": "文字にしています",
       "limit": "今日の分を使い切りました",
       "limitRetry": "もう一度押してください",
-      "sendingNotice": "声を Cloudflare の AI に送って、文字にします。声は保存されず、AI の学習にも使われません。",
-      "sendingAccept": "はじめる"
+      "sendingNotice": "声を AI に送ります"
     }
   },
   "boardHelp": {

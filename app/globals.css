@@ -55,6 +55,7 @@
   --shadow-tool: var(--elevation-tool);
   --animate-status-note: status-note 1200ms ease-in-out infinite;
   --animate-status-breathe: status-breathe 3000ms ease-in-out infinite;
+  --animate-voice-wave: voice-wave 900ms ease-in-out infinite;
 
   /* 待ちを見せる 3 枚の付箋（components/ui/status-notes.tsx）。 */
   @keyframes status-note {
@@ -70,6 +71,16 @@
   @keyframes status-breathe {
     50% {
       opacity: 0.55;
+    }
+  }
+  /* マイクで聞いている間の波（features/notes/molecules/voice-input-button.tsx）。 */
+  @keyframes voice-wave {
+    0%,
+    100% {
+      transform: scaleY(0.6);
+    }
+    50% {
+      transform: scaleY(2);
     }
   }
 }

@@ -479,8 +479,7 @@
       "finishing": "Turning speech into text",
       "limit": "Used up for today",
       "limitRetry": "Press again to continue",
-      "sendingNotice": "Your voice is sent to Cloudflare's AI to turn it into text. It is not saved or used to train AI.",
-      "sendingAccept": "Start"
+      "sendingNotice": "Your voice is sent to AI"
     }
   },
   "boardHelp": {
