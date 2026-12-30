@@ -71,6 +71,15 @@ describe("CLI", () => {
     expect(run({ "a.js": "// \0\nlet s = '\u{E0100}';\n" }).status).toBe(1);
   });
 
+  it("拡張子の無い hook に NUL を混ぜても、UTF-16 で保存しても落とす", () => {
+    expect(run({ "pre-commit": "#!/bin/sh\n# \0\n# \u{E0100}\n" }).status).toBe(
+      1,
+    );
+    const utf16 = Buffer.from("\uFEFF<p>\u{E0100}</p>", "utf16le");
+    expect(run({ "le.html": utf16 }).status).toBe(1);
+    expect(run({ "be.html": Buffer.from(utf16).swap16() }).status).toBe(1);
+  });
+
   it("画像などのバイナリは見ず、見えない文字が無ければ通る", () => {
     const result = run({
       "ok.ts": "export {};\n",

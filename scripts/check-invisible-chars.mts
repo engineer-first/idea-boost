@@ -11,9 +11,9 @@ import { pathToFileURL } from "node:url";
 const INVISIBLE =
   /[\u{E0100}-\u{E01EF}\u{E0000}-\u{E007F}]+|[\uFE00-\uFE0F]{2,}|\p{Bidi_Control}+/gu;
 
-// NUL を混ぜるとバイナリに見えるので、コードと文書の拡張子は NUL があっても調べる。
-const TEXT_FILE =
-  /\.(?:[cm]?[jt]sx?|jsonc?|ya?ml|toml|sh|py|css|html|svg|sql|md)$/i;
+// 中身がバイナリの拡張子。これ以外は、NUL を混ぜてバイナリに見せたファイルも調べる。
+const BINARY_FILE =
+  /\.(?:png|jpe?g|gif|webp|avif|ico|mp[34]|m4a|wav|webm|mov|woff2?|ttf|otf|pdf|zip|gz|wasm)$/i;
 
 export type InvisibleChars = { line: number; first: string; count: number };
 
@@ -24,6 +24,14 @@ export function findInvisibleChars(text: string): InvisibleChars[] {
     first: `U+${match[0].codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}`,
     count: [...match[0]].length,
   }));
+}
+
+/** BOM があれば UTF-16、無ければ UTF-8 として読む。 */
+function decode(body: Buffer): string {
+  if (body[0] === 0xff && body[1] === 0xfe) return body.toString("utf16le");
+  if (body[0] === 0xfe && body[1] === 0xff)
+    return new TextDecoder("utf-16be").decode(body);
+  return body.toString();
 }
 
 function trackedFiles(): string[] {
@@ -49,9 +57,8 @@ if (
 ) {
   for (const file of trackedFiles()) {
     const body = readFileSync(file);
-    // git と同じく、先頭 8000 バイトに NUL があればバイナリとみなす
-    if (!TEXT_FILE.test(file) && body.subarray(0, 8000).includes(0)) continue;
-    for (const { line, first, count } of findInvisibleChars(body.toString())) {
+    if (BINARY_FILE.test(file) && body.includes(0)) continue;
+    for (const { line, first, count } of findInvisibleChars(decode(body))) {
       console.error(
         `${file}:${line}: ${first} から見えない文字が ${count} 個。消すか、要るなら \\u 表記で書く`,
       );
