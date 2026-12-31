@@ -231,7 +231,11 @@ export function useNoteSearch({
     return liveCamera.subscribe(() => onCameraMove(liveCamera.get()));
   }, [active, liveCamera]);
 
-  const onReturnStalled = useEffectEvent(() => setAway("stay"));
+  const onReturnStalled = useEffectEvent(() => {
+    // 止まった所から見て、次にどちらへ動かしても、自分で動かしたと分かるようにする。
+    if (liveCamera) track(liveCamera.get());
+    setAway("stay");
+  });
   useEffect(() => {
     if (away !== "returning" || !liveCamera) return;
     let timer: ReturnType<typeof setTimeout>;

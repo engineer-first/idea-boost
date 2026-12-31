@@ -194,6 +194,9 @@ describe("useNoteSearch", () => {
       expect(board.result.current.canReturn).toBe(false);
       act(() => vi.advanceTimersByTime(1500));
       expect(board.result.current.canReturn).toBe(true);
+      // 元の場所へ近づく向きに動かしても、自分で動かしたと数える。
+      board.moveByHand();
+      expect(board.result.current.canReturn).toBe(false);
     } finally {
       vi.useRealTimers();
     }
