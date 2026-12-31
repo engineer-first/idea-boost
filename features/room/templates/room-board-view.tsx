@@ -4442,8 +4442,8 @@ export function RoomBoardView({
               {isVoting ? (
                 <div
                   // スマホ縦は道具の列（移動の履歴など）を出さないので、その分の予約を空けずに下へ寄せる。
-                  // 狭い PC 幅で左下に検索の欄・「元の場所」が伸びている間は、その段の上へ逃がす。
-                  className="pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-end lg:justify-center min-[640px]:max-[1023px]:bottom-[5.25rem] min-[1024px]:max-[1279px]:[body:has([data-testid=note-search-bar],[data-testid=note-search-return])_&]:bottom-[5.25rem] max-[639px]:justify-center max-[639px]:bottom-[var(--board-operation-bottom)]"
+                  // PC 幅で左下に検索の欄・「元の場所」が伸びている間は、その段の上へ逃がす。
+                  className="pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-end lg:justify-center min-[640px]:max-[1023px]:bottom-[5.25rem] min-[1024px]:[body:has([data-testid=note-search-bar],[data-testid=note-search-return])_&]:bottom-[5.25rem] max-[639px]:justify-center max-[639px]:bottom-[var(--board-operation-bottom)]"
                   data-testid="vote-palette-hud"
                   data-board-fit-edge="bottom"
                   data-yields-to-note-search=""

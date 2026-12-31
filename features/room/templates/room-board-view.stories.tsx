@@ -1729,6 +1729,12 @@ export const IdeaMapVoting: Story = {
   args: { ...IdeaMapOnly.args, phase: buildPhaseStep(4, 3) },
 };
 
+// 2 軸マップの投票。横に広い投票パレットと、左下の検索の欄を並べて見る。
+export const IdeaMapVotingNoteSearch: Story = {
+  ...DecidedNoteSearch,
+  args: { ...IdeaMapVoting.args },
+};
+
 export const IdeaMapResult: Story = {
   ...IdeaMapOnly,
   name: "3-5 決定 / 評価と同じマップ",

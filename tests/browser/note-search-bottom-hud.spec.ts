@@ -83,3 +83,27 @@ it.each(
   },
   60_000,
 );
+
+// 2 軸マップの投票は、パレットが広く、1280〜1340 前後で左下の検索の欄に届く。
+it.each(sizes([1366, 768], [1280, 800], [1279, 800], [1024, 768]))(
+  "%ix%ipxで2軸マップの投票中に付箋を探すと、検索を閉じる操作が投票パレットに隠れない",
+  async (width, height) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width, height } });
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardview--idea-map-voting-note-search&viewMode=story`,
+      );
+      const palette = page.locator('[data-testid="vote-palette-hud"] > *');
+      await palette.waitFor();
+      await page.getByRole("button", { name: "付箋を探す" }).click();
+      const bar = page.getByTestId("note-search-bar");
+      expect(overlaps(await boxOf(bar), await boxOf(palette))).toBe(false);
+      const close = page.getByRole("button", { name: "検索を閉じる" });
+      expect(await receivesClick(close)).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  },
+  60_000,
+);
