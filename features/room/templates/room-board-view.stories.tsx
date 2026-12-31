@@ -1129,6 +1129,38 @@ export const CanvasPanInteraction: Story = {
   },
 };
 
+// 確定した後に付箋を探せる。左下の検索の欄・「元の場所」と、下中央の確定済みの帯を並べて見る。
+export const DecidedNoteSearch: Story = {
+  args: { ...DecidedLongContent.args },
+  render: function Render(args) {
+    const boardScrollerRef = useRef<HTMLDivElement>(null);
+    const [searchOpen, setSearchOpen] = useState(false);
+    const camera = useCanvasCamera({
+      viewportRef: boardScrollerRef,
+      notes: args.notes,
+    });
+    const help = useBoardHelp(args.phase);
+    return (
+      <RoomBoardView
+        {...args}
+        help={help}
+        noteSearch={{ open: searchOpen, onOpenChange: setSearchOpen }}
+        interactions={{
+          ...args.interactions,
+          notes: args.notes,
+          boardScrollerRef,
+          camera: camera.camera,
+          liveCamera: camera.liveCamera,
+          displayZoom: camera.displayZoom,
+          gridStyle: camera.gridStyle,
+          onFitBounds: camera.fitBounds,
+          onMoveTo: camera.moveTo,
+        }}
+      />
+    );
+  },
+};
+
 export const VotingGuideScrollInteraction: Story = {
   ...CanvasPanInteraction,
   args: {
@@ -1695,6 +1727,12 @@ export const IdeaMapVoting: Story = {
   ...IdeaMapOnly,
   name: "3-4 投票 / 評価と同じマップ",
   args: { ...IdeaMapOnly.args, phase: buildPhaseStep(4, 3) },
+};
+
+// 2 軸マップの投票。横に広い投票パレットと、左下の検索の欄を並べて見る。
+export const IdeaMapVotingNoteSearch: Story = {
+  ...DecidedNoteSearch,
+  args: { ...IdeaMapVoting.args },
 };
 
 export const IdeaMapResult: Story = {
