@@ -4475,8 +4475,9 @@ export function RoomBoardView({
                   // ズームの列の上へ逃がす。2 軸マップの書き足しは、上へ逃がすと横軸の名前を
                   // 隠すので右下へ寄せる（フォローの帯があるときは帯ごと上へ逃がす）。
                   // 上へ逃がすと左の道具の列と同じ高さになるので、道具の列の幅だけ左を空ける。
+                  // 広い画面でも、左下に検索の欄・「元の場所」が伸びている間は、その段の上へ逃がす。
                   // スマホ縦の「AI でグループ分け」は、付箋に重ねないよう左下のコメントと同じ段に置く。
-                  className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${autoGroupControl !== null ? "max-[639px]:px-[3.25rem]" : isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${bottomPresenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
+                  className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${autoGroupControl !== null ? "max-[639px]:px-[3.25rem]" : isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${bottomPresenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem] min-[1279px]:[body:has([data-testid=note-search-bar],[data-testid=note-search-return])_&]:bottom-[5.25rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
                   data-testid={
                     showPhaseLoopHud ? "phase-loop-hud" : "presenter-view-hud"
                   }

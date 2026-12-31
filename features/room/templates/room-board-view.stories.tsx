@@ -1129,6 +1129,38 @@ export const CanvasPanInteraction: Story = {
   },
 };
 
+// 確定した後に付箋を探せる。左下の検索の欄・「元の場所」と、下中央の確定済みの帯を並べて見る。
+export const DecidedNoteSearch: Story = {
+  args: { ...DecidedLongContent.args },
+  render: function Render(args) {
+    const boardScrollerRef = useRef<HTMLDivElement>(null);
+    const [searchOpen, setSearchOpen] = useState(false);
+    const camera = useCanvasCamera({
+      viewportRef: boardScrollerRef,
+      notes: args.notes,
+    });
+    const help = useBoardHelp(args.phase);
+    return (
+      <RoomBoardView
+        {...args}
+        help={help}
+        noteSearch={{ open: searchOpen, onOpenChange: setSearchOpen }}
+        interactions={{
+          ...args.interactions,
+          notes: args.notes,
+          boardScrollerRef,
+          camera: camera.camera,
+          liveCamera: camera.liveCamera,
+          displayZoom: camera.displayZoom,
+          gridStyle: camera.gridStyle,
+          onFitBounds: camera.fitBounds,
+          onMoveTo: camera.moveTo,
+        }}
+      />
+    );
+  },
+};
+
 export const VotingGuideScrollInteraction: Story = {
   ...CanvasPanInteraction,
   args: {
