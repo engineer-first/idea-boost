@@ -1131,7 +1131,8 @@ export const CanvasPanInteraction: Story = {
 
 // 確定した後に付箋を探せる。左下の検索の欄・「元の場所」と、下中央の確定済みの帯を並べて見る。
 export const DecidedNoteSearch: Story = {
-  args: { ...DecidedLongContent.args },
+  // 実際のルームと同じく、左下にコメントの道具を出す。
+  args: { ...DecidedLongContent.args, onNoteCommentAdd: fn() },
   render: function Render(args) {
     const boardScrollerRef = useRef<HTMLDivElement>(null);
     const [searchOpen, setSearchOpen] = useState(false);
@@ -1732,7 +1733,8 @@ export const IdeaMapVoting: Story = {
 // 2 軸マップの投票。横に広い投票パレットと、左下の検索の欄を並べて見る。
 export const IdeaMapVotingNoteSearch: Story = {
   ...DecidedNoteSearch,
-  args: { ...IdeaMapVoting.args },
+  // 実際のルームと同じく、左下にコメントの道具を出す（スマホ縦のパレットは、この道具の段の上に載る）。
+  args: { ...IdeaMapVoting.args, onNoteCommentAdd: fn() },
 };
 
 export const IdeaMapResult: Story = {
