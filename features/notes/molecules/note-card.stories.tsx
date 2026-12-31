@@ -135,6 +135,30 @@ export const ClampedInIdeaMap: Story = {
   },
 };
 
+// 検索で当たった言葉の塗り。後ろに敷いた文字の折り返しが、本文と重なることを見る。
+export const SearchHit: Story = {
+  name: "検索の当たり",
+  args: {
+    note: buildNote({ content: IDEA_MAP_CLAMPED_CONTENT }),
+    searchTerms: ["勉強", "合間"],
+  },
+};
+
+export const SearchHitDecided: Story = {
+  name: "検索の当たり：決定した付箋",
+  args: { ...SearchHit.args, isDecided: true },
+};
+
+export const SearchHitBubble: Story = {
+  name: "検索の当たり：ふきだし型",
+  args: { ...SearchHit.args, noteStyle: "bubble" },
+};
+
+export const SearchHitInIdeaMap: Story = {
+  name: "検索の当たり：2 軸マップ",
+  args: { ...SearchHit.args, bodyFontSize: 24 },
+};
+
 export const ClampedInIdeaMapDecided: Story = {
   args: {
     note: buildNote({ content: IDEA_MAP_CLAMPED_CONTENT }),

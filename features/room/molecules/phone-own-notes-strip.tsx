@@ -42,6 +42,7 @@ export function PhoneOwnNotesStrip({
       aria-label={t("list")}
       data-testid="phone-own-notes-strip"
       data-board-fit-edge="bottom"
+      data-yields-to-note-search=""
       // 盤面のパン・ピンチに取られず、押す・はらう・横へ送るを帯の中で受ける。
       data-board-native-control=""
       className="pointer-events-auto flex gap-2.5 overflow-x-auto overflow-y-hidden px-3 pt-2 pb-3 [scrollbar-width:none]"

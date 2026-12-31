@@ -56,6 +56,8 @@ export type BoardMinimapProps = {
   onZoomOut: () => void;
   onResetZoom: () => void;
   onFitAll: () => void;
+  /** 「付箋を探す」を開く。 */
+  onSearchOpen?: () => void;
 };
 
 // 地図の大きさ（画面の px）。
@@ -106,6 +108,7 @@ export function BoardMinimap({
   onZoomOut,
   onResetZoom,
   onFitAll,
+  onSearchOpen,
 }: BoardMinimapProps) {
   const t = useTranslations("app.boardMinimap");
   const tCanvas = useTranslations("app.boardCanvas");
@@ -377,6 +380,7 @@ export function BoardMinimap({
           onZoomOut={onZoomOut}
           onResetZoom={onResetZoom}
           onFitAll={onFitAll}
+          onSearchOpen={onSearchOpen}
         />
       </section>
     </TooltipProvider>
@@ -394,6 +398,7 @@ function MinimapZoomBar({
   onZoomOut,
   onResetZoom,
   onFitAll,
+  onSearchOpen,
 }: {
   camera: CanvasCamera;
   liveCamera?: LiveCamera;
@@ -404,6 +409,7 @@ function MinimapZoomBar({
   onZoomOut: () => void;
   onResetZoom: () => void;
   onFitAll: () => void;
+  onSearchOpen?: () => void;
 }) {
   const live = useLiveCamera(liveCamera, camera);
   return (
@@ -416,6 +422,7 @@ function MinimapZoomBar({
       onResetZoom={onResetZoom}
       onZoomIn={onZoomIn}
       onFitToNotes={onFitAll}
+      onSearchOpen={onSearchOpen}
     />
   );
 }

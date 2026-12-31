@@ -161,7 +161,9 @@ export type RoomBoardInteractions = {
   onFitBounds?: (
     bounds: CanvasBounds,
     options?: { smooth?: boolean; clearOf?: CanvasBounds },
-  ) => void;
+  ) => CanvasCamera | null;
+  /** 控えておいた位置と倍率へ滑らかに戻す（付箋の検索の「元の場所」）。 */
+  onMoveTo?: (camera: CanvasCamera) => boolean;
   /** 板の 1 点を、今の倍率のまま画面の真ん中にする（右下の地図を引きずる）。 */
   onCenterOn?: (center: CanvasPoint) => void;
   onFitToNotes: (
@@ -292,6 +294,7 @@ export function useRoomBoardInteractions({
     fitToNotes,
     revealBounds,
     fitBounds,
+    moveTo,
     centerOn,
     zoomIn,
     zoomOut,
@@ -1072,6 +1075,7 @@ export function useRoomBoardInteractions({
     onFitToNotes: fitToNotes,
     onRevealBounds: revealBounds,
     onFitBounds: fitBounds,
+    onMoveTo: moveTo,
     onCenterOn: centerOn,
     onPointerMove: handleBoardPointerMove,
     onPointerEnd: handleBoardPointerEnd,

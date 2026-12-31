@@ -1960,6 +1960,14 @@
     "commentDelete": "Delete comment",
     "commentLimit": "Up to {max} comments per note"
   },
+  "boardSearch": {
+    "open": "Find notes",
+    "previous": "Previous match",
+    "next": "Next match",
+    "close": "Close search",
+    "none": "None",
+    "returnHome": "Back to where I was"
+  },
   "boardMinimap": {
     "label": "Board map",
     "goTo": "Go to {area}",

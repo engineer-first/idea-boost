@@ -26,6 +26,11 @@ export const Zoomed: Story = {
   args: { zoom: 2.5 },
 };
 
+export const WithSearch: Story = {
+  name: "付箋を探す入口つき",
+  args: { onSearchOpen: fn() },
+};
+
 export const Tools: Story = {
   args: { interactionTool: "select", onToolChange: fn() },
 };

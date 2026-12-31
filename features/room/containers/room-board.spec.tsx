@@ -1012,6 +1012,141 @@ it("発表者がホイールで動かしている途中も、止まるのを待�
   }
 });
 
+describe("発表と付箋の検索", () => {
+  const farNote = protocolNote({
+    content: "遠くの席",
+    visibility: "shared",
+    x: 5000,
+    y: 4000,
+  });
+  const transform = () => screen.getByTestId("board-canvas").style.transform;
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 150));
+
+  function connect(
+    options: NonNullable<Parameters<typeof connectWithSnapshot>[1]>,
+  ) {
+    stubResizeObserver();
+    // 滑らかに動かす途中を待たず、着いた所を見る（「視差効果を減らす」と同じ動き）。
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("prefers-reduced-motion"),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    return connectWithSnapshot(
+      [farNote],
+      { members: presenterFollowMembers, ...options },
+      () => {
+        const viewport = screen.getByTestId("board-scroller");
+        viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1180, 820);
+        Object.defineProperty(viewport, "clientWidth", { value: 1180 });
+        Object.defineProperty(viewport, "clientHeight", { value: 820 });
+      },
+    );
+  }
+
+  async function searchAndClose() {
+    const home = transform();
+    fireEvent.click(screen.getByRole("button", { name: "付箋を探す" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "付箋を探す" }), {
+      target: { value: "席" },
+    });
+    expect(await screen.findByText("1/1")).toBeInTheDocument();
+    await waitFor(() => expect(transform()).not.toBe(home));
+    fireEvent.click(screen.getByRole("button", { name: "検索を閉じる" }));
+    return home;
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("発表者が探して動いた視点は、元の場所へ戻るまで聞く人へ送らない", async () => {
+    const { view, socket } = connect({ phase: buildPhaseStep(2, 1) });
+    await waitFor(() => {
+      expect(sentViewUpdates(socket).length).toBeGreaterThan(0);
+    });
+    await pause();
+    const sent = sentViewUpdates(socket).length;
+    const home = await searchAndClose();
+    await pause();
+    expect(sentViewUpdates(socket)).toHaveLength(sent);
+
+    fireEvent.click(screen.getByRole("button", { name: "元の場所" }));
+    await waitFor(() => expect(transform()).toBe(home));
+    await waitFor(() =>
+      expect(sentViewUpdates(socket).length).toBeGreaterThan(sent),
+    );
+    expect(sentViewUpdates(socket).at(-1)?.view).toEqual(
+      sentViewUpdates(socket)[sent - 1].view,
+    );
+    view.unmount();
+  });
+
+  it("探したまま書くステップへ進んでも、次の自分の発表では視点を送る", async () => {
+    const { view, socket } = connect({ phase: buildPhaseStep(4, 1) });
+    await searchAndClose();
+    const advance = (step: number, phase: 1 | 2, phaseRevision: number) =>
+      act(() =>
+        socket.simulateServerMessage({
+          type: "phase:updated",
+          phase: buildPhaseStep(step, phase),
+          phaseRevision,
+          decision: null,
+        }),
+      );
+    advance(1, 2, 1);
+    advance(2, 2, 2);
+    act(() =>
+      socket.simulateServerMessage({
+        type: "sharing:updated",
+        sharing: buildSharingState({
+          order: sharingOrder,
+          status: "active",
+          currentIndex: 0,
+          results: [],
+        }),
+        timer: {
+          status: "running",
+          endsAt: Date.now() + 60_000,
+          durationMs: 60_000,
+        },
+        serverNow: Date.now(),
+      }),
+    );
+    await waitFor(() => {
+      expect(sentViewUpdates(socket).length).toBeGreaterThan(0);
+    });
+    view.unmount();
+  });
+
+  it("番が来る前に探して残した「元の場所」は、自分の発表の視点を止めない", async () => {
+    const { view, socket } = connect({
+      phase: { kind: "free" },
+      boardMode: "free",
+    });
+    await searchAndClose();
+    act(() =>
+      socket.simulateServerMessage({
+        type: "free-presentation:updated",
+        presentation: {
+          id: "55555555-5555-4555-8555-555555555555",
+          revision: "66666666-6666-4666-8666-666666666666",
+          status: "active",
+          order: presenterFollowMembers.map(({ userId, name }) => ({
+            userId,
+            name,
+          })),
+          currentIndex: 0,
+          results: [],
+        },
+      }),
+    );
+    await waitFor(() => {
+      expect(sentViewUpdates(socket).length).toBeGreaterThan(0);
+    });
+    view.unmount();
+  });
+});
+
 it("発表者でない人の表示領域の大きさが変わっても、視点を送らない", async () => {
   const resize = stubResizeObserver();
 
