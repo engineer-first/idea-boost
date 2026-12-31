@@ -107,3 +107,30 @@ it.each(sizes([1366, 768], [1280, 800], [1279, 800], [1024, 768]))(
   },
   60_000,
 );
+
+// スマホ縦の「付箋を探す」は右下の端に出る。2 軸マップの投票は、パレットが画面の幅いっぱいに広がる（#2620）。
+it.each(sizes([390, 844], [430, 932]))(
+  "%ix%ipxで2軸マップの投票中に、「付箋を探す」も投票のシールも押せる",
+  async (width, height) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width, height } });
+      await page.goto(
+        `${origin}/iframe.html?id=room-roomboardview--idea-map-voting-note-search&viewMode=story`,
+      );
+      const palette = page.locator("[data-vote-palette]");
+      const open = page.getByRole("button", { name: "付箋を探す" });
+      expect(overlaps(await boxOf(open), await boxOf(palette))).toBe(false);
+      for (const sticker of await palette.getByRole("button").all())
+        expect(await receivesClick(sticker)).toBe(true);
+
+      await open.click();
+      await page.getByRole("button", { name: "検索を閉じる" }).click();
+      await open.waitFor();
+      expect(overlaps(await boxOf(open), await boxOf(palette))).toBe(false);
+    } finally {
+      await browser.close();
+    }
+  },
+  60_000,
+);
