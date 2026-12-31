@@ -547,6 +547,9 @@ describe("RoomDO 解散", () => {
         "INSERT INTO auto_groupings(cache_key, value_json) VALUES('latest', '{}')",
       );
       state.storage.sql.exec(
+        "INSERT INTO near_note_searches(day, count) VALUES('2026-12-31', 1)",
+      );
+      state.storage.sql.exec(
         "INSERT INTO ai_requests(id, user_id, kind, message, status, created_at, updated_at) VALUES(?, ?, 'stitch-prompt', '短くして', 'waiting', 0, 0)",
         crypto.randomUUID(),
         crypto.randomUUID(),
@@ -605,6 +608,7 @@ describe("RoomDO 解散", () => {
     ).toEqual([]);
     for (const table of [
       "auto_groupings",
+      "near_note_searches",
       "ai_requests",
       "ai_listeners",
       "perspective_questions",

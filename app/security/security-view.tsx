@@ -148,7 +148,7 @@ function DataFlow() {
             <div className="rounded-md border p-2">
               <p className="font-bold">Workers AI</p>
               <p className="text-muted-foreground">
-                付箋のグループ分け、1人のルームで書くときの聞き方、始める前の流れの相談、成果の調査の手順と依頼文、依頼文の雛形の例、端末の中で文字にしない声。送る物は下の「AI
+                付箋のグループ分け、意味の近い付箋の検索、1人のルームで書くときの聞き方、始める前の流れの相談、成果の調査の手順と依頼文、依頼文の雛形の例、端末の中で文字にしない声。送る物は下の「AI
                 の使い方」
               </p>
             </div>

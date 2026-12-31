@@ -3,7 +3,7 @@
 // まだ出ていない機能は status: "planned" にし、出たらここを書き換える。
 
 /** このページを最後に見直した日。本文の「更新日」とサイトマップの更新日に使う。 */
-export const SECURITY_UPDATED_AT = "2026-12-28";
+export const SECURITY_UPDATED_AT = "2026-12-31";
 
 export type Source = { id: string; label: string; url: string };
 
@@ -96,6 +96,12 @@ export const AI_USES: readonly {
     when: "フリーボードで「AI でグループ分け」を押したとき",
     sends:
       "手で作ったグループに入っていない共有の付箋の本文を送ります。付箋が増えたときと分け方を変えたときは、上と同じです。",
+  },
+  {
+    source: "workers/room/near-note-search.ts",
+    when: "盤面で付箋を探し、打った言葉の入った付箋が1枚も無いとき",
+    sends:
+      "打った言葉と、今の盤面に共有した付箋の本文を送り、意味の近い付箋を選びます（ルームで1日60回まで）。打った言葉と結果は保存せず、結果は探した本人にだけ見せます。",
   },
   {
     source: "workers/room/writing-interview.ts",

@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasBounds, CanvasCamera } from "./canvas-camera";
 import type { LiveCamera } from "./live-camera";
 import { type NoteSearchTarget, useNoteSearch } from "./use-note-search";
@@ -11,7 +11,10 @@ function note(id: string, text: string, x = 0): NoteSearchTarget {
 }
 
 // 動かす先へすぐ着く盤面。手で動かしたことにするときは moveByHand を呼ぶ。
-function setup(targets: NoteSearchTarget[]) {
+function setup(
+  targets: NoteSearchTarget[],
+  onFindNear?: (query: string) => Promise<readonly string[]>,
+) {
   let camera = HOME;
   const listeners = new Set<() => void>();
   const show = (next: CanvasCamera) => {
@@ -39,7 +42,12 @@ function setup(targets: NoteSearchTarget[]) {
   const onActiveChange = vi.fn();
   const onJump = vi.fn();
   const onReveal = vi.fn();
-  const initialProps = { open: true, targets, boardKey: "1-3" };
+  const initialProps = {
+    open: true,
+    targets,
+    boardKey: "1-3",
+    followsPresenter: false,
+  };
   const view = renderHook(
     (props: typeof initialProps) =>
       useNoteSearch({
@@ -50,6 +58,7 @@ function setup(targets: NoteSearchTarget[]) {
         onActiveChange,
         onJump,
         onReveal,
+        onFindNear,
       }),
     { initialProps },
   );
@@ -232,5 +241,167 @@ describe("useNoteSearch", () => {
     board.rerender({ ...board.initialProps, open: false });
     board.rerender({ ...board.initialProps, open: false, boardKey: "1-4" });
     expect(board.result.current.canReturn).toBe(false);
+  });
+});
+
+describe("意味の近い付箋", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  // 返事を手で返す。頼んだ言葉は findNear の呼び出しで見る。
+  function setupNear() {
+    const answers: ((ids: readonly string[]) => void)[] = [];
+    const findNear = vi.fn(
+      (_query: string) =>
+        new Promise<readonly string[]>((resolve) => answers.push(resolve)),
+    );
+    const board = setup(SEATS, findNear);
+    return {
+      ...board,
+      findNear,
+      stopTyping: () => act(() => vi.advanceTimersByTimeAsync(500)),
+      answer: (index: number, ids: string[]) =>
+        act(async () => answers[index](ids)),
+    };
+  }
+
+  it("言葉で当たるときは頼まない", async () => {
+    const board = setupNear();
+    board.search("席");
+    await board.stopTyping();
+    expect(board.findNear).not.toHaveBeenCalled();
+    expect(board.result.current).toMatchObject({ near: false, seeking: false });
+  });
+
+  it("当たらなければ打つ手が止まってから 1 回だけ頼み、近い順に出して最初の付箋へ動く", async () => {
+    const board = setupNear();
+    board.search("いす");
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    board.search("椅子が無い");
+    expect(board.result.current).toMatchObject({ seeking: true, count: 0 });
+    await board.stopTyping();
+    expect(board.findNear.mock.calls).toEqual([["椅子が無い"]]);
+    expect(board.camera()).toEqual(HOME);
+
+    await board.answer(0, ["c", "a"]);
+    expect(board.result.current).toMatchObject({
+      near: true,
+      seeking: false,
+      currentId: "c",
+      position: 1,
+      count: 2,
+    });
+    expect(board.camera().x).toBeCloseTo(-3000, -2);
+    board.step(1);
+    expect(board.result.current.currentId).toBe("a");
+
+    board.rerender({ ...board.initialProps, open: false });
+    expect(board.result.current).toMatchObject({
+      near: false,
+      canReturn: true,
+    });
+    act(() => board.result.current.returnHome());
+    expect(board.camera()).toEqual(HOME);
+  });
+
+  it("変換の途中・消した後は頼まず、変換を始めたら前の頼みの結果も使わない", async () => {
+    const board = setupNear();
+    act(() => board.result.current.search("いｓ", true));
+    board.search("");
+    await board.stopTyping();
+    expect(board.findNear).not.toHaveBeenCalled();
+    board.search("椅子");
+    await board.stopTyping();
+    act(() => board.result.current.search("椅子ｇ", true));
+    await board.answer(0, ["a"]);
+    // 答えが出ていないので、「なし」にせず待っている印のままにする。
+    expect(board.result.current).toMatchObject({ count: 0, seeking: true });
+    expect(board.camera()).toEqual(HOME);
+    board.search("椅子が無い");
+    await board.stopTyping();
+    await board.answer(1, []);
+    expect(board.result.current).toMatchObject({ count: 0, seeking: false });
+  });
+
+  it("待つ間に発表者を追って盤面が動いても、近い付箋へ動く", async () => {
+    const board = setupNear();
+    board.rerender({ ...board.initialProps, followsPresenter: true });
+    board.search("椅子");
+    await board.stopTyping();
+    board.moveByHand();
+    await board.answer(0, ["a"]);
+    expect(board.result.current.currentId).toBe("a");
+    expect(board.camera().x).toBeCloseTo(-1000, -2);
+  });
+
+  it("頼む前に言葉の当たる付箋が足されたら、頼まない", async () => {
+    const board = setupNear();
+    board.search("椅子");
+    board.rerender({
+      ...board.initialProps,
+      targets: [...SEATS, note("d", "椅子が無い", 4000)],
+    });
+    await board.stopTyping();
+    expect(board.findNear).not.toHaveBeenCalled();
+    expect(board.result.current).toMatchObject({ seeking: false, count: 1 });
+  });
+
+  it("別の言葉を打った後と閉じた後に届いた結果は使わない", async () => {
+    const board = setupNear();
+    board.search("椅子");
+    await board.stopTyping();
+    board.search("昼");
+    await board.answer(0, ["a"]);
+    expect(board.result.current).toMatchObject({ currentId: "b", count: 1 });
+    board.search("椅子");
+    await board.stopTyping();
+    const seen = board.camera();
+    board.rerender({ ...board.initialProps, open: false });
+    await board.answer(1, ["a"]);
+    expect(board.result.current).toMatchObject({ count: 0, seeking: false });
+    expect(board.camera()).toEqual(seen);
+  });
+
+  it("待つ間に自分で盤面を動かしたら、結果だけを出して盤面は動かさない", async () => {
+    const board = setupNear();
+    board.search("椅子");
+    await board.stopTyping();
+    board.moveByHand();
+    const seen = board.camera();
+    await board.answer(0, ["a"]);
+    expect(board.result.current).toMatchObject({ position: 0, count: 1 });
+    expect(board.camera()).toEqual(seen);
+    board.step(1);
+    expect(board.result.current.currentId).toBe("a");
+  });
+
+  it("見つからなければ、言葉の検索の 0 件と同じにする", async () => {
+    const board = setupNear();
+    board.search("ペット");
+    await board.stopTyping();
+    // 手元に見えていない付箋の id は使わない。
+    await board.answer(0, ["unknown"]);
+    expect(board.result.current).toMatchObject({
+      near: false,
+      seeking: false,
+      currentId: null,
+      count: 0,
+    });
+    expect(board.camera()).toEqual(HOME);
+    expect(board.onJump).not.toHaveBeenCalled();
+  });
+
+  it("出している間に言葉の当たる付箋が足されたら、言葉の当たりを出す", async () => {
+    const board = setupNear();
+    board.search("椅子");
+    await board.stopTyping();
+    await board.answer(0, ["a"]);
+    const seen = board.camera();
+    board.rerender({
+      ...board.initialProps,
+      targets: [...SEATS, note("d", "椅子が無い", 4000)],
+    });
+    expect(board.result.current).toMatchObject({ near: false, count: 1 });
+    expect(board.camera()).toEqual(seen);
   });
 });

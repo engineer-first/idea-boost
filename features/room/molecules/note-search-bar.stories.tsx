@@ -39,11 +39,42 @@ export const NoHit: Story = {
   },
 };
 
+export const Seeking: Story = {
+  name: "意味の近い付箋を探している",
+  args: { seeking: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole("textbox"), "電源");
+    await expect(
+      await canvas.findByTestId("note-search-seeking"),
+    ).toBeVisible();
+    await expect(canvas.queryByText("なし")).toBeNull();
+  },
+};
+
+export const Near: Story = {
+  name: "意味の近い付箋が見つかった",
+  args: { near: true, position: 1, count: 3 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole("textbox"), "電源");
+    await expect(await canvas.findByText("近い付箋")).toBeVisible();
+    await expect(canvas.getByText("1/3")).toBeVisible();
+  },
+};
+
 export const Phone: Story = {
   name: "スマホ縦",
   args: { ...Hits.args, phone: true },
   globals: { viewport: { value: "mobile2" } },
   play: Hits.play,
+};
+
+export const PhoneNear: Story = {
+  name: "スマホ縦で意味の近い付箋が見つかった",
+  args: { ...Near.args, phone: true },
+  globals: { viewport: { value: "mobile2" } },
+  play: Near.play,
 };
 
 export const ReturnHome: Story = {

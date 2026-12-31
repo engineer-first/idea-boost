@@ -23,6 +23,8 @@ const NO_TERMS: readonly string[] = [];
 const FIT_MARGIN = 16;
 // カメラの丸めの差を、人が動かしたと数えない。
 const MOVE_EPSILON = 0.5;
+// 言葉で当たらないとき、打つ手がさらにこの間止まってから、意味の近い付箋を頼む。
+const NEAR_DELAY_MS = 500;
 // 戻る動きがこの間進まなければ、付箋を押すなどで途中で止まったとみなす。
 const RETURN_STALL_MS = 1000;
 
@@ -49,6 +51,8 @@ export function useNoteSearch({
   onJump,
   onReveal,
   onActiveChange,
+  onFindNear,
+  followsPresenter = false,
 }: {
   open: boolean;
   targets: readonly NoteSearchTarget[];
@@ -64,6 +68,10 @@ export function useNoteSearch({
   onReveal?: (id: string) => void;
   /** 検索で動いた所を見ている間 true。元の場所へ戻る・自分で盤面を動かすと false。 */
   onActiveChange?: (active: boolean) => void;
+  /** 言葉で 1 枚も当たらないとき、意味の近い付箋の id を近い順に返す。無ければ言葉だけで探す。 */
+  onFindNear?: (query: string) => Promise<readonly string[]>;
+  /** 発表者の視点を追っている。その間の盤面の動きは、自分で動かしたと数えない。 */
+  followsPresenter?: boolean;
 }) {
   const [terms, setTerms] = useState(NO_TERMS);
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -71,6 +79,13 @@ export function useNoteSearch({
   const [away, setAway] = useState<"stay" | "returning" | null>(null);
   // 開いている間に、当たりから自分で盤面を動かした。
   const [movedByHand, setMovedByHand] = useState(false);
+  const [nearIds, setNearIds] = useState(NO_TERMS);
+  const [seeking, setSeeking] = useState(false);
+  // 待っている頼み。言葉を打ち直す・閉じると外し、その後に届いた結果は使わない。
+  const askRef = useRef<{
+    timer: ReturnType<typeof setTimeout>;
+    movedByHand: boolean;
+  } | null>(null);
   const homeRef = useRef<CanvasCamera | null>(null);
   const jumpedRef = useRef(false);
   const chosenIndexRef = useRef(0);
@@ -84,7 +99,11 @@ export function useNoteSearch({
       : targets.filter(
           (target) => searchRanges(target.text, searchTerms) !== null,
         );
-  const hits = matching(terms);
+  // 手元に見えている付箋だけにする。
+  const nearTargets = (ids: readonly string[]) =>
+    ids.flatMap((id) => targets.find((target) => target.id === id) ?? []);
+  const wordHits = matching(terms);
+  const hits = wordHits.length > 0 ? wordHits : nearTargets(nearIds);
   const index = hits.findIndex((hit) => hit.id === chosenId);
   if (index >= 0) chosenIndexRef.current = index;
 
@@ -136,14 +155,59 @@ export function useNoteSearch({
     if (target) goTo(target);
   }
 
+  function dropAsk(): void {
+    if (askRef.current) clearTimeout(askRef.current.timer);
+    askRef.current = null;
+  }
+  function stopSeeking(): void {
+    dropAsk();
+    setSeeking(false);
+  }
+
+  const showNear = useEffectEvent((ids: readonly string[]) => {
+    const movedByHand = askRef.current?.movedByHand;
+    stopSeeking();
+    // 待つ間に、ほかの人が言葉の当たる付箋を足した。
+    if (wordHits.length > 0) return;
+    setNearIds(ids);
+    // 待つ間に自分で盤面を動かしていたら、見ている所から動かさず、前後の送りだけを出す。
+    if (!movedByHand) choose(nearTargets(ids)[0], 0);
+  });
+  const askNear = useEffectEvent((query: string) => {
+    const ask = askRef.current;
+    // 打つ手が止まるまでの間に、ほかの人が言葉の当たる付箋を足した。
+    if (wordHits.length > 0 || !onFindNear) {
+      stopSeeking();
+      return;
+    }
+    void onFindNear(query).then((ids) => {
+      if (askRef.current === ask) showNear(ids);
+    });
+  });
+  function seekNear(query: string): void {
+    if (!onFindNear) return;
+    const ask = {
+      movedByHand: false,
+      timer: setTimeout(() => askNear(query), NEAR_DELAY_MS),
+    };
+    askRef.current = ask;
+    setSeeking(true);
+  }
+
   /** 変換の途中の言葉が当たらず、前の結果を残したときは false。 */
   function search(query: string, composing = false): boolean {
     if (!open) return false;
     const nextTerms = searchTermsOf(query);
     const nextHits = matching(nextTerms);
+    dropAsk();
+    // 待っていた印は、変換が終わって探し直すまで残す。答えが出る前に「なし」を出さない。
     if (composing && nextHits.length === 0) return false;
+    setSeeking(false);
     setTerms(nextTerms);
+    setNearIds(NO_TERMS);
     choose(nextHits[0], 0);
+    if (nextTerms.length > 0 && nextHits.length === 0 && !composing)
+      seekNear(query);
     return true;
   }
 
@@ -183,7 +247,9 @@ export function useNoteSearch({
     setMovedByHand(false);
   });
   const onClose = useEffectEvent(() => {
+    stopSeeking();
     setTerms(NO_TERMS);
+    setNearIds(NO_TERMS);
     setChosenId(null);
     revealingIdRef.current = null;
     if (!jumpedRef.current) {
@@ -210,16 +276,20 @@ export function useNoteSearch({
 
   const active = open || away !== null;
   const showsSearch = active && !movedByHand;
+  const noteMovedByHand = () => {
+    setMovedByHand(true);
+    if (askRef.current && !followsPresenter) askRef.current.movedByHand = true;
+  };
   const onCameraMove = useEffectEvent((camera: CanvasCamera) => {
     const flight = flightRef.current;
     if (!flight) {
-      if (open) setMovedByHand(true);
+      if (open) noteMovedByHand();
       return;
     }
     const left = cameraDistance(camera, flight.goal);
     if (left > flight.left + MOVE_EPSILON) {
       flightRef.current = null;
-      if (open) setMovedByHand(true);
+      if (open) noteMovedByHand();
       else forget();
       return;
     }
@@ -281,6 +351,10 @@ export function useNoteSearch({
     /** 見ている当たりが前から何枚目か。見ていた当たりが消えた後は 0。 */
     position: index + 1,
     count: hits.length,
+    /** 言葉では当たらず、意味の近い付箋を出している。 */
+    near: wordHits.length === 0 && hits.length > 0,
+    /** 意味の近い付箋の返事を待っている。 */
+    seeking,
     canReturn: !open && away === "stay",
     search,
     step,

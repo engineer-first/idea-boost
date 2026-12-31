@@ -1,6 +1,13 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Search, Undo2, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  LoaderCircle,
+  Search,
+  Undo2,
+  X,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   type MouseEvent,
@@ -19,6 +26,10 @@ export type NoteSearchBarProps = {
   /** 見ている当たりが前から何枚目か。0 なら、どの当たりも見ていない。 */
   position: number;
   count: number;
+  /** 言葉では当たらず、意味の近い付箋を出している。 */
+  near?: boolean;
+  /** 意味の近い付箋を探している。 */
+  seeking?: boolean;
   /** 見ている当たりの言葉。画面には出さず、読み上げだけで伝える。 */
   currentText?: string | null;
   /** composing は、日本語入力の変換の途中。前の結果を残したときは false を返す。 */
@@ -38,6 +49,8 @@ export function NoteSearchBar({
   phone,
   position,
   count,
+  near = false,
+  seeking = false,
   currentText,
   onSearch,
   onStep,
@@ -126,7 +139,31 @@ export function NoteSearchBar({
         className="px-1 text-sm whitespace-nowrap text-muted-foreground tabular-nums"
         aria-live="polite"
       >
-        {!searched ? "" : count === 0 ? t("none") : `${position}/${count}`}
+        {searched && near ? (
+          <span
+            className={
+              // スマホ縦は欄が狭いので、上に浮かせる。PC は上に道具箱があるので、欄の中に置く。
+              phone
+                ? "absolute bottom-full left-0 mb-2 rounded-full bg-background px-3 py-1 font-bold text-foreground shadow-tool"
+                : "mr-2 text-foreground"
+            }
+          >
+            {t("near")}{" "}
+          </span>
+        ) : null}
+        {!searched ? (
+          ""
+        ) : count > 0 ? (
+          `${position}/${count}`
+        ) : seeking ? (
+          <LoaderCircle
+            aria-hidden="true"
+            data-testid="note-search-seeking"
+            className="size-5 motion-safe:animate-spin"
+          />
+        ) : (
+          t("none")
+        )}
         {searched && currentText ? (
           <span className="sr-only"> {currentText}</span>
         ) : null}

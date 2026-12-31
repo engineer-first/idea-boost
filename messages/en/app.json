@@ -1966,6 +1966,7 @@
     "next": "Next match",
     "close": "Close search",
     "none": "None",
+    "near": "Similar notes",
     "returnHome": "Back to where I was"
   },
   "boardMinimap": {

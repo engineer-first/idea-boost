@@ -151,6 +151,7 @@ import {
   type MindMapHistoryState,
   useMindMapHistory,
 } from "../logic/use-mind-map-history";
+import { useNearNoteSearch } from "../logic/use-near-note-search";
 import { useOutcomeBoardOpening } from "../logic/use-outcome-board-opening";
 import { useOutcomeBreak } from "../logic/use-outcome-break";
 import {
@@ -711,6 +712,8 @@ export function RoomBoard({
     holdPresenterView(false);
   }, [phaseKey, holdPresenterView]);
 
+  const nearNoteSearch = useNearNoteSearch({ send: sendRaw });
+
   const shouldFollowPresenterView = presenterFollow.follows;
   // スマホ縦の 2 軸マップの共有は、発表者の視点の代わりに出た付箋へ寄る（案 B）。
   // 寄るのをやめた後は「発表に戻る」で戻れるよう、同じフォローの状態で持つ。
@@ -934,6 +937,7 @@ export function RoomBoard({
     deleteUndo.applyMessage(message);
     mindMapHistory.applyMessage(message);
     if (boardFeatures.applyMessage(message)) return;
+    if (nearNoteSearch.applyMessage(message)) return;
     autoGrouping.applyMessage(message);
     // フリーボードで自分が寄せてグループにした付箋が届いたら、見える所へ視点を動かす（下の effect）。
     if (message.type === "note:move:result") {
@@ -3444,6 +3448,14 @@ export function RoomBoard({
                 open: noteSearchOpen,
                 onOpenChange: setNoteSearchOpen,
                 onActiveChange: holdPresenterView,
+                onFindNear:
+                  aiFeatures && !roomState.outcomePublished
+                    ? nearNoteSearch.find
+                    : undefined,
+                followsPresenter:
+                  (shouldFollowPresenterView || followsPresentedNotes) &&
+                  isFollowingPresenterView &&
+                  displayPresenterId !== currentUserId,
                 onJump: () => {
                   if (displayPresenterId !== currentUserId)
                     setIsFollowingPresenterView(false);

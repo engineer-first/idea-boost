@@ -59,6 +59,7 @@ const ALL_TABLES = [
   "member_color_assignments",
   "member_display_names",
   "members",
+  "near_note_searches",
   "note_appearances",
   "note_bulk_exclusions",
   "note_comments",

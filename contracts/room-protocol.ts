@@ -141,6 +141,10 @@ export type DotVoteKind = z.infer<typeof DotVoteKindSchema>;
 // 旧クライアントとの段階的な入れ替えを許すため、ワイヤ上では省略も受け入れる。
 // guid は既存の UUID 形式を維持し、Zod 4 の uuid による RFC variant の制限を加えない。
 export const OptimisticOperationIdSchema = z.guid();
+
+// 意味の近い付箋の検索（note:search-near）で送れる言葉の長さと、返す付箋の数。
+export const NEAR_NOTE_QUERY_MAX_LENGTH = 50;
+export const NEAR_NOTES_MAX = 3;
 /** 本流の整理で、人の手で 1 度にグループにする・解く付箋の上限。 */
 export const GROUP_ARRANGE_NOTES_MAX = 200;
 /** 決選投票で一度に選べる付箋の上限。 */
@@ -1090,6 +1094,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     // 分け方ごとに案を作って保存する。同じ付箋の集合・同じ分け方では AI を呼び直さない。
     style: AutoGroupingStyleSchema.optional(),
   }),
+  // 言葉で 1 枚も当たらなかった検索で、意味の近い付箋を頼む。付箋の文は RoomDO が
+  // 共有の付箋だけから読み、画面からは打った言葉だけを送る。
+  z.strictObject({
+    type: z.literal("note:search-near"),
+    requestId: z.guid(),
+    query: z.string().trim().min(1).max(NEAR_NOTE_QUERY_MAX_LENGTH),
+  }),
   // 本流の整理のステップで、選んだ付箋を人の手でグループにする（ほかの付箋と混ざらない所へ寄せて並べる）、
   // またはそのグループを解く（グループの付箋を離して並べる）。グループは近さで決まるので、
   // 位置は RoomDO が決めて移動として記録し、「移動を元に戻す」で戻せる。
@@ -1763,6 +1774,13 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
       .max(AUTO_GROUPING_PROPOSAL_MAX_GROUPS),
     reason: AutoGroupingRejectReasonSchema.optional(),
     style: AutoGroupingStyleSchema.optional(),
+  }),
+  // 意味の近い付箋（近い順）。頼んだ接続だけに送り、本文は含めない。
+  // 見つからない・遅い・失敗・上限は、どれも空にして区別しない。
+  z.strictObject({
+    type: z.literal("note:search-near:result"),
+    requestId: z.guid(),
+    noteIds: z.array(z.guid()).max(NEAR_NOTES_MAX),
   }),
   // 分類内容が不可視でも、共有の競合検査版は現在memberへ同期する。
   z.strictObject({

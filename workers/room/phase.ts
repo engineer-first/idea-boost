@@ -355,6 +355,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "note:move:status":
     case "group:auto:prepare":
     case "group:auto:preview":
+    case "note:search-near":
     case "note:move:cancel":
     case "note:content-status":
     case "cursor:leave":
