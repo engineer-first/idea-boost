@@ -103,3 +103,13 @@ export const Locked: Story = {
     locked: true,
   },
 };
+
+export const SearchCurrent: Story = {
+  name: "検索で見ている当たり",
+  args: { searchState: "current" },
+};
+
+export const SearchDimmed: Story = {
+  name: "検索の当たりでない",
+  args: { searchState: "dimmed" },
+};

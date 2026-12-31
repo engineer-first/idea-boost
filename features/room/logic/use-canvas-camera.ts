@@ -912,17 +912,18 @@ export function useCanvasCamera({
     [abortSmoothCamera, scheduleCamera, viewportRef],
   );
 
-  // 範囲（地図で選んだ区画）が丸ごと見えるように合わせる。拡大は表示の 100% までにする。
+  // 範囲（地図で選んだ区画・探した付箋）が丸ごと見えるように合わせる。拡大は表示の 100% までにする。
+  // 動かす先のカメラを返す（動かせなければ null）。
   const fitBounds = useCallback(
     (
       bounds: CanvasBounds,
       // clearOf は、盤面の箱の中で範囲を隠したくない物（右下の地図など）。
       options: { smooth?: boolean; clearOf?: CanvasBounds } = {},
-    ): void => {
+    ): CanvasCamera | null => {
       const element = viewportRef.current;
-      if (!element || panRef.current || gestureBlockedRef.current) return;
+      if (!element || panRef.current || gestureBlockedRef.current) return null;
       const size = viewportSize(element);
-      if (!size) return;
+      if (!size) return null;
       const insets = getFitInsetsRef.current?.(element);
       const fit = (fitInsets: CanvasFitInsets | undefined) =>
         fitCanvasCamera(bounds, size, 0, fitInsets, baseZoom, baseZoom);
@@ -943,13 +944,27 @@ export function useCanvasCamera({
             top: insets?.top ?? 0,
             bottom: size.height - clearOf.y + CLEAR_OF_GAP,
           }) ?? next;
-      if (!next) return;
+      if (!next) return null;
       hasFitRef.current = true;
       if (options.smooth) moveCameraSmoothly({ camera: next });
       else setCameraImmediately(next);
       onZoomChangeRef.current?.(next.zoom);
+      return next;
     },
     [baseZoom, moveCameraSmoothly, setCameraImmediately, viewportRef],
+  );
+
+  // 控えておいた位置と倍率へ滑らかに戻す。動かせなければ false。
+  const moveTo = useCallback(
+    (next: CanvasCamera): boolean => {
+      if (!viewportRef.current || panRef.current || gestureBlockedRef.current)
+        return false;
+      hasFitRef.current = true;
+      moveCameraSmoothly({ camera: next });
+      onZoomChangeRef.current?.(next.zoom);
+      return true;
+    },
+    [moveCameraSmoothly, viewportRef],
   );
 
   const zoomTo = useCallback(
@@ -1877,6 +1892,7 @@ export function useCanvasCamera({
     fitToSelection,
     revealBounds,
     fitBounds,
+    moveTo,
     centerOn,
     setSelectedNoteIds,
     setDisplayZoom: (zoom: number) => zoomTo(zoom * baseZoom),

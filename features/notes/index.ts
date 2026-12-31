@@ -17,6 +17,7 @@ export {
   groupNameLabelRect,
 } from "./logic/decided-note-placement";
 export { markNoteArrived } from "./logic/note-arrival";
+export { searchRanges, searchTermsOf } from "./logic/note-search";
 export type { Note } from "./logic/notes-reducer";
 export { createPeerMotion } from "./logic/peer-motion";
 export { useDeleteUndo } from "./logic/use-delete-undo";

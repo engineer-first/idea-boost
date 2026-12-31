@@ -9,6 +9,7 @@ import {
   MousePointer2,
   Pencil,
   Plus,
+  Search,
   Vote,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -73,6 +74,8 @@ export type CanvasZoomControlsProps = {
   onResetZoom: () => void;
   onZoomIn: () => void;
   onFitToNotes: () => void;
+  /** 渡すと、ズームの列の最後に「付箋を探す」を出す。 */
+  onSearchOpen?: () => void;
 };
 
 export function CanvasZoomControls({
@@ -104,6 +107,7 @@ export function CanvasZoomControls({
   onResetZoom,
   onZoomIn,
   onFitToNotes,
+  onSearchOpen,
 }: CanvasZoomControlsProps) {
   const t = useTranslations("app.boardCanvas");
   // スマホ縦は視野と移動の操作を指（1 本指で動かす・ピンチ）に任せ、共有中のリアクションだけを残す。
@@ -394,6 +398,7 @@ export function CanvasZoomControls({
             onResetZoom={onResetZoom}
             onZoomIn={onZoomIn}
             onFitToNotes={onFitToNotes}
+            onSearchOpen={onSearchOpen}
           />
         ) : null}
       </div>
@@ -414,6 +419,7 @@ export type CanvasZoomBarProps = {
   onResetZoom: () => void;
   onZoomIn: () => void;
   onFitToNotes: () => void;
+  onSearchOpen?: () => void;
 };
 
 /** 縮小・倍率（押すと 100%）・拡大・全体を表示の横の列。左下のズームの列と右下の地図で使う。 */
@@ -427,8 +433,10 @@ export function CanvasZoomBar({
   onResetZoom,
   onZoomIn,
   onFitToNotes,
+  onSearchOpen,
 }: CanvasZoomBarProps) {
   const t = useTranslations("app.boardCanvas");
+  const searchText = useTranslations("app.boardSearch");
   const zoomPercent = `${Math.round(zoom * 100)}%`;
   const toolButton = `${toolMotion.button} size-11 [&_svg:not([class*='size-'])]:size-5 max-[639px]:size-8 max-[639px]:[&_svg:not([class*='size-'])]:size-4`;
   return (
@@ -494,6 +502,21 @@ export function CanvasZoomBar({
           <Maximize2 aria-hidden="true" />
         </Button>
       </Hint>
+      {onSearchOpen ? (
+        <Hint label={searchText("open")} side="top">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={searchText("open")}
+            className={toolButton}
+            data-testid="note-search-open"
+            onClick={onSearchOpen}
+          >
+            <Search aria-hidden="true" />
+          </Button>
+        </Hint>
+      ) : null}
     </fieldset>
   );
 }

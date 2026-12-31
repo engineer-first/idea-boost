@@ -15,6 +15,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -195,6 +196,7 @@ import { WritingInterviewCards } from "../molecules/writing-interview-cards";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
 import {
   type BoardImagesSlot,
+  type BoardNoteSearch,
   RoomBoardCanvas,
   type RoomBoardCanvasProps,
 } from "../organisms/room-board-canvas";
@@ -222,10 +224,11 @@ export function getBoardFitInsets(viewport: HTMLDivElement): CanvasFitInsets {
     ]) {
       // 押せない表示でも、付箋を隠す案内（今の発表者など）は data-board-fit-occupy で占有に数える。
       // pointer-events は none のままにし、下へのドロップを妨げない。
+      if (!(element instanceof HTMLElement)) continue;
+      const { pointerEvents, visibility } = getComputedStyle(element);
       if (
-        !(element instanceof HTMLElement) ||
-        (getComputedStyle(element).pointerEvents === "none" &&
-          element.dataset.boardFitOccupy !== "true")
+        visibility === "hidden" ||
+        (pointerEvents === "none" && element.dataset.boardFitOccupy !== "true")
       )
         continue;
       // 最外の対話領域が占有を代表する。スクロール内容の自然rectを足さない。
@@ -325,6 +328,8 @@ const LONG_PRESS_MS = 500;
 const LONG_PRESS_SLOP = 8;
 
 export type RoomBoardViewProps = {
+  /** 付箋の検索。盤面を動かす操作は interactions から足す。 */
+  noteSearch?: Omit<BoardNoteSearch, "onFit" | "onMove" | "getPhoneArea">;
   outcomeReflection?: ReactNode;
   /** 成果画面の ② モックアップを作る段。 */
   outcomeMockup?: ReactNode;
@@ -661,6 +666,7 @@ export function RoomBoardView({
   hasNoUnsharedNotes,
   isSavingBeforeShare = false,
   interactions,
+  noteSearch,
   help,
   remoteCursors,
   remoteCursorStore,
@@ -1739,6 +1745,17 @@ export function RoomBoardView({
   // コメントのシートを閉じて重ねない（開くときは逆に、ほかのシートを閉じてから開く）。
   if (isPhoneBoard && openComment !== null && selectedNoteSheet !== null)
     setOpenComment(null);
+  // 検索の欄もシートと同じ画面の下に出るので、シートが開いたら閉じる。
+  const closesNoteSearch =
+    isPhoneBoard &&
+    noteSearch?.open === true &&
+    (openCommentNote !== null ||
+      selectedNoteSheet !== null ||
+      editCardNote !== null);
+  const closeNoteSearch = useEffectEvent(() => noteSearch?.onOpenChange(false));
+  useEffect(() => {
+    if (closesNoteSearch) closeNoteSearch();
+  }, [closesNoteSearch]);
   // フェーズの変わり目（課題 → 問い、問い → アイデア）に、盤面を引いて隣の盤面へ移る動きを重ねる。
   // 全員に同時に届く工程の更新を見て始めるので、参加者ごとにずれない。
   const phaseTransition = usePhaseTransition(
@@ -2734,6 +2751,17 @@ export function RoomBoardView({
       bottom: viewport.clientHeight - insets.bottom,
     };
   };
+
+  const { onFitBounds, onMoveTo } = interactions;
+  const boardNoteSearch: BoardNoteSearch | undefined =
+    noteSearch && onFitBounds && onMoveTo && !isPersonalWritingStep(phase)
+      ? {
+          ...noteSearch,
+          onFit: (bounds) => onFitBounds(bounds, { smooth: true }),
+          onMove: onMoveTo,
+          getPhoneArea: getPhoneBoardArea,
+        }
+      : undefined;
 
   const isHmwWriting = isPhaseStep(phase, 2, 1);
   const [hmwHintAvailableHeight, setHmwHintAvailableHeight] =
@@ -4053,6 +4081,7 @@ export function RoomBoardView({
                     ) : null
                   }
                   noteStyle={noteStyle}
+                  noteSearch={boardNoteSearch}
                   noteCreationSupported={noteCreationSupported}
                   noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
                   selectedNoteId={selectedNoteId}
@@ -4098,6 +4127,7 @@ export function RoomBoardView({
                     // スマホ縦は読める倍率から始まる。寄っている間は右下に「全体を表示」を出し、
                     // 2 軸マップでは外れた軸の名前を画面の端に残す（案 B）。
                     isPhoneBoard &&
+                    !boardNoteSearch?.open &&
                     (isAdditionalWriting || !isPersonalWritingStep(phase)) ? (
                       <>
                         {isIdeaMapViewportStep(phase, freeBoardRoom) ? (
@@ -4412,9 +4442,11 @@ export function RoomBoardView({
               {isVoting ? (
                 <div
                   // スマホ縦は道具の列（移動の履歴など）を出さないので、その分の予約を空けずに下へ寄せる。
-                  className="pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-end lg:justify-center min-[640px]:max-[1023px]:bottom-[5.25rem] max-[639px]:justify-center max-[639px]:bottom-[var(--board-operation-bottom)]"
+                  // 狭い PC 幅で左下に検索の欄・「元の場所」が伸びている間は、その段の上へ逃がす。
+                  className="pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-end lg:justify-center min-[640px]:max-[1023px]:bottom-[5.25rem] min-[1024px]:max-[1279px]:[body:has([data-testid=note-search-bar],[data-testid=note-search-return])_&]:bottom-[5.25rem] max-[639px]:justify-center max-[639px]:bottom-[var(--board-operation-bottom)]"
                   data-testid="vote-palette-hud"
                   data-board-fit-edge="bottom"
+                  data-yields-to-note-search=""
                 >
                   <div className="flex flex-col items-center gap-2">
                     {isFreeVoting ? presenterViewStatusControl : null}
@@ -4449,6 +4481,7 @@ export function RoomBoardView({
                     showPhaseLoopHud ? "phase-loop-hud" : "presenter-view-hud"
                   }
                   data-board-fit-edge="bottom"
+                  data-yields-to-note-search=""
                 >
                   {/* 長い決定内容の全長で広がらず、画面の幅で切れるように縮められる箱にする。 */}
                   <div className="pointer-events-auto flex min-w-0 flex-wrap items-center justify-center gap-2">

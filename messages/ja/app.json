@@ -1726,6 +1726,14 @@
     "commentDelete": "コメントを消す",
     "commentLimit": "コメントは {max} 件までです"
   },
+  "boardSearch": {
+    "open": "付箋を探す",
+    "previous": "前の当たり",
+    "next": "次の当たり",
+    "close": "検索を閉じる",
+    "none": "なし",
+    "returnHome": "元の場所"
+  },
   "boardMinimap": {
     "label": "盤面の地図",
     "goTo": "{area}へ移る",

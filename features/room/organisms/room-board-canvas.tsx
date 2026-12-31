@@ -155,6 +155,7 @@ import {
   useSmoothCursors,
 } from "../logic/remote-cursor-store";
 import type { Decision } from "../logic/room-reducer";
+import type { ScreenArea } from "../logic/screen-area";
 import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
 import { useAskReveal } from "../logic/use-ask-reveal";
 import type { BoardFeatureControls } from "../logic/use-board-features";
@@ -174,6 +175,7 @@ import {
   useFreeBoardHold,
 } from "../logic/use-free-board-hold";
 import { useGroupShortcuts } from "../logic/use-group-shortcuts";
+import { type NoteSearchTarget, useNoteSearch } from "../logic/use-note-search";
 import { usePenHistory } from "../logic/use-pen-history";
 import { usePenShortcuts } from "../logic/use-pen-shortcuts";
 import { usePenTool } from "../logic/use-pen-tool";
@@ -215,11 +217,16 @@ import type { MoveHistoryControlsProps } from "../molecules/move-history-control
 import { NoteCommentBadge } from "../molecules/note-comment-badge";
 import { NoteCommentPopover } from "../molecules/note-comment-popover";
 import {
+  NoteSearchBar,
+  NoteSearchReturnButton,
+} from "../molecules/note-search-bar";
+import {
   ExcludeStampTarget,
   RunoffPickTarget,
 } from "../molecules/note-stamp-target";
 import { PenSurface } from "../molecules/pen-surface";
 import { PenToolOptions } from "../molecules/pen-tool-options";
+import { PhoneNoteSearchControls } from "../molecules/phone-note-search-controls";
 import { PhoneOwnNotesStrip } from "../molecules/phone-own-notes-strip";
 import { RemoteCursor } from "../molecules/remote-cursor";
 import { SelectionActions } from "../molecules/selection-actions";
@@ -243,6 +250,11 @@ const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
 // ペンの線（board-strokes）と枝をたたむボタン（board-branches）より後ろに置き、線を隠さずボタンの押下も奪わない。
 // 掴んで動かしている付箋だけは、その札ごと TEMPORARY_FRONT_Z_INDEX で前に出す。
 const VOTE_BADGE_LAYER_Z_INDEX = 2_147_481_000;
+// 検索で見ている当たり。どの付箋より前で、票の札より後ろ。
+const SEARCH_CURRENT_Z_INDEX = VOTE_BADGE_LAYER_Z_INDEX - 1;
+const NO_SEARCH_TARGETS: NoteSearchTarget[] = [];
+// グループの名前の札（1 行）の高さ。枠の上に出る。
+const GROUP_NAME_HEIGHT = 32;
 const NO_STROKES: readonly BoardStroke[] = [];
 const NO_SHAPES: readonly BoardShape[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
@@ -377,7 +389,22 @@ export type BoardImagesSlot = {
   } | null;
 };
 
+/** 付箋の検索（自分の画面だけ）。開いているかと、盤面を動かす操作を受け取る。 */
+export type BoardNoteSearch = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** 開いてから、元の場所へ戻る・自分で盤面を動かすまでの間 true。 */
+  onActiveChange?: (active: boolean) => void;
+  /** 当たりへ動いた。発表者へのフォローを外す。 */
+  onJump?: () => void;
+  onFit: (bounds: CanvasBounds) => CanvasCamera | null;
+  onMove: (camera: CanvasCamera) => boolean;
+  /** スマホ縦で、盤面の部品に隠れずに見えている範囲。 */
+  getPhoneArea?: () => ScreenArea | null;
+};
+
 export type RoomBoardCanvasProps = {
+  noteSearch?: BoardNoteSearch;
   rollbackRevision?: number;
   moveHistory?: MoveHistoryControlsProps;
   reactionControls?: (disabled: boolean) => ReactNode;
@@ -636,6 +663,7 @@ export type RoomBoardCanvasProps = {
 const LINK_DRAG_THRESHOLD_PX = 4;
 
 export function RoomBoardCanvas({
+  noteSearch,
   movePreviews,
   rollbackRevision = 0,
   moveHistory,
@@ -1834,6 +1862,96 @@ export function RoomBoardCanvas({
         ? (decisionPlacement ?? DEFAULT_DECIDED_NOTE_PLACEMENT)
         : undefined,
   });
+  // 付箋の検索。全員の板に出ている付箋の本文と、グループの名前だけを見る。
+  const searchOpen = noteSearch?.open === true;
+  const searchOrigin = isIdeaValueFeasibilityMapVisible
+    ? ideaMapWorldPlane
+    : { x: 0, y: 0 };
+  const searchTargets: NoteSearchTarget[] = searchOpen
+    ? [
+        ...(isIdeaValueFeasibilityMapVisible ? [] : renderGroups)
+          .filter((group) => group.name !== "")
+          .map((group) => ({
+            id: group.id,
+            text: group.name,
+            // 名前の札は枠の上に出る。
+            bounds: {
+              x: group.x,
+              y: group.y - GROUP_NAME_HEIGHT,
+              width: group.width,
+              height: group.height + GROUP_NAME_HEIGHT,
+            },
+          })),
+        ...voteBadgeNotes
+          .filter((note) => note.visibility === "shared")
+          .map((note) => {
+            const size = boardNoteSize(
+              note,
+              isIdeaValueFeasibilityMapVisible ? "sticky" : noteStyle,
+            );
+            return {
+              id: note.id,
+              text: note.content,
+              // マップの付箋の位置はマップ面の左上から測っている。
+              bounds: {
+                x: note.x + searchOrigin.x,
+                y: note.y + searchOrigin.y,
+                width: size.width,
+                height: isIdeaValueFeasibilityMapVisible
+                  ? Math.min(IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT, size.height)
+                  : size.height,
+              },
+            };
+          }),
+        ...notes
+          .filter(
+            (note) =>
+              note.visibility === "shared" && hiddenNoteIds.has(note.id),
+          )
+          .map((note) => ({ id: note.id, text: note.content, bounds: null })),
+      ]
+    : NO_SEARCH_TARGETS;
+  const search = useNoteSearch({
+    open: searchOpen,
+    targets: searchTargets,
+    boardKey:
+      phase.kind === "step" ? `${phase.phase}-${phase.step}` : phase.kind,
+    liveCamera,
+    onFit: (bounds) => noteSearch?.onFit(bounds) ?? null,
+    onMove: (next) => noteSearch?.onMove(next) ?? false,
+    onJump: noteSearch?.onJump,
+    onReveal: (noteId) =>
+      setCollapsedBranches(
+        (current) =>
+          new Set(
+            [...current].filter(
+              (id) => !descendantsOf(branches, id).includes(noteId),
+            ),
+          ),
+      ),
+    onActiveChange: noteSearch?.onActiveChange,
+  });
+  // 当たりがある間だけ、当たりでない付箋とグループを薄くする。
+  const searchHitIds =
+    search.hits.length > 0 ? new Set(search.hits.map((hit) => hit.id)) : null;
+  // 名前が当たったグループの付箋は、グループごと見せる。
+  const searchLitNoteIds =
+    searchHitIds &&
+    new Set([
+      ...searchHitIds,
+      ...renderGroups
+        .filter((frame) => searchHitIds.has(frame.id))
+        .flatMap(
+          (frame) =>
+            groups.find((group) => group.id === frame.persistentGroupId)
+              ?.noteIds ?? [],
+        ),
+    ]);
+  const returnFromSearch = () => {
+    search.returnHome();
+    // 押したボタンは消えるので、盤面のキー操作を続けて受ける。
+    boardScrollerRef.current?.focus({ preventScroll: true });
+  };
   const isIdeaMapWorkspaceStep =
     isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   // マップの広さはズームと同じく「どこまで見えるか」の操作なので、左下のズームの隣に置く。
@@ -2383,6 +2501,7 @@ export function RoomBoardCanvas({
         }
         bodyFontSize={ideaMapNoteBodyFontSize}
         noteStyle={noteStyle}
+        searchTerms={searchHitIds?.has(note.id) ? search.terms : undefined}
         isOwnDrag={
           draggingNoteId === note.id || localDraggingNoteId === note.id
         }
@@ -2572,7 +2691,14 @@ export function RoomBoardCanvas({
           reactionControls={reactionControls}
           moveHistory={isPhoneBoard ? undefined : moveHistory}
           showNavigationControls={!isPhoneBoard}
-          showZoomBar={!showsBoardMap}
+          showZoomBar={!showsBoardMap && !searchOpen}
+          onSearchOpen={
+            noteSearch
+              ? stableHandlers("onNoteSearchOpen", () =>
+                  noteSearch.onOpenChange(true),
+                )
+              : undefined
+          }
           compactTools={
             isPhoneBoard && (phase.kind === "free" || showCommentTool)
           }
@@ -2609,6 +2735,24 @@ export function RoomBoardCanvas({
       )}
     </LiveCameraView>
   );
+
+  const noteSearchBar =
+    searchOpen && noteSearch ? (
+      <NoteSearchBar
+        phone={isPhoneBoard}
+        position={search.position}
+        count={search.count}
+        currentText={search.currentText}
+        onSearch={search.search}
+        onStep={search.step}
+        onClose={() => {
+          noteSearch.onOpenChange(false);
+          // 閉じた後も、盤面のキー操作を続けて受ける。
+          boardScrollerRef.current?.focus({ preventScroll: true });
+        }}
+        onKeyboardChange={search.refit}
+      />
+    ) : null;
 
   function renderPositionedNote(note: Note) {
     // 手元から人が置いた付箋は、場所が届く前から離した場所にそのまま出す。
@@ -2687,13 +2831,21 @@ export function RoomBoardCanvas({
       noteComments !== undefined && note.visibility === "shared";
     const commentCount = commentable ? (note.comments?.length ?? 0) : 0;
     const commentOpen = commentable && noteComments.openNoteId === note.id;
+    const isSearchCurrent = search.currentId === note.id;
+    const searchTone =
+      searchLitNoteIds?.has(note.id) === false ? "opacity-25" : "";
     return (
       <Fragment key={note.id}>
         <div
           data-branch-host={showGrowHandle ? "" : undefined}
           // スマホ縦の長押しで、押した付箋を見分ける（案 B）。
           data-board-note-id={note.id}
-          className={`isolate pointer-events-auto absolute ${positionTransition}`}
+          className={`isolate pointer-events-auto absolute ${positionTransition} ${searchTone} ${
+            isSearchCurrent
+              ? "outline-4 outline-offset-4 outline-state-focus outline-solid"
+              : ""
+          }`}
+          data-search-current={isSearchCurrent || undefined}
           data-testid={
             isIdeaValueFeasibilityMapVisible
               ? `idea-value-feasibility-map-note-${note.id}`
@@ -2714,7 +2866,10 @@ export function RoomBoardCanvas({
             ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
             zIndex: isTemporarilyFront
               ? TEMPORARY_FRONT_Z_INDEX
-              : noteStackZIndex(note),
+              : // 見ている当たりは、重なった付箋の下に隠さない。
+                isSearchCurrent
+                ? SEARCH_CURRENT_Z_INDEX
+                : noteStackZIndex(note),
           }}
         >
           {renderNoteCard(note, undefined, 1, isAdoptTarget)}
@@ -2874,7 +3029,7 @@ export function RoomBoardCanvas({
           <div
             ref={voteBadgeHostRef(note.id)}
             data-testid={`board-vote-badge-${note.id}`}
-            className={`pointer-events-none absolute ${positionTransition}`}
+            className={`pointer-events-none absolute ${positionTransition} ${searchTone}`}
             style={{
               ...position,
               ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
@@ -2888,7 +3043,7 @@ export function RoomBoardCanvas({
           // コメントの件数の印と、開いた中身の置き場。票の札と同じく、付箋と同じ位置・動きで前の層に置く。
           <div
             data-testid={`board-note-comments-${note.id}`}
-            className={`pointer-events-none absolute ${positionTransition}`}
+            className={`pointer-events-none absolute ${positionTransition} ${searchTone}`}
             style={{
               ...position,
               ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
@@ -3028,6 +3183,7 @@ export function RoomBoardCanvas({
           className={`pointer-events-none absolute bottom-3 left-3 z-40 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2 ${isAdditionalWritingStep ? styles.additionalWritingTools : ""}`}
           data-testid="board-tools-hud"
           data-board-fit-edge="bottom"
+          data-yields-to-note-search=""
           hidden={
             isAdditionalWritingStep ||
             (isPersonalNoteEntryPhase && !writingCollapsed)
@@ -3046,6 +3202,9 @@ export function RoomBoardCanvas({
                 {mapSizeControls}
               </div>
             ) : null}
+            {!isPhoneBoard && search.canReturn ? (
+              <NoteSearchReturnButton onClick={returnFromSearch} />
+            ) : null}
             <span aria-live="polite" className="sr-only">
               {selectionIds.length > 0
                 ? canvasMessages("selectedNotes", {
@@ -3054,7 +3213,28 @@ export function RoomBoardCanvas({
                 : ""}
             </span>
           </div>
+          {!isPhoneBoard ? noteSearchBar : null}
         </div>
+        {isPhoneBoard && noteSearchBar ? (
+          // 使える広さを測るときに、下の占有（キーボードの高さを含む）に数える。
+          <div
+            // 押せる箱として数えられるのは中の欄だけにする（包みが押せると、中の欄が数えられない）。
+            className="pointer-events-none contents"
+            data-board-fit-edge="bottom"
+          >
+            {noteSearchBar}
+            {/* 画面の下を検索の欄だけにする。書きかけと、高さから決まるほかの欄の場所を保つため、外さずに隠す。 */}
+            <style>{"[data-yields-to-note-search]{visibility:hidden}"}</style>
+          </div>
+        ) : null}
+        {isPhoneBoard && noteSearch?.getPhoneArea && !searchOpen ? (
+          <PhoneNoteSearchControls
+            camera={camera}
+            getArea={noteSearch.getPhoneArea}
+            onOpen={() => noteSearch.onOpenChange(true)}
+            onReturn={search.canReturn ? returnFromSearch : undefined}
+          />
+        ) : null}
         {showsBoardMap ? (
           <div
             // 右の欄（PRD・画面の指示）を開いている間は、欄の左に寄せる。
@@ -3607,6 +3787,22 @@ export function RoomBoardCanvas({
                       !boardInteractionBlocked && permissions.canGroupNote
                     }
                     locked={groupsLocked}
+                    searchState={
+                      searchHitIds === null
+                        ? undefined
+                        : search.currentId === rg.id
+                          ? "current"
+                          : searchHitIds.has(rg.id) ||
+                              groups.some(
+                                (group) =>
+                                  group.id === rg.persistentGroupId &&
+                                  group.noteIds.some((id) =>
+                                    searchHitIds.has(id),
+                                  ),
+                              )
+                            ? undefined
+                            : "dimmed"
+                    }
                     onUpdateName={handleUpdateName}
                   />
                 );
@@ -4044,8 +4240,10 @@ export function RoomBoardCanvas({
           <div
             ref={bottomHudRef}
             data-board-fit-edge="bottom"
+            data-yields-to-note-search=""
+            // 左下に検索の欄・「元の場所」が伸びている間は、その段の上へ逃がす。
             // 右下の地図があるときは、地図の左までに収める（右の欄の間は欄と地図の左）。
-            className={`pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] ${askActions && showsBoardMap ? "min-[640px]:max-[1099px]:pl-[5.5rem]" : "min-[640px]:max-[1099px]:pl-[256px]"} ${askActions ? "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[5.5rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[15rem]"} ${showsBoardMap ? "min-[640px]:pr-[16rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[45rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem]"}`}
+            className={`pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:[body:has([data-testid=note-search-bar],[data-testid=note-search-return])_&]:bottom-[5.25rem] ${askActions && showsBoardMap ? "min-[640px]:max-[1099px]:pl-[5.5rem]" : "min-[640px]:max-[1179px]:pl-[304px]"} ${askActions ? "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[5.5rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[304px]"} ${showsBoardMap ? "min-[640px]:pr-[16rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[45rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem]"}`}
           >
             {freeFollowControl}
             {shapeToolActive ? (
@@ -4162,6 +4360,7 @@ export function RoomBoardCanvas({
                     }
                   : undefined
               }
+              data-yields-to-note-search=""
               // 2軸マップの全体表示では、右のマイ付箋の欄の下へマップを入れない。
               // スマホ縦の下のシートは、全体表示と「出す」の置き先から下の占有として除く。
               data-board-fit-edge={

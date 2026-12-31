@@ -692,6 +692,25 @@ export function RoomBoard({
       ? `${roomState.phase.phase}-${roomState.phase.step}`
       : roomState.phase.kind;
 
+  // 付箋の検索。動くのは自分の画面だけなので、自分が発表者でも、検索で動いた視点は
+  // 元の場所へ戻る・自分で盤面を動かすまで聞く人へ送らない。
+  const [noteSearchOpen, setNoteSearchOpen] = useState(false);
+  const [noteSearchActive, setNoteSearchActive] = useState(false);
+  // 描き直しを待たずに送信を止められるよう、同じ値を ref でも持つ。
+  const noteSearchActiveRef = useRef(false);
+  const holdPresenterView = useCallback((active: boolean) => {
+    noteSearchActiveRef.current = active;
+    setNoteSearchActive(active);
+  }, []);
+  const noteSearchPhaseRef = useRef(phaseKey);
+  useEffect(() => {
+    if (noteSearchPhaseRef.current === phaseKey) return;
+    noteSearchPhaseRef.current = phaseKey;
+    setNoteSearchOpen(false);
+    // 書くステップでは検索ごと外れ、終わったことが届かない。
+    holdPresenterView(false);
+  }, [phaseKey, holdPresenterView]);
+
   const shouldFollowPresenterView = presenterFollow.follows;
   // スマホ縦の 2 軸マップの共有は、発表者の視点の代わりに出た付箋へ寄る（案 B）。
   // 寄るのをやめた後は「発表に戻る」で戻れるよう、同じフォローの状態で持つ。
@@ -723,6 +742,10 @@ export function RoomBoard({
 
   const isCurrentUserPresenter =
     activePresenterId !== null && activePresenterId === currentUserId;
+  // 番が来る前に探して残した「元の場所」は、自分の発表の視点を止めない。
+  useEffect(() => {
+    if (isCurrentUserPresenter) holdPresenterView(false);
+  }, [isCurrentUserPresenter, holdPresenterView]);
 
   const remotePresenterView =
     activePresenterId !== null &&
@@ -2474,6 +2497,7 @@ export function RoomBoard({
         onZoomOut={boardInteractions.onZoomOut}
         onResetZoom={boardInteractions.onResetZoom}
         onFitAll={fitAllFromMap}
+        onSearchOpen={() => setNoteSearchOpen(true)}
       />
     ) : undefined;
   const imageBoard = freeBoardPhase
@@ -2863,6 +2887,7 @@ export function RoomBoard({
       !isCurrentUserPresenter ||
       connectionStatus !== "open" ||
       !shouldFollowPresenterView ||
+      noteSearchActive ||
       isIdeaMapViewportStep(roomState.phase) ||
       !roomState.members.some((member) => member.userId === currentUserId)
     ) {
@@ -2878,7 +2903,7 @@ export function RoomBoard({
     let publishedSize: { width: number; height: number } | null = null;
 
     const publishView = (): void => {
-      if (disposed) return;
+      if (disposed || noteSearchActiveRef.current) return;
 
       const rect = viewport.getBoundingClientRect();
 
@@ -2948,6 +2973,7 @@ export function RoomBoard({
     connectionStatus,
     shouldFollowPresenterView,
     connectedUserKey,
+    noteSearchActive,
     roomState.phase,
     roomState.members,
     currentUserId,
@@ -3414,6 +3440,15 @@ export function RoomBoard({
                   : undefined
               }
               onManualPanStart={() => setIsFollowingPresenterView(false)}
+              noteSearch={{
+                open: noteSearchOpen,
+                onOpenChange: setNoteSearchOpen,
+                onActiveChange: holdPresenterView,
+                onJump: () => {
+                  if (displayPresenterId !== currentUserId)
+                    setIsFollowingPresenterView(false);
+                },
+              }}
               pendingVoteOperations={notes.pendingVoteOperations}
               voteFeedback={notes.voteFeedback}
               onAddPrivateNote={handleAddPrivateNote}

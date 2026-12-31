@@ -10,6 +10,8 @@ export type NoteGroupCardProps = {
   canGroupNote: boolean;
   /** グループを変えない間。細い実線を出し、名前に錠を付ける。 */
   locked?: boolean;
+  /** 検索中の見せ方。見ている当たりは枠で囲み、当たりでないグループは薄くする。 */
+  searchState?: "current" | "dimmed";
   onUpdateName: (name: string) => void;
 };
 
@@ -26,6 +28,7 @@ export function NoteGroupCard({
   name,
   canGroupNote,
   locked = false,
+  searchState,
   onUpdateName,
 }: NoteGroupCardProps) {
   const [isEditing, setIsEditing] = useState(false);
@@ -79,7 +82,8 @@ export function NoteGroupCard({
       data-canvas-background="true"
       data-locked={locked ? "true" : undefined}
       // 線は引かず、グループの色の薄い地だけでまとまりを見せる。線は固定した印にだけ使う。
-      className="pointer-events-none absolute rounded-[20px] border-[1.5px] border-transparent bg-[hsl(var(--group-hue)_70%_45%/0.1)] transition-all duration-200 ease-out data-[locked=true]:border-[hsl(var(--group-hue)_55%_45%/0.55)] motion-reduce:transition-none"
+      className="pointer-events-none absolute rounded-[20px] border-[1.5px] border-transparent bg-[hsl(var(--group-hue)_70%_45%/0.1)] transition-all duration-200 ease-out data-[locked=true]:border-[hsl(var(--group-hue)_55%_45%/0.55)] data-[search=dimmed]:opacity-25 data-[search=current]:outline-4 data-[search=current]:outline-offset-4 data-[search=current]:outline-state-focus data-[search=current]:outline-solid motion-reduce:transition-none"
+      data-search={searchState}
       style={{
         left: group.x,
         top: group.y,

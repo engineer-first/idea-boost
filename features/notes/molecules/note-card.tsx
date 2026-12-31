@@ -10,6 +10,7 @@ import { useLocale, useTranslations } from "next-intl";
 // 選択集合は親、本文編集は付箋が所有する。clickはpointerupで確定し、
 // drag・Shift・工程コマンドと単一対象の編集を分ける。
 import {
+  Fragment,
   type ReactNode,
   type RefObject,
   useCallback,
@@ -44,6 +45,7 @@ import {
   type DecidedNotePlacement,
 } from "../logic/decided-note-placement";
 import { playNoteArrival } from "../logic/note-arrival";
+import { searchRanges } from "../logic/note-search";
 import type { Note } from "../logic/notes-reducer";
 import { type DecideHintKind, StickyNote } from "./sticky-note";
 
@@ -71,6 +73,29 @@ const VOTE_BADGE_POSITION_CLASS = "-right-2 -bottom-5";
 const VOTE_BADGE_RAISED_CLASS =
   "[filter:drop-shadow(0_0_1.5px_var(--background))_drop-shadow(0_0_1.5px_var(--background))_drop-shadow(0_2px_4px_rgb(15_23_42/0.3))]";
 
+function SearchMarks({
+  text,
+  terms,
+}: {
+  text: string;
+  terms: readonly string[];
+}) {
+  const ranges = searchRanges(text, terms) ?? [];
+  return (
+    <>
+      {ranges.map(({ start, end }, index) => (
+        <Fragment key={start}>
+          {text.slice(ranges[index - 1]?.end ?? 0, start)}
+          <mark className="rounded-[3px] bg-background/85 text-transparent">
+            {text.slice(start, end)}
+          </mark>
+        </Fragment>
+      ))}
+      {text.slice(ranges.at(-1)?.end ?? 0)}
+    </>
+  );
+}
+
 export type NoteCardProps = {
   note: Note;
   // 自分自身が現在ドラッグ中かどうか。trueの間は影を深くして「持ち上げた」見た目にする。
@@ -95,6 +120,8 @@ export type NoteCardProps = {
   bodyFontSize?: number;
   /** 盤面の付箋の形。ふきだし型は本文の長さで幅が変わる。 */
   noteStyle?: NoteStyle;
+  /** 検索で当たった言葉。本文の当たった所の後ろを明るくする。 */
+  searchTerms?: readonly string[];
   interactionTool?: "select" | "hand" | "pen" | "text" | "shape";
   isMultiSelected?: boolean;
   isDecided?: boolean;
@@ -404,6 +431,7 @@ export function NoteCard({
   maxDisplayHeight = Number.POSITIVE_INFINITY,
   bodyFontSize,
   noteStyle = "sticky",
+  searchTerms,
   interactionTool = "select",
   isMultiSelected = false,
   isDecided = false,
@@ -1784,6 +1812,28 @@ export function NoteCard({
             {t("excluded")}
           </span>
         ) : null}
+        {searchTerms && !isEditing ? (
+          // 本文は入力欄に出ているので、同じ折り返しの透明な文字を後ろに敷いて、当たった所だけ塗る。
+          <p
+            aria-hidden="true"
+            data-testid="note-search-marks"
+            className={`pointer-events-none absolute inset-x-0 top-0 overflow-hidden whitespace-pre-wrap break-words pt-2 text-transparent ${
+              bubbleSize ? "px-3 font-bold [word-break:break-all]" : "px-2"
+            }`}
+            style={
+              clampedBodyLines === null
+                ? textStyle
+                : {
+                    ...textStyle,
+                    display: "-webkit-box",
+                    WebkitBoxOrient: "vertical",
+                    WebkitLineClamp: clampedBodyLines,
+                  }
+            }
+          >
+            <SearchMarks text={localContent} terms={searchTerms} />
+          </p>
+        ) : null}
         <textarea
           ref={textareaRef}
           value={localContent}
@@ -1936,7 +1986,7 @@ export function NoteCard({
             isKeyTargetArmed ? "caret-transparent" : ""
           } ${
             clampedBodyLines === null ? "text-foreground" : "text-transparent"
-          }`}
+          } ${searchTerms ? "relative" : ""}`}
           style={textStyle}
           placeholder={isPrivateReading ? undefined : t("placeholder")}
           // マイ付箋の読み取り中は placeholder を出さないので、名前が無い欄に
