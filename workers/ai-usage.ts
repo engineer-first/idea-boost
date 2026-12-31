@@ -8,6 +8,7 @@ export const FREE_NEURONS_PER_DAY = 10_000;
 // 100 万トークンあたりの neurons。https://developers.cloudflare.com/workers-ai/platform/pricing/
 const PRICES: Record<string, { input: number; output: number }> = {
   "@cf/qwen/qwen3.8-27b": { input: 40_909, output: 290_909 },
+  "@cf/google/gemma-4-26b-a4b-it": { input: 9_091, output: 27_273 },
 };
 
 const UsageSchema = z.object({

@@ -549,6 +549,7 @@ export function applyMemberServerMessage(
     case "outcome-graph:changed":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "note:search-near:result":
     case "ai-seat:joined":
     case "ai-seat:left":
     case "error":
@@ -671,6 +672,7 @@ export function applyVotingCompletionServerMessage(
     case "outcome-graph:changed":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "note:search-near:result":
     case "ai-seat:joined":
     case "ai-seat:left":
     case "error":
@@ -797,6 +799,7 @@ export function applyDecisionServerMessage(
     case "outcome-graph:changed":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "note:search-near:result":
     case "ai-seat:joined":
     case "ai-seat:left":
     case "error":
@@ -919,6 +922,7 @@ export function applyPhaseServerMessage(
     case "outcome-graph:changed":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "note:search-near:result":
     case "ai-seat:joined":
     case "ai-seat:left":
     case "error":

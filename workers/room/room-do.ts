@@ -258,6 +258,11 @@ import {
   releaseConnectionMoves,
   syncMovePresence,
 } from "./move-operations";
+import {
+  generateNearNotes,
+  NearNoteSearchService,
+  nearNoteSearchHandlers,
+} from "./near-note-search";
 import { noteCommentHandlers } from "./note-comments";
 import { noteHandlers } from "./note-handlers";
 import { noteStyleHandlers } from "./note-style";
@@ -391,6 +396,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...decisionHandlers,
   ...groupHandlers,
   ...autoGroupingHandlers,
+  ...nearNoteSearchHandlers,
   ...groupArrangeHandlers,
   ...demoNoteHandlers,
   ...demoRoomHandlers,
@@ -491,6 +497,7 @@ const OUTCOME_PRESERVE_FAILED = {
 export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
   private readonly autoGrouping: AutoGroupingService;
+  private readonly nearNoteSearch: NearNoteSearchService;
   private readonly recipeConsult: RecipeConsultService;
   private readonly stitchPrompt: StitchPromptService;
   private readonly writingInterviews: WritingInterviewService;
@@ -571,6 +578,14 @@ export class RoomDO extends DurableObject {
       waitUntil: (promise) => this.ctx.waitUntil(promise),
       onApplied: () =>
         this.ctx.waitUntil(this.preserveSharedOutcome().catch(() => {})),
+    });
+    this.nearNoteSearch = new NearNoteSearchService({
+      sql: this.sql,
+      // AI_FEATURES=disabled の環境では付箋の本文も探した言葉も AI に渡さない。
+      generate: settings.aiFeatures
+        ? (request) => generateNearNotes(ai(), request)
+        : null,
+      waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
     this.recipeConsult = new RecipeConsultService({
       storage: ctx.storage,
@@ -1564,6 +1579,7 @@ export class RoomDO extends DurableObject {
         // writing_interviews の元の表（写した後も行が残っている）。
         "perspective_questions",
         "auto_groupings",
+        "near_note_searches",
         "ai_requests",
         "ai_listeners",
         "board_strokes",
@@ -2965,6 +2981,15 @@ export class RoomDO extends DurableObject {
           // 通信不明では変更を拒否し、WSを維持して再試行できるようにする。
         }
         if (!allowed) {
+          // 検索は何も変えないので、断ったことを帯で知らせず「見つからない」にする。
+          if (message.type === "note:search-near") {
+            this.broadcaster.sendTo(ws, {
+              type: "note:search-near:result",
+              requestId: message.requestId,
+              noteIds: [],
+            });
+            return;
+          }
           this.broadcaster.sendTo(ws, {
             type: "error",
             code: "forbidden",
@@ -3281,6 +3306,7 @@ export class RoomDO extends DurableObject {
       operationId,
       broadcaster: this.broadcaster,
       autoGrouping: this.autoGrouping,
+      nearNoteSearch: this.nearNoteSearch,
       recipeConsult: this.recipeConsult,
       stitchPrompt: this.stitchPrompt,
       aiRequests: this.aiRequests,

@@ -165,6 +165,7 @@ export function applyServerMessage(
     case "outcome-graph:changed":
     case "group:auto:state":
     case "group:auto:proposal":
+    case "note:search-near:result":
     case "ai-seat:joined":
     case "ai-seat:left":
     case "shape:added":

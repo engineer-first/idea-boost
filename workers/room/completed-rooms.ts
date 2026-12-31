@@ -575,6 +575,7 @@ export class CompletedRoomStorage {
           "outcome_graph_anchors",
           "outcome_graph_cards",
           "auto_groupings",
+          "near_note_searches",
           // 成果から続けたルームの受付と、続きのルームが持つ決定の写し（ADR 0044）。
           "outcome_continuation",
           "room_continuation",

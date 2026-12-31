@@ -1948,6 +1948,42 @@ describe("AI でグループ分け", () => {
     ).toBe(false);
   });
 
+  it("意味の近い付箋の検索は、打った言葉だけを受け、付箋の文や宛先を受けない", () => {
+    const ask = { type: "note:search-near", requestId: OP, query: " 電源 " };
+    expect(ClientMessageSchema.parse(ask)).toEqual({ ...ask, query: "電源" });
+    for (const extra of [
+      { query: " " },
+      { query: "あ".repeat(51) },
+      { requestId: "not-a-guid" },
+      { notes: ["ほかの人の付箋"] },
+      { userId: OP },
+      { phase: 2 },
+    ])
+      expect(ClientMessageSchema.safeParse({ ...ask, ...extra }).success).toBe(
+        false,
+      );
+  });
+
+  it("意味の近い付箋の結果は、付箋の ID 3 つまでだけを持ち、本文・書いた人・枚数を持たない", () => {
+    const result = {
+      type: "note:search-near:result",
+      requestId: OP,
+      noteIds: [OP],
+    };
+    expect(ServerMessageSchema.safeParse(result).success).toBe(true);
+    for (const extra of [
+      { noteIds: [OP, OP, OP, OP] },
+      { noteIds: ["電源が遠い"] },
+      { notes: [{ id: OP, content: "電源が遠い" }] },
+      { authorId: OP },
+      { hiddenCount: 2 },
+      { reason: "limit" },
+    ])
+      expect(
+        ServerMessageSchema.safeParse({ ...result, ...extra }).success,
+      ).toBe(false);
+  });
+
   it("案を見る要求は操作 ID と版だけを受け入れる", () => {
     expect(
       ClientMessageSchema.safeParse({

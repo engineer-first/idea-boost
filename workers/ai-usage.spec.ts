@@ -56,6 +56,19 @@ describe("ほかの AI 機能が使った量", () => {
     expect(await counted()).toBe(70);
   });
 
+  it("付箋の検索のモデルは、1 日分でなく使った量だけを数える", async () => {
+    const { call, settled } = setup(() =>
+      Promise.resolve({
+        choices: [],
+        usage: { prompt_tokens: 1000, completion_tokens: 100 },
+      }),
+    );
+    await call("@cf/google/gemma-4-26b-a4b-it");
+    await settled();
+    // 1000 × 0.009091 + 100 × 0.027273 = 11.8183
+    expect(await counted()).toBe(12);
+  });
+
   it.each([
     ["失敗", () => Promise.reject(new Error("3040"))],
     ["使った量の無い返事", () => Promise.resolve({ response: "{}" })],

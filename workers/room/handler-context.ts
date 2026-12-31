@@ -8,6 +8,7 @@ import type {
 import type { AiRequestService } from "./ai-requests";
 import type { AutoGroupingService } from "./auto-grouping";
 import type { RoomBroadcaster } from "./broadcast";
+import type { NearNoteSearchService } from "./near-note-search";
 import type { RecipeConsultService } from "./recipe-consult";
 import type { StitchPromptService } from "./stitch-prompt";
 
@@ -34,6 +35,8 @@ export type HandlerCtx = {
   refreshSnapshots: () => void;
   // 整理のステップの「AI でグループ分け」。計算の重複を防ぐため RoomDO に1つだけ持つ。
   autoGrouping?: AutoGroupingService;
+  // 言葉で当たらない検索の、意味の近い付箋。結果の控えを使い回すため RoomDO に1つだけ持つ。
+  nearNoteSearch?: NearNoteSearchService;
   // 開始待ちの「AI に流れを相談」。返事待ちの重複を防ぐため RoomDO に1つだけ持つ。
   recipeConsult?: RecipeConsultService;
   // 続きのルームの「依頼文の雛形」の下書きと例。例の返事待ちの重複を防ぐため RoomDO に1つだけ持つ。

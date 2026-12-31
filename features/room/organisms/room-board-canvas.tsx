@@ -399,6 +399,10 @@ export type BoardNoteSearch = {
   onJump?: () => void;
   onFit: (bounds: CanvasBounds) => CanvasCamera | null;
   onMove: (camera: CanvasCamera) => boolean;
+  /** 言葉で当たらないとき、意味の近い付箋の id を近い順に返す。AI を使わない環境では無い。 */
+  onFindNear?: (query: string) => Promise<readonly string[]>;
+  /** 発表者の視点を追っている。 */
+  followsPresenter?: boolean;
   /** スマホ縦で、盤面の部品に隠れずに見えている範囲。 */
   getPhoneArea?: () => ScreenArea | null;
 };
@@ -1930,6 +1934,8 @@ export function RoomBoardCanvas({
           ),
       ),
     onActiveChange: noteSearch?.onActiveChange,
+    onFindNear: noteSearch?.onFindNear,
+    followsPresenter: noteSearch?.followsPresenter,
   });
   // 当たりがある間だけ、当たりでない付箋とグループを薄くする。
   const searchHitIds =
@@ -2742,6 +2748,8 @@ export function RoomBoardCanvas({
         phone={isPhoneBoard}
         position={search.position}
         count={search.count}
+        near={search.near}
+        seeking={search.seeking}
         currentText={search.currentText}
         onSearch={search.search}
         onStep={search.step}

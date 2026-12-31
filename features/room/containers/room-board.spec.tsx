@@ -1081,6 +1081,43 @@ describe("発表と付箋の検索", () => {
     view.unmount();
   });
 
+  it.each([
+    ["意味の近い付箋を頼む", true],
+    ["AI を使わない環境では頼まない", false],
+  ])("言葉で当たらないとき、%s", async (_, aiFeatures) => {
+    const { view, socket } = connect({
+      phase: buildPhaseStep(2, 1),
+      aiFeatures,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "付箋を探す" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "付箋を探す" }), {
+      target: { value: "椅子" },
+    });
+    const asked = () =>
+      socket.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:search-near");
+    if (aiFeatures) {
+      await waitFor(() => expect(asked()).toHaveLength(1));
+      expect(asked()[0].query).toBe("椅子");
+      expect(screen.getByTestId("note-search-seeking")).toBeInTheDocument();
+      act(() =>
+        socket.simulateServerMessage({
+          type: "note:search-near:result",
+          requestId: asked()[0].requestId,
+          noteIds: [farNote.id],
+        }),
+      );
+      expect(await screen.findByText("近い付箋")).toBeInTheDocument();
+      expect(screen.getByText("1/1")).toBeInTheDocument();
+    } else {
+      expect(await screen.findByText("なし")).toBeInTheDocument();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+      expect(asked()).toEqual([]);
+    }
+    view.unmount();
+  });
+
   it("探したまま書くステップへ進んでも、次の自分の発表では視点を送る", async () => {
     const { view, socket } = connect({ phase: buildPhaseStep(4, 1) });
     await searchAndClose();
