@@ -74,7 +74,6 @@ import {
 } from "@/features/feedback";
 import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { MovePreviewStore, Note } from "@/features/notes";
-import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { isBoardAdvanceBlocked } from "../logic/advance-notice";
 import { boardCompletionOf } from "../logic/board-completion";
 import { getBoardFitInsets } from "../logic/board-fit-insets";
@@ -92,14 +91,12 @@ import {
 } from "../logic/idea-value-feasibility-map";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
+import { presenterViewStatusOf } from "../logic/presenter-view-status";
 import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import type { Decision, Member } from "../logic/room-reducer";
 import { notesWorldBounds } from "../logic/screen-area";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
-import {
-  AUTO_GROUP_ENTRANCE_MS,
-  useAutoGroupEntrance,
-} from "../logic/use-auto-group-entrance";
+import { useAutoGroupEntrance } from "../logic/use-auto-group-entrance";
 import { useBoardActivity } from "../logic/use-board-activity";
 import { useBoardAlerts } from "../logic/use-board-alerts";
 import type { BoardFeatureControls } from "../logic/use-board-features";
@@ -136,16 +133,13 @@ import {
   AutoGroupButton,
   type AutoGroupButtonProps,
 } from "../molecules/auto-group-button";
-import autoGroupEntranceStyles from "../molecules/auto-group-entrance.module.css";
 import { BoardAlert } from "../molecules/board-alert";
 import { BoardCharacter } from "../molecules/board-character";
 import { BoardFitAllButton } from "../molecules/board-fit-all-button";
 import { BoardHeading } from "../molecules/board-heading";
+import { BoardStepTools } from "../molecules/board-step-tools";
 import { DayReviewAid } from "../molecules/day-review-aid";
-import {
-  DemoNotesButton,
-  type DemoNotesButtonProps,
-} from "../molecules/demo-notes-button";
+import type { DemoNotesButtonProps } from "../molecules/demo-notes-button";
 import type { FreeBoardPresentationProps } from "../molecules/free-board-session-control";
 import {
   FreeBoardToolOfferActions,
@@ -165,6 +159,7 @@ import { OtherIndustriesAid } from "../molecules/other-industries-aid";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
 import { PhaseTransitionStage } from "../molecules/phase-transition-stage";
+import { PresenterViewStatus } from "../molecules/presenter-view-status";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
@@ -625,81 +620,23 @@ export function RoomBoardView({
   const phaseKey =
     phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby";
 
-  // スマホ縦のステップは、フォロー中の帯を出さない。盤面を自分で動かして外れたときだけ、
-  // 「発表に戻る」を出す（案 B）。フリーボードは今のまま。
-  const isPhoneStepBoard = isPhoneBoardWidth && phase.kind === "step";
-  const presenterViewStatusControl = isPhoneStepBoard ? (
-    !isPresenterViewOwner &&
-    canFollowPresenterView &&
-    !isFollowingPresenterView ? (
-      <button
-        type="button"
-        className="pointer-events-auto h-10 rounded-lg border bg-background px-3 text-sm font-medium shadow-tool hover:bg-muted"
-        onClick={onFollowPresenterView}
-      >
-        {t("returnToPresentation")}
-      </button>
-    ) : null
-  ) : isPresenterViewOwner &&
-    isPresenterViewFollowedByOthers &&
-    presenterViewColor ? (
-    <div
-      role="status"
-      className="pointer-events-auto flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-tool"
-      style={{
-        borderColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-      }}
-    >
-      <span
-        aria-hidden="true"
-        className="size-2 shrink-0 rounded-full"
-        style={{
-          backgroundColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-        }}
-      />
-      <span>{t("followingView")}</span>
-    </div>
-  ) : isFollowingPresenterView &&
-    !isPresenterViewOwner &&
-    presenterViewName &&
-    presenterViewColor ? (
-    <div
-      className="pointer-events-auto flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-tool"
-      style={{
-        borderColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-      }}
-    >
-      <span
-        aria-hidden="true"
-        className="size-2 shrink-0 rounded-full"
-        style={{
-          backgroundColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-        }}
-      />
-      <span className="whitespace-nowrap">
-        {t("followingPresenter", { name: presenterViewName })}
-      </span>
-      <button
-        type="button"
-        className="whitespace-nowrap rounded-lg px-2 py-1 hover:bg-muted"
-        onClick={onUnfollowPresenterView}
-      >
-        {t("stopFollowing")}
-      </button>
-    </div>
-  ) : !isPresenterViewOwner && canFollowPresenterView ? (
-    <button
-      type="button"
-      className="pointer-events-auto rounded-lg border bg-background px-3 py-2 text-sm font-medium shadow-tool hover:bg-muted"
-      style={{
-        borderColor: presenterViewColor
-          ? NOTE_COLOR_STYLES[presenterViewColor].accentColor
-          : undefined,
-      }}
-      onClick={onFollowPresenterView}
-    >
-      {t("followPresenter")}
-    </button>
+  const presenterViewStatus = presenterViewStatusOf({
+    isPhoneStepBoard: isPhoneBoardWidth && phase.kind === "step",
+    isOwner: isPresenterViewOwner,
+    isFollowedByOthers: isPresenterViewFollowedByOthers,
+    canFollow: canFollowPresenterView,
+    isFollowing: isFollowingPresenterView,
+    presenterName: presenterViewName,
+    presenterColor: presenterViewColor,
+  });
+  const presenterViewStatusControl = presenterViewStatus ? (
+    <PresenterViewStatus
+      kind={presenterViewStatus}
+      presenterName={presenterViewName}
+      presenterColor={presenterViewColor}
+      onFollow={onFollowPresenterView}
+      onUnfollow={onUnfollowPresenterView}
+    />
   ) : null;
   // フリーボードは下に書く欄があるので、フォローの帯はその上（盤面の下の列）に積む。
   const bottomPresenterViewStatusControl =
@@ -1309,25 +1246,6 @@ export function RoomBoardView({
   const autoGroupEntrance = useAutoGroupEntrance(
     showsAutoGroup && alerts.stepGuideSettled ? phaseKey : null,
   );
-  const autoGroupControl =
-    autoGrouping && showsAutoGroup ? (
-      // ステップが変わったら付け直し、「AI の学習に使われません」の吹き出しをまた出す。
-      <AutoGroupButton
-        key={phaseKey}
-        {...autoGrouping}
-        connected={
-          autoGrouping.connected && !isDisconnected && !boardInteractionBlocked
-        }
-        introReady={autoGroupEntrance.ready}
-        introDelayMs={autoGroupEntrance.entering ? AUTO_GROUP_ENTRANCE_MS : 0}
-      />
-    ) : null;
-  const demoNotesControl = demoNotes ? (
-    <DemoNotesButton
-      {...demoNotes}
-      disabled={demoNotes.disabled || isDisconnected || boardInteractionBlocked}
-    />
-  ) : null;
   // フリーボードは下の書く欄の邪魔をしないよう、左の道具欄に置き、押すと案のカードを横に開く。
   const freeAiTool =
     autoGrouping &&
@@ -1348,21 +1266,8 @@ export function RoomBoardView({
           />
         )
       : undefined;
-  const progressBarControls =
-    autoGroupControl !== null || demoNotesControl !== null ? (
-      // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
-      // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
-      <div
-        // ボタンが 1 つだけのスマホ縦では、付箋を広く見せるため、白い枠を外してボタンだけを浮かせる。
-        className={`pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch ${demoNotesControl === null ? "max-[639px]:min-h-0 max-[639px]:rounded-lg max-[639px]:border-0 max-[639px]:p-0" : ""} ${autoGroupEntrance.entering ? autoGroupEntranceStyles.entrance : ""}`}
-        data-entering={autoGroupEntrance.entering || undefined}
-      >
-        {demoNotesControl}
-        {autoGroupControl}
-      </div>
-    ) : null;
-  const showPhaseLoopHud =
-    !isIdeaMapWorkspaceStep || progressBarControls !== null;
+  const showsStepTools = showsAutoGroup || demoNotes !== undefined;
+  const showPhaseLoopHud = !isIdeaMapWorkspaceStep || showsStepTools;
 
   const {
     boardRootRef,
@@ -2203,7 +2108,7 @@ export function RoomBoardView({
                   // 上へ逃がすと左の道具の列と同じ高さになるので、道具の列の幅だけ左を空ける。
                   // 広い画面でも、左下に検索の欄・「元の場所」が伸びている間は、その段の上へ逃がす。
                   // スマホ縦の「AI でグループ分け」は、付箋に重ねないよう左下のコメントと同じ段に置く。
-                  className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${autoGroupControl !== null ? "max-[639px]:px-[3.25rem]" : isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${bottomPresenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem] min-[1279px]:[body:has([data-testid=note-search-bar],[data-testid=note-search-return])_&]:bottom-[5.25rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
+                  className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${showsAutoGroup ? "max-[639px]:px-[3.25rem]" : isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${bottomPresenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem] min-[1279px]:[body:has([data-testid=note-search-bar],[data-testid=note-search-return])_&]:bottom-[5.25rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
                   data-testid={
                     showPhaseLoopHud ? "phase-loop-hud" : "presenter-view-hud"
                   }
@@ -2214,7 +2119,15 @@ export function RoomBoardView({
                   <div className="pointer-events-auto flex min-w-0 flex-wrap items-center justify-center gap-2">
                     {bottomPresenterViewStatusControl}
                     {!isIdeaMapWorkspaceStep ? phaseLoopControls : null}
-                    {progressBarControls}
+                    {showsStepTools ? (
+                      <BoardStepTools
+                        phaseKey={phaseKey}
+                        autoGrouping={showsAutoGroup ? autoGrouping : undefined}
+                        autoGroupEntrance={autoGroupEntrance}
+                        demoNotes={demoNotes}
+                        disabled={isDisconnected || boardInteractionBlocked}
+                      />
+                    ) : null}
                   </div>
                 </div>
               ) : null}
