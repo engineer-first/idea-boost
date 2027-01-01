@@ -26,7 +26,6 @@ import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { feedbackTargetOf } from "@/contracts/feedback";
 import {
   boardFlowStepsOf,
-  defaultStepKeyOf,
   type FlowSteps,
   isGroupingLockedStep,
   readFlowSteps,
@@ -88,10 +87,7 @@ import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { FreeBoardRoomContext } from "../logic/free-board-room-context";
-import {
-  type FreeBoardToolOffer,
-  useFreeBoardToolOffer,
-} from "../logic/free-board-tool-offer";
+import { useFreeBoardToolOffer } from "../logic/free-board-tool-offer";
 import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
 import {
   getIdeaMapWorldLayout,
@@ -103,12 +99,12 @@ import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import type { Decision, Member } from "../logic/room-reducer";
 import { notesWorldBounds } from "../logic/screen-area";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
-import { getStepGuideSlides } from "../logic/step-guide-copy";
 import {
   AUTO_GROUP_ENTRANCE_MS,
   useAutoGroupEntrance,
 } from "../logic/use-auto-group-entrance";
 import { useBoardActivity } from "../logic/use-board-activity";
+import { useBoardAlerts } from "../logic/use-board-alerts";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import { useBoardHudLayout } from "../logic/use-board-hud-layout";
@@ -127,7 +123,6 @@ import { useDecisionSmile } from "../logic/use-decision-smile";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
 import { useNoteLongPress } from "../logic/use-note-long-press";
-import { useOwnTurnAlert } from "../logic/use-own-turn-alert";
 import { usePhaseTransition } from "../logic/use-phase-transition";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
@@ -135,8 +130,6 @@ import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
 import { useRootPress } from "../logic/use-root-press";
 import { useSelectedNoteSheet } from "../logic/use-selected-note-sheet";
-import { useSharingGuideWait } from "../logic/use-sharing-guide-wait";
-import { useTimerAlert } from "../logic/use-timer-alert";
 import { useVoteStickers } from "../logic/use-vote-stickers";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
 import { useWritingAidDraft } from "../logic/use-writing-aid-draft";
@@ -156,10 +149,7 @@ import {
   DemoNotesButton,
   type DemoNotesButtonProps,
 } from "../molecules/demo-notes-button";
-import type {
-  FreeBoardPresentationProps,
-  FreeBoardTool,
-} from "../molecules/free-board-session-control";
+import type { FreeBoardPresentationProps } from "../molecules/free-board-session-control";
 import {
   FreeBoardToolOfferActions,
   useFreeBoardToolOfferMessage,
@@ -1199,37 +1189,16 @@ export function RoomBoardView({
         phase.phase,
       ),
   });
-  const timerAlert = useTimerAlert({
+  const alerts = useBoardAlerts({
+    phase,
     timer,
-    serverOffsetMs: timerServerOffsetMs,
-    active:
-      !isDisconnected &&
-      (phase.kind === "step" || phase.kind === "free") &&
-      !outcomePublished,
-  });
-  // ステップガイドは全面を覆うので、開いている間は「あなたの番です！」を待たせ、閉じてから出す。
-  const [settledStepGuideKey, setSettledStepGuideKey] = useState<string | null>(
-    null,
-  );
-  const stepGuideKey = phase.kind === "step" ? defaultStepKeyOf(phase) : null;
-  const stepGuideSettled =
-    stepGuideKey !== null &&
-    (settledStepGuideKey === stepGuideKey ||
-      getStepGuideSlides(stepGuideKey).length === 0);
-  useSharingGuideWait({
-    sharing,
-    active: !isDisconnected && isSharingStep(phase) && !outcomePublished,
-    guideSettled: stepGuideSettled,
-    onChange: onSharingGuide,
-  });
-  const ownTurnAlert = useOwnTurnAlert({
+    timerServerOffsetMs,
     sharing,
     currentUserId,
-    active:
-      !isDisconnected &&
-      isSharingStep(phase) &&
-      !outcomePublished &&
-      stepGuideSettled,
+    isDisconnected,
+    outcomePublished,
+    advanceNoticeShown: shownAdvanceNotice !== null,
+    onSharingGuide,
   });
   // 「次のステップへ」を進められない状態。
   // - 結果ステップ: 決定が確定するまで進めない（サーバーの遷移ゲートと対の
@@ -1280,26 +1249,6 @@ export function RoomBoardView({
   // キャラがふだんのぞいている所。話すときはここから飛び出し、話し終えると戻る。
   const characterPerchRef = useRef<HTMLDivElement>(null);
   const decisionSmile = useDecisionSmile({ phaseKey, decidedNoteId });
-  const [freeToolRequest, setFreeToolRequest] = useState<{
-    tool: FreeBoardTool;
-    key: number;
-  } | null>(null);
-  const takeFreeToolOffer = (offer: FreeBoardToolOffer) => {
-    freeToolOffer.close();
-    if (offer === "write") {
-      // 書く欄は盤面の下の部品の中にあるので、画面から探して書き始められるようにする。
-      document
-        .querySelector<HTMLTextAreaElement>(
-          '[data-testid="free-board-composer"] textarea',
-        )
-        ?.focus();
-      return;
-    }
-    setFreeToolRequest((current) => ({
-      tool: offer,
-      key: (current?.key ?? 0) + 1,
-    }));
-  };
   // 完了できるか。並べ替えたルームは流れの最後のステップで、アイデアの決定が無くても完了できる。
   const completion = boardCompletionOf({
     phase,
@@ -1336,13 +1285,6 @@ export function RoomBoardView({
       ? null
       : (notes.find((note) => note.id === decision.noteId)?.content ??
         t("selectedContent"));
-  // 1 度に出す知らせは 1 枚。重なったら、今から動く人への「あなたの番です！」を出す。
-  // 時間切れの予告の帯は「時間になりました」も伝えるので、同じ知らせを中央に重ねて帯の文を隠さない。
-  const boardAlert = ownTurnAlert
-    ? "yourTurn"
-    : timerAlert === "timeUp" && shownAdvanceNotice !== null
-      ? null
-      : timerAlert;
   // スマホ縦は、決めた後の「確定済み」の帯を出さない。取り消しは付箋のはんこを押す（案 B）。
   // 下の台（選択・決定・除外）も出さない。押すと決め、除外は付箋の長押しで出す。決選投票の付箋選びの間だけ出す。
   const phaseLoopControls =
@@ -1380,7 +1322,7 @@ export function RoomBoardView({
     phase.kind !== "free" &&
     !groupingLocked;
   const autoGroupEntrance = useAutoGroupEntrance(
-    showsAutoGroup && stepGuideSettled ? phaseKey : null,
+    showsAutoGroup && alerts.stepGuideSettled ? phaseKey : null,
   );
   const autoGroupControl =
     autoGrouping && showsAutoGroup ? (
@@ -1748,7 +1690,7 @@ export function RoomBoardView({
                 isRemovingMember={isRemovingMember}
                 isDisconnected={isDisconnected}
                 isPhaseTransitioning={phaseTransition !== null}
-                onStepGuideSettled={setSettledStepGuideKey}
+                onStepGuideSettled={alerts.onStepGuideSettled}
                 connectionStatus={connectionStatus}
                 members={members}
                 aiSeatCount={aiSeatCount}
@@ -1790,7 +1732,7 @@ export function RoomBoardView({
                   phase.kind === "free" ? freePresentation : undefined
                 }
                 freePresentationStatus={freePresentationStatus}
-                freeToolRequest={freeToolRequest}
+                freeToolRequest={freeToolOffer.request}
                 freeGrouping={
                   phase.kind === "free" && boardFeatures
                     ? {
@@ -1839,7 +1781,7 @@ export function RoomBoardView({
                 ? sharingReactionDisplay
                 : null}
               <BoardAlert
-                kind={boardAlert}
+                kind={alerts.kind}
                 isWriting={isPersonalWritingStep(phase)}
               />
               {isAdoptMode && interactionTool === "hand" ? (
@@ -2093,7 +2035,7 @@ export function RoomBoardView({
                           freeToolOfferMessage && freeToolOffer.offer ? (
                             <FreeBoardToolOfferActions
                               offer={freeToolOffer.offer}
-                              onTake={takeFreeToolOffer}
+                              onTake={freeToolOffer.take}
                               onClose={freeToolOffer.close}
                             />
                           ) : undefined
