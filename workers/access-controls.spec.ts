@@ -93,6 +93,72 @@ describe("IP 許可リスト", () => {
     ).toBeNull();
   });
 
+  it("アプリの Worker からの呼び出しでも、接続元が分かるなら許可外は止める", () => {
+    for (const entry of ["edge", "internal"] as const) {
+      expect(
+        rejectDisallowedIp(
+          withIp("https://app.test/home", "192.0.2.1"),
+          allowlisted,
+          entry,
+        )?.status,
+        entry,
+      ).toBe(403);
+      expect(
+        rejectDisallowedIp(
+          withIp("https://app.test/home", "203.0.113.20"),
+          allowlisted,
+          entry,
+        ),
+        entry,
+      ).toBeNull();
+    }
+  });
+
+  it("利用者が書き換えられる X-Forwarded-For などに許可された IP を入れても通さない", () => {
+    const forged = {
+      "X-Forwarded-For": "203.0.113.20",
+      "X-Real-IP": "203.0.113.20",
+      "True-Client-IP": "203.0.113.20",
+      Forwarded: "for=203.0.113.20",
+    };
+    expect(
+      rejectDisallowedIp(
+        withIp("https://app.test/home", "192.0.2.1", { headers: forged }),
+        allowlisted,
+        "edge",
+      )?.status,
+    ).toBe(403);
+    // 接続元の分からない要求も、ほかのヘッダーで補って通さない。
+    expect(
+      rejectDisallowedIp(
+        withIp("https://app.test/home", null, { headers: forged }),
+        allowlisted,
+        "edge",
+      )?.status,
+    ).toBe(403);
+  });
+
+  it("許可リストの書き間違いで読める範囲が無いときは、どの接続元も通さない", () => {
+    expect(
+      rejectDisallowedIp(
+        withIp("https://app.test/home", "203.0.113.20"),
+        { ...env, IP_ALLOWLIST: "203.0.113.0/33" },
+        "edge",
+      )?.status,
+    ).toBe(403);
+  });
+
+  it("拒否の応答は、画面も API もキャッシュに残さない", async () => {
+    for (const path of ["/home", "/api/recent-rooms"]) {
+      const res = ipDeniedResponse(new Request(`https://app.test${path}`));
+      expect(res.headers.get("Cache-Control"), path).toBe("no-store");
+      expect(
+        res.headers.get("Content-Type")?.startsWith("application/json"),
+        path,
+      ).toBe(path.startsWith("/api/"));
+    }
+  });
+
   it("許可された接続元は今のまま通す", async () => {
     const res = await worker.fetch(
       withIp("https://api.test/api/recent-rooms", "203.0.113.20", {
