@@ -55,7 +55,7 @@
 ## Migration
 
 - D1 migration は `workers/migrations/NNNN_snake_case_name.sql`（最大の番号 + 1）に 1 ファイル 1 意図で作り、`npm run db:migrate` でローカルに適用する。意図として戻せる形にし、スコープを最小限にする。
-- D1 は列・テーブルの追加を優先し、`IF NOT EXISTS` で冪等に見せかけない。`DROP`・データの変換は別の migration に分ける。公開は migration を API より先に適用し、適用したスキーマは版を戻しても戻らない。
+- D1 は列・テーブルの追加を優先し、`IF NOT EXISTS` で冪等に見せかけない。`DROP`・データの変換は別の migration に分け、適用前にユーザーへ確認する（ループは [expand のみ](../loop/README.md#リスク段階)）。公開は migration を API より先に適用し、適用したスキーマは版を戻しても戻らない。
 - RoomDO の migration は `npm run new:room-do-migration -- 短い説明` で作り、`.sql` だけコミットする（`workers/room-do-migrations/index.ts` は gitignore 済みの生成物）。
 - develop にマージ済みの RoomDO の `.sql` は変更・削除せず、新規 migration で直す。適用履歴は ID しか記録しないので、書き換えると DO の間でスキーマが分かれる（CI も止める）。
 - 未マージの自分の RoomDO `.sql` は編集してよい。内容を変えたらファイル名の秒（ID）もずらすと、適用済みのローカル DO が停止して気づける。
