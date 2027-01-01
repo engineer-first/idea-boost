@@ -58,10 +58,10 @@ import {
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import type { BoardExportFormat } from "../logic/board-export-plan";
 import {
-  type BoardPermissions,
-  canDeleteBoardNote,
-  canRewriteBoardNote,
-} from "../logic/board-permissions";
+  type BoardNoteMode,
+  boardNoteAbilities,
+} from "../logic/board-note-abilities";
+import type { BoardPermissions } from "../logic/board-permissions";
 import { getBoardRenderGroups } from "../logic/board-render-groups";
 import { TEMPORARY_FRONT_Z_INDEX } from "../logic/board-stacking";
 import {
@@ -195,6 +195,7 @@ const NO_LEFT_BRANCHES: ReadonlySet<string> = new Set();
 
 // 盤面の付箋カード。付箋 1 枚が動いたときに、ほかの付箋カードを描き直さない。
 const BoardNoteCard = memo(NoteCard, arePropsShallowEqual);
+const NO_CARD_POSITION: CSSProperties = {};
 // 倍率・道具の操作欄。盤面が描き直しても、受け取る値が同じなら描き直さない（ツールチップが多く重い）。
 const BoardZoomControls = memo(CanvasZoomControls, arePropsShallowEqual);
 
@@ -1096,22 +1097,37 @@ export function RoomBoardCanvas({
     onGroupDelete,
   });
 
+  const noteMode: BoardNoteMode = {
+    phase,
+    permissions,
+    currentUserId,
+    decidedNoteId: decision?.noteId ?? null,
+    disconnected: isDisconnected,
+    blocked: boardInteractionBlocked,
+    tool: interactionTool,
+    commentToolActive,
+    multiSelected: isMultiSelected,
+    inlineEditing: sharedNoteInlineEditing,
+    freeVoting,
+    adopting: isAdoptMode,
+    excluding: excludeMode,
+    pickingRunoff: runoffPicks !== null,
+  };
+
   function renderNoteCard(
     note: Note,
-    maxDisplayHeight?: number,
-    displayScale: number | "responsive-map" = 1,
-    isAdoptTarget = false,
+    abilities: ReturnType<typeof boardNoteAbilities>,
   ) {
+    const { isAdoptTarget } = abilities;
     const handler = stableHandlers;
     return (
       <BoardNoteCard
         key={`${note.id}:${rollbackRevision}`}
         note={note}
         maxDisplayHeight={
-          maxDisplayHeight ??
-          (isIdeaValueFeasibilityMapVisible
+          isIdeaValueFeasibilityMapVisible
             ? IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT
-            : undefined)
+            : undefined
         }
         bodyFontSize={ideaMapNoteBodyFontSize}
         noteStyle={noteStyle}
@@ -1122,17 +1138,8 @@ export function RoomBoardCanvas({
         isSelected={selectionIds.includes(note.id)}
         isMultiSelected={isMultiSelected}
         interactionTool={writing.active ? "select" : interactionTool}
-        // フリーボードで決めた付箋は、決定を取り消すまで書き直さず消さない（成果は決めた本文で組み立てる）。
-        editingDisabled={
-          isResultStep(phase) ||
-          (phase.kind === "free" && decision?.noteId === note.id)
-        }
-        canDeleteNote={
-          !boardInteractionBlocked &&
-          permissions.canDeleteNote &&
-          canDeleteBoardNote(phase, note, currentUserId) &&
-          !(phase.kind === "free" && decision?.noteId === note.id)
-        }
+        editingDisabled={abilities.editingDisabled}
+        canDeleteNote={abilities.canDelete}
         deletesSharedNote={phase.kind === "free"}
         onDeleteSelection={
           edits.canDelete && selectionIds.includes(note.id)
@@ -1146,34 +1153,10 @@ export function RoomBoardCanvas({
             ? handler("onBranchKey", branchBoard.onKey)
             : undefined
         }
-        canEditNote={
-          sharedNoteInlineEditing &&
-          !boardInteractionBlocked &&
-          permissions.canEditNote &&
-          canRewriteBoardNote(phase, note, currentUserId, {
-            voting: freeVoting,
-            decidedNoteId: decision?.noteId,
-          })
-        }
-        canMoveNote={!boardInteractionBlocked && permissions.canMoveNote}
-        canExcludeNote={
-          !boardInteractionBlocked &&
-          !excludeMode &&
-          runoffPicks === null &&
-          !isMultiSelected &&
-          interactionTool === "select" &&
-          permissions.canExcludeNote &&
-          !note.excluded
-        }
-        canRestoreNote={
-          !boardInteractionBlocked &&
-          !excludeMode &&
-          runoffPicks === null &&
-          !isMultiSelected &&
-          interactionTool === "select" &&
-          permissions.canRestoreNote &&
-          note.excluded
-        }
+        canEditNote={abilities.canEdit}
+        canMoveNote={abilities.canMove}
+        canExcludeNote={abilities.canExclude}
+        canRestoreNote={abilities.canRestore}
         hidesCandidateAction={hidesCandidateAction}
         candidatePending={pendingCandidateNoteIds.includes(note.id)}
         isDecided={decision?.noteId === note.id}
@@ -1235,8 +1218,7 @@ export function RoomBoardCanvas({
           displayMode: voteBadges.displayModeOf(note),
           selectedKind: selectedVoteKind,
           voteRemaining,
-          canVote:
-            !boardInteractionBlocked && permissions.canVote && !note.excluded,
+          canVote: abilities.canVote,
           pendingOperations: pendingVoteOperations,
           // 通常のポインター投票は RoomBoardView がパレットからのドロップ座標を
           // 受けて送る。キーボードは指す位置が無いので、本文の下の余白に、
@@ -1259,20 +1241,8 @@ export function RoomBoardCanvas({
           ),
         }}
         className="relative pointer-events-auto"
-        style={
-          displayScale === 1
-            ? {}
-            : {
-                transform:
-                  displayScale === "responsive-map"
-                    ? "scale(var(--idea-map-note-scale, 1))"
-                    : `scale(${displayScale})`,
-                transformOrigin:
-                  displayScale === "responsive-map"
-                    ? "bottom left"
-                    : "top left",
-              }
-        }
+        // 位置は外側の入れ物が持つ。渡さないと、カードが自分の座標の分だけもう一度ずれる。
+        style={NO_CARD_POSITION}
       />
     );
   }
@@ -1367,30 +1337,8 @@ export function RoomBoardCanvas({
             ideaMapWorldPlane,
           )
         : { left: note.x, top: note.y };
-    const isAdoptTarget =
-      !boardInteractionBlocked &&
-      isAdoptMode &&
-      !commentToolActive &&
-      interactionTool === "select" &&
-      !isDisconnected &&
-      (isResultStep(phase) || phase.kind === "free") &&
-      note.visibility === "shared" &&
-      !note.excluded &&
-      decision === null;
-    // 除外のはんこ・決選投票の付箋選びは、決定のステップの共有の付箋に重ねる。
-    const isResultSharedNote =
-      isResultStep(phase) && note.visibility === "shared";
-    const isExcludeTarget =
-      excludeMode &&
-      !commentToolActive &&
-      isResultSharedNote &&
-      !boardInteractionBlocked &&
-      !isDisconnected &&
-      interactionTool === "select" &&
-      decision === null &&
-      (note.excluded ? permissions.canRestoreNote : permissions.canExcludeNote);
-    const isRunoffPickTarget =
-      runoffPicks !== null && isResultSharedNote && !commentToolActive;
+    const abilities = boardNoteAbilities(note, noteMode);
+    const { isAdoptTarget, isExcludeTarget, isRunoffPickTarget } = abilities;
     const noteLabel = note.content || canvasMessages("noContent");
     const isRemoteDrag = !isDisconnected && peerDraggingNoteIds.has(note.id);
     const isTemporarilyFront =
@@ -1472,7 +1420,7 @@ export function RoomBoardCanvas({
                 : noteStackZIndex(note),
           }}
         >
-          {renderNoteCard(note, undefined, 1, isAdoptTarget)}
+          {renderNoteCard(note, abilities)}
           {showGrowHandle
             ? branchBoard
                 .growHandlesOf(note.id)
@@ -1507,7 +1455,7 @@ export function RoomBoardCanvas({
               }
             />
           ) : null}
-          {isRunoffPickTarget ? (
+          {isRunoffPickTarget && runoffPicks ? (
             <RunoffPickTarget
               picked={runoffPicks.picked.has(note.id)}
               label={noteLabel}

@@ -181,6 +181,17 @@ function hexColorToRgb(hexColor: string): string {
 }
 
 describe("RoomBoardCanvas", () => {
+  it("付箋の位置は入れ物だけが持ち、中のカードを自分の座標の分だけもう一度ずらさない", () => {
+    setup({ notes: [buildNote({ id: "note-1", x: 120, y: 80 })] });
+    expect(screen.getByTestId("board-note-note-1")).toHaveStyle({
+      left: "120px",
+      top: "80px",
+    });
+    const card = screen.getByTestId("note-card");
+    expect(card.style.left).toBe("");
+    expect(card.style.top).toBe("");
+  });
+
   it("タイマー停止中は付箋の採用対象を表示しない", () => {
     const phase = buildPhaseStep(5);
 
