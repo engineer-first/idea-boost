@@ -125,8 +125,11 @@ export function useDecisionMode({
     },
     // 自分で確定を取り消した人は、普通のモードを選んでいても決定するモードに入り、そのまま選び直せる。
     // ほかの参加者の画面のモードは変えない。
+    // 決定の後に続くステップでは、決めた物を見せるだけで取り消せない（サーバーと同じ）。
     clear:
-      onDecisionClear && !outcomePublished
+      onDecisionClear &&
+      !outcomePublished &&
+      (phase.kind === "free" || isResult)
         ? () => {
             setChoice("decide");
             onDecisionClear();

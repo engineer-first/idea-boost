@@ -7,7 +7,7 @@ import type {
 import { canPublishNoteInTurn } from "../../contracts/sharing";
 import type { RoomBroadcaster } from "./broadcast";
 import { isRoomClosed } from "./completed-rooms";
-import { getDecision } from "./decisions";
+import { isDecisionLocked } from "./decisions";
 import type { HandlerCtx } from "./handler-context";
 import { isMember } from "./members";
 import { getBoardMutationForbiddenMessage } from "./message-rules";
@@ -108,7 +108,7 @@ export function commitShare(
     isSharingStep(phase) &&
     (message.type !== "note:publish" ||
       canPublishNoteInTurn(phase, getSharingState(ctx.sql), ctx.userId)) &&
-    !getDecision(ctx.sql, phase.phase) &&
+    !isDecisionLocked(ctx.sql, phase) &&
     !getBoardMutationForbiddenMessage(phase, message) &&
     row &&
     row.author_id === ctx.userId &&

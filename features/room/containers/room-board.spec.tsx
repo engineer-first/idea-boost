@@ -4357,6 +4357,64 @@ describe("サーバーメッセージ → 画面反映", () => {
     ).toBe(false);
   });
 
+  it("並べ替えたルームで決定の後に共有が続くとき、決めた物が残っていても付箋を出せる", () => {
+    const flowSteps: FlowStepItem[] = [
+      { id: "1-1", phase: 1, kind: "write" },
+      { id: "1-5", phase: 1, kind: "decide" },
+      { id: "xs1", phase: 1, kind: "share" },
+    ];
+    const decided = protocolNote({
+      id: "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f",
+      content: "決めた付箋",
+    });
+    const { socket } = connectWithSnapshot(
+      [protocolNote({ visibility: "private" }), decided],
+      {
+        phase: {
+          kind: "step",
+          phase: 1,
+          step: 3,
+          stepKind: "share",
+          stepId: "xs1",
+        },
+        flowSteps,
+        decision: { phase: 1, noteId: decided.id, decidedBy: USER_ID },
+        sharing: buildSharingState({
+          order: sharingOrder,
+          status: "active",
+          currentIndex: 0,
+          durationMs: 360000,
+        }),
+        moveProtocolVersion: 1,
+        shareProtocolVersion: 1,
+      },
+    );
+    const scroller = screen.getByTestId("board-canvas").parentElement;
+    if (!scroller) throw new Error("ボードスクローラーがありません");
+    Object.defineProperty(scroller, "getBoundingClientRect", {
+      value: () => ({ left: 0, top: 0, right: 500, bottom: 400 }),
+    });
+    const handle = within(openPrivateNotesToolbar()).getByRole("button", {
+      name: "付箋",
+    });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 600, clientY: 20 });
+    fireEvent.pointerMove(handle, {
+      buttons: 1,
+      pointerId: 1,
+      clientX: 605,
+      clientY: 25,
+    });
+    const root = screen.getByTestId("room-board-view-root");
+    fireEvent.pointerMove(root, {
+      buttons: 1,
+      pointerId: 1,
+      clientX: 180,
+      clientY: 200,
+    });
+    fireEvent.pointerUp(root, { pointerId: 1, clientX: 200, clientY: 220 });
+    expectSent(socket, { type: "note:publish", noteId: NOTE_ID });
+  });
+
   it("共有の応答を待つ間も、ボードの別の付箋を掴んで動かせる", () => {
     const privateNote = protocolNote({ visibility: "private" });
     const boardNote = protocolNote({

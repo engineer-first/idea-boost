@@ -362,7 +362,12 @@ export const noteHandlers: MessageHandlers<
     }
     const row = requireNoteInCurrentPhase(ctx, message.noteId);
     if (!row) return;
-    if (row.author_id !== ctx.userId || row.visibility !== "shared") {
+    // 決めた付箋は、続く共有でも個人へ戻さない（決定が見えない付箋を指さないようにする）。
+    if (
+      row.author_id !== ctx.userId ||
+      row.visibility !== "shared" ||
+      getDecision(ctx.sql, row.phase)?.noteId === row.id
+    ) {
       replyForbidden(ctx);
       return;
     }

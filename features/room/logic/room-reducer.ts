@@ -725,7 +725,7 @@ export function applyDecisionServerMessage(
     case "snapshot":
       return message.decision;
     case "phase:updated":
-      return null;
+      return message.decision ?? null;
     case "note:inserted":
     case "note:updated":
     case "note:deleted":
