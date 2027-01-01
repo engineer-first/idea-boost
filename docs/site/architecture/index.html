@@ -579,7 +579,7 @@
           <div class="why"><b>なぜ:</b> 1 RoomDO = 1 ルームなので、接続先（どの DO に繋いでいるか）自体が roomId を意味する。クライアント送信のroomIdを信頼しない。サーバー応答にあるルーム情報とは区別する。</div>
         </li>
         <li>
-          <div class="rule">ドラッグは操作IDと所有接続を確認する</div><div class="why">取得・逐次移動・位置確定・中断を区別し、拒否した操作や遅延した古い操作IDで位置を更新しない。具体的な形と状態更新はcontracts/room-protocol.ts、workers/room/note-handlers.ts、drag-operations.tsを参照する。</div>
+          <div class="rule">ドラッグは操作IDと所有接続を確認する</div><div class="why">取得・逐次移動・位置確定・中断を区別し、拒否した操作や遅延した古い操作IDで位置を更新しない。具体的な形と状態更新はcontracts/client-messages.ts、contracts/server-messages.ts、workers/room/note-handlers.ts、drag-operations.tsを参照する。</div>
         </li>
       </ul>
     </section>
