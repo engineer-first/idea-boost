@@ -85,6 +85,7 @@ import { getBoardFitInsets } from "../logic/board-fit-insets";
 import { getBoardPermissions } from "../logic/board-permissions";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
+import { decidedOutcomeOf } from "../logic/decided-outcome";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { FreeBoardRoomContext } from "../logic/free-board-room-context";
 import { useFreeBoardToolOffer } from "../logic/free-board-tool-offer";
@@ -1258,28 +1259,16 @@ export function RoomBoardView({
   });
   const hasFinalDecision =
     phase.kind === "free" ? decision?.phase === 3 : completion.canComplete;
-  const outcomeIdea =
-    decision?.phase === 3
-      ? (notes.find((note) => note.id === decision.noteId)?.content ?? null)
-      : null;
-  // フリーボードから進んだ部屋とアイデアから始めた部屋は課題・問いを決めていないので、
-  // 決めたアイデアだけで成果を組み立てる。
-  const decidedOutcome =
-    outcomeIdea === null
-      ? null
-      : freeBoardRoom || phase.kind === "free" || startPhase === 3
-        ? { issue: null, hmw: null, idea: outcomeIdea }
-        : // 自由に並べたルームは、決めていない課題・問いを空けたまま、決めたものだけで組み立てる。
-          phase.kind === "step" && phase.stepKind !== undefined
-          ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
-          : hmwDecidedIssue !== null && decidedHmw !== null
-            ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
-            : null;
-  // 参加者が 1 人（AI の席は数えない）なら、成果の見出しで「チーム」と言わない（ADR 0037）。
-  const outcome =
-    decidedOutcome !== null && members.length === 1
-      ? { ...decidedOutcome, solo: true as const }
-      : decidedOutcome;
+  const outcome = decidedOutcomeOf({
+    phase,
+    decision,
+    notes,
+    issue: hmwDecidedIssue,
+    hmw: decidedHmw,
+    freeBoardRoom,
+    startPhase,
+    memberCount: members.length,
+  });
   const decisionContent =
     decision === null
       ? null
