@@ -30,7 +30,6 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Popover,
-  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
@@ -60,12 +59,7 @@ import {
   CopyInviteButton,
   InviteUrlActions,
 } from "@/features/invite";
-import {
-  MemberAvatar,
-  MemberColorChip,
-  MemberSelection,
-  NOTE_COLOR_NAMES,
-} from "@/features/room-members";
+import { MemberAvatar, MemberSelection } from "@/features/room-members";
 import { canRestartWriting } from "../logic/back-actions";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import { useFreeBoardRoom } from "../logic/free-board-room-context";
@@ -110,6 +104,7 @@ import {
   type PhaseStepTrailRestartWriting,
 } from "../molecules/phase-step-trail";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
+import { RoomMembersPopover } from "../molecules/room-members-popover";
 import { RunoffStartButton } from "../molecules/runoff-start-button";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
 import { SharingPresenter } from "../molecules/sharing-presenter";
@@ -325,7 +320,6 @@ export function RoomBoardHeader({
   freeToolRequest,
   freePresentationStatus,
 }: RoomBoardHeaderProps) {
-  const memberColorChipIdPrefix = useId();
   const t = useTranslations("app.boardHeader");
   const nextPhaseMessages = useTranslations("app.boardNextPhase");
   const contextMessages = useTranslations("app.boardContext");
@@ -468,7 +462,6 @@ export function RoomBoardHeader({
     );
   // 投票がそろったか。「次のステップへ」はそろう前でも押せ（ADR 0069）、そろうと目を向ける。
   const votingSettled = (votingAlone && hasCastVote) || votesAllUsed;
-  const isManualProgressStep = phase.kind === "step";
   const sharingCompletionDisabled =
     activeSharing !== null &&
     (activeSharing.status !== "active" ||
@@ -501,22 +494,11 @@ export function RoomBoardHeader({
     sharingTurnKey !== null &&
     !handOffDisabled &&
     dismissedSharingTurnKey !== sharingTurnKey;
-  // 狭幅でも本人を省略しない。順番は操作中の状態で変えない。
-  const hudMembers = isManualProgressStep
-    ? [...members].sort(
-        (a, b) =>
-          Number(b.userId === currentUserId) -
-          Number(a.userId === currentUserId),
-      )
-    : members;
   const showVotingCompletion =
     isCurrentVotingStep &&
     members.length > 0 &&
     votesAllUsed &&
     !isDisconnected;
-  // 参加者の並びに出す完了の印は、投票で票を使い切った人だけ。
-  const completedMemberIds = isCurrentVotingStep ? completedVoterIds : [];
-  const completionLabel = t("votingComplete");
   const nextStepDisabled =
     isDisconnected ||
     isNextPhasePending ||
@@ -1281,229 +1263,24 @@ export function RoomBoardHeader({
                 }
               />
             ) : (
-              <Popover open={membersOpen} onOpenChange={setMembersOpen}>
-                {/* スマホ縦では参加者の顔（自分の顔も）を出さず、一覧は「…」のメニューから開く（案 B）。 */}
-                {usesPhoneStepBar ? (
-                  <PopoverAnchor asChild>
-                    <span aria-hidden="true" className="h-10 w-0 shrink-0" />
-                  </PopoverAnchor>
-                ) : null}
-                {usesPhoneStepBar ? null : (
-                  <PopoverTrigger asChild>
-                    <Hint label={t("openParticipants")}>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="text-sm h-10 gap-2 px-2 max-[900px]:w-[52px] max-[900px]:gap-0 max-[900px]:px-0"
-                        data-member-menu-origin
-                      >
-                        {/* 「+2」も名前に含め、音声操作で見えている文字を言えば押せるようにする（人数は幅で変わる）。 */}
-                        <span className="sr-only">
-                          {aiSeatCount > 0
-                            ? t("participantsCountWithAi", {
-                                count: members.length,
-                                ai: aiSeatCount,
-                              })
-                            : t("participantsCount", { count: members.length })}
-                        </span>
-                        <span className="flex items-center pl-2 max-[900px]:pl-0">
-                          <span className="contents" aria-hidden="true">
-                            {hudMembers.slice(0, 10).map((member, index) => (
-                              <span
-                                key={member.userId}
-                                className={`relative ${
-                                  index >= 3
-                                    ? "hidden xl:inline-flex"
-                                    : index >= 1
-                                      ? "hidden lg:inline-flex"
-                                      : "inline-flex"
-                                } ${index > 0 ? "-ml-2" : ""}`}
-                                style={{ zIndex: 10 - index }}
-                              >
-                                <MemberAvatar
-                                  name={member.name}
-                                  avatarId={member.avatarId}
-                                  color={member.color}
-                                  size={28}
-                                  isMe={member.userId === currentUserId}
-                                  isVotingComplete={completedMemberIds.includes(
-                                    member.userId,
-                                  )}
-                                  completionLabel={completionLabel}
-                                  isConnected={
-                                    progress.progressRevision > 0
-                                      ? progress.connectedUserIds.includes(
-                                          member.userId,
-                                        )
-                                      : undefined
-                                  }
-                                />
-                              </span>
-                            ))}
-                          </span>
-                          <span
-                            data-testid="member-overflow-indicator"
-                            className={`relative z-20 -ml-1 size-7 shrink-0 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold tabular-nums text-foreground ${
-                              members.length > 10
-                                ? "inline-flex"
-                                : members.length > 3
-                                  ? "inline-flex xl:hidden"
-                                  : members.length > 1
-                                    ? "inline-flex lg:hidden"
-                                    : "hidden"
-                            }`}
-                          >
-                            <span className="hidden xl:inline">
-                              +{Math.max(0, members.length - 10)}
-                            </span>
-                            <span className="hidden lg:inline xl:hidden">
-                              +{Math.max(0, members.length - 3)}
-                            </span>
-                            <span className="lg:hidden">
-                              +{Math.max(0, members.length - 1)}
-                            </span>
-                          </span>
-                          {aiSeatCount > 0 ? (
-                            <span
-                              data-testid="member-ai-seat-marks"
-                              className="ml-1 inline-flex items-center max-[900px]:hidden"
-                            >
-                              {Array.from(
-                                { length: aiSeatCount },
-                                (_, index) => (
-                                  <AiSeatMark
-                                    // 席は名前を持たないので並びの位置で区別する。
-                                    // biome-ignore lint/suspicious/noArrayIndexKey: 席の印は数だけを表す
-                                    key={index}
-                                    size={28}
-                                    className={index > 0 ? "-ml-2" : ""}
-                                  />
-                                ),
-                              )}
-                            </span>
-                          ) : null}
-                        </span>
-                      </Button>
-                    </Hint>
-                  </PopoverTrigger>
-                )}
-                <PopoverContent
-                  className="w-72"
-                  aria-label={t("participantsList")}
-                >
-                  <p className="mb-3 text-base font-semibold">
-                    {t("participantsCount", { count: members.length })}
-                  </p>
-                  <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto p-1">
-                    {members.map((member) => (
-                      <li
-                        key={member.userId}
-                        data-testid={`member-row-${member.userId}`}
-                        data-self={
-                          member.userId === currentUserId ? "true" : undefined
-                        }
-                        className="flex min-w-0 items-center gap-2"
-                      >
-                        <MemberSelection
-                          name={
-                            member.userId === currentUserId &&
-                            onEditSelf &&
-                            !outcomePublished
-                              ? t("participantRename", { name: member.name })
-                              : member.name
-                          }
-                          action={
-                            member.userId === currentUserId
-                              ? undefined
-                              : "remove"
-                          }
-                          className="flex min-h-11 w-full min-w-0 items-center gap-2 p-1"
-                          describedBy={`${memberColorChipIdPrefix}-${member.userId}`}
-                          disabled={roomActionDisabled}
-                          onSelect={
-                            member.userId === currentUserId &&
-                            onEditSelf &&
-                            !outcomePublished
-                              ? () => {
-                                  setMembersOpen(false);
-                                  onEditSelf();
-                                }
-                              : canSelectMember &&
-                                  member.userId !== currentUserId
-                                ? () => {
-                                    setMembersOpen(false);
-                                    onSelectMember?.(member.userId);
-                                  }
-                                : undefined
-                          }
-                        >
-                          <MemberAvatar
-                            name={member.name}
-                            avatarId={member.avatarId}
-                            color={member.color}
-                            size={32}
-                            isMe={member.userId === currentUserId}
-                            showColorRing
-                            isVotingComplete={completedMemberIds.includes(
-                              member.userId,
-                            )}
-                            completionLabel={completionLabel}
-                            isConnected={
-                              progress.progressRevision > 0
-                                ? progress.connectedUserIds.includes(
-                                    member.userId,
-                                  )
-                                : undefined
-                            }
-                          />
-                          <span className="min-w-0 flex-1 break-words text-base">
-                            {member.name}
-                          </span>
-                          {member.userId === currentUserId &&
-                          onEditSelf &&
-                          !outcomePublished ? (
-                            <Pencil
-                              className="size-3 shrink-0 text-muted-foreground"
-                              aria-hidden
-                            />
-                          ) : null}
-                          {members.filter((m) => m.name === member.name)
-                            .length > 1 ? (
-                            <span
-                              aria-hidden="true"
-                              className="shrink-0 text-xs text-muted-foreground"
-                            >
-                              {NOTE_COLOR_NAMES[member.color]}
-                            </span>
-                          ) : null}
-                          {member.userId === currentUserId ? (
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              {t("you")}
-                            </span>
-                          ) : null}
-                          <MemberColorChip
-                            color={member.color}
-                            id={`${memberColorChipIdPrefix}-${member.userId}`}
-                          />
-                        </MemberSelection>
-                      </li>
-                    ))}
-                    {Array.from({ length: aiSeatCount }, (_, index) => (
-                      <li
-                        // biome-ignore lint/suspicious/noArrayIndexKey: 席は名前を持たず数だけを表す
-                        key={index}
-                        data-testid="ai-seat-row"
-                        className="flex min-h-11 min-w-0 items-center gap-2 p-1"
-                      >
-                        <AiSeatMark size={32} />
-                        <span className="min-w-0 flex-1 text-base">
-                          {t("aiSeat")}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </PopoverContent>
-              </Popover>
+              <RoomMembersPopover
+                open={membersOpen}
+                onOpenChange={setMembersOpen}
+                // スマホ縦では参加者の顔（自分の顔も）を出さず、一覧は「…」のメニューから開く（案 B）。
+                hasTrigger={!usesPhoneStepBar}
+                members={members}
+                aiSeatCount={aiSeatCount}
+                currentUserId={currentUserId}
+                // 完了の印は、投票で票を使い切った人だけ。
+                completedMemberIds={
+                  isCurrentVotingStep ? completedVoterIds : []
+                }
+                progress={progress}
+                selfFirst={phase.kind === "step"}
+                disabled={roomActionDisabled}
+                onEditSelf={outcomePublished ? undefined : onEditSelf}
+                onSelectMember={canSelectMember ? onSelectMember : undefined}
+              />
             )}
 
             {activeSharing?.status === "ready" && canStartSharing ? (
@@ -1939,25 +1716,5 @@ function EntryLockSwitch({ controls }: { controls: RoomEntryLockControls }) {
         </p>
       ) : null}
     </div>
-  );
-}
-
-// 自分の AI の席の印。付箋の AI の印（水色・右上の小さなひし形）と同じ形にそろえる。
-function AiSeatMark({
-  size,
-  className = "",
-}: {
-  size: 28 | 32;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="ai-seat-mark"
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full border-2 border-ai-seat bg-ai-seat-soft ring-2 ring-background ${className}`}
-      style={{ width: size, height: size }}
-    >
-      <span className="size-2 rotate-45 bg-ai-seat" />
-    </span>
   );
 }
