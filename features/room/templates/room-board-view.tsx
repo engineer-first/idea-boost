@@ -10,10 +10,7 @@ import { useLocale, useTranslations } from "next-intl";
 // 持ち、この view は UI 状態と表示用 props・コールバックの配線に徹する。
 import {
   type CSSProperties,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
-  type PointerEvent as ReactPointerEvent,
-  useCallback,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -21,7 +18,7 @@ import {
   useState,
 } from "react";
 import { useToasterPosition } from "@/components/ui/sonner";
-import { DRAG_THRESHOLD_PX, NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
+import { NOTE_HEIGHT, NOTE_WIDTH } from "@/contracts/board";
 import type { BoardBranch, BoardBranchSide } from "@/contracts/board-branch";
 import { isBoardFeatureOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
@@ -117,6 +114,7 @@ import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import { useBoardHudLayout } from "../logic/use-board-hud-layout";
 import type { BoardNoteSearch } from "../logic/use-board-note-search";
+import { useBoardPointer } from "../logic/use-board-pointer";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import {
   type CanvasPicks,
@@ -132,11 +130,11 @@ import type { MemberRemovalControls } from "../logic/use-member-removal";
 import { useNoteLongPress } from "../logic/use-note-long-press";
 import { useOwnTurnAlert } from "../logic/use-own-turn-alert";
 import { usePhaseTransition } from "../logic/use-phase-transition";
-import { useReleaseWait } from "../logic/use-release-wait";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
+import { useRootPress } from "../logic/use-root-press";
 import { useSelectedNoteSheet } from "../logic/use-selected-note-sheet";
 import { useSharingGuideWait } from "../logic/use-sharing-guide-wait";
 import { useTimerAlert } from "../logic/use-timer-alert";
@@ -753,28 +751,8 @@ export function RoomBoardView({
     selectedNoteIds.length === 1 ? selectedNoteIds[0] : null;
   const setSelectedNoteId = selection.selectNote;
   const [chosenTool, setInteractionTool] = useState<CanvasTool>("select");
-  const [rootPointerPressed, setRootPointerPressed] = useState(false);
-  const rootPressRef = useRef<{
-    pointerId: number;
-    x: number;
-    y: number;
-    didDrag: boolean;
-    canvas: boolean;
-    owner: HTMLElement;
-  } | null>(null);
-  const cancelledRootPointerRef = useRef<number | null>(null);
-  const suppressCanvasClickRef = useRef(false);
-  const cancelRootPress = useCallback((): boolean => {
-    const press = rootPressRef.current;
-    if (!press) return false;
-    rootPressRef.current = null;
-    cancelledRootPointerRef.current = press.pointerId;
-    setRootPointerPressed(false);
-    suppressCanvasClickRef.current = true;
-    if (press.owner.hasPointerCapture?.(press.pointerId))
-      press.owner.releasePointerCapture(press.pointerId);
-    return true;
-  }, []);
+  const rootPress = useRootPress();
+  const cancelRootPress = rootPress.cancel;
   // 決定のステップで自分が選んでいるモード。「決定する」モードは各自の画面だけが持ち、
   // RoomDO にも載せない。ほかの人が切り替え・決定・取り消しをしても、自分が選んだモードは変えない。
   // deciding は、自分が付箋を押してから決定が届くまでの間（モードの外に見せ、もう 1 枚を押させない）。
@@ -798,7 +776,6 @@ export function RoomBoardView({
   };
   const composingRef = useRef(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
-  const cancelledCanvasKeyClicksRef = useRef(new Set<HTMLElement>());
   // フリーボードの投票モード。FigJam の投票のように、いつでも入って抜けられる（人ごとの切り替え）。
   const [freeVoteMode, setFreeVoteMode] = useState(false);
   // フリーボードの決定するモード。投票と同じく、右上の「タイマー・投票・決定」からいつでも入って抜ける。
@@ -819,7 +796,7 @@ export function RoomBoardView({
     noteId: string;
     write: boolean;
   } | null>(null);
-  // 書けないステップへ移ったら閉じる。シールを持ったら、書くモードを抜ける（同時に持たない）。
+  // 書けないステップへ移ったら閉じる。
   if (!commentsEnabled && (commentMode || openComment !== null)) {
     setCommentMode(false);
     setOpenComment(null);
@@ -863,6 +840,10 @@ export function RoomBoardView({
   }, []);
   // ハイドレーション直後の高速接続確立によるMismatchedを防ぐため、マウント完了までは接続中（非活性）扱いにする
   const isDisconnected = isMounted ? connectionStatus !== "open" : true;
+  const hasOtherGesture = () =>
+    interactions.isNoteDragging ||
+    selection.hasGesture() ||
+    interactions.hasPan?.() === true;
   const votes = useVoteStickers({
     phase,
     stepKey: `${phaseKey}:${phaseRevision ?? ""}`,
@@ -874,13 +855,10 @@ export function RoomBoardView({
     notes,
     confirmedNotes,
     renderedNotes: interactions.notes,
-    rootPressRef,
-    setRootPointerPressed,
-    suppressCanvasClickRef,
-    hasOtherGesture: () =>
-      interactions.isNoteDragging ||
-      selection.hasGesture() ||
-      interactions.hasPan?.() === true,
+    rootPressRef: rootPress.pressRef,
+    setRootPointerPressed: rootPress.setPressed,
+    suppressCanvasClickRef: rootPress.suppressClickRef,
+    hasOtherGesture,
     onDeselectNotes: () => selection.selectNote(null),
     onNoteVote,
     onNoteVoteStickerMove,
@@ -971,7 +949,7 @@ export function RoomBoardView({
       document.querySelector(
         '[role="dialog"], [role="alertdialog"], dialog[open]',
       ) ||
-      hasActiveCanvasGesture()
+      pointer.hasActiveGesture()
     )
       return;
     const action = event.shiftKey
@@ -1086,19 +1064,24 @@ export function RoomBoardView({
     boardScrollerRef: interactions.boardScrollerRef,
     onLongPress: (pointerId) => {
       cancelRootPress();
-      cancelledRootPointerRef.current = pointerId;
+      rootPress.cancelledPointerRef.current = pointerId;
       interactions.cancelCurrentNoteDrag(false);
       setSelectedNoteId(null);
     },
   });
 
-  // 速く振りながら離すと、捕捉を失い、ボタンが離れた移動が離す合図より先に届く。
-  // 範囲選択・投票シール・押下は、離す合図を待つ間は取り消さず、待っても届かなければ取り消す。
-  // 付箋の掴み（移動中）の待ちは、盤面の操作（interactions）が持つ。
-  const releaseWait = useReleaseWait((pointerId) => {
-    if (votes.hasPointer(pointerId)) cancelVoteDrag();
-    if (selection.hasPointer(pointerId)) selection.cancel();
-    if (rootPressRef.current?.pointerId === pointerId) cancelRootPress();
+  const pointer = useBoardPointer({
+    rootPress,
+    votes,
+    selection,
+    interactions,
+    hasOtherGesture,
+    longPress,
+    noteSheet,
+    blocked: boardInteractionBlocked,
+    handTool: interactionTool === "hand",
+    additionalWriting: isAdditionalWriting,
+    canSelectByMarquee: interactionTool === "select" && !isAdoptMode,
   });
 
   useEffect(() => {
@@ -1197,7 +1180,7 @@ export function RoomBoardView({
       selection.hasGesture() ||
         interactions.isNoteDragging ||
         votes.isDragging ||
-        rootPointerPressed,
+        rootPress.pressed,
     );
   });
 
@@ -1205,8 +1188,8 @@ export function RoomBoardView({
   function changeTool(tool: CanvasTool): boolean {
     if (
       // 図形・文字を置き終えた（離した）ときは、盤面の押下が片付く前に選択へ戻す。
-      (rootPressRef.current !== null &&
-        !rootPressRef.current.owner.closest("[data-shape-surface]")) ||
+      (rootPress.pressRef.current !== null &&
+        !rootPress.pressRef.current.owner.closest("[data-shape-surface]")) ||
       selection.hasGesture() ||
       interactions.hasPan?.() ||
       interactions.isNoteDragging ||
@@ -1304,7 +1287,7 @@ export function RoomBoardView({
       if (target !== document.body && !root?.contains(target)) return;
       if (target.closest("details[open]")) return;
       if (event.defaultPrevented) {
-        if (rootPressRef.current?.owner === target) cancelRootPress();
+        if (rootPress.pressRef.current?.owner === target) cancelRootPress();
         return;
       }
       if (selection.cancel()) {
@@ -1315,7 +1298,7 @@ export function RoomBoardView({
         interactions.cancelPan?.();
       } else if (!cancelVoteDrag() && !cancelRootPress()) return;
       cancelRootPress();
-      suppressCanvasClickRef.current = true;
+      rootPress.suppressClickRef.current = true;
       event.preventDefault();
       event.stopPropagation();
       if (!interactions.boardRootRef.current?.contains(target))
@@ -1356,9 +1339,9 @@ export function RoomBoardView({
           event.preventDefault();
           return;
         }
-        if (rootPressRef.current) {
+        if (rootPress.pressRef.current) {
           cancelRootPress();
-          suppressCanvasClickRef.current = true;
+          rootPress.suppressClickRef.current = true;
           event.preventDefault();
           return;
         }
@@ -1389,38 +1372,11 @@ export function RoomBoardView({
         event.preventDefault();
       }
     }
-    function blur(): void {
-      selection.cancel();
-      interactions.cancelCurrentNoteDrag(true);
-      cancelVoteDrag();
-      cancelRootPress();
-    }
-    function cancelOutsidePointer(event: PointerEvent): void {
-      if (
-        event.target instanceof Node &&
-        interactions.boardRootRef.current?.contains(event.target)
-      )
-        return;
-      // root外へ終端が抜けても、終了したpointerの所有だけを解放する。
-      const ownsPress = rootPressRef.current?.pointerId === event.pointerId;
-      if (votes.hasPointer(event.pointerId)) cancelVoteDrag();
-      if (!ownsPress) return;
-      cancelRootPress();
-      selection.cancel();
-      interactions.cancelCurrentNoteDrag(true);
-      interactions.cancelPan?.();
-    }
     window.addEventListener("keydown", cancelOwnedGesture, true);
     window.addEventListener("keydown", handleKey);
-    window.addEventListener("blur", blur);
-    window.addEventListener("pointerup", cancelOutsidePointer, true);
-    window.addEventListener("pointercancel", cancelOutsidePointer, true);
     return () => {
       window.removeEventListener("keydown", cancelOwnedGesture, true);
       window.removeEventListener("keydown", handleKey);
-      window.removeEventListener("blur", blur);
-      window.removeEventListener("pointerup", cancelOutsidePointer, true);
-      window.removeEventListener("pointercancel", cancelOutsidePointer, true);
     };
   });
 
@@ -1515,7 +1471,6 @@ export function RoomBoardView({
       !outcomePublished &&
       stepGuideSettled,
   });
-  // 1 度に出す知らせは 1 枚。重なったら、今から動く人への「あなたの番です！」を出す。
   // 「次のステップへ」を進められない状態。
   // - 結果ステップ: 決定が確定するまで進めない（サーバーの遷移ゲートと対の
   // UI 側の入口無効化）
@@ -1639,6 +1594,7 @@ export function RoomBoardView({
     advanceNotice.notice.phaseRevision === phaseRevision
       ? advanceNotice.notice
       : null;
+  // 1 度に出す知らせは 1 枚。重なったら、今から動く人への「あなたの番です！」を出す。
   // 時間切れの予告の帯は「時間になりました」も伝えるので、同じ知らせを中央に重ねて帯の文を隠さない。
   const boardAlert = ownTurnAlert
     ? "yourTurn"
@@ -1810,22 +1766,11 @@ export function RoomBoardView({
   const showPhaseLoopHud =
     !isIdeaMapWorkspaceStep || progressBarControls !== null;
 
-  function hasActiveCanvasGesture(): boolean {
-    return Boolean(
-      rootPressRef.current?.didDrag ||
-        votes.hasMovedDrag() ||
-        selection.hasGesture() ||
-        interactions.isNoteDragging ||
-        interactions.isPanning ||
-        interactions.hasPan?.(),
-    );
-  }
-
   function handleAdoptNote(noteId: string) {
     if (
       boardInteractionBlocked ||
       !isAdoptMode ||
-      hasActiveCanvasGesture() ||
+      pointer.hasActiveGesture() ||
       isCandidatePending ||
       !confirmedNotes.some((note) => note.id === noteId && !note.excluded)
     )
@@ -1837,164 +1782,6 @@ export function RoomBoardView({
   function decideNote(noteId: string) {
     setAdoptChoice("deciding");
     onNoteDecide(noteId);
-  }
-
-  function isInsideBoardScroller(target: EventTarget): boolean {
-    return (
-      target instanceof Node &&
-      !!interactions.boardScrollerRef.current?.contains(target)
-    );
-  }
-
-  function handleRootPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
-    if (boardInteractionBlocked && votes.hasDrag()) {
-      cancelVoteDrag();
-      return;
-    }
-
-    const pressed = rootPressRef.current;
-    if (event.buttons === 0 && pressed?.pointerId === event.pointerId) {
-      if (interactions.hasActiveNoteDrag?.(event.pointerId)) {
-        // 付箋を掴んでいる間は、離す合図を待つか取り消すかを盤面の操作が決める。
-        // 速く振りながら離すと、ボタンが離れた移動が離す合図より先に届く。
-        handlePointerMove(event);
-        if (interactions.hasActiveNoteDrag(event.pointerId)) {
-          handlePresencePointerMove(event);
-          return;
-        }
-        cancelRootPress();
-        return;
-      }
-      if (isNoteDragging) {
-        cancelRootPress();
-        interactions.cancelCurrentNoteDrag(true);
-      } else {
-        // 押下・範囲選択も、離す合図を待つ。待っても届かなければ取り消す。
-        releaseWait.wait(event.pointerId);
-      }
-    }
-    if (event.buttons === 0 && votes.hasPointer(event.pointerId)) {
-      // シールは進める。離す合図が続けて届けば、その位置で貼る。
-      releaseWait.wait(event.pointerId);
-    }
-    // 捕捉を失った範囲選択の移動は、カーソルが盤面の外の上にあると盤面を通らない。
-    if (
-      selection.hasPointer(event.pointerId) &&
-      !isInsideBoardScroller(event.target)
-    )
-      selection.onPointerMove(event);
-    if (
-      pressed?.pointerId === event.pointerId &&
-      Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) >=
-        DRAG_THRESHOLD_PX
-    ) {
-      pressed.didDrag = true;
-      suppressCanvasClickRef.current = true;
-    }
-    if (selection.hasGesture() || interactions.hasPan?.()) return;
-    if (votes.followPointer(event)) return;
-    handlePointerMove(event);
-    if (isNoteDragging) {
-      handlePresencePointerMove(event);
-    }
-  }
-
-  function handleRootPointerEnd(event: ReactPointerEvent<HTMLDivElement>) {
-    // 捕捉を失った範囲選択の離す合図は、カーソルが盤面の外の上にあると盤面を通らない。
-    if (
-      selection.hasPointer(event.pointerId) &&
-      !isInsideBoardScroller(event.target)
-    )
-      selection.onPointerEnd(event);
-    if (votes.drop(event)) return;
-    handlePointerEnd(event);
-  }
-
-  function handleRootClickCapture(event: ReactMouseEvent<HTMLDivElement>) {
-    const element = event.target instanceof Element ? event.target : null;
-    const targetElement =
-      element?.closest<HTMLElement>("button") ??
-      (element instanceof HTMLElement ? element : null);
-    const voteButton = targetElement?.closest(
-      "[data-vote-palette], [data-vote-own-badge]",
-    );
-    const pointerId =
-      "pointerId" in event.nativeEvent &&
-      typeof event.nativeEvent.pointerId === "number"
-        ? event.nativeEvent.pointerId
-        : null;
-    const rejectedPointerClick =
-      event.detail !== 0 && votes.isRejectedClick(pointerId, targetElement);
-    const competingVoteClick =
-      voteButton &&
-      (rootPressRef.current ||
-        votes.hasDrag() ||
-        interactions.isNoteDragging ||
-        selection.hasGesture() ||
-        interactions.hasPan?.());
-    const competingCanvasClick =
-      (targetElement?.dataset.canvasNoteSurface === "true" ||
-        targetElement?.dataset.adoptTarget === "true") &&
-      hasActiveCanvasGesture();
-    const cancelledCanvasKeyClick =
-      event.detail === 0 &&
-      targetElement &&
-      cancelledCanvasKeyClicksRef.current.has(targetElement);
-    if (
-      rejectedPointerClick ||
-      competingVoteClick ||
-      competingCanvasClick ||
-      cancelledCanvasKeyClick
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    const inCanvas =
-      targetElement &&
-      (boardScrollerRef.current?.contains(targetElement) ||
-        privateToolbarRef.current?.contains(targetElement)) &&
-      !targetElement.closest(
-        "input, textarea, select, [contenteditable='true'], [data-board-native-control]",
-      );
-    const suppressedPan = interactions.consumePanClick?.() ?? false;
-    // スマホ縦の 2 軸マップで付箋を選んでいれば、マップの背景のタップをその付箋の置き先にする（E1）。
-    // 指のタップはパンの開始としてクリックを抑えられるので、押した位置から動かさずに離したかで見分ける。
-    if (
-      noteSheet.placeByTap(event, targetElement, {
-        suppressed:
-          interactionTool === "hand" || suppressCanvasClickRef.current,
-        panned: suppressedPan,
-      })
-    )
-      return;
-    const nativeCanvasActivation =
-      targetElement?.closest("button, summary") &&
-      targetElement.dataset.canvasNoteSurface !== "true";
-    if (
-      inCanvas &&
-      ((interactionTool === "hand" &&
-        !isAdditionalWriting &&
-        !nativeCanvasActivation) ||
-        (event.detail !== 0 &&
-          (suppressCanvasClickRef.current || suppressedPan)))
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    votes.stampByClick(event);
-  }
-
-  function handleRootPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
-    if (votes.hasPointer(event.pointerId)) {
-      cancelVoteDrag();
-      return;
-    }
-    if (isNoteDragging) {
-      handlePresencePointerLeave(event);
-    }
-    handlePointerCancel(event);
   }
 
   const {
@@ -2013,16 +1800,10 @@ export function RoomBoardView({
     liveCamera,
     gridStyle,
     isPanning,
-    onCanvasPointerDown: handleCanvasPointerDown,
-    onCanvasPointerMove: handleCanvasPointerMove,
-    onCanvasPointerEnd: handleCanvasPointerEnd,
     onZoomIn: zoomIn,
     onZoomOut: zoomOut,
     onResetZoom: resetZoom,
     onFitToNotes: fitToNotes,
-    onPointerMove: handlePointerMove,
-    onPointerEnd: handlePointerEnd,
-    onPointerCancel: handlePointerCancel,
     onPresencePointerMove: handlePresencePointerMove,
     onPresencePointerLeave: handlePresencePointerLeave,
     onNoteDragStart: handleSharedNoteDragStart,
@@ -2241,150 +2022,7 @@ export function RoomBoardView({
                       ? "cursor-crosshair"
                       : ""
               }`}
-              onPointerDownCapture={(event) => {
-                longPress.onPointerDown(event);
-                // 次の押下が届いたら、待っていた離す合図はもう届かない。
-                releaseWait.giveUpNow();
-                noteSheet.onPointerDown(event);
-                const element =
-                  event.target instanceof Element ? event.target : null;
-                const target =
-                  element?.closest<HTMLElement>("button") ??
-                  (element instanceof HTMLElement ? element : null);
-                if (votes.onPointerDown(event, element, target)) return;
-                if (
-                  !rootPressRef.current &&
-                  cancelledRootPointerRef.current === event.pointerId
-                )
-                  cancelledRootPointerRef.current = null;
-                const privateSurface =
-                  target?.dataset.canvasNoteSurface === "true" &&
-                  !!target.closest("[data-testid='private-notes-toolbar']");
-                // 名前入力・本文editor・HUDのnative操作はgesture所有にしない。
-                if (
-                  target?.closest(
-                    "input, textarea, select, [contenteditable='true'], [data-board-native-control]",
-                  ) ||
-                  (target?.closest("button, summary") &&
-                    !boardScrollerRef.current?.contains(target) &&
-                    !privateSurface)
-                ) {
-                  votes.acceptPointer(event.pointerId);
-                  suppressCanvasClickRef.current = false;
-                  return;
-                }
-                // 背景を指でパンしている間の盤面の中の2本目の指は、盤面に渡して拡大縮小にする。
-                // 盤面の外（マイ付箋の欄など）の押下は、今までどおりここで止める。
-                if (
-                  event.pointerType === "touch" &&
-                  interactions.hasPan?.() &&
-                  boardScrollerRef.current?.contains(event.target as Node) &&
-                  !votes.hasDrag() &&
-                  !selection.hasGesture() &&
-                  !interactions.isNoteDragging
-                )
-                  return;
-                if (
-                  rootPressRef.current ||
-                  votes.hasDrag() ||
-                  selection.hasGesture() ||
-                  interactions.hasPan?.() ||
-                  interactions.isNoteDragging
-                ) {
-                  event.stopPropagation();
-                  return;
-                }
-                votes.acceptPointer(event.pointerId);
-                suppressCanvasClickRef.current = false;
-                votes.acceptPaletteSelect();
-                const canvas =
-                  event.target instanceof HTMLElement &&
-                  !!boardScrollerRef.current?.contains(event.target) &&
-                  !event.target.closest(
-                    "input, textarea, select, [contenteditable='true'], [data-board-native-control]",
-                  );
-                if (cancelledRootPointerRef.current === event.pointerId)
-                  cancelledRootPointerRef.current = null;
-                setRootPointerPressed(canvas || privateSurface);
-                if (!canvas && !privateSurface) {
-                  rootPressRef.current = null;
-                  return;
-                }
-                rootPressRef.current = {
-                  canvas,
-                  owner: target ?? event.currentTarget,
-                  pointerId: event.pointerId,
-                  x: event.clientX,
-                  y: event.clientY,
-                  didDrag: false,
-                };
-              }}
-              onPointerMoveCapture={(event) => {
-                longPress.onPointerMove(event);
-                if (
-                  event.buttons !== 0 &&
-                  (cancelledRootPointerRef.current === event.pointerId ||
-                    votes.isRejected(event.pointerId))
-                )
-                  event.stopPropagation();
-              }}
-              onPointerUpCapture={(event) => {
-                longPress.onPointerEnd(event);
-                if (
-                  cancelledRootPointerRef.current === event.pointerId ||
-                  votes.isRejected(event.pointerId)
-                ) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  return;
-                }
-                const waited = releaseWait.isWaiting(event.pointerId);
-                releaseWait.stop(event.pointerId);
-                const press = rootPressRef.current;
-                if (
-                  waited &&
-                  press?.pointerId === event.pointerId &&
-                  press.owner.dataset.canvasNoteSurface === "true" &&
-                  press.owner.isConnected &&
-                  event.target instanceof Node &&
-                  !press.owner.contains(event.target) &&
-                  !interactions.hasActiveNoteDrag?.(event.pointerId)
-                ) {
-                  // 捕捉を失った後の離す合図は、カーソルの下の要素へ届く。押した付箋へ届け直し、
-                  // 選択・移動の開始と、離した位置での確定を、捕捉があるときと同じ経路で行う。
-                  event.stopPropagation();
-                  press.owner.dispatchEvent(
-                    new PointerEvent("pointerup", {
-                      bubbles: true,
-                      cancelable: true,
-                      pointerId: event.pointerId,
-                      pointerType: event.pointerType,
-                      isPrimary: event.isPrimary,
-                      button: event.button,
-                      buttons: event.buttons,
-                      clientX: event.clientX,
-                      clientY: event.clientY,
-                      shiftKey: event.shiftKey,
-                    }),
-                  );
-                }
-              }}
-              onLostPointerCaptureCapture={(event) => {
-                // 捕捉を失っても、すぐには取り消さない。続いて届く離す合図で、離した位置を確定する。
-                if (votes.hasPointer(event.pointerId, event.target))
-                  releaseWait.wait(event.pointerId);
-                const press = rootPressRef.current;
-                if (
-                  press?.pointerId === event.pointerId &&
-                  press.owner === event.target &&
-                  !interactions.hasActiveNoteDrag?.(event.pointerId) &&
-                  !boardScrollerRef.current?.hasPointerCapture?.(
-                    event.pointerId,
-                  )
-                )
-                  releaseWait.wait(event.pointerId);
-              }}
-              onClickCapture={handleRootClickCapture}
+              {...pointer.rootHandlers}
               onInputCapture={() => hmwHintNudge.markActivity()}
               onCompositionStartCapture={() => {
                 composingRef.current = true;
@@ -2447,7 +2085,7 @@ export function RoomBoardView({
                       permissions.canCreateNote &&
                       noteCreationSupported &&
                       !noteCreationPending &&
-                      !hasActiveCanvasGesture() &&
+                      !pointer.hasActiveGesture() &&
                       !document.querySelector(
                         '[role="dialog"], [role="alertdialog"], [role="menu"], dialog[open], details[open]',
                       )
@@ -2473,7 +2111,7 @@ export function RoomBoardView({
                   !document.querySelector(
                     '[role="dialog"], [role="alertdialog"], dialog[open]',
                   ) &&
-                  !hasActiveCanvasGesture()
+                  !pointer.hasActiveGesture()
                 ) {
                   const action = event.shiftKey
                     ? moveHistoryControls.redo
@@ -2500,12 +2138,10 @@ export function RoomBoardView({
                   event.key === "Tab"
                 )
                   return;
-                const activeGesture = hasActiveCanvasGesture();
+                const activeGesture = pointer.hasActiveGesture();
                 if (event.key === "Enter" || event.key === " ") {
-                  if (activeGesture)
-                    cancelledCanvasKeyClicksRef.current.add(target);
-                  else if (!event.repeat)
-                    cancelledCanvasKeyClicksRef.current.delete(target);
+                  if (activeGesture || !event.repeat)
+                    pointer.setKeyClickCancelled(target, activeGesture);
                 }
                 if (event.ctrlKey || event.metaKey || event.altKey) return;
                 const customSemanticKey =
@@ -2522,23 +2158,6 @@ export function RoomBoardView({
                   event.stopPropagation();
                 }
               }}
-              onPointerMove={handleRootPointerMove}
-              onPointerUp={(event) => {
-                if (rootPressRef.current?.pointerId === event.pointerId) {
-                  rootPressRef.current = null;
-                  setRootPointerPressed(false);
-                }
-                handleRootPointerEnd(event);
-              }}
-              onPointerCancel={(event) => {
-                releaseWait.stop(event.pointerId);
-                // 捕捉を失った範囲選択の取り消しは、カーソルが盤面の外の上にあると盤面を通らない。
-                if (selection.hasPointer(event.pointerId)) selection.cancel();
-                if (rootPressRef.current?.pointerId === event.pointerId)
-                  cancelRootPress();
-                handleRootPointerCancel(event);
-              }}
-              onPointerLeave={() => votes.hideStamp()}
             >
               <BoardHeading phase={phase} />
               <RoomBoardHeader
@@ -2857,7 +2476,7 @@ export function RoomBoardView({
                       : undefined
                   }
                   toolDisabled={
-                    rootPointerPressed ||
+                    rootPress.pressed ||
                     selection.hasGesture() ||
                     isNoteDragging ||
                     isPanning ||
@@ -2957,39 +2576,7 @@ export function RoomBoardView({
                   displayZoom={interactions.displayZoom}
                   gridStyle={gridStyle}
                   isPanning={isPanning}
-                  onCanvasPointerDown={(event) => {
-                    handleCanvasPointerDown(event);
-                    if (
-                      !interactions.hasPan?.() &&
-                      !isNoteDragging &&
-                      !votes.hasDrag() &&
-                      interactionTool === "select" &&
-                      votes.selectedKind === null &&
-                      !isAdoptMode
-                    )
-                      if (selection.onPointerDown(event))
-                        interactions.onGestureBlockedChange?.(true);
-                  }}
-                  onCanvasPointerMove={(event) => {
-                    if (
-                      event.buttons === 0 &&
-                      selection.hasPointer(event.pointerId)
-                    )
-                      releaseWait.wait(event.pointerId);
-                    if (!selection.onPointerMove(event))
-                      handleCanvasPointerMove(event);
-                  }}
-                  onCanvasPointerEnd={(event) => {
-                    if (event.type === "pointercancel") {
-                      if (selection.hasPointer(event.pointerId))
-                        selection.cancel();
-                    } else if (event.type === "lostpointercapture") {
-                      // 範囲選択は取り消さず、続いて届く離す合図で確定する。
-                      if (selection.hasPointer(event.pointerId))
-                        releaseWait.wait(event.pointerId);
-                    } else selection.onPointerEnd(event);
-                    handleCanvasPointerEnd(event);
-                  }}
+                  {...pointer.canvasHandlers}
                   onNotePointerCaptureLost={interactions.onPointerCaptureLost}
                   onPresencePointerMove={handlePresencePointerMove}
                   onPresencePointerLeave={handlePresencePointerLeave}

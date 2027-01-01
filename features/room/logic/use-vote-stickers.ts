@@ -29,6 +29,10 @@ type StickerDrag = {
 
 const PALETTE = "[data-vote-palette]";
 
+/** 投票のシール（置き場か、付箋に貼った自分のシール）か。 */
+export const isVoteSticker = (element: Element | null) =>
+  element?.closest(`${PALETTE}, [data-vote-own-badge]`) != null;
+
 // 押した所を、付箋の中の割合（0〜1）に直す。大きさの無い付箋には貼らない。
 function pointOnNote(
   note: HTMLElement,
@@ -345,7 +349,7 @@ export function useVoteStickers({
     ): boolean => {
       const { pointerId } = event;
       lastPointerTypeRef.current = event.pointerType;
-      if (!target?.closest(`${PALETTE}, [data-vote-own-badge]`)) return false;
+      if (target === null || !isVoteSticker(target)) return false;
       if (!conflicts(pointerId, target)) {
         rejectedPointersRef.current.delete(pointerId);
         rejectedClickOwnersRef.current.delete(target);

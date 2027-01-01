@@ -6079,6 +6079,26 @@ describe("キャンバス入力の統合", () => {
       clientY: 180,
     });
   }
+  it.each([
+    ["手のひら", buildPhaseStep(3), "手のひらツール"],
+    ["投票のシールを持っている間", buildPhaseStep(4), /客観 いいねシール/],
+    ["決定する付箋を選んでいる間", buildPhaseStep(5), null],
+  ] as const)("%sは、背景を引いても範囲選択にしない", (_, phase, button) => {
+    const notes = buildNotes(3);
+    setup({ notes, interactions: buildInteractions(notes, []), phase });
+    const viewport = screen.getByTestId("board-scroller");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    screen.getAllByTestId("note-card").forEach((card, index) => {
+      card.getBoundingClientRect = () =>
+        new DOMRect(100 + index * 100, 100, 80, 80);
+    });
+    if (button)
+      fireEvent.click(screen.getByRole("button", { name: button }), {
+        detail: 0,
+      });
+    rectangle(viewport);
+    expect(viewport).toHaveAttribute("data-selection-count", "0");
+  });
   it("3枚の矩形選択・Shift解除で集合と表示を揃え、矩形は前面化しない", () => {
     const { viewport, cards, props } = prepare();
     rectangle(viewport);
@@ -7427,6 +7447,18 @@ describe("離す合図より先に、捕捉を失ってボタンが離れた移�
       );
     },
   );
+
+  it("Shift を押しながら付箋を押し、捕捉を失って付箋の外で離しても、ほかの付箋を選んだまま足す", () => {
+    const { cards, viewport, root } = prepareNotes();
+    clickNote(cards[0]);
+    const surface = getNoteSurface(cards[1]);
+    const at = { pointerId: 51, clientX: 210, clientY: 110, shiftKey: true };
+    fireEvent.pointerDown(surface, { ...at, button: 0, buttons: 1 });
+    fireEvent.lostPointerCapture(surface, { pointerId: 51 });
+    fireEvent.pointerMove(root, { ...at, buttons: 0, clientX: 211 });
+    fireEvent.pointerUp(root, { ...at, clientX: 211 });
+    expect(viewport).toHaveAttribute("data-selection-count", "2");
+  });
 
   it("範囲選択で離す合図が0.5秒届かないと、押す前の選択へ戻し、遅れて届いた合図で選ばない", () => {
     const { viewport, cards } = prepareNotes();
