@@ -319,13 +319,17 @@ export function useVoteStickers({
         event: PointerEvent<HTMLButtonElement>,
       ) => startDrag(null, kind, event),
     },
-    onPlacedStickerDragStart: startDrag,
+    onPlacedStickerDragStart: (
+      stickerId: string,
+      kind: DotVoteKind,
+      event: PointerEvent<HTMLButtonElement>,
+    ) => startDrag(stickerId, kind, event),
     /** シールを手放す。 */
     release,
     hideStamp: () => setStampPointer(null),
     /** 引いているシールを元へ戻す。引いていなければ false。 */
     cancelDrag,
-    /** 投票を終えた。引いていたシールも持っていたシールも手放す。 */
+    /** 投票を終えた。捕捉と盤面の押下は片付けない（途中の取り消しは cancelDrag）。 */
     reset,
     hasDrag: () => dragRef.current !== null,
     hasMovedDrag: () => dragRef.current?.didDrag === true,

@@ -3602,6 +3602,97 @@ describe("RoomBoardView", () => {
     ).toBeDisabled();
   });
 
+  it.each([
+    ["パレット", "ステップの移動"],
+    ["パレット", "切断"],
+    ["配置済み", "ステップの移動"],
+    ["配置済み", "切断"],
+  ])(
+    "%sシールを引いている途中に%sがあると、指から手放し、離しても票を動かさない",
+    (source, change) => {
+      const { props, rerender } = setup({
+        phase: buildPhaseStep(4),
+        notes: [
+          buildNote({
+            dotVoteStickers: [
+              { id: "placed", kind: "objective", x: 0.2, y: 0.3 },
+            ],
+            dotVotes: {
+              subjective: { ownCount: 0, votedByMe: false },
+              objective: { ownCount: 1, votedByMe: true },
+            },
+          }),
+        ],
+      });
+      const owner = screen.getByRole("button", {
+        name:
+          source === "パレット"
+            ? "客観 いいねシール 残り2票"
+            : "「いいね」シール 1票を取り消す",
+      });
+      const release = vi.fn();
+      Object.assign(owner, {
+        setPointerCapture: vi.fn(),
+        hasPointerCapture: () => true,
+        releasePointerCapture: release,
+      });
+      const at = {
+        pointerId: 7,
+        button: 0,
+        buttons: 1,
+        clientX: 10,
+        clientY: 10,
+      };
+      fireEvent.pointerDown(owner, at);
+      fireEvent.pointerMove(owner, { ...at, clientX: 90 });
+      rerender(
+        <TestBoardView
+          {...props}
+          {...(change === "切断"
+            ? { connectionStatus: "reconnecting" }
+            : { phase: buildPhaseStep(5) })}
+        />,
+      );
+      expect(release).toHaveBeenCalledWith(7);
+      fireEvent.pointerUp(screen.getByTestId("room-board-view-root"), {
+        ...at,
+        buttons: 0,
+        clientX: 90,
+      });
+      expect(props.onNoteVote).not.toHaveBeenCalled();
+      expect(props.onNoteVoteStickerMove).not.toHaveBeenCalled();
+      expect(props.onNoteVoteStickerRemove).not.toHaveBeenCalled();
+    },
+  );
+
+  it("手のひらツールでは、貼ったシールは引けないが、置き場からは引ける", () => {
+    setup({
+      phase: buildPhaseStep(4),
+      notes: [
+        buildNote({
+          dotVoteStickers: [
+            { id: "placed", kind: "objective", x: 0.2, y: 0.3 },
+          ],
+          dotVotes: {
+            subjective: { ownCount: 0, votedByMe: false },
+            objective: { ownCount: 1, votedByMe: true },
+          },
+        }),
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "手のひらツール" }));
+    const startsDrag = (name: string) => {
+      const capture = vi.fn();
+      const owner = screen.getByRole("button", { name });
+      Object.assign(owner, { setPointerCapture: capture });
+      fireEvent.pointerDown(owner, { pointerId: 7, button: 0, buttons: 1 });
+      fireEvent.pointerUp(owner, { pointerId: 7, button: 0, buttons: 0 });
+      return capture.mock.calls.length > 0;
+    };
+    expect(startsDrag("「いいね」シール 1票を取り消す")).toBe(false);
+    expect(startsDrag("客観 いいねシール 残り2票")).toBe(true);
+  });
+
   it("シール選択中にタイマーが停止したら、クリックしても投票しない", () => {
     const onNoteVote = vi.fn();
     const { props, rerender } = setup({
@@ -8536,6 +8627,24 @@ describe("スマホ縦の投票（シールを選んで付箋をタップ）", (
     fireEvent.click(sticker, { clientX: 150, clientY: 175, detail: 1 });
     expect(props.onNoteVote).not.toHaveBeenCalled();
     expect(props.onNoteVoteStickerRemove).toHaveBeenCalledWith("own-sticker");
+  });
+
+  it("自分で手放したシールは、同じステップの間は持ち直さず、ステップに入り直すとまた持つ", () => {
+    mockPhoneWidth();
+    const note = buildNote({ id: "note-1" });
+    const { props, rerender } = setup({
+      phase: buildPhaseStep(4, 3),
+      phaseRevision: 1,
+      notes: [note],
+    });
+    const sticker = () =>
+      screen.getByRole("button", { name: /主観 イチオシ！シール 残り/ });
+    expect(sticker()).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(sticker(), { detail: 1 });
+    rerender(<TestBoardView {...props} notes={[{ ...note, x: 40 }]} />);
+    expect(sticker()).toHaveAttribute("aria-pressed", "false");
+    rerender(<TestBoardView {...props} phaseRevision={2} />);
+    expect(sticker()).toHaveAttribute("aria-pressed", "true");
   });
 
   it("指でタップして貼ったあと、指の位置にシールの影を残さない", () => {
