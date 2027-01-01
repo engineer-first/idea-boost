@@ -23,6 +23,8 @@ export type Note = ProtocolNote;
 export type ApplyServerMessageOptions = {
   // 現在ローカルでドラッグ操作中の付箋ID（ドラッグしていなければ null）。
   draggingNoteId: string | null;
+  /** この付箋に貼る・移すシールのうち、まだ返事の無い物の種類（今届いた返事の分は除く）。 */
+  pendingVoteKinds?: ReadonlySet<DotVoteKind>;
 };
 
 /**
@@ -76,7 +78,11 @@ export function applyServerMessage(
         }
         const note = {
           ...message.note,
-          dotVotes: mergeLocalDotVotes(n.dotVotes, message.note.dotVotes),
+          dotVotes: mergeLocalDotVotes(
+            n.dotVotes,
+            message.note.dotVotes,
+            options.pendingVoteKinds,
+          ),
         };
         if (options.draggingNoteId === n.id) {
           // 自分がドラッグ中の位置はローカル優先で保持し、他フィールドのみ反映する。
@@ -186,14 +192,18 @@ export function applyServerMessage(
   }
 }
 
+// 返事を待っている票がある種類だけ、手元の票数を残す。ほかはサーバーの票数にそろえる
+// （同じ人の別の端末で外した票も、続けて外した票も、この画面に残さない）。
 function mergeLocalDotVotes(
   current: Note["dotVotes"],
   incoming: Note["dotVotes"],
+  pendingKinds: ReadonlySet<DotVoteKind> = new Set(),
 ): Note["dotVotes"] {
-  return {
-    subjective: mergeLocalDotVote(current.subjective, incoming.subjective),
-    objective: mergeLocalDotVote(current.objective, incoming.objective),
-  };
+  const merge = (kind: DotVoteKind) =>
+    pendingKinds.has(kind)
+      ? mergeLocalDotVote(current[kind], incoming[kind])
+      : incoming[kind];
+  return { subjective: merge("subjective"), objective: merge("objective") };
 }
 
 function mergeLocalDotVote(

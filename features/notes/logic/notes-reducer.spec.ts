@@ -192,7 +192,7 @@ describe("applyServerMessage", () => {
     const result = applyServerMessage(
       [existing],
       { type: "note:updated", note: incoming },
-      { draggingNoteId: null },
+      { draggingNoteId: null, pendingVoteKinds: new Set(["subjective"]) },
     );
 
     expect(result[0].dotVotes.subjective).toEqual({
@@ -220,7 +220,7 @@ describe("applyServerMessage", () => {
           type: "note:updated",
           note: makeNote({ dotVotes: { subjective: none, objective } }),
         },
-        { draggingNoteId: null },
+        { draggingNoteId: null, pendingVoteKinds: new Set(["objective"]) },
       )[0]?.dotVotes.objective;
 
     // サーバーは自分の 1 票とほかの人の 3 票まで数えた。手元の 2 票目を足して 5 票。

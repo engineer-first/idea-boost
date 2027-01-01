@@ -1114,6 +1114,92 @@ describe("useRoomNotes", () => {
     ]);
   });
 
+  describe("自分の票の数は、返事を待つ操作を除いてサーバーにそろえる", () => {
+    const sticker = (n: number): ProtocolNote["dotVoteStickers"][number] => ({
+      id: `eeeeeeee-eeee-4eee-8eee-00000000000${n}`,
+      kind: "objective",
+      x: 0.2 * n,
+      y: 0.5,
+    });
+    const voted = (id: string, ...numbers: number[]) =>
+      buildNote({
+        id,
+        dotVotes: {
+          subjective: { votedByMe: false, ownCount: 0 },
+          objective: {
+            votedByMe: numbers.length > 0,
+            ownCount: numbers.length,
+          },
+        },
+        dotVoteStickers: numbers.map(sticker),
+      });
+    // 同時に複数の操作を待つので、操作ごとに別の ID を付ける。
+    function open(notes: ProtocolNote[]) {
+      const { result } = renderHook(() => useRoomNotes({ send }));
+      const receive = (note: ProtocolNote, operationId?: string) =>
+        act(() =>
+          result.current.applyMessage({
+            type: "note:updated",
+            note,
+            ...(operationId === undefined ? {} : { operationId }),
+          }),
+        );
+      act(() => result.current.applyMessage(snapshotMessage(notes)));
+      const own = () =>
+        shownNotes(result.current).map(
+          (note) => note.dotVotes.objective.ownCount,
+        );
+      const operationIds = () =>
+        send.mock.calls.map(([message]) => message.operationId as string);
+      return { result, receive, own, operationIds };
+    }
+
+    it("別の端末で外した・移した票は、この画面でも減り、空いた分をここから貼れる", () => {
+      const { result, receive, own } = open([
+        voted(NOTE_ID, 1, 2, 3),
+        voted(TARGET_NOTE_ID),
+      ]);
+      receive(voted(NOTE_ID, 2, 3));
+      expect(own()).toEqual([2, 0]);
+      act(() => result.current.voteNote(TARGET_NOTE_ID, "objective"));
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "note:vote-sticker:add",
+          noteId: TARGET_NOTE_ID,
+        }),
+      );
+      expect(own()).toEqual([2, 1]);
+    });
+
+    it("1 枚を別の付箋へ移してすぐ残りを外しても、返事がそろえば元の付箋に票が残らない", () => {
+      const { result, receive, own, operationIds } = open([
+        voted(NOTE_ID, 1, 2),
+        voted(TARGET_NOTE_ID),
+      ]);
+      act(() =>
+        result.current.moveVoteSticker(sticker(1).id, TARGET_NOTE_ID, 0.5, 0.5),
+      );
+      act(() => result.current.removeVoteSticker(sticker(2).id));
+      const [move, remove] = operationIds();
+      receive(voted(NOTE_ID, 2));
+      receive(voted(TARGET_NOTE_ID, 1), move);
+      receive(voted(NOTE_ID), remove);
+      expect(result.current.pendingVoteOperations).toEqual([]);
+      expect(own()).toEqual([0, 1]);
+    });
+
+    it("続けて貼った 2 枚は、1 枚目の返事が先に届いても 2 枚のまま見せる", () => {
+      const { result, receive, own, operationIds } = open([voted(NOTE_ID)]);
+      act(() => result.current.voteNote(NOTE_ID, "objective"));
+      act(() => result.current.voteNote(NOTE_ID, "objective"));
+      const [first, second] = operationIds();
+      receive(voted(NOTE_ID, 1), first);
+      expect(own()).toEqual([2]);
+      receive(voted(NOTE_ID, 1, 2), second);
+      expect(own()).toEqual([2]);
+    });
+  });
+
   it("resetNoteVote は自分の票があるときだけ反映・送信する", () => {
     const { result } = setup();
     const voted = buildNote({
