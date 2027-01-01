@@ -41,7 +41,7 @@ function fakeD1(script: {
                   throw script.insertError;
                 }
               }
-              return { success: true };
+              return { success: true, meta: { changes: 1 } };
             },
           };
         },

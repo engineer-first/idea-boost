@@ -118,7 +118,13 @@ export async function handleDeleteAccount(
     for (const roomId of roomIds)
       await namedDurableObject(env.ROOM_DO, roomId).forgetAccount(userId);
     await account.forgetAccount();
-    await env.DB.batch(forgetInD1(env.DB, userId, Date.now()));
+    try {
+      await env.DB.batch(forgetInD1(env.DB, userId, Date.now()));
+    } catch (error) {
+      // 参加状況と一緒に「AI を外した」記録も消えている。退会が終わるまで、前の許可を使わせない。
+      await account.markAiDisconnected();
+      throw error;
+    }
     await revokeMcpGrants(env, userId);
   } catch {
     return json(

@@ -7,9 +7,10 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import { PERMISSIONS } from "../contracts/access";
 import { GUEST_IDENTITY_RETENTION_MS } from "../contracts/account-deletion";
-import { purgeInactiveGuests } from "./account-deletion";
-import worker from "./api-worker";
+import { handleDeleteAccount, purgeInactiveGuests } from "./account-deletion";
+import worker, { type ApiWorkerEnv } from "./api-worker";
 import { upsertUserFromAssertion } from "./lib/db";
+import { namedDurableObject } from "./lib/durable-object-location";
 import {
   createRoomAs,
   joinRoomAs,
@@ -248,6 +249,91 @@ describe("本人による退会", () => {
     });
     expect(again).toEqual(expect.any(String));
     expect(again).not.toBe(user.sub);
+  });
+
+  it.each(["Google の識別子", "メール"])(
+    "%sで本人の行を見つけた直後に退会が終わっても、ログインは消した行に戻さず、新しいアカウントになる",
+    async (found) => {
+      const user = accountUser();
+      const assertion = {
+        kind: "google",
+        googleSub: `google-${user.sub}`,
+        email: user.email ?? "",
+        name: user.name,
+      } as const;
+      await env.DB.prepare(
+        "INSERT INTO users(id,email,name,google_sub) VALUES(?,?,?,?)",
+      )
+        .bind(
+          user.sub,
+          user.email,
+          user.name,
+          found === "メール" ? null : assertion.googleSub,
+        )
+        .run();
+      let deleted = false;
+      const db = new Proxy(env.DB, {
+        get(target, property) {
+          if (property === "batch")
+            return async (statements: D1PreparedStatement[]) => {
+              if (!deleted) {
+                deleted = true;
+                expect((await deleteAccount(user)).status).toBe(200);
+              }
+              return target.batch(statements);
+            };
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      const next = await upsertUserFromAssertion(db, assertion);
+      expect(next).not.toBe(user.sub);
+      expect(await upsertUserFromAssertion(env.DB, assertion)).toBe(next);
+      expect(await userRow(user.sub)).toMatchObject({
+        email: null,
+        name: null,
+        google_sub: null,
+      });
+    },
+  );
+
+  it("D1 で消すのに失敗しても、外す前につないだ AI は使えるようにならない", async () => {
+    const user = accountUser();
+    await createRoomAs(user);
+    const account = namedDurableObject(
+      (env as ApiWorkerEnv).ACCOUNT_DO,
+      user.sub,
+    );
+    const connectedAt = Date.now();
+    await account.markAiDisconnected();
+    expect(await account.aiConnectionAllowed(connectedAt - 1)).toBe(false);
+    const db = new Proxy(env.DB, {
+      get(target, property) {
+        if (property === "batch")
+          return async () => {
+            throw new Error("D1 を使えません");
+          };
+        const value = Reflect.get(target, property);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const response = await handleDeleteAccount(
+      new Request("https://api.test/api/me/account", {
+        method: "DELETE",
+        body: JSON.stringify({ expectedPrincipal: user.sub }),
+      }),
+      { ...(env as ApiWorkerEnv), DB: db },
+      {
+        kind: "account",
+        sub: user.sub,
+        email: user.email ?? "",
+        exp: Math.floor(Date.now() / 1000) + 60,
+      },
+    );
+    expect(response.status).toBe(503);
+    expect(await account.aiConnectionAllowed(connectedAt - 1)).toBe(false);
+    // やり直すと最後まで消える。
+    expect((await deleteAccount(user)).status).toBe(200);
   });
 
   it("ゲストも退会でき、同じIDのゲストとしては戻れない", async () => {
