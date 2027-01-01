@@ -12,8 +12,9 @@ import {
 import { getAdvanceNotice } from "./advance-notice";
 import { RoomBroadcaster } from "./broadcast";
 import type { HandlerCtx } from "./handler-context";
-import { getPhase, getPhaseRevision, phaseHandlers, savePhase } from "./phase";
+import { phaseHandlers } from "./phase";
 import { captureRollbackCheckpoint, rollbackHandlers } from "./phase-rollback";
+import { getPhase, getPhaseRevision, savePhase } from "./phase-store";
 import { sharingHandlers } from "./sharing";
 import {
   getSharingState,

@@ -48,7 +48,7 @@ import {
   nextStackOrder,
   toProtocolNotes,
 } from "./notes";
-import { getPhase, getPhaseRevision } from "./phase";
+import { getPhase, getPhaseRevision } from "./phase-store";
 import { getTimerState } from "./timer";
 
 type Start = Extract<ClientMessage, { type: "note:move:start" }>;

@@ -11,7 +11,7 @@ import {
 } from "../test-helpers";
 import { getDecision, setDecision } from "./decisions";
 import { getBoardMutationForbiddenMessage } from "./message-rules";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 const sockets: RoomSocket[] = [];
 afterEach(() => {

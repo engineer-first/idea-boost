@@ -20,7 +20,7 @@ import {
 import type { RoomBroadcaster } from "./broadcast";
 import { isMember, listMembers } from "./members";
 import { parseWorkersAiJson } from "./outcome-reflection";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { listConnectedMemberIds } from "./progress";
 import { getRoomName } from "./room-name";
 

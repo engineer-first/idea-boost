@@ -6,7 +6,7 @@ import { runInRoomDO } from "../test-helpers";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import { writeContinuation } from "./canvas-continuation";
 import type { HandlerCtx } from "./handler-context";
-import { savePhase } from "./phase";
+import { savePhase } from "./phase-store";
 import {
   generateStitchPromptExamples,
   type StitchPromptGenerator,

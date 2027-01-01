@@ -23,7 +23,7 @@ import {
   ruleOf,
 } from "./message-rules";
 import { isReleasedBeforeStepAdvance } from "./move-operations";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { getStartPhase } from "./start-phase-store";
 import { getTimerState } from "./timer";
 

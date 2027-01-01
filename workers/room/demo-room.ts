@@ -36,7 +36,7 @@ import {
   findNote,
   listSharedNotes,
 } from "./notes";
-import { getPhase, getPhaseRevision } from "./phase";
+import { getPhase, getPhaseRevision } from "./phase-store";
 import { addUserNoteVote, countUserVotes, hasCompletedVoting } from "./votes";
 
 export const demoRoomHandlers: MessageHandlers<"demo:setup" | "demo:fill"> = {

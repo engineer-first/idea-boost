@@ -73,7 +73,7 @@ import {
   unpublishNoteAtIndex,
   updateNoteFontSize,
 } from "./notes";
-import { getPhase, getPhaseRevision } from "./phase";
+import { getPhase, getPhaseRevision } from "./phase-store";
 import { commitShare } from "./share-operations";
 import { getSharingState } from "./sharing-state";
 import { getStartPhase } from "./start-phase-store";

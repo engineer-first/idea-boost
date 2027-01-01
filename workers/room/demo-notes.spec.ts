@@ -8,7 +8,7 @@ import { demoNoteHandlers } from "./demo-notes";
 import type { HandlerCtx } from "./handler-context";
 import { getBoardMutationForbiddenMessage } from "./message-rules";
 import { insertNote, listNotes, listSharedNotes } from "./notes";
-import { savePhase } from "./phase";
+import { savePhase } from "./phase-store";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const OUTSIDER = "99999999-9999-4999-8999-999999999999";

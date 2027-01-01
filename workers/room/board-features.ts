@@ -2,7 +2,7 @@ import { isLobby } from "../../contracts/phase";
 import { getBoardFeatures } from "./board-features-store";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 // フリーボードで使う機能は、開始待ちの間（作るときの設定）と、フリーボードの最中（その場のスイッチ）に、
 // 在籍する参加者全員が同じ権限で切り替える（ホストなし、ADR 0025）。流れに沿って進めている間は変えない。

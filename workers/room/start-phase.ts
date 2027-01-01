@@ -2,7 +2,7 @@ import { isLobby } from "../../contracts/phase";
 import { clearArrangedFlowSteps } from "./flow-steps";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { getStartPhase } from "./start-phase-store";
 
 // 始めるフェーズは、開始待ちの間に在籍する参加者全員が同じ権限で選ぶ（ホストなし、ADR 0025）。

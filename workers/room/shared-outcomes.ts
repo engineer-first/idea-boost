@@ -13,7 +13,7 @@ import { isDemoRoom } from "./demo-room-store";
 import { isFreeBoardGroupingOff, listVisibleGroups } from "./groups";
 import { getIdeaMapSizeState } from "./idea-map";
 import { listNotes, NULL_VIEWER_ID } from "./notes";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { isVotingSkipped } from "./skipped-steps";
 
 export type OutcomeState = {

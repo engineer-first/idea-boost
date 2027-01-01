@@ -7,7 +7,7 @@ import {
   ROOM_CREATION_FUTURE_MS,
   ROOM_CREATION_WINDOW_MS,
 } from "../../contracts/room-creation";
-import { savePhase } from "../room/phase";
+import { savePhase } from "../room/phase-store";
 import { runInRoomDO, sessionCookieFor } from "../test-helpers";
 import { ensureUser } from "./db";
 import {

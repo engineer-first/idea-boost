@@ -6,7 +6,7 @@ import {
 import { isLobby } from "../../contracts/phase";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 export function getIdeaMapSettings(sql: SqlStorage): IdeaMapSettings {
   const row = sql

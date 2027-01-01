@@ -8,7 +8,7 @@ import {
   stepKindOf,
 } from "../../contracts/phase";
 import { getDecision } from "./decisions";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 export type ContentLockContext = {
   phase: RoomPhase;

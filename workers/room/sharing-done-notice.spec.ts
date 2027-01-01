@@ -17,7 +17,7 @@ import {
   startTimerForTest,
 } from "../test-helpers";
 import { listMembers } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { getSharingState, saveSharingState } from "./sharing-state";
 import { saveTimerState } from "./timer";
 

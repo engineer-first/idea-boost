@@ -11,7 +11,7 @@ import {
   runInRoomDO,
   startTimerForTest,
 } from "../test-helpers";
-import { getPhase, getPhaseRevision } from "./phase";
+import { getPhase, getPhaseRevision } from "./phase-store";
 
 // 決選投票（phase:runoff）。選んだ付箋だけで投票し直す前に、次のステップへ進むときと
 // 同じ予告を出し、「まって！」で止められる。前の回の票の数は消さずに残す。

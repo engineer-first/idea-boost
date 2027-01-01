@@ -51,7 +51,7 @@ import {
   nextStackOrder,
   publishNote,
 } from "./notes";
-import { getPhase, getPhaseRevision } from "./phase";
+import { getPhase, getPhaseRevision } from "./phase-store";
 import { getRoomName } from "./room-name";
 import { getTimerState } from "./timer";
 import { addUserNoteVote, countUserNoteVotes, countUserVotes } from "./votes";

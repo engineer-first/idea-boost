@@ -21,7 +21,7 @@ import type { HandlerCtx } from "./handler-context";
 import { getMemberColor } from "./members";
 import { noteHandlers } from "./note-handlers";
 import { findNote, insertNote, type NoteRow, toProtocolNote } from "./notes";
-import { getPhase, savePhase } from "./phase";
+import { getPhase, savePhase } from "./phase-store";
 import { RoomDO } from "./room-do";
 import { readOutcomeState } from "./shared-outcomes";
 import { VERIFICATION_NOTES } from "./verification-content";

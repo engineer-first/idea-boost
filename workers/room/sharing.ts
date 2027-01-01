@@ -14,7 +14,7 @@ import {
   runAuthorizedMutationTransaction,
 } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import {
   getSharingState,
   passDepartedPresenters,

@@ -12,7 +12,7 @@ import {
 } from "./flow-steps";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 // 外したステップを、ステップの順に並べて返す。
 export function getSkippedSteps(sql: SqlStorage): SkippedSteps {

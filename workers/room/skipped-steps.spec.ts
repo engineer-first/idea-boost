@@ -13,7 +13,7 @@ import {
   type TestUser,
 } from "../test-helpers";
 import { getCarryovers, setDecision } from "./decisions";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { captureSharedOutcome } from "./shared-outcomes";
 import { getSkippedSteps } from "./skipped-steps";
 

@@ -12,7 +12,7 @@ import { isRoomClosed } from "./completed-rooms";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 const GRAPH_REF_PREFIX = "graph:";
 

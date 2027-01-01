@@ -5,7 +5,7 @@ import type { ServerMessage } from "../../contracts/room-protocol";
 import { runInRoomDO } from "../test-helpers";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import type { HandlerCtx } from "./handler-context";
-import { savePhase } from "./phase";
+import { savePhase } from "./phase-store";
 import {
   type RecipeConsultGenerator,
   RecipeConsultService,

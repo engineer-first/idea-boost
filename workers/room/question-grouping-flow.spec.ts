@@ -21,7 +21,7 @@ import {
 import { getDecision } from "./decisions";
 import { listBoardGroups } from "./groups";
 import { insertNote } from "./notes";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 const sockets: RoomSocket[] = [];
 afterEach(() => {

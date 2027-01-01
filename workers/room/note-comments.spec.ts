@@ -17,7 +17,7 @@ import {
   type TestUser,
 } from "../test-helpers";
 import { insertNote } from "./notes";
-import { savePhase } from "./phase";
+import { savePhase } from "./phase-store";
 import { saveTimerState } from "./timer";
 
 const sockets: RoomSocket[] = [];

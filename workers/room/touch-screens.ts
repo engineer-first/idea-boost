@@ -20,7 +20,7 @@ import { isRoomClosed } from "./completed-rooms";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 type Row = { card_id: string; pages_json: string; revision: number };
 

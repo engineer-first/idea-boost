@@ -21,7 +21,7 @@ import type { HandlerCtx } from "./handler-context";
 import { getBoardMutationForbiddenMessage } from "./message-rules";
 import { moveHandlers } from "./move-operations";
 import { deleteNote, findNote, insertNote, listSharedNotes } from "./notes";
-import { getPhaseRevision, savePhase } from "./phase";
+import { getPhaseRevision, savePhase } from "./phase-store";
 import { saveTimerState } from "./timer";
 
 const A = "11111111-1111-4111-8111-111111111111";

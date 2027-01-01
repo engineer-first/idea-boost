@@ -7,7 +7,7 @@ import {
 } from "../../contracts/room-protocol";
 import { syncRoomAlarm } from "./alarms";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { getSharingState } from "./sharing-state";
 
 export type TimerAction =

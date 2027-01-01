@@ -12,7 +12,7 @@ import {
 } from "../test-helpers";
 import { finalizeGrouping, listBoardGroups, listGroups } from "./groups";
 import { insertNote } from "./notes";
-import { getPhase, savePhase } from "./phase";
+import { getPhase, savePhase } from "./phase-store";
 
 const sockets: RoomSocket[] = [];
 afterEach(() => {

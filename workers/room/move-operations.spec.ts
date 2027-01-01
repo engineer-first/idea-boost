@@ -22,7 +22,7 @@ import {
 } from "./move-operations";
 import { noteHandlers } from "./note-handlers";
 import { findNote, insertNote, toProtocolNote } from "./notes";
-import { getPhase, savePhase } from "./phase";
+import { getPhase, savePhase } from "./phase-store";
 import { presenceHandlers } from "./presence";
 import { recordProgressTransition } from "./progress-history";
 import type { RoomDO } from "./room-do";

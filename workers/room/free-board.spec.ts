@@ -13,7 +13,7 @@ import {
   type TestUser,
 } from "../test-helpers";
 import { findNote } from "./notes";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 const sockets: RoomSocket[] = [];
 afterEach(() => {

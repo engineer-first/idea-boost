@@ -15,7 +15,7 @@ import {
   runInRoomDO,
   startTimerForTest,
 } from "../test-helpers";
-import { getPhaseRevision } from "./phase";
+import { getPhaseRevision } from "./phase-store";
 
 const host = {
   sub: "11111111-1111-4111-8111-111111111111",

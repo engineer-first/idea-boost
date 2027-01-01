@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isVotingStep, VOTING_STEP_BY_PHASE } from "../../contracts/phase";
 import { runInRoomDO } from "../test-helpers";
 import { insertNote, listNotes, type NoteRow, toProtocolNote } from "./notes";
-import { savePhase } from "./phase";
+import { savePhase } from "./phase-store";
 
 const A = "a0000000-0000-4000-8000-000000000001";
 const B = "b0000000-0000-4000-8000-000000000002";

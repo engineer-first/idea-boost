@@ -14,7 +14,8 @@ import {
 } from "../test-helpers";
 import { syncRoomAlarm } from "./alarms";
 import { RoomBroadcaster } from "./broadcast";
-import { getPhase, phaseHandlers, savePhase } from "./phase";
+import { phaseHandlers } from "./phase";
+import { getPhase, savePhase } from "./phase-store";
 import { broadcastSharing, sharingHandlers } from "./sharing";
 import { resetSharingForPhase } from "./sharing-state";
 import { resetTimerState } from "./timer";

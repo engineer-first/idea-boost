@@ -2,7 +2,7 @@ import { isLobby } from "../../contracts/phase";
 import { getBoardMode } from "./board-mode-store";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 // 進め方は、開始待ちの間に在籍する参加者全員が同じ権限で選ぶ（ホストなし、ADR 0025）。
 // 始まった後は板の作りが変わるため変えない。

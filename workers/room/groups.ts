@@ -28,7 +28,7 @@ import {
   NULL_VIEWER_ID,
   toProtocolNote,
 } from "./notes";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 export function listGroups(sql: SqlStorage): ProtocolGroup[] {
   const rows = sql

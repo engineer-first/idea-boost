@@ -13,7 +13,7 @@ import {
   getPhaseRevision,
   isSamePhasePosition,
   savePhase,
-} from "./phase";
+} from "./phase-store";
 import { recordProgressTransition } from "./progress-history";
 import { getSharingState, saveSharingState } from "./sharing-state";
 import { getTimerState, saveTimerState } from "./timer";

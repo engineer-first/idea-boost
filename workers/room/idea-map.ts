@@ -12,7 +12,7 @@ import type {
 import type { RoomBroadcaster } from "./broadcast";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { hasMoveLock } from "./move-operations";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 export type IdeaMapSizeState = {
   sizeLevel: IdeaMapSizeLevel;

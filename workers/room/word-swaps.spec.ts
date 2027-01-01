@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ServerMessage } from "../../contracts/room-protocol";
 import { runInRoomDO } from "../test-helpers";
 import type { HandlerCtx } from "./handler-context";
-import { savePhase } from "./phase";
+import { savePhase } from "./phase-store";
 import {
   toWordSwapParts,
   WORD_SWAPS_ATTEMPTS_PER_PROBLEM,

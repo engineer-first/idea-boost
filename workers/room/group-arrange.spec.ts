@@ -14,7 +14,7 @@ import {
 } from "../test-helpers";
 import { listGroups, listPhaseGroups } from "./groups";
 import { insertNote, listSharedNotes } from "./notes";
-import { getPhaseRevision, savePhase } from "./phase";
+import { getPhaseRevision, savePhase } from "./phase-store";
 import { saveTimerState } from "./timer";
 
 const sockets: RoomSocket[] = [];
