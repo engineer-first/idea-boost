@@ -105,13 +105,16 @@ import {
   useSmoothCursors,
 } from "../logic/remote-cursor-store";
 import type { Decision } from "../logic/room-reducer";
-import type { ScreenArea } from "../logic/screen-area";
 import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
 import { useAdditionalWriting } from "../logic/use-additional-writing";
 import { useAdoptPointer } from "../logic/use-adopt-pointer";
 import { useAskReveal } from "../logic/use-ask-reveal";
 import { useBoardBranches } from "../logic/use-board-branches";
 import type { BoardFeatureControls } from "../logic/use-board-features";
+import {
+  type BoardNoteSearch,
+  useBoardNoteSearch,
+} from "../logic/use-board-note-search";
 import { useBoardPen } from "../logic/use-board-pen";
 import {
   type ShapeBoard,
@@ -127,7 +130,6 @@ import type {
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import { useGroupShortcuts } from "../logic/use-group-shortcuts";
 import { useHeldNotePlacement } from "../logic/use-held-note-placement";
-import { type NoteSearchTarget, useNoteSearch } from "../logic/use-note-search";
 import {
   decidedGroupFrame,
   useRevealDecidedNote,
@@ -191,9 +193,7 @@ import styles from "./room-board-canvas.module.css";
 const VOTE_BADGE_LAYER_Z_INDEX = 2_147_481_000;
 // 検索で見ている当たり。どの付箋より前で、票の札より後ろ。
 const SEARCH_CURRENT_Z_INDEX = VOTE_BADGE_LAYER_Z_INDEX - 1;
-const NO_SEARCH_TARGETS: NoteSearchTarget[] = [];
-// グループの名前の札（1 行）の高さ。枠の上に出る。
-const GROUP_NAME_HEIGHT = 32;
+
 const NO_STROKES: readonly BoardStroke[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_LEFT_BRANCHES: ReadonlySet<string> = new Set();
@@ -306,24 +306,6 @@ export type BoardImagesSlot = {
      */
     placement?: "ask";
   } | null;
-};
-
-/** 付箋の検索（自分の画面だけ）。開いているかと、盤面を動かす操作を受け取る。 */
-export type BoardNoteSearch = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** 開いてから、元の場所へ戻る・自分で盤面を動かすまでの間 true。 */
-  onActiveChange?: (active: boolean) => void;
-  /** 当たりへ動いた。発表者へのフォローを外す。 */
-  onJump?: () => void;
-  onFit: (bounds: CanvasBounds) => CanvasCamera | null;
-  onMove: (camera: CanvasCamera) => boolean;
-  /** 言葉で当たらないとき、意味の近い付箋の id を近い順に返す。AI を使わない環境では無い。 */
-  onFindNear?: (query: string) => Promise<readonly string[]>;
-  /** 発表者の視点を追っている。 */
-  followsPresenter?: boolean;
-  /** スマホ縦で、盤面の部品に隠れずに見えている範囲。 */
-  getPhoneArea?: () => ScreenArea | null;
 };
 
 export type RoomBoardCanvasProps = BoardPrivateNotesPanelProps & {
@@ -1047,90 +1029,20 @@ export function RoomBoardCanvas({
         ? (decisionPlacement ?? DEFAULT_DECIDED_NOTE_PLACEMENT)
         : undefined,
   });
-  // 付箋の検索。全員の板に出ている付箋の本文と、グループの名前だけを見る。
-  const searchOpen = noteSearch?.open === true;
-  const searchOrigin = isIdeaValueFeasibilityMapVisible
-    ? ideaMapWorldPlane
-    : { x: 0, y: 0 };
-  const searchTargets: NoteSearchTarget[] = searchOpen
-    ? [
-        ...(isIdeaValueFeasibilityMapVisible ? [] : renderGroups)
-          .filter((group) => group.name !== "")
-          .map((group) => ({
-            id: group.id,
-            text: group.name,
-            // 名前の札は枠の上に出る。
-            bounds: {
-              x: group.x,
-              y: group.y - GROUP_NAME_HEIGHT,
-              width: group.width,
-              height: group.height + GROUP_NAME_HEIGHT,
-            },
-          })),
-        ...voteBadgeNotes
-          .filter((note) => note.visibility === "shared")
-          .map((note) => {
-            const size = boardNoteSize(
-              note,
-              isIdeaValueFeasibilityMapVisible ? "sticky" : noteStyle,
-            );
-            return {
-              id: note.id,
-              text: note.content,
-              // マップの付箋の位置はマップ面の左上から測っている。
-              bounds: {
-                x: note.x + searchOrigin.x,
-                y: note.y + searchOrigin.y,
-                width: size.width,
-                height: isIdeaValueFeasibilityMapVisible
-                  ? Math.min(IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT, size.height)
-                  : size.height,
-              },
-            };
-          }),
-        ...notes
-          .filter(
-            (note) =>
-              note.visibility === "shared" && hiddenNoteIds.has(note.id),
-          )
-          .map((note) => ({ id: note.id, text: note.content, bounds: null })),
-      ]
-    : NO_SEARCH_TARGETS;
-  const search = useNoteSearch({
-    open: searchOpen,
-    targets: searchTargets,
-    boardKey:
-      phase.kind === "step" ? `${phase.phase}-${phase.step}` : phase.kind,
+  const search = useBoardNoteSearch({
+    noteSearch,
+    phase,
+    notes,
+    drawnNotes: voteBadgeNotes,
+    hiddenNoteIds,
+    mapPlane: isIdeaValueFeasibilityMapVisible ? ideaMapWorldPlane : null,
+    noteStyle,
+    groups,
+    renderGroups,
     liveCamera,
-    onFit: (bounds) => noteSearch?.onFit(bounds) ?? null,
-    onMove: (next) => noteSearch?.onMove(next) ?? false,
-    onJump: noteSearch?.onJump,
+    boardScrollerRef,
     onReveal: branchBoard.revealHidden,
-    onActiveChange: noteSearch?.onActiveChange,
-    onFindNear: noteSearch?.onFindNear,
-    followsPresenter: noteSearch?.followsPresenter,
   });
-  // 当たりがある間だけ、当たりでない付箋とグループを薄くする。
-  const searchHitIds =
-    search.hits.length > 0 ? new Set(search.hits.map((hit) => hit.id)) : null;
-  // 名前が当たったグループの付箋は、グループごと見せる。
-  const searchLitNoteIds =
-    searchHitIds &&
-    new Set([
-      ...searchHitIds,
-      ...renderGroups
-        .filter((frame) => searchHitIds.has(frame.id))
-        .flatMap(
-          (frame) =>
-            groups.find((group) => group.id === frame.persistentGroupId)
-              ?.noteIds ?? [],
-        ),
-    ]);
-  const returnFromSearch = () => {
-    search.returnHome();
-    // 押したボタンは消えるので、盤面のキー操作を続けて受ける。
-    boardScrollerRef.current?.focus({ preventScroll: true });
-  };
   const isIdeaMapWorkspaceStep =
     isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   // マップの広さはズームと同じく「どこまで見えるか」の操作なので、左下のズームの隣に置く。
@@ -1421,7 +1333,7 @@ export function RoomBoardCanvas({
         }
         bodyFontSize={ideaMapNoteBodyFontSize}
         noteStyle={noteStyle}
-        searchTerms={searchHitIds?.has(note.id) ? search.terms : undefined}
+        searchTerms={search.termsOf(note.id)}
         isOwnDrag={
           draggingNoteId === note.id || localDraggingNoteId === note.id
         }
@@ -1611,7 +1523,7 @@ export function RoomBoardCanvas({
           reactionControls={reactionControls}
           moveHistory={isPhoneBoard ? undefined : moveHistory}
           showNavigationControls={!isPhoneBoard}
-          showZoomBar={!showsBoardMap && !searchOpen}
+          showZoomBar={!showsBoardMap && !search.open}
           onSearchOpen={
             noteSearch
               ? stableHandlers("onNoteSearchOpen", () =>
@@ -1656,25 +1568,9 @@ export function RoomBoardCanvas({
     </LiveCameraView>
   );
 
-  const noteSearchBar =
-    searchOpen && noteSearch ? (
-      <NoteSearchBar
-        phone={isPhoneBoard}
-        position={search.position}
-        count={search.count}
-        near={search.near}
-        seeking={search.seeking}
-        currentText={search.currentText}
-        onSearch={search.search}
-        onStep={search.step}
-        onClose={() => {
-          noteSearch.onOpenChange(false);
-          // 閉じた後も、盤面のキー操作を続けて受ける。
-          boardScrollerRef.current?.focus({ preventScroll: true });
-        }}
-        onKeyboardChange={search.refit}
-      />
-    ) : null;
+  const noteSearchBar = search.open ? (
+    <NoteSearchBar phone={isPhoneBoard} {...search.bar} />
+  ) : null;
 
   function renderPositionedNote(note: Note) {
     // 手元から人が置いた付箋は、場所が届く前から離した場所にそのまま出す。
@@ -1755,8 +1651,7 @@ export function RoomBoardCanvas({
     const commentCount = commentable ? (note.comments?.length ?? 0) : 0;
     const commentOpen = commentable && noteComments.openNoteId === note.id;
     const isSearchCurrent = search.currentId === note.id;
-    const searchTone =
-      searchLitNoteIds?.has(note.id) === false ? "opacity-25" : "";
+    const searchTone = search.isDimmed(note.id) ? "opacity-25" : "";
     return (
       <Fragment key={note.id}>
         <div
@@ -2046,7 +1941,7 @@ export function RoomBoardCanvas({
               </div>
             ) : null}
             {!isPhoneBoard && search.canReturn ? (
-              <NoteSearchReturnButton onClick={returnFromSearch} />
+              <NoteSearchReturnButton onClick={search.returnHome} />
             ) : null}
             <span aria-live="polite" className="sr-only">
               {selectionIds.length > 0
@@ -2070,12 +1965,12 @@ export function RoomBoardCanvas({
             <style>{"[data-yields-to-note-search]{visibility:hidden}"}</style>
           </div>
         ) : null}
-        {isPhoneBoard && noteSearch?.getPhoneArea && !searchOpen ? (
+        {isPhoneBoard && noteSearch?.getPhoneArea && !search.open ? (
           <PhoneNoteSearchControls
             camera={camera}
             getArea={noteSearch.getPhoneArea}
             onOpen={() => noteSearch.onOpenChange(true)}
-            onReturn={search.canReturn ? returnFromSearch : undefined}
+            onReturn={search.canReturn ? search.returnHome : undefined}
           />
         ) : null}
         {showsBoardMap ? (
@@ -2427,22 +2322,7 @@ export function RoomBoardCanvas({
                       !boardInteractionBlocked && permissions.canGroupNote
                     }
                     locked={groupsLocked}
-                    searchState={
-                      searchHitIds === null
-                        ? undefined
-                        : search.currentId === rg.id
-                          ? "current"
-                          : searchHitIds.has(rg.id) ||
-                              groups.some(
-                                (group) =>
-                                  group.id === rg.persistentGroupId &&
-                                  group.noteIds.some((id) =>
-                                    searchHitIds.has(id),
-                                  ),
-                              )
-                            ? undefined
-                            : "dimmed"
-                    }
+                    searchState={search.groupStateOf(rg)}
                     onUpdateName={handleUpdateName}
                   />
                 );
