@@ -17,7 +17,7 @@ function fontsCached(): boolean {
 
 /**
  * 文言に無い文字を描く Google Fonts の Noto Sans JP を読む。afterLoad のとき（ログインしていない人）は
- * load の後に読み、最初の表示を止める CSS に入れない。ログインした人と、一度読み終えた人には最初から読む。
+ * load の後に読み、最初の表示を止める CSS に入れない。ログインした人と、公開ページで一度読み終えた人には最初から読む。
  * JS が動かない端末では読まない（ログイン前の画面は文言用の Noto だけで描ける）。
  */
 export function FullNotoFont({ afterLoad }: { afterLoad: boolean }) {

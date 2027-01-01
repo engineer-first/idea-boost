@@ -1,5 +1,5 @@
 // 文言に無い文字（付箋の本文など）を描く Google Fonts の Noto Sans JP は、文字ごとの @font-face が
-// 約 100 KB あり、最初の表示を止める CSS になる。公開ページを初めて開いた人には load の後に読む。
+// 約 100 KB あり、最初の表示を止める CSS になる。ログインしていない人には load の後に読む。
 import { act, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 

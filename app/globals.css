@@ -117,10 +117,17 @@
     transparent 1.5px
   );
   --board-ground-size: 24px 24px;
-  /* 本文の書体。文言の文字だけの Noto を先に、無い文字（付箋の本文など）は Google Fonts の Noto で描く。 */
+  /* 本文の書体。文言の文字だけの Noto を先に、無い文字（付箋の本文など）は Google Fonts の Noto で描く。
+     Google Fonts の Noto をまだ読んでいない間は、同じ大きさに合わせた代わりの書体で描き、届いたときに文字をずらさない。 */
   --font-body:
     var(--font-noto-sans-jp-site, "Noto Sans JP"),
-    var(--font-noto-sans-jp, ui-sans-serif, system-ui, sans-serif);
+    var(
+      --font-noto-sans-jp,
+      "IB Noto Sans JP Fallback",
+      ui-sans-serif,
+      system-ui,
+      sans-serif
+    );
 }
 
 @utility bg-board-ground {
