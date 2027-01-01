@@ -33,6 +33,12 @@
       "name": "VOICE_INPUT_RATE_LIMITER",
       "namespace_id": "1002",
       "simple": { "limit": 40, "period": 60 }
+    },
+    {
+      // ブラウザの例外の知らせ（/api/client-errors）。接続元ごとに 1 分あたり。
+      "name": "CLIENT_ERROR_RATE_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 20, "period": 60 }
     }
   ],
   "durable_objects": {

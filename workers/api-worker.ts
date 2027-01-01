@@ -28,6 +28,7 @@ import {
   BOARD_IMAGE_MAX_BYTES,
   BoardImageDraftSchema,
 } from "../contracts/board-image";
+import { CLIENT_ERRORS_PATH } from "../contracts/client-error";
 import { LeaveRoomRequestSchema } from "../contracts/completed-rooms";
 import {
   type DeploymentSettings,
@@ -75,6 +76,7 @@ import {
   handleDataDeletions,
 } from "./admin-api";
 import { handleContinueOnCanvas } from "./canvas-continuation-api";
+import { handleClientErrorReport } from "./client-errors-api";
 import {
   deleteExpiredCompletedRoomDeletionNotices,
   handleCompletedRooms,
@@ -756,6 +758,10 @@ export function createApiWorker(
       const denied = rejectDisallowedIp(request, env, "internal");
       if (denied) return denied;
 
+      // ブラウザの例外の知らせ。ログインしていない画面からも届くので、セッションの前で受ける。
+      if (method === "POST" && pathname === CLIENT_ERRORS_PATH)
+        return handleClientErrorReport(request, env);
+
       // 設定漏れ（本番で secret 未設定）を既知鍵での fail-open にせず、
       // 明示的に落とす。認証を扱う前に必ず検証する。
       try {
@@ -1315,6 +1321,7 @@ export function createApiWorker(
       await deleteExpiredFeedback(env.DB);
       await purgeInactiveGuests(env).catch(() => {
         // 対象を選べなくても、後ろの削除・後片付けは続ける。
+        console.warn({ event: "guest_purge_failed", operation: "select" });
       });
       await deleteExpiredOperatorAudit(env.DB);
       await deleteExpiredVoiceInputUsage(env.DB);

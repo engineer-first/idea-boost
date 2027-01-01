@@ -12,6 +12,7 @@
 | 巡回 patrol | `ib patrol` 毎日 8:20・13:20・18:20（列車の後）・Sonnet | 前回の巡回から画面・境界のコードが変わり、open の `loop:ux` が8件未満 | 所見の `loop:ux` Issue と提案の `loop:proposal` Issue | [patrol.md](prompts/patrol.md) |
 | 再計画 replan | `ib replan` 6時間ごと・Sonnet | `blocked`、3時間動きの無い `claimed`、出して6時間たった `loop:proposal` のどれかがある | 提案の選択・分割・claim の解除 | [replan.md](prompts/replan.md) |
 | 列車 release | `ib release` 毎日 7:40・12:40・17:40・Sonnet | 本番より develop が進んでいる、open な `P0` が無い、develop が緑、Promote / Deploy が実行中でない | `release:operator` で本番へ公開し、GitHub Release を確かめる | [release.md](prompts/release.md) |
+| 見張り watch | `ib watch` 毎時 :20・Opus | 本番に普段と違う失敗・遅さがある。無い日は上位の 1 つ（[条件](production-watch.md#起こす条件)。判定は precheck ではなく [prod-watch](../../scripts/loop/prod-watch.mts)） | 本番の問題 1 件を直す PR をマージ。直った数も測る | [watch.md](prompts/watch.md) |
 | 後片付け tidy | `ib tidy` 毎時 :45・Sonnet | precheck 自体が仕事（agent は起こさない） | 終わった run の worktree を安全確認つきで消す | [prune-worktrees.mjs](../../scripts/loop/prune-worktrees.mjs) |
 
 polish を再開するときは、この表と polish.md の冒頭を戻す（経緯は [ADR 0062](../adr/0062-loop-scope-focus-and-cost.md)）。Orca の automation の設定（頻度・モデル）は ideaboost bot が持つ。
@@ -166,6 +167,8 @@ R3 は、AI では操作できないもの。人の本人確認か支払いが�
 | 名前 | 用途 |
 | - | - |
 | `CLOUDFLARE_API_TOKEN_LOOP` | ideaboost アカウントの D1 編集・Workers スクリプト読み取り・アカウント設定読み取り・ideaboost.dev の DNS 編集 |
+| `CLOUDFLARE_API_TOKEN_OBSERVE` | 本番の見張り。ideaboost アカウントの Workers のログと使用量の読み取りだけ |
+| `POSTHOG_PERSONAL_API_KEY` | 本番の見張り。利用分析の集計の読み取り |
 | `GOOGLE_CLIENT_ID` | ローカル開発の Google ログイン（`.env.tpl` から `.env.local` へ）。リダイレクト URI に `http://localhost:3000/auth/callback`〜`3009` の10個を許す OAuth クライアント（[戻り先](../development/dev-server-lifecycle.md#google-ログインの戻り先)） |
 | `GOOGLE_CLIENT_SECRET` | 同じ OAuth クライアントのシークレット（`.env.tpl` から `.env.local` へ） |
 
@@ -183,12 +186,13 @@ R3 は、AI では操作できないもの。人の本人確認か支払いが�
 
 | ラベル | 意味 | 付けるのは |
 | - | - | - |
-| `loop:ready` | build が拾う待ち行列（[待ち行列](#待ち行列)） | 人・replan・patrol・release |
+| `loop:ready` | build が拾う待ち行列（[待ち行列](#待ち行列)） | 人・replan・patrol・release・watch |
 | `loop:proposal` | ループの提案（体験の方向を変える改善）。選ばれて `loop:ready` が付くまで作らない | patrol・polish・replan・build |
 | `loop:skip` | ループに拾わせない | 人 |
 | `loop:hold` | オーナーの指示待ちで止めている（[今の注力](#今の注力)）。外れるまで build も replan も拾わない | 全ループ・人。外すのはオーナーの指示があったとき |
 | `loop:ux` | 巡回の所見（欠陥） | patrol |
-| `loop` | ループが流す PR（ループが作った PR と、オーナーのセッションがマージまで進める PR） | build・polish・mend・オーナーのセッション |
+| `loop:watch` | 本番の見張りが見つけた問題。直した後に数を測り、減っていなければ開き直す | watch |
+| `loop` | ループが流す PR（ループが作った PR と、オーナーのセッションがマージまで進める PR） | build・polish・mend・watch・オーナーのセッション |
 | `claimed` | build が着手している | build（`precheck.mts claim`） |
 | `blocked` | 2回失敗して止めた Issue・PR。replan が分け直す | build |
 | `needs-human` | AI では操作できなくて進めない（R3） | 全ループ |

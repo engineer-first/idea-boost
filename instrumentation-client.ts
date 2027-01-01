@@ -1,6 +1,7 @@
 import { afterPageLoad } from "./lib/analytics/after-page-load";
 import { listenCtaClicks } from "./lib/analytics/cta-clicks";
 import { startAnalytics } from "./lib/analytics/start-analytics";
+import { listenClientErrors } from "./lib/client-errors/report-client-error";
 
 async function enableMocking() {
   if (process.env.NODE_ENV !== "development") return;
@@ -16,6 +17,8 @@ async function enableMocking() {
   }
 }
 
+// 画面を描く前から例外を拾う（本番だけ送る。docs/loop/production-watch.md）。
+listenClientErrors(window);
 void enableMocking();
 
 // 計測は最初の表示が終わってから読み込む（posthog-js は圧縮後でも 100 KB を超えるため）。
