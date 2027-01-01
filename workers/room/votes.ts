@@ -277,3 +277,15 @@ export function listCompletedVoterIds(
     .map((row) => String(row.user_id))
     .filter((userId) => hasCompletedVoting(sql, userId, phase));
 }
+
+// そのフェーズの付箋の票とシールを消す（投票のやり直しと、同じフェーズの2つ目の投票）。
+export function clearPhaseVotes(sql: SqlStorage, phase: number): void {
+  sql.exec(
+    "DELETE FROM note_vote_stickers WHERE note_id IN (SELECT id FROM notes WHERE phase = ?1)",
+    phase,
+  );
+  sql.exec(
+    "DELETE FROM note_votes WHERE note_id IN (SELECT id FROM notes WHERE phase = ?1)",
+    phase,
+  );
+}

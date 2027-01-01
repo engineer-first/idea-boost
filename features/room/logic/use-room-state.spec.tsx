@@ -442,7 +442,7 @@ describe("useRoomState の計測", () => {
     );
     const steps = [1, 2, 4, 5].map((step) => buildPhaseStep(step));
     steps.forEach((phase, index) => {
-      // 進行のたびに、サーバーは snapshot を送り直してから phase:updated を配る（workers/room/phase.ts）。
+      // 進行のたびに、サーバーは snapshot を送り直してから phase:updated を配る（workers/room/phase-broadcast.ts）。
       act(() =>
         result.current.applyMessage({
           type: "snapshot",

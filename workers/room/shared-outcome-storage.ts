@@ -4,7 +4,7 @@ import type {
 } from "../../contracts/shared-outcomes";
 import { syncRoomAlarm } from "./alarms";
 import { continuationOriginOf } from "./canvas-continuation";
-import { discardPrivateNotes } from "./phase";
+import { discardPrivateNotes } from "./note-discard";
 import { getPhase } from "./phase-store";
 import { recordProgressTransition } from "./progress-history";
 import { deletionRecord, retentionMs } from "./retention";

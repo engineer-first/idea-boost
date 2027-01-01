@@ -1,5 +1,5 @@
 // ステップを進めてよいか・決選投票を始めてよいかの判定と、その行き先。読むだけで、何も変えない。
-// 実際に進めるのは phase.ts。
+// 実際に進めるのは advance-commit.ts と phase-restart.ts。
 import {
   nextFlowPhase,
   previousFlowPhaseOfKind,

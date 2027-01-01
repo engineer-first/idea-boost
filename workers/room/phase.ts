@@ -1,38 +1,22 @@
-// 進行操作（開始・次へ・予告・やり直し・決選投票）。進めてよいかの判定は advance-conditions.ts。
-import { getInitialIdeaMapSizeLevel } from "../../contracts/board";
 import { DEMO_NOTICE_MS } from "../../contracts/demo-room";
+import { firstFlowPhase } from "../../contracts/flow-steps";
 import {
-  firstFlowPhase,
-  isGroupingLockedStep,
-  previousFlowPhaseOfKind,
-} from "../../contracts/flow-steps";
-import {
-  isGroupingStep,
-  isIdeaMappingStep,
-  isIdeaSharingStep,
   isLobby,
-  isPersonalWritingStep,
-  isRestartWritingAllowedStep,
-  isResultStep,
   isSharingStep,
   isVotingStep,
   type RoomPhase,
-  VOTING_STEP_BY_PHASE,
 } from "../../contracts/phase";
 import {
   ADVANCE_NOTICE_MS,
   type AdvanceNotice,
   type AdvanceNoticeEndReason,
-  type ClientMessage,
 } from "../../contracts/room-protocol";
+import { commitAdvance } from "./advance-commit";
 import {
   getAdvanceBlock,
   getRunoffBlock,
-  getSoloUserId,
   isSoloVoting,
   isVotingSettled,
-  nextRoomPhase,
-  runoffTargetPhase,
 } from "./advance-conditions";
 import {
   broadcastAdvanceNotice,
@@ -45,143 +29,37 @@ import {
   saveRunoffNotice,
   takeSharingDoneNotice,
 } from "./advance-notice";
-import { shareAiNotesOnStepEntry } from "./ai-seats";
 import { syncRoomAlarm } from "./alarms";
 import { getBoardMode } from "./board-mode-store";
 import { isRoomClosed } from "./completed-rooms";
-import { clearDecision, getDecision } from "./decisions";
-import {
-  fillEmptyDemoPhase,
-  isDemoRoom,
-  placeDemoIdeas,
-  placeSoloDemoNotes,
-} from "./demo-room-store";
-import { clearUsedNoteDragIds } from "./drag-operations";
+import { isDemoRoom } from "./demo-room-store";
 import { getFlowSteps, hasArrangedFlowSteps } from "./flow-steps";
-import {
-  broadcastInvestmentResult,
-  finalizeInvestment,
-} from "./free-investment";
-import { getFreePresentation } from "./free-presentation";
-import { finalizeGrouping } from "./groups";
 import {
   type HandlerCtx,
   type MessageHandlers,
   replyForbidden,
-  runAuthorizedMutationTransaction,
 } from "./handler-context";
-import { isMember, listMembers } from "./members";
-import {
-  deleteNote,
-  excludeNotesForBulkOperation,
-  hasCandidateNotes,
-  listAutomaticExclusionCandidates,
-  type NoteRow,
-  setNoteExcluded,
-} from "./notes";
+import { isMember } from "./members";
 import { canPublishOutcome } from "./outcome-publish";
+import { broadcastPhaseUpdated } from "./phase-broadcast";
+import { commitRunoff, restartPhase } from "./phase-restart";
 import {
-  captureRollbackCheckpoint,
-  clearRollbackHistory,
-  getRollbackTarget,
-} from "./phase-rollback";
-import {
-  encodePhase,
   getPhase,
   getPhaseRevision,
   matchesExpectedPhase,
   savePhase,
 } from "./phase-store";
 import { listConnectedMemberIds } from "./progress";
-import {
-  isAdditionalWriting,
-  recordProgressTransition,
-} from "./progress-history";
-import {
-  completeSharingWithoutTurns,
-  getSharingState,
-  resetSharingForPhase,
-} from "./sharing-state";
-import { isVotingSkipped } from "./skipped-steps";
+import { recordProgressTransition } from "./progress-history";
+import { getSharingState } from "./sharing-state";
 import { getStartPhase } from "./start-phase-store";
-import { getTimerState, resetTimerState } from "./timer";
-import { deleteNoteVotes } from "./votes";
+import { getTimerState } from "./timer";
 
 export async function completeExpiredPhaseTransition(
   ctx: HandlerCtx,
 ): Promise<void> {
   ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
   await syncRoomAlarm(ctx.storage, ctx.sql);
-}
-
-// 同フェーズの下書きは保持し、次フェーズまたは最終完了時に破棄する。
-export function discardPrivateNotes(sql: SqlStorage): void {
-  sql.exec(
-    `DELETE FROM note_vote_stickers
-     WHERE note_id IN (SELECT id FROM notes WHERE visibility = 'private')`,
-  );
-  sql.exec(
-    `DELETE FROM note_votes
-     WHERE note_id IN (SELECT id FROM notes WHERE visibility = 'private')`,
-  );
-  sql.exec(
-    `DELETE FROM note_appearances
-     WHERE note_id IN (SELECT id FROM notes WHERE visibility = 'private')`,
-  );
-  sql.exec("DELETE FROM notes WHERE visibility = 'private'");
-}
-
-function discardEmptySharedNotes(sql: SqlStorage, phase: number): boolean {
-  const rows = sql
-    .exec(
-      "SELECT id, content FROM notes WHERE phase = ?1 AND visibility = 'shared'",
-      phase,
-    )
-    .toArray() as Array<{ id: string; content: string }>;
-  const noteIds = new Set(
-    rows.filter(({ content }) => content.trim() === "").map(({ id }) => id),
-  );
-  if (noteIds.size === 0) return false;
-
-  const groups = sql
-    .exec("SELECT id, note_ids FROM groups")
-    .toArray() as Array<{ id: string; note_ids: string }>;
-  for (const group of groups) {
-    const groupNoteIds = JSON.parse(group.note_ids) as string[];
-    if (groupNoteIds.some((noteId) => noteIds.has(noteId))) {
-      sql.exec("DELETE FROM groups WHERE id = ?1", group.id);
-    }
-  }
-
-  for (const noteId of noteIds) {
-    deleteNoteVotes(sql, noteId);
-    deleteNote(sql, noteId);
-  }
-  return true;
-}
-
-function discardEmptyPrivateNotes(sql: SqlStorage, phase: number): void {
-  const rows = sql
-    .exec(
-      "SELECT id, content FROM notes WHERE phase = ?1 AND visibility = 'private'",
-      phase,
-    )
-    .toArray() as Array<{ id: string; content: string }>;
-  for (const { id, content } of rows) {
-    if (content.trim() === "") deleteNote(sql, id);
-  }
-}
-
-// そのフェーズの付箋の票とシールを消す（投票のやり直しと、同じフェーズの2つ目の投票）。
-function clearPhaseVotes(sql: SqlStorage, phase: number): void {
-  sql.exec(
-    "DELETE FROM note_vote_stickers WHERE note_id IN (SELECT id FROM notes WHERE phase = ?1)",
-    phase,
-  );
-  sql.exec(
-    "DELETE FROM note_votes WHERE note_id IN (SELECT id FROM notes WHERE phase = ?1)",
-    phase,
-  );
 }
 
 async function startAdvanceNotice(
@@ -385,275 +263,6 @@ export async function completeDueAdvanceNotice(
   return committed;
 }
 
-// 次のステップへの移行を確定する。付箋の掃除・遷移・タイマー停止・予告の消去を
-// 同じストレージトランザクションで行う。呼び出し元は getAdvanceBlock を通して
-// から呼ぶ（current はステップで、進む先がある）。
-async function commitAdvance(
-  ctx: HandlerCtx,
-  current: RoomPhase,
-  expectedRevision: number,
-): Promise<boolean> {
-  if (current.kind === "free")
-    return commitFreeBoardAdvance(ctx, current, expectedRevision);
-  if (current.kind !== "step") return false;
-  const next = nextRoomPhase(ctx.sql, current);
-  if (next.kind !== "step" || next === current) return false;
-  const crossesPhaseBoundary = !isLobby(next) && current.phase !== next.phase;
-  const entersVotingStep = !isVotingStep(current) && isVotingStep(next);
-  // アイデアの書く→共有、共有→2軸へ進むときに、2軸の大きさを最初に決める。
-  // 並べ替えたルーム（ADR 0045）は、どのフェーズでも2軸評価へ入るときに決める（まだ決めていなければ）。
-  const arrangedEntersMap =
-    hasArrangedFlowSteps(ctx.sql) &&
-    isIdeaMappingStep(next) &&
-    !isIdeaMappingStep(current);
-  // 課題・問いのフェーズに置いた2軸評価（ADR 0045）。そのフェーズの盤面の座標（px）と2軸の座標
-  // （0〜100）は別なので、入るときと出るときに付箋の座標を移し替える。アイデアのフェーズは共有から
-  // 先がずっと2軸の上なので移し替えない。
-  const mapsOutsideIdeas =
-    hasArrangedFlowSteps(ctx.sql) &&
-    current.phase !== 3 &&
-    next.phase === current.phase &&
-    isIdeaMappingStep(next) !== isIdeaMappingStep(current);
-  const initializesIdeaMapSize =
-    (current.phase === 3 &&
-      next.phase === 3 &&
-      ((isPersonalWritingStep(current) && isIdeaSharingStep(next)) ||
-        (isIdeaSharingStep(current) && isIdeaMappingStep(next)))) ||
-    arrangedEntersMap;
-  const entersIdeaMapStep =
-    isIdeaSharingStep(next) && !isIdeaSharingStep(current);
-  // 投票終了時点の結果で候補整理を行う。
-  const completesVoting = isVotingStep(current) && isResultStep(next);
-  const refreshesSnapshot =
-    (!isResultStep(current) && isResultStep(next)) ||
-    crossesPhaseBoundary ||
-    isSharingStep(current) ||
-    entersVotingStep ||
-    entersIdeaMapStep ||
-    mapsOutsideIdeas ||
-    isSharingStep(next);
-  let timerWasReset = false;
-  let automaticExclusion:
-    | { operationId: string; targets: NoteRow[] }
-    | undefined;
-  let discardedEmptySharedNotes = false;
-  // 付箋の掃除・遷移・タイマー停止を同じストレージトランザクションで
-  // 確定する。途中失敗時に一部だけが次ステップの状態にならないようにする。
-  const committed = await runAuthorizedMutationTransaction(ctx, async () => {
-    // 確定の直前にもう一度、工程・更新番号・工程固有の条件を検査する。
-    if (
-      getPhaseRevision(ctx.sql) !== expectedRevision ||
-      encodePhase(getPhase(ctx.sql)) !== encodePhase(current) ||
-      getAdvanceBlock(ctx, current) !== null
-    ) {
-      replyForbidden(ctx);
-      return false;
-    }
-    if (isPersonalWritingStep(current))
-      fillEmptyDemoPhase(ctx.sql, current.phase);
-    captureRollbackCheckpoint(ctx.sql, current);
-    // 投票などの後の整理では、保存したグループの中身と名前を近さで作り直さない。
-    if (
-      isGroupingStep(current) &&
-      !isGroupingLockedStep(current, getFlowSteps(ctx.sql))
-    ) {
-      finalizeGrouping(ctx.storage, current.phase);
-    }
-    recordProgressTransition(ctx.sql, current, next, "next");
-    discardedEmptySharedNotes = discardEmptySharedNotes(ctx.sql, current.phase);
-    if (
-      current.kind === "step" &&
-      (isPersonalWritingStep(current) || isSharingStep(current)) &&
-      next.kind === "step" &&
-      next.phase === current.phase &&
-      next.step > current.step
-    ) {
-      discardEmptyPrivateNotes(ctx.sql, current.phase);
-    }
-    if (crossesPhaseBoundary) {
-      discardPrivateNotes(ctx.sql);
-    }
-    if (mapsOutsideIdeas)
-      moveNotesBetweenBoardAndMap(
-        ctx.sql,
-        current.phase,
-        isIdeaMappingStep(next) ? "map" : "board",
-      );
-    if (initializesIdeaMapSize) {
-      const initializedRow = ctx.sql
-        .exec("SELECT idea_map_size_initialized FROM room_state WHERE id = 1")
-        .toArray()[0] as { idea_map_size_initialized: number } | undefined;
-      if (initializedRow?.idea_map_size_initialized !== 1) {
-        // 初回共有は本文付き下書き、旧ルームの未初期化評価は共有済み案を基準にする。
-        // 並べ替えたルームで2軸評価へ入るときは、そのフェーズの共有済みの付箋を数える。
-        const count = ctx.sql
-          .exec(
-            "SELECT content FROM notes WHERE phase = ?2 AND visibility = ?1",
-            isPersonalWritingStep(current) ? "private" : "shared",
-            arrangedEntersMap ? next.phase : 3,
-          )
-          .toArray()
-          .filter(({ content }) => String(content).trim() !== "").length;
-        const sizeLevel = getInitialIdeaMapSizeLevel(count);
-        ctx.sql.exec(
-          "UPDATE room_state SET idea_map_size_level = ?1, idea_map_size_initialized = 1 WHERE id = 1",
-          sizeLevel,
-        );
-      }
-    }
-    if (completesVoting) {
-      const targets = listAutomaticExclusionCandidates(ctx.sql, current.phase);
-      if (targets.length > 0) {
-        const operationId = crypto.randomUUID();
-        excludeNotesForBulkOperation(
-          ctx.sql,
-          targets.map(({ id }) => id),
-          operationId,
-          new Date().toISOString(),
-        );
-        automaticExclusion = { operationId, targets };
-      }
-    }
-    // 自由に並べたルームで、同じフェーズの2つ目の決定へ入るときは前の決定を外して決め直す
-    // （フェーズの最後の決定を持ち越す、ADR 0045）。2つ目の投票へ入るときも票を空にする。
-    if (hasArrangedFlowSteps(ctx.sql) && next.phase === current.phase) {
-      if (isResultStep(next)) clearDecision(ctx.sql, next.phase);
-      if (entersVotingStep) clearPhaseVotes(ctx.sql, next.phase);
-    }
-    savePhase(ctx.sql, next);
-    ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
-    // 共有へ進んだら誰かの開始操作を待たず、1人目の発表を予約する。
-    resetSharingForPhase(ctx.sql, next, true);
-    // つないだ AI の付箋は発表を待たずに盤面へ出す（ADR 0055）。発表順には AI の席を入れない。
-    // 参加者も接続中も 1 人のルームは、その人の付箋も発表なしで出し、一巡したことにする（ADR 0037）。
-    if (isSharingStep(next) && !isSharingStep(current)) {
-      // 展示のデモは、全員の付箋を発表なしで出す。
-      const soloUserId = getSoloUserId(ctx);
-      const demo = isDemoRoom(ctx.sql);
-      const sharedUserIds = demo
-        ? listMembers(ctx.sql).map(({ userId }) => userId)
-        : soloUserId === null
-          ? []
-          : [soloUserId];
-      shareAiNotesOnStepEntry(ctx.sql, next, sharedUserIds);
-      if (demo && isIdeaSharingStep(next)) placeDemoIdeas(ctx.sql);
-      else if (
-        demo &&
-        sharedUserIds.length === 1 &&
-        next.kind === "step" &&
-        next.phase !== 3
-      )
-        placeSoloDemoNotes(ctx.sql, next.phase);
-      if (demo || soloUserId !== null) completeSharingWithoutTurns(ctx.sql);
-    }
-    if (crossesPhaseBoundary) {
-      clearUsedNoteDragIds(ctx.sql);
-    }
-    timerWasReset = resetTimerState(ctx.sql);
-    await syncRoomAlarm(ctx.storage, ctx.sql);
-    return true;
-  });
-  if (!committed) return false;
-  ctx.broadcaster.retireAllActiveDrags();
-  // 投票ステップでは note:updated の count を秘匿しているため、結果ステップ
-  // へ遷移した接続中の参加者にも完全な投票集計を届け直す。フェーズ境界を
-  // 越えるときも、持ち越し（carryovers）を含む最新 snapshot を再送してから
-  // phase:updated を配る。マイ付箋を破棄したときも、破棄をクライアントへ
-  // 伝える経路は snapshot の再送しかない（note:deleted は配信しない）。
-  if (refreshesSnapshot || discardedEmptySharedNotes) {
-    ctx.refreshSnapshots();
-  } else if (timerWasReset) {
-    ctx.broadcaster.broadcastToAll({
-      type: "timer:updated",
-      timer: getTimerState(ctx.sql),
-      serverNow: Date.now(),
-    });
-  }
-  if (automaticExclusion) {
-    ctx.broadcaster.broadcastToAll({
-      type: "note:bulk-excluded",
-      operationId: automaticExclusion.operationId,
-      count: automaticExclusion.targets.length,
-      source: "phase-transition",
-    });
-  }
-  ctx.broadcaster.broadcastToAll({
-    type: "phase:updated",
-    groupRevision: Number(
-      ctx.sql.exec("SELECT group_revision FROM room_state WHERE id=1").one()
-        .group_revision,
-    ),
-    mapRevision: Number(
-      ctx.sql.exec("SELECT map_revision FROM room_state WHERE id=1").one()
-        .map_revision,
-    ),
-    phase: next,
-    ...(isAdditionalWriting(ctx.sql, next)
-      ? { isAdditionalWriting: true }
-      : {}),
-    phaseRevision: getPhaseRevision(ctx.sql),
-    rollbackTarget: getRollbackTarget(ctx.sql),
-  });
-  return true;
-}
-
-// フリーボードから決定へ移る。書いた付箋はすでに全員の板にあるアイデアなので、
-// 掃除や持ち越しはせず、工程だけを進める。戻る先（rollback）は作らない。
-// 投票は板の上でいつでも自由に入れるもので、全員の投票完了は待たない。
-// 投票の工程（3-4→3-5）と違い、票の無い付箋も外さず決定の候補に残す。
-async function commitFreeBoardAdvance(
-  ctx: HandlerCtx,
-  current: Extract<RoomPhase, { kind: "free" }>,
-  expectedRevision: number,
-): Promise<boolean> {
-  const next = nextRoomPhase(ctx.sql, current);
-  if (next.kind !== "step") return false;
-  let investment: ReturnType<typeof finalizeInvestment> = null;
-  const committed = await runAuthorizedMutationTransaction(ctx, async () => {
-    if (
-      getPhaseRevision(ctx.sql) !== expectedRevision ||
-      encodePhase(getPhase(ctx.sql)) !== encodePhase(current) ||
-      getAdvanceBlock(ctx, current) !== null
-    ) {
-      replyForbidden(ctx);
-      return false;
-    }
-    recordProgressTransition(ctx.sql, current, next, "next");
-    savePhase(ctx.sql, next);
-    ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
-    // フリーボードの発表は、フリーボードの間だけのもの（ADR 0048）。
-    // 投資の途中なら締め切って合計を残す（入れた額を黙って捨てない。ADR 0049）。
-    const presentation = getFreePresentation(ctx.sql);
-    investment = presentation
-      ? finalizeInvestment(ctx.sql, presentation)
-      : null;
-    ctx.sql.exec("DELETE FROM free_presentation");
-    resetTimerState(ctx.sql);
-    await syncRoomAlarm(ctx.storage, ctx.sql);
-    return true;
-  });
-  if (!committed) return false;
-  if (investment) broadcastInvestmentResult(ctx.broadcaster, investment);
-  ctx.broadcaster.retireAllActiveDrags();
-  // 投票の数え方と候補を、投票の工程の形で全員に配り直す。
-  ctx.refreshSnapshots();
-  ctx.broadcaster.broadcastToAll({
-    type: "phase:updated",
-    groupRevision: Number(
-      ctx.sql.exec("SELECT group_revision FROM room_state WHERE id=1").one()
-        .group_revision,
-    ),
-    mapRevision: Number(
-      ctx.sql.exec("SELECT map_revision FROM room_state WHERE id=1").one()
-        .map_revision,
-    ),
-    phase: next,
-    phaseRevision: getPhaseRevision(ctx.sql),
-    rollbackTarget: getRollbackTarget(ctx.sql),
-  });
-  return true;
-}
-
 // フェーズ進行は在籍者が行える。
 export const phaseHandlers: MessageHandlers<
   | "start_phase"
@@ -686,20 +295,7 @@ export const phaseHandlers: MessageHandlers<
       recordProgressTransition(ctx.sql, getPhase(ctx.sql), firstStep, "next");
       savePhase(ctx.sql, firstStep);
     });
-    ctx.broadcaster.broadcastToAll({
-      type: "phase:updated",
-      groupRevision: Number(
-        ctx.sql.exec("SELECT group_revision FROM room_state WHERE id=1").one()
-          .group_revision,
-      ),
-      mapRevision: Number(
-        ctx.sql.exec("SELECT map_revision FROM room_state WHERE id=1").one()
-          .map_revision,
-      ),
-      phase: firstStep,
-      phaseRevision: getPhaseRevision(ctx.sql),
-      rollbackTarget: getRollbackTarget(ctx.sql),
-    });
+    broadcastPhaseUpdated(ctx, firstStep);
   },
 
   // 完了の表明は廃止した（ADR 0037）。開いたままの旧クライアントが送っても
@@ -805,234 +401,3 @@ export const phaseHandlers: MessageHandlers<
     ]);
   },
 };
-
-// 決選投票を確定する。前の回の票の数を残し、選んだ付箋だけを候補にして（選ばなかった付箋は除外、
-// 選んだ除外済みの付箋は戻す）、票を空にして投票へ戻る。工程の更新と同じトランザクションで行う。
-async function commitRunoff(
-  ctx: HandlerCtx,
-  current: RoomPhase,
-  expectedRevision: number,
-  candidateNoteIds: readonly string[],
-): Promise<boolean> {
-  if (current.kind !== "step") return false;
-  const next = runoffTargetPhase(ctx.sql, current);
-  if (next === null) return false;
-  const candidates = new Set(candidateNoteIds);
-  const committed = ctx.storage.transactionSync(() => {
-    if (
-      getPhaseRevision(ctx.sql) !== expectedRevision ||
-      encodePhase(getPhase(ctx.sql)) !== encodePhase(current) ||
-      getRunoffBlock(ctx, current, candidateNoteIds) !== null ||
-      ctx.authorizeMutation?.() === false
-    )
-      return false;
-    clearRollbackHistory(ctx.sql);
-    recordProgressTransition(ctx.sql, current, next, "revote");
-    keepPreviousVotes(ctx.sql, current.phase);
-    const updatedAt = new Date().toISOString();
-    for (const row of ctx.sql
-      .exec(
-        "SELECT id, excluded FROM notes WHERE phase = ?1 AND visibility = 'shared'",
-        current.phase,
-      )
-      .toArray()) {
-      const id = String(row.id);
-      const shouldExclude = !candidates.has(id);
-      if ((Number(row.excluded) === 1) !== shouldExclude)
-        setNoteExcluded(ctx.sql, id, shouldExclude, updatedAt);
-    }
-    clearPhaseVotes(ctx.sql, current.phase);
-    savePhase(ctx.sql, next);
-    ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
-    resetSharingForPhase(ctx.sql, next);
-    resetTimerState(ctx.sql);
-    return true;
-  });
-  if (!committed) return false;
-  ctx.broadcaster.retireAllActiveDrags();
-  await syncRoomAlarm(ctx.storage, ctx.sql);
-  ctx.refreshSnapshots();
-  ctx.broadcaster.broadcastToAll({
-    type: "phase:updated",
-    groupRevision: Number(
-      ctx.sql.exec("SELECT group_revision FROM room_state WHERE id=1").one()
-        .group_revision,
-    ),
-    mapRevision: Number(
-      ctx.sql.exec("SELECT map_revision FROM room_state WHERE id=1").one()
-        .map_revision,
-    ),
-    phase: next,
-    phaseRevision: getPhaseRevision(ctx.sql),
-    rollbackTarget: getRollbackTarget(ctx.sql),
-  });
-  return true;
-}
-
-// 票が入った付箋の、いまの回の票の数を「前の回」として残す。票の無い付箋は、
-// それより前に票が入った回の数をそのまま持つ（決選投票で外れた付箋の結果も消さない）。
-function keepPreviousVotes(sql: SqlStorage, phase: number): void {
-  sql.exec(
-    `INSERT INTO note_previous_votes (note_id, subjective, objective)
-     SELECT v.note_id,
-       SUM(CASE WHEN v.kind = 'subjective' THEN 1 ELSE 0 END),
-       SUM(CASE WHEN v.kind = 'objective' THEN 1 ELSE 0 END)
-     FROM note_vote_stickers v
-     JOIN notes n ON n.id = v.note_id
-     WHERE n.phase = ?1 AND n.visibility = 'shared'
-     GROUP BY v.note_id
-     ON CONFLICT(note_id) DO UPDATE SET
-       subjective = excluded.subjective, objective = excluded.objective`,
-    phase,
-  );
-}
-
-// 両ループも通常の前進と同じ権威状態・競合チェックで確定する。
-async function restartPhase(
-  ctx: HandlerCtx,
-  message: Extract<
-    ClientMessage,
-    { type: "phase:restart-writing" | "phase:revote" }
-  >,
-  revote: boolean,
-): Promise<void> {
-  const current = getPhase(ctx.sql);
-  if (
-    !matchesExpectedPhase(ctx, message) ||
-    current.kind !== "step" ||
-    getDecision(ctx.sql, current.phase) ||
-    (revote
-      ? !isResultStep(current) ||
-        !hasCandidateNotes(ctx.sql, current.phase) ||
-        isVotingSkipped(ctx.sql, current.phase)
-      : !isRestartWritingAllowedStep(current))
-  ) {
-    replyForbidden(ctx);
-    return;
-  }
-  // 並べ替えたルームは、同じフェーズで今より前のいちばん近い投票・書くへ戻る。
-  const arranged = hasArrangedFlowSteps(ctx.sql)
-    ? previousFlowPhaseOfKind(
-        current,
-        getFlowSteps(ctx.sql),
-        revote ? "vote" : "write",
-      )
-    : null;
-  if (hasArrangedFlowSteps(ctx.sql) && !arranged) {
-    replyForbidden(ctx);
-    return;
-  }
-  const next: RoomPhase = arranged ?? {
-    ...current,
-    step: revote ? VOTING_STEP_BY_PHASE[current.phase] : 1,
-  };
-  if (isRoomClosed(ctx.sql) || !matchesExpectedPhase(ctx, message)) {
-    replyForbidden(ctx);
-    return;
-  }
-  const committed = ctx.storage.transactionSync(() => {
-    if (ctx.authorizeMutation?.() === false) return false;
-    clearRollbackHistory(ctx.sql);
-    if (
-      !revote &&
-      isGroupingStep(current) &&
-      current.kind === "step" &&
-      !isGroupingLockedStep(current, getFlowSteps(ctx.sql))
-    )
-      finalizeGrouping(ctx.storage, current.phase);
-    recordProgressTransition(
-      ctx.sql,
-      current,
-      next,
-      revote ? "revote" : "restart-writing",
-    );
-    if (revote) clearPhaseVotes(ctx.sql, current.phase);
-    savePhase(ctx.sql, next);
-    ctx.sql.exec("DELETE FROM pending_phase_transition WHERE id = 1");
-    resetSharingForPhase(ctx.sql, next);
-    resetTimerState(ctx.sql);
-    return true;
-  });
-  if (!committed) {
-    ctx.broadcaster.authorize(ctx.ws);
-    return;
-  }
-  ctx.broadcaster.retireAllActiveDrags();
-  // 共有の交代待機中はtimerがidleでも開始予約がある。
-  await syncRoomAlarm(ctx.storage, ctx.sql);
-  ctx.refreshSnapshots();
-  ctx.broadcaster.broadcastToAll({
-    type: "phase:updated",
-    groupRevision: Number(
-      ctx.sql.exec("SELECT group_revision FROM room_state WHERE id=1").one()
-        .group_revision,
-    ),
-    mapRevision: Number(
-      ctx.sql.exec("SELECT map_revision FROM room_state WHERE id=1").one()
-        .map_revision,
-    ),
-    phase: next,
-    ...(isAdditionalWriting(ctx.sql, next)
-      ? { isAdditionalWriting: true }
-      : {}),
-    phaseRevision: getPhaseRevision(ctx.sql),
-    rollbackTarget: getRollbackTarget(ctx.sql),
-  });
-}
-
-// 2軸の座標（0〜100）と盤面の座標の対応。2軸の基準の広さ（1600×900）を盤面の px に当てる。
-const MAP_TO_BOARD = { width: 1600, height: 900 } as const;
-// 2軸へ移すときに使う範囲。端に貼り付かないよう、内側 10〜90 に収める。
-const MAP_MARGIN = 10;
-
-// 課題・問いのフェーズに置いた2軸評価へ入る・出るときに、そのフェーズの共有した付箋の座標を移し替える。
-// 入るときは盤面の並びをそのまま縮めて2軸の内側へ（上ほど価値が高い）、出るときは2軸の並びのまま
-// 盤面の広さへ戻す。どちらも並びの左右・上下は変えない。
-function moveNotesBetweenBoardAndMap(
-  sql: SqlStorage,
-  notePhase: number,
-  to: "map" | "board",
-): void {
-  const rows = sql
-    .exec(
-      "SELECT id, x, y FROM notes WHERE phase = ?1 AND visibility = 'shared'",
-      notePhase,
-    )
-    .toArray()
-    .map((row) => ({ id: String(row.id), x: Number(row.x), y: Number(row.y) }));
-  if (rows.length === 0) return;
-  const now = new Date().toISOString();
-  const place = (id: string, x: number, y: number) =>
-    sql.exec(
-      "UPDATE notes SET x = ?2, y = ?3, updated_at = ?4 WHERE id = ?1",
-      id,
-      x,
-      y,
-      now,
-    );
-  if (to === "board") {
-    for (const row of rows)
-      place(
-        row.id,
-        Math.round((row.x / 100) * MAP_TO_BOARD.width),
-        Math.round(((100 - row.y) / 100) * MAP_TO_BOARD.height),
-      );
-    return;
-  }
-  const xs = rows.map((row) => row.x);
-  const ys = rows.map((row) => row.y);
-  const left = Math.min(...xs);
-  const top = Math.min(...ys);
-  const spanX = Math.max(...xs) - left;
-  const spanY = Math.max(...ys) - top;
-  const inner = 100 - 2 * MAP_MARGIN;
-  for (const row of rows) {
-    const across = spanX > 0 ? (row.x - left) / spanX : 0.5;
-    const down = spanY > 0 ? (row.y - top) / spanY : 0.5;
-    place(
-      row.id,
-      Math.round((MAP_MARGIN + across * inner) * 10) / 10,
-      Math.round((100 - MAP_MARGIN - down * inner) * 10) / 10,
-    );
-  }
-}
