@@ -26,7 +26,7 @@ import {
 } from "./free-presentation";
 import { buildIdeaMapServerState, isIdeaMapVisiblePhase } from "./idea-map";
 import { isMember, listMembers, removeMember } from "./members";
-import { syncMovePresence } from "./move-operations";
+import { syncMovePresence } from "./move-store";
 import { broadcastNoteUpdated, findNote } from "./notes";
 import { getPhase, getPhaseRevision } from "./phase-store";
 import { broadcastProgress, syncProgressConnectedUsers } from "./progress";

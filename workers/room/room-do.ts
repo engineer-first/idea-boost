@@ -177,7 +177,7 @@ import {
   upsertMember,
 } from "./members";
 import { ParticipationCheck } from "./message-gate";
-import { expireMoveOperations, syncMovePresence } from "./move-operations";
+import { expireMoveOperations, syncMovePresence } from "./move-store";
 import { generateNearNotes, NearNoteSearchService } from "./near-note-search";
 import { getPhase, getPhaseRevision, savePhase } from "./phase-store";
 import { getProgressState, syncProgressConnectedUsers } from "./progress";

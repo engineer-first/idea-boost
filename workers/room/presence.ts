@@ -16,7 +16,7 @@ import {
   canShareMovePresence,
   releaseConnectionMoves,
   syncMovePresence,
-} from "./move-operations";
+} from "./move-store";
 import { broadcastNoteUpdated, canEdit, findNote } from "./notes";
 import { getPhase } from "./phase-store";
 import { getSharingState } from "./sharing-state";

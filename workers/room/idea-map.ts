@@ -11,7 +11,7 @@ import type {
 } from "../../contracts/room-protocol";
 import type { RoomBroadcaster } from "./broadcast";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
-import { hasMoveLock } from "./move-operations";
+import { hasMoveLock } from "./move-store";
 import { getPhase } from "./phase-store";
 
 export type IdeaMapSizeState = {

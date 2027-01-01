@@ -11,13 +11,12 @@ import { runInRoomDO } from "../test-helpers";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import { groupHandlers, listGroups, saveGroups } from "./groups";
 import type { HandlerCtx } from "./handler-context";
+import { MOVE_OPERATIONS_PER_MINUTE, moveHandlers } from "./move-operations";
 import {
   expireMoveOperations,
-  MOVE_OPERATIONS_PER_MINUTE,
-  moveHandlers,
   releaseConnectionMoves,
   syncMovePresence,
-} from "./move-operations";
+} from "./move-store";
 import { noteHandlers } from "./note-handlers";
 import { findNote, insertNote, toProtocolNote } from "./notes";
 import { getPhase, savePhase } from "./phase-store";

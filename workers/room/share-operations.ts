@@ -11,7 +11,7 @@ import { getDecision } from "./decisions";
 import type { HandlerCtx } from "./handler-context";
 import { isMember } from "./members";
 import { getBoardMutationForbiddenMessage } from "./message-rules";
-import { hasMoveLock } from "./move-operations";
+import { hasMoveLock } from "./move-store";
 import { findNote, type NoteRow } from "./notes";
 import { getPhase, getPhaseRevision } from "./phase-store";
 import { getSharingState } from "./sharing-state";

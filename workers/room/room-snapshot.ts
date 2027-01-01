@@ -38,7 +38,7 @@ import { listBoardGroups } from "./groups";
 import { buildIdeaMapServerState } from "./idea-map";
 import { getIdeaMapSettings } from "./idea-map-settings";
 import { listMembers } from "./members";
-import { moveRevisions } from "./move-operations";
+import { moveRevisions } from "./move-store";
 import { getNoteStyle } from "./note-style-store";
 import { listNotes } from "./notes";
 import { outcomeBreakSeenFor } from "./outcome-break";

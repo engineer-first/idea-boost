@@ -47,7 +47,8 @@ import {
   optimisticOperationIdOf,
   ruleOf,
 } from "./message-rules";
-import { moveHandlers, syncMovePresence } from "./move-operations";
+import { moveHandlers } from "./move-operations";
+import { syncMovePresence } from "./move-store";
 import { nearNoteSearchHandlers } from "./near-note-search";
 import { noteCommentHandlers } from "./note-comments";
 import { noteHandlers } from "./note-handlers";

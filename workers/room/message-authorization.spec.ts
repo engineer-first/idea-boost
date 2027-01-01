@@ -25,7 +25,7 @@ import {
   getBoardMutationForbiddenMessage,
   isBoardMutation,
 } from "./message-rules";
-import { moveRevisions } from "./move-operations";
+import { moveRevisions } from "./move-store";
 import { insertNote } from "./notes";
 import { getPhaseRevision, savePhase } from "./phase-store";
 import { saveSharingState } from "./sharing-state";
