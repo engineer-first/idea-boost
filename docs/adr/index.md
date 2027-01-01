@@ -83,3 +83,4 @@
 | [0075](0075-card-requests-to-waiting-ai.md) | グラフのカードと触れる画面案の直しも待ち受けの AI に頼み、人が直した今の形を渡して、選んだ部品だけ直させる |
 | [0076](0076-voice-input-device-first-then-workers-ai.md) | 声は端末の中で文字にできればそこで行い、できないブラウザだけ Workers AI の Whisper へ送る |
 | [0077](0077-production-watch-without-new-service.md) | 本番の見張りを、今ある記録と GitHub だけで作り、判断の前後に AI を使わない |
+| [0078](0078-short-e2e-before-release-train.md) | 本物の画面とサーバーを通す短い E2E を 1 本だけ作り、本番の便の前で回す |

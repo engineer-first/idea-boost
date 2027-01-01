@@ -1,0 +1,55 @@
+name: E2E
+
+# 本物の画面とサーバーを通す短い E2E 1 本（tests/e2e/）。2 人で入り、付箋を書き、投票し、読み直しても残るかを見る。
+# PR では回さず、本番の便の前に Deploy の gate と並べて、出す commit そのもので回す（deploy.yml の e2e ジョブ、ADR 0078）。
+# サーバーはこのジョブの中で起動し、本番や Preview にはつながない。秘密の値も使わない。
+# 手元では `npm run test:e2e`、ブランチは `gh workflow run e2e.yml --ref <branch>` で回せる。
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          install: true
+          install_args: npm:npm node
+          cache: false
+
+      - name: Install dependencies
+        uses: ./.github/actions/install
+
+      - name: Install Chromium
+        # OS の依存は runner イメージにそろっていることが多い。起動できないときだけ apt から取る（browser.yml と同じ）。
+        run: |
+          npx playwright install chromium
+          node -e "require('playwright').chromium.launch().then((b) => b.close())" ||
+            npx playwright install-deps chromium
+
+      # 落ちたらビルドから 1 回だけやり直す（ビルド中の取得の失敗も拾う）。2 回とも落ちたら失敗、やり直しで
+      # 通ったら揺れとして注釈と artifact の e2e-first に残し、release ループが Issue に積む（ADR 0054 と同じ）。
+      - name: Run E2E
+        run: |
+          npm run test:e2e && exit 0
+          mv test-results/e2e test-results/e2e-first
+          npm run test:e2e
+          echo "::warning title=E2E の揺れ::1 回目は落ち、やり直しで通った。artifact の e2e-first を読む"
+
+      - name: Save server log and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e
+          path: |
+            test-results/e2e/
+            test-results/e2e-first/

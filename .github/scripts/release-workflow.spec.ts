@@ -23,7 +23,7 @@ describe("本番公開と履歴の接続", () => {
         step.name === "Validate release note before deployment",
     );
     expect(validation.run).toContain("release-automation.mts prepare");
-    expect(deploy.jobs["deploy-api"].needs).toEqual(["gate", "browser"]);
+    expect(deploy.jobs["deploy-api"].needs).toEqual(["gate", "browser", "e2e"]);
   });
   it("Cloudflareの鍵を使うジョブは、releaseだけが使えるenvironmentで動かす", () => {
     const deploy = workflow("deploy");

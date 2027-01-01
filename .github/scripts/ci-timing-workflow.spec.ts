@@ -114,6 +114,21 @@ describe("PRごとのCIで待つ検査", () => {
     expect(run).toContain("browser-classified.json");
   });
 
+  it("通しの E2E は PR でも develop へのマージ後でも回さず、本番の便の前だけで回し、落ちたら便を止める", () => {
+    const e2e = workflow("e2e.yml");
+    expect(Object.keys(e2e.on).sort()).toEqual([
+      "workflow_call",
+      "workflow_dispatch",
+    ]);
+    const deploy = workflow("deploy.yml");
+    const job = deploy.jobs.e2e as unknown as { uses?: string; if?: string };
+    expect(job.uses).toBe("./.github/workflows/e2e.yml");
+    expect(job.if).toContain("refs/heads/release");
+    expect(deploy.jobs["deploy-api"].needs).toContain("e2e");
+    // 本番につながる値を渡さない。
+    expect(JSON.stringify(e2e)).not.toMatch(/secrets\.|vars\./);
+  });
+
   it("unit は4つに分けて並列に回し、必須チェック test は unit と worker 系の成功を集約する", () => {
     // 2つでは1つ約3分かかり、PR の CI の律速だった（2026-12-10）。
     const unit = ci.jobs.unit;
