@@ -23,8 +23,6 @@ export type Note = ProtocolNote;
 export type ApplyServerMessageOptions = {
   // 現在ローカルでドラッグ操作中の付箋ID（ドラッグしていなければ null）。
   draggingNoteId: string | null;
-  /** この付箋に貼る・移すシールのうち、まだ返事の無い物の種類（今届いた返事の分は除く）。 */
-  pendingVoteKinds?: ReadonlySet<DotVoteKind>;
 };
 
 /**
@@ -43,6 +41,20 @@ export function changesNotes(message: ServerMessage): boolean {
       return true;
     default:
       return false;
+  }
+}
+
+/** メッセージに載っている、サーバーの今の付箋。 */
+export function updatedNotes(message: ServerMessage): Note[] {
+  switch (message.type) {
+    case "snapshot":
+    case "notes:moved":
+      return message.notes;
+    case "note:inserted":
+    case "note:updated":
+      return [message.note];
+    default:
+      return [];
   }
 }
 
@@ -76,14 +88,7 @@ export function applyServerMessage(
         if (n.id !== message.note.id) {
           return n;
         }
-        const note = {
-          ...message.note,
-          dotVotes: mergeLocalDotVotes(
-            n.dotVotes,
-            message.note.dotVotes,
-            options.pendingVoteKinds,
-          ),
-        };
+        const { note } = message;
         if (options.draggingNoteId === n.id) {
           // 自分がドラッグ中の位置はローカル優先で保持し、他フィールドのみ反映する。
           return { ...note, x: n.x, y: n.y };
@@ -190,45 +195,6 @@ export function applyServerMessage(
       return _exhaustive;
     }
   }
-}
-
-// 返事を待っている票がある種類だけ、手元の票数を残す。ほかはサーバーの票数にそろえる
-// （同じ人の別の端末で外した票も、続けて外した票も、この画面に残さない）。
-function mergeLocalDotVotes(
-  current: Note["dotVotes"],
-  incoming: Note["dotVotes"],
-  pendingKinds: ReadonlySet<DotVoteKind> = new Set(),
-): Note["dotVotes"] {
-  const merge = (kind: DotVoteKind) =>
-    pendingKinds.has(kind)
-      ? mergeLocalDotVote(current[kind], incoming[kind])
-      : incoming[kind];
-  return { subjective: merge("subjective"), objective: merge("objective") };
-}
-
-function mergeLocalDotVote(
-  current: Note["dotVotes"][DotVoteKind],
-  incoming: Note["dotVotes"][DotVoteKind],
-): Note["dotVotes"][DotVoteKind] {
-  if (current.ownCount <= incoming.ownCount) {
-    return incoming;
-  }
-
-  if (incoming.count === undefined) {
-    const projected = {
-      ...incoming,
-      votedByMe: true,
-      ownCount: current.ownCount,
-    };
-    delete projected.count;
-    return projected;
-  }
-
-  return {
-    count: incoming.count + current.ownCount - incoming.ownCount,
-    votedByMe: true,
-    ownCount: current.ownCount,
-  };
 }
 
 export type LocalVoteResult = {
@@ -430,45 +396,6 @@ export function restoreVoteStickerLocally(
 
 function countOwnVotes(notes: Note[], kind: DotVoteKind): number {
   return notes.reduce((count, note) => count + note.dotVotes[kind].ownCount, 0);
-}
-
-export function voteNoteLocally(
-  notes: Note[],
-  noteId: string,
-  kind: DotVoteKind,
-): LocalVoteResult {
-  const target = notes.find((note) => note.id === noteId);
-  if (!target) {
-    return { notes, accepted: false };
-  }
-
-  const summary = target.dotVotes[kind];
-  if (kind === "subjective" && summary.ownCount > 0) {
-    return resetNoteVoteLocally(notes, noteId, kind);
-  }
-
-  if (countOwnVotes(notes, kind) >= DOT_VOTE_LIMITS[kind]) {
-    return { notes, accepted: false };
-  }
-
-  return {
-    accepted: true,
-    notes: notes.map((note) =>
-      note.id === noteId
-        ? {
-            ...note,
-            dotVotes: {
-              ...note.dotVotes,
-              [kind]: {
-                ...withUpdatedCount(summary, (summary.count ?? 0) + 1),
-                votedByMe: true,
-                ownCount: summary.ownCount + 1,
-              },
-            },
-          }
-        : note,
-    ),
-  };
 }
 
 export function resetNoteVoteLocally(

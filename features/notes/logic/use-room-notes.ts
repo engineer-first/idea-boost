@@ -31,9 +31,13 @@ import {
   removeOneNoteVoteLocally,
   removeVoteStickerLocally,
   resetNoteVoteLocally,
-  restoreVoteStickerLocally,
-  voteNoteLocally,
+  updatedNotes,
 } from "./notes-reducer";
+import {
+  applyPendingVotes,
+  type ConfirmedVotes,
+  type PendingVoteOperation,
+} from "./pending-votes";
 import { type MoveFeedback, useNoteMove } from "./use-note-move";
 import { useNoteShare } from "./use-note-share";
 import type { MovePreviewStore } from "./use-peer-note-moves";
@@ -47,22 +51,6 @@ type PendingFontSizeOperation = {
   id: string;
   noteId: string;
   fontSize: number;
-};
-
-export type PendingVoteOperation = {
-  id: string;
-  noteId: string;
-  stickerId?: string;
-  kind: DotVoteKind;
-  action: "add" | "remove" | "move";
-  // remove の拒否時に同じシールを戻すためのスナップショット。
-  sticker?: DotVoteSticker;
-  // move の拒否時に移動前の付箋・座標へ戻すためのスナップショット。
-  previous?: {
-    noteId: string;
-    x: number;
-    y: number;
-  };
 };
 
 export type VoteFeedback = {
@@ -196,6 +184,7 @@ export function useRoomNotes({
   const pendingVoteOperationsRef = useRef<PendingVoteOperation[]>([]);
   const pendingFontSizeOperationsRef = useRef<PendingFontSizeOperation[]>([]);
   const confirmedFontSizesRef = useRef<Map<string, number>>(new Map());
+  const confirmedVotesRef = useRef<Map<string, ConfirmedVotes>>(new Map());
 
   const clearNoteCreationTimer = useCallback((): void => {
     if (noteCreationTimerRef.current !== null)
@@ -407,47 +396,24 @@ export function useRoomNotes({
           ({ id }) => id === message.operationId,
         );
         if (operation) {
-          updateNotes((current) => {
-            const result = (() => {
-              if (
-                operation.action === "add" &&
-                operation.stickerId !== undefined
-              ) {
-                return removeVoteStickerLocally(current, operation.stickerId);
-              }
-              if (operation.action === "add") {
-                return removeOneNoteVoteLocally(
-                  current,
-                  operation.noteId,
-                  operation.kind,
-                );
-              }
-              if (operation.action === "remove" && operation.sticker) {
-                return restoreVoteStickerLocally(
-                  current,
-                  operation.noteId,
-                  operation.sticker,
-                );
-              }
-              if (
-                operation.action === "move" &&
-                operation.stickerId !== undefined &&
-                operation.previous !== undefined
-              ) {
-                return moveVoteStickerLocally(
-                  current,
-                  operation.stickerId,
-                  operation.previous.noteId,
-                  operation.previous.x,
-                  operation.previous.y,
-                );
-              }
-              return voteNoteLocally(current, operation.noteId, operation.kind);
-            })();
-            return result.notes;
-          });
-          updatePendingVoteOperations((current) =>
+          const pending = updatePendingVoteOperations((current) =>
             current.filter(({ id }) => id !== operation.id),
+          );
+          const confirmed = confirmedVotesRef.current;
+          // 待つ間に別の端末がシールを移していたら、いまある付箋にも見せ直す。
+          const placedOn = [...confirmed].flatMap(([id, votes]) =>
+            votes.dotVoteStickers.some(
+              (sticker) => sticker.id === operation.stickerId,
+            )
+              ? [id]
+              : [],
+          );
+          updateNotes((current) =>
+            applyPendingVotes(current, confirmed, pending, [
+              operation.noteId,
+              operation.sourceNoteId,
+              ...placedOn,
+            ]),
           );
           setVoteFeedback({ state: "failed", message: message.message });
         }
@@ -466,24 +432,29 @@ export function useRoomNotes({
       }
 
       if (!changesNotes(message)) return;
+      if (message.type === "snapshot") confirmedVotesRef.current.clear();
+      if (message.type === "note:deleted")
+        confirmedVotesRef.current.delete(message.noteId);
+      for (const note of updatedNotes(message))
+        confirmedVotesRef.current.set(note.id, note);
       updateNotes((current) => {
-        const next = applyServerMessage(current, message, {
+        const applied = applyServerMessage(current, message, {
           draggingNoteId: null,
-          ...(message.type === "note:updated"
-            ? {
-                pendingVoteKinds: new Set(
-                  pendingVoteOperationsRef.current
-                    .filter(
-                      ({ id, action, noteId }) =>
-                        action !== "remove" &&
-                        noteId === message.note.id &&
-                        id !== message.operationId,
-                    )
-                    .map(({ kind }) => kind),
-                ),
-              }
-            : {}),
         });
+        // まだ確定していない自分の票は、途中で届いた更新の後も見せ続ける。
+        const pending = pendingVoteOperationsRef.current.filter(
+          ({ id }) =>
+            message.type !== "note:updated" || id !== message.operationId,
+        );
+        const next =
+          pending.length === 0
+            ? applied
+            : applyPendingVotes(
+                applied,
+                confirmedVotesRef.current,
+                pending,
+                updatedNotes(message).map(({ id }) => id),
+              );
         if (message.type !== "note:updated") return next;
 
         const pendingFontSize = pendingFontSizeOperationsRef.current.filter(
@@ -491,44 +462,13 @@ export function useRoomNotes({
         );
         const latestPendingFontSize =
           pendingFontSize[pendingFontSize.length - 1];
-        const nextWithPendingFontSize = latestPendingFontSize
+        return latestPendingFontSize
           ? next.map((note) =>
               note.id === message.note.id
                 ? { ...note, fontSize: latestPendingFontSize.fontSize }
                 : note,
             )
           : next;
-
-        // 操作IDなしの途中応答（別のシール追加など）が先に届いても、まだ
-        // 確定していない自分のシールを消さない。確定応答には同じ stickerId が
-        // 含まれるので重複させず、拒否応答は上の分岐で即座に取り除く。
-        const previous = current.find(({ id }) => id === message.note.id);
-        if (!previous) return nextWithPendingFontSize;
-        const pendingStickers = pendingVoteOperationsRef.current
-          .filter(
-            ({ action, noteId, stickerId }) =>
-              action === "add" &&
-              noteId === message.note.id &&
-              stickerId !== undefined,
-          )
-          .flatMap(({ stickerId }) =>
-            previous.dotVoteStickers.filter(({ id }) => id === stickerId),
-          );
-        if (pendingStickers.length === 0) return nextWithPendingFontSize;
-        return nextWithPendingFontSize.map((note) =>
-          note.id !== message.note.id
-            ? note
-            : {
-                ...note,
-                dotVoteStickers: [
-                  ...note.dotVoteStickers,
-                  ...pendingStickers.filter(
-                    (sticker) =>
-                      !note.dotVoteStickers.some(({ id }) => id === sticker.id),
-                  ),
-                ],
-              },
-        );
       });
 
       if (
@@ -763,6 +703,7 @@ export function useRoomNotes({
         stickerId: sticker.id,
         kind,
         action: "add",
+        sticker,
       };
       updatePendingVoteOperations((current) => [...current, operation]);
       setVoteFeedback(null);
@@ -836,7 +777,6 @@ export function useRoomNotes({
         stickerId,
         kind: sticker.kind,
         action: "remove",
-        sticker,
       };
       updatePendingVoteOperations((pending) => [...pending, operation]);
       setVoteFeedback(null);
@@ -877,7 +817,8 @@ export function useRoomNotes({
         stickerId,
         kind: sticker.kind,
         action: "move",
-        previous: { noteId: source.id, x: sticker.x, y: sticker.y },
+        sticker: { ...sticker, x, y },
+        sourceNoteId: source.id,
       };
       updatePendingVoteOperations((pending) => [...pending, operation]);
       setVoteFeedback(null);

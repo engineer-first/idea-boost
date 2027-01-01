@@ -10,7 +10,6 @@ import {
   removeVoteStickerLocally,
   resetNoteVoteLocally,
   restoreVoteStickerLocally,
-  voteNoteLocally,
 } from "./notes-reducer";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -175,63 +174,6 @@ describe("applyServerMessage", () => {
     expect(result).toEqual([excluded]);
   });
 
-  it("note:updatedが古い自分の投票状態を持つ場合はローカルの選択状態を保持する", () => {
-    const existing = makeNote({
-      dotVotes: {
-        subjective: { count: 1, votedByMe: true, ownCount: 1 },
-        objective: { count: 1, votedByMe: true, ownCount: 1 },
-      },
-    });
-    const incoming = makeNote({
-      dotVotes: {
-        subjective: { count: 0, votedByMe: false, ownCount: 0 },
-        objective: { count: 1, votedByMe: true, ownCount: 1 },
-      },
-    });
-
-    const result = applyServerMessage(
-      [existing],
-      { type: "note:updated", note: incoming },
-      { draggingNoteId: null, pendingVoteKinds: new Set(["subjective"]) },
-    );
-
-    expect(result[0].dotVotes.subjective).toEqual({
-      count: 1,
-      votedByMe: true,
-      ownCount: 1,
-    });
-    expect(result[0].dotVotes.objective).toEqual({
-      count: 1,
-      votedByMe: true,
-      ownCount: 1,
-    });
-  });
-
-  it("自分の票が届く前の古いnote:updatedでも、ほかの人の票は足し、投票中に隠した票数は復元しない", () => {
-    const mine = { count: 2, votedByMe: true, ownCount: 2 };
-    const none = { votedByMe: false, ownCount: 0 };
-    const existing = makeNote({
-      dotVotes: { subjective: none, objective: mine },
-    });
-    const apply = (objective: Note["dotVotes"]["objective"]) =>
-      applyServerMessage(
-        [existing],
-        {
-          type: "note:updated",
-          note: makeNote({ dotVotes: { subjective: none, objective } }),
-        },
-        { draggingNoteId: null, pendingVoteKinds: new Set(["objective"]) },
-      )[0]?.dotVotes.objective;
-
-    // サーバーは自分の 1 票とほかの人の 3 票まで数えた。手元の 2 票目を足して 5 票。
-    expect(apply({ count: 4, votedByMe: true, ownCount: 1 })).toEqual({
-      count: 5,
-      votedByMe: true,
-      ownCount: 2,
-    });
-    expect(apply(none)).toEqual({ votedByMe: true, ownCount: 2 });
-  });
-
   it("自分がドラッグ中の付箋に対するnote:updatedは位置(x, y)を無視し、他フィールドのみ反映する", () => {
     const existing = makeNote({ content: "old", x: 100, y: 100 });
     // サーバーからの反射（エコー）が古い位置を運んでくる想定
@@ -315,66 +257,11 @@ describe("applyServerMessage", () => {
   });
 });
 
-describe("voteNoteLocally", () => {
-  it("集計が未公開の付箋へ楽観投票しても count を復元しない", () => {
-    const hidden = makeNote({
-      dotVotes: {
-        subjective: { votedByMe: false, ownCount: 0 },
-        objective: { votedByMe: false, ownCount: 0 },
-      },
-    });
-
-    const result = voteNoteLocally([hidden], hidden.id, "subjective");
-
-    expect(result.accepted).toBe(true);
-    expect(result.notes[0]?.dotVotes.subjective).toEqual({
-      votedByMe: true,
-      ownCount: 1,
-    });
-    expect(result.notes[0]?.dotVotes.subjective).not.toHaveProperty("count");
-  });
-});
-
 describe("シールの位置を持たない票の付け外し", () => {
   const none = { count: 2, votedByMe: false, ownCount: 0 };
   const other = makeNote({ id: "other" });
   const withVotes = (dotVotes: Partial<Note["dotVotes"]>) =>
     makeNote({ dotVotes: { subjective: none, objective: none, ...dotVotes } });
-
-  it("押した付箋の、押した種類の票だけを 1 票増やす", () => {
-    const target = withVotes({});
-    const result = voteNoteLocally([other, target], target.id, "objective");
-    expect(result).toEqual({
-      accepted: true,
-      notes: [
-        other,
-        withVotes({ objective: { count: 3, votedByMe: true, ownCount: 1 } }),
-      ],
-    });
-  });
-
-  it("1 人の上限（客観 3 票）は付箋をまたいで数え、超える票を受け付けない", () => {
-    const two = { count: 2, votedByMe: true, ownCount: 2 };
-    const one = { count: 1, votedByMe: true, ownCount: 1 };
-    const target = withVotes({ objective: one });
-    const full = [
-      makeNote({ id: "other", dotVotes: { subjective: none, objective: two } }),
-      target,
-    ];
-    const rejected = voteNoteLocally(full, target.id, "objective");
-    expect(rejected.accepted).toBe(false);
-    expect(rejected.notes).toBe(full);
-  });
-
-  it("主観は同じ付箋をもう一度押すと取り消し、ほかの人の票は残す", () => {
-    const target = withVotes({
-      subjective: { count: 3, votedByMe: true, ownCount: 1 },
-    });
-    expect(voteNoteLocally([other, target], target.id, "subjective")).toEqual({
-      accepted: true,
-      notes: [other, withVotes({})],
-    });
-  });
 
   it("まとめて外すと自分の票だけが 0 に、1 票だけ外すと残りの票が残る", () => {
     const target = withVotes({
@@ -407,7 +294,6 @@ describe("シールの位置を持たない票の付け外し", () => {
   it("消えた付箋・自分の票が無い付箋への操作は受け付けず、付箋を変えない", () => {
     const notes = [withVotes({})];
     for (const result of [
-      voteNoteLocally(notes, "unknown", "objective"),
       resetNoteVoteLocally(notes, "unknown", "objective"),
       removeOneNoteVoteLocally(notes, "unknown", "objective"),
       resetNoteVoteLocally(notes, note.id, "objective"),
