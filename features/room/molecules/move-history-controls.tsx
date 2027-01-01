@@ -6,28 +6,12 @@ import { Fragment, useId } from "react";
 import { Button } from "@/components/ui/button";
 import toolMotion from "@/components/ui/tool-motion.module.css";
 import { Hint, TooltipProvider } from "@/components/ui/tooltip";
+import type { MoveHistoryControlsState } from "../logic/move-history-controls-state";
 import { TOOL_ICON_SCALE } from "./tool-icon-scale";
 
-export type MoveHistoryAction = {
-  label: string;
-  reason: string | null;
-  disabled: boolean;
-};
-
-export type MoveHistoryControlsProps = {
-  undo: MoveHistoryAction;
-  redo: MoveHistoryAction;
-  pending: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
+export type MoveHistoryControlsProps = MoveHistoryControlsState & {
   /** 左の縦の道具の列に置くとき、元に戻す・やり直すを縦に並べる。 */
   vertical?: boolean;
-  /** 次の元に戻すが移動でないとき（フリーボードで消した付箋を戻すとき）の名前と、英語の説明。 */
-  undoName?: string;
-  undoDescription?: string;
-  /** 次のやり直しが移動でないとき（マインドマップの操作をやり直すとき）の名前と、英語の説明。 */
-  redoName?: string;
-  redoDescription?: string;
 };
 
 export function MoveHistoryControls({

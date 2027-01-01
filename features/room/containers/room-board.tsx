@@ -77,7 +77,6 @@ import {
 import { getBoardFitInsets } from "../logic/board-fit-insets";
 import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
-import { boardImageUndoFirst } from "../logic/board-image-undo-order";
 import {
   BOARD_AREA_PADDING,
   boardAreas,
@@ -129,11 +128,11 @@ import {
   applyBoardBranchSideServerMessage,
   type Member,
 } from "../logic/room-reducer";
-import { type HistorySource, pickRedo } from "../logic/shape-history-order";
 import { useAiRequests } from "../logic/use-ai-requests";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
+import { useBoardHistory } from "../logic/use-board-history";
 import { useBoardImageInput } from "../logic/use-board-image-input";
 import { useBoardImageTexts } from "../logic/use-board-image-texts";
 import { type BoardImageVia, useBoardImages } from "../logic/use-board-images";
@@ -153,7 +152,6 @@ import { useFreePresentation } from "../logic/use-free-presentation";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
 import {
-  changesBoard,
   type MindMapHistoryState,
   useMindMapHistory,
 } from "../logic/use-mind-map-history";
@@ -202,7 +200,6 @@ import { DemoBoardFrame } from "../molecules/demo-board-frame";
 import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
-import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { OutcomeBreakDialog } from "../molecules/outcome-break-dialog";
 import { OutcomeExportDialog } from "../molecules/outcome-export-dialog";
 import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
@@ -349,8 +346,6 @@ export function RoomBoard({
   ) => string;
   const branchMessages = useTranslations("app.freeBoard.branch");
   const mindMapMessages = useTranslations("app.freeBoard.mindMap");
-  const boardImageMessages = useTranslations("app.boardImages");
-  const shapeMessages = useTranslations("app.freeBoard.shapes");
   const tFreePresentation = useTranslations("app.freePresentation");
   const tAiAssist = useTranslations("app.aiAssist");
   const mindMapCenterOperationRef = useRef<string | null>(null);
@@ -612,31 +607,6 @@ export function RoomBoard({
       isAutoLayoutOn(roomState.boardFeatures),
     read: () => mindMapHistoryStateRef.current,
   });
-  // マインドマップの部屋で、戻した順（マインドマップの操作か、それ以外か）。やり直すは新しい順にたどる。
-  // 新しく板を変えたら、やり直せるものは無くなる。
-  const [undoSources, setUndoSources] = useState<readonly ("map" | "other")[]>(
-    [],
-  );
-  // 図形・文字とほかの操作を元に戻した順。やり直しはその逆の順に行う。
-  const undoOrderRef = useRef<HistorySource[]>([]);
-  // ほかの履歴（移動・画面のカード）を戻す・やり直す送信は、新しい操作として数えない。
-  const replayingOtherRef = useRef(false);
-  const replayingOther = (run: () => unknown) => {
-    replayingOtherRef.current = true;
-    try {
-      return run();
-    } finally {
-      replayingOtherRef.current = false;
-    }
-  };
-  historyObserverRef.current = (message) => {
-    moveHistory.observeOutgoing(message);
-    deleteUndo.observeOutgoing(message);
-    if (replayingOtherRef.current) return;
-    mindMapHistory.observeOutgoing(message);
-    if (changesBoard(message))
-      setUndoSources((current) => (current.length === 0 ? current : []));
-  };
   const noteGroups = useNoteGroups({ send });
   const autoGrouping = useAutoGrouping({
     send,
@@ -2758,125 +2728,17 @@ export function RoomBoard({
         ),
       }
     : undefined;
-  // 付箋の移動・消した付箋・画面・図形の操作のうち、次に戻る操作の時刻で比べ、新しいほうを先に戻す。
-  const noteUndoAt = Math.max(
-    moveHistory.undoEntryAt ?? Number.NEGATIVE_INFINITY,
-    deleteUndo.latestAt ?? Number.NEGATIVE_INFINITY,
-  );
-  const imageUndoFirst = boardImageUndoFirst({
-    imageAt: boardImages.undoAt,
-    noteAt: Number.isFinite(noteUndoAt) ? noteUndoAt : null,
+  const boardHistory = useBoardHistory({
+    moveHistory,
+    deleteUndo,
+    onUndelete: () => undelete("history"),
+    mindMapHistory,
+    images: boardImages,
+    shapes: boardShapes,
+    autoLayout: mindMapLayoutOn,
+    isDraggingNote: notes.draggingNoteId !== null,
   });
-  // マインドマップの枝・本文の操作がいちばん新しければ、それを先に戻す。
-  const mindMapUndoFirst =
-    mindMapHistory.undoAt !== null &&
-    mindMapHistory.undoAt >
-      Math.max(noteUndoAt, boardImages.undoAt ?? Number.NEGATIVE_INFINITY);
-  // 図形・文字の操作がいちばん新しければ、それを先に戻す。やり直しは、図形を戻した後にほかを戻して
-  // いなければ（ほかにやり直せるものが無いときも）図形を先にやり直す。
-  const latestOtherUndoAt = Math.max(
-    noteUndoAt,
-    boardImages.undoAt ?? Number.NEGATIVE_INFINITY,
-    mindMapHistory.undoAt ?? Number.NEGATIVE_INFINITY,
-  );
-  const shapeUndoFirst =
-    boardShapes.undoAt !== null && boardShapes.undoAt > latestOtherUndoAt;
-  // マインドマップの部屋では、戻した順を新しいほうからやり直す。戻した後に板を変えたら、やり直さない。
-  const redoSource = undoSources.at(-1);
-  const popUndoSource = () => setUndoSources((current) => current.slice(0, -1));
-  const historyRedo = !mindMapLayoutOn
-    ? { state: moveHistory.redoState, run: moveHistory.redo, names: {} }
-    : redoSource === "map" && mindMapHistory.canRedo
-      ? {
-          state: {
-            label: mindMapMessages("redo"),
-            reason: null,
-            disabled: mindMapHistory.pending,
-          },
-          run: () => {
-            if (mindMapHistory.redo() !== "none") popUndoSource();
-          },
-          names: {
-            redoName: mindMapMessages("redoName"),
-            redoDescription: mindMapMessages("redo"),
-          },
-        }
-      : redoSource === "other"
-        ? {
-            state: moveHistory.redoState,
-            run: () => {
-              popUndoSource();
-              replayingOther(moveHistory.redo);
-            },
-            names: {},
-          }
-        : {
-            state: { ...moveHistory.redoState, reason: null, disabled: true },
-            run: () => {},
-            names: {},
-          };
-  // 元に戻したら、どちらを戻したかを控える（マインドマップの部屋だけ）。図形・文字のやり直しと
-  // どちらを先にやり直すかに使うので、戻した時刻も控える。
-  const undoFrom = (source: "map" | "other", run: () => unknown) => () => {
-    undoOrderRef.current = [...undoOrderRef.current, "other"];
-    const result = source === "map" ? run() : replayingOther(run);
-    if (source === "map" && result !== "sent") return;
-    if (mindMapLayoutOn) setUndoSources((current) => [...current, source]);
-  };
-  // 図形・文字の操作が次に戻る・やり直す操作なら、元に戻す・やり直すをそれに差し替える。
-  const withShapeHistory = (
-    base: MoveHistoryControlsProps,
-  ): MoveHistoryControlsProps => {
-    const redoSide = pickRedo({
-      sources: undoOrderRef.current,
-      shapeRedoAt: boardShapes.redoAt,
-      latestOtherUndoAt,
-      otherCanRedo: !base.redo.disabled,
-    });
-    const shapeRedoFirst = redoSide === "shape";
-    // やり直したら、戻した順の控えの最後を除く。
-    const popUndoOrder = () => {
-      undoOrderRef.current = undoOrderRef.current.slice(0, -1);
-    };
-    return {
-      ...base,
-      onRedo: () => {
-        popUndoOrder();
-        base.onRedo();
-      },
-      ...(shapeUndoFirst
-        ? {
-            undo: {
-              label: shapeMessages("undo"),
-              reason: null,
-              disabled: false,
-            },
-            onUndo: () => {
-              undoOrderRef.current = [...undoOrderRef.current, "shape"];
-              boardShapes.undo();
-            },
-            undoName: notifications("undo"),
-            undoDescription: shapeMessages("undo"),
-          }
-        : {}),
-      ...(shapeRedoFirst
-        ? {
-            redo: {
-              label: shapeMessages("redo"),
-              reason: null,
-              disabled: false,
-            },
-            onRedo: () => {
-              popUndoOrder();
-              boardShapes.redo();
-            },
-            redoName: shapeMessages("redoName"),
-            redoDescription: shapeMessages("redo"),
-          }
-        : {}),
-      pending: shapeUndoFirst ? false : base.pending,
-    };
-  };
+  historyObserverRef.current = boardHistory.observeOutgoing;
 
   // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマの付箋を見えている所に置く。
   // 作った本人のタブが 1 回だけ置き、届いたら選んで枝の欄を開く（ほかの人の板は付箋が増えるだけ）。
@@ -3269,68 +3131,7 @@ export function RoomBoard({
                     )
                   : undefined
               }
-              moveHistory={withShapeHistory(
-                mindMapUndoFirst
-                  ? {
-                      undo: {
-                        label: mindMapMessages("undo"),
-                        reason: null,
-                        disabled: false,
-                      },
-                      redo: historyRedo.state,
-                      pending: mindMapHistory.pending,
-                      onUndo: undoFrom("map", mindMapHistory.undo),
-                      onRedo: historyRedo.run,
-                      ...historyRedo.names,
-                      undoName: notifications("undo"),
-                      undoDescription: mindMapMessages("undo"),
-                    }
-                  : // 最後の自分の操作が画面のカードなら、元に戻すで画面の操作を戻す。
-                    imageUndoFirst
-                    ? {
-                        undo: {
-                          label: boardImageMessages("undo"),
-                          reason: null,
-                          disabled: false,
-                        },
-                        redo: historyRedo.state,
-                        pending: false,
-                        onUndo: undoFrom("other", boardImages.undo),
-                        onRedo: historyRedo.run,
-                        ...historyRedo.names,
-                        undoName: notifications("undo"),
-                        undoDescription: boardImageMessages("undo"),
-                      }
-                    : // 戻せる移動が無く、消した付箋があれば、元に戻すで消した付箋を戻す。
-                      !moveHistory.hasUndoEntry &&
-                        !moveHistory.pending &&
-                        notes.draggingNoteId === null &&
-                        deleteUndo.canUndo
-                      ? {
-                          undo: {
-                            label: notifications("undeleteNotes", {
-                              count: deleteUndo.count,
-                            }),
-                            reason: null,
-                            disabled: false,
-                          },
-                          redo: historyRedo.state,
-                          pending: false,
-                          onUndo: undoFrom("other", () => undelete("history")),
-                          onRedo: historyRedo.run,
-                          ...historyRedo.names,
-                          undoName: notifications("undo"),
-                          undoDescription: notifications("undeleteDescription"),
-                        }
-                      : {
-                          undo: moveHistory.undoState,
-                          redo: historyRedo.state,
-                          pending: moveHistory.pending,
-                          onUndo: undoFrom("other", moveHistory.undo),
-                          onRedo: historyRedo.run,
-                          ...historyRedo.names,
-                        },
-              )}
+              moveHistory={boardHistory.controls}
               autoGrouping={
                 autoGrouping.visible
                   ? {
