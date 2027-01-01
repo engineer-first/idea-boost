@@ -12,6 +12,7 @@ import {
   type ActiveVoiceInputStatus,
   captureVoiceInputFailed,
   captureVoiceInputFinished,
+  captureVoiceInputStopped,
   VOICE_INPUT_MAX_MS,
   VOICE_INPUT_SILENCE_MS,
   type VoiceInputError,
@@ -210,9 +211,7 @@ export function useServerVoiceInput({
 
   const toggle = useCallback(async () => {
     if (stopRef.current) {
-      void captureAnalyticsEvent("voice_input_pressed", {
-        action: status === "listening" ? "stop" : "cancel",
-      });
+      captureVoiceInputStopped(status === "listening" ? "stop" : "cancel");
       stopRef.current(true);
       return;
     }

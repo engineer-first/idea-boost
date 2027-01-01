@@ -141,6 +141,20 @@ describe("useServerVoiceInput", () => {
     expect(result.current.error).toBeNull();
   });
 
+  it("もう一度押して止めた分は、押した回数に足さず、止めたと数える", async () => {
+    const { result } = setup();
+    await act(() => result.current.toggle());
+    await act(() => result.current.toggle());
+    const pressesAndStops = captureAnalyticsEvent.mock.calls.filter(
+      ([event]) =>
+        event === "voice_input_pressed" || event === "voice_input_stopped",
+    );
+    expect(pressesAndStops).toEqual([
+      ["voice_input_pressed", { action: "start" }],
+      ["voice_input_stopped", { action: "stop" }],
+    ]);
+  });
+
   it("今日の上限に達したら、マイクを止めて知らせる", async () => {
     const { result, props } = setup();
     await act(() => result.current.toggle());

@@ -42,7 +42,8 @@
 | イベント | いつ | 値 |
 | - | - | - |
 | `room_create_submitted` | ホームか「自分でカスタマイズ」でルームを作るボタンを押した | `start`：プリセットの種類（例：`thorough`）・`custom`・`demo`（展示のデモ）。LP の 1 画面目の付箋に書いた困りごとを書き換えずに作ったときだけ `from`：`landing`（同じタブの控えから 1 回だけ。ホームで書き換えたテーマでは付けない） |
-| `voice_input_pressed` | マイクのボタンを押した | `action`：`start`（聞き始める）・`stop`（止める）・`cancel`（認識データの取得中に取り消す） |
+| `voice_input_pressed` | 聞き始めるためにマイクのボタンを押した | `action`：いつも `start`（2027-01-01 の変更より前は、止める `stop`・取り消す `cancel` もこのイベントだった。端末の中で聞くときは、許可を待つ間の取り消しも `stop` に入っていた） |
+| `voice_input_stopped` | 聞き始めた後か、その前に、もう一度押して終えた | `action`：`stop`（聞き始めた後）・`cancel`（許可や認識データの取得を待つ間） |
 | `voice_input_started` | マイクの許可が済み、聞き始めた | `engine`：`device`（端末の中で文字にする）・`server`（Workers AI へ送る） |
 | `voice_input_finished` | 1 回の聞き取りが終わった（`voice_input_started` 1 件につき 1 件。`server` は送った声の返事がすべて済んでから。タブを閉じたときは届かない） | `engine`：`device`・`server`、`result`：`text`（文が入力欄に入った）・`empty`（何も入らなかった。話さなかった・言いよどみだけ・途中で失敗した） |
 | `voice_input_note_added` | 声で入力欄に足した文が残ったまま、付箋として出した | なし |
@@ -50,33 +51,44 @@
 
 声・文・文字数は送らない。`voice_input_finished` は 2026-12-28 の変更から。それより前の 0 件は「起きなかった」ではない。声を送る前の確認の吹き出しは 2026-12-30 の変更で無くし、`voice_input_notice` も送らなくなった。
 
+押した回数は、必ず `action = 'start'` で絞り、運営チームと確認用の端末を分けて読む。イベント名だけで数えると、2027-01-01 より前は 1 回使うたびに 2 回と数えられる（2026-12-25〜31 は「押した 58・聞き始めた 28・文字 3」と見えたが、始めたのも 28 回で、27 回が確認用、1 回が運営チームの端末だった。文字が 3 なのは、`voice_input_finished` がまだ無い版で 25 回使ったため）。
+
 ```sql
--- 直近 7 日の音声入力：押した → 聞けた → 文が入った → 付箋になった、失敗の種類（運営チームの端末を除く）
+-- 直近 7 日の音声入力：端末の種類とブラウザごとの 押した → 聞けた → 文が入った → 付箋になった と、聞けなかった理由
 SELECT
+  multiIf(
+    coalesce(toString(properties.is_team), '') = 'true' OR distinct_id IN (
+      SELECT distinct_id FROM person_distinct_ids
+      WHERE toString(person.properties.is_team) = 'true'
+    ), 'team',
+    -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）
+    distinct_id IN (
+      SELECT DISTINCT distinct_id FROM events
+      WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
+        AND timestamp >= now() - INTERVAL 90 DAY
+    ), 'check',
+    coalesce(toString(properties.demo), '') = 'true', 'demo',
+    'user'
+  ) AS who,
+  properties.$browser AS browser,
+  properties.$os AS os,
+  uniq(distinct_id) AS devices,
   countIf(event = 'voice_input_pressed' AND properties.action = 'start') AS pressed,
   countIf(event = 'voice_input_started') AS started,
-  countIf(event = 'voice_input_finished' AND properties.engine = 'device' AND properties.result = 'text') AS device_text,
-  countIf(event = 'voice_input_finished' AND properties.engine = 'device' AND properties.result = 'empty') AS device_empty,
-  countIf(event = 'voice_input_finished' AND properties.engine = 'server' AND properties.result = 'text') AS server_text,
-  countIf(event = 'voice_input_finished' AND properties.engine = 'server' AND properties.result = 'empty') AS server_empty,
+  countIf(event = 'voice_input_finished' AND properties.result = 'text') AS text,
+  countIf(event = 'voice_input_finished' AND properties.result = 'empty') AS empty,
   countIf(event = 'voice_input_note_added') AS notes,
+  countIf(event IN ('voice_input_pressed', 'voice_input_stopped') AND properties.action = 'cancel') AS cancelled,
   countIf(event = 'voice_input_failed' AND properties.reason = 'denied') AS denied,
-  countIf(event = 'voice_input_failed' AND properties.reason != 'denied') AS failed
+  countIf(event = 'voice_input_failed' AND properties.reason = 'recognition') AS recognition,
+  countIf(event = 'voice_input_failed' AND properties.reason = 'install') AS install,
+  countIf(event = 'voice_input_failed' AND properties.reason = 'start') AS start_failed,
+  countIf(event = 'voice_input_failed' AND properties.reason = 'limit') AS limited
 FROM events
 WHERE event LIKE 'voice_input_%'
   AND timestamp >= now() - INTERVAL 7 DAY
-  AND coalesce(toString(properties.is_team), '') != 'true'
-  AND coalesce(toString(properties.demo), '') != 'true'
-  AND distinct_id NOT IN (
-    SELECT distinct_id FROM person_distinct_ids
-    WHERE toString(person.properties.is_team) = 'true'
-  )
-  -- 確認用のアクセス（utm_source=agent-check で来た端末と、UA に Electron を含む Orca 内蔵ブラウザ）は、その端末の後の操作ごと除く
-  AND distinct_id NOT IN (
-    SELECT DISTINCT distinct_id FROM events
-    WHERE (properties.utm_source = 'agent-check' OR toString(properties.$raw_user_agent) LIKE '%Electron%')
-      AND timestamp >= now() - INTERVAL 90 DAY
-  )
+GROUP BY who, browser, os
+ORDER BY who, pressed DESC
 ```
 
 ホームの入口（テーマの例・自分でカスタマイズ・残した流れ）が使われているかを見るイベント：

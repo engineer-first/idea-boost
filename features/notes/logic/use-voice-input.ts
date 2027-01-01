@@ -55,6 +55,14 @@ export function captureVoiceInputFailed(
   );
 }
 
+/**
+ * もう一度押したことを、聞き始めてから（stop）か、その前（cancel）かで数える。
+ * voice_input_pressed に混ぜると、1 回使うたびに 2 回押したことになり、半分が聞けていないように見える。
+ */
+export function captureVoiceInputStopped(action: "stop" | "cancel") {
+  void captureAnalyticsEvent("voice_input_stopped", { action });
+}
+
 /** 1 回の聞き取りが終わったことを、文が入力欄に入ったかどうかだけで数える。声も文も文字数も送らない。 */
 export function captureVoiceInputFinished(
   engine: "device" | "server",
@@ -272,7 +280,9 @@ export function useVoiceInput({
   const toggle = useCallback(async () => {
     if (recognitionRef.current) {
       stop();
-      void captureAnalyticsEvent("voice_input_pressed", { action: "stop" });
+      // 止めた後の待ち（finishing）に続けて押した分は、もう止めているので数えない。
+      if (status !== "finishing")
+        captureVoiceInputStopped(status === "preparing" ? "cancel" : "stop");
       return;
     }
     const installing = installingRef.current;
@@ -281,7 +291,7 @@ export function useVoiceInput({
       installing.cancelled = true;
       installingRef.current = null;
       setStatus("idle");
-      void captureAnalyticsEvent("voice_input_pressed", { action: "cancel" });
+      captureVoiceInputStopped("cancel");
       return;
     }
     const Recognition = getRecognitionConstructor();
