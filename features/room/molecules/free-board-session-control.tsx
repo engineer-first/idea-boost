@@ -183,9 +183,14 @@ export function FreeBoardSessionControl({
   const investing = presentation?.investing ?? false;
   const [now, setNow] = useState(getNow);
   const counting = timer.status === "running";
+  // 計っていない間の now は古い。描いた後に直すと、始めた直後の 1 コマに長い残り時間が出るので、描く前に直す。
+  const [wasCounting, setWasCounting] = useState(counting);
+  if (wasCounting !== counting) {
+    setWasCounting(counting);
+    setNow(getNow());
+  }
   useEffect(() => {
     if (!counting) return;
-    setNow(getNow());
     const id = setInterval(() => setNow(getNow()), 1000);
     return () => clearInterval(id);
   }, [counting, getNow]);

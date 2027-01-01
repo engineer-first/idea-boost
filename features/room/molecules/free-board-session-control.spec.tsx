@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { Profiler } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   TIMER_MAX_DURATION_MS,
@@ -61,6 +62,41 @@ describe("FreeBoardSessionControl", () => {
     expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(chip()).toHaveTextContent("05:00");
     expect(chip()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("開いてしばらくたってから始まっても、始まった最初の 1 コマから残り時間を出す", () => {
+    const shown: (string | null)[] = [];
+    let current = NOW;
+    const now = () => current;
+    // 画面に描くたびに、札に出ている文を控える（後から直っても、途中の 1 コマを見逃さない）。
+    const view = (timer: TimerState) => (
+      <Profiler id="chip" onRender={() => shown.push(chip().textContent)}>
+        <FreeBoardSessionControl
+          timer={timer}
+          serverOffsetMs={0}
+          disabled={false}
+          now={now}
+          voting={false}
+          onStart={vi.fn()}
+          onPause={vi.fn()}
+          onResume={vi.fn()}
+          onExtend={vi.fn()}
+          onReset={vi.fn()}
+          onVoteToggle={vi.fn()}
+        />
+      </Profiler>
+    );
+    const { rerender } = render(view({ status: "idle" }));
+    current = NOW + 38_000;
+    shown.length = 0;
+    rerender(
+      view({
+        status: "running",
+        durationMs: 300_000,
+        endsAt: current + 300_000,
+      }),
+    );
+    expect(new Set(shown)).toEqual(new Set(["05:00"]));
   });
 
   it("札の読み上げ名には、見えている時刻をいつも含める（音声操作で見えている文字を言って押せる）", () => {
