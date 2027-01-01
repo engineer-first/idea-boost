@@ -158,6 +158,31 @@ test.each(
   },
 );
 
+// 吹き出しは消える動きの間も Escape を受けるので、動きのある実際の画面で確かめる。
+test("幅1280の整理で「AI の学習に使われません」が自動で出ている間も、Escape 1 回で手のひらから選択に戻る", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 844 },
+  });
+  page.setDefaultTimeout(15_000);
+  try {
+    await page.goto(
+      `${origin}/iframe.html?id=room-roomboardlayout--phase-1-step-3&viewMode=story`,
+    );
+    const intro = page
+      .getByRole("tooltip")
+      .filter({ hasText: "AI の学習に使われません" });
+    const hand = page.getByRole("button", { name: "手のひらツール" });
+    await hand.click();
+    await intro.waitFor();
+    expect(await hand.getAttribute("aria-pressed")).toBe("true");
+    await page.keyboard.press("Escape");
+    await intro.waitFor({ state: "hidden" });
+    expect(await hand.getAttribute("aria-pressed")).toBe("false");
+  } finally {
+    await page.close();
+  }
+});
+
 test.each(widths(390, 1280))(
   "幅%iで進め方が参加者と進行の操作を遮らない",
   async (width) => {
