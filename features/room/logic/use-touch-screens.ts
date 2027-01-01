@@ -163,6 +163,8 @@ export function useTouchScreens({
         cardId,
         ops: [{ op: "set", key, text, was: from }],
       });
+      if (sent)
+        next = { ...next, sentIds: new Set(next.sentIds).add(operationId) };
       drafts.push(
         sent
           ? { ...draft, sent: [...draft.sent, { operationId, text }] }

@@ -3,7 +3,11 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { touchPagesFixture } from "@/contracts/touch-screen.fixture";
-import { applyTouchOps, readTouchText } from "@/contracts/touch-screen-ops";
+import {
+  applyTouchOps,
+  readTouchText,
+  type TouchOp,
+} from "@/contracts/touch-screen-ops";
 import {
   TOUCH_IDLE_MS,
   TOUCH_WRITE_DELAY_MS,
@@ -121,6 +125,124 @@ describe("触れる画面案の直し", () => {
     act(() => controls().undo());
     expect(text("h1")).toBe("ほかの人の文");
     expect(text("b1")).toBe("みんなに見せて、歩き出そう。");
+  });
+
+  const addOption: TouchOp = {
+    op: "add-item",
+    partId: "c1",
+    index: 1,
+    item: { id: "mine", text: "" },
+  };
+  const addPart: TouchOp = {
+    op: "insert",
+    pageId: "s1",
+    index: 1,
+    part: { id: "mine", kind: "body", text: "" },
+  };
+
+  it.each([
+    ["選択肢", "c1.mine", addOption],
+    ["部品", "mine", addPart],
+  ])(
+    "足した%sをほかの人が書き直したら、元に戻しても消さない",
+    (_, key, add) => {
+      const { controls, text, save, other, type, wait, leave } = setup();
+      act(
+        () => void controls().edit([{ op: "set", key: "b1", text: "行こう" }]),
+      );
+      save();
+      act(() => void controls().edit([add]));
+      save();
+      type(key, "魚");
+      wait();
+      save();
+      leave(key);
+      other(key, "焼き魚定食");
+      act(() => controls().undo());
+      expect(text(key)).toBe("焼き魚定食");
+      expect(text("b1")).toBe("みんなに見せて、歩き出そう。");
+    },
+  );
+
+  describe("足した選択肢に書いたのが自分だけなら、元に戻すと選択肢まで消える", () => {
+    const key = "c1.mine";
+    const added = () => {
+      const board = setup();
+      act(() => void board.controls().edit([addOption]));
+      board.save();
+      return board;
+    };
+    const write = (board: ReturnType<typeof setup>, text: string) => {
+      board.type(key, text);
+      board.wait();
+      board.leave(key);
+    };
+    const undo = (board: ReturnType<typeof setup>) =>
+      act(() => board.controls().undo());
+
+    it("文、選択肢の順に戻る", () => {
+      const board = added();
+      write(board, "魚");
+      board.save();
+      undo(board);
+      expect(board.text(key)).toBe("");
+      undo(board);
+      expect(board.text(key)).toBeNull();
+    });
+
+    it("書き直した文の返事の前に戻す", () => {
+      const board = added();
+      write(board, "魚");
+      board.save();
+      write(board, "鮭");
+      undo(board);
+      expect(board.text(key)).toBeNull();
+    });
+
+    it("書いた文の返事の前に消して、戻す", () => {
+      const board = added();
+      write(board, "魚");
+      act(
+        () =>
+          void board
+            .controls()
+            .edit([{ op: "remove-item", partId: "c1", itemId: "mine" }]),
+      );
+      board.save(board.edits[1]);
+      board.save();
+      undo(board);
+      board.save();
+      expect(board.text(key)).toBe("魚");
+      undo(board);
+      expect(board.text(key)).toBeNull();
+    });
+
+    it("返事の前に切れたり入り直したりしても戻る", () => {
+      const board = added();
+      write(board, "魚");
+      // 送った文が届く前の形で入り直し、その後に届く。
+      board.snapshot();
+      board.save();
+      undo(board);
+      undo(board);
+      board.connect(false);
+      board.snapshot();
+      board.connect(true);
+      for (let i = 0; i < 3 && board.controls().canUndo; i++) undo(board);
+      expect(board.text(key)).toBeNull();
+    });
+  });
+
+  it("切れている間にほかの人が書き直した選択肢も、元に戻しても消さない", () => {
+    const board = setup();
+    act(() => void board.controls().edit([addOption]));
+    board.save();
+    board.connect(false);
+    board.other("c1.mine", "焼き魚定食", false);
+    board.snapshot();
+    board.connect(true);
+    act(() => board.controls().undo());
+    expect(board.text("c1.mine")).toBe("焼き魚定食");
   });
 
   it("ほかの人が書いている文は元に戻せず、断られても書き終えた後に戻せる", () => {
