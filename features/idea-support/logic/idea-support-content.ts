@@ -1,4 +1,4 @@
-export type IdeaSupportType = "osborn" | "scamper" | "reverse" | "industry";
+export type IdeaSupportType = "osborn" | "scamper" | "reverse";
 
 export type IdeaSupportContent = {
   id: IdeaSupportType;

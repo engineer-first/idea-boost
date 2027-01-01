@@ -182,6 +182,7 @@ import { MemberRemoveDialog } from "../molecules/member-remove-dialog";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { NoteCommentSheet } from "../molecules/note-comment-sheet";
 import { NoteEditCard } from "../molecules/note-edit-card";
+import { OtherIndustriesAid } from "../molecules/other-industries-aid";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
 import { PhaseTransitionStage } from "../molecules/phase-transition-stage";
@@ -871,6 +872,8 @@ export function RoomBoardView({
       : undefined;
   const isProblemWriting =
     phase.kind === "step" && phase.phase === 1 && isPersonalWritingStep(phase);
+  const isIdeaWriting =
+    phase.kind === "step" && phase.phase === 3 && isPersonalWritingStep(phase);
   const selection = useCanvasSelection({
     viewportRef: interactions.boardScrollerRef,
     notes: [...notes, ...interactions.privateNotes],
@@ -4040,6 +4043,7 @@ export function RoomBoardView({
                   privateNotesWorkspaceAside={
                     isProblemWriting ||
                     (isHmwWriting && wordSwaps) ||
+                    isIdeaWriting ||
                     currentWritingInterview ? (
                       <div className="flex flex-col gap-3">
                         {isProblemWriting ? (
@@ -4051,6 +4055,9 @@ export function RoomBoardView({
                             swaps={wordSwaps}
                             draft={writingAidDraft}
                           />
+                        ) : null}
+                        {isIdeaWriting ? (
+                          <OtherIndustriesAid draft={writingAidDraft} />
                         ) : null}
                         {currentWritingInterview ? (
                           <WritingInterviewCards

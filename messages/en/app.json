@@ -397,6 +397,61 @@
     "failed": "Couldn't come up with words",
     "retry": "Try again"
   },
+  "otherIndustries": {
+    "name": "See how other industries do it",
+    "of": "{world}",
+    "more": "Another fact",
+    "ask": "What if we did it for our question?",
+    "worlds": {
+      "sushi": {
+        "name": "Sushi belt",
+        "facts": {
+          "f1": "Some restaurants make dishes ahead and send them around on a belt, so you can eat without waiting for an order.",
+          "f2": "Some restaurants count your plates automatically, so paying is quick.",
+          "f3": "Some restaurants let you join the line from your phone before you arrive."
+        }
+      },
+      "themePark": {
+        "name": "Theme park",
+        "facts": {
+          "f1": "Some parks show the current wait time at the entrance, before you line up.",
+          "f2": "Some parks give timed-ticket holders their own line."
+        }
+      },
+      "rpg": {
+        "name": "RPG",
+        "facts": {
+          "f1": "Some games let you jump instantly to a town you have already visited.",
+          "f2": "Some games let you assign the moves you use most to a single button.",
+          "f3": "In some games, teammates split up roles and act at the same time."
+        }
+      },
+      "airport": {
+        "name": "Airport",
+        "facts": {
+          "f1": "Passengers are split into groups and called to board a few at a time.",
+          "f2": "You can check in on your phone before leaving home.",
+          "f3": "You can drop off your bags first and wait with your hands free."
+        }
+      },
+      "library": {
+        "name": "Library",
+        "facts": {
+          "f1": "Some libraries have a return box you can use even when they are closed.",
+          "f2": "You can reserve a book that is checked out and get a message when it is back.",
+          "f3": "If a book is not nearby, it can be brought in from another library."
+        }
+      },
+      "pharmacy": {
+        "name": "Pharmacy",
+        "facts": {
+          "f1": "Some pharmacies get your medicine ready before you arrive if you send the prescription ahead.",
+          "f2": "Some pharmacies show the numbers that are ready on a screen, so you can wait without lining up.",
+          "f3": "Some pharmacies pack the pills you take together into one bag per dose."
+        }
+      }
+    }
+  },
   "boardHeader": {
     "votingComplete": "Voting complete",
     "leaving": "Leaving…",
@@ -2158,16 +2213,6 @@
           "p1": "Try imagining the opposite of the ideal state—a deliberately bad outcome.",
           "p2": "What would happen if we did the opposite of the usual approach?",
           "p3": "What if we reversed the roles of the people using and providing it?"
-        }
-      },
-      "industry": {
-        "label": "Cross-industry examples",
-        "title": "Find ideas from other industries",
-        "prompts": {
-          "p1": "How does the food service industry solve similar challenges?",
-          "p2": "How does the game industry make experiences fun and engaging?",
-          "p3": "How does the hotel industry create comfortable experiences?",
-          "p4": "How does the education industry support learning and understanding?"
         }
       }
     }

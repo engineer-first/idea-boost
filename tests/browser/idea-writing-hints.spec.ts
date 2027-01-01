@@ -136,7 +136,7 @@ for (const width of widths(390, 1280)) {
         .click();
       expect(await scamper.getAttribute("aria-selected")).toBe("true");
       expect(await last.isVisible()).toBe(true);
-      for (const category of ["逆転発想", "他業界事例", "オズボーン"]) {
+      for (const category of ["逆転発想", "オズボーン"]) {
         await page.getByRole("tab", { name: category, exact: true }).click();
         const toggle = page.getByRole("button", { name: /ほかの観点/ });
         await toggle.press("Enter");

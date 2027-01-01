@@ -69,7 +69,6 @@ for (const width of widths(390, 1440)) {
       });
       for (const [label, title] of [
         ["逆転発想", "逆転発想で考える"],
-        ["他業界事例", "他業界からヒントを探す"],
         ["オズボーン", "オズボーンのチェックリスト"],
       ]) {
         await page.getByRole("tab", { name: label, exact: true }).click();

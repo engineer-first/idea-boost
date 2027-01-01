@@ -5,13 +5,13 @@ import appJa from "@/messages/ja/app.json";
 import { IdeaSupportSidebarContent } from "./idea-support-sidebar-content";
 
 const { methods } = appJa.ideaSupportPanel;
-const ideaSupportContents = (
-  ["osborn", "scamper", "reverse", "industry"] as const
-).map((id) => ({
-  id,
-  label: methods[id].label,
-  content: Object.values(methods[id].prompts),
-}));
+const ideaSupportContents = (["osborn", "scamper", "reverse"] as const).map(
+  (id) => ({
+    id,
+    label: methods[id].label,
+    content: Object.values(methods[id].prompts),
+  }),
+);
 
 describe("IdeaSupportSidebarContent", () => {
   it.each(ideaSupportContents)(
@@ -73,7 +73,6 @@ describe("IdeaSupportSidebarContent", () => {
     ["osborn", "オズボーンのチェックリスト"],
     ["scamper", "SCAMPER法"],
     ["reverse", "逆転発想で考える"],
-    ["industry", "他業界からヒントを探す"],
   ] as const)("%sのコンテンツを個別に表示できる", (defaultContentId, title) => {
     render(<IdeaSupportSidebarContent defaultContentId={defaultContentId} />);
 

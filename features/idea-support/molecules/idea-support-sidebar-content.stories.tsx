@@ -48,12 +48,6 @@ export const Reverse: Story = {
   },
 };
 
-export const Industry: Story = {
-  args: {
-    defaultContentId: "industry",
-  },
-};
-
 export const Loading: Story = {
   args: {
     status: "loading",
