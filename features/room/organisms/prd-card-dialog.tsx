@@ -9,7 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { boardEventBoundary } from "../logic/board-event-boundary";
-import { type PrdView, PrdViewSwitch } from "../molecules/prd-view-switch";
+import type { PrdView } from "../logic/use-board-prd-card";
+import { PrdViewSwitch } from "../molecules/prd-view-switch";
 import { outcomePrdSections } from "./outcome-prd-sections-lazy";
 
 export type PrdCardDialogProps = {

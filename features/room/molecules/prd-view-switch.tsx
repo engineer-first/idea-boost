@@ -4,9 +4,7 @@ import { Maximize2, PanelRight, StickyNote } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
-
-/** PRD の開き方。盤面の上の札・盤面の横・全画面。どれも同じ 1 つの文書を開く。 */
-export type PrdView = "board" | "side" | "full";
+import type { PrdView } from "../logic/use-board-prd-card";
 
 const ICONS = { board: StickyNote, side: PanelRight, full: Maximize2 };
 

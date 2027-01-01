@@ -6,7 +6,8 @@ import { type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { boardEventBoundary } from "../logic/board-event-boundary";
-import { type PrdView, PrdViewSwitch } from "./prd-view-switch";
+import type { PrdView } from "../logic/use-board-prd-card";
+import { PrdViewSwitch } from "./prd-view-switch";
 
 /**
  * 盤面の横に並べて開いた PRD。盤面を動かしながら、右で読み書きする。

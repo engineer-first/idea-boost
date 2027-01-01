@@ -20,6 +20,7 @@ import { useLazyModule } from "../logic/lazy-module";
 import { prdBoardMaterialsText } from "../logic/prd-board-materials";
 import type { SizedPrdCard } from "../logic/prd-card-size";
 import type { PrdCaret } from "../logic/prd-caret";
+import type { PrdView } from "../logic/use-board-prd-card";
 import { useOutcomePrd } from "../logic/use-outcome-prd";
 import {
   type ConnectPrdDoc,
@@ -31,7 +32,6 @@ import {
   type PrdBoardCardSection,
 } from "../molecules/prd-board-card";
 import { PrdSidePanel } from "../molecules/prd-side-panel";
-import type { PrdView } from "../molecules/prd-view-switch";
 import { outcomePrdSections } from "../organisms/outcome-prd-sections-lazy";
 import { OutcomePrdView, type PrdAiAsk } from "../organisms/outcome-prd-view";
 import { PrdCardDialog } from "../organisms/prd-card-dialog";
