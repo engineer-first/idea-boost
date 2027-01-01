@@ -48,6 +48,7 @@ export function useBoardKeys({
   drawingAvailable,
   onToolChange,
   onLeaveMode,
+  leavesModeFromBody,
   moveHistory,
   composingRef,
   canAddPrivateNote,
@@ -66,6 +67,8 @@ export function useBoardKeys({
   onToolChange: (tool: CanvasTool) => void;
   // コメントを書く・決定する・除外するモードに入っている間だけ渡す。Escape で呼ぶ。
   onLeaveMode: (() => void) | undefined;
+  // フォーカスが body にあるときの Escape でも onLeaveMode を呼ぶ。
+  leavesModeFromBody: boolean;
   moveHistory: MoveHistory | undefined;
   composingRef: RefObject<boolean>;
   canAddPrivateNote: boolean;
@@ -151,13 +154,14 @@ export function useBoardKeys({
       if (!(target instanceof HTMLElement) || target.closest(KEEPS_KEYS))
         return;
       // 投票後にコントロールがフォーカスを失っても、bodyからシール選択を解除できる。
-      const canReleaseVoteSelection =
+      // フリーボードの欄の「決定する」も、押すと欄ごと消えてフォーカスが body に落ちる。
+      const canLeaveFromBody =
         target === document.body &&
         event.key === "Escape" &&
-        votes.selectedKind !== null;
+        (votes.selectedKind !== null || leavesModeFromBody);
       if (
         !interactions.boardRootRef.current?.contains(target) &&
-        !canReleaseVoteSelection
+        !canLeaveFromBody
       )
         return;
       if (event.key === "Escape") {

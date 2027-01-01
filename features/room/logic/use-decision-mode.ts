@@ -110,7 +110,7 @@ export function useDecisionMode({
     isAdopting,
     /** 付箋を押すと除外する・戻す。 */
     isExcluding,
-    /** 普通のモードへ抜ける。決定のステップだけに効き、フリーボードの決定するモードは抜けない。 */
+    /** 決定のステップで、普通のモードへ抜ける。フリーボードの決定するモードは useBoardActivity が持つ。 */
     leave: () => setChoice("normal"),
     adoptNote: (noteId: string) => {
       if (
