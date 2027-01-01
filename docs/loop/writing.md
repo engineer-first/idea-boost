@@ -58,7 +58,7 @@ D1 / DO の対象・スキーマの差分・既存データへの影響・migrat
 ## Risk
 
 Risk: R0〜R2。理由、戻し方、巡回で見てほしい所。
-Loop: <build|polish|mend>
+Loop: <build|polish|mend|watch>
 ````
 
 - 本文の先頭に元の Issue へのリンクを置く。無ければ、mend は失敗した run と原因の PR、polish は polish log の記録へのリンクで代える。欠陥を複数直した PR は、欠陥ごとに「何が問題か」〜「変えた後の画面」を繰り返す。

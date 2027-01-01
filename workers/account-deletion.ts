@@ -175,7 +175,8 @@ export async function purgeInactiveGuests(
       await env.DB.batch(forgetInD1(env.DB, id, now).slice(1));
       await namedDurableObject(env.ACCOUNT_DO, id).forgetAccount();
     } catch {
-      // 次のゲストへ進む。
+      // 次のゲストへ進む。どのゲストかは残さない。
+      console.warn({ event: "guest_purge_failed", operation: "delete" });
     }
   }
 }

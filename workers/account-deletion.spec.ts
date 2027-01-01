@@ -4,7 +4,7 @@
 // （作者が分からない形でほかの参加者の成果に残る）、ID だけの墓標。
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PERMISSIONS } from "../contracts/access";
 import { GUEST_IDENTITY_RETENTION_MS } from "../contracts/account-deletion";
 import { purgeInactiveGuests } from "./account-deletion";
@@ -386,9 +386,15 @@ describe("使われなくなったゲストの自動削除", () => {
         };
       },
     } as unknown as typeof env.ACCOUNT_DO;
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
     await expect(
       purgeInactiveGuests({ ...env, ACCOUNT_DO: accounts }, now),
     ).resolves.toBeUndefined();
+    // 失敗は見張りが気づけるように残す。どのゲストかは残さない。
+    expect(log.mock.calls).toEqual([
+      [{ event: "guest_purge_failed", operation: "delete" }],
+    ]);
+    log.mockRestore();
     expect((await userRow(ids[1]))?.deleted_at).toBe(now);
   });
 

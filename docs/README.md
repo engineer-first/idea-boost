@@ -31,6 +31,7 @@
 | 現在の構成とデータ責務を知りたい | [構成概要](architecture/overview.md) |
 | なぜこの設計を選んだか | [ADR](adr/README.md) |
 | Issue・チームの仕事を進めたい | [Issue運用](team/issues.md)、[Issue記述ルール](team/issue-writing.md)、[ホワイトボード](team/whiteboard.md) |
+| 本番の失敗・遅さの今の状態を見たい | [本番の見張り](loop/production-watch.md) |
 | エージェントのループで開発を進めたい | [ループ開発](loop/README.md)、[完成台帳](loop/completion.json) |
 | PRのレビューの手段を知りたい | [PRのレビュー](team/code-review.md) |
 | 指示・skill・hookを保守したい | [エージェント指示の保守](development/agent-maintenance.md)、[柵の台帳](development/guardrails.md) |
