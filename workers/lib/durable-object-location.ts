@@ -23,15 +23,3 @@ export function namedDurableObject<
     locationHint: DURABLE_OBJECT_LOCATION_HINT,
   });
 }
-
-/**
- * Cloudflare の一覧が返す ID（16 進）から、既にある DO の stub を取得する。
- * 名前空間の違う ID は例外になる。一時の処理（room-ai-leftovers-api.ts）と一緒に外す。
- */
-export function existingDurableObject<
-  T extends Rpc.DurableObjectBranded | undefined,
->(namespace: DurableObjectNamespace<T>, id: string): DurableObjectStub<T> {
-  return namespace.get(namespace.idFromString(id), {
-    locationHint: DURABLE_OBJECT_LOCATION_HINT,
-  });
-}
