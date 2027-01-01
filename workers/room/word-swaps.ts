@@ -118,13 +118,14 @@ function onlyStart(sentence: string, word: string): number {
   return starts.length === 1 ? starts[0] : -1;
 }
 
-/** 「休日の」＋「の自習席」のように終わりの助詞が文と重なるときだけ、言葉の側から外す。「かに」「落としもの」は言葉の一部なので残す。 */
+/** 「休日の」＋「の自習席」のように終わりの助詞が文と重なるときだけ、言葉の側から外す。「毛がに」「落としもの」を壊さないよう、ひらがなの後は「ども」だけ。 */
 function withoutDoubledParticle(swap: string, next: string): string {
-  if ((next !== "の" && next !== "に") || !swap.endsWith(next)) return swap;
   const rest = swap.slice(0, -1);
-  return /^\p{Script=Hiragana}?$/u.test(rest) || /(?<!ど)もの$/.test(swap)
-    ? swap
-    : rest;
+  return (next === "の" || next === "に") &&
+    swap.endsWith(next) &&
+    /(?:\P{Script=Hiragana}|ども)$/u.test(rest)
+    ? rest
+    : swap;
 }
 
 /** AI の答えを課題の文に当てはめる。文に無い言葉・どこを指すか決まらない言葉・重なる言葉・足りない入れ替えは捨て、1 つも残らなければ失敗にする。 */

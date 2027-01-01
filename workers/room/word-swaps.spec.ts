@@ -302,8 +302,8 @@ describe("AI の答えを課題の文に当てはめる", () => {
     const swapped = (sentence: string, word: string, swaps: string[]) =>
       toWordSwapParts(sentence, { slots: [{ kind: "what", word, swaps }] })[0];
     expect(
-      swapped("えびに当たるのが怖い", "えび", ["かに", "うに", "生がき"]),
-    ).toEqual({ kind: "what", words: ["えび", "かに", "うに", "生がき"] });
+      swapped("えびに当たるのが怖い", "えび", ["かに", "毛がに", "生うに"]),
+    ).toEqual({ kind: "what", words: ["えび", "かに", "毛がに", "生うに"] });
     expect(
       swapped("学生の荷物が多い", "学生", ["子どもの", "旅行者の", "くだもの"]),
     ).toEqual({
