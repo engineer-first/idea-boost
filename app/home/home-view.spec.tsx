@@ -15,6 +15,8 @@ vi.mock("@/features/room-lifecycle/logic/room-creation-storage", () => ({
 // CreateRoomSection / JoinRoomSection の Server Actions は描画だけでは
 // 呼ばれないため、ここではモックせずそのまま import する。
 
+import { OUTCOME_NOTE_COLORS } from "@/features/room";
+import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { HomeView } from "./home-view";
 
 beforeEach(() => {
@@ -170,5 +172,15 @@ it("自分でカスタマイズを開くと、流れの一覧は盤面と作成�
     ).toBeTruthy();
   expect(create.closest("[data-testid=home-create-room]")).not.toContainElement(
     option,
+  );
+});
+
+it("完了したルームの付箋は、開いた盤面で決めたアイデアと同じ色にする", () => {
+  const { container } = renderView();
+  const colored = container.querySelector<HTMLElement>(
+    '[style*="--home-note-completed"]',
+  );
+  expect(colored?.style.getPropertyValue("--home-note-completed")).toBe(
+    NOTE_COLOR_STYLES[OUTCOME_NOTE_COLORS.idea].backgroundColor,
   );
 });

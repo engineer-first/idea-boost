@@ -8,7 +8,7 @@ const DAY = 24 * 60 * 60 * 1000;
 // PC の幅で付箋になるときの色と影。アプリではホームの画面（app/home）が渡す。
 const HOME_NOTE_STYLE = {
   "--home-note-active": "#FFE86D",
-  "--home-note-completed": "#D1F09F",
+  "--home-note-completed": "#FFE86D",
   "--home-note-shadow": "0 11px 13px -10px rgb(15 23 31 / 40%)",
   "--home-note-shadow-lifted": "0 18px 20px -14px rgb(15 23 31 / 50%)",
 } as CSSProperties;

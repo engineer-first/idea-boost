@@ -19,6 +19,7 @@ export {
 export { boardSampleSceneAt } from "./logic/board-sample-scene";
 export { CHECK_IN_RETURN_PARAM } from "./logic/follow-through";
 export { resolveIdeaMapAxisLabels } from "./logic/idea-map-axis";
+export { OUTCOME_NOTE_COLORS } from "./logic/outcome-note-colors";
 export { getRoomPageMetadata } from "./logic/room-page-metadata";
 export { roomSetupOf } from "./logic/room-setup";
 export { getRoomTimerDisplay } from "./logic/room-timer-display";
