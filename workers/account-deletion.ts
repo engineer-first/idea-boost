@@ -6,6 +6,7 @@ import {
 } from "../contracts/account-deletion";
 import type { VerifiedSession } from "../contracts/session";
 import type { ApiWorkerEnv } from "./api-worker";
+import { json } from "./lib/api-response";
 import { namedDurableObject } from "./lib/durable-object-location";
 import { revokeMcpGrants } from "./mcp/oauth-gateway";
 
@@ -14,16 +15,6 @@ import { revokeMcpGrants } from "./mcp/oauth-gateway";
 // users の行は rooms・room_creation_* の外部キーが参照するため消さず、
 // 連絡先・名前・Google の識別子・表示名を NULL にした墓標として残す。
 // 墓標の deleted_at で、退会後も他の端末に残る Cookie を拒否する。
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "private, no-store",
-    },
-  });
-}
 
 /** 退会・自動削除したユーザーか。セッションの検証直後に毎回確かめる。 */
 export async function isDeletedAccount(

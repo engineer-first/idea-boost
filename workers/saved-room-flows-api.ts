@@ -10,30 +10,12 @@ import {
 } from "../contracts/saved-room-flows";
 import { isDeletedAccount } from "./account-deletion";
 import type { ApiWorkerEnv } from "./api-worker";
+import { error, json, readJsonBody } from "./lib/api-response";
 
 // 本人が名前をつけて残した流れ（/api/me/room-flows）。持ち主はいつも session.sub で、
 // 読む・消す SQL も必ず user_id で絞る。ほかの人の流れは在るかどうかも返さない（404）。
 
 const PATH = "/api/me/room-flows";
-
-function json(body: unknown, status = 200): Response {
-  return Response.json(body, {
-    status,
-    headers: { "Cache-Control": "private, no-store" },
-  });
-}
-
-function error(status: number, message: string): Response {
-  return json({ error: message }, status);
-}
-
-async function readJsonBody(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    return null;
-  }
-}
 
 export function isSavedRoomFlowsPath(pathname: string): boolean {
   return pathname === PATH || pathname.startsWith(`${PATH}/`);

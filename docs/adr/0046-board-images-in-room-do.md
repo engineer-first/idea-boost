@@ -78,5 +78,5 @@ RoomDO に `board_images` 表を足し、1 枚を 1 行にする。最後に振�
 ## References
 
 - 判断の出どころ：画像を RoomDO に BLOB で持つこと、R2 を使わないこと、WS には ID と位置だけを流すこと、上限（長い辺 1600px・1.5MB・40 枚）、名前を出さないことは 2026-12-09 のオーナーの決定。読むときのヘッダー、消した行を残す窓と控えの上限、要約の上限は AI の提案。
-- 実装：[表と操作](../../workers/room/board-images.ts)、[API](../../workers/api-worker.ts)、[テスト](../../workers/room/board-images.spec.ts)、[境界](../../contracts/board-image.ts)。
+- 実装：[表と操作](../../workers/room/board-images.ts)、[API](../../workers/rooms-api.ts)、[テスト](../../workers/room/board-images.spec.ts)、[境界](../../contracts/board-image.ts)。
 - コードの確認日：2026-12-10。
