@@ -70,6 +70,7 @@ import { withDemoLinkMark } from "@/lib/analytics/demo-session";
 import { consumeCheckInReturn } from "@/lib/room-client/check-in-return-storage";
 import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
+import { roomWritingStorageKey } from "@/lib/room-client/room-writing-storage";
 import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
 import { boardImageUndoFirst } from "../logic/board-image-undo-order";
@@ -3483,7 +3484,16 @@ export function RoomBoard({
               voteFeedback={notes.voteFeedback}
               onAddPrivateNote={handleAddPrivateNote}
               noteCreationPending={notes.noteCreationPending}
-              noteCreationSupported={notes.noteCreationSupported}
+              // 無くなったルームでは、もう付箋にできないので書く欄も出さない。
+              noteCreationSupported={
+                notes.noteCreationSupported &&
+                connectionStatus !== "unavailable"
+              }
+              composerDraftKey={roomWritingStorageKey(
+                "composer:v1",
+                currentUserId,
+                roomId,
+              )}
               noteCreationReceipt={notes.noteCreationReceipt ?? undefined}
               continuation={roomState.continuation}
               continuationPick={

@@ -26,7 +26,8 @@ for (const width of widths(390, 1440)) {
         await composer.waitFor();
         await page.evaluate(() => document.fonts.ready);
         positions.push((await composer.boundingBox())?.y ?? -1);
-        expect(await composer.isDisabled()).toBe(state !== "open");
+        // つながる前も書ける。止めるのは付箋にする所だけ。
+        expect(await composer.isEnabled()).toBe(true);
       }
       expect(positions[1]).toBeCloseTo(positions[0], 1);
     } finally {

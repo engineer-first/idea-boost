@@ -19,6 +19,8 @@ export type PhaseLoopControlsProps = {
   mode: DecisionMode;
   decisionContent: string | null;
   candidateCount: number;
+  // 除外した付箋があるか。無ければ戻す案内を出さない（付箋が 1 枚も無いときの案内は盤面に出す）。
+  hasExcludedNotes: boolean;
   disabled: boolean;
   selectionDisabled?: boolean;
   // 決選投票に使う付箋を選んでいる間だけ入る。
@@ -35,6 +37,7 @@ export function PhaseLoopControls({
   mode,
   decisionContent,
   candidateCount,
+  hasExcludedNotes,
   disabled,
   selectionDisabled = false,
   runoffPicking,
@@ -91,7 +94,7 @@ export function PhaseLoopControls({
     );
   return (
     <div className="flex max-w-full flex-col items-center gap-2">
-      {candidateCount === 0 ? (
+      {candidateCount === 0 && hasExcludedNotes ? (
         <p
           role="status"
           className="rounded-lg border bg-background px-4 py-2 text-sm"

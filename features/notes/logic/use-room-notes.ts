@@ -212,8 +212,8 @@ export function useRoomNotes({
   useEffect(() => {
     if (connected) return;
     clearNoteCreationTimer();
+    // 送るのは ref で止める。画面に渡す値は下げず、つなぎ直す間も書く欄を残す。
     noteCreationSupportedRef.current = false;
-    setNoteCreationSupported(false);
     setNoteCreationReceipt(null);
     if (noteCreationRef.current) noteCreationRef.current.status = "unknown";
   }, [connected, clearNoteCreationTimer]);

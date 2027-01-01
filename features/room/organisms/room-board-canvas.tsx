@@ -17,6 +17,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   ViewTransition,
@@ -109,6 +110,11 @@ import {
   worldToScreen,
 } from "../logic/canvas-camera";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
+import {
+  type EmptyDecisionActions,
+  emptyDecisionMessageKey,
+  NO_EMPTY_DECISION_ACTIONS,
+} from "../logic/empty-decision";
 import {
   arrangeNotes,
   SELECTION_ACTIONS_OFFSET,
@@ -643,6 +649,10 @@ export type RoomBoardCanvasProps = {
   onFreeBoardHoldChange?: (hold: FreeBoardHoldState) => void;
   noteCreationSupported?: boolean;
   noteCreationFocusContext?: string;
+  /** 付箋を書く欄の書きかけを、タブの中に残す鍵。 */
+  composerDraftKey?: string;
+  /** 決定のステップに付箋が 1 枚も無いときに、今できること。 */
+  emptyDecisionActions?: EmptyDecisionActions;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
   onPrivateNoteDelete: (noteId: string) => void;
   onPrivateNoteDragStart: (
@@ -801,6 +811,8 @@ export function RoomBoardCanvas({
   onFreeBoardHoldChange,
   noteCreationSupported = true,
   noteCreationFocusContext,
+  composerDraftKey,
+  emptyDecisionActions = NO_EMPTY_DECISION_ACTIONS,
   onPrivateNoteContentChange,
   onPrivateNoteDelete,
   onPrivateNoteDragStart,
@@ -1112,6 +1124,14 @@ export function RoomBoardCanvas({
   }
   // 取り消しを送ってまだ消えていない線。続けて押したときに同じ線を二度送らない。
   const undoingStrokeIds = useRef(new Set<string>());
+  // 本人の付箋（未共有と共有済み）。書く欄が、送った文が付箋になったかを見る。
+  const ownNotes = useMemo(
+    () => [
+      ...privateNotes,
+      ...notes.filter((note) => note.authorId === currentUserId),
+    ],
+    [privateNotes, notes, currentUserId],
+  );
   const latestOwnStroke = currentUserId
     ? findLatestStrokeBy(
         strokes.filter((stroke) => !undoingStrokeIds.current.has(stroke.id)),
@@ -4012,7 +4032,8 @@ export function RoomBoardCanvas({
                 </div>
               ) : null}
               {isResultStep(phase) &&
-              notes.filter((note) => !note.excluded).length === 0 ? (
+              notes.length > 0 &&
+              notes.every((note) => note.excluded) ? (
                 <div
                   role="status"
                   className="absolute top-6 left-1/2 z-30 -translate-x-1/2 rounded-lg border bg-background/95 px-5 py-3 text-sm font-semibold shadow-tool"
@@ -4054,6 +4075,15 @@ export function RoomBoardCanvas({
                 <BoardStrokes strokes={strokes} />
               ) : null}
             </div>
+            {/* 盤面と一緒に動かさず、上のステップの帯にも隠れない中央に出す。 */}
+            {isResultStep(phase) && notes.length === 0 ? (
+              <div
+                role="status"
+                className="pointer-events-none absolute top-1/2 left-1/2 z-30 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 text-balance rounded-lg border bg-background/95 px-5 py-3 text-center text-sm font-semibold shadow-tool"
+              >
+                {canvasMessages(emptyDecisionMessageKey(emptyDecisionActions))}
+              </div>
+            ) : null}
             {penActive ? (
               <LiveCameraView live={liveCamera} fallback={camera}>
                 {(liveCameraValue) => (
@@ -4330,6 +4360,8 @@ export function RoomBoardCanvas({
                     pending={noteCreationPending}
                     receipt={noteCreationReceipt}
                     noteStyle={noteStyle}
+                    draftKey={composerDraftKey}
+                    ownNotes={ownNotes}
                   />
                 </div>
               </>
@@ -4406,6 +4438,11 @@ export function RoomBoardCanvas({
                 noteCreationPending={noteCreationPending}
                 noteCreationReceipt={noteCreationReceipt}
                 noteCreationFocusContext={noteCreationFocusContext}
+                composerDraftKey={composerDraftKey}
+                composerOwnNotes={ownNotes}
+                composerDraftPhase={
+                  phase.kind === "step" ? phase.phase : undefined
+                }
                 canEditNote={
                   !privateNotesInteractionBlocked && permissions.canEditNote
                 }

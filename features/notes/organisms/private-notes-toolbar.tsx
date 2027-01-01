@@ -36,6 +36,7 @@ import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 import { hasLocalSpeechRecognition } from "../logic/local-speech-recognition";
 import type { Note } from "../logic/notes-reducer";
+import { useComposerDraft } from "../logic/use-composer-draft";
 import { canUseMicrophone } from "../logic/voice-microphone";
 import {
   appendVoiceText,
@@ -91,6 +92,12 @@ export type PrivateNotesToolbarProps = {
   noteCreationPending?: boolean;
   noteCreationReceipt?: { operationId: string; noteId: string };
   noteCreationFocusContext?: string;
+  /** 渡すと、書く欄の書きかけをこの鍵でタブの中に残し、再読み込みの後に戻す。 */
+  composerDraftKey?: string;
+  /** 書きかけを書いたフェーズ。違うフェーズの欄には戻さない。 */
+  composerDraftPhase?: number;
+  /** 共有した物も含む本人の付箋。送った文が付箋になったかを見る。既定は notes。 */
+  composerOwnNotes?: readonly Note[];
   dropPlaceholder?: { noteId: string };
   onSelect: (noteId: string | null) => void;
   onAdd: (content?: string) => string | null;
@@ -342,6 +349,9 @@ export function PrivateNotesToolbar({
   noteCreationPending = false,
   noteCreationReceipt,
   noteCreationFocusContext,
+  composerDraftKey,
+  composerDraftPhase,
+  composerOwnNotes,
   dropPlaceholder,
   onSelect,
   onAdd,
@@ -478,11 +488,13 @@ export function PrivateNotesToolbar({
       pendingComposerCreationRef.current = {
         operationId,
         content,
-        knownNoteIds: new Set(notes.map((note) => note.id)),
+        knownNoteIds: new Set(
+          (composerOwnNotes ?? notes).map((note) => note.id),
+        ),
       };
       return true;
     },
-    [notes, onAdd],
+    [composerOwnNotes, notes, onAdd],
   );
   const pendingCreationFocusRef = useRef<{
     operationId: string;
@@ -1021,6 +1033,31 @@ export function PrivateNotesToolbar({
     }
   }, [notes, noteCreationReceipt, isWritingCollapsed]);
 
+  useComposerDraft({
+    draftKey: composerDraftKey,
+    phase: composerDraftPhase,
+    ready: canCreateNote,
+    ownNotes: composerOwnNotes ?? notes,
+    getDraft: () => {
+      const pending = pendingComposerCreationRef.current;
+      return {
+        text: [
+          ...unsavedContentsRef.current,
+          ...queuedComposerNotesRef.current.map(({ content }) => content),
+          composerValue,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        sending: pending && {
+          content: pending.content,
+          knownNoteIds: [...pending.knownNoteIds],
+        },
+      };
+    },
+    onRestore: (text) =>
+      setComposerValue((value) => (value ? `${text}\n${value}` : text)),
+  });
+
   const headerLabels = (
     <div
       hidden={isWritingCollapsed}
@@ -1090,7 +1127,8 @@ export function PrivateNotesToolbar({
         aria-describedby={composerHelpId}
         autoCapitalize="sentences"
         data-private-note-composer="true"
-        disabled={disabled || editingDisabled}
+        // 回線が切れている間も書ける。止めるのは付箋にする所（Enter）だけ。
+        disabled={editingDisabled}
         maxLength={NOTE_CONTENT_MAX_LENGTH}
         onChange={(event) => {
           const value = event.currentTarget.value;

@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { RoomPhaseSchema } from "@/contracts/phase";
+import {
+  openRoomWriting,
+  roomWritingStorageKey,
+  saveRoomWriting,
+} from "@/lib/room-client/room-writing-storage";
 
 const InFlightSchema = z.object({
   operationId: z.guid(),
@@ -39,13 +44,14 @@ const StoredDraftsSchema = z.object({
 });
 
 export function noteDraftStorageKey(roomId: string, userId: string): string {
-  return `idea-boost:note-drafts:v1:${userId}:${roomId}`;
+  return roomWritingStorageKey("note-drafts:v1", userId, roomId);
 }
 
 export function loadNoteDrafts(key: string): {
   drafts: NoteDraft[];
   failureText: string | null;
 } {
+  openRoomWriting(key);
   try {
     const raw = sessionStorage.getItem(key);
     if (raw === null) return { drafts: [], failureText: null };
@@ -67,8 +73,10 @@ export function persistNoteDrafts(
   drafts: readonly NoteDraft[],
 ): boolean {
   try {
-    if (drafts.length === 0) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, JSON.stringify({ version: 1, drafts }));
+    saveRoomWriting(
+      key,
+      drafts.length === 0 ? null : JSON.stringify({ version: 1, drafts }),
+    );
     return true;
   } catch {
     return false;

@@ -1934,15 +1934,20 @@ describe("RoomBoardCanvas", () => {
     expect(onAddPrivateNote).toHaveBeenCalledExactlyOnceWith("入力した本文");
   });
 
-  it("未接続中（error）は付箋の操作が無効化される", () => {
+  it("未接続中（error）も付箋を書く欄は使え、付箋にはしない", () => {
     const phase = buildPhaseStep(1);
-    setup({
+    const { props } = setup({
       phase,
       permissions: getBoardPermissions(phase),
       isDisconnected: true,
     });
 
-    expect(screen.getByRole("textbox", { name: "付箋を書く" })).toBeDisabled();
+    const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+    expect(composer).toBeEnabled();
+    fireEvent.change(composer, { target: { value: "書きかけ" } });
+    fireEvent.keyDown(composer, { key: "Enter", ctrlKey: true });
+    expect(composer).toHaveValue("書きかけ");
+    expect(props.onAddPrivateNote).not.toHaveBeenCalled();
   });
 
   it("発想支援が利用できないステップではサイドバーを表示しない", () => {

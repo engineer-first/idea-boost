@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   renderHook,
@@ -8,11 +9,12 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type ComponentProps, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import type { ClientMessage } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { clearRoomWriting } from "@/lib/room-client/room-writing-storage";
 import { useNoteAutosave } from "../logic/use-note-autosave";
 import { PrivateNotesToolbar } from "./private-notes-toolbar";
 
@@ -1467,7 +1469,7 @@ describe("PrivateNotesToolbar", () => {
     expect(noteEditor).toHaveValue("折り畳み前の下書き");
   });
 
-  it("切断中は追加・編集・削除を無効化する", () => {
+  it("切断中は付箋の追加・編集・削除を止め、入力欄には書き続けられる", () => {
     const props = {
       notes: [buildNote({ visibility: "private", content: "非公開 of考え" })],
       disabled: true,
@@ -1485,7 +1487,12 @@ describe("PrivateNotesToolbar", () => {
     };
     render(<PrivateNotesToolbar {...props} />);
 
-    expect(screen.getByRole("textbox", { name: "付箋を書く" })).toBeDisabled();
+    const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+    expect(composer).toBeEnabled();
+    fireEvent.change(composer, { target: { value: "切れている間の続き" } });
+    fireEvent.keyDown(composer, { key: "Enter" });
+    expect(props.onAdd).not.toHaveBeenCalled();
+    expect(composer).toHaveValue("切れている間の続き");
 
     const surface = screen.getByRole("button", { name: "付箋" });
     expect(surface).toHaveAttribute("aria-disabled", "true");
@@ -2198,5 +2205,132 @@ describe("追加執筆のマイ付箋", () => {
     expect(editor).toHaveValue("変換中の本文");
     expect((editor as HTMLTextAreaElement).selectionStart).toBe(2);
     expect((editor as HTMLTextAreaElement).selectionEnd).toBe(4);
+  });
+});
+
+describe("書きかけの文を再読み込みの後に戻す", () => {
+  const KEY = "idea-boost:composer:v1:user-a:room-a";
+  const base = {
+    notes: [] as ReturnType<typeof buildNote>[],
+    disabled: false,
+    selectedNoteId: null,
+    canCreateNote: true,
+    canDeleteNote: true,
+    canMoveNote: false,
+    canEditNote: true,
+    presentation: "workspace" as const,
+    composerDraftKey: KEY,
+    composerDraftPhase: 1,
+    onSelect: vi.fn(),
+    onAdd: vi.fn(() => "op-1"),
+    onContentChange: vi.fn(),
+    onDelete: vi.fn(),
+    onDragStart: vi.fn(),
+  };
+  const composer = () => screen.getByRole("textbox", { name: "付箋を書く" });
+  const write = (value: string) =>
+    fireEvent.change(composer(), { target: { value } });
+  // 再読み込みと同じく、画面を捨てて描き直す。
+  const reload = (
+    props: Partial<React.ComponentProps<typeof PrivateNotesToolbar>> = {},
+  ) => {
+    cleanup();
+    return render(<PrivateNotesToolbar {...base} {...props} />);
+  };
+  beforeEach(() => sessionStorage.clear());
+
+  it("同じ人・同じルーム・同じフェーズにだけ戻す", () => {
+    render(<PrivateNotesToolbar {...base} />);
+    write("朝起きられ");
+    reload({ composerDraftKey: "idea-boost:composer:v1:user-b:room-a" });
+    expect(composer()).toHaveValue("");
+    reload({ composerDraftKey: "idea-boost:composer:v1:user-a:room-b" });
+    expect(composer()).toHaveValue("");
+    reload();
+    expect(composer()).toHaveValue("朝起きられ");
+    reload({ composerDraftPhase: 2 });
+    expect(composer()).toHaveValue("");
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("付箋になった文と、自分で消した文は残さない", () => {
+    const { rerender } = render(<PrivateNotesToolbar {...base} />);
+    write("付箋にする文");
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    rerender(<PrivateNotesToolbar {...base} noteCreationPending />);
+    rerender(
+      <PrivateNotesToolbar
+        {...base}
+        notes={[
+          buildNote({
+            id: "n1",
+            visibility: "private",
+            content: "付箋にする文",
+          }),
+        ]}
+        noteCreationReceipt={{ operationId: "op-1", noteId: "n1" }}
+      />,
+    );
+    expect(sessionStorage.length).toBe(0);
+    write("やめる文");
+    write("");
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("送った返事の前に再読み込みしても失わず、付箋になっていれば二重に戻さない", () => {
+    render(<PrivateNotesToolbar {...base} />);
+    write("送っている途中の文");
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    const kept = sessionStorage.getItem(KEY) ?? "";
+    reload();
+    expect(composer()).toHaveValue("送っている途中の文");
+
+    cleanup();
+    sessionStorage.setItem(KEY, kept);
+    reload({
+      notes: [
+        buildNote({ visibility: "private", content: "送っている途中の文" }),
+      ],
+    });
+    expect(composer()).toHaveValue("");
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it.each(["notes", "composerOwnNotes"])(
+    "同じ本文の付箋が前からあっても、送っている途中の文を捨てない（%s）",
+    (prop) => {
+      const existing = {
+        [prop]: [buildNote({ id: "old", content: "同じ文" })],
+      };
+      render(<PrivateNotesToolbar {...base} {...existing} />);
+      write("同じ文");
+      fireEvent.keyDown(composer(), { key: "Enter" });
+      reload(existing);
+      expect(composer()).toHaveValue("同じ文");
+    },
+  );
+
+  it("送った文が共有済みの付箋になっていれば、二重に戻さない", () => {
+    render(<PrivateNotesToolbar {...base} />);
+    write("共有した文");
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    reload({ composerOwnNotes: [buildNote({ content: "共有した文" })] });
+    expect(composer()).toHaveValue("");
+  });
+
+  it("退出・ログアウトで消した後は、画面が残っている間に書いても残さない", () => {
+    render(<PrivateNotesToolbar {...base} />);
+    write("消える文");
+    clearRoomWriting("room-a");
+    write("消える文の続き");
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("ルームの状態が届く前は戻さず、届いてから戻す", () => {
+    render(<PrivateNotesToolbar {...base} />);
+    write("届く前の文");
+    const { rerender } = reload({ canCreateNote: false });
+    rerender(<PrivateNotesToolbar {...base} />);
+    expect(composer()).toHaveValue("届く前の文");
   });
 });

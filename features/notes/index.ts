@@ -20,6 +20,7 @@ export { markNoteArrived } from "./logic/note-arrival";
 export { searchRanges, searchTermsOf } from "./logic/note-search";
 export type { Note } from "./logic/notes-reducer";
 export { createPeerMotion } from "./logic/peer-motion";
+export { useComposerDraft } from "./logic/use-composer-draft";
 export { useDeleteUndo } from "./logic/use-delete-undo";
 export { useMoveHistory } from "./logic/use-move-history";
 export { useNoteAutosave } from "./logic/use-note-autosave";
