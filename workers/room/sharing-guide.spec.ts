@@ -181,6 +181,27 @@ describe("1人目の発表は、案内を読み終えてから計時する", () 
     member.close();
   });
 
+  it("待つ間に1人目が抜けて番が移っても、最初に決めた上限より長くは待たない", async () => {
+    const { roomId, owner, member, revision } = await enterSharing();
+    const [first] = (await sharingOf(roomId)).order;
+    const [leaver, stayer] =
+      first?.userId === host.sub ? [host, member] : [guest, owner];
+    send(stayer, reading(revision));
+    const held = await nextOfType(stayer, "sharing:updated");
+    await env.ROOM_DO.get(env.ROOM_DO.idFromName(roomId)).leave(leaver.sub);
+    const next = await sharingOf(roomId);
+    expect(next.revision).not.toBe(revision);
+    send(stayer, reading(next.revision));
+    await vi.waitFor(async () => {
+      expect(await sharingOf(roomId)).toMatchObject({
+        guide: "reading",
+        startsAt: held.sharing.startsAt,
+      });
+    });
+    owner.close();
+    member.close();
+  });
+
   it("一度始まったら、番が移っても戻っても、案内で待たせられない", async () => {
     const { roomId, owner, member, revision } = await enterSharing();
     await reachStart(roomId);
