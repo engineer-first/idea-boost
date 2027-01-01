@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { RoomPhaseSchema } from "@/contracts/phase";
+import { roomWritingStorageKey } from "@/lib/room-client/room-writing-storage";
 
 const InFlightSchema = z.object({
   operationId: z.guid(),
@@ -39,7 +40,7 @@ const StoredDraftsSchema = z.object({
 });
 
 export function noteDraftStorageKey(roomId: string, userId: string): string {
-  return `idea-boost:note-drafts:v1:${userId}:${roomId}`;
+  return roomWritingStorageKey("note-drafts:v1", userId, roomId);
 }
 
 export function loadNoteDrafts(key: string): {

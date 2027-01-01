@@ -34,6 +34,10 @@ import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
+import {
+  persistComposerDraft,
+  takeComposerDraft,
+} from "../logic/composer-draft-storage";
 import { hasLocalSpeechRecognition } from "../logic/local-speech-recognition";
 import type { Note } from "../logic/notes-reducer";
 import { canUseMicrophone } from "../logic/voice-microphone";
@@ -91,6 +95,10 @@ export type PrivateNotesToolbarProps = {
   noteCreationPending?: boolean;
   noteCreationReceipt?: { operationId: string; noteId: string };
   noteCreationFocusContext?: string;
+  /** 渡すと、書く欄の書きかけをこの鍵でタブの中に残し、再読み込みの後に戻す。 */
+  composerDraftKey?: string;
+  /** 書きかけを書いたフェーズ。違うフェーズの欄には戻さない。 */
+  composerDraftPhase?: number;
   dropPlaceholder?: { noteId: string };
   onSelect: (noteId: string | null) => void;
   onAdd: (content?: string) => string | null;
@@ -342,6 +350,8 @@ export function PrivateNotesToolbar({
   noteCreationPending = false,
   noteCreationReceipt,
   noteCreationFocusContext,
+  composerDraftKey,
+  composerDraftPhase,
   dropPlaceholder,
   onSelect,
   onAdd,
@@ -1021,6 +1031,55 @@ export function PrivateNotesToolbar({
     }
   }, [notes, noteCreationReceipt, isWritingCollapsed]);
 
+  // 再読み込みの前の書きかけを、ルームの状態が届いて書けるようになった時に 1 度だけ戻す。
+  const [restoredDraftKey, setRestoredDraftKey] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (
+      !composerDraftKey ||
+      composerDraftPhase === undefined ||
+      !canCreateNote ||
+      restoredDraftKey === composerDraftKey
+    )
+      return;
+    const text = takeComposerDraft(
+      composerDraftKey,
+      composerDraftPhase,
+      notes.map((note) => note.content),
+    );
+    setRestoredDraftKey(composerDraftKey);
+    if (text) setComposerValue((value) => (value ? `${text}\n${value}` : text));
+  }, [
+    composerDraftKey,
+    composerDraftPhase,
+    canCreateNote,
+    restoredDraftKey,
+    notes,
+  ]);
+  // 変わった時だけ書く。退出などで消した後に、描き直しただけで書き戻さない。
+  const savedDraftRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      !composerDraftKey ||
+      composerDraftPhase === undefined ||
+      restoredDraftKey !== composerDraftKey
+    )
+      return;
+    const pending = pendingComposerCreationRef.current;
+    const draft = {
+      phase: composerDraftPhase,
+      text: composerValue,
+      sending: [
+        ...unsavedContentsRef.current,
+        ...(pending ? [pending.content] : []),
+        ...queuedComposerNotesRef.current.map(({ content }) => content),
+      ],
+    };
+    const serialized = JSON.stringify(draft);
+    if (savedDraftRef.current === serialized) return;
+    savedDraftRef.current = serialized;
+    persistComposerDraft(composerDraftKey, draft);
+  });
+
   const headerLabels = (
     <div
       hidden={isWritingCollapsed}
@@ -1090,7 +1149,8 @@ export function PrivateNotesToolbar({
         aria-describedby={composerHelpId}
         autoCapitalize="sentences"
         data-private-note-composer="true"
-        disabled={disabled || editingDisabled}
+        // 回線が切れている間も書ける。止めるのは付箋にする所（Enter）だけ。
+        disabled={editingDisabled}
         maxLength={NOTE_CONTENT_MAX_LENGTH}
         onChange={(event) => {
           const value = event.currentTarget.value;

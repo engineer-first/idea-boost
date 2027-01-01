@@ -11,6 +11,7 @@ const meta = {
     mode: "decide",
     decisionContent: null,
     candidateCount: 3,
+    hasExcludedNotes: false,
     disabled: false,
     runoffPicking: null,
     onModeChange: fn(),
@@ -30,7 +31,7 @@ export const Deciding: Story = {};
 export const Normal: Story = { args: { mode: "normal" } };
 export const Excluding: Story = { args: { mode: "exclude" } };
 export const NoCandidates: Story = {
-  args: { candidateCount: 0, mode: "normal" },
+  args: { candidateCount: 0, hasExcludedNotes: true, mode: "normal" },
 };
 export const QuestionStep: Story = {
   args: { phase: buildPhaseStep(4, 2) },

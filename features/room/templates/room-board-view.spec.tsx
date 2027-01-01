@@ -1806,7 +1806,6 @@ describe("マイ付箋の追加ショートカット", () => {
       ctrlKey: true,
     });
     expect(props.onAddPrivateNote).not.toHaveBeenCalled();
-    if (composer) expect(composer).toBeDisabled();
   });
 
   it("本文のIME中はKeyboardEventが未確定でも追加せず、変換終了後は追加できる", () => {
@@ -1899,6 +1898,55 @@ describe("マイ付箋の追加ショートカット", () => {
     expect(props.onAddPrivateNote).toHaveBeenCalledExactlyOnceWith(
       "待機中に書いた本文",
     );
+  });
+});
+
+describe("付箋が 1 枚も無い決定ステップ", () => {
+  const empty = { phase: buildPhaseStep(5), notes: [] };
+  const guide = () =>
+    screen.getAllByRole("status").map((status) => status.textContent);
+
+  it("直前のステップに戻れるなら、その戻り方だけを案内する", () => {
+    setup({
+      ...empty,
+      rollbackTarget: buildPhaseStep(4),
+      onRollbackPhase: vi.fn(),
+    });
+    expect(guide()).toContain(
+      "付箋がありません。メニューの「直前のステップに戻る」で戻れます。",
+    );
+    expect(guide().join()).not.toContain("除外");
+  });
+
+  it("戻れず、次へ進めるルームでは、進めることだけを案内する", () => {
+    setup({
+      ...empty,
+      phase: {
+        kind: "step",
+        phase: 1,
+        step: 3,
+        stepKind: "decide",
+        stepId: "1-5",
+      },
+    });
+    expect(guide()).toContain("付箋がありません。次へ進めます。");
+    expect(guide().join()).not.toMatch(/除外|直前のステップ/);
+  });
+
+  it("どちらもできないときは、できない操作を案内しない", () => {
+    setup(empty);
+    expect(guide()).toContain("付箋がありません。");
+    expect(guide().join()).not.toMatch(/除外|直前のステップ|次へ/);
+  });
+
+  it("除外した付箋があるときだけ、除外を戻す案内を出す", () => {
+    setup({
+      ...empty,
+      notes: [buildNote({ id: "note-1", excluded: true })],
+      rollbackTarget: buildPhaseStep(4),
+      onRollbackPhase: vi.fn(),
+    });
+    expect(guide().join()).toContain("除外を戻す");
   });
 });
 
@@ -4181,14 +4229,15 @@ describe("RoomBoardView", () => {
     // 送信を黙って破棄するため「入力したのに再接続後のsnapshotで消える」
     // ことになる。未接続中はボタン・付箋の操作自体を無効化する。
     it.each(["connecting", "closed"] as const)(
-      "%sの間は本文入力欄を利用できない",
+      "%sの間も入力欄を残して書けるが、付箋にはしない",
       (connectionStatus) => {
-        setup({ phase: buildPhaseStep(1), connectionStatus });
+        const onAddPrivateNote = vi.fn(() => null);
+        setup({ phase: buildPhaseStep(1), connectionStatus, onAddPrivateNote });
 
-        const composer = screen.queryByRole("textbox", {
-          name: "付箋を書く",
-        });
-        if (composer) expect(composer).toBeDisabled();
+        const composer = submitPrivateNote("切れている間の文");
+        expect(composer).toBeEnabled();
+        expect(composer).toHaveValue("切れている間の文");
+        expect(onAddPrivateNote).not.toHaveBeenCalled();
       },
     );
 

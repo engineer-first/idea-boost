@@ -702,6 +702,16 @@ export const ReadyToDecide: Story = {
   },
 };
 
+export const DecisionWithoutNotes: Story = {
+  name: "決定のステップに付箋が 1 枚も無い",
+  args: {
+    phase: STEP_1_5,
+    notes: [],
+    rollbackTarget: STEP_1_4,
+    onRollbackPhase: fn(),
+  },
+};
+
 export const SelectingCandidate: Story = {
   args: {
     phase: STEP_1_5,

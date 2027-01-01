@@ -2,9 +2,10 @@
 import { z } from "zod";
 
 import {
-  clearStoredLastRoom,
   LAST_ROOM_STORAGE_KEY,
+  removeLastRoomRecord,
 } from "./last-room-storage-cleanup";
+import { clearRoomWriting } from "./room-writing-storage";
 
 export { LAST_ROOM_STORAGE_KEY } from "./last-room-storage-cleanup";
 
@@ -31,6 +32,7 @@ export function readLastRoom(userId: string): string | null {
   }
 }
 export function clearLastRoom(roomId?: string): void {
+  clearRoomWriting(roomId);
   try {
     if (roomId) {
       const candidate = CandidateSchema.safeParse(
@@ -38,7 +40,7 @@ export function clearLastRoom(roomId?: string): void {
       );
       if (candidate.success && candidate.data.roomId !== roomId) return;
     }
-    clearStoredLastRoom();
+    removeLastRoomRecord();
   } catch {
     /* 利用できない保存領域に依存しない。 */
   }

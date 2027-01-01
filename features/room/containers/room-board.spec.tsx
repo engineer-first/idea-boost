@@ -5568,13 +5568,17 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
     expect(socket.sent).toHaveLength(0);
   });
 
-  it("予期しない切断後も本文入力欄を利用できない", () => {
+  it("回線が切れても書く欄と書きかけの文を残し、送る所だけ止める", () => {
     const { socket } = connectWithSnapshot([]);
+    const composer = screen.getByRole("textbox", { name: "付箋を書く" });
+    fireEvent.change(composer, { target: { value: "切れる前" } });
 
     act(() => socket.simulateUnexpectedClose());
-    const composer = screen.queryByRole("textbox", { name: "付箋を書く" });
-    if (composer) expect(composer).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "付箋を書く" })).toBe(composer);
+    fireEvent.change(composer, { target: { value: "切れる前から続き" } });
+    fireEvent.keyDown(composer, { key: "Enter" });
 
+    expect(composer).toHaveValue("切れる前から続き");
     expect(socket.sent).toHaveLength(0);
   });
 

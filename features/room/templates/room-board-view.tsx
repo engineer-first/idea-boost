@@ -528,6 +528,8 @@ export type RoomBoardViewProps = {
   // 始めるフェーズ。アイデアから始めた部屋（3）は課題・問いのフェーズを通らない。
   startPhase?: StartPhase;
   noteCreationSupported?: boolean;
+  /** 付箋を書く欄の書きかけを、タブの中に残す鍵。 */
+  composerDraftKey?: string;
   onPrivateNoteContentChange: (noteId: string, content: string) => void;
   onPrivateNoteDelete: (noteId: string) => void;
   onNoteContentChange: (noteId: string, content: string) => void;
@@ -730,6 +732,7 @@ export function RoomBoardView({
   freeBoardRoom = false,
   startPhase = DEFAULT_START_PHASE,
   noteCreationSupported = true,
+  composerDraftKey,
   onPrivateNoteContentChange,
   onPrivateNoteDelete,
   onNoteContentChange,
@@ -2093,6 +2096,7 @@ export function RoomBoardView({
         }
         decisionContent={decisionContent}
         candidateCount={candidateNotes.length}
+        hasExcludedNotes={confirmedNotes.some((note) => note.excluded)}
         disabled={loopControlsDisabled}
         selectionDisabled={boardInteractionBlocked}
         runoffPicking={runoffPicking}
@@ -4137,6 +4141,14 @@ export function RoomBoardView({
                   noteSearch={boardNoteSearch}
                   noteCreationSupported={noteCreationSupported}
                   noteCreationFocusContext={`${phaseKey}:${phaseRevision ?? ""}`}
+                  composerDraftKey={composerDraftKey}
+                  emptyDecisionActions={{
+                    canGoBack:
+                      rollbackTarget !== null &&
+                      onRollbackPhase !== undefined &&
+                      !outcomePublished,
+                    canAdvance: !isNextPhaseBlocked && !completion.isFinalStep,
+                  }}
                   selectedNoteId={selectedNoteId}
                   selectedNoteIds={selectedNoteIds}
                   interactionTool={interactionTool}

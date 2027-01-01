@@ -12,6 +12,7 @@ function setup(overrides: Partial<PhaseLoopControlsProps> = {}) {
     mode: "decide",
     decisionContent: null,
     candidateCount: 2,
+    hasExcludedNotes: false,
     disabled: false,
     runoffPicking: null,
     onModeChange: vi.fn(),
@@ -58,7 +59,7 @@ describe("PhaseLoopControls", () => {
   });
 
   it("候補が0件のときは決定のはんこを押せず、戻し方を案内する", () => {
-    setup({ candidateCount: 0, mode: "normal" });
+    setup({ candidateCount: 0, hasExcludedNotes: true, mode: "normal" });
     expect(screen.getByRole("status")).toHaveTextContent("候補がありません");
     expect(screen.getByRole("button", { name: "決定" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "除外" })).toBeEnabled();
