@@ -74,6 +74,7 @@ import {
   clearRoomWriting,
   roomWritingStorageKey,
 } from "@/lib/room-client/room-writing-storage";
+import { getBoardFitInsets } from "../logic/board-fit-insets";
 import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
 import { boardImageUndoFirst } from "../logic/board-image-undo-order";
@@ -213,7 +214,7 @@ import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
 import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
 import { BoardMinimap } from "../organisms/board-minimap";
-import { getBoardFitInsets, RoomBoardView } from "../templates/room-board-view";
+import { RoomBoardView } from "../templates/room-board-view";
 import { ContinuationPrd, usePreloadContinuationPrd } from "./continuation-prd";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
 import { OutcomeHistoryRequestProvider } from "./outcome-history-request";

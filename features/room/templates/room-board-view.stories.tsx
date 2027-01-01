@@ -27,6 +27,7 @@ import { useFeedback } from "@/features/feedback";
 import { NoteDraftRecovery } from "@/features/notes";
 import appEn from "@/messages/en/app.json";
 import { placeAskCard } from "../logic/board-ask";
+import { getBoardFitInsets } from "../logic/board-fit-insets";
 import { boardAreas } from "../logic/board-minimap";
 import {
   applyMindMapLayout,
@@ -54,11 +55,7 @@ import { SharingReactionControls } from "../molecules/sharing-reaction-controls"
 import { SharingReactionDisplay } from "../molecules/sharing-reaction-display";
 import { buildSharingReactionDisplayFixture } from "../molecules/sharing-reaction-display.fixture";
 import { BoardMinimap } from "../organisms/board-minimap";
-import {
-  getBoardFitInsets,
-  RoomBoardView,
-  type RoomBoardViewProps,
-} from "./room-board-view";
+import { RoomBoardView, type RoomBoardViewProps } from "./room-board-view";
 import {
   ADDITIONAL_WRITING_PRIVATE_NOTES,
   additionalWritingSharedNotes,
