@@ -8596,6 +8596,8 @@ describe("フリーボード", () => {
         const again = FakeWebSocket.instances.at(-1);
         if (!again || again === socket) throw new Error("つなぎ直していません");
         act(() => again.simulateOpen());
+        // 偽の時計のまま非同期の act を呼ぶと、後のテストの act まで止まる。
+        vi.useRealTimers();
         await act(async () =>
           again.simulateServerMessage({
             type: "snapshot",
