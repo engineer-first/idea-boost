@@ -1077,6 +1077,14 @@ export class RoomDO extends DurableObject {
     this.aiRequests.release(userId, originRoomId, requestId);
   }
 
+  /** 本人が AI を外した。外した AI が受け取ったままの依頼を、待ちへ戻す。 */
+  async returnDisconnectedAiRequests(
+    userId: string,
+    disconnectedAt: number,
+  ): Promise<void> {
+    this.aiRequests.returnDisconnected(userId, disconnectedAt);
+  }
+
   async getWorkingAiRequest(
     userId: string,
     originRoomId: string,
