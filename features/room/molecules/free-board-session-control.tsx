@@ -595,7 +595,7 @@ export function FreeBoardSessionControl({
         collisionPadding={12}
         aria-labelledby={titleId}
         role="dialog"
-        // 投票に入るときの持ち替えを、この欄が開いていることで止めない（room-board-view の changeTool）。
+        // 投票に入るときの持ち替えを、この欄が開いていることで止めない（room-board-view の isBusy）。
         data-free-board-session=""
         // 枠は付けず、影だけで浮かせる。
         className="flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-3 border-0 p-3"

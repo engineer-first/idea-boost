@@ -52,7 +52,7 @@ export function useDecisionMode({
   connected: boolean;
   // 除外・戻すの応答を待っている。
   candidatePending: boolean;
-  // 進む予告が出ている間など、決定・決選投票の操作を押せなくする。
+  // 進む予告が出ている間など、決選投票の入口と付箋選びを押せなくする（付箋を決めるのは止めない）。
   controlsDisabled: boolean;
   outcomePublished: boolean;
   hasActiveGesture: () => boolean;
@@ -110,7 +110,7 @@ export function useDecisionMode({
     isAdopting,
     /** 付箋を押すと除外する・戻す。 */
     isExcluding,
-    /** 普通のモードへ抜ける。 */
+    /** 普通のモードへ抜ける。決定のステップだけに効き、フリーボードの決定するモードは抜けない。 */
     leave: () => setChoice("normal"),
     adoptNote: (noteId: string) => {
       if (
