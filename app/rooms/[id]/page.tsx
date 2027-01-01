@@ -16,6 +16,7 @@ import {
   getRoomPageMetadata,
   RoomBoard,
   RoomEntryPreview,
+  RoomSocketScript,
 } from "@/features/room";
 import {
   GuestIdentityUnavailable,
@@ -148,10 +149,13 @@ export default async function RoomPage({
   // key={roomId} で、クライアント遷移（/rooms/A → /rooms/B）時に RoomBoard を
   // 強制的に再マウントする。これがないと notes state（や draggingNoteId）が
   // 旧ルームの値を保持し、新ルームの snapshot が届くまで旧データが表示される。
+  const enough = hasRoomEntryTime(user);
   const settings = getDeploymentSettings();
   const content = (
     <main className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       {follow && <VerificationFollower roomId={id} />}
+      {/* 読み直しで、JS の読み込みを待たずに接続を張る。入室の確認が要るときは張らない。 */}
+      {enough && !query?.entry && <RoomSocketScript roomId={id} />}
       <div className="min-h-0 flex-1 overflow-hidden">
         <VoiceInputSettingProvider
           enabled={settings.voiceInput}
@@ -181,7 +185,6 @@ export default async function RoomPage({
     </main>
   );
 
-  const enough = hasRoomEntryTime(user);
   return (
     <RoomAdmissionGate
       key={`${user.sub}:${user.exp}:${id}:${query?.entry ?? "fresh"}`}

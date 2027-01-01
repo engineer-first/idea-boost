@@ -10,6 +10,7 @@ export {
 } from "./containers/outcome-history-request";
 export { RoomBoard } from "./containers/room-board";
 export { RoomLobby } from "./containers/room-lobby";
+export { RoomSocketScript } from "./containers/room-socket-script";
 export {
   RoomFlowBuilder,
   SavedRoomFlowBase,

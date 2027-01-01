@@ -14,6 +14,7 @@ import {
   getRoomPageMetadata,
   RoomEntryPreview,
   RoomLobby,
+  RoomSocketScript,
 } from "@/features/room";
 import {
   GuestIdentityUnavailable,
@@ -127,6 +128,8 @@ export default async function StartPage({
   const content = (
     <main className="flex h-full min-h-0 flex-1 flex-col gap-6 overflow-hidden py-4">
       {follow && <VerificationFollower roomId={id} />}
+      {/* 読み直しで、JS の読み込みを待たずに接続を張る。入室の確認が要るときは張らない。 */}
+      {enough && !query?.entry && <RoomSocketScript roomId={id} />}
       <div className="min-h-0 flex-1 overflow-hidden">
         <RoomLobby
           key={parsed.data.roomId}
