@@ -113,6 +113,7 @@ import {
   phoneOutcomeFitBounds,
   prdCardSpot,
 } from "../logic/outcome-rim";
+import { type PendingGrow, savedGrowNoteIds } from "../logic/pending-grows";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import {
   type PrdCardRect,
@@ -986,18 +987,46 @@ export function RoomBoard({
       pendingGrowsRef.current.delete(message.operationId);
       grow?.onSettled?.(message.note.id);
     }
-    // つなぎ直したら、返事の来ない枝は待たない（Tab で下りる途中も解く）。
+    // つなぎ直したら、返事の来ない枝は待たない。付箋になっていれば届いた物として続け、
+    // なっていなければ、その文と、下に書いて送れずに捨てた子・孫の文を知らせる。
     if (message.type === "snapshot") {
-      // 返事を待っていた付箋の下に書いた子・孫は送れずに捨てるので、その文を知らせる。
-      const dropped = [...pendingGrowsRef.current.values()].flatMap(
-        (grow) => grow.onSettled?.(null) ?? [],
-      );
+      const grows = [...pendingGrowsRef.current.values()];
       pendingGrowsRef.current.clear();
-      if (dropped.length > 0)
-        setBoardFailure(
-          branchMessages("growFailed", { content: growFailedContent(dropped) }),
-        );
+      const savedIds = savedGrowNoteIds(
+        grows,
+        message.notes,
+        currentUserId,
+        receivedNoteIdsRef.current,
+      );
+      const lost = grows.flatMap((grow, index) =>
+        savedIds[index] === null
+          ? [grow.content, ...(grow.onSettled?.(null) ?? [])]
+          : [],
+      );
+      const notifyLost = (contents: readonly string[]) => {
+        if (contents.length > 0)
+          setBoardFailure(
+            branchMessages("growFailed", {
+              content: growFailedContent(contents),
+            }),
+          );
+      };
+      notifyLost(lost);
+      // snapshot を畳み終わるまでは何も送れない（use-room-connection.ts）。待っていた子・孫を
+      // 送れるよう、付箋になっていた枝は畳み終えてから続ける。
+      queueMicrotask(() => {
+        const unsent = grows.flatMap((grow, index) => {
+          const savedId = savedIds[index];
+          return savedId === null ? [] : (grow.onSettled?.(savedId) ?? []);
+        });
+        if (unsent.length > 0) notifyLost([...lost, ...unsent]);
+      });
+      receivedNoteIdsRef.current = new Set(
+        message.notes.map((note) => note.id),
+      );
     }
+    if (message.type === "note:inserted")
+      receivedNoteIdsRef.current.add(message.note.id);
     if (
       message.type === "error" &&
       message.operationId !== undefined &&
@@ -1253,8 +1282,10 @@ export function RoomBoard({
   // フリーボードの枝。子の付箋の置き場所はサーバーが親の右に決める。
   // 枝の先に書いた文は、送った時点で欄から消える。断られたら、その文を添えて知らせる。
   const pendingGrowsRef = useRef(
-    new Map<string, { content: string; onSettled?: BranchGrowSettled }>(),
+    new Map<string, PendingGrow & { onSettled?: BranchGrowSettled }>(),
   );
+  // この画面に届いた付箋。つなぎ直した板で、返事を待っていた枝の付箋と見分ける。
+  const receivedNoteIdsRef = useRef<Set<string>>(new Set());
   const handleGrowBranch = useCallback(
     (
       parentId: string,
@@ -1272,7 +1303,10 @@ export function RoomBoard({
           ...(side === "left" ? { side } : {}),
         }) !== false;
       if (sent)
-        pendingGrowsRef.current.set(operationId, { content, onSettled });
+        pendingGrowsRef.current.set(operationId, {
+          content,
+          onSettled,
+        });
       return sent;
     },
     [send],

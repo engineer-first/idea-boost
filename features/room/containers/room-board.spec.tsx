@@ -8546,6 +8546,117 @@ describe("フリーボード", () => {
       expect(notice).toHaveTextContent("焼きそば");
     });
 
+    it("子を書いている途中に親が断られたら、親の文を知らせ、書いている子の文は残す", () => {
+      const { socket } = free();
+      pressNote(0);
+      keyOnSelected("Tab");
+      fireEvent.change(draft(), { target: { value: "屋台" } });
+      fireEvent.keyDown(draft(), { key: "Tab" });
+      fireEvent.change(draft(), { target: { value: "焼きそ" } });
+      const [grow] = growsSent(socket);
+      act(() =>
+        socket.simulateServerMessage({
+          type: "error",
+          code: "forbidden",
+          message: "この付箋から枝を伸ばせません。",
+          operationId: grow.operationId,
+        }),
+      );
+      expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
+        "屋台",
+      );
+      expect(draft()).toHaveValue("焼きそ");
+    });
+
+    describe("送って返事の前に回線が切れる", () => {
+      const root = () => protocolNote({ x: 400, y: 300 });
+      const child = () =>
+        protocolNote({ id: TARGET_NOTE_ID, content: "屋台", x: 700, y: 300 });
+      // 「屋台」を送って切れ、saved の板でつなぎ直す。
+      async function reconnect(
+        key: "Tab" | "Enter" | "Escape",
+        next: string,
+        saved: boolean,
+        confirmNext = false,
+      ) {
+        const { socket } = connectWithSnapshot([root()], {
+          phase: { kind: "free" },
+          timer: { status: "idle" },
+        });
+        pressNote(0);
+        keyOnSelected("Tab");
+        fireEvent.change(draft(), { target: { value: "屋台" } });
+        fireEvent.keyDown(draft(), { key });
+        expect(growsSent(socket)).toHaveLength(1);
+        if (next) fireEvent.change(draft(), { target: { value: next } });
+        if (confirmNext) fireEvent.keyDown(draft(), { key: "Escape" });
+        vi.useFakeTimers();
+        act(() => socket.simulateUnexpectedClose());
+        act(() => vi.advanceTimersByTime(10_000));
+        const again = FakeWebSocket.instances.at(-1);
+        if (!again || again === socket) throw new Error("つなぎ直していません");
+        act(() => again.simulateOpen());
+        // 偽の時計のまま非同期の act を呼ぶと、後のテストの act まで止まる。
+        vi.useRealTimers();
+        await act(async () =>
+          again.simulateServerMessage({
+            type: "snapshot",
+            moveProtocolVersion: 1,
+            noteCreateProtocolVersion: 1,
+            phaseRevision: 0,
+            notes: saved ? [root(), child()] : [root()],
+            branches: saved
+              ? [{ parentId: NOTE_ID, childId: TARGET_NOTE_ID }]
+              : [],
+            members: [],
+            phase: { kind: "free" },
+            sharing: null,
+            decision: null,
+            outcomePublished: false,
+            carryovers: [],
+            completedVoterIds: [],
+            timer: { status: "idle" },
+            serverNow: Date.now(),
+          }),
+        );
+        return again;
+      }
+      afterEach(() => vi.useRealTimers());
+
+      it.each(["Tab", "Enter", "Escape"] as const)(
+        "%s で送った文が付箋になっていなければ、その文を知らせる",
+        async (key) => {
+          await reconnect(key, "", false);
+          expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
+            "屋台",
+          );
+        },
+      );
+
+      it("付箋になっていなくても、書いている途中の子の文は残す", async () => {
+        await reconnect("Tab", "焼きそ", false);
+        expect(draft()).toHaveValue("焼きそ");
+      });
+
+      it("付箋になっていれば知らせず、書いている途中の子をその付箋の下へ送る", async () => {
+        const socket = await reconnect("Tab", "焼きそ", true);
+        expect(screen.queryByTestId("board-failure-notice")).toBeNull();
+        expect(draft()).toHaveValue("焼きそ");
+        fireEvent.keyDown(draft(), { key: "Escape" });
+        expect(growsSent(socket)).toMatchObject([
+          { parentId: TARGET_NOTE_ID, content: "焼きそ" },
+        ]);
+      });
+
+      it("付箋になっていれば、確定して待っていた子もその付箋の下へ送る", async () => {
+        const socket = await reconnect("Tab", "焼きそば", true, true);
+        expect(growsSent(socket)).toMatchObject([
+          { parentId: TARGET_NOTE_ID, content: "焼きそば" },
+        ]);
+        expect(screen.queryByTestId("board-failure-notice")).toBeNull();
+      });
+    });
+
     it("投票モードの間は、選んだ付箋の Tab・Enter で書きかけを出さない", () => {
       free();
       fireEvent.click(

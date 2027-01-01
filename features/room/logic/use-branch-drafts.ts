@@ -167,20 +167,27 @@ export function useBranchDrafts({
     const waiting = waitingRef.current.get(token) ?? [];
     waitingRef.current.delete(token);
     for (const child of waiting) {
-      if (childId === null)
-        dropped.push(child.content, ...settle(child.token, null));
-      else send(child.token, childId, child.content);
+      const unsent =
+        childId === null
+          ? settle(child.token, null)
+          : send(child.token, childId, child.content);
+      if (unsent !== null) dropped.push(child.content, ...unsent);
     }
     const current = draftRef.current;
     if (current?.parentRef === token) {
       if (childId !== null)
         // 書きかけの親が届いたら、親を付箋の id に直す（親からの線を引けるように）。
         show({ ...current, parentRef: childId });
-      else {
-        // 親が断られた書きかけは出しておけない。
-        show(null);
-        selectNote(originRef.current);
-      }
+      else if (phantom)
+        // 親が断られても、書いている文は消さない。断られた付箋のあった場所で、その親へ伸ばす。
+        // その親も断られていれば、続けてそのまた親へ移る（1 つ上の settle が直す）。
+        show({
+          id: current.id,
+          parentRef: parentId ?? phantom.parentRef,
+          x: phantom.x,
+          y: phantom.y,
+          ...(phantom.side ? { side: phantom.side } : {}),
+        });
     }
     if (selectAfterRef.current === token) {
       selectAfterRef.current = null;
@@ -189,18 +196,18 @@ export function useBranchDrafts({
     return dropped;
   };
 
+  /** 送れたら null。送れなかったら、そのせいで送れずに捨てた子・孫の文を返す。 */
   const send = (
     token: string,
     parentId: string,
     content: string,
     side?: "left",
-  ) => {
+  ): string[] | null => {
     const onSettled = (childId: string | null) => settle(token, childId);
     const sent = side
       ? latest.current.grow(parentId, content, onSettled, side)
       : latest.current.grow(parentId, content, onSettled);
-    if (!sent) settle(token, null);
-    return sent;
+    return sent ? null : settle(token, null);
   };
 
   const open = (
@@ -308,7 +315,7 @@ export function useBranchDrafts({
       ]);
     } else if (
       parentId === null ||
-      !send(token, parentId, content, current.side)
+      send(token, parentId, content, current.side) !== null
     ) {
       // 送れなかった（切れている・断られた親）。書いた文を書きかけに残す。
       phantomsRef.current.delete(token);

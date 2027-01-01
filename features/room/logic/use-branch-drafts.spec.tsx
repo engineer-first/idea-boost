@@ -240,6 +240,46 @@ describe("useBranchDrafts", () => {
     expect(select).toHaveBeenLastCalledWith("root");
   });
 
+  it("書いている途中に親が断られても、同じ書きかけを断られた付箋の親へ付け替えて残す", () => {
+    const { hook, grow, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    const first = hook.result.current.draft;
+    act(() => hook.result.current.confirm("屋台", "child"));
+    act(() => hook.result.current.confirm("焼きそば", "child"));
+    const writing = hook.result.current.draft;
+    let dropped: string[] | undefined;
+    act(() => {
+      dropped = settles[0]?.(null);
+    });
+    expect(dropped).toEqual(["焼きそば"]);
+    expect(hook.result.current.draft).toEqual({
+      id: writing?.id,
+      parentRef: "root",
+      x: first?.x,
+      y: first?.y,
+    });
+    act(() => hook.result.current.confirm("ソース", null));
+    expect(grow).toHaveBeenLastCalledWith(
+      "root",
+      "ソース",
+      expect.any(Function),
+    );
+  });
+
+  it("親が届いたのに続きを送れなかったら、待っていた子・孫の文を返す", () => {
+    const { hook, grow, settles } = setup();
+    act(() => hook.result.current.open("child", "root"));
+    act(() => hook.result.current.confirm("屋台", "child"));
+    act(() => hook.result.current.confirm("焼きそば", "child"));
+    act(() => hook.result.current.confirm("ソース", null));
+    grow.mockReturnValueOnce(false);
+    let dropped: string[] | undefined;
+    act(() => {
+      dropped = settles[0]?.("yatai");
+    });
+    expect(dropped).toEqual(["焼きそば", "ソース"]);
+  });
+
   it("板に無い付箋からは書きかけを出さない", () => {
     const { hook } = setup();
     act(() => hook.result.current.open("child", "missing"));
