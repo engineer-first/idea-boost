@@ -1,0 +1,767 @@
+/* LP の 1 枚の盤面。data-stage="off" は 1 画面目の下に 5 場面を縦に並べた形、"on" は盤面を旅する形。
+   縦長の画面の条件は logic/journey-board.ts の JOURNEY_TALL_QUERY と同じにする。 */
+.track {
+  position: relative;
+  /* 上の透明なヘッダーの下まで盤面を敷く */
+  margin-top: -60px;
+  background-color: var(--ib-color-canvas);
+}
+.view {
+  /* 付箋の大きさ。区画ごとに下で替える */
+  --note-w: 250px;
+  --note-h: 165px;
+  --note-size: 24px;
+  position: relative;
+  overflow: clip;
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--ib-color-ink) 20%, transparent) 1.2px,
+    transparent 1.7px
+  );
+  background-size: 24px 24px;
+}
+.heroLayer {
+  position: relative;
+  transform-origin: 0 0;
+}
+
+/* 付箋。届く前の紙も、本物の付箋と同じ大きさ・色・はんこにする */
+.note {
+  width: var(--note-w);
+  height: var(--note-h);
+  padding: calc(var(--note-size) * 0.62) calc(var(--note-size) * 0.68);
+  font-size: var(--note-size);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.view:lang(en) .note {
+  font-size: calc(var(--note-size) * 0.82);
+}
+.paper {
+  position: relative;
+  border-radius: var(--ib-rounded-note);
+  background: var(--paper);
+  color: var(--ib-color-ink);
+}
+.paper[data-ai] {
+  border: 2px dashed var(--ib-color-ai-seat);
+  border-radius: 12px;
+  background: var(--ib-color-ai-seat-soft);
+}
+.stamp {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 3px double var(--ib-color-state-decided-text);
+  border-radius: 50%;
+  background: var(--ib-color-surface);
+  color: var(--ib-color-state-decided-text);
+  font-size: 14px;
+  font-weight: 900;
+  rotate: -12deg;
+}
+.stamp[data-large] {
+  right: 16px;
+  bottom: 16px;
+  width: 72px;
+  height: 72px;
+  border-width: 5px;
+  font-size: 20px;
+}
+
+/* 1 画面目。横長の画面では --u（画面の幅と高さの小さい方）で組み、どの大きさでも同じ絵にする */
+.hero {
+  --u: min(1vw, 1.65svh);
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding-top: 60px;
+}
+.heroInner {
+  position: relative;
+  width: calc(96 * var(--u));
+  height: calc(50 * var(--u));
+}
+.heroCopy {
+  position: absolute;
+  z-index: 2;
+  top: calc(3 * var(--u));
+  left: calc(3 * var(--u));
+}
+.hero .heroCopy h1 {
+  font-size: calc(6.9 * var(--u));
+  white-space: nowrap;
+}
+.hero .heroCopy > p {
+  margin-top: calc(1.6 * var(--u));
+  font-size: max(16px, calc(1.9 * var(--u)));
+}
+.hero .heroStart form {
+  width: 100%;
+  margin-top: 0;
+}
+.heroStart {
+  width: max(calc(29 * var(--u)), 300px);
+  margin-top: calc(2.6 * var(--u));
+}
+.heroNote {
+  position: absolute;
+  z-index: 1;
+}
+.heroIssue {
+  --note-w: calc(18 * var(--u));
+  --note-h: calc(13 * var(--u));
+  --note-size: calc(1.8 * var(--u));
+  top: calc(36 * var(--u));
+  left: calc(33 * var(--u));
+  rotate: -4deg;
+}
+.heroQuestion {
+  --note-w: calc(22 * var(--u));
+  --note-h: calc(15.5 * var(--u));
+  --note-size: calc(1.95 * var(--u));
+  top: calc(30 * var(--u));
+  left: calc(36 * var(--u));
+  rotate: 2deg;
+}
+.heroDecided {
+  --note-w: calc(25 * var(--u));
+  --note-h: calc(18 * var(--u));
+  --note-size: calc(2.7 * var(--u));
+  top: calc(21 * var(--u));
+  left: calc(62 * var(--u));
+  rotate: -3deg;
+}
+/* 付箋に書いて始める入力が無いときは、困りごとの付箋から 3 枚並べる */
+.heroInner[data-notes="3"] .heroQuestion {
+  top: calc(31 * var(--u));
+  left: calc(51 * var(--u));
+}
+.heroInner[data-notes="3"] .heroDecided {
+  top: calc(19 * var(--u));
+  left: calc(70 * var(--u));
+}
+
+/* 動画から来た人の 2 つのボタン。左の列の幅では横に並べると文字が折れるので、縦に並べる */
+@media (min-width: 768px) and (min-aspect-ratio: 1 / 1) {
+  .heroStart > div {
+    grid-template-columns: 1fr;
+  }
+}
+/* 横長で小さい画面。文字の下限の大きさに合わせ、付箋と重ならない所まで寄せる */
+@media (max-width: 960px), (max-height: 560px) {
+  .hero {
+    --u: max(min(1vw, 1.65svh), min(1vw, 8px));
+  }
+  .heroStart {
+    width: max(calc(29 * var(--u)), 264px);
+  }
+  .heroInner[data-notes="2"] .heroQuestion {
+    left: calc(39 * var(--u));
+  }
+  .heroInner[data-notes] .heroDecided {
+    top: calc(25 * var(--u));
+  }
+  .hero
+    .heroNote.heroDecided
+    [class~="sticky-note"]
+    [class~="sticky-note-stamp"],
+  .hero .heroNote .stamp[data-large] {
+    right: 8px;
+    bottom: 8px;
+    width: 52px;
+    height: 52px;
+    font-size: 15px;
+  }
+}
+
+/* 縦に並べた形の 5 場面 */
+.world {
+  position: relative;
+}
+.flowHeading {
+  padding: 56px 20px 24px;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+}
+.area {
+  position: relative;
+  padding: 48px 0 24px;
+  overflow: clip;
+}
+/* 区画の地は、付箋と同じフェーズの色。どこにいるかを色で分からせる */
+.area[data-area="issue"] {
+  background: color-mix(
+    in srgb,
+    var(--lp-note-yellow) 38%,
+    var(--ib-color-surface)
+  );
+}
+.area[data-area="question"] {
+  background: color-mix(
+    in srgb,
+    var(--lp-note-pink) 46%,
+    var(--ib-color-surface)
+  );
+}
+.area[data-area="idea"] {
+  background: color-mix(
+    in srgb,
+    var(--lp-note-green) 46%,
+    var(--ib-color-surface)
+  );
+}
+.words {
+  width: min(100% - 40px, 1120px);
+  margin-inline: auto;
+}
+.title {
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  word-break: auto-phrase;
+}
+.line {
+  margin-top: 12px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.6;
+  word-break: auto-phrase;
+}
+.art {
+  position: relative;
+  width: 1400px;
+  height: 780px;
+  margin: -230px auto 0;
+  zoom: 0.5;
+}
+.closing {
+  padding: 72px 20px;
+  text-align: center;
+}
+.closingText {
+  margin-bottom: 32px;
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+.lines,
+.dots,
+.trail {
+  display: none;
+}
+
+/* 区画の中の物。場所は区画の左上から測る */
+.placed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  translate: var(--wx) var(--wy);
+  scale: 0.7;
+  transition:
+    translate 0.7s var(--lp-ease),
+    scale 0.45s var(--lp-ease),
+    opacity 0.3s;
+}
+.placed[data-in] {
+  opacity: 1;
+  scale: 1;
+  transition-delay: 0s, calc(var(--order) * 90ms), calc(var(--order) * 90ms);
+}
+.placed[data-dim] {
+  opacity: 0.16;
+  transition-delay: 0s;
+}
+.placed[data-chosen] {
+  z-index: 3;
+  scale: 1.45;
+  transition-delay: 0s;
+}
+.idea {
+  --note-w: 310px;
+  --note-h: 186px;
+  --note-size: 32px;
+}
+/* 投票の札は、付箋と同じ大きさで見えるように付箋の大きさに合わせる */
+.idea [data-slot="sticky-note-vote-layer"] {
+  zoom: 1.6;
+}
+.question {
+  --note-w: 650px;
+  --note-h: 340px;
+  --note-size: 56px;
+}
+.group {
+  position: absolute;
+}
+.aside {
+  position: absolute;
+  top: 520px;
+  left: 56px;
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  opacity: 0;
+  translate: 0 24px;
+  transition:
+    opacity 0.3s,
+    translate 0.5s var(--lp-ease);
+}
+.aside > span {
+  display: block;
+}
+.aside[data-in] {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 0.25s;
+}
+.cursor {
+  z-index: 4;
+  zoom: 1.5;
+  translate: calc(var(--wx) / 1.5) calc(var(--wy) / 1.5);
+}
+.arrow {
+  position: absolute;
+  top: 440px;
+  left: 390px;
+  width: 120px;
+  fill: none;
+  stroke: var(--ib-color-ink);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.onlyTall {
+  display: none;
+}
+.flowMark {
+  position: absolute;
+  top: 100svh;
+  /* 途中の場所へ一気に移っても数えられるよう、盤面の終わりまで伸ばす */
+  bottom: 0;
+  width: 1px;
+}
+
+@media (min-width: 1024px) {
+  .art {
+    zoom: 0.7;
+  }
+}
+@media (min-width: 1280px) {
+  .art {
+    zoom: 0.8;
+  }
+}
+
+/* ---- 盤面を旅する形 ---- */
+.track[data-stage="on"] {
+  height: calc(var(--journey-length) * 100svh);
+}
+.track[data-stage="on"] .view {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+.track[data-stage="on"] .heroLayer {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  /* 先へ進んだ後は、縮んだ 1 画面目が下の物を押せなくしないようにする */
+  pointer-events: none;
+}
+.track[data-stage="on"] .view[data-stop="hero"] .heroLayer {
+  pointer-events: auto;
+}
+.track[data-stage="on"] .world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.track[data-stage="on"] .lines {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ib-color-line-strong);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 2 26;
+}
+.track[data-stage="on"] .lines.onlyTall {
+  display: none;
+}
+.track[data-stage="on"] .area {
+  position: absolute;
+  top: 1350px;
+  left: 0;
+  width: 1400px;
+  height: 780px;
+  padding: 0;
+  border-radius: 48px;
+  overflow: visible;
+}
+.track[data-stage="on"] .area[data-area="issue"] {
+  top: 0;
+  left: 1520px;
+}
+.track[data-stage="on"] .area[data-area="question"] {
+  left: 1520px;
+}
+/* アイデアの区画は 3 場面で 1 つ。地と絵は最初の 1 つだけが持つ */
+.track[data-stage="on"] .area[data-area="idea"] ~ .area[data-area="idea"] {
+  background: none;
+}
+.track[data-stage="on"] .words {
+  position: absolute;
+  top: 56px;
+  left: 74px;
+  width: 1260px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.track[data-stage="on"] .words[data-in] {
+  opacity: 1;
+  transition-delay: 0.12s;
+}
+.track[data-stage="on"] .title {
+  font-size: 88px;
+}
+.track[data-stage="on"] .line {
+  margin-top: 14px;
+  font-size: 30px;
+}
+.track[data-stage="on"] .art {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  zoom: 1;
+}
+/* 課題から問いへ動く途中に読む言葉。引いたときは締めの言葉に場所を譲る */
+.track[data-stage="on"] .flowHeading {
+  position: absolute;
+  top: 920px;
+  left: 1520px;
+  width: 1060px;
+  padding: 0;
+  font-size: 84px;
+  letter-spacing: -0.03em;
+  text-align: right;
+  transition: opacity 0.2s;
+}
+.track[data-stage="on"] .view[data-stop="hero"] .flowHeading,
+.track[data-stage="on"] .view[data-stop="all"] .flowHeading {
+  opacity: 0;
+}
+.track[data-stage="on"] .closing {
+  position: absolute;
+  top: 780px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 90px;
+  width: 100%;
+  height: 570px;
+  padding: 0;
+  opacity: 0;
+  text-align: left;
+  transition: opacity 0.4s;
+}
+.track[data-stage="on"] .closing[data-in] {
+  opacity: 1;
+}
+.track[data-stage="on"] .closing:not([data-in]) {
+  pointer-events: none;
+}
+.track[data-stage="on"] .closingText {
+  margin: 0;
+  padding: 24px 50px;
+  border-radius: 40px;
+  background: var(--ib-color-canvas);
+  font-size: 128px;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+.track[data-stage="on"] .closingText > span {
+  display: block;
+}
+.track[data-stage="on"] .closingCta {
+  min-height: 170px;
+  padding: 0 110px;
+  border-radius: 34px;
+  font-size: 60px;
+  white-space: nowrap;
+  /* 盤面ごと 3 割ほどに縮むので、フォーカスの輪も太くしておく */
+  outline-width: 8px;
+  outline-offset: 12px;
+}
+.track[data-stage="on"] .flowMark {
+  top: 80svh;
+}
+
+.track[data-stage="on"] .trail {
+  position: absolute;
+  z-index: 3;
+  top: 68px;
+  left: 50%;
+  display: block;
+  opacity: 0;
+  translate: -50% -24px;
+  transition:
+    opacity 0.25s,
+    translate 0.4s var(--lp-ease);
+}
+.track[data-stage="on"] .trail[data-in] {
+  opacity: 1;
+  translate: -50% 0;
+}
+.track[data-stage="on"] .dots {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  right: 10px;
+  display: grid;
+  translate: 0 -50%;
+}
+.dots button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.dots button::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ib-color-ink);
+  border-radius: 50%;
+  background: var(--dot, var(--ib-color-surface));
+  transition: scale 0.2s var(--lp-ease);
+  content: "";
+}
+.dots button[data-phase="1"] {
+  --dot: var(--lp-note-yellow);
+}
+.dots button[data-phase="2"] {
+  --dot: var(--lp-note-pink);
+}
+.dots button[data-phase="3"] {
+  --dot: var(--lp-note-green);
+}
+.dots button[aria-current]::before {
+  scale: 1.6;
+}
+.dots button:focus-visible {
+  outline: 2px solid var(--lp-accent);
+}
+
+/* ---- 縦長の画面（スマホ・縦に持ったタブレット） ---- */
+@media (max-width: 767px), (max-aspect-ratio: 1 / 1) {
+  .view {
+    --note-w: 152px;
+    --note-h: 104px;
+    --note-size: 15.5px;
+  }
+  .onlyWide {
+    display: none;
+  }
+  .group.onlyTall {
+    display: block;
+  }
+  .hero {
+    --u: min(1vw, 0.56svh);
+  }
+  .heroInner {
+    width: min(100%, 106 * var(--u));
+    height: auto;
+    padding: calc(5 * var(--u)) calc(5.5 * var(--u)) 24px;
+  }
+  .heroCopy {
+    position: static;
+  }
+  .hero .heroCopy h1 {
+    font-size: calc(9.6 * var(--u));
+  }
+  .heroStart {
+    width: 100%;
+    margin-top: calc(6 * var(--u));
+  }
+  .heroNotes {
+    display: flex;
+    justify-content: space-between;
+    margin-top: calc(8 * var(--u));
+  }
+  .heroNote {
+    --note-w: calc(44 * var(--u));
+    --note-h: calc(36 * var(--u));
+    --note-size: max(13px, calc(3.9 * var(--u)));
+    position: static;
+  }
+  /* 幅が狭いので、問いと決定の 2 枚だけにする */
+  .heroIssue {
+    display: none;
+  }
+  .heroDecided {
+    --note-size: max(15px, calc(5 * var(--u)));
+    margin-top: calc(9 * var(--u));
+  }
+  .hero
+    .heroNote.heroDecided
+    [class~="sticky-note"]
+    [class~="sticky-note-stamp"],
+  .hero .heroNote .stamp[data-large] {
+    right: 8px;
+    bottom: 8px;
+    width: 52px;
+    height: 52px;
+    font-size: 15px;
+  }
+  .title {
+    font-size: 34px;
+  }
+  .line {
+    margin-top: 8px;
+    font-size: 16px;
+  }
+  .art {
+    width: 360px;
+    height: 560px;
+    margin-top: -110px;
+    zoom: 1;
+  }
+  .placed {
+    translate: var(--tx) var(--ty);
+  }
+  .placed[data-chosen] {
+    scale: 1.5;
+  }
+  .cursor {
+    zoom: 1;
+  }
+  .idea {
+    --note-w: 152px;
+    --note-h: 100px;
+    --note-size: 16px;
+  }
+  .idea [data-slot="sticky-note-vote-layer"] {
+    zoom: 0.9;
+  }
+  .question {
+    --note-w: 292px;
+    --note-h: 200px;
+    --note-size: 27px;
+  }
+  .arrow {
+    top: 196px;
+    left: 206px;
+    width: 64px;
+    rotate: 62deg;
+  }
+  .aside {
+    top: 440px;
+    left: 24px;
+    font-size: 34px;
+  }
+  .track[data-stage="on"] .lines.onlyWide {
+    display: none;
+  }
+  .track[data-stage="on"] .lines.onlyTall {
+    display: block;
+    stroke-width: 6;
+    stroke-dasharray: 1 15;
+  }
+  .track[data-stage="on"] .area {
+    top: 1370px;
+    width: 360px;
+    height: 560px;
+    border-radius: 28px;
+  }
+  .track[data-stage="on"] .area[data-area="issue"] {
+    top: 130px;
+    left: 410px;
+  }
+  .track[data-stage="on"] .area[data-area="question"] {
+    left: 410px;
+  }
+  .track[data-stage="on"] .words {
+    top: 24px;
+    left: 24px;
+    width: 312px;
+  }
+  .track[data-stage="on"] .title {
+    font-size: 34px;
+  }
+  /* 英語は 1 行に収まらないと、下の付箋に重なる */
+  .track[data-stage="on"] .title:lang(en) {
+    font-size: 27px;
+  }
+  .aside:lang(en) {
+    font-size: 30px;
+  }
+  .track[data-stage="on"] .line {
+    margin-top: 6px;
+    font-size: 16px;
+  }
+  .track[data-stage="on"] .flowHeading {
+    top: 900px;
+    left: 410px;
+    width: 360px;
+    font-size: 36px;
+    text-align: center;
+  }
+  .track[data-stage="on"] .closing {
+    top: 850px;
+    flex-direction: column;
+    gap: 50px;
+    height: 510px;
+    text-align: center;
+  }
+  .track[data-stage="on"] .closingText {
+    max-width: 8.4em;
+    padding: 0;
+    font-size: 84px;
+    text-wrap: balance;
+    word-break: auto-phrase;
+  }
+  .track[data-stage="on"] .closingCta {
+    min-height: 150px;
+    padding: 0 90px;
+    max-width: 740px;
+    border-radius: 30px;
+    font-size: 52px;
+    white-space: normal;
+  }
+  /* 幅が狭いと付箋に重なるので出さない。今いる所は上の帯で分かる */
+  .track[data-stage="on"] .dots {
+    display: none;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 1 / 1) {
+  .art {
+    zoom: 1.6;
+    margin-top: -60px;
+  }
+  .track[data-stage="on"] .art {
+    zoom: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .placed,
+  .aside {
+    transition: none;
+  }
+}

@@ -1,14 +1,12 @@
-import Link from "next/link";
 import { Fragment } from "react";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { getLandingContent } from "../logic/landing-content";
 import type { LandingEntry } from "../logic/landing-entry";
-import { landingLinkPrefetch } from "../logic/landing-link-prefetch";
-import { landingCtaClass, landingLinkClass } from "../logic/landing-styles";
+import { landingLinkClass } from "../logic/landing-styles";
 import styles from "./landing.module.css";
 
 /**
- * 5 場面の後に続く、始めるボタンと畳んだ説明。
+ * 質問の後に置く、招待コードの案内と畳んだ説明。
  * 刷新前の「6ステップ」「機能」「問いの図」「始め方」の本文と出典は消さず、ここに畳んで残す。
  */
 export function LandingFlowDetails({
@@ -21,21 +19,11 @@ export function LandingFlowDetails({
   const copy = getLandingContent(locale).landingCopy;
   return (
     <div className={styles.flowAfter}>
-      <div>
-        <Link
-          href={entry.href}
-          prefetch={landingLinkPrefetch(entry.href)}
-          className={landingCtaClass}
-          data-analytics-cta="start"
-        >
-          {entry.label}
-        </Link>
-        {entry.showStartHelp && (
-          <p className="mt-3 text-base leading-8 text-[var(--lp-body)]">
-            {copy.gettingStarted.codeHelp}
-          </p>
-        )}
-      </div>
+      {entry.showStartHelp && (
+        <p className="text-base leading-8 text-[var(--lp-body)]">
+          {copy.gettingStarted.codeHelp}
+        </p>
+      )}
       <details className={styles.flowDetails}>
         <summary>{copy.flowStory.more}</summary>
         <div className={styles.flowDetailsBody}>

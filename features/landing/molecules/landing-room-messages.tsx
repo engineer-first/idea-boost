@@ -21,6 +21,9 @@ export function LandingRoomMessages({
       locale={locale}
       messages={{
         app: {
+          boardCanvas: {
+            unnamedParticipant: app.boardCanvas.unnamedParticipant,
+          },
           boardLocation: app.boardLocation,
           boardReaction: app.boardReaction,
           boardSample: app.boardSample,

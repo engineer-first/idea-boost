@@ -7,13 +7,14 @@ import { landingLinkPrefetch } from "../logic/landing-link-prefetch";
 import { landingCtaClass } from "../logic/landing-styles";
 import type { LandingHeroCopy } from "../logic/landing-variants";
 import styles from "./landing.module.css";
-import { LandingHeroBoard } from "./landing-hero-board";
 import { LandingIssueStart } from "./landing-issue-start";
+import journey from "./landing-journey.module.css";
+import { JourneyNote } from "./landing-journey-note";
 import { VideoEntryActions } from "./video-entry-actions";
 
 /**
- * 1 画面目。ページの地をそのままボードにし、見出しの下の付箋に困りごとを書いて始める。
- * 横では、アプリの盤面で困りごとが問い・案・票を経て 1 つに決まるまでを一度だけ実演する（飾り。読み上げない）。
+ * 1 画面目。盤面の始まりで、見出しの下の付箋に困りごとを書いて始める。
+ * 横に問いと決まった案の付箋を並べ、困りごとが 1 つの決定になるアプリだと、読まずに分かるようにする（飾り。読み上げない）。
  */
 export function LandingHeroSection({
   entry,
@@ -28,16 +29,19 @@ export function LandingHeroSection({
   /** YouTube から来た、ログインしていない人に、付箋の代わりに 2 つの道を出す。 */
   videoEntry?: boolean;
 }) {
-  const copy: LandingHeroCopy =
-    heroCopy ?? getLandingContent(locale).landingCopy;
+  const { landingCopy } = getLandingContent(locale);
+  const copy: LandingHeroCopy = heroCopy ?? landingCopy;
+  const { art } = landingCopy.flowStory;
+  // 書いて始める付箋があるときは、それが困りごとの 1 枚目を兼ねる。
+  const writes = !videoEntry && entry.showCodeEntry;
   return (
     <section
-      className={`${styles.theme} ${styles.hero}`}
+      className={`${styles.theme} ${journey.hero}`}
       aria-labelledby="landing-heading"
       data-analytics-section="hero"
     >
-      <div className={styles.heroInner}>
-        <div className={styles.heroCopy}>
+      <div className={journey.heroInner} data-notes={writes ? 2 : 3}>
+        <div className={journey.heroCopy}>
           <h1 id="landing-heading" className={styles.heroHeading}>
             {copy.heading.map((phrase, index) => (
               <Fragment key={phrase}>
@@ -66,24 +70,53 @@ export function LandingHeroSection({
             ))}
           </p>
           {/* 招待・戻り先の文脈では行き先が決まっているので、付箋ではなくその行き先のボタンを出す。 */}
-          {videoEntry ? (
-            <div className="mt-10 max-sm:mt-7">
+          <div className={journey.heroStart}>
+            {videoEntry ? (
               <VideoEntryActions startHref={entry.href} ctaPrefix="video-" />
-            </div>
-          ) : entry.showCodeEntry ? (
-            <LandingIssueStart entry={entry} locale={locale} />
-          ) : (
-            <Link
-              href={entry.href}
-              prefetch={landingLinkPrefetch(entry.href)}
-              className={`${landingCtaClass} mt-10`}
-              data-analytics-cta="hero"
-            >
-              {entry.label}
-            </Link>
-          )}
+            ) : entry.showCodeEntry ? (
+              <LandingIssueStart entry={entry} locale={locale} />
+            ) : (
+              <Link
+                href={entry.href}
+                prefetch={landingLinkPrefetch(entry.href)}
+                className={landingCtaClass}
+                data-analytics-cta="hero"
+              >
+                {entry.label}
+              </Link>
+            )}
+          </div>
         </div>
-        <LandingHeroBoard locale={locale} />
+        <div aria-hidden="true" className={journey.heroNotes}>
+          {writes ? null : (
+            <div className={`${journey.heroNote} ${journey.heroIssue}`}>
+              <JourneyNote
+                id="journey-hero-issue"
+                kind="issue"
+                phrases={art.issues[2]}
+                locale={locale}
+              />
+            </div>
+          )}
+          <div className={`${journey.heroNote} ${journey.heroQuestion}`}>
+            <JourneyNote
+              id="journey-hero-question"
+              kind="question"
+              phrases={landingCopy.flow.question}
+              locale={locale}
+            />
+          </div>
+          <div className={`${journey.heroNote} ${journey.heroDecided}`}>
+            <JourneyNote
+              id="journey-hero-decided"
+              kind="idea"
+              phrases={art.ideas[2]}
+              locale={locale}
+              decided="stamp"
+              largeStamp
+            />
+          </div>
+        </div>
       </div>
     </section>
   );

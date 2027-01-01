@@ -15,7 +15,7 @@ export {
   SavedRoomFlowBase,
   SavedRoomFlows,
 } from "./containers/saved-room-flows";
-// LP の実演（landing）は、ここにある盤面の見本・寄せるとまとまる見本・時計・リアクションをそのまま使う。
+// LP の実演（landing）は、ここにある盤面の見本・盤面の部品・寄せるとまとまる見本・時計・リアクションをそのまま使う。
 export { boardSampleSceneAt } from "./logic/board-sample-scene";
 export { CHECK_IN_RETURN_PARAM } from "./logic/follow-through";
 export { resolveIdeaMapAxisLabels } from "./logic/idea-map-axis";
@@ -31,6 +31,13 @@ export {
 export { useDialogReturnFocus } from "./logic/use-dialog-return-focus";
 export { useOutcomeMapAlternatives } from "./logic/use-outcome-map-alternatives";
 export { BoardGroupingSample } from "./molecules/board-grouping-sample";
+export {
+  BoardPictureCursor,
+  BoardPictureGroup,
+  BoardPictureNote,
+  type BoardPictureNoteProps,
+  BoardPictureTrail,
+} from "./molecules/board-picture-pieces";
 export {
   BOARD_SAMPLE_STAGE_WIDTH,
   BoardSampleStage,
