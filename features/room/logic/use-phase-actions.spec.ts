@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { usePhaseActions } from "./use-phase-actions";
 
 type Input = Parameters<typeof usePhaseActions>[0];
+type Actions = ReturnType<typeof usePhaseActions>;
 
 const phase: Input["state"]["phase"] = { kind: "step", phase: 1, step: 4 };
 const notice = {
@@ -70,6 +71,17 @@ describe("usePhaseActions", () => {
     const failed = setup({ sent: false });
     act(() => failed.result.current.next());
     expect(failed.result.current.pending).toBe(false);
+  });
+
+  it.each([
+    ["書き足しに戻る", (actions: Actions) => actions.restartWriting()],
+    ["決選投票", (actions: Actions) => actions.runoff(["a", "b"])],
+  ])("%sは、送れなかったらつなぎ直さなくてもまた押せる", (_, press) => {
+    const { result, send } = setup({ sent: false });
+    act(() => press(result.current));
+    expect(result.current.pending).toBe(false);
+    act(() => press(result.current));
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it("ほかの人の予告を自分が止めたら、そのステップの間だけ次へを光らせる", () => {

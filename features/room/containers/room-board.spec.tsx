@@ -3664,6 +3664,37 @@ describe("サーバーメッセージ → 画面反映", () => {
     expect(start).toBeDisabled();
   });
 
+  it("決選投票を送れなかったら、つなぎ直さなくても同じ付箋でもう一度始められる", () => {
+    const secondId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const { socket } = connectWithSnapshot(
+      [
+        protocolNote(),
+        protocolNote({ id: secondId, content: "二つ目の付箋", x: 400 }),
+      ],
+      { phase: buildPhaseStep(5) },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "決選投票" }));
+    const start = within(screen.getByTestId("runoff-picking-bar")).getByRole(
+      "button",
+      { name: "始める" },
+    );
+    // 閉じ始めていて送れないが、切れた知らせはまだ届いていない。
+    socket.readyState = 2;
+    fireEvent.click(start);
+    expect(socket.sent).toEqual([]);
+    expect(start).toBeEnabled();
+
+    socket.readyState = 1;
+    fireEvent.click(start);
+    expectSent(socket, {
+      type: "phase:runoff",
+      expectedPhase: buildPhaseStep(5),
+      expectedRevision: 0,
+      candidateNoteIds: [NOTE_ID, secondId],
+    });
+    expect(start).toBeDisabled();
+  });
+
   it("最終案の決定後もボードを保ち、ホストの完了操作と公開通知で成果を表示する", async () => {
     const { socket } = connectWithSnapshot([protocolNote()], {
       phase: buildPhaseStep(5, 3),
