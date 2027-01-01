@@ -126,6 +126,11 @@ function findSeat(sql: SqlStorage, ownerUserId: string): SeatRow | null {
   );
 }
 
+/** この人の AI の席があるか。外した席も、つなぎ直せば戻れるので含める。 */
+export function hasAiSeat(sql: SqlStorage, ownerUserId: string): boolean {
+  return findSeat(sql, ownerUserId) !== null;
+}
+
 /** 退会した人の AI の席は残し（付箋の印のため）、本人とのつながりだけを切る。 */
 export function forgetAiSeatOwner(sql: SqlStorage, ownerUserId: string): void {
   sql.exec(

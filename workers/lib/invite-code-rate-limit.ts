@@ -1,5 +1,5 @@
 // 招待コードの総当たりを遅くするため、招待コードからルームを解決する経路
-// （照会・参加・参加先の準備）をアカウントごとに数える。
+// （照会・参加・参加先の準備・つないだ AI の参加）をアカウントごとに数える。
 // 上限は wrangler の ratelimits（INVITE_CODE_RATE_LIMITER）で決める。
 // Cloudflare の Rate Limiting は拠点ごとの概算で、厳密な上限ではない。
 // binding の無い構成（PR Preview・検証）では数えない。
