@@ -469,6 +469,20 @@ export function useRoomNotes({
       updateNotes((current) => {
         const next = applyServerMessage(current, message, {
           draggingNoteId: null,
+          ...(message.type === "note:updated"
+            ? {
+                pendingVoteKinds: new Set(
+                  pendingVoteOperationsRef.current
+                    .filter(
+                      ({ id, action, noteId }) =>
+                        action !== "remove" &&
+                        noteId === message.note.id &&
+                        id !== message.operationId,
+                    )
+                    .map(({ kind }) => kind),
+                ),
+              }
+            : {}),
         });
         if (message.type !== "note:updated") return next;
 
