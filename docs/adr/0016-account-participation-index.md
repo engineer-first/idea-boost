@@ -36,7 +36,7 @@ AccountDOに本人の参加候補と初回照合の進捗を保持する。通�
 - dateは旧記録の提案日または記録日を引き継いだもの。オーナーの決定日の裏付けは未確認。
 - [PR #652のレビュー](https://github.com/engineer-first/idea-boost/pull/652#discussion_r4277954806)
 - [参加先切り替えの運用](../operations/room-creation.md)
-- [参加候補と照合](../../workers/account/account-do.ts)
+- [参加候補と照合](../../workers/account/participation-index.ts)
 - [照合した実装・規約](../../workers/account/account-do.ts)（確認日：2026-11-03）。
 - 採用の根拠：2026-11-03時点で、オーナーがこの判断を採用した記録は確認できていない。GitHub記録の投稿者名だけで本人の承認とは判定していない。
 - [書き直し前の記録と詳細](https://github.com/engineer-first/idea-boost/blob/ac5e7b56/docs/adr/0016-account-participation-index.md)。実装詳細の正本は上記の仕様・運用文書または実装PRを参照する。
