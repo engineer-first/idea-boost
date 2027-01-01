@@ -89,6 +89,46 @@ it("書き込みの前に始めた読み直しが後から届いても、書い�
   expect(result.current.graph?.cards).toHaveLength(placed.cards.length);
 });
 
+it("書き込みの間に始めた読み直しが返事の後に届いても、返事の中身を古い結果に戻さない", async () => {
+  const empty = emptyGraphResponseFixture();
+  const placed = graphResponseFixture();
+  let answer: (() => void) | undefined;
+  let releaseStaleRead: (() => void) | undefined;
+  let reads = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return Response.json(placed);
+      }
+      reads += 1;
+      if (reads > 1)
+        await new Promise<void>((resolve) => {
+          releaseStaleRead = resolve;
+        });
+      return Response.json(empty);
+    }),
+  );
+  const { result } = renderHook(() => useOutcomeGraph("room"));
+  await waitFor(() => expect(result.current.graph?.cards).toEqual([]));
+  let saving: Promise<unknown> = Promise.resolve();
+  act(() => {
+    saving = result.current.edit(ids.mvpThree, "直した文", null);
+  });
+  act(() => result.current.reload());
+  await act(async () => {
+    answer?.();
+    await saving;
+  });
+  await act(async () => {
+    releaseStaleRead?.();
+  });
+  expect(result.current.graph?.cards).toHaveLength(placed.cards.length);
+});
+
 it("置けなければ、置けなかったことを知らせて ID を返さない", async () => {
   vi.stubGlobal(
     "fetch",
@@ -166,23 +206,26 @@ it("選んだ物から線を出すために、選んだ物の鍵を添えて送�
 });
 
 it("AI の回答を人が直すと、直した文を送り、直せたかを返す", async () => {
-  const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
-    init?.method === "POST" && JSON.parse(init.body as string).body === "失敗"
-      ? Response.json({ error: "x" }, { status: 400 })
-      : Response.json(graphResponseFixture()),
-  );
+  const latest = graphResponseFixture();
+  latest.cards = latest.cards.filter((card) => card.id === ids.mvpThree);
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    const body =
+      init?.method === "POST" ? JSON.parse(init.body as string).body : null;
+    if (body === "失敗") return Response.json({ error: "x" }, { status: 400 });
+    if (body === "ぶつかる")
+      return Response.json({ error: "x", latest }, { status: 409 });
+    return Response.json(graphResponseFixture());
+  });
   vi.stubGlobal("fetch", fetch);
   const { result } = renderHook(() => useOutcomeGraph("room"));
   await waitFor(() => expect(result.current.graph).not.toBeNull());
-  let ok: boolean | null = null;
-  await act(async () => {
-    ok = await result.current.edit(ids.mvpThree, "直した文");
-  });
-  expect(ok).toBe(true);
-  await act(async () => {
-    ok = await result.current.edit(ids.mvpThree, "失敗");
-  });
-  expect(ok).toBe(false);
+  const edit = (body: string) =>
+    act(() => result.current.edit(ids.mvpThree, body, 5));
+  expect(await edit("直した文")).toBe("saved");
+  expect(await edit("失敗")).toBe("failed");
+  // ほかの人が先に直していたら、断りに付いてきた今のグラフを出す。
+  expect(await edit("ぶつかる")).toBe("conflict");
+  expect(result.current.graph?.cards).toHaveLength(1);
   const bodies = fetch.mock.calls
     .filter(([, init]) => init?.method === "POST")
     .map(([, init]) => JSON.parse(init?.body as string));
@@ -190,6 +233,7 @@ it("AI の回答を人が直すと、直した文を送り、直せたかを返�
     action: "edit",
     cardId: ids.mvpThree,
     body: "直した文",
+    seenEditedAt: 5,
   });
 });
 

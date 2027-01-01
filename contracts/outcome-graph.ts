@@ -26,6 +26,8 @@ export const GRAPH_CONTEXT_TEXT_MAX = 12000;
 /** 添える物のある、カードを置く操作の本文の上限（文の改行などのエスケープ分を見込む）。 */
 export const GRAPH_CONTEXT_BODY_MAX =
   GRAPH_BODY_MAX + GRAPH_CONTEXT_TEXT_MAX * 2;
+/** AI の回答を直す操作の本文の上限（回答の改行などのエスケープ分を見込む）。 */
+export const GRAPH_EDIT_BODY_MAX = GRAPH_BODY_MAX + CARD_ANSWER_MAX * 2;
 /** モックアップの画面の名前・要約・良かったところの上限。 */
 export const GRAPH_MOCKUP_TITLE_MAX = 100;
 export const GRAPH_MOCKUP_SUMMARY_MAX = 4000;
@@ -83,6 +85,8 @@ export const GraphAnswerSchema = z.object({
   mine: z.boolean(),
   /** 人が直した回答。AI の回答（body）は消さずに残し、画面と AI に渡す経路ではこちらを使う。 */
   edited: z.string().max(CARD_ANSWER_MAX).optional(),
+  /** 人が直した時刻。次に直すときに、どの文を見て直したかとして送り返す。 */
+  editedAt: z.number().optional(),
 });
 /** モックアップの画面のカードだけが持つ中身。画像そのものは別の場所で読む（グラフを軽く保つ）。 */
 export const GraphMockupSchema = z.object({
@@ -116,6 +120,10 @@ export const GraphResponseSchema = z.object({
   source: PrdSourceSchema,
   /** 置いた順（親は必ず子より前）。 */
   cards: z.array(GraphCardSchema),
+});
+/** 直し始めた後にほかの人が直していたときの断り。今の文を返す。 */
+export const GraphEditConflictSchema = z.object({
+  latest: GraphResponseSchema,
 });
 
 /**
@@ -192,6 +200,11 @@ export const GraphEditSchema = z.strictObject({
   action: z.literal("edit"),
   cardId: GraphCardIdSchema,
   body: z.string().trim().min(1).max(CARD_ANSWER_MAX),
+  /**
+   * 直し始めたときに見ていた文の editedAt（まだだれも直していなければ null）。
+   * 違えば、その間にほかの人が直しているので断る。公開の前から開いている画面は送らない。
+   */
+  seenEditedAt: z.number().nullable().optional(),
 });
 export const GraphActionSchema = z.discriminatedUnion("action", [
   GraphCreateCardSchema,
@@ -230,6 +243,15 @@ export type GraphCard = z.infer<typeof GraphCardSchema>;
 export type GraphResponse = z.infer<typeof GraphResponseSchema>;
 export type GraphCreateCard = z.infer<typeof GraphCreateCardSchema>;
 export type GraphAction = z.infer<typeof GraphActionSchema>;
+/** 操作ごとの本文の上限。画面の中継（Route Handler）と api-worker で同じものを使う。 */
+export function graphActionBodyMax(action: GraphAction): number {
+  if (action.action === "mockup") return GRAPH_MOCKUP_BODY_MAX;
+  if (action.action === "edit") return GRAPH_EDIT_BODY_MAX;
+  // 選んだ物を添えてカードを置くときは、添えた文の分まで受ける。
+  return action.action === "create" && (action.context?.length ?? 0) > 0
+    ? GRAPH_CONTEXT_BODY_MAX
+    : GRAPH_BODY_MAX;
+}
 export type GraphPathStep = z.infer<typeof GraphPathStepSchema>;
 export type GraphCardContext = z.infer<typeof GraphCardContextSchema>;
 export type GraphContextItem = z.infer<typeof GraphContextItemSchema>;

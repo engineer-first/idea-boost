@@ -14,11 +14,10 @@ import {
   FollowThroughUpdateSchema,
 } from "../contracts/outcome-follow-through";
 import {
-  GRAPH_BODY_MAX,
-  GRAPH_CONTEXT_BODY_MAX,
   GRAPH_MOCKUP_BODY_MAX,
   GraphActionSchema,
   GraphCardIdSchema,
+  graphActionBodyMax,
 } from "../contracts/outcome-graph";
 import { PRD_BODY_MAX, PrdUpdateSchema } from "../contracts/outcome-prd";
 import { ReflectionRequestSchema } from "../contracts/outcome-reflection";
@@ -518,16 +517,9 @@ async function handleGraph(
     return completedJson({ error: "入力が不正です。" }, 400);
   }
   const parsed = GraphActionSchema.safeParse(input);
-  // 選んだ物を添えてカードを置くときは、添えた文の分まで受ける。
-  const bodyMax =
-    parsed.success &&
-    parsed.data.action === "create" &&
-    (parsed.data.context?.length ?? 0) > 0
-      ? GRAPH_CONTEXT_BODY_MAX
-      : GRAPH_BODY_MAX;
-  if (parsed.success && parsed.data.action !== "mockup" && length > bodyMax)
-    return completedJson({ error: "入力が長すぎます。" }, 400);
   if (!parsed.success) return completedJson({ error: "入力が不正です。" }, 400);
+  if (length > graphActionBodyMax(parsed.data))
+    return completedJson({ error: "入力が長すぎます。" }, 400);
   const result = await stub.actOnOutcomeGraph(userId, parsed.data);
   if (!result) return notFound();
   switch (result.kind) {
@@ -537,6 +529,11 @@ async function handleGraph(
       return completedJson({ error: result.error }, 400);
     case "full":
       return completedJson({ error: result.error }, 409);
+    case "conflict":
+      return completedJson(
+        { error: "ほかの人が先に直しました。", latest: result.latest },
+        409,
+      );
     case "missing":
       return completedJson({ error: "カードが見つかりません。" }, 404);
   }

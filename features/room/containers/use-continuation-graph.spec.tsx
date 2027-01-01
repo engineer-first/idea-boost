@@ -595,6 +595,7 @@ it("回答の入ったカードは、全文を読む画面で人が直せ、直�
       action: "edit",
       cardId: ids.mvpThree,
       body: "一覧・予約・チャット",
+      seenEditedAt: null,
     }),
   );
 });

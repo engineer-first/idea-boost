@@ -1488,6 +1488,7 @@
     "editSave": "Save",
     "editCancel": "Cancel",
     "editError": "Couldn't save your edit. Please save again.",
+    "editConflict": "Someone else edited this answer first. If you save now, your version will replace theirs.",
     "moveError": "Could not move the card.",
     "merge": "Merge",
     "mergeHint": "Select more cards to pass them to the AI together.",

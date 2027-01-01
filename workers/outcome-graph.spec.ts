@@ -273,6 +273,58 @@ describe("成果から PRD を組み立てるグラフ", () => {
       room.socket.ws.close();
     });
 
+    it("開いた後にほかの人が直していたら 409 で断り、先の人の文を返す。見てから保存し直せば差し替わる", async () => {
+      const room = await complete();
+      const card = await create(room.roomId, { instruction: "画面を 3 つ" });
+      await answer(room.roomId, card.id, "AI の回答");
+      const edit = (
+        user: TestUser,
+        body: string,
+        seenEditedAt?: number | null,
+      ) =>
+        request(room.roomId, user, {
+          action: "edit",
+          cardId: card.id,
+          body,
+          ...(seenEditedAt === undefined ? {} : { seenEditedAt }),
+        });
+      const answerOf = (graph: GraphResponse) =>
+        graph.cards.find((item) => item.id === card.id)?.answer;
+      expect((await edit(guest, "先の人の文", null)).status).toBe(200);
+      const late = await edit(host, "後の人の文", null);
+      expect(late.status).toBe(409);
+      const { latest } = (await late.json()) as { latest: GraphResponse };
+      expect(answerOf(latest)).toMatchObject({
+        edited: "先の人の文",
+        editedAt: expect.any(Number),
+      });
+      // 同じ文を送り直したときは、もう保存されているので断らない。
+      expect((await edit(host, "先の人の文", null)).status).toBe(200);
+      const seen = answerOf(latest)?.editedAt;
+      const saved = await edit(host, "合わせた文", seen);
+      expect(saved.status).toBe(200);
+      expect(answerOf((await saved.json()) as GraphResponse)?.edited).toBe(
+        "合わせた文",
+      );
+      // 公開の前から開いている画面は、見ていた版を送らない。今までどおり受ける。
+      expect((await edit(guest, "前の画面の文")).status).toBe(200);
+      room.socket.ws.close();
+    });
+
+    it("画面が書かせる長さ（2 万字）まで直せる", async () => {
+      const room = await complete();
+      const card = await create(room.roomId, { instruction: "長い回答" });
+      await answer(room.roomId, card.id, "AI の回答");
+      const body = "あ\n".repeat(CARD_ANSWER_MAX / 2).trim();
+      const saved = await request(room.roomId, host, {
+        action: "edit",
+        cardId: card.id,
+        body,
+      });
+      expect(saved.status).toBe(200);
+      room.socket.ws.close();
+    });
+
     it("回答の無いカード・文脈のカード・知らないカードは直せず、閲覧者でない人と長すぎる文と空の文は拒む", async () => {
       const room = await complete();
       const card = await create(room.roomId, { instruction: "まだ答えが無い" });

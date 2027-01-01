@@ -5,6 +5,7 @@ import {
   type GraphAction,
   type GraphAnchor,
   type GraphContextItem,
+  GraphEditConflictSchema,
   type GraphPlaceKind,
   type GraphResponse,
   GraphResponseSchema,
@@ -32,9 +33,17 @@ export type OutcomeGraphState = {
     anchors?: GraphAnchor[],
   ) => Promise<string | null>;
   move: (cardId: string, x: number, y: number) => void;
-  /** AI の回答を人が直す。AI の回答は消さずに残る。直せたら true。 */
-  edit: (cardId: string, body: string) => Promise<boolean>;
+  /**
+   * AI の回答を人が直す。AI の回答は消さずに残る。seenEditedAt は、直し始めたときに見ていた文の時刻。
+   * その間にほかの人が直していたら保存せず、今の文を読み込んで conflict を返す。
+   */
+  edit: (
+    cardId: string,
+    body: string,
+    seenEditedAt: number | null,
+  ) => Promise<GraphEditOutcome>;
 };
+export type GraphEditOutcome = "saved" | "conflict" | "failed";
 
 /**
  * 成果のグラフを読み、カードを置く・動かす。真実は RoomDO にあり、ここは読んだ結果を持つだけ。
@@ -96,7 +105,11 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
   }, [endpoint, load]);
 
   const send = useCallback(
-    async (action: GraphAction): Promise<GraphResponse | null> => {
+    async (
+      action: GraphAction,
+      // 断られたときの本文から、今のグラフを読む。
+      readRefused?: (response: Response) => Promise<GraphResponse | null>,
+    ): Promise<GraphResponse | null> => {
       if (endpoint === null) return null;
       writes.current += 1;
       try {
@@ -105,9 +118,14 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(action),
         });
-        if (!response.ok) return null;
-        const parsed = GraphResponseSchema.parse(await response.json());
-        setGraph(parsed);
+        const parsed = response.ok
+          ? GraphResponseSchema.parse(await response.json())
+          : ((await readRefused?.(response)) ?? null);
+        if (parsed) {
+          // 書き込みの間に始めた読み直しも、返事より古いことがある。
+          writes.current += 1;
+          setGraph(parsed);
+        }
         return parsed;
       } catch {
         return null;
@@ -181,8 +199,25 @@ export function useOutcomeGraph(roomId: string | null): OutcomeGraphState {
   );
 
   const edit = useCallback(
-    async (cardId: string, body: string) =>
-      (await send({ action: "edit", cardId, body })) !== null,
+    async (
+      cardId: string,
+      body: string,
+      seenEditedAt: number | null,
+    ): Promise<GraphEditOutcome> => {
+      let conflicted = false;
+      const saved = await send(
+        { action: "edit", cardId, body, seenEditedAt },
+        async (response) => {
+          const conflict = GraphEditConflictSchema.safeParse(
+            await response.json(),
+          );
+          conflicted = conflict.success;
+          return conflict.success ? conflict.data.latest : null;
+        },
+      );
+      if (conflicted) return "conflict";
+      return saved ? "saved" : "failed";
+    },
     [send],
   );
 

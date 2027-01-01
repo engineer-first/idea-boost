@@ -96,3 +96,32 @@ it("画面を入れる操作だけは、縮小画像の分まで大きな本文�
   expect((await POST(padded, context)).status).toBe(400);
   expect(mocks.api).not.toHaveBeenCalled();
 });
+
+it("回答の直しは 2 万字まで、添えた物のあるカードは添えた文の分まで Worker へ渡す", async () => {
+  mocks.user.mockResolvedValue({ sub: "user" });
+  for (const body of [
+    {
+      action: "edit",
+      cardId: "a1000000-0000-4000-8000-000000000001",
+      body: `${"あ\n".repeat(9_999)}あ`,
+      seenEditedAt: null,
+    },
+    {
+      ...place,
+      instruction: "x".repeat(4000),
+      context: [
+        { kind: "note", text: "あ".repeat(4000) },
+        { kind: "note", text: "い".repeat(4000) },
+        { kind: "note", text: "う".repeat(4000) },
+      ],
+    },
+  ]) {
+    mocks.api.mockResolvedValue(Response.json({ cards: [] }));
+    expect((await POST(request(body), context)).status).toBe(200);
+    expect(mocks.api).toHaveBeenLastCalledWith(
+      "/api/completed-rooms/room/graph",
+      expect.objectContaining({ body: JSON.stringify(body) }),
+      90000,
+    );
+  }
+});
