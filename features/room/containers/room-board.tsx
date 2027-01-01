@@ -129,6 +129,7 @@ import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
+import { useTimerActions } from "../logic/use-timer-actions";
 import { useTouchScreens } from "../logic/use-touch-screens";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { useWordSwaps } from "../logic/use-word-swaps";
@@ -842,30 +843,7 @@ export function RoomBoard({
     send({ type: "decision:clear", noteId: roomState.decision.noteId });
   }, [roomState.decision, roomState.outcomePublished, send]);
 
-  const handleTimerStart = useCallback(
-    (durationMs: number) => send({ type: "timer:start", durationMs }),
-    [send],
-  );
-  const handleTimerPause = useCallback(
-    () => send({ type: "timer:pause" }),
-    [send],
-  );
-  const handleTimerResume = useCallback(
-    () => send({ type: "timer:resume" }),
-    [send],
-  );
-  const handleTimerExtend = useCallback(
-    () => send({ type: "timer:extend" }),
-    [send],
-  );
-  const handleTimerStop = useCallback(
-    () => send({ type: "timer:stop" }),
-    [send],
-  );
-  const handleTimerReset = useCallback(
-    () => send({ type: "timer:reset" }),
-    [send],
-  );
+  const timerActions = useTimerActions(send);
   const handleIdeaMapResize = useCallback(
     (sizeLevel: number) => send({ type: "idea-map:resize", sizeLevel }),
     [send],
@@ -2000,12 +1978,7 @@ export function RoomBoard({
               onPrivateNoteContentChange={drafts.blur}
               onPrivateNoteDelete={notes.deleteNote}
               onNextPhase={phaseActions.next}
-              onTimerStart={handleTimerStart}
-              onTimerPause={handleTimerPause}
-              onTimerResume={handleTimerResume}
-              onTimerExtend={handleTimerExtend}
-              onTimerStop={handleTimerStop}
-              onTimerReset={handleTimerReset}
+              {...timerActions}
               onNoteContentChange={
                 freeBoardEditing ? freeRewrite.commit : drafts.blur
               }
