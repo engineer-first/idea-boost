@@ -36,20 +36,7 @@ import {
   descendantsOf,
 } from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
-import {
-  type BoardShape,
-  type BoardShapeFill,
-  type BoardShapeOpacity,
-  type BoardShapeUpdate,
-  type BoardTextSize,
-  isBoxShape,
-  toBoardShapeUpdate,
-} from "@/contracts/board-shape";
-import type {
-  BoardStroke,
-  BoardStrokeColor,
-  BoardStrokeDraft,
-} from "@/contracts/board-stroke";
+import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { calculateClusters, type PersistentGroup } from "@/contracts/grouping";
 import type { IdeaMapSettings } from "@/contracts/idea-map-settings";
@@ -97,8 +84,6 @@ import {
   canRewriteBoardNote,
 } from "../logic/board-permissions";
 import { getBoardRenderGroups } from "../logic/board-render-groups";
-import { shapeBounds } from "../logic/board-shape-geometry";
-import { findLatestStrokeBy } from "../logic/board-strokes";
 import { branchNavigationTarget } from "../logic/branch-keyboard";
 import {
   type CanvasBounds,
@@ -130,11 +115,7 @@ import {
   getIdeaMapWorldNotePosition,
   IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT,
 } from "../logic/idea-value-feasibility-map";
-import {
-  cameraTransform,
-  type LiveCamera,
-  useLiveCamera,
-} from "../logic/live-camera";
+import { cameraTransform, type LiveCamera } from "../logic/live-camera";
 import {
   type MindMapDropIntent,
   mindMapDropIntent,
@@ -158,7 +139,11 @@ import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
 import { useAdoptPointer } from "../logic/use-adopt-pointer";
 import { useAskReveal } from "../logic/use-ask-reveal";
 import type { BoardFeatureControls } from "../logic/use-board-features";
-import type { BoardShapesController } from "../logic/use-board-shapes";
+import { useBoardPen } from "../logic/use-board-pen";
+import {
+  type ShapeBoard,
+  useBoardShapeTools,
+} from "../logic/use-board-shape-tools";
 import {
   BRANCH_DRAFT_ID,
   type BranchGrowSettled,
@@ -175,15 +160,11 @@ import {
 } from "../logic/use-free-board-hold";
 import { useGroupShortcuts } from "../logic/use-group-shortcuts";
 import { type NoteSearchTarget, useNoteSearch } from "../logic/use-note-search";
-import { usePenHistory } from "../logic/use-pen-history";
-import { usePenShortcuts } from "../logic/use-pen-shortcuts";
-import { usePenTool } from "../logic/use-pen-tool";
 import type { RemotePresenterView } from "../logic/use-presenter-view";
 import {
   decidedGroupFrame,
   useRevealDecidedNote,
 } from "../logic/use-reveal-decided-note";
-import { useShapeTool } from "../logic/use-shape-tool";
 import { useTouchInput } from "../logic/use-touch-input";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import { voteBadgePlacementsOnBoard } from "../logic/vote-badge-placement";
@@ -194,11 +175,6 @@ import {
   MindMapDropPreview,
   sidesOf,
 } from "../molecules/board-branches";
-import { BoardShapeActions } from "../molecules/board-shape-actions";
-import {
-  BoardShapeLayer,
-  type BoardTextEditing,
-} from "../molecules/board-shape-layer";
 import { BoardStrokes } from "../molecules/board-strokes";
 import { BoardToolsMenu } from "../molecules/board-tools-menu";
 import {
@@ -212,6 +188,7 @@ import { FreeBoardHeldNote } from "../molecules/free-board-held-note";
 import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
 import { IdeaMapSizeControls } from "../molecules/idea-map-size-controls";
 import { IdeaValueFeasibilityMap } from "../molecules/idea-value-feasibility-map";
+import { LiveCameraView } from "../molecules/live-camera-view";
 import type { MoveHistoryControlsProps } from "../molecules/move-history-controls";
 import { NoteCommentBadge } from "../molecules/note-comment-badge";
 import { NoteCommentPopover } from "../molecules/note-comment-popover";
@@ -224,26 +201,25 @@ import {
   ExcludeStampTarget,
   RunoffPickTarget,
 } from "../molecules/note-stamp-target";
-import { PenSurface } from "../molecules/pen-surface";
-import { PenToolOptions } from "../molecules/pen-tool-options";
 import { PhoneNoteSearchControls } from "../molecules/phone-note-search-controls";
 import { PhoneOwnNotesStrip } from "../molecules/phone-own-notes-strip";
 import { RemoteCursor } from "../molecules/remote-cursor";
 import { SelectedActionsRow } from "../molecules/selected-actions-row";
-import { ShapeSurface } from "../molecules/shape-surface";
-import { ShapeToolOptions } from "../molecules/shape-tool-options";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
 import {
   isVotingSkippedInSteps,
   useBoardFlowSteps,
   useBoardStartPhase,
 } from "../molecules/skipped-steps-context";
+import { BoardPenOptions, BoardPenSurface } from "./board-pen";
+import {
+  BoardShapeOptions,
+  BoardShapePlacement,
+  BoardShapes,
+  SelectedShapeActions,
+} from "./board-shapes";
 import { NoteSelectionActions } from "./note-selection-actions";
 import styles from "./room-board-canvas.module.css";
-
-// スマホ縦の図形・文字の操作は2段になるので、上の帯に隠れないよう、上に出すのに要る余白を
-// 1段の付箋の操作（120px）より操作1段ぶん広げる。
-const SHAPE_ACTIONS_PHONE_TOP_CLEARANCE = 176;
 
 // 掴んだ付箋の高さ。離す先の線・輪（molecules/board-branches.tsx の DROP_PREVIEW_Z_INDEX）も同じ値にする。
 const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
@@ -257,7 +233,6 @@ const NO_SEARCH_TARGETS: NoteSearchTarget[] = [];
 // グループの名前の札（1 行）の高さ。枠の上に出る。
 const GROUP_NAME_HEIGHT = 32;
 const NO_STROKES: readonly BoardStroke[] = [];
-const NO_SHAPES: readonly BoardShape[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();
 const NO_BRANCH_NOTES: readonly Note[] = [];
@@ -283,19 +258,6 @@ function RemoteCursorsView({
   children: (cursors: RenderedRemoteCursorPresence[]) => ReactNode;
 }) {
   return children(useSmoothCursors(store, fallback));
-}
-
-// カメラで位置が変わる部品だけを、表示中のカメラで描き直す。盤面全体は描き直さない。
-function LiveCameraView({
-  live,
-  fallback,
-  children,
-}: {
-  live: LiveCamera | undefined;
-  fallback: CanvasCamera;
-  children: (camera: CanvasCamera) => ReactNode;
-}) {
-  return children(useLiveCamera(live, fallback));
 }
 
 function getMapDragPreviewTextStyle(
@@ -576,11 +538,7 @@ export type RoomBoardCanvasProps = {
   onAddStroke?: (stroke: BoardStrokeDraft) => void;
   onEraseStrokes?: (strokeIds: string[]) => void;
   onRestoreStrokes?: (strokeIds: string[]) => void;
-  // フリーボードの図形・線・矢印・文字（ADR 0060）。置く・選ぶ・直す・消す・取り消しは shapeBoard が持つ。
-  shapeBoard?: {
-    shapes: readonly BoardShape[];
-    controller: BoardShapesController;
-  };
+  shapeBoard?: ShapeBoard;
   // フリーボードの枝と、伸ばす・つなぐ・外すの送り先。伸ばすは送れなかったら false を返す。
   branches?: readonly BoardBranch[];
   // 根の左へ伸ばした枝の子（マインドマップ）。
@@ -876,90 +834,29 @@ export function RoomBoardCanvas({
   const isAdditionalWritingStep =
     isAdditionalWriting && isPersonalWritingStep(phase);
   const [writingExpanded, setWritingExpanded] = useState(false);
-  // 取り消しを押したら、届く前でも次の取り消しの対象を描き直す。
-  const [, setUndoCount] = useState(0);
   const penAvailable = phase.kind === "free" && onAddStroke !== undefined;
   const penActive = penAvailable && interactionTool === "pen";
   const commentToolActive = noteComments?.toolActive === true;
-  const pen = usePenTool({
-    penActive,
+  const pen = useBoardPen({
+    available: penAvailable,
+    active: penActive,
+    disconnected: isDisconnected,
+    currentUserId,
+    strokes,
+    shapes: shapeBoard?.controller,
     requestPen: () => onToolChange("pen") !== false,
-  });
-  const penKind = pen.kind;
-  const penColor = pen.color;
-  // 自分が描いた線・消しゴムの 1 なぞりを、1 回ずつ取り消し・やり直しできるようにする。
-  const penHistory = usePenHistory({
-    erase: (strokeIds) => onEraseStrokes?.(strokeIds),
-    restore: (strokeIds) => onRestoreStrokes?.(strokeIds),
-    eraseShapes: (shapeIds) => shapeBoard?.controller.erase(shapeIds),
-    restoreShapes: (shapeIds) => shapeBoard?.controller.restore(shapeIds),
+    onAddStroke,
+    onEraseStrokes,
+    onRestoreStrokes,
   });
   // 文字・図形（ADR 0060）。ペンと同じく、フリーボードでペンを使う設定のときだけ。
-  const shapesAvailable = penAvailable && shapeBoard !== undefined;
-  const shapeTool = useShapeTool();
-  const shapeToolActive =
-    shapesAvailable &&
-    (interactionTool === "text" || interactionTool === "shape");
-  const shapesInteractive =
-    shapesAvailable && interactionTool === "select" && !freeVoting;
-  const [editingText, setEditingText] = useState<BoardTextEditing | null>(null);
-  const boardShapes = shapeBoard?.shapes ?? NO_SHAPES;
-  const editingGone =
-    editingText?.id != null &&
-    !boardShapes.some((shape) => shape.id === editingText.id);
-  // 直している文字がほかの人に消された・図形が使えなくなったら、欄を閉じる。
-  if ((editingGone || (!shapesAvailable && editingText)) && editingText)
-    setEditingText(null);
-  const [shapeDragging, setShapeDragging] = useState(false);
-  function startNewText(at: { x: number; y: number }): void {
-    shapeBoard?.controller.clearSelection();
-    setEditingText({
-      id: null,
-      x: at.x,
-      y: at.y,
-      size: shapeTool.textSize,
-      color: shapeTool.textColor,
-      text: "",
-    });
-  }
-  // 打ち終えた欄を閉じる（その間に別の欄を開いていたら、そちらは残す）。つながっていなければ欄を残す。
-  function commitText(text: string, editing: BoardTextEditing): boolean {
-    if (!shapeBoard) return true;
-    if (!shapeBoard.controller.ready) return false;
-    setEditingText((current) => (current === editing ? null : current));
-    if (editing.id === null) {
-      shapeBoard.controller.commitNewText(editing, text);
-      return true;
-    }
-    shapeBoard.controller.commitText(editing.id, text);
-    shapeBoard.controller.select(editing.id, false);
-    return true;
-  }
-  const selectedShapes = boardShapes.filter((shape) =>
-    shapeBoard?.controller.selectedIds.has(shape.id),
-  );
-  const selectedTexts = selectedShapes.filter((shape) => shape.kind === "text");
-  const selectedBoxShapes = selectedShapes.filter(isBoxShape);
-  function updateSelectedShapes(
-    change: (shape: BoardShapeUpdate) => BoardShapeUpdate,
-  ): void {
-    shapeBoard?.controller.update(
-      selectedShapes.map((shape) => change(toBoardShapeUpdate(shape))),
-    );
-  }
-  function commonOf<T>(values: readonly T[]): T | null {
-    return values.length > 0 && values.every((value) => value === values[0])
-      ? (values[0] ?? null)
-      : null;
-  }
-  // P・Shift+P・E で持ち替える（字を書いている間は効かない）。ペンを持っている間の
-  // Ctrl/⌘+Z・Shift+Z は、ペンの取り消し・やり直しにする。
-  usePenShortcuts({
-    enabled: penAvailable,
-    active: penActive,
-    onPick: pen.pickFromKey,
-    history: penActive && !isDisconnected ? penHistory : null,
+  const shapeTools = useBoardShapeTools({
+    board: shapeBoard,
+    available: penAvailable && shapeBoard !== undefined,
+    interactionTool,
+    locked: freeVoting,
   });
+  const shapeMode = interactionTool === "text" ? "text" : "shape";
   // フリーボードの枝。たたむのは押した人の画面だけで、ほかの人の板は変えない。
   const branchAvailable = phase.kind === "free" && onGrowBranch !== undefined;
   const [collapsedBranches, setCollapsedBranches] =
@@ -1115,8 +1012,6 @@ export function RoomBoardCanvas({
     hold.place();
     return true;
   }
-  // 取り消しを送ってまだ消えていない線。続けて押したときに同じ線を二度送らない。
-  const undoingStrokeIds = useRef(new Set<string>());
   // 本人の付箋（未共有と共有済み）。書く欄が、送った文が付箋になったかを見る。
   const ownNotes = useMemo(
     () => [
@@ -1125,12 +1020,6 @@ export function RoomBoardCanvas({
     ],
     [privateNotes, notes, currentUserId],
   );
-  const latestOwnStroke = currentUserId
-    ? findLatestStrokeBy(
-        strokes.filter((stroke) => !undoingStrokeIds.current.has(stroke.id)),
-        currentUserId,
-      )
-    : null;
   const [previewNoteId, setPreviewNoteId] = useState<string | null>(null);
   const writingKey =
     isAdditionalWritingStep && phase.kind === "step" ? phase.phase : null;
@@ -2473,10 +2362,10 @@ export function RoomBoardCanvas({
           interactionTool={interactionTool}
           onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
           showPenTool={penAvailable}
-          penKind={penKind}
-          penColor={penColor}
-          showShapeTools={shapesAvailable}
-          shapeKind={shapeTool.kind}
+          penKind={pen.tool.kind}
+          penColor={pen.tool.color}
+          showShapeTools={shapeTools.available}
+          shapeKind={shapeTools.tool.kind}
           showVoteTool={phase.kind === "free" && onFreeVoteToggle !== undefined}
           voteToolActive={freeVoting}
           onVoteToolToggle={onFreeVoteToggle}
@@ -3034,7 +2923,7 @@ export function RoomBoardCanvas({
             onDoubleClick={(event) => {
               // 選択のまま何もない所をダブルクリックすると、その場で文字を打てる。
               if (
-                !shapesInteractive ||
+                !shapeTools.interactive ||
                 isDisconnected ||
                 !(
                   event.target === event.currentTarget ||
@@ -3045,7 +2934,7 @@ export function RoomBoardCanvas({
                 return;
               const rect = event.currentTarget.getBoundingClientRect();
               const live = liveCamera ? liveCamera.get() : camera;
-              startNewText({
+              shapeTools.startNewText({
                 x: (event.clientX - rect.left - live.x) / live.zoom,
                 y: (event.clientY - rect.top - live.y) / live.zoom,
               });
@@ -3164,68 +3053,15 @@ export function RoomBoardCanvas({
                 )}
               </LiveCameraView>
             ) : null}
-            {shapesInteractive &&
-            !isIdeaValueFeasibilityMapVisible &&
-            !shapeDragging &&
-            editingText === null &&
-            selectedShapes.length > 0 ? (
-              <SelectedActionsRow
+            {shapeBoard && !isIdeaValueFeasibilityMapVisible ? (
+              <SelectedShapeActions
+                tools={shapeTools}
+                controller={shapeBoard.controller}
                 live={liveCamera}
                 camera={camera}
-                boxes={selectedShapes.map((shape) => shapeBounds(shape))}
-                topClearance={
-                  isPhoneBoard ? SHAPE_ACTIONS_PHONE_TOP_CLEARANCE : undefined
-                }
-                testId="board-shape-actions-anchor"
-              >
-                {() => (
-                  <BoardShapeActions
-                    color={commonOf<BoardStrokeColor>(
-                      selectedShapes.map((shape) => shape.color),
-                    )}
-                    opacity={commonOf<BoardShapeOpacity>(
-                      selectedShapes.map((shape) => shape.opacity),
-                    )}
-                    textSize={
-                      selectedTexts.length > 0
-                        ? commonOf<BoardTextSize>(
-                            selectedTexts.map((shape) => shape.size),
-                          )
-                        : undefined
-                    }
-                    fill={
-                      selectedBoxShapes.length > 0
-                        ? commonOf<BoardShapeFill>(
-                            selectedBoxShapes.map((shape) => shape.fill),
-                          )
-                        : undefined
-                    }
-                    disabled={isDisconnected}
-                    onColorChange={(color) =>
-                      updateSelectedShapes((shape) => ({ ...shape, color }))
-                    }
-                    onOpacityChange={(opacity) =>
-                      updateSelectedShapes((shape) => ({
-                        ...shape,
-                        opacity,
-                      }))
-                    }
-                    onTextSizeChange={(size) =>
-                      updateSelectedShapes((shape) =>
-                        shape.kind === "text" ? { ...shape, size } : shape,
-                      )
-                    }
-                    onFillChange={(fill) =>
-                      updateSelectedShapes((shape) =>
-                        isBoxShape(shape) ? { ...shape, fill } : shape,
-                      )
-                    }
-                    onBringToFront={() => shapeBoard?.controller.bringToFront()}
-                    onSendToBack={() => shapeBoard?.controller.sendToBack()}
-                    onDelete={() => shapeBoard?.controller.remove()}
-                  />
-                )}
-              </SelectedActionsRow>
+                disabled={isDisconnected}
+                isPhone={isPhoneBoard}
+              />
             ) : null}
             {phase.kind === "free" &&
             !isIdeaValueFeasibilityMapVisible &&
@@ -3390,38 +3226,13 @@ export function RoomBoardCanvas({
                       onSelect(null);
                   }}
                 >
-                  <LiveCameraView live={liveCamera} fallback={camera}>
-                    {(liveCameraValue) => (
-                      <BoardShapeLayer
-                        shapes={boardShapes}
-                        selectedIds={shapeBoard.controller.selectedIds}
-                        interactive={shapesInteractive}
-                        disabled={isDisconnected}
-                        zoom={liveCameraValue.zoom}
-                        editing={editingText}
-                        onSelect={shapeBoard.controller.select}
-                        onClearSelection={shapeBoard.controller.clearSelection}
-                        onUpdate={shapeBoard.controller.update}
-                        onDelete={() => shapeBoard.controller.remove()}
-                        onEditText={(shapeId) => {
-                          const shape = boardShapes.find(
-                            (item) => item.id === shapeId,
-                          );
-                          if (shape?.kind !== "text") return;
-                          setEditingText({
-                            id: shape.id,
-                            x: shape.x,
-                            y: shape.y,
-                            size: shape.size,
-                            color: shape.color,
-                            text: shape.text,
-                          });
-                        }}
-                        onCommitText={commitText}
-                        onDraggingChange={setShapeDragging}
-                      />
-                    )}
-                  </LiveCameraView>
+                  <BoardShapes
+                    tools={shapeTools}
+                    controller={shapeBoard.controller}
+                    live={liveCamera}
+                    camera={camera}
+                    disabled={isDisconnected}
+                  />
                 </div>
               ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
@@ -3596,72 +3407,26 @@ export function RoomBoardCanvas({
               </div>
             ) : null}
             {penActive ? (
-              <LiveCameraView live={liveCamera} fallback={camera}>
-                {(liveCameraValue) => (
-                  <PenSurface
-                    disabled={isDisconnected}
-                    camera={liveCameraValue}
-                    erasing={pen.erasing}
-                    kind={penKind}
-                    color={penColor}
-                    width={pen.width}
-                    strokes={strokes}
-                    shapes={boardShapes}
-                    onCommit={(points) => {
-                      if (!onAddStroke) return null;
-                      const id = crypto.randomUUID();
-                      onAddStroke({
-                        id,
-                        kind: penKind,
-                        color: penColor,
-                        width: pen.width,
-                        points,
-                      });
-                      penHistory.recordDraw(id);
-                      return id;
-                    }}
-                    onErase={(strokeIds, shapeIds) => {
-                      if (strokeIds.length > 0) onEraseStrokes?.(strokeIds);
-                      if (shapeIds.length > 0)
-                        shapeBoard?.controller.erase(shapeIds);
-                      penHistory.recordErase(strokeIds, shapeIds);
-                    }}
-                  />
-                )}
-              </LiveCameraView>
+              <BoardPenSurface
+                pen={pen}
+                live={liveCamera}
+                camera={camera}
+                disabled={isDisconnected}
+                strokes={strokes}
+                shapes={shapeTools.shapes}
+              />
             ) : null}
-            {shapeToolActive && shapeBoard ? (
-              <LiveCameraView live={liveCamera} fallback={camera}>
-                {(liveCameraValue) => (
-                  <ShapeSurface
-                    disabled={isDisconnected}
-                    camera={liveCameraValue}
-                    mode={interactionTool === "text" ? "text" : "shape"}
-                    shapeKind={shapeTool.kind}
-                    color={shapeTool.shapeColor}
-                    fill={shapeTool.fill}
-                    onPlaceShape={(placement) => {
-                      const id = crypto.randomUUID();
-                      const common = {
-                        id,
-                        color: shapeTool.shapeColor,
-                        opacity: 100 as const,
-                      };
-                      shapeBoard.controller.add(
-                        "x1" in placement
-                          ? { ...common, ...placement }
-                          : { ...common, ...placement, fill: shapeTool.fill },
-                      );
-                      // 置いたら選択に戻り、置いた物を続けてすぐ動かせるようにする。
-                      onToolChange("select");
-                    }}
-                    onPlaceText={(point) => {
-                      onToolChange("select");
-                      startNewText(point);
-                    }}
-                  />
-                )}
-              </LiveCameraView>
+            {shapeTools.placing && shapeBoard ? (
+              <BoardShapePlacement
+                tools={shapeTools}
+                controller={shapeBoard.controller}
+                live={liveCamera}
+                camera={camera}
+                disabled={isDisconnected}
+                mode={shapeMode}
+                // 置いたら選択に戻り、置いた物を続けてすぐ動かせるようにする。
+                onPlaced={() => onToolChange("select")}
+              />
             ) : null}
             {!isIdeaValueFeasibilityMapVisible ? (
               <RemoteCursorsView
@@ -3795,55 +3560,14 @@ export function RoomBoardCanvas({
             className={`pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4 max-[639px]:bottom-[4.75rem] min-[640px]:[body:has([data-testid=note-search-bar],[data-testid=note-search-return])_&]:bottom-[5.25rem] ${askActions && showsBoardMap ? "min-[640px]:max-[1099px]:pl-[5.5rem]" : "min-[640px]:max-[1179px]:pl-[304px]"} ${askActions ? "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[5.5rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pl-[304px]"} ${showsBoardMap ? "min-[640px]:pr-[16rem] min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[45rem]" : "min-[1100px]:[body:has([data-board-side-panel])_&]:pr-[29rem]"}`}
           >
             {freeFollowControl}
-            {shapeToolActive ? (
-              interactionTool === "text" ? (
-                <ShapeToolOptions
-                  mode="text"
-                  textSize={shapeTool.textSize}
-                  color={shapeTool.textColor}
-                  disabled={isDisconnected}
-                  onTextSizeChange={shapeTool.pickTextSize}
-                  onColorChange={shapeTool.pickTextColor}
-                />
-              ) : (
-                <ShapeToolOptions
-                  mode="shape"
-                  shapeKind={shapeTool.kind}
-                  fill={shapeTool.fill}
-                  color={shapeTool.shapeColor}
-                  disabled={isDisconnected}
-                  onShapeKindChange={shapeTool.pickKind}
-                  onFillChange={shapeTool.pickFill}
-                  onColorChange={shapeTool.pickShapeColor}
-                />
-              )
-            ) : penActive ? (
-              <PenToolOptions
-                kind={penKind}
-                color={penColor}
-                width={pen.width}
-                erasing={pen.erasing}
-                canUndo={penHistory.canUndo || latestOwnStroke !== null}
+            {shapeTools.placing ? (
+              <BoardShapeOptions
+                tools={shapeTools}
+                mode={shapeMode}
                 disabled={isDisconnected}
-                onKindChange={(kind) => pen.pickKind(kind, "click")}
-                onColorChange={pen.pickColor}
-                onWidthChange={pen.pickWidth}
-                onErasingChange={(erasing) => pen.setErasing(erasing, "click")}
-                onUndo={() => {
-                  // この画面で描いた・消した操作を新しい順に戻す。入り直した後などで履歴が
-                  // 無ければ、自分が最後に描いてまだ板にある線を消す。
-                  if (penHistory.canUndo) {
-                    pen.noteUndo();
-                    penHistory.undo();
-                    return;
-                  }
-                  if (!latestOwnStroke) return;
-                  pen.noteUndo();
-                  undoingStrokeIds.current.add(latestOwnStroke.id);
-                  setUndoCount((count) => count + 1);
-                  onEraseStrokes?.([latestOwnStroke.id]);
-                }}
               />
+            ) : penActive ? (
+              <BoardPenOptions pen={pen} disabled={isDisconnected} />
             ) : freeVoting ? null : freeModeControl ? (
               freeModeControl
             ) : (

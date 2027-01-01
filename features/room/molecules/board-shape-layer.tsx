@@ -15,12 +15,10 @@ import {
   BOARD_TEXT_MAX_LENGTH,
   type BoardShape,
   type BoardShapeUpdate,
-  type BoardTextSize,
   isBoxShape,
   isLineShape,
   toBoardShapeUpdate,
 } from "@/contracts/board-shape";
-import type { BoardStrokeColor } from "@/contracts/board-stroke";
 import {
   BOARD_TEXT_LINE_HEIGHT,
   BOX_HANDLES,
@@ -32,17 +30,8 @@ import {
   textBoxSize,
   textFontSize,
 } from "../logic/board-shape-geometry";
+import type { BoardTextEditing } from "../logic/use-board-shape-tools";
 import { BoardShapeView } from "./board-shape-view";
-
-/** 打っている途中の文字。id が null なら新しい文字。 */
-export type BoardTextEditing = {
-  id: string | null;
-  x: number;
-  y: number;
-  size: BoardTextSize;
-  color: BoardStrokeColor;
-  text: string;
-};
 
 export type BoardShapeLayerProps = {
   /** 重なり順（後ろから前へ）に並んだ物。 */
