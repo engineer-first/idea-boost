@@ -40,7 +40,6 @@ import { isPhaseStep, type RoomPhase } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
 import {
-  useAiConnect,
   useAiConnectListenRoom,
   useAiConnectRefreshOn,
 } from "@/features/ai-connect";
@@ -133,7 +132,6 @@ import { useStitchPrompt } from "../logic/use-stitch-prompt";
 import { useTouchScreens } from "../logic/use-touch-screens";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { useWordSwaps } from "../logic/use-word-swaps";
-import { AiAssistThread } from "../molecules/ai-assist-thread";
 import { BoardAreaStart } from "../molecules/board-area-start";
 import { BoardHomeContext } from "../molecules/board-home-link";
 import {
@@ -149,7 +147,6 @@ import { PrdCardTool } from "../molecules/prd-card-tool";
 import { StepGuideAutoOpenContext } from "../molecules/skipped-steps-context";
 import { SoloDemoTryBar } from "../molecules/solo-demo-try-bar";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
-import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
 import { BoardMinimap } from "../organisms/board-minimap";
 import { RoomBoardView } from "../templates/room-board-view";
@@ -165,6 +162,7 @@ import {
   RoomSharingReactions,
   type SharingReactionMessageHandler,
 } from "./room-sharing-reactions";
+import { StitchPromptSide } from "./stitch-prompt-side";
 import {
   type BoardAsk,
   type BoardAskCardKey,
@@ -358,7 +356,6 @@ export function RoomBoard({
   // カードの答えと、画面案の選んだ部品の直しの依頼（ADR 0075）。
   const cardRequests = useCardRequests({ send });
   const reloadGraphRef = useRef<() => void>(() => {});
-  const aiConnect = useAiConnect();
   useAiConnectListenRoom(
     aiRequests.available
       ? (roomState.continuation?.originRoomId ?? null)
@@ -1351,7 +1348,6 @@ export function RoomBoard({
     ? (roomState.continuation?.originRoomId ?? null)
     : null;
   usePreloadContinuationPrd(prdOrigin !== null && !prdCard);
-  const stitchAiPending = aiRequests.pending("stitch-prompt") !== null;
   // 続きのキャンバスの右下の地図。区画は中の物の広がりから決め、物が動けば付いていく。
   const boardMapAreas = useMemo(
     () =>
@@ -1760,48 +1756,10 @@ export function RoomBoard({
                 prdSideAvailable ? (
                   <div ref={prd.setSideHost} />
                 ) : freeBoardPhase && stitchPrompt.open ? (
-                  <StitchPromptPanel
-                    text={stitchPrompt.text}
-                    openBlanks={stitchPrompt.openBlanks}
-                    examples={stitchPrompt.examples}
-                    requesting={stitchPrompt.requesting}
-                    disabled={connectionStatus !== "open"}
-                    copied={stitchPrompt.copied}
-                    copyFailed={stitchPrompt.copyFailed}
-                    openBlocked={stitchPrompt.openBlocked}
-                    onTextChange={stitchPrompt.setText}
-                    onSaveNow={stitchPrompt.saveNow}
-                    onRequestExamples={stitchPrompt.requestExamples}
-                    onFillBlank={stitchPrompt.fillBlank}
-                    onCopyAndOpen={stitchPrompt.copyAndOpen}
-                    onClose={() => stitchPrompt.setOpen(false)}
-                    editorLocked={stitchAiPending}
-                    assist={
-                      aiRequests.available ? (
-                        <AiAssistThread
-                          listening={aiRequests.listening}
-                          requests={aiRequests.requests.filter(
-                            (request) => request.kind === "stitch-prompt",
-                          )}
-                          disabled={connectionStatus !== "open"}
-                          onSend={(message) => {
-                            stitchPrompt.saveNow();
-                            return aiRequests.ask({
-                              kind: "stitch-prompt",
-                              message,
-                              draft: stitchPrompt.text,
-                            });
-                          }}
-                          onCancel={aiRequests.cancel}
-                          onUndo={(request) => {
-                            if (request.kind !== "stitch-prompt") return;
-                            stitchPrompt.setText(request.before);
-                            stitchPrompt.saveNow();
-                          }}
-                          onConnect={() => aiConnect?.open("free-board")}
-                        />
-                      ) : undefined
-                    }
+                  <StitchPromptSide
+                    stitchPrompt={stitchPrompt}
+                    aiRequests={aiRequests}
+                    connected={connectionStatus === "open"}
                   />
                 ) : undefined
               }
