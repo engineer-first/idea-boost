@@ -78,6 +78,106 @@ describe("upsertUserFromAssertion（Google 分岐の UNIQUE 競合）", () => {
   });
 });
 
+describe("upsertUserFromAssertion（本人は Google の識別子で決める）", () => {
+  function google(email = `${crypto.randomUUID()}@example.test`) {
+    return {
+      kind: "google",
+      googleSub: `google-${crypto.randomUUID()}`,
+      email,
+      name: "User",
+    } as const;
+  }
+  async function setup() {
+    const { env } = await import("cloudflare:workers");
+    return {
+      db: env.DB,
+      login: (assertion: LoginAssertion) =>
+        upsertUserFromAssertion(env.DB, assertion) as Promise<string>,
+      emailOf: async (userId: string) =>
+        (
+          await env.DB.prepare("SELECT email FROM users WHERE id=?")
+            .bind(userId)
+            .first<{ email: string | null }>()
+        )?.email,
+    };
+  }
+
+  it("同じメールでも別の Google アカウントなら別の利用者にし、メールに付けた運営の権限は渡さない", async () => {
+    const { db, login, emailOf } = await setup();
+    const before = google();
+    const first = await login(before);
+    await db
+      .prepare(
+        "INSERT INTO user_permissions(user_id,permission) VALUES(?,'shared_outcomes:read')",
+      )
+      .bind(first)
+      .run();
+
+    const next = google(before.email);
+    const second = await login(next);
+    expect(second).not.toBe(first);
+    expect(await login(next)).toBe(second);
+    expect(await emailOf(second)).toBe(before.email);
+    expect(await emailOf(first)).toBeNull();
+    const permissions = await db
+      .prepare("SELECT 1 FROM user_permissions WHERE user_id IN (?,?)")
+      .bind(first, second)
+      .all();
+    expect(permissions.results).toEqual([]);
+
+    // 前の人は、今のメールで同じ Google から自分の利用者に戻れる。
+    const moved = `${crypto.randomUUID()}@example.test`;
+    expect(await login({ ...before, email: moved })).toBe(first);
+    expect(await emailOf(first)).toBe(moved);
+  });
+
+  it("メールが、前に別の Google アカウントが使っていたものへ変わっても、本人のまま入れる", async () => {
+    const { login, emailOf } = await setup();
+    const person = google();
+    const previous = google();
+    const id = await login(person);
+    const previousId = await login(previous);
+    expect(await login({ ...person, email: previous.email })).toBe(id);
+    expect(await emailOf(id)).toBe(previous.email);
+    expect(await emailOf(previousId)).toBeNull();
+  });
+
+  it("メールが変わった人のログインが重なっても、本人の運営の権限は残る", async () => {
+    const { db, login } = await setup();
+    const person = google();
+    const previous = google();
+    const id = await login(person);
+    await login(previous);
+    await db
+      .prepare(
+        "INSERT INTO user_permissions(user_id,permission) VALUES(?,'shared_outcomes:read')",
+      )
+      .bind(id)
+      .run();
+    const changed = { ...person, email: previous.email };
+    expect(
+      await Promise.all([login(changed), login(changed), login(changed)]),
+    ).toEqual([id, id, id]);
+    const kept = await db
+      .prepare("SELECT permission FROM user_permissions WHERE user_id=?")
+      .bind(id)
+      .all();
+    expect(kept.results).toHaveLength(1);
+  });
+
+  it("Google の識別子がまだない行には、メールで結び付ける", async () => {
+    const { db, login } = await setup();
+    const person = google();
+    const id = crypto.randomUUID();
+    await db
+      .prepare("INSERT INTO users(id,email) VALUES(?,?)")
+      .bind(id, person.email)
+      .run();
+    expect(await login(person)).toBe(id);
+    expect(await login(person)).toBe(id);
+  });
+});
+
 describe("ゲスト行へのGoogle連携", () => {
   it("同じusers行へGoogleを追加してもname・表示名・revisionを上書きしない", async () => {
     const { env } = await import("cloudflare:workers");
