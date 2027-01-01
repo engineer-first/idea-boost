@@ -52,10 +52,33 @@ export async function ensureUser(
     .run();
 }
 
+// メールの今の持ち主が別の Google アカウントに替わったとき、前の行からメールを外す。
+// 運営の権限はメールを指定して付けるので、一緒に外し、要るなら付け直してもらう。
+// 前の人の成果やルームは残り、同じ Google アカウントで戻れる。
+// 今の持ち主（googleSub）の行には触らない。並行したログインが先にメールを付けていることがある。
+function releaseEmail(
+  db: D1Database,
+  email: string,
+  googleSub: string,
+): D1PreparedStatement[] {
+  return [
+    db
+      .prepare(
+        "DELETE FROM user_permissions WHERE user_id IN (SELECT id FROM users WHERE email = ?1 AND google_sub <> ?2)",
+      )
+      .bind(email, googleSub),
+    db
+      .prepare(
+        "UPDATE users SET email = NULL WHERE email = ?1 AND google_sub <> ?2",
+      )
+      .bind(email, googleSub),
+  ];
+}
+
 // ログイン主張からユーザーを upsert し、内部ユーザーIDを返す。
 // - guest: 本人が選んだ表示名を初回だけ保存し、アカウントとのID衝突を拒否する
 // - dev: 主張が持つ固定IDで冪等に upsert する
-// - google: googleSub → email の順で既存ユーザーに解決し、なければ新規作成する
+// - google: 本人は googleSub で決める。googleSub がまだない行だけ email で結び付け、なければ新規作成する
 export async function upsertUserFromAssertion(
   db: D1Database,
   assertion: LoginAssertion,
@@ -98,38 +121,55 @@ export async function upsertUserFromAssertion(
       .bind(assertion.googleSub)
       .first<{ id: string }>();
     if (bySub) {
-      await db
+      const update = db
         .prepare("UPDATE users SET email = ?2, name = ?3 WHERE id = ?1")
-        .bind(bySub.id, assertion.email, assertion.name ?? null)
-        .run();
+        .bind(bySub.id, assertion.email, assertion.name ?? null);
+      try {
+        await update.run();
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        await db.batch([
+          ...releaseEmail(db, assertion.email, assertion.googleSub),
+          update,
+        ]);
+      }
       return bySub.id;
     }
 
     const byEmail = await db
-      .prepare("SELECT id FROM users WHERE email = ?1")
+      .prepare("SELECT id, google_sub FROM users WHERE email = ?1")
       .bind(assertion.email)
-      .first<{ id: string }>();
-    if (byEmail) {
-      await db
-        .prepare("UPDATE users SET google_sub = ?2, name = ?3 WHERE id = ?1")
+      .first<{ id: string; google_sub: string | null }>();
+    if (byEmail && byEmail.google_sub === null) {
+      const linked = await db
+        .prepare(
+          "UPDATE users SET google_sub = ?2, name = ?3 WHERE id = ?1 AND google_sub IS NULL",
+        )
         .bind(byEmail.id, assertion.googleSub, assertion.name ?? null)
         .run();
-      return byEmail.id;
+      if (linked.meta.changes > 0) return byEmail.id;
+      // 並行したログインが先に結び付けた。もう一度解決する。
+      continue;
     }
 
     const userId = crypto.randomUUID();
+    const insert = db
+      .prepare(
+        "INSERT INTO users (id, email, name, google_sub) VALUES (?1, ?2, ?3, ?4)",
+      )
+      .bind(
+        userId,
+        assertion.email,
+        assertion.name ?? null,
+        assertion.googleSub,
+      );
     try {
-      await db
-        .prepare(
-          "INSERT INTO users (id, email, name, google_sub) VALUES (?1, ?2, ?3, ?4)",
-        )
-        .bind(
-          userId,
-          assertion.email,
-          assertion.name ?? null,
-          assertion.googleSub,
-        )
-        .run();
+      if (byEmail)
+        await db.batch([
+          ...releaseEmail(db, assertion.email, assertion.googleSub),
+          insert,
+        ]);
+      else await insert.run();
       return userId;
     } catch (error) {
       if (!isUniqueViolation(error)) {
