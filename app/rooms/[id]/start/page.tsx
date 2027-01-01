@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import {
-  RoomInfoResponseSchema,
-  RoomMembersResponseSchema,
-} from "@/contracts/api";
+import { RoomMembersResponseSchema } from "@/contracts/api";
 import { isUuid } from "@/contracts/ids";
 import { isLobby } from "@/contracts/phase";
 import type { ProtocolMember } from "@/contracts/room-protocol";
@@ -20,7 +17,8 @@ import {
   GuestIdentityUnavailable,
   ParticipationSwitch,
   RoomAdmissionGate,
-  readParticipationRecovery,
+  RoomUnconfirmedView,
+  readRoomPageAccess,
 } from "@/features/room-lifecycle";
 import {
   isVerificationEnabled,
@@ -76,48 +74,24 @@ export default async function StartPage({
   const membersRequest = readInitialMembers(id);
 
   // セッション必須・メンバー必須（api-worker 側で判定、404 なら notFound）。
-  const res = await apiFetch(`/api/rooms/${id}`);
-  const recovery = await readParticipationRecovery(res);
-  if (recovery?.kind === "pending")
+  const access = await readRoomPageAccess(apiFetch(`/api/rooms/${id}`));
+  if (access.kind === "switching")
     return (
-      <ParticipationSwitch
-        currentUserId={user.sub}
-        pendingOperation={recovery}
-      />
+      <ParticipationSwitch currentUserId={user.sub} {...access.switchProps} />
     );
-  if (recovery?.kind === "rejected" && recovery.failure)
-    return (
-      <ParticipationSwitch
-        currentUserId={user.sub}
-        failedOperation={recovery}
-      />
-    );
-  if (recovery?.kind === "confirmation")
-    return (
-      <ParticipationSwitch
-        currentUserId={user.sub}
-        confirmation={recovery.confirmation}
-      />
-    );
-  if (!res.ok) {
-    notFound();
-  }
-  const parsed = RoomInfoResponseSchema.safeParse(await res.json());
-  if (!parsed.success) {
-    notFound();
-  }
+  if (access.kind === "missing") notFound();
+  if (access.kind === "unconfirmed")
+    return <RoomUnconfirmedView retryHref={`/rooms/${id}/start${suffix}`} />;
+  const { room } = access;
 
   // 既に課題整理を開始していればボードへ直行する。
-  if (!isLobby(parsed.data.phase)) {
-    redirect(`/rooms/${parsed.data.roomId}${suffix}`);
+  if (!isLobby(room.phase)) {
+    redirect(`/rooms/${room.roomId}${suffix}`);
   }
 
   const initialMembers = await membersRequest;
 
-  const inviteUrl = buildInviteUrl(
-    await getRequestBaseUrl(),
-    parsed.data.inviteCode,
-  );
+  const inviteUrl = buildInviteUrl(await getRequestBaseUrl(), room.inviteCode);
 
   // 作成/参加はホーム / 招待 URL 側クライアントが成功時に router.push でこのスタート画面へ遷移させる。
   const enough = hasRoomEntryTime(user);
@@ -132,16 +106,16 @@ export default async function StartPage({
       {enough && !query?.entry && <RoomSocketScript roomId={id} />}
       <div className="min-h-0 flex-1 overflow-hidden">
         <RoomLobby
-          key={parsed.data.roomId}
-          roomId={parsed.data.roomId}
+          key={room.roomId}
+          roomId={room.roomId}
           entryAdmission={admission}
           freshEntryForMs={freshEntryForMs}
           freshEntryUntil={Date.now() + freshEntryForMs}
           boardHref={follow ? `/rooms/${id}${suffix}` : undefined}
-          inviteCode={parsed.data.inviteCode}
+          inviteCode={room.inviteCode}
           inviteUrl={inviteUrl}
           currentUserId={user.sub}
-          initialPhase={parsed.data.phase}
+          initialPhase={room.phase}
           initialMembers={initialMembers}
         />
       </div>
@@ -152,17 +126,17 @@ export default async function StartPage({
       key={`${user.sub}:${user.exp}:${id}:${query?.entry ?? "fresh"}`}
       roomId={id}
       departure={{
-        operationId: parsed.data.operationId,
-        exitedRoomNames: parsed.data.exitedRoomNames,
+        operationId: room.operationId,
+        exitedRoomNames: room.exitedRoomNames,
       }}
       sessionKind={user.kind}
       fallback={
         <RoomEntryPreview
           roomId={id}
-          phase={parsed.data.phase}
+          phase={room.phase}
           members={initialMembers}
           currentUserId={user.sub}
-          inviteCode={parsed.data.inviteCode}
+          inviteCode={room.inviteCode}
           inviteUrl={inviteUrl}
         />
       }

@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import {
-  RoomInfoResponseSchema,
-  RoomMembersResponseSchema,
-} from "@/contracts/api";
+import { RoomMembersResponseSchema } from "@/contracts/api";
 import { isUuid } from "@/contracts/ids";
 import { isLobby } from "@/contracts/phase";
 import type { ProtocolMember } from "@/contracts/room-protocol";
@@ -23,7 +20,9 @@ import {
   OpeningBoardView,
   ParticipationSwitch,
   RoomAdmissionGate,
-  readParticipationRecovery,
+  RoomUnconfirmedView,
+  readRoomCompletion,
+  readRoomPageAccess,
 } from "@/features/room-lifecycle";
 import {
   isVerificationEnabled,
@@ -78,73 +77,42 @@ export default async function RoomPage({
   // ルームの問い合わせも並べて始める。完了したルームでは、途中の移動に触れずに読むだけで返る
   // （workers/completed-rooms.spec.ts）。結果を使うのは、下の完了の確認が終わってから。
   // 進行中のルームは、完了の確認が失敗しても、開いた本人の途中の移動が進むことがある（開き直しと同じ）。
-  const roomRequest = apiFetch(`/api/rooms/${id}`);
-  // 完了していて結果を使わないときに、失敗を受け手の無いまま残さない。
-  roomRequest.catch(() => {});
+  const accessRequest = readRoomPageAccess(apiFetch(`/api/rooms/${id}`));
 
   // 完了時の閲覧権は退出後も残るため、現在の在籍より先に確認する。
-  let completed: Response;
-  try {
-    completed = await apiFetch(`/api/completed-rooms/${id}`, {
-      cache: "no-store",
-    });
-  } catch {
-    redirect(`/completed-rooms/${id}`);
-  }
-  if (completed.ok) redirect(`/completed-rooms/${id}`);
-  if (completed.status !== 404) {
-    // 一時障害も再訪ページの再取得へ。作業用の本文や招待情報へfallbackしない。
-    redirect(`/completed-rooms/${id}`);
-  }
+  const completion = await readRoomCompletion(
+    apiFetch(`/api/completed-rooms/${id}`, { cache: "no-store" }),
+  );
+  if (completion === "completed") redirect(`/completed-rooms/${id}`);
+  if (completion === "denied") notFound();
+  // 確かめられないだけで成果へ送ると、回復した後は「閲覧できる本人ではない」と出てルームへ戻れない。
+  // 完了したかが分からない間は、ルームの結果が届いていても作業用の本文や招待情報を出さない。
+  if (completion === "unconfirmed")
+    return <RoomUnconfirmedView retryHref={`/rooms/${id}${suffix}`} />;
 
   // メンバーシップは api-worker（の先の RoomDO）が判定する。
   // 非メンバー・存在しないルームはどちらも 404 で返るため、そのまま notFound() へ。
-  const res = await roomRequest;
-  const recovery = await readParticipationRecovery(res);
-  if (recovery?.kind === "pending")
+  const access = await accessRequest;
+  if (access.kind === "switching")
     return (
-      <ParticipationSwitch
-        currentUserId={user.sub}
-        pendingOperation={recovery}
-      />
+      <ParticipationSwitch currentUserId={user.sub} {...access.switchProps} />
     );
-  if (recovery?.kind === "rejected" && recovery.failure)
-    return (
-      <ParticipationSwitch
-        currentUserId={user.sub}
-        failedOperation={recovery}
-      />
-    );
-  if (recovery?.kind === "confirmation")
-    return (
-      <ParticipationSwitch
-        currentUserId={user.sub}
-        confirmation={recovery.confirmation}
-      />
-    );
-  if (!res.ok) {
-    notFound();
-  }
-
-  const parsed = RoomInfoResponseSchema.safeParse(await res.json());
-  if (!parsed.success) {
-    notFound();
-  }
+  if (access.kind === "missing") notFound();
+  if (access.kind === "unconfirmed")
+    return <RoomUnconfirmedView retryHref={`/rooms/${id}${suffix}`} />;
+  const { room } = access;
 
   // lobby 状態なら付箋画面に直行させず、スタート画面へ誘導する。
   // 課題整理の全ステップはボードを直接開く。
-  if (isLobby(parsed.data.phase)) {
-    redirect(`/rooms/${parsed.data.roomId}/start${suffix}`);
+  if (isLobby(room.phase)) {
+    redirect(`/rooms/${room.roomId}/start${suffix}`);
   }
 
   // メンバー一覧を SSR で取得して初回描画時の flicker を抑える。
   const initialMembers = await membersRequest;
 
   // 本番は設定値、Previewはgatewayが確認したPRのoriginから招待URLを作る。
-  const inviteUrl = buildInviteUrl(
-    await getRequestBaseUrl(),
-    parsed.data.inviteCode,
-  );
+  const inviteUrl = buildInviteUrl(await getRequestBaseUrl(), room.inviteCode);
 
   // key={roomId} で、クライアント遷移（/rooms/A → /rooms/B）時に RoomBoard を
   // 強制的に再マウントする。これがないと notes state（や draggingNoteId）が
@@ -161,19 +129,17 @@ export default async function RoomPage({
           enabled={settings.voiceInput}
           // AI を使わない環境では声も送らず、端末内の認識だけを使う。
           endpoint={
-            settings.aiFeatures
-              ? `/api/rooms/${parsed.data.roomId}/voice`
-              : null
+            settings.aiFeatures ? `/api/rooms/${room.roomId}/voice` : null
           }
         >
           <RoomBoard
-            key={parsed.data.roomId}
-            roomId={parsed.data.roomId}
-            inviteCode={parsed.data.inviteCode}
+            key={room.roomId}
+            roomId={room.roomId}
+            inviteCode={room.inviteCode}
             inviteUrl={inviteUrl}
             currentUserId={user.sub}
             initialMembers={initialMembers}
-            initialPhase={parsed.data.phase}
+            initialPhase={room.phase}
             sessionKind={user.kind}
             signOutAction={signOut}
             aiFeatures={settings.aiFeatures}
@@ -190,23 +156,21 @@ export default async function RoomPage({
       key={`${user.sub}:${user.exp}:${id}:${query?.entry ?? "fresh"}`}
       roomId={id}
       departure={{
-        operationId: parsed.data.operationId,
-        exitedRoomNames: parsed.data.exitedRoomNames,
+        operationId: room.operationId,
+        exitedRoomNames: room.exitedRoomNames,
       }}
       sessionKind={user.kind}
       fallback={
         <RoomEntryPreview
-          phase={parsed.data.phase}
+          phase={room.phase}
           members={initialMembers}
           currentUserId={user.sub}
-          inviteCode={parsed.data.inviteCode}
+          inviteCode={room.inviteCode}
           inviteUrl={inviteUrl}
         />
       }
       // 成果の続きの盤面へは、開き始めから盤面が出るまで同じ待ちの画面を続ける。
-      pending={
-        parsed.data.phase.kind === "free" ? <OpeningBoardView /> : undefined
-      }
+      pending={room.phase.kind === "free" ? <OpeningBoardView /> : undefined}
       entryToken={query?.entry}
       allowFreshEntry={enough}
     >

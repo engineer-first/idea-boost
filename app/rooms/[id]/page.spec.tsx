@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { COMPLETED_ROOM_DELETED_REASON } from "@/contracts/completed-rooms";
 
 const mocks = vi.hoisted(() => ({
   api: vi.fn(),
@@ -30,9 +31,10 @@ vi.mock("@/lib/session/room-entry", () => ({
 }));
 vi.mock("@/features/room-lifecycle", async () => ({
   OpeningBoardView: () => null,
-  readParticipationRecovery: (
-    await import("@/features/room-lifecycle/logic/participation-recovery")
-  ).readParticipationRecovery,
+  RoomUnconfirmedView: ({ retryHref }: { retryHref: string }) => (
+    <span data-testid="room-unconfirmed" data-retry-href={retryHref} />
+  ),
+  ...(await import("@/features/room-lifecycle/logic/room-page-access")),
   RoomAdmissionGate: ({
     sessionKind,
     allowFreshEntry,
@@ -199,10 +201,137 @@ it("ルームの問い合わせが失敗しても、完了していれば再訪�
   );
   expect(mocks.redirect).toHaveBeenCalledWith(`/completed-rooms/${id}`);
 });
-it("完了状態の確認が通信失敗したら再取得できる画面へ進む", async () => {
-  mocks.api.mockRejectedValue(new Error("connection lost"));
+const unavailable = () =>
+  Response.json({ error: "unavailable" }, { status: 503 });
+const lost = async (): Promise<Response> => {
+  throw new DOMException("timeout", "TimeoutError");
+};
+// 中身の形が崩れた応答も、確かめられなかった扱いにする。
+const broken = () => new Response("<html>", { status: 200 });
+
+it.each([
+  { failure: "時間切れ", respond: lost },
+  { failure: "503", respond: unavailable },
+  { failure: "500", respond: () => new Response(null, { status: 500 }) },
+  {
+    failure: "削除の知らせでない410",
+    respond: () => Response.json({ error: "gone" }, { status: 410 }),
+  },
+])(
+  "完了を確かめられなければ（$failure）、成果へ送らず同じ URL を読み直せる画面にする",
+  async ({ respond }) => {
+    const answer = mocks.api.getMockImplementation();
+    mocks.api.mockImplementation(async (path: string) =>
+      path.startsWith("/api/completed-rooms/") ? respond() : answer?.(path),
+    );
+    const { unmount } = render(
+      await RoomPage({
+        params: Promise.resolve({ id }),
+        searchParams: Promise.resolve({ entry: "ticket" }),
+      }),
+    );
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(screen.getByTestId("room-unconfirmed")).toHaveAttribute(
+      "data-retry-href",
+      `/rooms/${id}?entry=ticket`,
+    );
+    // 完了したかが分からない間は、盤面も招待情報も接続も出さない。
+    expect(screen.queryByText("通常のボード")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("early-socket")).not.toBeInTheDocument();
+    unmount();
+    // 確認が戻ったら、同じ URL で盤面に入れる。
+    mocks.api.mockImplementation(async (path: string) => answer?.(path));
+    render(await RoomPage({ params: Promise.resolve({ id }) }));
+    expect(screen.getByText("通常のボード")).toBeInTheDocument();
+  },
+);
+
+it("管理者が消した成果の410は、消した日時を出す成果の画面へ進む", async () => {
+  mocks.api.mockImplementation(async (path: string) =>
+    path.startsWith("/api/completed-rooms/")
+      ? Response.json(
+          {
+            error: "削除",
+            reason: COMPLETED_ROOM_DELETED_REASON,
+            deletedAt: 1,
+          },
+          { status: 410 },
+        )
+      : Response.json({ error: "not found" }, { status: 404 }),
+  );
   await expect(RoomPage({ params: Promise.resolve({ id }) })).rejects.toThrow(
     "redirect",
+  );
+  expect(mocks.redirect).toHaveBeenCalledWith(`/completed-rooms/${id}`);
+});
+
+it.each([401, 403])(
+  "完了の確認が%iで断られたら、ルームの結果を使わず開けない画面にする",
+  async (status) => {
+    const answer = mocks.api.getMockImplementation();
+    mocks.api.mockImplementation(async (path: string) =>
+      path.startsWith("/api/completed-rooms/")
+        ? Response.json({ error: "denied" }, { status })
+        : answer?.(path),
+    );
+    await expect(RoomPage({ params: Promise.resolve({ id }) })).rejects.toThrow(
+      "404",
+    );
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  },
+);
+
+describe.each(["board", "start"])("%sのルームの問い合わせ", (kind) => {
+  const open = async () => {
+    const Page =
+      kind === "board" ? RoomPage : (await import("./start/page")).default;
+    return Page({ params: Promise.resolve({ id }) });
+  };
+  const answerRoom = (respond: () => Response | Promise<Response>) =>
+    mocks.api.mockImplementation(async (path: string) =>
+      path.startsWith("/api/completed-rooms/")
+        ? Response.json({}, { status: 404 })
+        : path.endsWith("/members")
+          ? Response.json({ members: [] })
+          : respond(),
+    );
+  it.each([
+    { failure: "時間切れ", respond: lost },
+    { failure: "503", respond: unavailable },
+    { failure: "500", respond: () => new Response(null, { status: 500 }) },
+    { failure: "読めない本文", respond: broken },
+    // 在籍は確かめたが、参加先の記録を今は読めないとき（workers/account/）。
+    {
+      failure: "参加状況を確かめられない409",
+      respond: () =>
+        Response.json(
+          {
+            kind: "rejected",
+            reason: "participation_unavailable",
+            error: "参加状況を確認できません。もう一度お試しください。",
+          },
+          { status: 409 },
+        ),
+    },
+  ])(
+    "確かめられなければ（$failure）、無いルームと案内せず読み直せる画面にする",
+    async ({ respond }) => {
+      answerRoom(respond);
+      render(await open());
+      expect(screen.getByTestId("room-unconfirmed")).toHaveAttribute(
+        "data-retry-href",
+        `/rooms/${id}${kind === "start" ? "/start" : ""}`,
+      );
+      expect(screen.queryByText("通常のボード")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("lobby")).not.toBeInTheDocument();
+    },
+  );
+  it.each([401, 403, 404])(
+    "%iなら、今までどおり開けない画面にする",
+    async (status) => {
+      answerRoom(() => Response.json({ error: "denied" }, { status }));
+      await expect(open()).rejects.toThrow("404");
+    },
   );
 });
 
