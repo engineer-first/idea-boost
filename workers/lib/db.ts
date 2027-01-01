@@ -122,13 +122,17 @@ export async function upsertUserFromAssertion(
       .bind(assertion.googleSub)
       .first<{ id: string }>();
     if (bySub) {
-      await db.batch([
+      const results = await db.batch([
         ...releaseEmail(db, assertion.email, assertion.googleSub),
         db
-          .prepare("UPDATE users SET email = ?2, name = ?3 WHERE id = ?1")
+          .prepare(
+            "UPDATE users SET email = ?2, name = ?3 WHERE id = ?1 AND deleted_at IS NULL",
+          )
           .bind(bySub.id, assertion.email, assertion.name ?? null),
       ]);
-      return bySub.id;
+      if (results.at(-1)?.meta.changes) return bySub.id;
+      // 見つけた直後に退会が終わった。消した行には戻さず、もう一度解決する。
+      continue;
     }
 
     const byEmail = await db
@@ -140,12 +144,12 @@ export async function upsertUserFromAssertion(
         ...releaseEmail(db, assertion.email, assertion.googleSub),
         db
           .prepare(
-            "UPDATE users SET google_sub = ?2, name = ?3 WHERE id = ?1 AND google_sub IS NULL",
+            "UPDATE users SET google_sub = ?2, name = ?3 WHERE id = ?1 AND google_sub IS NULL AND deleted_at IS NULL",
           )
           .bind(byEmail.id, assertion.googleSub, assertion.name ?? null),
       ]);
       if (results.at(-1)?.meta.changes) return byEmail.id;
-      // 並行したログインが先に結び付けた。もう一度解決する。
+      // 並行したログインが先に結び付けたか、退会が終わった。もう一度解決する。
       continue;
     }
 
