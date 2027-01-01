@@ -11,13 +11,9 @@ import {
   MIN_CANVAS_ZOOM,
   steppedCanvasZoom,
 } from "./canvas-camera";
+import { CANVAS_READABLE_MARGIN, IDEA_MAP_FIT_PADDING } from "./canvas-fit";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
-import {
-  CANVAS_READABLE_MARGIN,
-  IDEA_MAP_FIT_PADDING,
-  PINCH_ZOOM_BOOST,
-  useCanvasCamera,
-} from "./use-canvas-camera";
+import { PINCH_ZOOM_BOOST, useCanvasCamera } from "./use-canvas-camera";
 
 describe("useCanvasCamera", () => {
   it("通常ボードはカメラ倍率0.75を表示倍率100%とし、倍率指定・リセットで視野の中心を保つ", () => {

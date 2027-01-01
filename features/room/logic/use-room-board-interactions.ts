@@ -26,6 +26,7 @@ import {
   clampCanvasCoordinate,
   isCanvasBoundsVisible,
 } from "./canvas-camera";
+import type { CanvasFitArea } from "./canvas-fit";
 import {
   clampIdeaValueFeasibilityMapCoordinate,
   getIdeaMapNoteDisplayMetrics,
@@ -41,7 +42,7 @@ import {
   ideaMapNoteWorldCenter,
 } from "./presented-note";
 import { type BoardDrag, useBoardDrag } from "./use-board-drag";
-import { type CanvasFitArea, useCanvasCamera } from "./use-canvas-camera";
+import { useCanvasCamera } from "./use-canvas-camera";
 import type { CanvasTool } from "./use-canvas-selection";
 import { useIdeaValueFeasibilityMapInput } from "./use-idea-value-feasibility-map-input";
 import type { RemotePresenterView } from "./use-presenter-view";

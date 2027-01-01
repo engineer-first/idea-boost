@@ -13,7 +13,6 @@ import {
 import { getNoteHeight, NOTE_WIDTH } from "@/contracts/board";
 import type { Note } from "@/features/notes";
 import {
-  CANVAS_FIT_PADDING,
   type CanvasBounds,
   type CanvasCamera,
   type CanvasCameraGoal,
@@ -32,7 +31,15 @@ import {
   steppedCanvasZoom,
   zoomAtScreenPoint,
 } from "./canvas-camera";
-import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
+import {
+  type CanvasFitArea,
+  fitIdeaMapCamera,
+  initialFitCamera,
+  NO_FIT_AREAS,
+  notesBounds,
+  overviewCamera,
+  viewportSize,
+} from "./canvas-fit";
 import type { LiveCamera } from "./live-camera";
 import type { CanvasTool } from "./use-canvas-selection";
 
@@ -166,16 +173,6 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-function viewportSize(element: HTMLDivElement): {
-  width: number;
-  height: number;
-} | null {
-  const rect = element.getBoundingClientRect();
-  const width = rect.width || element.clientWidth;
-  const height = rect.height || element.clientHeight;
-  return width > 0 && height > 0 ? { width, height } : null;
-}
-
 // 選んだ付箋の、打ち始めを待つ本文の欄（data-note-key-target）は文字の入力欄として扱わない。
 // その欄にいる間も、Space の一時パンなど盤面のキーを受ける。
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -189,153 +186,10 @@ function isEditableTarget(target: EventTarget | null): boolean {
   );
 }
 
-// 付箋のほかに、全体表示で見せたい板の上の物（成果から続けたルームの札など）。
-/** 全体表示に入れる範囲。幅を省くと付箋の幅とみなす。 */
-export type CanvasFitArea = {
-  x: number;
-  y: number;
-  height: number;
-  width?: number;
-};
-const NO_FIT_AREAS: readonly CanvasFitArea[] = [];
-
-// 最初の表示と全体表示だけの余白。共通の CANVAS_FIT_PADDING を付箋の外と画面の端に 2 つ重ねると
-// 付箋が小さくなるので、ここだけ狭くする。選んだ物へ寄る表示などは CANVAS_FIT_PADDING のまま。
-/** 付箋の外に残す余白（盤面の座標）。上は、グループの名前（2 行で 76 出る）が上の帯に掛からない広さにする。 */
-const OVERVIEW_BOARD_PADDING = { top: 56, side: 40 };
-/** 操作欄・画面の端との余白（画面の px）。 */
-const OVERVIEW_SCREEN_PADDING = 16;
-
-/** 最初の表示と全体表示で見せる範囲。 */
-function overviewBounds(content: CanvasBounds): CanvasBounds {
-  const { top, side } = OVERVIEW_BOARD_PADDING;
-  return {
-    x: content.x - side,
-    y: content.y - top,
-    width: content.width + side * 2,
-    height: content.height + top + side,
-  };
-}
-
-function notesBounds(
-  notes: Note[],
-  extra: readonly CanvasFitArea[] = [],
-  padding = CANVAS_FIT_PADDING,
-): CanvasBounds | null {
-  const areas = [
-    ...notes.map((note) => ({
-      x: note.x,
-      y: note.y,
-      height: getNoteHeight(note.content, note.fontSize),
-      width: NOTE_WIDTH,
-    })),
-    ...extra,
-  ];
-  if (areas.length === 0) return null;
-  const minX = Math.min(...areas.map((area) => area.x));
-  const minY = Math.min(...areas.map((area) => area.y));
-  const maxX = Math.max(
-    ...areas.map((area) => area.x + (area.width ?? NOTE_WIDTH)),
-  );
-  const maxY = Math.max(...areas.map((area) => area.y + area.height));
-  return {
-    x: minX - padding,
-    y: minY - padding,
-    width: maxX - minX + padding * 2,
-    height: maxY - minY + padding * 2,
-  };
-}
-
-// 幅いっぱいに合わせるときに、画面の端との間に残す余白（画面の px）。
-const WIDTH_FIT_PADDING = 8;
-
-/** 入った直後のカメラ。toWidth なら幅を優先し、縦は入る分だけを上端から見せる。 */
-function initialFitCamera(
-  notes: Note[],
-  areas: readonly CanvasFitArea[],
-  toWidth: boolean,
-  size: CanvasViewport,
-  insets: CanvasFitInsets | undefined,
-  baseZoom: number,
-  readableZoom?: number,
-): CanvasCamera | null {
-  const content = notesBounds(notes, areas, 0);
-  if (!content) return null;
-  if (!toWidth) {
-    const fit = fitCanvasCamera(
-      overviewBounds(content),
-      size,
-      OVERVIEW_SCREEN_PADDING,
-      insets,
-      baseZoom,
-      baseZoom,
-    );
-    if (!fit || readableZoom === undefined || fit.zoom >= readableZoom)
-      return fit;
-    // 全体を入れると付箋が読めない（スマホ縦）。読める倍率で、付箋の左上から見せる。
-    return {
-      zoom: readableZoom,
-      x:
-        (insets?.left ?? 0) + CANVAS_READABLE_MARGIN - content.x * readableZoom,
-      y:
-        (insets?.top ?? 0) +
-        CANVAS_READABLE_MARGIN +
-        GROUP_NAME_SPACE -
-        content.y * readableZoom,
-    };
-  }
-  const margin = WIDTH_FIT_PADDING * 2;
-  const { width, height } = content;
-  const freeWidth =
-    size.width - (insets?.left ?? 0) - (insets?.right ?? 0) - margin;
-  const freeHeight =
-    size.height - (insets?.top ?? 0) - (insets?.bottom ?? 0) - margin;
-  const zoom = Math.min(freeWidth / width, baseZoom);
-  return fitCanvasCamera(
-    {
-      x: content.x,
-      y: content.y,
-      width,
-      height: Math.min(height, freeHeight / zoom),
-    },
-    size,
-    WIDTH_FIT_PADDING,
-    insets,
-    baseZoom,
-    baseZoom,
-  );
-}
-
-// 2軸マップの全体表示で、軸の外側に残す余白。周りの操作欄は insets で避ける。
-export const IDEA_MAP_FIT_PADDING = 24;
 // パン・ズームが止まったとみなすまでの時間。止まったら camera（React の状態）をそろえる。
 const CAMERA_SETTLE_DELAY_MS = 150;
 // 付箋を見える所へ寄せるときの、画面の端との余白（画面の px）。
 const CANVAS_REVEAL_MARGIN = 48;
-
-// 2軸マップはボード上の決まった位置にあるので、画面の大きさに関係なく
-// 軸まで含めたマップ全体を、周りの操作欄を除いた範囲へ収める。
-function fitIdeaMapCamera(
-  viewport: {
-    width: number;
-    height: number;
-  },
-  sizeLevel: number,
-  insets?: CanvasFitInsets,
-): CanvasCamera | null {
-  return fitCanvasCamera(
-    getIdeaMapWorldLayout(sizeLevel).bounds,
-    viewport,
-    IDEA_MAP_FIT_PADDING,
-    insets,
-  );
-}
-
-// スマホ縦で読める倍率から見せるときの、付箋・マップ面と画面の端の間（画面の px）。
-export const CANVAS_READABLE_MARGIN = 8;
-
-// 読める倍率で付箋の左上から見せるとき、一番上の付箋の上に残す、グループの名前の分の間（画面の px）。
-const GROUP_NAME_SPACE = 40;
 
 // 背景のダブルタップ（スマホ縦）。2 回のタップの間の時間と距離、1 回のタップとみなす指のずれ（画面の px）。
 const DOUBLE_TAP_INTERVAL_MS = 380;
@@ -343,8 +197,6 @@ const DOUBLE_TAP_DISTANCE = 34;
 const TAP_SLOP = 8;
 // ダブルタップで寄る倍率は、読める倍率のこの倍。寄っている間にもう一度ダブルタップすると全体を表示する。
 const DOUBLE_TAP_ZOOM_FACTOR = 1.35;
-
-const NO_NOTES: Note[] = [];
 
 // 避けたい物（右下の地図など）との間に空ける幅（px）。
 const CLEAR_OF_GAP = 12;
@@ -809,14 +661,7 @@ export function useCanvasCamera({
       const next = fitViewport
         ? fitIdeaMapCamera(size, ideaMapSizeLevelRef.current, safeInsets)
         : content
-          ? fitCanvasCamera(
-              overviewBounds(content),
-              size,
-              OVERVIEW_SCREEN_PADDING,
-              safeInsets,
-              baseZoom,
-              baseZoom,
-            )
+          ? overviewCamera(content, size, safeInsets, baseZoom)
           : getDefaultCanvasCamera(size);
       if (!next) return false;
       hasFitRef.current = true;
@@ -1755,7 +1600,7 @@ export function useCanvasCamera({
     )
       return;
     if (initialFitAreas === null) return;
-    const firstNotes = initialFitAreas ? NO_NOTES : notes;
+    const firstNotes = initialFitAreas ? [] : notes;
     const firstAreas = initialFitAreas ?? extraFitAreas;
     if (
       (firstNotes.length > 0 || firstAreas.length > 0) &&
@@ -1825,7 +1670,7 @@ export function useCanvasCamera({
       const target = initialFitTargetRef.current;
       if (!size || !target.initialFitAreas) return;
       const next = initialFitCamera(
-        NO_NOTES,
+        [],
         target.initialFitAreas,
         target.initialFitToWidth,
         size,

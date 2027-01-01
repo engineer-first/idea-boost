@@ -1,11 +1,11 @@
 import type { RoomPhase } from "@/contracts/phase";
 import { buildNote } from "@/contracts/room-protocol.fixture";
 import { type CanvasCamera, fitCanvasCamera } from "../logic/canvas-camera";
+import { IDEA_MAP_FIT_PADDING } from "../logic/canvas-fit";
 import {
   getIdeaMapWorldLayout,
   isIdeaMapViewportStep,
 } from "../logic/idea-value-feasibility-map";
-import { IDEA_MAP_FIT_PADDING } from "../logic/use-canvas-camera";
 
 const DEFAULT_STORY_CAMERA: CanvasCamera = { x: 0, y: 0, zoom: 1 };
 
