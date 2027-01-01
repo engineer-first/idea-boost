@@ -122,6 +122,7 @@ import {
   useCanvasSelection,
 } from "../logic/use-canvas-selection";
 import { useCharacterHint } from "../logic/use-character-hint";
+import { useDecisionMode } from "../logic/use-decision-mode";
 import { useDecisionSmile } from "../logic/use-decision-smile";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
@@ -750,18 +751,6 @@ export function RoomBoardView({
   const setSelectedNoteId = selection.selectNote;
   const rootPress = useRootPress();
   const cancelRootPress = rootPress.cancel;
-  // 決定のステップで自分が選んでいるモード。「決定する」モードは各自の画面だけが持ち、
-  // RoomDO にも載せない。ほかの人が切り替え・決定・取り消しをしても、自分が選んだモードは変えない。
-  // deciding は、自分が付箋を押してから決定が届くまでの間（モードの外に見せ、もう 1 枚を押させない）。
-  // exclude は「除外」のはんこを手に取っている間（押した付箋を除外し、除外した付箋は戻す）。
-  const [adoptChoice, setAdoptChoice] = useState<
-    "decide" | "normal" | "deciding" | "exclude"
-  >("decide");
-  // 決選投票に使う付箋を選んでいる間だけ、選んだ付箋の id を持つ（自分の画面だけ）。
-  // 始めて予告が出ている間も持ち、「まって！」で止まったら選んでいた画面へ戻る。
-  const [runoffPicks, setRunoffPicks] = useState<ReadonlySet<string> | null>(
-    null,
-  );
   const [expandPrivateNotesRequest, setExpandPrivateNotesRequest] = useState(0);
   const privateNoteAddRef = useRef<((content?: string) => void) | null>(null);
   // 2-1の問いの型・3-1の考えるヒントの書き出しは、＋で足すときと同じ経路で
@@ -911,51 +900,44 @@ export function RoomBoardView({
           : moveHistory.redo.reason,
     },
   };
-  // 決定ステップは、入った時点で決定するモードにしておく（2026-12-08 のオーナーの指摘：
-  // ステップに入ってから下でモードを選ぶのが手間）。途中から入った人・再読み込みした人も同じ。
-  // スマホ縦は候補を押すとシートで読んでから決める。それより広い幅は、はんこのカーソル
-  // （room-board-canvas）で示し、マウスは 1 回のクリック、タブレットは 2 回目のタップで決める。
-  // モードは人ごと（2026-12-15 のオーナーの指摘）。人がキャンセル・Escape で普通のモードへ抜けたら、
-  // 同じステップのうちは、ほかの人が決定しても取り消しても戻さない（本人は下の入口から戻せる）。
-  // ステップが変わったら決定するモードに入り直す。決定がある間は決められないので、誰の画面もモードの外になる。
+  // 古い工程の予告は出さない（進んだ・戻った直後に届いた遅れた状態を見せない）。
+  const shownAdvanceNotice =
+    advanceNotice?.notice &&
+    // フリーボードからも、投票へ進む前に同じ予告を出す。
+    (phase.kind === "step" || phase.kind === "free") &&
+    !outcomePublished &&
+    advanceNotice.notice.phaseRevision === phaseRevision
+      ? advanceNotice.notice
+      : null;
+  const loopControlsDisabled =
+    isDisconnected ||
+    isNextPhasePending ||
+    isCandidatePending ||
+    isRemovingMember ||
+    shownAdvanceNotice !== null;
   const decidedNoteId = decision?.noteId ?? null;
-  const [adoptSeen, setAdoptSeen] = useState({ phaseKey, decidedNoteId });
-  if (
-    adoptSeen.phaseKey !== phaseKey ||
-    adoptSeen.decidedNoteId !== decidedNoteId
-  ) {
-    setAdoptSeen({ phaseKey, decidedNoteId });
-    // 自分が押した決定が届いたら、選んでいたモード（決定する）に戻しておく。取り消されたら、そのまま選び直せる。
-    if (adoptSeen.phaseKey !== phaseKey || adoptChoice === "deciding")
-      setAdoptChoice("decide");
-    // ステップが変わった・決まった・取り消されたら、決選投票の付箋選びはやめる。
-    setRunoffPicks(null);
-    // フリーボードは、決まったら決定するモードを抜け、普通の板に戻す。
-    if (decidedNoteId !== null) activity.leaveFreeDecide();
-  }
-  // コメントの道具を持っている間は決定するモードの外に置く（道具を置けば、選んでいたモードに戻る）。
-  const isAdoptMode =
-    (phase.kind === "free"
-      ? activity.isFreeDeciding
-      : adoptChoice === "decide" && runoffPicks === null) &&
-    !activity.isCommenting &&
-    phasePermissions.canDecide &&
-    !boardInteractionBlocked &&
-    connectionStatus === "open" &&
-    confirmedNotes.some(
-      (note) => note.visibility === "shared" && !note.excluded,
-    );
-  // 「除外」のはんこを手に取っている間。押した付箋を除外し、除外した付箋は戻す。続けて押せる。
-  const isExcludeMode =
-    phase.kind === "step" &&
-    isResultStep(phase) &&
-    adoptChoice === "exclude" &&
-    !activity.isCommenting &&
-    runoffPicks === null &&
-    decision === null &&
-    phasePermissions.canExcludeNote &&
-    !boardInteractionBlocked &&
-    connectionStatus === "open";
+  const deciding = useDecisionMode({
+    phase,
+    phaseKey,
+    decidedNoteId,
+    notes: confirmedNotes,
+    permissions: phasePermissions,
+    commenting: activity.isCommenting,
+    freeDeciding: activity.isFreeDeciding,
+    blocked: boardInteractionBlocked,
+    connected: connectionStatus === "open",
+    candidatePending: isCandidatePending,
+    controlsDisabled: loopControlsDisabled,
+    outcomePublished,
+    hasActiveGesture: () => pointer.hasActiveGesture(),
+    onLeaveFreeDecide: activity.leaveFreeDecide,
+    onStopCommenting: activity.stopCommenting,
+    onDeselectNotes: () => setSelectedNoteId(null),
+    onNoteDecide,
+    onRunoff,
+    onDecisionClear,
+  });
+  const isAdoptMode = deciding.isAdopting;
 
   // スマホ縦の「考えるヒント」は閉じると札ごと消えるので、開いたヒントのボタンへフォーカスを戻す。
   const isHelpOpen = help?.isOpen === true;
@@ -1140,8 +1122,8 @@ export function RoomBoardView({
     onToolChange: activity.changeTool,
     onLeaveMode: activity.isCommenting
       ? activity.leaveComment
-      : isAdoptMode || isExcludeMode
-        ? () => setAdoptChoice("normal")
+      : isAdoptMode || deciding.isExcluding
+        ? deciding.leave
         : undefined,
     moveHistory: moveHistoryControls,
     composingRef,
@@ -1349,29 +1331,11 @@ export function RoomBoardView({
     decidedOutcome !== null && members.length === 1
       ? { ...decidedOutcome, solo: true as const }
       : decidedOutcome;
-  // 自分で確定を取り消した人は、普通のモードを選んでいても決定するモードに入り、そのまま選び直せる。
-  // ほかの参加者の画面のモードは変えない。
-  const clearDecision =
-    onDecisionClear && !outcomePublished
-      ? () => {
-          setAdoptChoice("decide");
-          onDecisionClear();
-        }
-      : undefined;
   const decisionContent =
     decision === null
       ? null
       : (notes.find((note) => note.id === decision.noteId)?.content ??
         t("selectedContent"));
-  // 古い工程の予告は出さない（進んだ・戻った直後に届いた遅れた状態を見せない）。
-  const shownAdvanceNotice =
-    advanceNotice?.notice &&
-    // フリーボードからも、投票へ進む前に同じ予告を出す。
-    (phase.kind === "step" || phase.kind === "free") &&
-    !outcomePublished &&
-    advanceNotice.notice.phaseRevision === phaseRevision
-      ? advanceNotice.notice
-      : null;
   // 1 度に出す知らせは 1 枚。重なったら、今から動く人への「あなたの番です！」を出す。
   // 時間切れの予告の帯は「時間になりました」も伝えるので、同じ知らせを中央に重ねて帯の文を隠さない。
   const boardAlert = ownTurnAlert
@@ -1379,96 +1343,25 @@ export function RoomBoardView({
     : timerAlert === "timeUp" && shownAdvanceNotice !== null
       ? null
       : timerAlert;
-  // 決選投票に回せる付箋（今のフェーズの共有の付箋。除外したものも選び直せる）。
-  const runoffNotes = confirmedNotes.filter(
-    (note) => note.visibility === "shared",
-  );
-  const loopControlsDisabled =
-    isDisconnected ||
-    isNextPhasePending ||
-    isCandidatePending ||
-    isRemovingMember ||
-    shownAdvanceNotice !== null;
-  // 決選投票の入口。決まる前の決定のステップで、選べる付箋が 2 枚以上あるときだけ出す。
-  const runoffEntry =
-    phase.kind === "step" &&
-    isResultStep(phase) &&
-    decision === null &&
-    runoffPicks === null &&
-    phasePermissions.canDecide &&
-    runoffNotes.length >= 2
-      ? {
-          disabled: loopControlsDisabled || boardInteractionBlocked,
-          onStart: () => {
-            setSelectedNoteId(null);
-            // 除外していない付箋を選んだ状態から始める。
-            setRunoffPicks(
-              new Set(
-                runoffNotes
-                  .filter((note) => !note.excluded)
-                  .map((note) => note.id),
-              ),
-            );
-          },
-        }
-      : undefined;
-  const runoffPicking =
-    runoffPicks === null
-      ? null
-      : {
-          count: runoffNotes.filter((note) => runoffPicks.has(note.id)).length,
-          onCancel: () => setRunoffPicks(null),
-          onStart: () => {
-            const ids = runoffNotes
-              .filter((note) => runoffPicks.has(note.id))
-              .map((note) => note.id);
-            if (ids.length >= 2) onRunoff(ids);
-          },
-        };
-  const boardRunoffPicks =
-    runoffPicks === null
-      ? null
-      : {
-          picked: runoffPicks,
-          disabled: loopControlsDisabled,
-          onToggle: (noteId: string) =>
-            setRunoffPicks((current) => {
-              if (current === null) return current;
-              const next = new Set(current);
-              if (next.has(noteId)) next.delete(noteId);
-              else next.add(noteId);
-              return next;
-            }),
-        };
   // スマホ縦は、決めた後の「確定済み」の帯を出さない。取り消しは付箋のはんこを押す（案 B）。
   // 下の台（選択・決定・除外）も出さない。押すと決め、除外は付箋の長押しで出す。決選投票の付箋選びの間だけ出す。
   const phaseLoopControls =
     isResultStep(phase) &&
-    !(isPhoneBoard && (decisionContent !== null || runoffPicking === null)) ? (
+    !(
+      isPhoneBoard &&
+      (decisionContent !== null || deciding.runoffPicking === null)
+    ) ? (
       <PhaseLoopControls
         key={`${phaseKey}:${phaseRevision}:${connectionStatus}`}
         phase={phase}
-        mode={
-          adoptChoice === "exclude"
-            ? "exclude"
-            : adoptChoice === "normal" || candidateNotes.length === 0
-              ? "normal"
-              : "decide"
-        }
+        {...deciding.tray}
         decisionContent={decisionContent}
         candidateCount={candidateNotes.length}
         hasExcludedNotes={confirmedNotes.some((note) => note.excluded)}
         disabled={loopControlsDisabled}
         selectionDisabled={boardInteractionBlocked}
-        runoffPicking={runoffPicking}
-        onModeChange={(mode) => {
-          if (mode !== "normal") {
-            setSelectedNoteId(null);
-            activity.stopCommenting();
-          }
-          setAdoptChoice(mode);
-        }}
-        onClearDecision={clearDecision}
+        runoffPicking={deciding.runoffPicking}
+        onClearDecision={deciding.clear}
       />
     ) : null;
 
@@ -1543,24 +1436,6 @@ export function RoomBoardView({
     ) : null;
   const showPhaseLoopHud =
     !isIdeaMapWorkspaceStep || progressBarControls !== null;
-
-  function handleAdoptNote(noteId: string) {
-    if (
-      boardInteractionBlocked ||
-      !isAdoptMode ||
-      pointer.hasActiveGesture() ||
-      isCandidatePending ||
-      !confirmedNotes.some((note) => note.id === noteId && !note.excluded)
-    )
-      return;
-    // スマホ縦も PC と同じく、押した候補をそのまま決める（案 B）。
-    decideNote(noteId);
-  }
-
-  function decideNote(noteId: string) {
-    setAdoptChoice("deciding");
-    onNoteDecide(noteId);
-  }
 
   const {
     boardRootRef,
@@ -1888,7 +1763,7 @@ export function RoomBoardView({
                 nextEmphasized={nextEmphasized}
                 isNextPhasePending={isNextPhasePending}
                 isNextPhaseBlocked={isNextPhaseBlocked}
-                runoff={runoffEntry}
+                runoff={deciding.runoffEntry}
                 hasCurrentDecision={
                   phase.kind === "step" && decision?.phase === phase.phase
                 }
@@ -1946,7 +1821,7 @@ export function RoomBoardView({
                             (note) => note.content.trim() !== "",
                           ),
                         onToggle: activity.toggleFreeDecide,
-                        onClear: clearDecision,
+                        onClear: deciding.clear,
                       }
                     : undefined
                 }
@@ -1992,7 +1867,7 @@ export function RoomBoardView({
                   phase={phase}
                   permissions={permissions}
                   decision={decision}
-                  onDecisionClear={clearDecision}
+                  onDecisionClear={deciding.clear}
                   privateNotes={toolbarNotes}
                   isAdditionalWriting={isAdditionalWriting}
                   exampleNotes={exampleNotes}
@@ -2280,9 +2155,9 @@ export function RoomBoardView({
                   onNoteVoteStickerRemove={onNoteVoteStickerRemove}
                   onNoteVoteStickerDragStart={votes.onPlacedStickerDragStart}
                   isAdoptMode={isAdoptMode}
-                  excludeMode={isExcludeMode}
-                  runoffPicks={boardRunoffPicks}
-                  onAdoptNote={handleAdoptNote}
+                  excludeMode={deciding.isExcluding}
+                  runoffPicks={deciding.runoffPicks}
+                  onAdoptNote={deciding.adoptNote}
                   onGroupCreate={onGroupCreate}
                   onGroupUpdateName={onGroupUpdateName}
                   onGroupDelete={onGroupDelete}
