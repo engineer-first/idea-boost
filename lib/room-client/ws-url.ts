@@ -17,6 +17,16 @@ export function roomWebSocketUrl(
   return url.toString();
 }
 
+// 作っている最中のルームへの接続先。作成が終わるまでサーバーで待ち、できたルームへつながる。
+export function roomCreationWebSocketUrl(
+  requestId: string,
+  options?: { base?: string; origin?: string },
+): string {
+  const url = new URL(roomWebSocketUrl("creating", options));
+  url.pathname = `/api/room-creations/${encodeURIComponent(requestId)}/ws`;
+  return url.toString();
+}
+
 // 成果の PRD を同時に書く接続の頭。y-websocket は末尾に `/ws`（部屋名）を足してつなぐ。
 // 接続先は `/api/completed-rooms/:id/prd/ws`（contracts/outcome-prd-doc.ts）。
 export function prdDocServerUrl(

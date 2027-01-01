@@ -12,6 +12,15 @@ import {
   savePendingRoomRecipe,
 } from "@/lib/room-client/pending-room-recipe";
 import {
+  discardEarlyRoomSockets,
+  openRoomSocketEarly,
+  renameEarlyRoomSocket,
+} from "@/lib/room-client/room-client";
+import {
+  roomCreationWebSocketUrl,
+  roomWebSocketUrl,
+} from "@/lib/room-client/ws-url";
+import {
   createRoom,
   issueRoomCreation,
   queryRoomCreation,
@@ -45,6 +54,25 @@ export type RoomCreationControls = {
   intentName?: string;
   message?: string;
 };
+
+// ルームへの接続（握手）を、作成と並べて張り始める。つながるのは作成が終わって本人が入った後で、
+// 作れなければ捨てる。つながらなくても、移った先の画面が今までどおり張る。
+async function createConnecting(
+  input: Parameters<typeof createRoom>[0],
+): Promise<Awaited<ReturnType<typeof createRoom>>> {
+  const creating = createRoom(input);
+  const socketUrl = roomCreationWebSocketUrl(input.requestId);
+  openRoomSocketEarly(socketUrl);
+  let roomId: string | undefined;
+  try {
+    const result = await creating;
+    if (result.ok) roomId = result.roomId;
+    return result;
+  } finally {
+    if (roomId) renameEarlyRoomSocket(socketUrl, roomWebSocketUrl(roomId));
+    else discardEarlyRoomSockets(socketUrl);
+  }
+}
 
 export function useRoomCreation(currentUserId?: string): RoomCreationControls {
   const router = useRouter();
@@ -127,6 +155,8 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
     startTransition(async () => {
       let next = intent;
       let activeRequestId = intent?.requestId ?? null;
+      // 作成と並べて張った接続。移らずに終わったら捨て、張った本人以外に引き継がせない。
+      let connectedRoomId: string | undefined;
       async function persist<T>(
         operation: () => Promise<T>,
         fallback: T,
@@ -266,13 +296,14 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
           attempted.current = next.requestId;
           const result = next.roomId
             ? { ok: true as const, roomId: next.roomId }
-            : await createRoom({
+            : await createConnecting({
                 expectedPrincipal: principal,
                 requestId: next.requestId,
                 name: next.name,
               });
           if (result.ok) {
             createdNow = !next.roomId;
+            connectedRoomId = result.roomId;
             departure = result;
             roomId = result.roomId;
             entryAdmission =
@@ -373,6 +404,7 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
           departure?.exitedRoomNames,
         );
         router.push(href);
+        connectedRoomId = undefined;
         navigationTimer.current = setTimeout(() => {
           if (!sameActor()) return;
           setNavigating(false);
@@ -385,6 +417,8 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
           setMessage(RETRY_MESSAGE);
         }
       } finally {
+        if (connectedRoomId)
+          discardEarlyRoomSockets(roomWebSocketUrl(connectedRoomId));
         submitting.current = false;
       }
     });
