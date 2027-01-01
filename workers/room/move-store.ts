@@ -1,6 +1,6 @@
 // 付箋の移動 1 回ずつの記録と、動かしている間の付箋の占有（note_move_operations・note_move_locks）。
 // 誰のどの接続が持つか・期限・結果をここに保存し、途中の座標は保存しない。
-// 動かす・確定する・戻す処理は move-operations.ts。ここは move-operations.ts を読み込まない。
+// 動かす・確定する処理は move-operations.ts、元に戻すのは move-inverse.ts、まとめて置くのは place-notes.ts。
 import { notePhaseOf } from "../../contracts/phase";
 import type {
   ClientMessage,
@@ -53,6 +53,7 @@ export function moveRevisions(sql: SqlStorage): {
     mapRevision: Number(row.map_revision),
   };
 }
+
 // ステップが進む直前に離した移動（#1442）。進んだ直後のこの時間だけ、止まったタイマーを待たずに保存する。
 // 離してから進むまでの窓は約0.2秒で、送るのは先の移動の結果を待った後なので数秒で足りる。
 export const RELEASED_MOVE_GRACE_MS = 5_000;
@@ -84,6 +85,7 @@ export function isReleasedBeforeStepAdvance(
   if (typeof entered !== "number") return false;
   return now >= entered && now - entered <= RELEASED_MOVE_GRACE_MS;
 }
+
 export function readMove(
   sql: SqlStorage,
   id: string,
@@ -92,6 +94,7 @@ export function readMove(
     .exec("SELECT * FROM note_move_operations WHERE operation_id=?1", id)
     .toArray()[0] as MoveOperation | undefined;
 }
+
 export function finishMove(
   sql: SqlStorage,
   operationId: string,
@@ -105,6 +108,7 @@ export function finishMove(
   );
   sql.exec("DELETE FROM note_move_locks WHERE operation_id=?1", operationId);
 }
+
 export function expireMoveOperations(sql: SqlStorage, now = Date.now()): void {
   for (const row of sql
     .exec(
@@ -127,6 +131,7 @@ export function expireMoveOperations(sql: SqlStorage, now = Date.now()): void {
     now - MOVE_RECEIPT_RETENTION_MS,
   );
 }
+
 export function hasMoveLock(sql: SqlStorage, noteId?: string): boolean {
   expireMoveOperations(sql);
   return (
@@ -136,6 +141,7 @@ export function hasMoveLock(sql: SqlStorage, noteId?: string): boolean {
     ).toArray().length > 0
   );
 }
+
 export function releaseConnectionMoves(
   sql: SqlStorage,
   connectionId: string,
@@ -209,6 +215,7 @@ function presenceOperation(
   }
   return request;
 }
+
 export function canShareMovePresence(ctx: HandlerCtx, noteId: string): boolean {
   const attachment = ctx.ws.deserializeAttachment() as SocketAttachment | null;
   if (!attachment || attachment.userId !== ctx.userId) return false;
@@ -218,6 +225,7 @@ export function canShareMovePresence(ctx: HandlerCtx, noteId: string): boolean {
     ) ?? false
   );
 }
+
 export function syncMovePresence(
   sql: SqlStorage,
   broadcaster: RoomBroadcaster,
@@ -253,8 +261,9 @@ export function moveConnectionId(ctx: HandlerCtx): string {
   } satisfies SocketAttachment);
   return id;
 }
+
 /** 保存した結果の、そのままの中身。本人へ返すときは visibleMoveResult を通す。 */
-export function savedMoveResult(op: MoveOperation): MoveResult {
+export function rawMoveResult(op: MoveOperation): MoveResult {
   return op.result_json
     ? (JSON.parse(op.result_json) as MoveResult)
     : {
@@ -263,13 +272,14 @@ export function savedMoveResult(op: MoveOperation): MoveResult {
         status: op.state,
       };
 }
+
 // 完全receiptの内容は保存時のまま。現在不可視な1件があれば全体を伏せる。
 // 成功を拒否へ変更せず、逆操作情報だけをfail-closedにする。
 export function visibleMoveResult(
   ctx: HandlerCtx,
   op: MoveOperation,
 ): MoveResult {
-  const result = savedMoveResult(op);
+  const result = rawMoveResult(op);
   const receipt = result.receipt;
   if (!receipt) return result;
   const phase = getPhase(ctx.sql);
