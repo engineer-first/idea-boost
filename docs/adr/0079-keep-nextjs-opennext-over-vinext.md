@@ -19,7 +19,7 @@ Cloudflare の文書は、Next.js の API を Vite の上で作り直した vine
 | 温まった後の `/login` の応答の頭（30 回の中央値・9 割） | 102ms・187ms | 121ms・524ms |
 | LP で最初に送る JS | 400 KB | 483 KB |
 | `/login` で最初に送る JS | 314 KB | 435 KB |
-| LP で押して効くまで（遅い 4G・CPU 4 倍、7 回の中央値） | 2,239ms | 2,992ms |
+| LP で押して効くまで（模擬した遅い 4G・CPU 4 倍、7 回の中央値） | 2,239ms | 2,992ms |
 | `/login` で押して効くまで（同上） | 2,902ms | 3,381ms |
 | LP の Lighthouse（スマホ、静的に返したとき） | FCP 1.3 秒 | FCP 1.3 秒 |
 | 全体の量（LP、Lighthouse） | 706 KB | 827 KB |
@@ -30,8 +30,9 @@ Cloudflare の文書は、Next.js の API を Vite の上で作り直した vine
 
 画面の土台は、Next.js と OpenNext のまま保つ。
 
-- スマホの回線で、画面を押して効くようになるまでが、LP で約 0.75 秒、`/login` で約 0.5 秒遅くなる。初めて来た人と招待された人が最初に通る 2 つの画面なので、ログイン後の応答が速くなることと引き換えにしない。
-- 遅れは送る JS の量から来る。細かいファイルをまとめる設定で本数は今と揃ったが、量は減らなかった。増えた分は、vinext 本体（試算で約 4 割）、JS の中に入るフォントの定義、ほかの画面の部品の混入。本体の分は、こちらの設定では消せない。
+- 模擬したスマホの回線で、画面を押して効くようになるまでが、LP で約 0.75 秒、`/login` で約 0.5 秒遅くなる。初めて来た人と招待された人が最初に通る 2 つの画面なので、Worker が冷えているときの応答が速くなることと引き換えにしない。
+- 冷えた状態の応答は速くなるが、温まった後は中央値も 9 割の値も vinext のほうが遅い。良くなるだけの変更ではない。
+- 最初に送る JS が 2〜4 割増える。細かいファイルをまとめる設定で本数は今と揃ったが、量は減らなかった。増えた分は、vinext 本体（試算で約 4 割）、JS の中に入るフォントの定義、ほかの画面の部品の混入。本体の分は、こちらの設定では消せない。押して効くまでの遅れもこれが主な原因と推測しているが、量だけを変えた測定はしていない。
 
 ### 本ADRで決定しないこと
 
@@ -41,11 +42,11 @@ Cloudflare の文書は、Next.js の API を Vite の上で作り直した vine
 ## Consequences
 
 - 良い影響：今の画面・公開の手順・プレビュー環境・戻し方がそのまま使える。
-- 悪い影響：ログインした後の画面は、Worker が冷えているときの最初の応答が約 1 秒のまま残る。ビルドも 3〜4 倍の時間がかかる。
+- 悪い影響：Worker が冷えているときの最初の応答が、約 1 秒のまま残る（測ったのは `/login`。同じ Worker が描くログイン後の画面も同じと推測する）。ビルドも、型の検査を含めて 3〜4 倍の時間がかかる。
 - 悪い影響：Cloudflare が勧める方法から外れたままになる。OpenNext の今後の予定は、文書に書かれていない。
-- 中立の影響：公開の前から開いていたタブの動きは、どちらにも弱い所がある。今の作りは操作が断られて入力が残り、vinext は操作が通る代わりに画面を読み直す。
-- 確かめていないこと：管理の Worker は束ねただけで、動かしていない。プレビュー環境、公開ページを描いておく手順、Storybook、全部の自動テストは試していない。開発サーバーは試作の設定では起動せず、原因を追っていない。キャッシュと認証の独立したレビューは、移さないと決めたので行っていない。
-- 見直す条件：vinext が App Router の最初に送る JS を減らし、上の 2 つの画面で押して効くまでが今と同じ以下になったとき。または、OpenNext が今の Next.js に追いつかなくなったとき。見直すときは、公開をまたいで開いていたタブで Server Action を呼ぶと画面が読み直される問題が直っているかも確かめる。
+- 中立の影響：公開の前から開いていたタブの動きは、どちらにも弱い所がある。今の作りは操作が断られて入力が残る。vinext は、試作では操作が通る代わりに画面を読み直した。公開の前に一度も操作していないタブで、読み直すまで操作が失敗し続けるという未解決の報告もある。
+- 確かめていないこと：スマホの実機では測っていない。別のアプリの報告では、まとめる設定の効き方が模擬の回線と実機で逆になり、実機では OpenNext と互角だった。管理の Worker は束ねただけで、動かしていない。プレビュー環境、公開ページを描いておく手順、Storybook、全部の自動テストは試していない。開発サーバーは試作の設定では起動せず、原因を追っていない。キャッシュと認証の独立したレビューは、移さないと決めたので行っていない。
+- 見直す条件：上の 2 つの画面で、押して効くまでが今と同じかそれより短くなったとき（vinext の更新か、実機での計測で分かったとき）。または、OpenNext が今の Next.js に追いつかなくなったとき。見直すときは、公開をまたいで開いていたタブの 2 つの問題（画面が読み直される・操作が失敗し続ける）が直っているかも確かめる。
 
 ## Alternatives Considered
 
@@ -65,4 +66,5 @@ Cloudflare の文書は、Next.js の API を Vite の上で作り直した vine
 - [Cloudflare の文書：Next.js](https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/)（既定の方法として勧める記述と、ベータと書く記述の両方がある）、[vinext 1.0 の発表](https://blog.cloudflare.com/vinext-nextjs-on-vite/)、[OpenNext からの移行手順](https://github.com/cloudflare/vinext/blob/main/docs/getting-started/migrating-from-opennext.mdx)。2027-01-01 確認。
 - vinext の既知の問題：[JS のファイル数と量](https://github.com/cloudflare/vinext/issues/5607)、[公開をまたぐ Server Action の読み直し](https://github.com/cloudflare/vinext/issues/5593)、[公開をまたぐタブで Server Action が動かない](https://github.com/cloudflare/vinext/issues/3604)。
 - [TanStack Start の Server Components](https://github.com/TanStack/router/blob/main/docs/start/framework/react/guide/server-components.md)、[React Router の Server Components](https://github.com/remix-run/react-router/blob/main/docs/how-to/react-server-components.md)。2027-01-02 確認。
-- 測り方：[操作の重さを測る](../development/performance.md)。
+- 押して効くまでの測り方：Playwright の Chromium で iPhone 13 の画面にし、通信を下り 1.6 Mbps・上り 0.75 Mbps・遅延 150ms、CPU を 4 倍遅くして開く。ページの中のリンクかボタンのどれかに React がつながった時刻を取り、2 つの作りを交互に 7 回ずつ測った。LP は描いた HTML を静的に返し、`/login` は Worker に描かせた。
+- ほかの数字の測り方：[操作の重さを測る](../development/performance.md)。
