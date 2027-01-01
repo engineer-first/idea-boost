@@ -74,6 +74,12 @@ export default async function RoomPage({
   // 使うのは盤面を出すときだけ。非 2xx・不正ボディ・ネットワーク障害でも snapshot で
   // 復元できるので、空配列へ倒す。
   const membersRequest = readInitialMembers(id);
+  // ルームの問い合わせも並べて始める。完了したルームでは、途中の移動に触れずに読むだけで返る
+  // （workers/completed-rooms.spec.ts）。結果を使うのは、下の完了の確認が終わってから。
+  // 進行中のルームは、完了の確認が失敗しても、開いた本人の途中の移動が進むことがある（開き直しと同じ）。
+  const roomRequest = apiFetch(`/api/rooms/${id}`);
+  // 完了していて結果を使わないときに、失敗を受け手の無いまま残さない。
+  roomRequest.catch(() => {});
 
   // 完了時の閲覧権は退出後も残るため、現在の在籍より先に確認する。
   let completed: Response;
@@ -92,7 +98,7 @@ export default async function RoomPage({
 
   // メンバーシップは api-worker（の先の RoomDO）が判定する。
   // 非メンバー・存在しないルームはどちらも 404 で返るため、そのまま notFound() へ。
-  const res = await apiFetch(`/api/rooms/${id}`);
+  const res = await roomRequest;
   const recovery = await readParticipationRecovery(res);
   if (recovery?.kind === "pending")
     return (
