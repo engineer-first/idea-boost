@@ -44,7 +44,7 @@ Cloudflare の文書は、Next.js の API を Vite の上で作り直した vine
 - 良い影響：今の画面・公開の手順・プレビュー環境・戻し方がそのまま使える。
 - 悪い影響：Worker が冷えているときの最初の応答が、約 1 秒のまま残る（測ったのは `/login`。同じ Worker が描くログイン後の画面も同じと推測する）。ビルドも、型の検査を含めて 3〜4 倍の時間がかかる。
 - 悪い影響：Cloudflare が勧める方法から外れたままになる。OpenNext の今後の予定は、文書に書かれていない。
-- 中立の影響：公開の前から開いていたタブの動きは、どちらにも弱い所がある。今の作りは操作が断られて入力が残る。vinext は、試作では操作が通る代わりに画面を読み直した。公開の前に一度も操作していないタブで、読み直すまで操作が失敗し続けるという未解決の報告もある。
+- 中立の影響：公開の前から開いていたタブの動きは、どちらにも弱い所がある。今の作りは操作が断られて入力が残る。vinext は、試作では操作が通る代わりに画面を読み直した。公開の前に一度も操作していないタブで、読み直すまで操作が失敗し続けるという未解決の報告もある（試作で 1 回試した範囲では起きなかった）。
 - 確かめていないこと：スマホの実機では測っていない。別のアプリの報告では、まとめる設定の効き方が模擬の回線と実機で逆になり、実機では OpenNext と互角だった。管理の Worker は束ねただけで、動かしていない。プレビュー環境、公開ページを描いておく手順、Storybook、全部の自動テストは試していない。開発サーバーは試作の設定では起動せず、原因を追っていない。キャッシュと認証の独立したレビューは、移さないと決めたので行っていない。
 - 見直す条件：上の 2 つの画面で、押して効くまでが今と同じかそれより短くなったとき（vinext の更新か、実機での計測で分かったとき）。または、OpenNext が今の Next.js に追いつかなくなったとき。見直すときは、公開をまたいで開いていたタブの 2 つの問題（画面が読み直される・操作が失敗し続ける）が直っているかも確かめる。
 
@@ -67,4 +67,6 @@ Cloudflare の文書は、Next.js の API を Vite の上で作り直した vine
 - vinext の既知の問題：[JS のファイル数と量](https://github.com/cloudflare/vinext/issues/5607)、[公開をまたぐ Server Action の読み直し](https://github.com/cloudflare/vinext/issues/5593)、[公開をまたぐタブで Server Action が動かない](https://github.com/cloudflare/vinext/issues/3604)。
 - [TanStack Start の Server Components](https://github.com/TanStack/router/blob/main/docs/start/framework/react/guide/server-components.md)、[React Router の Server Components](https://github.com/remix-run/react-router/blob/main/docs/how-to/react-server-components.md)。2027-01-02 確認。
 - 押して効くまでの測り方：Playwright の Chromium で iPhone 13 の画面にし、通信を下り 1.6 Mbps・上り 0.75 Mbps・遅延 150ms、CPU を 4 倍遅くして開く。ページの中のリンクかボタンのどれかに React がつながった時刻を取り、2 つの作りを交互に 7 回ずつ測った。LP は描いた HTML を静的に返し、`/login` は Worker に描かせた。
-- ほかの数字の測り方：[操作の重さを測る](../development/performance.md)。
+- 応答の頭の測り方：curl で、TLS の接続が終わってから最初の 1 バイトが届くまで。冷えた状態は、Worker を入れ直して約 4 秒後の最初の要求を 7 回。温まった状態は、2 つの作りへ交互に 45 回送った後ろの 30 回。
+- 最初に送る JS は、ブラウザが読んだ `.js` ファイルの圧縮後の合計。`perf:load` の JS の量は `import()` で読んだ分を数えず、vinext では少なく出るので使わなかった。
+- Lighthouse と画面の流れの測り方：[操作の重さを測る](../development/performance.md)。
