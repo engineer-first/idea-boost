@@ -138,9 +138,14 @@ export function PrivacyView({
           </p>
         </section>
         {/* PostHogへは送らず、Do Not Trackでも止まらないので、上の節に入れない。 */}
-        <p className="leading-relaxed">
-          画面でエラーが起きたときは、エラーの種類・画面・コードの位置を記録します。
-        </p>
+        <div className="space-y-2">
+          <p className="leading-relaxed">
+            画面でエラーが起きたときは、エラーの種類・画面・コードの位置を記録します。
+          </p>
+          <p className="leading-relaxed">
+            障害を調べるためのログには、接続元（IPアドレスなど）も残ります。
+          </p>
+        </div>
         <section className="space-y-2">
           <h2 className="font-semibold">
             解説ページの動画のプレーヤーは、押したときだけ読み込みます
