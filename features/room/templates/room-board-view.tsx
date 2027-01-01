@@ -124,6 +124,7 @@ import {
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import { useBoardHudLayout } from "../logic/use-board-hud-layout";
+import type { BoardNoteSearch } from "../logic/use-board-note-search";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import {
   type CanvasPicks,
@@ -199,7 +200,6 @@ import { WritingInterviewCards } from "../molecules/writing-interview-cards";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
 import {
   type BoardImagesSlot,
-  type BoardNoteSearch,
   RoomBoardCanvas,
   type RoomBoardCanvasProps,
 } from "../organisms/room-board-canvas";
