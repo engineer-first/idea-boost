@@ -131,6 +131,7 @@ import {
   SESSION_EXPIRES_AT_HEADER,
   USER_ID_HEADER,
 } from "./room/room-do";
+import { handleRoomAiLeftovers } from "./room-ai-leftovers-api";
 import { handleRoomDataDeletion } from "./room-data-deletion-api";
 import {
   accountStub,
@@ -1062,6 +1063,9 @@ export function createApiWorker(
 
       const deletion = await handleRoomDataDeletion(request, env, session);
       if (deletion) return deletion;
+
+      const leftovers = await handleRoomAiLeftovers(request, env, session);
+      if (leftovers) return leftovers;
 
       if (pathname === "/api/admin/context")
         return handleAdminContext(request, env, session.sub);
