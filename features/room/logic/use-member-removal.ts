@@ -3,19 +3,25 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
+  AiSeat,
   ClientMessage,
   ProtocolMember,
   ServerMessage,
 } from "@/contracts/room-protocol";
 
+/** 外す相手。AI の席は持ち主も名前も持たないので、一覧での並び（何番目か）で示す。 */
+export type MemberRemovalTarget =
+  ProtocolMember | { userId: string; aiSeat: { index: number; count: number } };
+
 export type MemberRemovalControls = {
   open: boolean;
-  target: ProtocolMember | null;
+  target: MemberRemovalTarget | null;
   pending: boolean;
   error: string | null;
   disconnected: boolean;
   blocked: boolean;
-  request: (userId: string) => void;
+  /** 人は userId、AI の席は seatId を渡す。 */
+  request: (targetId: string) => void;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
 };
@@ -25,14 +31,32 @@ type Options = {
   connected: boolean;
   blocked: boolean;
   members: ProtocolMember[];
+  aiSeats: readonly AiSeat[];
   send: (message: ClientMessage) => boolean;
 };
+
+function findTarget(
+  members: readonly ProtocolMember[],
+  aiSeats: readonly AiSeat[],
+  targetId: string | undefined,
+): MemberRemovalTarget | null {
+  const member = members.find(({ userId }) => userId === targetId);
+  if (member) return member;
+  const index = aiSeats.findIndex(({ seatId }) => seatId === targetId);
+  return index === -1
+    ? null
+    : {
+        userId: aiSeats[index].seatId,
+        aiSeat: { index, count: aiSeats.length },
+      };
+}
 
 export function useMemberRemoval({
   currentUserId,
   connected,
   blocked,
   members,
+  aiSeats,
   send,
 }: Options): MemberRemovalControls & {
   applyMessage: (message: ServerMessage) => boolean;
@@ -45,7 +69,9 @@ export function useMemberRemoval({
   } | null>(null);
   // 除外の確定後はサーバーが在籍一覧を先に更新し、ダイアログも閉じる途中で
   // 描画される。その間は選んだ時点の参加者を表示し、退出済みと誤表示しない。
-  const [lastTarget, setLastTarget] = useState<ProtocolMember | null>(null);
+  const [lastTarget, setLastTarget] = useState<MemberRemovalTarget | null>(
+    null,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const operationRef = useRef<{ id: string; userId: string } | null>(null);
@@ -67,24 +93,24 @@ export function useMemberRemoval({
     if (!connected && operationRef.current) finish(t("connectionLost"));
   }, [connected, finish, t]);
   const open = selection !== null;
-  const liveTarget =
-    members.find((member) => member.userId === selection?.userId) ?? null;
+  const liveTarget = findTarget(members, aiSeats, selection?.userId);
   const target = liveTarget ?? (pending || !open ? lastTarget : null);
   const request = useCallback(
     (userId: string) => {
+      const requested = findTarget(members, aiSeats, userId);
       if (
         !connected ||
         blocked ||
         operationRef.current ||
         userId === currentUserId ||
-        !members.some((member) => member.userId === userId)
+        !requested
       )
         return;
       setError(null);
       setSelection({ userId });
-      setLastTarget(members.find((member) => member.userId === userId) ?? null);
+      setLastTarget(requested);
     },
-    [currentUserId, connected, blocked, members],
+    [currentUserId, connected, blocked, members, aiSeats],
   );
   const onOpenChange = useCallback((value: boolean) => {
     if (!value && !operationRef.current) {
@@ -132,8 +158,10 @@ export function useMemberRemoval({
         return true;
       }
       if (
-        message.type === "member_left" &&
-        message.userId === selection?.userId
+        (message.type === "member_left" &&
+          message.userId === selection?.userId) ||
+        (message.type === "ai-seat:left" &&
+          message.seatId === selection?.userId)
       ) {
         finish();
         setSelection(null);
@@ -145,7 +173,11 @@ export function useMemberRemoval({
       if (
         message.type === "snapshot" &&
         selection &&
-        !message.members?.some((member) => member.userId === selection.userId)
+        !findTarget(
+          message.members ?? [],
+          message.aiSeats ?? [],
+          selection.userId,
+        )
       ) {
         finish();
         setSelection(null);

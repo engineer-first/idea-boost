@@ -406,6 +406,7 @@ export function RoomBoard({
     connected: connectionStatus === "open",
     blocked: isNextPhasePending || isLeaving || roomState.outcomePublished,
     members: roomState.members,
+    aiSeats: roomState.aiSeats,
     send,
   });
   const drafts = useNoteAutosave({ roomId, userId: currentUserId, send });
@@ -1890,7 +1891,7 @@ export function RoomBoard({
               failureNotice={failureNotice}
               draggingNoteId={notes.frontNoteId}
               members={roomState.members}
-              aiSeatCount={roomState.aiSeats.length}
+              aiSeats={roomState.aiSeats}
               writingInterviews={roomState.writingInterviews}
               wordSwaps={
                 aiFeatures && wordSwapProblem !== null

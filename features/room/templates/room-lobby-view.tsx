@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-
 import { Hint } from "@/components/ui/tooltip";
 import type { DemoRoom } from "@/contracts/demo-room";
 import { isLobby, type RoomPhase } from "@/contracts/phase";
 import type { RecipeConsultCard } from "@/contracts/recipe-consult";
+import type { AiSeat } from "@/contracts/room-protocol";
 import type { RoomRecipeId } from "@/contracts/room-start-choice";
 // WebSocket接続と操作の確定はroom-lobby.tsxが持ち、ここでは待機画面を組み立てる。
 import {
@@ -99,8 +99,8 @@ export type RoomLobbyViewProps = {
   // 開始待ちの「AI に相談」。AI を使えない環境やサーバーでは state が null で欄を出さない。
   // 自分の AI を入れる空き席を押したとき（自分の AI をつなぐ画面を開く）。渡さない画面では空き席を出さない。
   onInviteAi?: () => void;
-  // ルームに入った AI の席の数（ADR 0055）。参加メンバーの並びに AI として出す。
-  aiSeatCount?: number;
+  // ルームに入った AI の席（ADR 0055）。参加メンバーの並びに AI として出す。
+  aiSeats?: readonly AiSeat[];
   // キャラ（ひらめ）がこの端末で初めて名乗るとき。開始待ちのこの 1 回だけ名前を言う。
   introduceCharacter?: boolean;
   // 展示のデモのルーム。進行役の画面に、来た人が入る QR を大きく出す。
@@ -145,7 +145,7 @@ export function RoomLobbyView({
   startPhase,
   noteStyle,
   onInviteAi,
-  aiSeatCount = 0,
+  aiSeats = [],
   introduceCharacter = false,
   demo,
 }: RoomLobbyViewProps) {
@@ -311,7 +311,7 @@ export function RoomLobbyView({
             </div>
             <LobbyMembers
               members={members}
-              aiSeatCount={aiSeatCount}
+              aiSeats={aiSeats}
               onInviteAi={onInviteAi}
               currentUserId={currentUserId}
               connectedUserIds={connectedUserIds}

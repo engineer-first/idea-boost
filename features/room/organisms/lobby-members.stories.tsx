@@ -34,7 +34,18 @@ export const SoloWithAiInvite: Story = {
 export const SoloWithAiSeat: Story = {
   args: {
     members: buildLobbyMembers(1, ME),
-    aiSeatCount: 1,
+    aiSeats: [{ seatId: "33333333-3333-4333-8333-333333333333" }],
+    onInviteAi: fn(),
+  },
+};
+// AI が 2 つ入った後。番号で見分けて外せる。
+export const SoloWithTwoAiSeats: Story = {
+  args: {
+    members: buildLobbyMembers(1, ME),
+    aiSeats: [
+      { seatId: "33333333-3333-4333-8333-333333333333" },
+      { seatId: "44444444-4444-4444-8444-444444444444" },
+    ],
     onInviteAi: fn(),
   },
 };

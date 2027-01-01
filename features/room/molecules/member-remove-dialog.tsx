@@ -12,7 +12,10 @@ import {
 } from "@/components/ui/dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { MemberAvatar, NOTE_COLOR_NAMES } from "@/features/room-members";
+import { aiSeatLabel } from "../logic/ai-seat-label";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
+
+import { AiSeatMark } from "./ai-seat-mark";
 
 export type MemberRemoveDialogProps = Omit<MemberRemovalControls, "request"> & {
   onClosed?: () => void;
@@ -33,6 +36,7 @@ export function MemberRemoveDialog({
   const t = useTranslations("app.boardMemberRemoval") as (
     key: string,
   ) => string;
+  const tHeader = useTranslations("app.boardHeader");
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent
@@ -53,7 +57,14 @@ export function MemberRemoveDialog({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>{t("title")}</AlertDialogTitle>
-          {target ? (
+          {target && "aiSeat" in target ? (
+            <div className="flex min-w-0 items-center gap-3">
+              <AiSeatMark size={32} />
+              <p className="text-base font-semibold">
+                {aiSeatLabel(tHeader("aiSeat"), target.aiSeat)}
+              </p>
+            </div>
+          ) : target ? (
             <div className="flex min-w-0 items-center gap-3">
               <TooltipProvider>
                 <MemberAvatar

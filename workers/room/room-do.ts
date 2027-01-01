@@ -141,6 +141,7 @@ import {
   ROOM_DO_MIGRATIONS,
 } from "../room-do-migrations";
 import {
+  AI_SEAT_NOT_ALLOWED,
   detachAiSeat,
   hasAiSeat,
   isAiSeatUsable,
@@ -1231,7 +1232,7 @@ export class RoomDO extends DurableObject {
         kind: "refused",
         reason: isEntryLocked(this.sql)
           ? "このルームは参加を締め切っています。"
-          : "このルームには入れません。",
+          : AI_SEAT_NOT_ALLOWED,
       };
     return this.ctx.storage.transactionSync(() =>
       joinAiSeat(

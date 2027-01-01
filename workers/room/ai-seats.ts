@@ -68,6 +68,8 @@ type SeatRow = {
   via: SeatVia;
   calls: number;
   detached_at: number | null;
+  /** 参加者がルームから外した時刻。あれば、この席は戻さない。 */
+  removed_at: number | null;
 };
 /** 持ち主が今もその形でルームに入れるか。抜けた・外された・締め切った後は使わせない。RoomDO が渡す。 */
 export type AiSeatGate = (ownerUserId: string, via: SeatVia) => boolean;
@@ -115,11 +117,45 @@ export function detachAiSeat(
   broadcaster.broadcastToAll({ type: "ai-seat:left", seatId: seat.seat_id });
 }
 
+/**
+ * 参加者が外した席の detached_at に入れる時刻。前の版に戻すと removed_at は読まれず、外した後の許可なら
+ * 席に戻れてしまうので、どの許可の時刻よりも後にする。
+ */
+const NEVER_REJOIN_AT = Number.MAX_SAFE_INTEGER;
+
+/**
+ * 参加者が AI の席をルームから外した。席の行は付箋と票の印のために残す。持ち主が外した席（detachAiSeat）と
+ * 違い、同じ人の AI はつなぎ直しても招待コードでも、このルームには戻れない（AI の持ち主は画面に出ないので、
+ * 外した人が戻ってきたことに気づけない）。席が無い・もう外してあるなら false。
+ */
+export function removeAiSeat(
+  sql: SqlStorage,
+  broadcaster: RoomBroadcaster,
+  seatId: string,
+): boolean {
+  const seat = sql
+    .exec<{ detached_at: number | null }>(
+      "SELECT detached_at FROM ai_seats WHERE seat_id = ?1 AND removed_at IS NULL",
+      seatId,
+    )
+    .toArray()[0];
+  if (!seat) return false;
+  sql.exec(
+    "UPDATE ai_seats SET removed_at = ?2, detached_at = ?3 WHERE seat_id = ?1",
+    seatId,
+    Date.now(),
+    NEVER_REJOIN_AT,
+  );
+  if (seat.detached_at === null)
+    broadcaster.broadcastToAll({ type: "ai-seat:left", seatId });
+  return true;
+}
+
 function findSeat(sql: SqlStorage, ownerUserId: string): SeatRow | null {
   return (
     sql
       .exec<SeatRow>(
-        "SELECT seat_id, owner_user_id, via, calls, detached_at FROM ai_seats WHERE owner_user_id = ?1",
+        "SELECT seat_id, owner_user_id, via, calls, detached_at, removed_at FROM ai_seats WHERE owner_user_id = ?1",
         ownerUserId,
       )
       .toArray()[0] ?? null
@@ -152,6 +188,8 @@ export function forgetAiSeatOwner(sql: SqlStorage, ownerUserId: string): void {
 
 const AI_SEAT_DISCONNECTED =
   "この AI は外されています。利用者につなぎ直してもらってください。";
+/** 入れない理由を分けずに断る文。 */
+export const AI_SEAT_NOT_ALLOWED = "このルームには入れません。";
 const refused = (reason: string) => ({ kind: "refused" as const, reason });
 
 /**
@@ -169,14 +207,17 @@ export function joinAiSeat(
   if (isRoomClosed(sql)) return refused("このルームは終わっています。");
   const existing = findSeat(sql, ownerUserId);
   if (existing) {
+    if (existing.removed_at !== null) return refused(AI_SEAT_NOT_ALLOWED);
     // 外した席に、外した後につなぎ直した AI が入り直したら、同じ席に戻す。外す前の許可のトークンは、
     // 無効が行き渡るまで（1 分ほど）使えることがあるので、ここで断る。
     if (existing.detached_at !== null) {
       if (connectedAt === null || connectedAt < existing.detached_at)
         return refused(AI_SEAT_DISCONNECTED);
+      // 入った順も今にする。開いたままの人の一覧（最後に足す）と、読み直した人の一覧の並びをそろえる。
       sql.exec(
-        "UPDATE ai_seats SET detached_at = NULL WHERE seat_id = ?1",
+        "UPDATE ai_seats SET detached_at = NULL, created_at = ?2 WHERE seat_id = ?1",
         existing.seat_id,
+        Date.now(),
       );
       broadcaster.broadcastToAll({
         type: "ai-seat:joined",
@@ -191,9 +232,12 @@ export function joinAiSeat(
       );
     return { kind: "ok", value: { seatId: existing.seat_id } };
   }
-  // 外した席も数える（外してはつなぎ直して席を増やせないように）。
+  // 持ち主が外した席も数える（外してはつなぎ直して席を増やせないように）。参加者が外した席は戻らないので、
+  // ほかの人の AI が入る場所をふさがないよう数えない。
   const count = Number(
-    sql.exec("SELECT COUNT(*) AS count FROM ai_seats").one().count,
+    sql
+      .exec("SELECT COUNT(*) AS count FROM ai_seats WHERE removed_at IS NULL")
+      .one().count,
   );
   if (count >= AI_SEATS_PER_ROOM)
     return refused(

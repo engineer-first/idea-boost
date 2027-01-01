@@ -4,11 +4,13 @@ import { Pencil, Plus, Repeat } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Spinner } from "@/components/ui/spinner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import type { AiSeat } from "@/contracts/room-protocol";
 import {
   MemberAvatar,
   MemberSelection,
   NOTE_COLOR_NAMES,
 } from "@/features/room-members";
+import { aiSeatLabel } from "../logic/ai-seat-label";
 import type { Member } from "../logic/room-reducer";
 import type { RoomAvatarControls } from "../logic/use-room-avatar";
 import styles from "./lobby-members.module.css";
@@ -20,11 +22,12 @@ export type LobbyMembersProps = {
   disabled: boolean;
   nameDisabled?: boolean;
   onEditSelf?: () => void;
-  onSelectMember?: (userId: string) => void;
+  // 外す相手を選ぶ。人は userId、AI の席は seatId を渡す。
+  onSelectMember?: (targetId: string) => void;
   avatarChange?: RoomAvatarControls;
   avatarDescriptionId?: string;
-  // ルームに入った AI の席の数（ADR 0055）。人の後ろに AI として並べる。
-  aiSeatCount?: number;
+  // ルームに入った AI の席（ADR 0055）。人の後ろに AI として並べる。
+  aiSeats?: readonly AiSeat[];
   // 渡すと、最後に「自分の AI を入れる」空き席を置き、1 人でも 1 人＋AI でも始められると形で見せる。
   onInviteAi?: () => void;
 };
@@ -57,7 +60,7 @@ export function LobbyMembers({
   onSelectMember,
   avatarChange,
   avatarDescriptionId,
-  aiSeatCount = 0,
+  aiSeats = [],
   onInviteAi,
 }: LobbyMembersProps) {
   const locale = useLocale();
@@ -68,7 +71,7 @@ export function LobbyMembers({
   // 並べる席の数。AI の席と空き席も、人と同じ大きさの 1 席として数える。
   const extra = lobbyExtraSeats(
     members.length,
-    aiSeatCount,
+    aiSeats.length,
     onInviteAi !== undefined,
   );
   const seatCount = members.length + extra.aiSeats + (extra.invite ? 1 : 0);
@@ -219,23 +222,38 @@ export function LobbyMembers({
             </div>
           );
         })}
-        {Array.from({ length: extra.aiSeats }, (_, index) => (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: AI の席は名前も持ち主も配らないので、並びの位置で区別する
-            key={index}
-            className={styles.member}
-            data-testid="lobby-ai-seat"
-          >
-            <span
-              aria-hidden="true"
-              className={styles.aiSeat}
-              style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}
+        {aiSeats.slice(0, extra.aiSeats).map(({ seatId }, index) => {
+          const label = aiSeatLabel(t("aiSeat"), {
+            index,
+            count: aiSeats.length,
+          });
+          return (
+            <div
+              key={seatId}
+              className={styles.member}
+              data-testid="lobby-ai-seat"
             >
-              <span className={styles.aiSeatMark} />
-            </span>
-            <span className={styles.name}>{t("aiSeat")}</span>
-          </div>
-        ))}
+              <MemberSelection
+                name={label}
+                action="remove"
+                className={styles.peer}
+                disabled={disabled}
+                onSelect={
+                  onSelectMember ? () => onSelectMember(seatId) : undefined
+                }
+              >
+                <span
+                  aria-hidden="true"
+                  className={styles.aiSeat}
+                  style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}
+                >
+                  <span className={styles.aiSeatMark} />
+                </span>
+                <span className={styles.name}>{label}</span>
+              </MemberSelection>
+            </div>
+          );
+        })}
         {extra.invite ? (
           <div className={styles.member}>
             <button

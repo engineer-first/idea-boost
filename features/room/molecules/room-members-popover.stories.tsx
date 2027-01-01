@@ -21,7 +21,7 @@ const meta = {
     onOpenChange: () => {},
     hasTrigger: true,
     members,
-    aiSeatCount: 0,
+    aiSeats: [],
     currentUserId: "user-2",
     completedMemberIds: [],
     progress: INITIAL_PHASE_PROGRESS,
@@ -54,7 +54,14 @@ export const Opened: Story = {
   },
 };
 
-/** 投票で票を使い切った人に印が付き、自分の AI の席が数と一緒に出る。 */
+/** 投票で票を使い切った人に印が付き、自分の AI の席が数と一緒に出る。2 席あるときは番号で見分けて外せる。 */
 export const VotingWithAiSeats: Story = {
-  args: { open: true, aiSeatCount: 2, completedMemberIds: ["user-1"] },
+  args: {
+    open: true,
+    aiSeats: [
+      { seatId: "33333333-3333-4333-8333-333333333333" },
+      { seatId: "44444444-4444-4444-8444-444444444444" },
+    ],
+    completedMemberIds: ["user-1"],
+  },
 };

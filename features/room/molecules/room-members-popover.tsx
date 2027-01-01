@@ -11,13 +11,17 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Hint } from "@/components/ui/tooltip";
+import type { AiSeat } from "@/contracts/room-protocol";
 import {
   MemberAvatar,
   MemberColorChip,
   MemberSelection,
   NOTE_COLOR_NAMES,
 } from "@/features/room-members";
+import { aiSeatLabel } from "../logic/ai-seat-label";
 import type { Member, PhaseProgressState } from "../logic/room-reducer";
+
+import { AiSeatMark } from "./ai-seat-mark";
 
 export type RoomMembersPopoverProps = {
   open: boolean;
@@ -25,27 +29,28 @@ export type RoomMembersPopoverProps = {
   /** 参加者の顔を並べたボタンを出すか。出さないときは、ほかの入口から開いた一覧だけを同じ所に出す。 */
   hasTrigger: boolean;
   members: readonly Member[];
-  /** 自分の AI として入った席の数。名前も持ち主も出さず、人の数には入れない。 */
-  aiSeatCount: number;
+  /** 自分の AI として入った席。名前も持ち主も出さず、人の数には入れない。 */
+  aiSeats: readonly AiSeat[];
   currentUserId: string;
   /** 完了の印を付ける人（投票で票を使い切った人）。 */
   completedMemberIds: readonly string[];
   progress: PhaseProgressState;
   /** ボタンに並べる顔で、自分を先頭にするか。狭い幅でも自分を省かないため。操作中の状態では並びを変えない。 */
   selfFirst: boolean;
-  /** 一覧の人を押せないようにする。 */
+  /** 一覧の人と AI の席を押せないようにする。 */
   disabled: boolean;
   onEditSelf?: () => void;
-  onSelectMember?: (userId: string) => void;
+  /** 外す相手を選ぶ。人は userId、AI の席は seatId を渡す。 */
+  onSelectMember?: (targetId: string) => void;
 };
 
-/** 参加者の顔を並べたボタンと、押すと開く一覧。一覧から自分の名前を変え、ほかの人を外せる。 */
+/** 参加者の顔を並べたボタンと、押すと開く一覧。一覧から自分の名前を変え、ほかの人と AI の席を外せる。 */
 export function RoomMembersPopover({
   open,
   onOpenChange,
   hasTrigger,
   members,
-  aiSeatCount,
+  aiSeats,
   currentUserId,
   completedMemberIds,
   progress,
@@ -81,10 +86,10 @@ export function RoomMembersPopover({
             >
               {/* 「+2」も名前に含め、音声操作で見えている文字を言えば押せるようにする（人数は幅で変わる）。 */}
               <span className="sr-only">
-                {aiSeatCount > 0
+                {aiSeats.length > 0
                   ? t("participantsCountWithAi", {
                       count: members.length,
-                      ai: aiSeatCount,
+                      ai: aiSeats.length,
                     })
                   : t("participantsCount", { count: members.length })}
               </span>
@@ -143,16 +148,14 @@ export function RoomMembersPopover({
                     +{Math.max(0, members.length - 1)}
                   </span>
                 </span>
-                {aiSeatCount > 0 ? (
+                {aiSeats.length > 0 ? (
                   <span
                     data-testid="member-ai-seat-marks"
                     className="ml-1 inline-flex items-center max-[900px]:hidden"
                   >
-                    {Array.from({ length: aiSeatCount }, (_, index) => (
+                    {aiSeats.map(({ seatId }, index) => (
                       <AiSeatMark
-                        // 席は名前を持たないので並びの位置で区別する。
-                        // biome-ignore lint/suspicious/noArrayIndexKey: 席の印は数だけを表す
-                        key={index}
+                        key={seatId}
                         size={28}
                         className={index > 0 ? "-ml-2" : ""}
                       />
@@ -244,39 +247,39 @@ export function RoomMembersPopover({
               </MemberSelection>
             </li>
           ))}
-          {Array.from({ length: aiSeatCount }, (_, index) => (
-            <li
-              // biome-ignore lint/suspicious/noArrayIndexKey: 席は名前を持たず数だけを表す
-              key={index}
-              data-testid="ai-seat-row"
-              className="flex min-h-11 min-w-0 items-center gap-2 p-1"
-            >
-              <AiSeatMark size={32} />
-              <span className="min-w-0 flex-1 text-base">{t("aiSeat")}</span>
-            </li>
-          ))}
+          {aiSeats.map(({ seatId }, index) => {
+            const label = aiSeatLabel(t("aiSeat"), {
+              index,
+              count: aiSeats.length,
+            });
+            return (
+              <li
+                key={seatId}
+                data-testid="ai-seat-row"
+                className="flex min-w-0 items-center gap-2"
+              >
+                <MemberSelection
+                  name={label}
+                  action="remove"
+                  className="flex min-h-11 w-full min-w-0 items-center gap-2 p-1"
+                  disabled={disabled}
+                  onSelect={
+                    onSelectMember
+                      ? () => {
+                          onOpenChange(false);
+                          onSelectMember(seatId);
+                        }
+                      : undefined
+                  }
+                >
+                  <AiSeatMark size={32} />
+                  <span className="min-w-0 flex-1 text-base">{label}</span>
+                </MemberSelection>
+              </li>
+            );
+          })}
         </ul>
       </PopoverContent>
     </Popover>
-  );
-}
-
-// 自分の AI の席の印。付箋の AI の印（水色・右上の小さなひし形）と同じ形にそろえる。
-function AiSeatMark({
-  size,
-  className = "",
-}: {
-  size: 28 | 32;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="ai-seat-mark"
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full border-2 border-ai-seat bg-ai-seat-soft ring-2 ring-background ${className}`}
-      style={{ width: size, height: size }}
-    >
-      <span className="size-2 rotate-45 bg-ai-seat" />
-    </span>
   );
 }
