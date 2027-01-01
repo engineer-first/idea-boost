@@ -2,9 +2,8 @@
 
 import { RefreshCw, TextCursorInput, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { WordSwapPart } from "@/contracts/word-swaps";
 import { cn } from "@/lib/utils";
 import type { WordSwapsState } from "../logic/use-word-swaps";
 import type { WritingAidDraft } from "../logic/use-writing-aid-draft";
@@ -35,74 +34,34 @@ export function WordSwapAid({
   draft: WritingAidDraft;
 }) {
   const t = useTranslations("app.wordSwap");
-  const { problem, state, onOpen } = swaps;
   return (
     <WritingAid
       name={t("name")}
       icon={<TextCursorInput aria-hidden="true" />}
-      onOpen={onOpen}
+      onOpen={swaps.onOpen}
     >
-      {state?.status === "ready" ? (
-        <Swapper parts={state.parts} draft={draft} />
-      ) : (
-        <div className="flex flex-col gap-2.5">
-          <p className={SENTENCE}>{problem}</p>
-          {state?.status === "failed" ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <p role="status" className="text-sm">
-                {t("failed")}
-              </p>
-              {state.retryable ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-10 max-sm:h-11"
-                  onClick={onOpen}
-                >
-                  <RefreshCw aria-hidden="true" />
-                  {t("retry")}
-                </Button>
-              ) : null}
-            </div>
-          ) : (
-            <span
-              role="status"
-              aria-label={t("loading")}
-              className="inline-flex h-9 items-center gap-1"
-            >
-              {[0, 1, 2].map((dot) => (
-                <span
-                  key={dot}
-                  className={cn(
-                    styles.dot,
-                    "size-1.5 rounded-full bg-muted-foreground",
-                  )}
-                  style={{ animationDelay: `${dot * 150}ms` }}
-                />
-              ))}
-            </span>
-          )}
-        </div>
-      )}
+      <Swapper key={swaps.problem} swaps={swaps} draft={draft} />
     </WritingAid>
   );
 }
 
 function Swapper({
-  parts,
+  swaps: { problem, state, onOpen },
   draft,
 }: {
-  parts: readonly WordSwapPart[];
+  swaps: WordSwaps;
   draft: WritingAidDraft;
 }) {
   const t = useTranslations("app.wordSwap");
+  const sentenceRef = useRef<HTMLParagraphElement>(null);
   // 何番目の言葉に替えているか。0 は元の言葉。
   const [chosen, setChosen] = useState<Record<number, number>>({});
   const [last, setLast] = useState<"when" | "who" | "what" | null>(null);
   const changed = Object.values(chosen).some((index) => index > 0);
+  const parts = state?.status === "ready" ? state.parts : [{ text: problem }];
   return (
     <div className="flex flex-col gap-2.5">
-      <p className={SENTENCE}>
+      <p ref={sentenceRef} className={SENTENCE}>
         {parts.map((part, index) => {
           if ("text" in part)
             // biome-ignore lint/suspicious/noArrayIndexKey: 文の並びは変わらない。
@@ -137,6 +96,50 @@ function Swapper({
           );
         })}
       </p>
+      <div
+        className={cn("flex flex-wrap items-center gap-3", changed && "hidden")}
+      >
+        {/* 待つ・出せない・できたは、常にある 1 つの読み上げ枠の中身だけを替えて知らせる。 */}
+        <div role="status">
+          {state?.status === "ready" ? (
+            <p className="py-1 text-lg font-bold">{t("pick")}</p>
+          ) : state?.status === "failed" ? (
+            <p className="text-sm">{t("failed")}</p>
+          ) : (
+            <p className="flex h-9 items-center gap-1">
+              <span className="sr-only">{t("loading")}</span>
+              {[0, 1, 2].map((dot) => (
+                <span
+                  key={dot}
+                  aria-hidden="true"
+                  className={cn(
+                    styles.dot,
+                    "size-1.5 rounded-full bg-muted-foreground",
+                  )}
+                  style={{ animationDelay: `${dot * 150}ms` }}
+                />
+              ))}
+            </p>
+          )}
+        </div>
+        {state?.status === "failed" && state.retryable ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-10 max-sm:h-11"
+            onClick={(event) => {
+              // このボタンは消えるので、フォーカスを面に残す。
+              event.currentTarget
+                .closest("section")
+                ?.focus({ preventScroll: true });
+              onOpen();
+            }}
+          >
+            <RefreshCw aria-hidden="true" />
+            {t("retry")}
+          </Button>
+        ) : null}
+      </div>
       {changed && last !== null ? (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <WritingAidNote
@@ -152,15 +155,17 @@ function Swapper({
             onClick={() => {
               setChosen({});
               setLast(null);
+              // このボタンは消えるので、フォーカスを最初の言葉へ移す。
+              sentenceRef.current
+                ?.querySelector("button")
+                ?.focus({ preventScroll: true });
             }}
           >
             <Undo2 aria-hidden="true" />
             {t("reset")}
           </Button>
         </div>
-      ) : (
-        <h2 className="py-1 text-lg font-bold">{t("pick")}</h2>
-      )}
+      ) : null}
     </div>
   );
 }

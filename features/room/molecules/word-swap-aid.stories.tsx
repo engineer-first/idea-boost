@@ -65,3 +65,38 @@ export const Failed: Story = {
     },
   },
 };
+
+/** 言葉を替えた後。付箋の欄と「元の文」が並ぶ。長い課題・長い言葉の折り返しもここで見る。 */
+export const Changed: Story = {
+  args: {
+    swaps: {
+      problem,
+      onOpen: () => {},
+      state: {
+        status: "ready",
+        parts: [
+          { text: "発表の前の日になってから、\n" },
+          {
+            kind: "who",
+            words: [
+              "はじめて同じグループになった人たち",
+              "ひとりで準備を全部引き受けている人",
+              "先生",
+            ],
+          },
+          {
+            text: "が、だれがどこまで進めたのか分からず、同じ所を二人で作っていて、",
+          },
+          { kind: "what", words: ["作り直し", "連絡もれ", "資料さがし"] },
+          { text: "に時間がかかる" },
+        ],
+      },
+    },
+  },
+  play: async (context) => {
+    await meta.play(context);
+    await userEvent.click(
+      within(context.canvasElement).getByRole("button", { name: /^だれ/ }),
+    );
+  },
+};

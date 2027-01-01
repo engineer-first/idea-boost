@@ -34,7 +34,7 @@ type Harness = {
   replies: { userId: string; message: ServerMessage }[];
   // 新しく動き出した RoomDO と同じく、控えの無いサービスに替える。
   restart: () => void;
-  open: (userId?: string) => Promise<void>;
+  open: (userId?: string, allowed?: () => boolean) => Promise<void>;
 };
 
 async function setup(
@@ -62,14 +62,14 @@ async function setup(
       restart: () => {
         service = build();
       },
-      open: async (userId = A) => {
+      open: async (userId = A, allowed = () => true) => {
         service.open(
           {
             sql,
             userId,
             reply: (message: ServerMessage) =>
               replies.push({ userId, message }),
-            authorizeMutation: () => true,
+            authorizeMutation: allowed,
           } as unknown as HandlerCtx,
           { type: "word-swaps:open", requestId: REQUEST },
         );
@@ -188,6 +188,42 @@ describe("言葉をつまむ", () => {
     }
   });
 
+  it("待つ間に外された人・接続の認可を失った人には返さず、消したルームの言葉を書き戻さない", async () => {
+    let finish: (output: unknown) => void = () => {};
+    const generate: WordSwapGenerator = () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      });
+    await setup("word-swaps-gone", generate, async (h) => {
+      let allowed = true;
+      const opening = Promise.all([h.open(A), h.open(B, () => allowed)]);
+      h.sql.exec("DELETE FROM members WHERE user_id = ?1", A);
+      allowed = false;
+      h.sql.exec("DELETE FROM word_swaps");
+      finish(OUTPUT);
+      await opening;
+      expect(h.replies).toEqual([]);
+      expect(h.sql.exec("SELECT * FROM word_swaps").toArray()).toEqual([]);
+    });
+  });
+
+  it("残した言葉が読めないときは、残りの回数の中で作り直す", async () => {
+    const generate = making();
+    await setup("word-swaps-broken", generate, async (h) => {
+      for (const broken of ["{", "[]"]) {
+        await h.open();
+        h.sql.exec("UPDATE word_swaps SET parts_json = ?1", broken);
+      }
+      await h.open();
+      expect(generate).toHaveBeenCalledTimes(3);
+      expect(h.replies.map(({ message }) => message)).toEqual([
+        ready,
+        ready,
+        ready,
+      ]);
+    });
+  });
+
   it("参加者でない人・2-1 でないとき・AI を止めた環境では、AI に何も渡さない", async () => {
     const generate = making();
     await setup("word-swaps-denied", generate, async (h) => {
@@ -222,6 +258,24 @@ describe("AI の答えを課題の文に当てはめる", () => {
       expect(
         toWordSwapParts(PROBLEM, { slots: [...OUTPUT.slots, extra] }),
       ).toEqual(PARTS);
+  });
+
+  it("どこを指すか決まらない言葉・英単語の一部は選ばない", () => {
+    const swaps = ["family", "club", "class"];
+    expect(() =>
+      toWordSwapParts("学生食堂で学生が並ぶ", {
+        slots: [{ kind: "who", word: "学生", swaps }],
+      }),
+    ).toThrow();
+    expect(
+      toWordSwapParts("Our teammates forget the team rules", {
+        slots: [{ kind: "who", word: "team", swaps }],
+      }),
+    ).toEqual([
+      { text: "Our teammates forget the " },
+      { kind: "who", words: ["team", ...swaps] },
+      { text: " rules" },
+    ]);
   });
 
   it("使える言葉が 1 つも無ければ失敗にする", () => {

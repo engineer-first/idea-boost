@@ -7353,6 +7353,33 @@ describe("成果を残して成果の盤面へ移るとき", () => {
   });
 });
 
+describe("RoomBoard の言葉をつまむ", () => {
+  it("2-1 で開くと RoomDO に頼み、届いた言葉を出す", () => {
+    const { socket } = connectWithSnapshot([], {
+      phase: buildPhaseStep(1, 2),
+      carryovers: [buildCarryover({ phase: 1, content: "列が長い" })],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "言葉をつまむ" }));
+    const request = socket.sent
+      .map((data) => JSON.parse(data))
+      .find((message) => message.type === "word-swaps:open");
+    act(() =>
+      socket.simulateServerMessage({
+        type: "word-swaps:result",
+        requestId: request.requestId,
+        status: "ready",
+        parts: [
+          { kind: "what", words: ["列", "会計", "返却"] },
+          { text: "が長い" },
+        ],
+      }),
+    );
+    expect(
+      screen.getByRole("button", { name: "何「列」を入れ替える" }),
+    ).toBeVisible();
+  });
+});
+
 describe("成果を残したあとの AI", () => {
   beforeEach(() => {
     vi.stubGlobal(

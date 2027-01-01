@@ -77,7 +77,28 @@ export async function generateWordSwaps(
   return parseWorkersAiJson(result);
 }
 
-/** AI の答えを課題の文に当てはめる。文に無い言葉・重なる言葉・足りない入れ替えは捨て、1 つも残らなければ失敗にする。 */
+/** 文の中で言葉が始まる所。英単語の一部は数えず、1 か所に決まらなければ -1。 */
+function onlyStart(sentence: string, word: string): number {
+  const latin = /\p{Script=Latin}/u;
+  const joined = (left: string, right: string) =>
+    latin.test(left) && latin.test(right);
+  const starts: number[] = [];
+  for (
+    let at = word ? sentence.indexOf(word) : -1;
+    at >= 0;
+    at = sentence.indexOf(word, at + 1)
+  ) {
+    const end = at + word.length;
+    if (
+      !joined(sentence.charAt(at - 1), word.charAt(0)) &&
+      !joined(word.charAt(word.length - 1), sentence.charAt(end))
+    )
+      starts.push(at);
+  }
+  return starts.length === 1 ? starts[0] : -1;
+}
+
+/** AI の答えを課題の文に当てはめる。文に無い言葉・どこを指すか決まらない言葉・重なる言葉・足りない入れ替えは捨て、1 つも残らなければ失敗にする。 */
 export function toWordSwapParts(
   sentence: string,
   output: unknown,
@@ -88,7 +109,7 @@ export function toWordSwapParts(
     const words = [...new Set([word, ...swaps.map((swap) => swap.trim())])]
       .filter((value) => value !== "" && value.length <= WORD_SWAP_MAX_LENGTH)
       .slice(0, WORD_SWAPS_PER_WORD + 1);
-    const start = sentence.indexOf(word);
+    const start = onlyStart(sentence, word);
     if (
       start < 0 ||
       words[0] !== word ||
@@ -140,9 +161,13 @@ export class WordSwapService {
         problem,
       )
       .toArray()[0];
-    return row?.parts_json
-      ? WordSwapPartsSchema.parse(JSON.parse(row.parts_json))
-      : null;
+    if (!row?.parts_json) return null;
+    // 読めない行は「まだ無い」とみなす。画面が失敗のまま戻れなくなるのを防ぐ。
+    try {
+      return WordSwapPartsSchema.parse(JSON.parse(row.parts_json));
+    } catch {
+      return null;
+    }
   }
 
   private canAttempt(problem: string): boolean {
