@@ -95,23 +95,25 @@ export function usePhaseActions({
   const restartWriting = () => {
     if (isMemberRemovalPending() || pending) return;
     setPending(true);
-    send({
+    const sent = send({
       type: "phase:restart-writing",
       expectedPhase: phase,
       expectedRevision: phaseRevision,
     });
+    if (sent === false) setPending(false);
   };
   // 決選投票は予告の帯を通ってから戻る。予告が届くまで、入口と始めるボタンを押せなくする。
   const runoff = useCallback(
     (candidateNoteIds: string[]) => {
       if (isMemberRemovalPending() || pending) return;
       setPending(true);
-      send({
+      const sent = send({
         type: "phase:runoff",
         expectedPhase: phase,
         expectedRevision: phaseRevision,
         candidateNoteIds,
       });
+      if (sent === false) setPending(false);
     },
     [isMemberRemovalPending, pending, setPending, send, phase, phaseRevision],
   );
