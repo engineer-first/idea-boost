@@ -11,7 +11,8 @@ import { runInRoomDO } from "../test-helpers";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import { groupHandlers, listGroups, saveGroups } from "./groups";
 import type { HandlerCtx } from "./handler-context";
-import { MOVE_OPERATIONS_PER_MINUTE, moveHandlers } from "./move-operations";
+import { moveHandlers } from "./move-operations";
+import { MOVE_OPERATIONS_PER_MINUTE } from "./move-rules";
 import {
   expireMoveOperations,
   releaseConnectionMoves,

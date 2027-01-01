@@ -39,10 +39,10 @@ import {
 } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { isMember } from "./members";
-import { placeNotesAsMove, storedMoveResult } from "./move-operations";
 import { listSharedNotes } from "./notes";
 import { parseWorkersAiJson } from "./outcome-reflection";
 import { getPhase, getPhaseRevision } from "./phase-store";
+import { placeNotesAsMove, storedMoveResult } from "./place-notes";
 import { getTimerState } from "./timer";
 
 // 1ルーム・1つの分け方で AI を呼ぶ回数の上限。付箋を書き足して戻るたびに補っても届かない回数にする。
