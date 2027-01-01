@@ -8,6 +8,7 @@
 // スクリプトがエラーで検出する。
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -79,7 +80,74 @@ function escapeForTemplateLiteral(sql) {
     .replace(/\$\{/g, "\\${");
 }
 
-export function renderIndexFile(migrations) {
+// 適用記録の表。文は workers/room-do-migrations/apply.ts と同じ（違えば baseline.spec.ts が落ちる）。
+const SCHEMA_MIGRATIONS_SQL = `CREATE TABLE IF NOT EXISTS schema_migrations (
+         id TEXT PRIMARY KEY,
+         applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+       )`;
+
+const quoteName = (name) => `"${name.replaceAll('"', '""')}"`;
+
+// まだ何も無い RoomDO を、migration を順に流さずに作るための「出来上がりの形」。
+// 源泉は .sql のままで、全部を流した結果（テーブル・初期の行・索引・トリガー）をここで写し取る。
+// 順に流した RoomDO と同じ形になることは workers/room-do-migrations/baseline.spec.ts が確かめる。
+export function buildBaselineSql(migrations) {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(SCHEMA_MIGRATIONS_SQL);
+    for (const { sql } of migrations) db.exec(sql);
+    const objects = db
+      .prepare(
+        "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY rowid",
+      )
+      .all();
+    const tables = objects.filter(
+      ({ type, name }) => type === "table" && !name.startsWith("sqlite_"),
+    );
+    const rows = tables.flatMap(({ name }) => initialRows(db, name));
+    const counted = objects.some(({ name }) => name === "sqlite_sequence")
+      ? db.prepare("SELECT name FROM sqlite_sequence WHERE seq <> 0").all()
+      : [];
+    if (counted.length > 0) {
+      throw new Error(
+        `AUTOINCREMENT の表に初期の行を入れる migration は、出来上がりの形へ写せません: ${counted.map(({ name }) => name).join(", ")}`,
+      );
+    }
+    // 初期の行でトリガーを動かさないよう、行はトリガーより先に入れる。
+    const applied = migrations.map(({ timestamp }) => `('${timestamp}')`);
+    return [
+      ...tables.map(({ sql }) => sql),
+      ...rows,
+      ...(applied.length > 0
+        ? [`INSERT INTO schema_migrations (id) VALUES ${applied.join(",")}`]
+        : []),
+      ...objects.filter(({ type }) => type !== "table").map(({ sql }) => sql),
+    ]
+      .map((sql) => `${sql};`)
+      .join("\n");
+  } finally {
+    db.close();
+  }
+}
+
+function initialRows(db, table) {
+  const columns = db
+    .prepare(`PRAGMA table_info(${quoteName(table)})`)
+    .all()
+    .map(({ name }) => quoteName(name));
+  const values = columns
+    .map((column) => `quote(${column})`)
+    .join(" || ',' || ");
+  return db
+    .prepare(`SELECT ${values} AS row FROM ${quoteName(table)}`)
+    .all()
+    .map(
+      ({ row }) =>
+        `INSERT INTO ${quoteName(table)} (${columns.join(",")}) VALUES (${row})`,
+    );
+}
+
+export function renderIndexFile(migrations, baselineSql = "") {
   const header = `// このファイルは generate-room-do-migrations.mjs による自動生成です。
 // gitignore 済みの生成物なので、コミットされません。手で編集しないでください
 // （npm ci / test:workers / dev:api などの実行時に上書きされます）。
@@ -100,7 +168,7 @@ export function renderIndexFile(migrations) {
 // 変えても再実行されず、DO 間でスキーマが黙って分岐する）。未マージの
 // 自分の .sql は自由に編集してよい。内容を変えるときはファイル名の秒
 // （= ID）もずらすと、適用済みのローカル DO が fail-closed で落ちて気づける。
-import type { RoomDoMigration } from "./apply";
+import type { RoomDoBaseline, RoomDoMigration } from "./apply";
 `;
 
   const body = migrations
@@ -115,12 +183,22 @@ import type { RoomDoMigration } from "./apply";
       ? `export const ROOM_DO_MIGRATIONS: readonly RoomDoMigration[] = [\n${body}\n];\n`
       : "export const ROOM_DO_MIGRATIONS: readonly RoomDoMigration[] = [];\n";
 
-  return `${header}\n${arrayBlock}\nexport { LEGACY_ROOM_DO_MIGRATION_IDS, migrateRoomStorage } from "./apply";\n`;
+  const baselineBlock = `// 上の migration をすべて流した結果。まだ何も無い RoomDO だけが使う（./apply.ts）。
+export const ROOM_DO_BASELINE: RoomDoBaseline = {
+  ids: ROOM_DO_MIGRATIONS.map(({ id }) => id),
+  sql: \`${escapeForTemplateLiteral(baselineSql)}\`,
+};
+`;
+
+  return `${header}\n${arrayBlock}\n${baselineBlock}\nexport { LEGACY_ROOM_DO_MIGRATION_IDS, migrateRoomStorage } from "./apply";\n`;
 }
 
 function main() {
   const migrations = collectMigrations({ readdirSync, readFileSync });
-  writeFileSync(OUTPUT_FILE, renderIndexFile(migrations));
+  writeFileSync(
+    OUTPUT_FILE,
+    renderIndexFile(migrations, buildBaselineSql(migrations)),
+  );
   console.log(
     `Generated ${OUTPUT_FILE} from ${migrations.length} migration(s).`,
   );

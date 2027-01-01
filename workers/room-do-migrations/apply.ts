@@ -24,6 +24,13 @@ export type RoomDoMigration = {
   readonly sql: string;
 };
 
+// 全部の migration を流した結果。まだ何も無いルームを、順に流さずに 1 回で作る
+// （110 本を流すと、ルームを作るたびに 0.1 秒ほど待たせるため）。
+export type RoomDoBaseline = {
+  readonly ids: readonly string[];
+  readonly sql: string;
+};
+
 // schema_version 方式で公開済みだった配列の順序。現在の timestamp ソート済み
 // 配列から導出すると、古いIDが後から割り込んだ際に旧版番号の意味が変わるため、
 // ID方式への変換が完了するまで不変の対応表として保持する。
@@ -41,8 +48,17 @@ export function migrateRoomStorage(
   storage: DurableObjectStorage,
   migrations: readonly RoomDoMigration[],
   legacyMigrationIds: readonly string[],
+  baseline?: RoomDoBaseline,
 ): void {
   storage.transactionSync(() => {
+    // 表が 1 つでもある（使われている）ルームは、必ず下の順に流す道を通す。
+    if (
+      baseline &&
+      isSameIds(baseline.ids, migrations) &&
+      isEmptyStorage(storage)
+    )
+      storage.sql.exec(baseline.sql);
+
     storage.sql.exec(
       `CREATE TABLE IF NOT EXISTS schema_migrations (
          id TEXT PRIMARY KEY,
@@ -76,6 +92,30 @@ export function migrateRoomStorage(
       storage.sql.exec("INSERT INTO schema_migrations (id) VALUES (?1)", id);
     }
   });
+}
+
+function isSameIds(
+  ids: readonly string[],
+  migrations: readonly RoomDoMigration[],
+): boolean {
+  return (
+    ids.length === migrations.length &&
+    ids.every((id, index) => id === migrations[index]?.id)
+  );
+}
+
+// _cf_ は DO ランタイム、sqlite_ は SQLite 自身の表。
+function isEmptyStorage(storage: DurableObjectStorage): boolean {
+  return (
+    storage.sql
+      .exec(
+        `SELECT 1 FROM sqlite_master
+         WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
+           AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'
+         LIMIT 1`,
+      )
+      .toArray().length === 0
+  );
 }
 
 // 旧・件数方式（schema_version に適用済み件数を記録）からの片道変換。

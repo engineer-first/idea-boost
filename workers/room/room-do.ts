@@ -145,6 +145,7 @@ import {
 import {
   LEGACY_ROOM_DO_MIGRATION_IDS,
   migrateRoomStorage,
+  ROOM_DO_BASELINE,
   ROOM_DO_MIGRATIONS,
 } from "../room-do-migrations";
 import { filterVisible, projectNoteForViewer } from "../visibility";
@@ -642,6 +643,7 @@ export class RoomDO extends DurableObject {
         this.ctx.storage,
         ROOM_DO_MIGRATIONS,
         LEGACY_ROOM_DO_MIGRATION_IDS,
+        ROOM_DO_BASELINE,
       );
       // 環境の保存期間（OUTCOME_RETENTION_DAYS）を、期限の計算に使う表へ写す。
       syncRetentionFromEnv(this.sql, env);

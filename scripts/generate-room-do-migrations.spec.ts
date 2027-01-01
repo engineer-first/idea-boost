@@ -3,6 +3,7 @@
 // パース・並び替え・重複検出・出力レンダリングをそれぞれ検証する。
 import { describe, expect, it } from "vitest";
 import {
+  buildBaselineSql,
   collectMigrations,
   parseMigrationFileName,
   renderIndexFile,
@@ -148,5 +149,38 @@ describe("renderIndexFile", () => {
     // 凍結の境界は「マージ済みか」。未マージの自分の .sql は編集してよい。
     expect(output).toContain("マージ済みの .sql は変更・削除せず");
     expect(output).toContain("未マージ");
+  });
+});
+
+describe("buildBaselineSql", () => {
+  it("書き換えた後の表と残った行だけを、行 → 索引・トリガーの順に写す", () => {
+    const sql = buildBaselineSql([
+      {
+        timestamp: "20260101000001",
+        sql: "CREATE TABLE old (id INTEGER); INSERT INTO old VALUES (1);",
+      },
+      {
+        timestamp: "20260101000002",
+        sql: `CREATE TABLE t (id INTEGER, note TEXT); INSERT INTO t VALUES (1, 'it''s');
+          CREATE INDEX t_id ON t (id); DROP TABLE old;`,
+      },
+    ]);
+    expect(sql).not.toContain("old");
+    expect(sql).toContain("('20260101000001'),('20260101000002')");
+    expect(sql).toContain(`VALUES (1,'it''s');`);
+    expect(sql.indexOf("CREATE INDEX t_id")).toBeGreaterThan(
+      sql.indexOf("INSERT INTO"),
+    );
+  });
+
+  it("自動採番の表に初期の行を入れる migration は、写せないと知らせて止まる", () => {
+    expect(() =>
+      buildBaselineSql([
+        {
+          timestamp: "20260101000001",
+          sql: "CREATE TABLE t (id INTEGER PRIMARY KEY AUTOINCREMENT, v INTEGER); INSERT INTO t (v) VALUES (1);",
+        },
+      ]),
+    ).toThrow(/AUTOINCREMENT/);
   });
 });
