@@ -64,7 +64,6 @@ import {
 } from "@/features/notes";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { withDemoLinkMark } from "@/lib/analytics/demo-session";
-import { consumeCheckInReturn } from "@/lib/room-client/check-in-return-storage";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import {
   clearRoomWriting,
@@ -125,6 +124,7 @@ import {
 import { useMindMapStart } from "../logic/use-mind-map-start";
 import { useNearNoteSearch } from "../logic/use-near-note-search";
 import { useNextPath } from "../logic/use-next-path";
+import { useOutcomeBoardDialogs } from "../logic/use-outcome-board-dialogs";
 import { useOutcomeBoardOpening } from "../logic/use-outcome-board-opening";
 import { useOutcomeBreak } from "../logic/use-outcome-break";
 import { usePendingPositions } from "../logic/use-pending-values";
@@ -145,7 +145,6 @@ import { useSoloDemo } from "../logic/use-solo-demo";
 import { useSoloDemoTurn } from "../logic/use-solo-demo-turn";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
 import { useTouchScreens } from "../logic/use-touch-screens";
-import { useTrailGather } from "../logic/use-trail-gather";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { useWordSwaps } from "../logic/use-word-swaps";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
@@ -169,10 +168,7 @@ import { DemoBoardFrame } from "../molecules/demo-board-frame";
 import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
 import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
 import { FreePresentationStatus } from "../molecules/free-presentation-status";
-import { OutcomeBreakDialog } from "../molecules/outcome-break-dialog";
-import { OutcomeExportDialog } from "../molecules/outcome-export-dialog";
 import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
-import { OutcomeToolsDialog } from "../molecules/outcome-tools-dialog";
 import { PrdCardTool } from "../molecules/prd-card-tool";
 import { StepGuideAutoOpenContext } from "../molecules/skipped-steps-context";
 import { SoloDemoTryBar } from "../molecules/solo-demo-try-bar";
@@ -182,8 +178,8 @@ import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
 import { BoardMinimap } from "../organisms/board-minimap";
 import { RoomBoardView } from "../templates/room-board-view";
 import { ContinuationPrd, usePreloadContinuationPrd } from "./continuation-prd";
+import { OutcomeBoardDialogs } from "./outcome-board-dialogs";
 import { OutcomeFollowThrough } from "./outcome-follow-through";
-import { OutcomeHistoryRequestProvider } from "./outcome-history-request";
 import { OutcomeMockup } from "./outcome-mockup";
 import { OutcomeReflection } from "./outcome-reflection";
 import {
@@ -1090,8 +1086,6 @@ export function RoomBoard({
       ),
     [askCards],
   );
-  // 続きのキャンバスから、元の成果の検討の経緯を全面に重ねて開く。
-  const [historyOpen, setHistoryOpen] = useState(false);
   const continuationOutcome = useContinuationOutcome({
     originRoomId: continuationOrigin,
     continuation: roomState.continuation,
@@ -1107,7 +1101,6 @@ export function RoomBoard({
     onSelect: (item, add, keyboard) =>
       outcomeSelectRef.current?.onSelect(item, add, keyboard),
   });
-  const historyScenes = continuationOutcome.completed?.scenes;
   // 付箋・画面・PRD とまとめマップ・次に試すことの札を、AI のカードと一緒に選んで頼む。
   const graphSelectionRef = useRef<ContinuationGraph["selection"]>({
     selected: [],
@@ -1508,59 +1501,13 @@ export function RoomBoard({
       ),
     [boardImages.images, boardImageTexts, investmentResult],
   );
-  const [exportOpen, setExportOpen] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
-  // カレンダーの予定から成果へ戻ってきたら（成果の URL の印をこのタブが預かる）、次の一歩の欄を開いて迎える。
-  const [checkInReturned, setCheckInReturned] = useState(false);
-  const toolsAvailable = Boolean(
-    continuationOrigin && continuationOutcome.outcome,
-  );
-  useEffect(() => {
-    if (!continuationOrigin || !toolsAvailable) return;
-    if (!consumeCheckInReturn(continuationOrigin)) return;
-    setCheckInReturned(true);
-    setToolsOpen(true);
-  }, [continuationOrigin, toolsAvailable]);
-  const [breakOpen, setBreakOpen] = useState(false);
-  const breakShownRef = useRef(false);
-  const { seen: breakSeen, markSeen: markBreakSeen } = outcomeBreak;
-  const breakConnected = connectionStatus === "open";
-  // 成果の盤面に寄った後に出す（決定の直後には出さない）。出したら本人の分として覚えてもらう。
-  // 切れていて送れなかったら、閉じた後でもつながり直したときに送り直す（出し直しはしない）。
-  useEffect(() => {
-    if (
-      breakSeen !== false ||
-      !breakConnected ||
-      !outcomeSettled ||
-      !continuationOutcome.outcome ||
-      roomState.phase.kind !== "free"
-    )
-      return;
-    if (!breakShownRef.current) {
-      breakShownRef.current = true;
-      setBreakOpen(true);
-    }
-    markBreakSeen();
-  }, [
-    breakSeen,
-    breakConnected,
+  const outcomeDialogs = useOutcomeBoardDialogs({
+    originRoomId: continuationOrigin,
+    outcome: continuationOutcome.outcome,
     outcomeSettled,
-    continuationOutcome.outcome,
-    roomState.phase.kind,
-    markBreakSeen,
-  ]);
-  // 「一区切り！」が見えているか。次の一歩と検証の道具（チェックインの戻りなど）を開いている間は重ねず、閉じてから出す。
-  const breakVisible =
-    breakOpen && !toolsOpen && continuationOutcome.outcome !== null;
-  const trailGathered = useTrailGather({
-    expected:
-      breakSeen === false &&
-      breakConnected &&
-      !toolsOpen &&
-      continuationOrigin !== null &&
-      (!outcomeSettled || continuationOutcome.outcome !== null) &&
-      roomState.phase.kind === "free",
-    open: breakVisible,
+    outcomeBreak,
+    isFreeBoard: freeBoardPhase,
+    connected: connectionStatus === "open",
   });
   const boardNoteList = notes.notes;
   const boardMapItems = useMemo(
@@ -1596,7 +1543,7 @@ export function RoomBoard({
     images: boardImages,
     hasMockup: mockupRects.length > 0,
     getObstacles: boardImageObstacles,
-    onTake: () => setExportOpen(true),
+    onTake: () => outcomeDialogs.setExportOpen(true),
     onPrd: prd.start,
   });
   const { emptyArea } = nextPath;
@@ -1632,13 +1579,17 @@ export function RoomBoard({
               <>
                 <OutcomeRim
                   bounds={outcomeRim}
-                  onOpenExport={() => setExportOpen(true)}
+                  onOpenExport={() => outcomeDialogs.setExportOpen(true)}
                   onOpenTools={
-                    continuationOrigin ? () => setToolsOpen(true) : undefined
+                    continuationOrigin
+                      ? () => outcomeDialogs.setToolsOpen(true)
+                      : undefined
                   }
                   copyMarkdown={continuationOutcome.texts.map ?? undefined}
                   onOpenHistory={
-                    outcomeHistory ? () => setHistoryOpen(true) : undefined
+                    outcomeHistory
+                      ? () => outcomeDialogs.setHistoryOpen(true)
+                      : undefined
                   }
                 />
                 <div ref={setGraphEdgeHost} />
@@ -1931,7 +1882,10 @@ export function RoomBoard({
             />
           ) : null}
           {demoTheme ? soloDemo ? <SoloDemoTryBar /> : <DemoAgainBar /> : null}
-          <div className="min-h-0 flex-1" data-trail-gathered={trailGathered}>
+          <div
+            className="min-h-0 flex-1"
+            data-trail-gathered={outcomeDialogs.trailGathered}
+          >
             <RoomBoardView
               outcomeFollowThrough={
                 roomState.outcomePublished ? (
@@ -2384,66 +2338,20 @@ export function RoomBoard({
         htmlWidth={openImage ? boardHtmlWidths[openImage.id] : undefined}
         onClose={() => setOpenImageId(null)}
       />
-      {continuationOutcome.outcome ? (
-        <OutcomeExportDialog
-          outcome={continuationOutcome.outcome}
-          nextSteps={continuationOutcome.steps}
-          open={exportOpen}
-          onOpenChange={setExportOpen}
-          // 「一区切り！」の 1 枚から開くとそのボタンは消えているので、盤面の同じ札へ戻す。
-          returnFocusTo={() =>
-            boardScrollerRef.current?.querySelector<HTMLElement>(
-              '[data-next-path="take"]',
-            ) ?? null
-          }
-        />
-      ) : null}
-      {/* 元の成果を読めた（見られる人だった）ときだけ。中身の読み書きの可否はサーバーが元の成果で確かめる。 */}
-      {continuationOrigin && continuationOutcome.outcome ? (
-        <OutcomeToolsDialog open={toolsOpen} onOpenChange={setToolsOpen}>
-          <OutcomeFollowThrough
-            key={`follow-through-${continuationOrigin}`}
-            roomId={continuationOrigin}
-            onStepsChange={continuationOutcome.replaceSteps}
-            returned={checkInReturned}
-            open={toolsOpen}
-          />
-          {aiFeatures ? (
-            <OutcomeReflection
-              key={`reflection-${continuationOrigin}`}
-              roomId={continuationOrigin}
-            />
-          ) : null}
-        </OutcomeToolsDialog>
-      ) : null}
-      {continuationOutcome.outcome ? (
-        <OutcomeBreakDialog
-          open={breakVisible}
-          idea={continuationOutcome.outcome.idea}
-          started={{
-            mockup: mockupRects.length > 0,
-            prd: prdCardBounds !== null,
-          }}
-          disabled={!breakConnected}
-          onSelect={(key) => {
-            setBreakOpen(false);
-            nextPath.select(key);
-          }}
-          onClose={() => setBreakOpen(false)}
-        />
-      ) : null}
-      {outcomeHistory && continuationOrigin && historyScenes ? (
-        <OutcomeHistoryRequestProvider
-          value={{
-            roomId: continuationOrigin,
-            scenes: historyScenes,
-            open: historyOpen,
-            onOpenChange: setHistoryOpen,
-          }}
-        >
-          {outcomeHistory}
-        </OutcomeHistoryRequestProvider>
-      ) : null}
+      <OutcomeBoardDialogs
+        dialogs={outcomeDialogs}
+        originRoomId={continuationOrigin}
+        continuationOutcome={continuationOutcome}
+        aiFeatures={aiFeatures}
+        connected={connectionStatus === "open"}
+        started={{
+          mockup: mockupRects.length > 0,
+          prd: prdCardBounds !== null,
+        }}
+        history={outcomeHistory}
+        boardScrollerRef={boardScrollerRef}
+        onSelectPath={nextPath.select}
+      />
       {decidedCard ? (
         <LazyDecidedCardShow
           idea={decidedCard.idea}
