@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { ReactNode } from "react";
 import { fn } from "storybook/test";
-import { ExcludeStampTarget, RunoffPickTarget } from "./note-stamp-target";
+import {
+  AdoptTarget,
+  ExcludeStampTarget,
+  RunoffPickTarget,
+} from "./note-stamp-target";
 
 // 付箋の代わりの箱。当たり判定は付箋の上に重ねる前提なので、同じ大きさの箱に重ねて見せる。
 function NoteBox({ children }: { children: ReactNode }) {
@@ -56,6 +60,16 @@ export const Unpicked: Story = {
       label="付箋の本文"
       disabled={false}
       onToggle={fn()}
+    />
+  ),
+};
+// 決定のはんこは付箋が描くので、ここでは見えない当たり判定だけになる。
+export const Adopt: Story = {
+  render: () => (
+    <AdoptTarget
+      label="採用する付箋: 付箋の本文"
+      hidesCursor={false}
+      onClick={fn()}
     />
   ),
 };
