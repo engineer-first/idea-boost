@@ -8,7 +8,6 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -45,6 +44,11 @@ import {
 } from "../logic/room-reducer";
 import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
 import { getStepTimerDurationMs } from "../logic/step-minutes";
+import { useAutoTimerStart } from "../logic/use-auto-timer-start";
+import {
+  useBoardHeaderOffsets,
+  useSharingAnnouncementPlacement,
+} from "../logic/use-board-header-layout";
 import { usePhoneStepBarBottom } from "../logic/use-phone-top-row";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import { useRoomTimerSounds } from "../logic/use-room-timer-sounds";
@@ -300,83 +304,13 @@ export function RoomBoardHeader({
     isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
   const freeBoardRoom = useFreeBoardRoom();
   const usesIdeaMapViewport = isIdeaMapViewportStep(phase, freeBoardRoom);
-  useEffect(() => {
-    const area = controlsAreaRef.current;
-    const header = area?.closest<HTMLElement>(
-      '[data-testid="board-header-row"]',
-    );
-    const board = header?.closest<HTMLElement>(
-      '[data-testid="room-board-view-root"]',
-    );
-    if (!area || !header) return;
-    function updateBoardLayoutOffsets(): void {
-      const notice =
-        connectionStatus === "open" && !failureNotice
-          ? null
-          : area?.querySelector<HTMLElement>(
-              '[data-testid="board-connection-status"],[data-testid="board-failure-notice"]',
-            );
-      if (!header) return;
-      const bottom = notice
-        ? notice.getBoundingClientRect().bottom -
-          header.getBoundingClientRect().top +
-          8
-        : 0;
-      header.style.setProperty("--board-connection-guide-top", `${bottom}px`);
-      // 付箋一覧にも案内の実寸を予約し、一覧の上端やスクロールを覆わない。
-      const dockTop =
-        notice && board
-          ? notice.getBoundingClientRect().bottom -
-            board.getBoundingClientRect().top +
-            8
-          : 0;
-      board?.style.setProperty(
-        "--board-connection-notice-bottom",
-        `${dockTop}px`,
-      );
-      const location = header.querySelector<HTMLElement>(
-        '[data-testid="board-location-card"]',
-      );
-      if (location) {
-        header.style.setProperty(
-          "--board-location-top",
-          `${location.getBoundingClientRect().top}px`,
-        );
-        // 一覧はスロットの上に展開するため、周辺配置には常設部分の高さだけを使う。
-        header.style.setProperty(
-          "--board-location-height",
-          `${location.parentElement?.getBoundingClientRect().height ?? 80}px`,
-        );
-      }
-    }
-    updateBoardLayoutOffsets();
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(updateBoardLayoutOffsets);
-    observer?.observe(area);
-    const location = header.querySelector<HTMLElement>(
-      '[data-testid="board-location-card"]',
-    );
-    if (location?.parentElement) observer?.observe(location.parentElement);
-    window.addEventListener("resize", updateBoardLayoutOffsets);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", updateBoardLayoutOffsets);
-      header.style.removeProperty("--board-connection-guide-top");
-      header.style.removeProperty("--board-location-top");
-      header.style.removeProperty("--board-location-height");
-      board?.style.removeProperty("--board-connection-notice-bottom");
-    };
-  }, [connectionStatus, failureNotice]);
+  useBoardHeaderOffsets(controlsAreaRef, connectionStatus, failureNotice);
   const activeSharing = isSharingStep(phase) ? sharing : null;
   const transitioning = activeSharing?.startsAt != null;
   const presenter =
     activeSharing?.currentIndex != null
       ? activeSharing.order[activeSharing.currentIndex]
       : null;
-  const canStartSharing =
-    presenter !== null || activeSharing?.status === "ready";
   const canAdvanceSharing = presenter !== null;
   const isLastPresenter =
     activeSharing?.status === "active" &&
@@ -468,81 +402,31 @@ export function RoomBoardHeader({
   // 紹介・案内は種類から引く（並べ替えたルームで、位置の別の種類の紹介を出さない）。
   const guidePhaseKey =
     phase.kind === "step" ? defaultStepKeyOf(phase) : "lobby";
-  const automaticStarterId = progress.connectedUserIds
-    .filter((id) => members.some((member) => member.userId === id))
-    .sort()[0];
-  const isAutomaticStarter = automaticStarterId === currentUserId;
-  const [readyGuidePhaseKey, setReadyGuidePhaseKey] = useState<string | null>(
-    null,
-  );
-  const requestedTimerStart = useRef<string | null>(null);
-  // 最初のステップ（1-1、アイデアから始めた部屋は 3-1）は、案内を閉じてからタイマーを始める。
   const startPhase = useBoardStartPhase();
-  const handleGuidePhaseReady = useCallback(
-    (readyPhaseKey: string) => {
-      if (readyPhaseKey === guidePhaseKey) setReadyGuidePhaseKey(readyPhaseKey);
-    },
-    [guidePhaseKey],
-  );
-  useEffect(() => {
-    if (isDisconnected) {
-      requestedTimerStart.current = null;
-      return;
-    }
-    if (
-      (isPhaseStep(phase, startPhase, 1) &&
-        readyGuidePhaseKey !== guidePhaseKey) ||
-      phase.kind !== "step" ||
-      !isAutomaticStarter ||
-      isRemovingMember ||
-      isNextPhasePending ||
-      outcomePublished ||
-      timer.status !== "idle"
-    )
-      return;
-    const startKey = `${inviteCode}:${currentUserId}:${phaseRevision}:${guidePhaseKey}:${activeSharing?.revision ?? ""}`;
-    if (requestedTimerStart.current === startKey) return;
-    if (isSharingStep(phase)) {
-      if (
-        activeSharing?.status === "ready" &&
-        !transitioning &&
-        onSharingStart
-      ) {
-        requestedTimerStart.current = startKey;
-        onSharingStart(sharingDuration);
-      }
-      return;
-    }
-    requestedTimerStart.current = startKey;
-    onTimerStart(getStepTimerDurationMs(phase, stepMinutes));
-  }, [
-    guidePhaseKey,
+  const markGuideRead = useAutoTimerStart({
+    roomKey: inviteCode,
     phase,
-    isAutomaticStarter,
-    readyGuidePhaseKey,
-    inviteCode,
-    currentUserId,
     phaseRevision,
-    isDisconnected,
-    isRemovingMember,
-    isNextPhasePending,
-    outcomePublished,
-    timer.status,
-    activeSharing,
-    transitioning,
-    onSharingStart,
-    sharingDuration,
-    onTimerStart,
-    stepMinutes,
+    guidePhaseKey,
     startPhase,
-  ]);
+    members,
+    connectedUserIds: progress.connectedUserIds,
+    currentUserId,
+    isDisconnected,
+    blocked: isRemovingMember || isNextPhasePending || outcomePublished,
+    timerIdle: timer.status === "idle",
+    stepMinutes,
+    sharing: activeSharing,
+    onTimerStart,
+    onSharingStart,
+  });
   const stepGuideRef = useRef<StepGuideController>(null);
   const trailGuideTriggerRef = useRef<HTMLButtonElement>(null);
   const phoneHintButtonRef = useRef<HTMLButtonElement>(null);
   const handleInitialOnboardingReady = useCallback(() => {
-    handleGuidePhaseReady(`${startPhase}-1`);
+    markGuideRead();
     onStepGuideSettled?.(guidePhaseKey);
-  }, [handleGuidePhaseReady, startPhase, onStepGuideSettled, guidePhaseKey]);
+  }, [markGuideRead, onStepGuideSettled, guidePhaseKey]);
   const isPhaseOnePrivateNoteEntry = isPhaseStep(phase, startPhase, 1);
   const isPhaseThreePrivateNoteEntry = isPhaseStep(phase, 3, 1);
   const isFinalStep = finalStep ?? isPhaseStep(phase, 3, 5);
@@ -697,74 +581,13 @@ export function RoomBoardHeader({
       </Button>
     );
   useToasterCardLook();
-  // 広い画面の発表者の案内は中央のステップの部品の真下に置き、左の列（決定事項・ヒント・左上の
-  // ヒントくん）にかかるときは右へずらす（#1680）。案内と左の列はどちらもこの見出しが持つので、ここで測る。
   const announcedPresenterId =
     activeSharing?.status === "active" ? (presenter?.userId ?? null) : null;
-  useLayoutEffect(() => {
-    const header = controlsAreaRef.current?.closest<HTMLElement>(
-      '[data-testid="board-header-row"]',
-    );
-    if (!header || !isWideBoard || announcedPresenterId === null) return;
-    const place = () => {
-      const announcement = header.querySelector<HTMLElement>(
-        '[data-testid="sharing-current-presenter"]',
-      );
-      const column = header.querySelector<HTMLElement>(
-        '[data-testid="board-context-column"]',
-      );
-      const bar = header.querySelector<HTMLElement>(
-        '[data-testid="board-step-bar"]',
-      );
-      if (!announcement || !column || !bar) return;
-      const headerBounds = header.getBoundingClientRect();
-      const barBounds = bar.getBoundingClientRect();
-      const minCenter =
-        column.getBoundingClientRect().right -
-        headerBounds.left +
-        12 +
-        announcement.offsetWidth / 2;
-      // 右のマイ付箋の欄にはかけない。左右どちらにも余地が無いときは右の欄を優先して避ける。
-      const dock = header
-        .closest<HTMLElement>('[data-testid="room-board-view-root"]')
-        ?.querySelector<HTMLElement>('[data-testid="private-notes-dock"]');
-      const dockBounds =
-        dock && dock.getClientRects().length > 0
-          ? dock.getBoundingClientRect()
-          : undefined;
-      const maxCenter = dockBounds
-        ? dockBounds.left -
-          headerBounds.left -
-          12 -
-          announcement.offsetWidth / 2
-        : Number.POSITIVE_INFINITY;
-      header.style.setProperty(
-        "--board-sharing-announcement-center",
-        `${Math.min(Math.max(barBounds.left - headerBounds.left + barBounds.width / 2, minCenter), maxCenter)}px`,
-      );
-    };
-    place();
-    const observer =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
-    observer?.observe(header);
-    // 案内の幅は、文字が遅れて届くと案内だけが広がる。案内とマイ付箋の欄の大きさが変わったときも
-    // 置き直さないと、広がった案内が欄に重なったまま残る。
-    for (const selector of [
-      '[data-testid="board-step-bar"]',
-      '[data-testid="sharing-current-presenter"]',
-    ]) {
-      const element = header.querySelector<HTMLElement>(selector);
-      if (element) observer?.observe(element);
-    }
-    const dock = header
-      .closest<HTMLElement>('[data-testid="room-board-view-root"]')
-      ?.querySelector<HTMLElement>('[data-testid="private-notes-dock"]');
-    if (dock) observer?.observe(dock);
-    return () => {
-      observer?.disconnect();
-      header.style.removeProperty("--board-sharing-announcement-center");
-    };
-  }, [isWideBoard, announcedPresenterId]);
+  useSharingAnnouncementPlacement(
+    controlsAreaRef,
+    isWideBoard,
+    announcedPresenterId,
+  );
   // 共有の「次の人へ」。発表の順番の部品なので、案内が見える幅では「あなたの順番です」の中に
   // まとめ、発表者本人にだけ出す（2026-12-04 のオーナーの指摘）。案内が隠れるスマホ縦は、
   // 右上の操作欄で発表者と順番の表示の隣に置く。
@@ -1215,7 +1038,7 @@ export function RoomBoardHeader({
               />
             )}
 
-            {activeSharing?.status === "ready" && canStartSharing ? (
+            {activeSharing?.status === "ready" ? (
               <Button
                 className="text-sm h-10 shrink-0"
                 disabled={isDisconnected || isRemovingMember}
