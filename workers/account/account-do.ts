@@ -43,6 +43,7 @@ import {
 } from "../lib/room-creation";
 import type { PreviewRoomDO } from "../room/preview-room-do";
 import { AiConnections, type AiConnectionView } from "./ai-connections";
+import { ParticipationIndex } from "./participation-index";
 
 type Operation = {
   userId: string;
@@ -118,12 +119,6 @@ function participationUnavailable(): ParticipationResult {
     error: "参加状況を確認できません。もう一度お試しください。",
   };
 }
-/**
- * 参加の索引（#652）が本番に入った後の日時（D1 の created_at と同じ UTC 表記）。
- * 本番への反映は 2026-10-15 08:58Z。それ以降の在籍はすべて AccountDO を通って索引に載る。
- */
-const PARTICIPATION_INDEX_STARTED_AT = "2026-10-16 00:00:00";
-
 // 作成と並べて張った接続を、作成が終わるまで待たせる上限。過ぎたら画面は今までどおり張り直す。
 const CREATION_WAIT_MS = 5_000;
 
@@ -137,116 +132,18 @@ export class AccountDO extends DurableObject<Env> {
   >();
   private lastCreation: { requestId: string; roomId: string } | undefined;
   private readonly ai: AiConnections;
+  private readonly index: ParticipationIndex;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.ai = new AiConnections(ctx.storage);
+    this.index = new ParticipationIndex(ctx, env, (roomId) =>
+      this.stub(roomId),
+    );
   }
 
   private stub(roomId: string) {
     return namedDurableObject(this.env.ROOM_DO, roomId);
-  }
-  // これは在籍の真実ではなく候補索引。解除通知では消さず、参加操作時にRoomDOを再照合する。
-  private async indexedRooms(): Promise<RoomRecord[]> {
-    return (
-      (await this.ctx.storage.get<RoomRecord[]>("participation-index")) ?? []
-    );
-  }
-
-  private async ensureIndex(userId: string): Promise<boolean> {
-    try {
-      if (await this.ctx.storage.get<boolean>("participation-index-ready"))
-        return true;
-      // 索引より後に作られた利用者には旧在籍がない。全ルームの照会は時間がかかり、
-      // 新しい利用者の最初の作成・参加を打ち切らせるため行わない。
-      const user = await this.env.DB.prepare(
-        "SELECT created_at FROM users WHERE id=?",
-      )
-        .bind(userId)
-        .first<{ created_at: string }>();
-      if (user && user.created_at >= PARTICIPATION_INDEX_STARTED_AT) {
-        await this.ctx.storage.put("participation-index-ready", true);
-        return true;
-      }
-      // 初回だけ旧在籍を走査する。外部RPCをゲートの外で行い、ページの進捗を保存する。
-      // 索引より後のルームへの在籍は必ず索引に載るため、それより前のルームだけを照会する。
-      while (
-        !(await this.ctx.storage.get<boolean>("participation-index-ready"))
-      ) {
-        const cursor =
-          (await this.ctx.storage.get<string>("participation-index-cursor")) ??
-          "";
-        const rows = await this.env.DB.prepare(
-          "SELECT id,invite_code,host_id FROM rooms WHERE creation_visibility IN ('published','legacy') AND created_at<? AND id>? ORDER BY id LIMIT 16",
-        )
-          .bind(PARTICIPATION_INDEX_STARTED_AT, cursor)
-          .all<{ id: string; invite_code: string; host_id: string }>();
-        const found = await Promise.all(
-          rows.results.map(async (row) => {
-            const source = await this.stub(row.id).participationPreview(
-              userId,
-              row.id,
-              row.invite_code,
-              row.host_id,
-            );
-            return source
-              ? {
-                  roomId: row.id,
-                  inviteCode: row.invite_code,
-                  hostId: row.host_id,
-                }
-              : null;
-          }),
-        );
-        await this.ctx.blockConcurrencyWhile(async () => {
-          // 同時の初回照合が先に進んだページを上書きしない。
-          if (await this.ctx.storage.get<boolean>("participation-index-ready"))
-            return;
-          const latest =
-            (await this.ctx.storage.get<string>(
-              "participation-index-cursor",
-            )) ?? "";
-          if (latest !== cursor) return;
-          const rooms = await this.indexedRooms();
-          for (const room of found) if (room) rooms.push(room);
-          await this.ctx.storage.put({
-            "participation-index": rooms,
-            "participation-index-cursor": rows.results.at(-1)?.id ?? cursor,
-            "participation-index-ready": rows.results.length < 16,
-          });
-        });
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  private async sources(
-    userId: string,
-    except?: string,
-  ): Promise<ParticipationSource[]> {
-    const rooms = await this.indexedRooms();
-    const result: ParticipationSource[] = [];
-    const retained: RoomRecord[] = [];
-    for (const room of rooms) {
-      if (room.roomId === except) {
-        retained.push(room);
-        continue;
-      }
-      const preview = await this.stub(room.roomId).participationPreview(
-        userId,
-        room.roomId,
-        room.inviteCode,
-        room.hostId,
-      );
-      if (preview) {
-        result.push(preview);
-        retained.push(room);
-      }
-    }
-    await this.ctx.storage.put("participation-index", retained);
-    return result.sort((a, b) => a.roomId.localeCompare(b.roomId));
   }
   private async destination(
     userId: string,
@@ -308,7 +205,7 @@ export class AccountDO extends DurableObject<Env> {
     | { ok: true; room: PreviewRoom }
     | { ok: false; error: string; status: 409 | 503 }
   > {
-    if (!(await this.ensureIndex(creator.sub)))
+    if (!(await this.index.ensure(creator.sub)))
       return {
         ok: false,
         status: 503,
@@ -360,7 +257,7 @@ export class AccountDO extends DurableObject<Env> {
           status: 409,
         };
       try {
-        const sources = await this.sources(creator.sub);
+        const sources = await this.index.sources(creator.sub);
         // 参加中のルームがあれば、同じルームを選んだステップに作り直して全員に反映する。
         const [current] = sources;
         if (
@@ -407,13 +304,16 @@ export class AccountDO extends DurableObject<Env> {
           checkpoint,
         };
         await this.ctx.storage.transaction(async (tx) => {
-          await tx.put("participation-index", [
-            {
-              roomId: room.roomId,
-              inviteCode: room.inviteCode,
-              hostId: creator.sub,
-            },
-          ]);
+          await this.index.save(
+            [
+              {
+                roomId: room.roomId,
+                inviteCode: room.inviteCode,
+                hostId: creator.sub,
+              },
+            ],
+            tx,
+          );
           await tx.delete("preview-sample-pending");
         });
         return { ok: true, room };
@@ -450,10 +350,9 @@ export class AccountDO extends DurableObject<Env> {
     // 未照合は拒否。初回の照合は参加・再訪の入口で完了させ、WSから逆RPCをしない。
     return this.ctx.blockConcurrencyWhile(async () => {
       try {
-        if (!(await this.ctx.storage.get<boolean>("participation-index-ready")))
-          return false;
+        if (!(await this.index.ready())) return false;
         if (await this.activeOperation()) return false;
-        const current = await this.indexedRooms();
+        const current = await this.index.rooms();
         return current.length === 1 && current[0].roomId === roomId;
       } catch {
         return false;
@@ -465,8 +364,8 @@ export class AccountDO extends DurableObject<Env> {
    * 初回の照合が済んでいなければ済ませる。照合できなければ null。
    */
   async indexedRoomIds(userId: string): Promise<string[] | null> {
-    if (!(await this.ensureIndex(userId))) return null;
-    return (await this.indexedRooms()).map((room) => room.roomId);
+    if (!(await this.index.ensure(userId))) return null;
+    return (await this.index.rooms()).map((room) => room.roomId);
   }
   // ---- 本人の AI のつながり（ai-connections.ts） ----
   async rememberAiSeatRoom(
@@ -500,45 +399,14 @@ export class AccountDO extends DurableObject<Env> {
       await this.ctx.storage.deleteAll();
     });
   }
-  /**
-   * ホームに出す、本人が在籍中の未完了ルーム。候補索引をRoomDOで再照合し、
-   * 表示のための読み取りでは索引を書き換えない（参加操作の照合に任せる）。
-   */
   async currentRooms(userId: string): Promise<ParticipationSource[] | null> {
-    if (!(await this.ensureIndex(userId))) return null;
-    try {
-      const rooms = await this.indexedRooms();
-      const found = await Promise.all(
-        rooms.map((room) =>
-          this.stub(room.roomId).participationPreview(
-            userId,
-            room.roomId,
-            room.inviteCode,
-            room.hostId,
-          ),
-        ),
-      );
-      return found.flatMap((room): ParticipationSource[] =>
-        room
-          ? [
-              {
-                roomId: room.roomId,
-                name: room.name,
-                inviteCode: room.inviteCode,
-                action: room.action,
-              },
-            ]
-          : [],
-      );
-    } catch {
-      return null;
-    }
+    return this.index.currentRooms(userId);
   }
   async inspect(
     userId: string,
     roomId: string,
   ): Promise<ParticipationResult | null> {
-    if (!(await this.ensureIndex(userId))) return participationUnavailable();
+    if (!(await this.index.ensure(userId))) return participationUnavailable();
     return this.ctx.blockConcurrencyWhile(async () => {
       try {
         const active = await this.activeOperation();
@@ -560,7 +428,7 @@ export class AccountDO extends DurableObject<Env> {
           }
         }
         // 検証サンプルなど、専用経路で準備された再訪先もRoomDOの事実を確認して候補に加える。
-        const rooms = await this.indexedRooms();
+        const rooms = await this.index.rooms();
         if (!rooms.some((room) => room.roomId === roomId)) {
           const room = await findRoomById(this.env.DB, roomId);
           if (
@@ -569,10 +437,10 @@ export class AccountDO extends DurableObject<Env> {
             (await this.stub(roomId).isJoinable())
           ) {
             rooms.push(room);
-            await this.ctx.storage.put("participation-index", rooms);
+            await this.index.save(rooms, this.ctx.storage);
           }
         }
-        const sources = await this.sources(userId, roomId);
+        const sources = await this.index.sources(userId, roomId);
         if (!sources.length) return null;
         return await this.prepareInside(
           userId,
@@ -597,7 +465,7 @@ export class AccountDO extends DurableObject<Env> {
   ): Promise<ParticipationResult> {
     let result = participationUnavailable();
     try {
-      if (!(await this.ensureIndex(userId))) return result;
+      if (!(await this.index.ensure(userId))) return result;
       result = await this.ctx.blockConcurrencyWhile(() =>
         this.prepareInside(
           userId,
@@ -783,7 +651,7 @@ export class AccountDO extends DurableObject<Env> {
         if (status.kind === "closed") throw new CreationGone();
       }
       const destination = await this.destination(userId, target);
-      const sources = await this.sources(userId, destination?.roomId);
+      const sources = await this.index.sources(userId, destination?.roomId);
       if (onlyWhenFree && sources.length)
         return {
           kind: "rejected",
@@ -836,7 +704,7 @@ export class AccountDO extends DurableObject<Env> {
     }
   }
   async status(userId: string, id: string): Promise<ParticipationResult> {
-    if (!(await this.ensureIndex(userId))) return participationUnavailable();
+    if (!(await this.index.ensure(userId))) return participationUnavailable();
     return this.ctx.blockConcurrencyWhile(async () => {
       const op = await this.ctx.storage.get<Operation>(`op:${id}`);
       if (!op || op.userId !== userId)
@@ -861,7 +729,7 @@ export class AccountDO extends DurableObject<Env> {
     _outcomeAccess: LeaveOutcomeAccess,
     _confirmationVersion: number,
   ): Promise<ParticipationResult> {
-    if (!(await this.ensureIndex(userId))) return participationUnavailable();
+    if (!(await this.index.ensure(userId))) return participationUnavailable();
     return this.ctx.blockConcurrencyWhile(() => this.resumeInside(userId, id));
   }
   private sourceHistory(op: Operation): ParticipationSource[] {
@@ -914,7 +782,7 @@ export class AccountDO extends DurableObject<Env> {
           result: "inactive",
         });
     }
-    const remainingSources = await this.sources(userId);
+    const remainingSources = await this.index.sources(userId);
     return {
       operationId: op.confirmation.operationId,
       exitedSources,
@@ -953,13 +821,7 @@ export class AccountDO extends DurableObject<Env> {
     if (!destination) throw new Error("参加先を確認できません。");
     await this.ctx.storage.transaction(async (tx) => {
       await tx.put(`op:${op.confirmation.operationId}`, op);
-      const rooms = (await tx.get<RoomRecord[]>("participation-index")) ?? [];
-      const current = rooms.filter(
-        (room) =>
-          !op.left.includes(room.roomId) && room.roomId !== result.roomId,
-      );
-      current.push(destination);
-      await tx.put("participation-index", current);
+      await this.index.arrive(tx, destination, result.roomId, op.left);
       if ((await tx.get("active")) === op.confirmation.operationId)
         await tx.delete("active");
     });
@@ -1249,7 +1111,7 @@ export class AccountDO extends DurableObject<Env> {
           userId,
           op.confirmation.target,
         );
-        const current = await this.sources(userId, destination?.roomId);
+        const current = await this.index.sources(userId, destination?.roomId);
         if (
           JSON.stringify(current) !== JSON.stringify(op.confirmation.sources)
         ) {
@@ -1353,7 +1215,7 @@ export class AccountDO extends DurableObject<Env> {
             if (leaving === "busy" || leaving === "reservation-expired")
               return this.pending(op);
             if (leaving === "changed") {
-              const current = await this.sources(
+              const current = await this.index.sources(
                 userId,
                 op.destination?.roomId,
               );
