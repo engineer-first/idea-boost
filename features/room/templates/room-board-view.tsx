@@ -43,7 +43,6 @@ import {
   isPhaseStep,
   isResultStep,
   isSharingStep,
-  isVotingStep,
   type RoomPhase,
 } from "@/contracts/phase";
 import type {
@@ -76,10 +75,7 @@ import {
 import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { MovePreviewStore, Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import {
-  advanceNoticeStopOf,
-  isBoardAdvanceBlocked,
-} from "../logic/advance-notice";
+import { isBoardAdvanceBlocked } from "../logic/advance-notice";
 import { boardCompletionOf } from "../logic/board-completion";
 import { getBoardFitInsets } from "../logic/board-fit-insets";
 import { getBoardPermissions } from "../logic/board-permissions";
@@ -135,7 +131,7 @@ import { useVoteStickers } from "../logic/use-vote-stickers";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
 import { useWritingAidDraft } from "../logic/use-writing-aid-draft";
 import { AdoptNoteControl } from "../molecules/adopt-note-control";
-import { AdvanceNoticeBand } from "../molecules/advance-notice-band";
+import { AdvanceNoticeOverlay } from "../molecules/advance-notice-overlay";
 import {
   AutoGroupButton,
   type AutoGroupButtonProps,
@@ -1458,26 +1454,6 @@ export function RoomBoardView({
     onAdd: handleAddPrivateNote,
   });
 
-  const advanceNoticeCause =
-    shownAdvanceNotice?.trigger === "member"
-      ? shownAdvanceNotice.initiatorUserId === currentUserId
-        ? "self"
-        : "member"
-      : (shownAdvanceNotice?.trigger ?? "member");
-  // 接続中が 1 人の投票のステップは、1 票で進める（ADR 0037 の 1 人の例外）。
-  const soloVoting =
-    isVotingStep(phase) && progress?.connectedUserIds.length === 1;
-  const advanceNoticeStop =
-    shownAdvanceNotice === null
-      ? null
-      : advanceNoticeStopOf({
-          trigger: shownAdvanceNotice.trigger,
-          timerEnded: timer.status === "ended",
-          extensionUsed:
-            timer.status === "ended" && timer.extensionUsed === true,
-          soloVoting,
-        });
-
   const hasMoveHistory = moveHistory !== undefined;
   const hmwHintAvailableHeight = useBoardHudLayout({
     boardRootRef,
@@ -2179,48 +2155,19 @@ export function RoomBoardView({
               ) : null}
               {shownAdvanceNotice &&
               (phase.kind === "step" || phase.kind === "free") ? (
-                // 後ろの盤面は薄暗くするが、予告の間も操作できるよう、暗い面は操作を受け取らない。
-                <div
-                  className="pointer-events-none absolute inset-0 z-[45] flex items-center bg-foreground/15"
-                  data-testid="advance-notice-overlay"
-                >
-                  <div className="pointer-events-auto w-full">
-                    <AdvanceNoticeBand
-                      key={shownAdvanceNotice.noticeId}
-                      cause={advanceNoticeCause}
-                      initiatorName={
-                        members.find(
-                          (member) =>
-                            member.userId ===
-                            shownAdvanceNotice.initiatorUserId,
-                        )?.name
-                      }
-                      phase={phase}
-                      runoff={shownAdvanceNotice.runoff === true}
-                      completes={shownAdvanceNotice.completes === true}
-                      endsAt={shownAdvanceNotice.endsAt}
-                      serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
-                      soloVoting={soloVoting}
-                      durationMs={advanceNoticeDurationMs}
-                      stop={
-                        advanceNoticeStop === "extend"
-                          ? {
-                              kind: "extend",
-                              onStop: onTimerExtend,
-                              disabled: isDisconnected,
-                            }
-                          : advanceNoticeStop === "hold"
-                            ? {
-                                kind: "hold",
-                                onStop: () => onHoldAdvanceNotice?.(),
-                                disabled:
-                                  isDisconnected || !onHoldAdvanceNotice,
-                              }
-                            : null
-                      }
-                    />
-                  </div>
-                </div>
+                <AdvanceNoticeOverlay
+                  notice={shownAdvanceNotice}
+                  phase={phase}
+                  members={members}
+                  currentUserId={currentUserId}
+                  connectedCount={progress?.connectedUserIds.length}
+                  timer={timer}
+                  serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
+                  durationMs={advanceNoticeDurationMs}
+                  isDisconnected={isDisconnected}
+                  onHold={onHoldAdvanceNotice}
+                  onExtend={onTimerExtend}
+                />
               ) : null}
               {isVoting ? (
                 <div
