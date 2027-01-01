@@ -16,6 +16,7 @@ import {
   mindMapLinkTarget,
 } from "./mind-map-drop";
 
+// 付箋の＋をこれより動かしたら、押すのではなく線を引いてつなぐ操作にする。
 const DRAG_THRESHOLD_PX = 4;
 
 // 付箋の＋を押したまま引くと、離した先の付箋を子としてつなぐ（線と輪で先に見せる）。
@@ -155,8 +156,9 @@ export function useBranchLinkDrag({
 
   return {
     start,
-    // 今離したらつなぐ先。引いていなければ null。
+    // 引いている間に見せる線。引いていなければ null。
     intent,
+    // 今離したらつなぐ付箋。無ければ null。
     target,
     // 線を引いた直後に＋へ届く click なら、消費して true を返す。
     consumeClick(): boolean {

@@ -618,8 +618,6 @@ export type RoomBoardCanvasProps = {
   privateNoteAddRef?: RefObject<((content?: string) => void) | null>;
 };
 
-// 付箋の＋をこれより動かしたら、押すのではなく線を引いてつなぐ操作にする。
-
 export function RoomBoardCanvas({
   noteSearch,
   movePreviews,
