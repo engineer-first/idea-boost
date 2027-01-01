@@ -39,6 +39,28 @@ it("コードの画面だけ要約を 1 度ずつ読み、読めなければ nul
   expect(load).toHaveBeenCalledWith(`/api/rooms/${roomId}/images/${code.id}`);
 });
 
+it.each([
+  ["通信が切れて", () => Promise.reject(new TypeError("Failed to fetch"))],
+  [
+    "サーバーが一時的に返せず",
+    () => Promise.resolve(new Response("", { status: 503 })),
+  ],
+])("%s読めなかった画面は、板が次に届いたときに読み直す", async (_, fail) => {
+  const load = vi
+    .fn(async (_url: string) => new Response("見出し: ログイン"))
+    .mockImplementationOnce(fail);
+  const { result, rerender } = renderHook(
+    (props: { images: (typeof photo)[] }) =>
+      useBoardImageTexts({ roomId, images: props.images, load }),
+    { initialProps: { images: [code] } },
+  );
+  await waitFor(() => expect(result.current.texts[code.id]).toBeNull());
+  rerender({ images: [code] });
+  await waitFor(() =>
+    expect(result.current.texts[code.id]).toBe("見出し: ログイン"),
+  );
+});
+
 it("画面の HTML は、描く窓の幅を HTML から決めて印を付け、要約は HTML から作る", async () => {
   const page = buildBoardImage({
     id: "74444444-4444-4444-8444-444444444444",
