@@ -1049,8 +1049,11 @@ export function RoomBoardView({
     onLeaveMode: activity.isCommenting
       ? activity.leaveComment
       : isAdoptMode || deciding.isExcluding
-        ? deciding.leave
+        ? phase.kind === "free"
+          ? activity.toggleFreeDecide
+          : deciding.leave
         : undefined,
+    leavesModeFromBody: phase.kind === "free" && isAdoptMode,
     moveHistory: moveHistoryControls,
     composingRef,
     canAddPrivateNote:

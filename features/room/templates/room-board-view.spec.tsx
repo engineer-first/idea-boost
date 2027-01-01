@@ -7197,6 +7197,37 @@ describe("移動履歴の入口", () => {
     fireEvent.keyDown(canvas, { key: "Escape" });
     expect(hand).toHaveAttribute("aria-pressed", "false");
   });
+  it("フリーボードの決定するモードは、Escape で「キャンセル」と同じく抜け、次の Escape で選択に戻す", () => {
+    const notes = buildNotes(1).map((note) => ({
+      ...note,
+      visibility: "shared" as const,
+    }));
+    setup({
+      notes,
+      interactions: buildInteractions(notes, []),
+      phase: { kind: "free" },
+    });
+    const hand = screen.getByRole("button", { name: "手のひらツール" });
+    fireEvent.click(hand);
+    fireEvent.click(
+      screen.getByRole("button", { name: /^タイマー・投票・決定/ }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "決定する" }));
+    const canvas = screen.getByTestId("board-scroller");
+    expect(canvas).toHaveAttribute("data-adopt-mode");
+    captureAnalyticsEvent.mockClear();
+
+    // マウスで欄の「決定する」を押すと、欄が閉じてフォーカスは body に落ちる。
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(canvas).not.toHaveAttribute("data-adopt-mode");
+    expect(hand).toHaveAttribute("aria-pressed", "true");
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+      "free_board_decide_mode",
+      { action: "leave" },
+    );
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(hand).toHaveAttribute("aria-pressed", "false");
+  });
   it("フリーボードで付箋を Delete で消した後も、Ctrl/Cmd+Z で元に戻せる。書く欄での Ctrl/Cmd+Z は盤面の元に戻すにしない", () => {
     const moveHistory = history();
     const notes = buildNotes(1).map((note) => ({
