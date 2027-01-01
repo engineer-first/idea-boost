@@ -28,10 +28,7 @@ import type { PrdBoardMaterials } from "../../contracts/prd-board-materials";
 import {
   type CreationIdentity,
   type CreationInspection,
-  creationIssuedAt,
-  ROOM_CREATION_FUTURE_MS,
   ROOM_CREATION_NAME_MAX,
-  ROOM_CREATION_WINDOW_MS,
 } from "../../contracts/room-creation";
 import type { ParticipationSource } from "../../contracts/room-participation";
 import { SessionExpiresAtSchema } from "../../contracts/session";
@@ -70,6 +67,7 @@ import {
   syncRetentionFromEnv,
 } from "./retention";
 import { RoomClosing } from "./room-closing";
+import { RoomCreation } from "./room-creation";
 import { getRoomName } from "./room-name";
 import { type SnapshotScope, sendSnapshot } from "./room-snapshot";
 import { RoomUpkeep } from "./room-upkeep";
@@ -86,6 +84,7 @@ import { type TouchEditAnswer, TouchScreenAi } from "./touch-screen-ai";
 // - participation-reservations.ts … 参加の予約と確定、別のルームへ移る退出
 // - member-departure.ts … 抜ける・外される・退会するときの処理
 // - connection-cleanup.ts … 切れた接続が持っていた物（移動・カーソル・印）の片づけ
+// - room-creation.ts … ルームの作成（同じ要求の再送・期限切れ・取り消し）
 // - room-closing.ts … ルームを閉じる処理と、使われていないルームの期限
 // - phase-store.ts / phase.ts … 進行状態 (lobby / phase1-4) の真実と、進行操作の受け口
 // - timer.ts   … ルーム共有タイマーの真実（遷移は純粋関数）
@@ -237,6 +236,7 @@ export class RoomDO extends DurableObject {
   private readonly participation: ParticipationCheck;
   private readonly upkeep: RoomUpkeep;
   private readonly closing: RoomClosing;
+  private readonly creation: RoomCreation;
   private readonly departure: MemberDeparture;
   private readonly reservations: ParticipationReservations;
   // 外部I/Oで受信順が逆転しないよう接続ごとに処理を連ねる。
@@ -289,6 +289,14 @@ export class RoomDO extends DurableObject {
       (snapshot) => this.writeSharedOutcomeProjection(snapshot),
       settings.operatorOutcomeAccess,
     );
+    this.creation = new RoomCreation({
+      storage: ctx.storage,
+      broadcaster: this.broadcaster,
+      closing: this.closing,
+      outcomes: this.outcomes,
+      // 操作した人は渡さない。在籍していない作成者の取り消しでも閉じる。
+      disband: () => this.disband(),
+    });
     this.completed = new CompletedRoomStorage(ctx, env.DB, this.history);
     this.upkeep = new RoomUpkeep({
       storage: ctx.storage,
@@ -501,18 +509,7 @@ export class RoomDO extends DurableObject {
     _hostName: string | undefined,
     _identity?: { roomId: string; name?: string },
   ): Promise<void> {
-    const marker = this.sql
-      .exec<{ host_id: string }>(
-        "SELECT host_id FROM room_creation_marker WHERE id=1",
-      )
-      .toArray()[0];
-    if (
-      !marker ||
-      marker.host_id !== hostId ||
-      isRoomClosed(this.sql) ||
-      (readOutcomeState(this.sql)?.expires_at ?? Infinity) <= Date.now()
-    )
-      throw new Error("終了したルーム、または旧作成プロトコルです。");
+    this.creation.requireCreated(hostId);
   }
   async resumeRoomCreation(
     hostId: string,
@@ -527,156 +524,24 @@ export class RoomDO extends DurableObject {
     }
   }
 
-  private decideCreation(
-    identity: CreationIdentity,
-    closeOnly: boolean,
-    hostName?: string,
-    name?: string,
-  ): CreationInspection {
-    return this.ctx.storage.transactionSync(() => {
-      const issued = creationIssuedAt(identity.requestId);
-      if (
-        issued !== null &&
-        ((!identity.legacy &&
-          identity.expiresAt !== issued + ROOM_CREATION_WINDOW_MS) ||
-          (!identity.legacy && issued > Date.now() + ROOM_CREATION_FUTURE_MS))
-      )
-        throw new Error("作成期限が不正です。");
-      const marker = this.sql
-        .exec<{
-          host_id: string;
-          request_id: string | null;
-          room_id: string | null;
-          expires_at: number | null;
-          closed: number;
-        }>("SELECT * FROM room_creation_marker WHERE id=1")
-        .toArray()[0];
-      if (marker) {
-        if (
-          marker.host_id !== identity.creator ||
-          (marker.request_id !== null &&
-            (marker.request_id !== identity.requestId ||
-              marker.room_id !== identity.roomId ||
-              marker.expires_at !== identity.expiresAt))
-        )
-          throw new Error("作成identityが一致しません。");
-        if (
-          marker.closed === 1 ||
-          isRoomClosed(this.sql) ||
-          (readOutcomeState(this.sql)?.expires_at ?? Infinity) <= Date.now()
-        )
-          return "closed";
-        // 旧markerは既存初期化の事実のみ引き継ぐ。状態は書き直さない。
-        if (marker.request_id === null)
-          this.sql.exec(
-            "UPDATE room_creation_marker SET request_id=?,room_id=?,expires_at=? WHERE id=1",
-            identity.requestId,
-            identity.roomId,
-            identity.expiresAt,
-          );
-        return "ready";
-      }
-      // 旧ルームのstateありmarkerなしを空ルームと解釈しない。
-      if (
-        this.sql.exec("SELECT 1 FROM members LIMIT 1").toArray().length ||
-        readOutcomeState(this.sql) ||
-        Number(
-          this.sql
-            .exec("SELECT phase_revision FROM room_state WHERE id=1")
-            .one().phase_revision,
-        ) > 0 ||
-        this.sql.exec("SELECT 1 FROM notes LIMIT 1").toArray().length > 0 ||
-        isRoomClosed(this.sql)
-      )
-        throw new Error("既存ルームは再初期化できません。");
-      if (Date.now() >= identity.expiresAt) {
-        this.sql.exec(
-          "INSERT INTO room_creation_marker(id,host_id,closed,request_id,room_id,expires_at) VALUES(1,?,1,?,?,?)",
-          identity.creator,
-          identity.requestId,
-          identity.roomId,
-          identity.expiresAt,
-        );
-        return "closed";
-      }
-      if (closeOnly) return "pending";
-      const member = upsertMember(
-        this.sql,
-        this.broadcaster,
-        identity.creator,
-        hostName,
-      );
-      if (!member.ok) throw new Error("作成者を登録できません。");
-      savePhase(this.sql, { kind: "lobby" });
-      this.outcomes.initializeSharedOutcomeState(identity.roomId, name);
-      this.sql.exec(
-        "INSERT INTO room_creation_marker(id,host_id,request_id,room_id,expires_at) VALUES(1,?,?,?,?)",
-        identity.creator,
-        identity.requestId,
-        identity.roomId,
-        identity.expiresAt,
-      );
-      if (Date.now() >= identity.expiresAt)
-        throw new Error("作成受付の期限が過ぎました。");
-      return "ready";
-    });
-  }
   async initializeCreation(
     identity: CreationIdentity,
     hostName?: string,
     name?: string,
   ): Promise<CreationInspection> {
-    const result = this.decideCreation(identity, false, hostName, name);
-    await this.ctx.storage.sync();
-    if (result === "ready") {
-      this.closing.syncIdleDeadline();
-      await syncRoomAlarm(this.ctx.storage, this.sql);
-      await this.outcomes.flushSharedOutcome();
-    }
-    return result;
+    return this.creation.initialize(identity, hostName, name);
   }
+
   async inspectOrCloseExpiredCreation(
     identity: CreationIdentity,
   ): Promise<CreationInspection> {
-    const result = this.decideCreation(identity, true);
-    await this.ctx.storage.sync();
-    return result;
+    return this.creation.inspectOrCloseExpired(identity);
   }
 
   async closeCreationForParticipation(
     identity: CreationIdentity,
   ): Promise<void> {
-    this.ctx.storage.transactionSync(() => {
-      const marker = this.sql
-        .exec(
-          "SELECT host_id,request_id,room_id FROM room_creation_marker WHERE id=1",
-        )
-        .toArray()[0];
-      if (
-        marker &&
-        (marker.host_id !== identity.creator ||
-          (marker.request_id !== null &&
-            (marker.request_id !== identity.requestId ||
-              marker.room_id !== identity.roomId)))
-      )
-        throw new Error("作成identityが一致しません。");
-      if (
-        !marker &&
-        (this.sql.exec("SELECT 1 FROM members LIMIT 1").toArray().length ||
-          readOutcomeState(this.sql))
-      )
-        throw new Error("既存ルームの作成は取り消せません。");
-      this.sql.exec(
-        "INSERT INTO room_creation_marker(id,host_id,closed,request_id,room_id,expires_at) VALUES(1,?,1,?,?,?) ON CONFLICT(id) DO UPDATE SET closed=1",
-        identity.creator,
-        identity.requestId,
-        identity.roomId,
-        identity.expiresAt,
-      );
-    });
-    // 取消のclosed markerが遅延initializeを止める。完了成果の閲覧権はdisbandが維持する。
-    await this.disband(undefined, identity.creator);
-    await this.ctx.storage.sync();
+    return this.creation.closeForParticipation(identity);
   }
 
   isCompleted(): boolean {
