@@ -19,7 +19,6 @@ import {
   useMemo,
   useRef,
   useState,
-  ViewTransition,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -40,7 +39,6 @@ import {
   isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
-  isSharingStep,
   isVotingStep,
   type RoomPhase,
 } from "@/contracts/phase";
@@ -64,7 +62,6 @@ import {
   type Note,
   NoteCard,
   NoteGroupCard,
-  PrivateNotesToolbar,
   StickyNote,
   useMovePreviewNotes,
 } from "@/features/notes";
@@ -114,6 +111,7 @@ import {
 import type { Decision } from "../logic/room-reducer";
 import type { ScreenArea } from "../logic/screen-area";
 import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
+import { useAdditionalWriting } from "../logic/use-additional-writing";
 import { useAdoptPointer } from "../logic/use-adopt-pointer";
 import { useAskReveal } from "../logic/use-ask-reveal";
 import { useBoardBranches } from "../logic/use-board-branches";
@@ -166,7 +164,6 @@ import {
   RunoffPickTarget,
 } from "../molecules/note-stamp-target";
 import { PhoneNoteSearchControls } from "../molecules/phone-note-search-controls";
-import { PhoneOwnNotesStrip } from "../molecules/phone-own-notes-strip";
 import { RemoteCursor } from "../molecules/remote-cursor";
 import { SelectedActionsRow } from "../molecules/selected-actions-row";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
@@ -180,6 +177,10 @@ import {
   BoardBranchesInFront,
 } from "./board-branch-layer";
 import { BoardPenOptions, BoardPenSurface } from "./board-pen";
+import {
+  BoardPrivateNotes,
+  type BoardPrivateNotesPanelProps,
+} from "./board-private-notes";
 import {
   BoardShapeOptions,
   BoardShapePlacement,
@@ -202,8 +203,6 @@ const NO_STROKES: readonly BoardStroke[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_LEFT_BRANCHES: ReadonlySet<string> = new Set();
 
-// 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
-// 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
 // 盤面の付箋カード。付箋 1 枚が動いたときに、ほかの付箋カードを描き直さない。
 const BoardNoteCard = memo(NoteCard, arePropsShallowEqual);
 // 倍率・道具の操作欄。盤面が描き直しても、受け取る値が同じなら描き直さない（ツールチップが多く重い）。
@@ -224,6 +223,8 @@ function RemoteCursorsView({
   return children(useSmoothCursors(store, fallback));
 }
 
+// 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
+// 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
 function getMapDragPreviewTextStyle(
   displayScale: number,
   noteHeight: number,
@@ -330,7 +331,7 @@ export type BoardNoteSearch = {
   getPhoneArea?: () => ScreenArea | null;
 };
 
-export type RoomBoardCanvasProps = {
+export type RoomBoardCanvasProps = BoardPrivateNotesPanelProps & {
   noteSearch?: BoardNoteSearch;
   rollbackRevision?: number;
   moveHistory?: MoveHistoryControlsProps;
@@ -338,25 +339,13 @@ export type RoomBoardCanvasProps = {
   notes: Note[];
   /** ほかの人の移動の途中位置。盤面だけが購読して notes へ重ねる。 */
   movePreviews?: MovePreviewStore;
-  exampleNotes?: readonly string[];
-  /** マイ付箋の書く欄の、付箋の並びの上に置くもの（ADR 0056 のインタビュー）。 */
-  privateNotesWorkspaceAside?: ReactNode;
   groups: PersistentGroup[];
   phase: RoomPhase;
   isAdditionalWriting?: boolean;
-  isPrivateNotesHandoffPending?: boolean;
   decision: Decision | null;
   /** 渡すと、決定済み付箋のはんこから確定を取り消せる。 */
   onDecisionClear?: () => void;
   privateNotes: Note[];
-  canPublishPrivateNote?: boolean;
-  /** 共有ステップで今が自分の発表の番のとき true（止めている間も含む）。スマホ縦の自分の付箋の帯を出す。 */
-  isOwnSharingTurn?: boolean;
-  /** 自分の番でない人がマイ付箋を一覧の外へ運ぼうとしている間 true。 */
-  privateNotePublishBlocked?: boolean;
-  /** 共有ステップで自分にもう番が来ない（全員の発表が終わった、自分が発表し終えた・パスされた）とき true。番を待つ案内を出さない。 */
-  sharingTurnOver?: boolean;
-  isSavingBeforeShare?: boolean;
   selectedNoteId: string | null;
   selectedNoteIds?: string[];
   interactionTool?: CanvasTool;
@@ -407,7 +396,6 @@ export type RoomBoardCanvasProps = {
     unscaledNoteHeight?: number;
     clipPath?: string;
   } | null;
-  privateDropPlaceholder?: { noteId: string };
   boardScrollerRef: RefObject<HTMLDivElement | null>;
   ideaMapPlaneRef: RefObject<HTMLDivElement | null>;
   privateToolbarRef: RefObject<HTMLDivElement | null>;
@@ -560,20 +548,10 @@ export type RoomBoardCanvasProps = {
   onPlaceNotes?: (positions: { id: string; x: number; y: number }[]) => void;
   // 書いた付箋を手元に置くか、手元からアプリの場所へ入った付箋はどれかを知らせる（視点を動かすため）。
   onFreeBoardHoldChange?: (hold: FreeBoardHoldState) => void;
-  noteCreationSupported?: boolean;
-  noteCreationFocusContext?: string;
   /** 付箋を書く欄の書きかけを、タブの中に残す鍵。 */
   composerDraftKey?: string;
   /** 決定のステップに付箋が 1 枚も無いときに、今できること。 */
   emptyDecisionActions?: EmptyDecisionActions;
-  onPrivateNoteContentChange: (noteId: string, content: string) => void;
-  onPrivateNoteDelete: (noteId: string) => void;
-  onPrivateNoteDragStart: (
-    noteId: string,
-    event: ReactPointerEvent<HTMLElement>,
-  ) => void;
-  /** スマホ縦で、選んだマイ付箋を見えている盤面の中央へ出す（B1）。 */
-  onPrivateNotePublishToView?: (noteId: string) => void;
   /** stories・テスト用。実際の画面は remoteCursorStore から読む。 */
   remoteCursors?: RenderedRemoteCursorPresence[];
   remoteCursorStore?: RemoteCursorStore;
@@ -581,9 +559,6 @@ export type RoomBoardCanvasProps = {
   isFollowingPresenterView?: boolean;
   onPresenterViewChange?: (view: PresenterView) => void;
   onManualPanStart?: () => void;
-  expandPrivateNotesRequest?: number;
-  addPrivateNoteRequest?: number;
-  privateNoteAddRef?: RefObject<((content?: string) => void) | null>;
 };
 
 export function RoomBoardCanvas({
@@ -596,17 +571,9 @@ export function RoomBoardCanvas({
   groups,
   phase,
   isAdditionalWriting = false,
-  isPrivateNotesHandoffPending = false,
   decision,
   onDecisionClear,
   privateNotes,
-  exampleNotes = [],
-  privateNotesWorkspaceAside,
-  canPublishPrivateNote = false,
-  isOwnSharingTurn = false,
-  privateNotePublishBlocked = false,
-  sharingTurnOver = false,
-  isSavingBeforeShare = false,
   selectedNoteId,
   selectedNoteIds,
   interactionTool = "select",
@@ -631,7 +598,6 @@ export function RoomBoardCanvas({
   pendingVoteOperations,
   dragGhost,
   dragPreview = null,
-  privateDropPlaceholder,
   boardScrollerRef,
   ideaMapPlaneRef,
   privateToolbarRef,
@@ -719,19 +685,11 @@ export function RoomBoardCanvas({
   onDuplicateNotes,
   onPlaceNotes,
   onFreeBoardHoldChange,
-  noteCreationSupported = true,
-  noteCreationFocusContext,
   composerDraftKey,
   emptyDecisionActions = NO_EMPTY_DECISION_ACTIONS,
-  onPrivateNoteContentChange,
-  onPrivateNoteDelete,
-  onPrivateNoteDragStart,
-  onPrivateNotePublishToView,
   remoteCursors = NO_REMOTE_CURSORS,
   remoteCursorStore,
-  expandPrivateNotesRequest = 0,
-  addPrivateNoteRequest = 0,
-  privateNoteAddRef,
+  ...privateNotesPanelProps
 }: RoomBoardCanvasProps) {
   // 自分・ほかの人が動かしている途中の付箋は、ここで位置を重ねる（ルームの画面全体は描き直さない）。
   const { notes, peerMovingIds } = useMovePreviewNotes(
@@ -789,12 +747,7 @@ export function RoomBoardCanvas({
   const flowSteps = useBoardFlowSteps();
   const mapSizeMessages = useTranslations("app.boardMapSize");
   const adoptionMessages = useTranslations("app.boardAdopt");
-  const privateNotesMessages = useTranslations("app.boardPrivateNotes");
   const selectionMessages = useTranslations("app.freeBoard.selection");
-  const publishBlockedHint = canvasMessages("publishBlocked");
-  const isAdditionalWritingStep =
-    isAdditionalWriting && isPersonalWritingStep(phase);
-  const [writingExpanded, setWritingExpanded] = useState(false);
   const penAvailable = phase.kind === "free" && onAddStroke !== undefined;
   const penActive = penAvailable && interactionTool === "pen";
   const commentToolActive = noteComments?.toolActive === true;
@@ -845,47 +798,11 @@ export function RoomBoardCanvas({
     ],
     [privateNotes, notes, currentUserId],
   );
-  const [previewNoteId, setPreviewNoteId] = useState<string | null>(null);
-  const writingKey =
-    isAdditionalWritingStep && phase.kind === "step" ? phase.phase : null;
-  const previousWritingKeyRef = useRef(writingKey);
-  useLayoutEffect(() => {
-    if (previousWritingKeyRef.current === writingKey) return;
-    previousWritingKeyRef.current = writingKey;
-    setWritingExpanded(false);
-    setPreviewNoteId(null);
-  }, [writingKey]);
-  const writingCollapsed = isAdditionalWritingStep && !writingExpanded;
-  useEffect(() => {
-    if (!isAdditionalWritingStep || !writingExpanded) return;
-    const toolbar = privateToolbarRef?.current;
-    const boardFrame = toolbar?.closest<HTMLElement>(
-      "[data-testid='board-frame']",
-    );
-    if (!toolbar || !boardFrame) return;
-
-    const closeOnBoardPointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (
-        !(target instanceof Node) ||
-        !boardFrame.contains(target) ||
-        toolbar.contains(target)
-      )
-        return;
-      setWritingExpanded(false);
-      event.preventDefault();
-      event.stopPropagation();
-    };
-
-    document.addEventListener("pointerdown", closeOnBoardPointerDown, true);
-    return () => {
-      document.removeEventListener(
-        "pointerdown",
-        closeOnBoardPointerDown,
-        true,
-      );
-    };
-  }, [isAdditionalWritingStep, privateToolbarRef, writingExpanded]);
+  const writing = useAdditionalWriting({
+    phase,
+    isAdditionalWriting,
+    panelRef: privateToolbarRef,
+  });
   const selectionIds =
     selectedNoteIds ?? (selectedNoteId ? [selectedNoteId] : []);
   const isMultiSelected = selectionIds.length > 1;
@@ -964,7 +881,7 @@ export function RoomBoardCanvas({
       : notes,
     groups,
     phase,
-    isAdditionalWritingStep,
+    writing.active,
     noteStyle === "bubble"
       ? (note) =>
           bubbleNoteSize(note.content, note.fontSize, { bottomSpace: 8 })
@@ -1273,38 +1190,6 @@ export function RoomBoardCanvas({
     useBoardStartPhase(),
     1,
   );
-  const privateNotesInteractionBlocked =
-    boardInteractionBlocked && !isInitialPersonalEntryPhase;
-  // スマホ縦の共有・整理などでは、マイ付箋を右の欄ではなく画面下のシートにして盤面を隠さない（B1）。
-  // 2 軸マップ（3-2）も、右の欄でマップを左へ押し込まないよう下のシートにする（E1）。
-  const usesPrivateNotesSheet =
-    isPhoneBoard && !isPersonalNoteEntryPhase && !isAdditionalWritingStep;
-  // スマホ縦の共有は、マイ付箋のシートを出さない。自分の番だけ、出していない付箋を下に 1 列で並べ、
-  // 押す・上へはらうと出す。聞く番は自分の付箋を出さない（案 B）。2 軸マップ（3-2）は置き先を選ぶので、
-  // 自分の番は今のシートのまま。
-  const isPhoneSharingStep = usesPrivateNotesSheet && isSharingStep(phase);
-  const showsOwnNotesStrip =
-    isPhoneSharingStep && !isIdeaMapWorkspaceStep && isOwnSharingTurn;
-  const hidesPrivateNotesDock =
-    isPhoneSharingStep && (!isIdeaMapWorkspaceStep || !isOwnSharingTurn);
-  const canPublishFromSheet =
-    usesPrivateNotesSheet &&
-    canPublishPrivateNote &&
-    !privateNotesInteractionBlocked &&
-    !isSavingBeforeShare;
-  // 1-1・2-1・3-1の執筆エリアは上部の操作欄の直下に固定する。
-  // 右のマイ付箋の欄は、接続の案内が出ている間は案内の下から始め、案内を避けて下がったタイマーの段にも重ねない。
-  // 個人ステップの枠（personalWorkspacePanel）は画面を広く使うので跳ねないよう定位置に置くが、右の欄は狭く、見出しが隠れるほうが困るので下げる。
-  // 個人ステップの枠は画面に固定して置くので、スマホ縦の下端の「引き上げて次へ」のつまみの高さ
-  // （盤面が持つ --board-pull-advance-space）だけ上げ、つまみに隠れないようにする。
-  const privateNotesContainerClassName = isAdditionalWritingStep
-    ? `${styles.personalWorkspacePanel} ${styles.additionalWritingPanel} ${writingExpanded ? styles.writingExpanded : ""} fixed inset-x-3 bottom-3 z-[39] flex min-h-0 justify-center sm:inset-x-4 lg:inset-x-5 max-[639px]:bottom-[calc(0.75rem+var(--board-pull-advance-space,0px))]`
-    : isPersonalNoteEntryPhase
-      ? `${styles.personalWorkspacePanel} fixed inset-x-3 bottom-3 z-[39] flex min-h-0 justify-center sm:inset-x-4 sm:bottom-4 lg:inset-x-5 lg:bottom-5 max-[639px]:bottom-[calc(0.75rem+var(--board-pull-advance-space,0px))]`
-      : `pointer-events-none absolute right-3 ${isSharingStep(phase) ? "bottom-[5.25rem] lg:bottom-3" : "bottom-[5.25rem]"} top-[var(--board-timer-row-bottom,4.5rem)] min-[640px]:group-data-[connection-status=closed]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=connecting]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=reconnecting]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=auth-required]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[connection-status=unavailable]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] min-[640px]:group-data-[board-failure-notice=true]/board:top-[max(7.5rem,var(--board-connection-notice-bottom,0px),var(--board-timer-row-bottom,0px))] z-30 flex w-[min(15rem,calc(100vw-1.5rem))] items-start max-[639px]:top-[calc(var(--board-timer-row-bottom,10rem)+var(--board-mobile-announcement-space,0px))] max-[639px]:h-[var(--board-private-dock-height,20rem)] ${moveHistory ? "max-[639px]:bottom-[var(--board-private-dock-bottom)] max-[639px]:max-h-[max(0px,calc(100%-var(--board-private-dock-bottom)-16.5rem))]" : isSharingStep(phase) ? "max-[639px]:bottom-[var(--board-private-dock-bottom,11.5rem)] max-[639px]:max-h-[calc(100%-16rem)]" : "max-[639px]:bottom-[var(--board-private-dock-bottom,7.5rem)] max-[639px]:max-h-[calc(100%-12rem)]"}`;
-  // 下のシートは左右いっぱいに広げ、下端は右の欄と同じく下の操作の段の上にそろえる。
-  // 全部見せるときも、右の欄と同じくタイマーの段と発表の案内の下で止める。
-  const privateNotesSheetContainerClassName = `pointer-events-none absolute inset-x-3 top-[calc(var(--board-timer-row-bottom,10rem)+var(--board-mobile-announcement-space,0px))] z-30 flex items-end ${moveHistory ? "bottom-[var(--board-private-dock-bottom)]" : isSharingStep(phase) ? "bottom-[var(--board-private-dock-bottom,11.5rem)]" : "bottom-[var(--board-private-dock-bottom,7.5rem)]"}`;
   const canvasZoom = displayZoom ?? camera.zoom;
   const stableHandlers = useStableHandlers();
   const boardCanvasRef = useRef<HTMLDivElement>(null);
@@ -1342,36 +1227,6 @@ export function RoomBoardCanvas({
       presenterViewName !== null) ||
       (isPresenterViewOwner && isPresenterViewFollowedByOthers));
 
-  const waitingTurnHint = sharingTurnOver
-    ? canvasMessages("sharingFinished")
-    : privateNotePublishBlocked
-      ? publishBlockedHint
-      : canvasMessages("waitingYourTurn");
-  // 自分の番で運ぶ付箋が残っていなければ、ドラッグではなく「次の人へ」へ目を向ける。
-  // 最後の1枚を一覧の外へ運んでいる間は一覧から外れるが、まだ出し終えていない。
-  const ownTurnHint = (shareHint: string) =>
-    privateNotes.length === 0 && !dragPreview
-      ? canvasMessages("sharedAllNotes")
-      : shareHint;
-  const privateNotesSharingHint = isSavingBeforeShare
-    ? canvasMessages("savingBeforeShare")
-    : isPhaseStep(phase, 3, 2)
-      ? canPublishPrivateNote
-        ? ownTurnHint(
-            canvasMessages(
-              usesPrivateNotesSheet ? "shareOnMapSheet" : "shareOnMap",
-            ),
-          )
-        : waitingTurnHint
-      : isSharingStep(phase)
-        ? canPublishPrivateNote
-          ? ownTurnHint(
-              canvasMessages(
-                usesPrivateNotesSheet ? "shareOnBoardSheet" : "shareOnBoard",
-              ),
-            )
-          : waitingTurnHint
-        : undefined;
   const presenterFrameColor =
     presenterViewColor !== null
       ? NOTE_COLOR_STYLES[presenterViewColor].accentColor
@@ -1580,7 +1435,7 @@ export function RoomBoardCanvas({
         }
         isSelected={selectionIds.includes(note.id)}
         isMultiSelected={isMultiSelected}
-        interactionTool={isAdditionalWritingStep ? "select" : interactionTool}
+        interactionTool={writing.active ? "select" : interactionTool}
         // フリーボードで決めた付箋は、決定を取り消すまで書き直さず消さない（成果は決めた本文で組み立てる）。
         editingDisabled={
           isResultStep(phase) ||
@@ -1664,7 +1519,7 @@ export function RoomBoardCanvas({
           ) => {
             // 付箋を押して選んだら、届いた付箋を後から選び直さない（押した付箋を奪わない）。
             branchBoard.drafts.forgetSelection();
-            if (writingCollapsed && id) setPreviewNoteId(id);
+            if (writing.collapsed && id) writing.setPreviewNoteId(id);
             else if (phoneAddModeOn && id)
               onSelect(id, { ...options, shiftKey: true });
             else onSelect(id, options);
@@ -1756,7 +1611,7 @@ export function RoomBoardCanvas({
   });
   // 追加で書くステップは道具の列を持たない（書く欄が主）。コメントの道具も出さない。
   const showCommentTool =
-    noteComments?.onToolToggle !== undefined && !isAdditionalWritingStep;
+    noteComments?.onToolToggle !== undefined && !writing.active;
   const canvasZoomControls = (
     <LiveCameraView live={liveCamera} fallback={camera}>
       {(live) => (
@@ -1779,7 +1634,7 @@ export function RoomBoardCanvas({
           commentToolActive={commentToolActive}
           onCommentToolToggle={noteComments?.onToolToggle}
           interactionTool={interactionTool}
-          onToolChange={isAdditionalWritingStep ? undefined : onToolChange}
+          onToolChange={writing.active ? undefined : onToolChange}
           showPenTool={penAvailable}
           penKind={pen.tool.kind}
           penColor={pen.tool.color}
@@ -2141,7 +1996,7 @@ export function RoomBoardCanvas({
   return (
     <div className="min-h-0 flex-1">
       <div
-        className={`relative h-full min-h-80 ${isAdditionalWritingStep ? styles.additionalWritingCanvas : ""}`}
+        className={`relative h-full min-h-80 ${writing.active ? styles.additionalWritingCanvas : ""}`}
         data-testid="board-frame"
       >
         {showPresenterViewFrame && presenterFrameColor ? (
@@ -2177,13 +2032,12 @@ export function RoomBoardCanvas({
           {character}
         </div>
         <div
-          className={`pointer-events-none absolute bottom-3 left-3 z-40 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2 ${isAdditionalWritingStep ? styles.additionalWritingTools : ""}`}
+          className={`pointer-events-none absolute bottom-3 left-3 z-40 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2 ${writing.active ? styles.additionalWritingTools : ""}`}
           data-testid="board-tools-hud"
           data-board-fit-edge="bottom"
           data-yields-to-note-search=""
           hidden={
-            isAdditionalWritingStep ||
-            (isPersonalNoteEntryPhase && !writingCollapsed)
+            writing.active || (isPersonalNoteEntryPhase && !writing.collapsed)
           }
         >
           <div
@@ -2247,7 +2101,7 @@ export function RoomBoardCanvas({
           hidden={
             isPersonalNoteEntryPhase &&
             !isInitialPersonalEntryPhase &&
-            !isAdditionalWritingStep
+            !writing.active
           }
         >
           <div
@@ -2261,21 +2115,21 @@ export function RoomBoardCanvas({
                   ? "cursor-none"
                   : isPanning
                     ? "cursor-grabbing"
-                    : interactionTool === "hand" || writingCollapsed
+                    : interactionTool === "hand" || writing.collapsed
                       ? "cursor-grab"
                       : "cursor-default"
             }`}
             data-testid="board-scroller"
             inert={
-              (isInitialPersonalEntryPhase || isAdditionalWritingStep) &&
-              !writingCollapsed
+              (isInitialPersonalEntryPhase || writing.active) &&
+              !writing.collapsed
             }
             data-interaction-tool={interactionTool}
             tabIndex={-1}
             role="application"
             aria-label={canvasMessages("canvasAriaLabel")}
             aria-description={
-              isAdditionalWritingStep
+              writing.active
                 ? canvasMessages("additionalWritingAriaDescription")
                 : isIdeaMapWorkspaceStep
                   ? canvasMessages("mapWorkspaceAriaDescription")
@@ -2288,8 +2142,8 @@ export function RoomBoardCanvas({
                 ? { backgroundImage: "none" }
                 : gridStyle),
               filter:
-                (isInitialPersonalEntryPhase || isAdditionalWritingStep) &&
-                !writingCollapsed
+                (isInitialPersonalEntryPhase || writing.active) &&
+                !writing.collapsed
                   ? "blur(4px)"
                   : "none",
             }}
@@ -2831,31 +2685,36 @@ export function RoomBoardCanvas({
               document.body,
             )
           : null}
-        {writingCollapsed &&
-        previewNoteId &&
-        notes.some((note) => note.id === previewNoteId) ? (
+        {writing.collapsed &&
+        writing.previewNoteId &&
+        notes.some((note) => note.id === writing.previewNoteId) ? (
           <LiveCameraView live={liveCamera} fallback={camera}>
             {(liveCameraValue) => (
               <SharedNotePreview
-                note={notes.find((note) => note.id === previewNoteId) as Note}
+                note={
+                  notes.find(
+                    (note) => note.id === writing.previewNoteId,
+                  ) as Note
+                }
                 anchor={
                   Array.from(
                     boardScrollerRef.current?.querySelectorAll<HTMLElement>(
                       "[data-testid='note-card']",
                     ) ?? [],
                   ).find(
-                    (element) => element.dataset.noteId === previewNoteId,
+                    (element) =>
+                      element.dataset.noteId === writing.previewNoteId,
                   ) ?? null
                 }
                 viewport={boardScrollerRef.current}
                 panel={privateToolbarRef.current}
                 layoutKey={`${liveCameraValue.x}:${liveCameraValue.y}:${liveCameraValue.zoom}`}
-                onClose={() => setPreviewNoteId(null)}
+                onClose={() => writing.setPreviewNoteId(null)}
               />
             )}
           </LiveCameraView>
         ) : null}
-        {writingCollapsed && notes.length === 0 ? (
+        {writing.collapsed && notes.length === 0 ? (
           <p
             role="status"
             className="pointer-events-none absolute inset-x-4 top-1/3 text-center text-base text-muted-foreground"
@@ -2925,138 +2784,31 @@ export function RoomBoardCanvas({
             {askActions?.node}
           </div>
         ) : null}
-        {showsOwnNotesStrip && onPrivateNotePublishToView ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30">
-            <PhoneOwnNotesStrip
-              notes={privateNotes}
-              disabled={!canPublishFromSheet}
-              onPublish={onPrivateNotePublishToView}
-            />
-          </div>
-        ) : null}
-        {permissions.showPrivateToolbar && !hidesPrivateNotesDock ? (
-          <ViewTransition
-            name="private-notes-area"
-            default="none"
-            share="private-notes-area-morph"
-            update="private-notes-area-morph"
-          >
-            <div
-              // 2-1の問いのヒントは、PC・iPad では左の空き列に重ねるので付箋欄を下まで使う。
-              // スマホ幅だけは付箋欄の下に入口の高さを空ける。
-              className={`${usesPrivateNotesSheet ? privateNotesSheetContainerClassName : privateNotesContainerClassName} ${isIdeaMapWorkspaceStep ? "min-[640px]:w-56" : ""} ${isPhaseStep(phase, 2, 1) && !isAdditionalWritingStep ? "max-[639px]:bottom-[calc(7rem+var(--board-pull-advance-space,0px))]" : ""}`}
-              // 2 軸マップのシートは、マップを収める高さを残すため、下の道具の段のすぐ上まで下げる。
-              // 段の上に予約した操作の高さは、段の上に操作（「個人に戻って書き足す」など）が
-              // 出ているときだけ空ける。
-              style={
-                usesPrivateNotesSheet && isIdeaMapWorkspaceStep
-                  ? {
-                      bottom:
-                        "calc(var(--board-private-dock-bottom) - var(--board-operation-height, 62px) - 0.5rem + min(calc(var(--board-operation-height, 62px) + 0.5rem), calc(var(--board-phase-hud-height, 0px) * 1000)))",
-                    }
-                  : undefined
-              }
-              data-yields-to-note-search=""
-              // 2軸マップの全体表示では、右のマイ付箋の欄の下へマップを入れない。
-              // スマホ縦の下のシートは、全体表示と「出す」の置き先から下の占有として除く。
-              data-board-fit-edge={
-                usesPrivateNotesSheet
-                  ? "bottom"
-                  : isIdeaMapWorkspaceStep
-                    ? "right"
-                    : undefined
-              }
-              data-testid={
-                isPersonalNoteEntryPhase
-                  ? "private-notes-workspace"
-                  : "private-notes-dock"
-              }
-            >
-              <PrivateNotesToolbar
-                rollbackRevision={rollbackRevision}
-                notes={privateNotes}
-                exampleNotes={exampleNotes}
-                writesQuestion={
-                  isPersonalNoteEntryPhase &&
-                  phase.kind === "step" &&
-                  phase.phase === 2
-                }
-                workspaceAside={privateNotesWorkspaceAside}
-                disabled={isDisconnected}
-                canDeleteNote={
-                  !privateNotesInteractionBlocked && permissions.canDeleteNote
-                }
-                canCreateNote={
-                  !privateNotesInteractionBlocked &&
-                  permissions.canCreateNote &&
-                  noteCreationSupported
-                }
-                noteCreationPending={noteCreationPending}
-                noteCreationReceipt={noteCreationReceipt}
-                noteCreationFocusContext={noteCreationFocusContext}
-                composerDraftKey={composerDraftKey}
-                composerOwnNotes={ownNotes}
-                composerDraftPhase={
-                  phase.kind === "step" ? phase.phase : undefined
-                }
-                canEditNote={
-                  !privateNotesInteractionBlocked && permissions.canEditNote
-                }
-                canMoveNote={
-                  !privateNotesInteractionBlocked &&
-                  (isAdditionalWritingStep || permissions.canMoveNote)
-                }
-                sharingHint={privateNotesSharingHint}
-                sharingHintEmphasized={
-                  privateNotesSharingHint === publishBlockedHint
-                }
-                presentation={isPersonalNoteEntryPhase ? "workspace" : "dock"}
-                workspaceCollapsible={isAdditionalWritingStep}
-                workspaceExpanded={writingExpanded}
-                onWorkspaceExpandedChange={setWritingExpanded}
-                expandOnWorkspaceExit={isSharingStep(phase)}
-                workspaceExitTransitionPending={isPrivateNotesHandoffPending}
-                editingDisabled={isResultStep(phase)}
-                defaultExpanded={
-                  isPersonalWritingStep(phase) || isSharingStep(phase)
-                }
-                expandRequest={expandPrivateNotesRequest}
-                addRequest={addPrivateNoteRequest}
-                addActionRef={privateNoteAddRef}
-                className={
-                  isPersonalNoteEntryPhase
-                    ? `pointer-events-auto h-full w-full rounded-xl border border-border bg-muted shadow-tool ${styles.personalWorkspace}`
-                    : `pointer-events-auto max-h-full ${isIdeaMapWorkspaceStep ? "min-[640px]:w-56" : ""}`
-                }
-                toolbarRef={privateToolbarRef}
-                dropPlaceholder={privateDropPlaceholder}
-                selectedNoteId={selectedNoteId}
-                onSelect={onSelect}
-                onAdd={onAddPrivateNote}
-                onContentChange={onPrivateNoteContentChange}
-                draftValue={draftValue}
-                onDraftChange={onDraftChange}
-                onDraftCompositionStart={onDraftCompositionStart}
-                onDraftCompositionEnd={onDraftCompositionEnd}
-                onDelete={onPrivateNoteDelete}
-                onDragStart={onPrivateNoteDragStart}
-                sheet={usesPrivateNotesSheet}
-                onPublishSelected={
-                  canPublishFromSheet && !isIdeaMapWorkspaceStep
-                    ? onPrivateNotePublishToView
-                    : undefined
-                }
-                compactPeek={usesPrivateNotesSheet && isIdeaMapWorkspaceStep}
-                // 2 軸マップでは置き先を選ぶので「出す」ボタンではなく、マップのタップを案内する。
-                selectedHint={
-                  canPublishFromSheet && isIdeaMapWorkspaceStep
-                    ? privateNotesMessages("placeOnMapHint")
-                    : undefined
-                }
-              />
-            </div>
-          </ViewTransition>
-        ) : null}
+        <BoardPrivateNotes
+          {...privateNotesPanelProps}
+          phase={phase}
+          writing={writing}
+          isPhoneBoard={isPhoneBoard}
+          isDisconnected={isDisconnected}
+          boardInteractionBlocked={boardInteractionBlocked}
+          permissions={permissions}
+          privateNotes={privateNotes}
+          ownNotes={ownNotes}
+          isDraggingNote={dragPreview !== null}
+          hasMoveHistory={moveHistory !== undefined}
+          rollbackRevision={rollbackRevision}
+          noteCreationPending={noteCreationPending}
+          noteCreationReceipt={noteCreationReceipt}
+          composerDraftKey={composerDraftKey}
+          toolbarRef={privateToolbarRef}
+          selectedNoteId={selectedNoteId}
+          onSelect={onSelect}
+          onAddPrivateNote={onAddPrivateNote}
+          draftValue={draftValue}
+          onDraftChange={onDraftChange}
+          onDraftCompositionStart={onDraftCompositionStart}
+          onDraftCompositionEnd={onDraftCompositionEnd}
+        />
       </div>
     </div>
   );
