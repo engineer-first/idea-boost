@@ -835,7 +835,8 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
         await outcome.waitFor();
         await capture(page, `home-history-${width}-actual-list`);
         await boardOutcome.click();
-        await page.waitForURL(/\/rooms\/[^/]+\?entry=/);
+        // ログインした直後はセッションの残りが十分なので、入室の控え（?entry=）なしで入る。
+        await page.waitForURL(/\/rooms\/[^/?]+$/);
         const continuationRoomId = new URL(page.url()).pathname.split("/")[2];
         await page
           .getByRole("application", { name: "共有キャンバス" })

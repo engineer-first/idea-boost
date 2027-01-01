@@ -6,11 +6,13 @@ const mocks = vi.hoisted(() => ({
   user: vi.fn(),
   prepare: vi.fn(),
   issue: vi.fn(),
+  withoutTicket: vi.fn(),
 }));
 vi.mock("@/lib/api-client", () => ({ apiFetch: mocks.api }));
 vi.mock("@/lib/session/current-user", () => ({ getCurrentUser: mocks.user }));
 vi.mock("@/lib/session/room-entry", () => ({
   issueRoomEntry: mocks.issue,
+  entersWithoutTicket: mocks.withoutTicket,
 }));
 
 vi.mock("@/lib/session/room-entry-session", () => ({
@@ -32,6 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.api.mockReset();
   mocks.issue.mockResolvedValue("admission");
+  mocks.withoutTicket.mockReturnValue(false);
   mocks.prepare.mockImplementation(async (user) => ({ ok: true, user }));
   mocks.user.mockResolvedValue({ sub: principal });
 });
@@ -175,5 +178,30 @@ describe("成果の画面から続きのルームへ移る", () => {
     expect(path).toBe(`/api/completed-rooms/${origin}/continue`);
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body)).toEqual({ expectedPrincipal: principal });
+  });
+  it("セッションの残りが十分なら入室証明を発行しない（盤面は証明なしで入れる）", async () => {
+    mocks.withoutTicket.mockReturnValue(true);
+    mocks.api.mockResolvedValue(
+      Response.json({ kind: "ready", roomId: origin }),
+    );
+    const result = await continueOnCanvas(origin, principal);
+    expect(result).toMatchObject({ kind: "ready", roomId: origin });
+    expect(result).not.toHaveProperty("entryToken");
+    expect(mocks.issue).not.toHaveBeenCalled();
+  });
+  it("要求の途中でセッションを延ばしたら、残りが十分でも入室証明を返す", async () => {
+    mocks.withoutTicket.mockReturnValue(true);
+    mocks.user.mockResolvedValue({ sub: principal, exp: 1 });
+    mocks.prepare.mockResolvedValue({
+      ok: true,
+      user: { sub: principal, exp: 2 },
+    });
+    mocks.api.mockResolvedValue(
+      Response.json({ kind: "ready", roomId: origin }),
+    );
+    expect(await continueOnCanvas(origin, principal)).toMatchObject({
+      kind: "ready",
+      entryToken: "admission",
+    });
   });
 });

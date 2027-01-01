@@ -9,8 +9,8 @@ import {
 } from "@/contracts/room-participation";
 import { apiFetch } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/session/current-user";
-import { issueRoomEntry } from "@/lib/session/room-entry";
 import { prepareRoomEntrySession } from "@/lib/session/room-entry-session";
+import { entryTicket } from "./entry-ticket";
 import { GUEST_IDENTITY_UNAVAILABLE_ACTION_MESSAGE } from "./guest-identity-message";
 export type ParticipationActionResult = ParticipationResult & {
   entryToken?: string;
@@ -53,7 +53,7 @@ async function requestParticipation(
   return result.kind === "ready"
     ? {
         ...result,
-        entryToken: await issueRoomEntry(result.roomId, prepared.user, "lobby"),
+        ...(await entryTicket(result.roomId, user, prepared.user, "lobby")),
       }
     : result;
 }
