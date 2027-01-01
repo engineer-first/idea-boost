@@ -1,6 +1,6 @@
 // 次のステップへ進む前に全員へ出す予告の保存状態（ADR 0037）。
 // 1ルームに同時に1つだけ持ち、残り時間と取り消しの真実をここに置く。
-// 開始・取り消し・確定の判断は phase.ts が持つ。
+// 開始・取り消し・確定の判断は advance-notice-flow.ts が持つ。
 import {
   ADVANCE_NOTICE_MS,
   type AdvanceNotice,

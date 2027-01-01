@@ -83,7 +83,7 @@ import { getRoomName, roomNameHandlers } from "./room-name";
 // ドメインロジックは workers/room/ の各モジュールに委譲する:
 // - message-gate.ts / message-rules.ts … 参加者の操作を処理へ渡す前に断る 1 か所と、操作ごとの決まり
 // - members.ts … メンバーシップ・表示色の真実
-// - phase.ts   … 進行状態 (lobby / phase1-4) の真実と進行操作
+// - phase-store.ts / phase.ts … 進行状態 (lobby / phase1-4) の真実と、進行操作の受け口
 // - timer.ts   … ルーム共有タイマーの真実（遷移は純粋関数）
 // - notes.ts / note-handlers.ts … 付箋の確定状態の真実と操作
 // - groups.ts  … グルーピングの真実と自動再編成
@@ -151,6 +151,12 @@ import {
 import { filterVisible, projectNoteForViewer } from "../visibility";
 import { adoptionFocusHandlers } from "./adoption-focus-handlers";
 import { broadcastAdvanceNotice, getAdvanceNotice } from "./advance-notice";
+import {
+  completeDueAdvanceNotice,
+  reconcileAdvanceNotice,
+  startCompletionNotice,
+  takeDueCompletionNotice,
+} from "./advance-notice-flow";
 import {
   detachAiSeat,
   forgetAiSeatOwner,
@@ -282,14 +288,7 @@ import { noteUndeleteHandlers } from "./note-undelete";
 import { broadcastNoteUpdated, findNote, listNotes } from "./notes";
 import { outcomeBreakHandlers, outcomeBreakSeenFor } from "./outcome-break";
 import { canPublishOutcome } from "./outcome-publish";
-import {
-  completeDueAdvanceNotice,
-  completeExpiredPhaseTransition,
-  phaseHandlers,
-  reconcileAdvanceNotice,
-  startCompletionNotice,
-  takeDueCompletionNotice,
-} from "./phase";
+import { completeExpiredPhaseTransition, phaseHandlers } from "./phase";
 import { getRollbackTarget, rollbackHandlers } from "./phase-rollback";
 import {
   getPendingPhaseTransition,
@@ -2785,7 +2784,7 @@ export class RoomDO extends DurableObject {
     await syncRoomAlarm(this.ctx.storage, this.sql);
   }
 
-  // 予告を今の共有状態に合わせる（phase.ts）。クライアントの要求ではない内部操作
+  // 予告を今の共有状態に合わせる（advance-notice-flow.ts）。クライアントの要求ではない内部操作
   // として呼ぶので、期限・在籍の再検査（authorizeMutation）は付けない。
   private async reconcileAdvanceNotice(
     options: { votesJustCompleted?: boolean } = {},
