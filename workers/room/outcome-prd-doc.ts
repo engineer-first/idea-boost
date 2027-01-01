@@ -444,10 +444,12 @@ export class OutcomePrdDoc {
    */
   update(
     userId: string,
-    update: PrdUpdate,
+    input: PrdUpdate,
     author: PrdAuthor,
   ): PrdUpdateResult | null {
     if (!this.completed.viewer(userId)) return null;
+    // 半分だけの文字は、Yjs と SQLite が別々の字に替えて食い違うので、書く前に 1 つの字にそろえる。
+    const update = { ...input, body: input.body.toWellFormed() };
     if (this.alive()) this.record();
     const result = this.prd.update(userId, update, author);
     if (result?.kind !== "saved") return result;

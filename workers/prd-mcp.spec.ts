@@ -1984,6 +1984,15 @@ describe("カードと触れる画面案の依頼（ADR 0075）", () => {
         body: next,
         author: "person",
       });
+      // 半分だけの文字が入っていても、2 回目は「もう入っている」と分かり、直せば入れ替わる。
+      const other = await placeCard(room.roomId, true);
+      await submitScreen(token, room.roomId, other);
+      const broken = "### 触れる画面案 #2\n1. x\ud83d y";
+      const fixed = "### 触れる画面案 #2\n1. x y";
+      const results = [];
+      for (const each of [broken, broken, fixed, fixed])
+        results.push(await add(host, each, other));
+      expect(results).toEqual(["added", "kept", "updated", "kept"]);
     } finally {
       socket.close();
       room.socket.close();
