@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -32,6 +33,36 @@ afterEach(() => {
 function bodyOf(call: unknown[]): Record<string, unknown> {
   return JSON.parse((call[1] as RequestInit).body as string);
 }
+
+it("道具の欄を開き直したら、ほかの人が足した一歩を読み直し、書きかけの一歩は残す", async () => {
+  const first = emptyFollowThroughResponseFixture();
+  const added = followThroughResponseFixture({ revision: 1 });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(first))
+    .mockResolvedValueOnce(Response.json(added))
+    // 読めなくても、出ている内容はそのままにする。
+    .mockResolvedValueOnce(Response.json({}, { status: 500 }))
+    // 遅れて届いた古い内容には戻さない。
+    .mockResolvedValueOnce(Response.json(first));
+  vi.stubGlobal("fetch", fetch);
+  const { rerender } = render(<OutcomeFollowThrough roomId="room" open />);
+  await screen.findByText(/次の一歩はまだ決まっていません/);
+  fireEvent.change(screen.getByLabelText("何をする"), {
+    target: { value: "5人に聞く" },
+  });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  for (const times of [2, 3, 4]) {
+    rerender(<OutcomeFollowThrough roomId="room" open={false} />);
+    await act(async () =>
+      rerender(<OutcomeFollowThrough roomId="room" open />),
+    );
+    expect(fetch).toHaveBeenCalledTimes(times);
+    expect(screen.queryByText(/次の一歩はまだ決まっていません/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("何をする")).toHaveValue("5人に聞く");
+  }
+});
 
 it("次の一歩が無いと責めずに分かる表示を出し、誰・いつ・何をを足して保存する", async () => {
   const empty = emptyFollowThroughResponseFixture();

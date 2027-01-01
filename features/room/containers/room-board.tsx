@@ -2870,6 +2870,7 @@ export function RoomBoard({
             roomId={continuationOrigin}
             onStepsChange={continuationOutcome.replaceSteps}
             returned={checkInReturned}
+            open={toolsOpen}
           />
           {aiFeatures ? (
             <OutcomeReflection
