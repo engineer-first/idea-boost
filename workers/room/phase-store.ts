@@ -32,12 +32,6 @@ export function getPhaseRevision(sql: SqlStorage): number {
   );
 }
 
-// 旧デプロイで保存待ちを予約したルームにも待機や二重進行を復活させない。
-// snapshot の互換フィールドは維持するが、新規予約は作らない。
-export function getPendingPhaseTransition(_sql: SqlStorage): null {
-  return null;
-}
-
 // 画面が見ていた工程のままか。古い画面からの進行操作を受けない。
 export function matchesExpectedPhase(
   ctx: { sql: SqlStorage },

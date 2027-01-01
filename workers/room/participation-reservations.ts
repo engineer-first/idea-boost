@@ -8,7 +8,6 @@ import { isRoomClosed } from "./completed-rooms";
 import { isEntryLocked } from "./entry-lock";
 import { appendFreePresentationMember } from "./free-presentation";
 import { findMember, isMember, upsertMember } from "./members";
-import { getPendingPhaseTransition } from "./phase-store";
 import { broadcastSharing } from "./sharing";
 import { appendSharingMember } from "./sharing-state";
 
@@ -16,7 +15,7 @@ export type ParticipationAcceptance =
   "ok" | "room-full" | "room-closed" | "room-locked";
 
 export type LeaveForParticipationResult =
-  "left" | "disbanded" | "changed" | "busy" | "reservation-expired";
+  "left" | "disbanded" | "changed" | "reservation-expired";
 
 type ReservationScope = {
   storage: DurableObjectStorage;
@@ -305,7 +304,6 @@ export class ParticipationReservations {
       return "reservation-expired";
     const current = this.preview(userId, expected.roomId, expected.inviteCode);
     if (JSON.stringify(current) !== JSON.stringify(expected)) return "changed";
-    if (getPendingPhaseTransition(this.sql)) return "busy";
     // 閲覧権・在籍・receiptを同じ同期transactionで確定する。
     this.scope.leaveMember(userId, () => {
       this.sql.exec(

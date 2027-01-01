@@ -327,7 +327,7 @@ it("参加枠の仮確保は操作権を与えず、取消・期限切れで枠�
   expect(await stub.reserveParticipation(A.sub, one, 1)).toBe("ok");
   expect(await stub.isMember(A.sub)).toBe(false);
   expect(await stub.reserveParticipation(B.sub, two, 1)).toBe("room-full");
-  await stub.cancelParticipationReservation(A.sub, one);
+  await stub.cancelParticipation(A.sub, one, 1);
   expect(await stub.reserveParticipation(B.sub, two, 1)).toBe("ok");
   await runInRoomDO(target.roomId, (_room, state) =>
     state.storage.sql.exec(
@@ -335,7 +335,11 @@ it("参加枠の仮確保は操作権を与えず、取消・期限切れで枠�
       Date.now() - 1,
     ),
   );
-  expect(await stub.reserveParticipation(A.sub, one, 1)).toBe("ok");
+  // 取り消した世代では戻れないので、次の世代で確保し直す。
+  expect(await stub.reserveParticipation(A.sub, one, 1)).toBe("stale");
+  expect(await stub.reserveParticipation(A.sub, crypto.randomUUID(), 3)).toBe(
+    "ok",
+  );
 });
 
 it("古い参加commitと退出RPCが遅れても新世代の参加を変更しない", async () => {

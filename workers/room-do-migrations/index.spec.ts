@@ -668,7 +668,7 @@ describe("ROOM_DO_MIGRATIONS", () => {
       ).toEqual([{ user_id: USER_A, color: "yellow" }]);
 
       // room_state の旧既定 phase1 は正規化 migration で phase1-step1 になる
-      // （新規ルームは initializeNewRoom で lobby へ）
+      // （新規ルームは作成時に lobby へ）
       const stateRows = state.storage.sql
         .exec("SELECT phase FROM room_state")
         .toArray();

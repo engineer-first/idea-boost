@@ -244,7 +244,7 @@ export function currentPhaseExpectation(
   }));
 }
 
-// 新protocolのfixture。旧RPCの否定系はこのhelperを通さない。
+// 本番と同じ作成の RPC で、ルームを作る。
 export async function initializeTestRoom(
   room: Pick<RoomDO, "initializeCreation">,
   hostId: string,

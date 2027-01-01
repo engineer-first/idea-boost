@@ -88,7 +88,6 @@ export const TouchPagesSchema = z
   .max(TOUCH_SCREENS_MAX);
 
 export type TouchPart = z.infer<typeof TouchPartSchema>;
-export type TouchPartKind = TouchPart["kind"];
 export type TouchPage = z.infer<typeof TouchPageSchema>;
 
 // ---- AI とやり取りする形 ----
