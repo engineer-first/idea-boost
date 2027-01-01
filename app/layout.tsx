@@ -114,7 +114,9 @@ export default async function RootLayout({
               </div>
             )}
             <Toaster />
-            <FullNotoFont afterLoad={publicPage} />
+            {/* @font-face だけで約 100 KB あり、最初の表示を止める CSS になる。まだ端末に残っていない人が多い、
+                ログイン前の画面（公開ページ・ログイン・招待）では load の後に読む。 */}
+            <FullNotoFont afterLoad={!user} />
           </AppMessages>
         </NextIntlClientProvider>
       </body>

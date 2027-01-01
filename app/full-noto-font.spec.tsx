@@ -66,3 +66,14 @@ it("文言用の Noto を一度読み終えた人には、load を待たずに�
   render(<FullNotoFont afterLoad />);
   expect(fontVariable()).toContain("--font-noto-sans-jp");
 });
+
+it("load の前にログインして afterLoad でなくなったら、load を待たずに読む", () => {
+  Object.defineProperty(document, "readyState", {
+    configurable: true,
+    get: () => "interactive",
+  });
+  const { rerender } = render(<FullNotoFont afterLoad />);
+  expect(fontVariable()).toBeUndefined();
+  rerender(<FullNotoFont afterLoad={false} />);
+  expect(fontVariable()).toContain("--font-noto-sans-jp");
+});
