@@ -955,6 +955,8 @@ describe("実Next/Workerでのホーム・完了一覧・成果の移動", () =>
         .getByRole("textbox", { name: "テーマ（任意）" })
         .fill("高さ確認の会");
       await create.click();
+      // 作成を押した直後から開始待ちの見た目が出る。ルームができて移るまで待たないと、次の移動が作成を取り消す。
+      await page.waitForURL(/\/rooms\/[^/]+\/start$/);
       await page.getByRole("main").getByTestId("room-lobby-view").waitFor();
       await page.goto(`${app}/home`);
       await page
