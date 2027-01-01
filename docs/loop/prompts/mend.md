@@ -14,7 +14,7 @@
 
 - **先に、もう直っていないかを見る。** 落ちた commit より後に直す PR が develop に入っているか、open の直す PR（`loop/mend-*`、release の周回のものを含む）があれば、新しい PR を作らず、それがマージまで進むことを確かめて終わる。直った後の結果は、次の Train check が出す
 - **原因の範囲は、最後に通った commit から落ちた commit まで。** 通った commit は `gh run list --workflow train-check.yml --branch develop --status success -L 1 --json headSha`（無ければ前の便のタグ）、間の変更は `git log --format='- %h %s' <通った commit>..<落ちた commit>`
-- **browser**：`gh run download <run> -p 'board-layout-*'` の `browser-classified.json` の `real` が、やり直しでも落ちた本物。落ちた commit を checkout して `node scripts/browser-train-report.mts culprits <通った commit> <落ちた commit> <real の spec...>` で原因の候補を近い順に出す。手元の再現は `npm run test:browser:related`
+- **browser**：`gh run download <run> -p 'board-layout-*'` の `browser-classified.json` の `real` が、やり直しでも落ちた本物。落ちた commit を checkout して `node scripts/browser-train-report.mts culprits <通った commit> <落ちた commit> <real の spec...>` で原因の候補を近い順に出す。手元の再現は `npm run test:browser:related -- --base <通った commit>`（`--base` が無いと、差分が空で何も回さず成功で終わる）
 - **e2e**：`gh run download <run> -n e2e` の全員の画面と `server.log` を読み、`npm run test:e2e` で再現する
 - どちらの検査も中で 1 回やり直しているので、手順 2 の再実行は、ネットワークなどで検査が始まらなかったときだけ、後ろに待っている Train check が無いのを確かめてから行う（再実行は、待っている新しい run を取り消す）
 - 7:40・12:40・17:40 の便までに直せないと分かったら、1 時間を待たずに手順 4 の revert をする

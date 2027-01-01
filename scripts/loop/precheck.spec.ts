@@ -271,6 +271,14 @@ describe("latestConclusionFailed: develop の最新の完了した run が失敗
     expect(latestConclusionFailed([])).toBe(false);
   });
 
+  it("workflow の形が壊れて始まらなかった run も失敗とみなす", () => {
+    expect(
+      latestConclusionFailed([
+        { status: "completed", conclusion: "startup_failure" },
+      ]),
+    ).toBe(true);
+  });
+
   it("取り消された run は結果が無いので飛ばし、その前に落ちた run を見失わない", () => {
     // 続けてマージされると、落ちた run の後ろに、待ちのまま取り消された run が並ぶ。
     const cancelled = { status: "completed", conclusion: "cancelled" };

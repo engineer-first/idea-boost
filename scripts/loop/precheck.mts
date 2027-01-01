@@ -145,7 +145,9 @@ const latestConcluded = <T extends Run>(runs: T[]): T | undefined =>
 /** 新しい順の run から、結果の出た最新の run が失敗かを返す */
 export function latestConclusionFailed(runs: Run[]): boolean {
   const done = latestConcluded(runs);
-  return done ? ["failure", "timed_out"].includes(done.conclusion) : false;
+  return done
+    ? ["failure", "timed_out", "startup_failure"].includes(done.conclusion)
+    : false;
 }
 
 const STOPPED: Decision = {
