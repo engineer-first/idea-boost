@@ -192,7 +192,7 @@ describe("管理の Worker の入口（admitOperator）", () => {
     expect(result).toBeInstanceOf(Request);
   });
 
-  it("同じメールのゲストなど、Google アカウントでない利用者には引き当てない", async () => {
+  it("メールが合っても、Google アカウントでない利用者には引き当てない", async () => {
     await env.DB.prepare(
       "INSERT INTO users(id,email,name,google_sub) VALUES(?,?,?,NULL) ON CONFLICT(id) DO NOTHING",
     )

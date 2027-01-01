@@ -20,12 +20,16 @@ import {
   SAMPLE_NOTE_ID,
   sampleMessage,
 } from "./client-messages.fixture";
+import { listMembers } from "./members";
+import { moveRevisions } from "./move-operations";
 import { insertNote } from "./notes";
 import {
   getBoardMutationForbiddenMessage,
+  getPhaseRevision,
   isBoardMutation,
   savePhase,
 } from "./phase";
+import { saveSharingState } from "./sharing-state";
 import { saveTimerState } from "./timer";
 
 type MessageType = ClientMessage["type"];
@@ -40,6 +44,8 @@ const OTHER = {
   email: "other@test.example",
   name: "ほかの人",
 };
+/** 見本の中の、付箋・シールなど 2 つ目の物の ID。 */
+const SECOND_NOTE_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddd01";
 const PRIVATE_TEXT = "架空の非公開の下書き";
 
 const sockets: RoomSocket[] = [];
@@ -50,6 +56,8 @@ afterEach(() => {
 
 type Bench = {
   sql: SqlStorage;
+  /** つかんでいる付箋など、接続に残る印を外す。 */
+  letGo: () => void;
   /** ほかの人の接続から送り、その接続に返った応答だけを返す。 */
   send: (message: ClientMessage) => Promise<ServerMessage[]>;
 };
@@ -73,6 +81,10 @@ async function asOther(run: (bench: Bench) => Promise<void>): Promise<void> {
     });
     await run({
       sql: state.storage.sql,
+      letGo: () => {
+        const { userId, sessionExpiresAt } = ws.deserializeAttachment();
+        ws.serializeAttachment({ userId, sessionExpiresAt });
+      },
       send: async (message) => {
         replies = [];
         await room.webSocketMessage(ws, JSON.stringify(message));
@@ -80,6 +92,14 @@ async function asOther(run: (bench: Bench) => Promise<void>): Promise<void> {
       },
     });
   });
+}
+
+function isRefusal(reply: ServerMessage): boolean {
+  return (
+    reply.type === "error" ||
+    ("status" in reply && reply.status === "rejected") ||
+    ("accepted" in reply && !reply.accepted)
+  );
 }
 
 function runTimer(sql: SqlStorage): void {
@@ -348,6 +368,10 @@ describe("ほかの人の非公開の付箋への操作", () => {
     "decisions",
     "board_branches",
     "deleted_notes",
+    // つかむ・動かし始める・決選投票が通ったときに書かれる物。
+    "used_note_drag_ids",
+    "note_move_locks",
+    "advance_notice",
   ] as const;
   const PLACES: RoomPhase[] = [
     { kind: "free" },
@@ -359,44 +383,170 @@ describe("ほかの人の非公開の付箋への操作", () => {
     ),
   ];
 
+  const TARGETING = CLIENT_MESSAGE_TYPES.filter((type) =>
+    JSON.stringify(sampleMessage(type)).includes(SAMPLE_NOTE_ID),
+  );
+
+  /** 共有した付箋でも、書いた本人だけができる操作。 */
+  const OWN_ONLY: readonly MessageType[] = [
+    "note:publish",
+    "note:unpublish",
+    "note:delete",
+  ];
+  /** 先に別の操作が要る・何も保存しないので、下の対照に出てこない操作。個別のテストが確かめる。 */
+  const NEEDS_PRIOR_OPERATION: readonly MessageType[] = [
+    "adoption-focus:update",
+    "note:drag:end",
+    "note:drag:move",
+    "note:move:inverse",
+    "note:undelete",
+  ];
+
+  /** 付箋の持ち主と公開範囲だけが違い、ほかの条件（版・発表の番・シール・2 枚目の付箋）はそろえた盤面。 */
+  function arrange(
+    sql: SqlStorage,
+    phase: RoomPhase,
+    type: MessageType,
+    target: { authorId: string; visibility: "private" | "shared" },
+  ): void {
+    for (const table of [
+      ...CONTENT_TABLES,
+      "note_votes",
+      "note_move_operations",
+      "note_share_operations",
+    ])
+      sql.exec(`DELETE FROM ${table}`);
+    savePhase(sql, phase);
+    runTimer(sql);
+    saveSharingState(sql, {
+      revision: crypto.randomUUID(),
+      order: listMembers(sql).filter(({ userId }) => userId === OTHER.sub),
+      status: "active",
+      currentIndex: 0,
+      results: [],
+      durationMs: 180_000,
+      startsAt: null,
+    });
+    const notePhase = phase.kind === "step" ? phase.phase : 3;
+    const shared = { authorId: AUTHOR.sub, visibility: "shared" } as const;
+    for (const [id, note] of [
+      [SAMPLE_NOTE_ID, target],
+      [SECOND_NOTE_ID, shared],
+    ] as const)
+      insertNote(sql, {
+        id,
+        author_id: note.authorId,
+        content: id === SAMPLE_NOTE_ID ? PRIVATE_TEXT : "架空の 2 枚目",
+        visibility: note.visibility,
+        color: "yellow",
+        font_size: 14,
+        x: 10,
+        y: 10,
+        stack_order: 0,
+        phase: notePhase,
+        excluded: type === "note:restore" && id === SAMPLE_NOTE_ID,
+        created_at: "2026-12-08T00:00:00.000Z",
+        updated_at: "2026-12-08T00:00:00.000Z",
+      });
+    // 貼ったシールを動かす・はがす操作には、送る本人のシールが要る。
+    if (/^note:vote-(sticker:move|remove|reset)$/.test(type))
+      sql.exec(
+        "INSERT INTO note_vote_stickers(id,note_id,user_id,kind,x,y,created_at) VALUES(?,?,?,'objective',0.1,0.1,'2026-12-08T00:00:00.000Z')",
+        SECOND_NOTE_ID,
+        SAMPLE_NOTE_ID,
+        OTHER.sub,
+      );
+    if (type === "branch:disconnect")
+      sql.exec(
+        "INSERT INTO board_branches(child_note_id,parent_note_id,created_at) VALUES(?,?,0)",
+        SAMPLE_NOTE_ID,
+        SECOND_NOTE_ID,
+      );
+    // 非公開の付箋が採用されていることは無いので、取り消す決定は共有の付箋のときだけ置く。
+    if (type === "decision:clear" && target.visibility === "shared")
+      sql.exec(
+        "INSERT INTO decisions(phase,note_id,decided_by,decided_at,note_content) VALUES(?,?,?,'2026-12-08T00:00:00.000Z','架空の決定')",
+        notePhase,
+        SAMPLE_NOTE_ID,
+        AUTHOR.sub,
+      );
+  }
+
+  /** 版と operation ID を今の盤面に合わせた見本。古い版や再送として断られると、持ち主の判定まで届かない。 */
+  function currentMessage(
+    sql: SqlStorage,
+    phase: RoomPhase,
+    type: MessageType,
+  ): ClientMessage {
+    const message: Record<string, unknown> = { ...sampleMessage(type) };
+    if ("operationId" in message) message.operationId = crypto.randomUUID();
+    const expectedPhaseRevision = getPhaseRevision(sql);
+    if ("expectedPhaseRevision" in message)
+      message.expectedPhaseRevision = expectedPhaseRevision;
+    if ("expectedPhase" in message)
+      Object.assign(message, {
+        expectedPhase: phase,
+        expectedRevision: expectedPhaseRevision,
+      });
+    if (type === "note:publish" || type === "note:unpublish")
+      Object.assign(message, {
+        expectedPhaseRevision,
+        expectedPositionRevision: 0,
+        expectedVisibilityRevision: 0,
+      });
+    if (type === "note:move:start") {
+      const { groupRevision, mapRevision } = moveRevisions(sql);
+      Object.assign(message, {
+        expectedGroupRevision: groupRevision,
+        expectedMapRevision: mapRevision,
+      });
+    }
+    return message as ClientMessage;
+  }
+
   it("付箋を指すどの操作も、どの工程でも、付箋を変えず、本文も返さない", async () => {
-    const targeting = CLIENT_MESSAGE_TYPES.filter((type) =>
-      JSON.stringify(sampleMessage(type)).includes(SAMPLE_NOTE_ID),
-    );
-    expect(targeting.length).toBeGreaterThan(25);
-    await asOther(async ({ sql, send }) => {
-      for (const phase of PLACES) {
-        savePhase(sql, phase);
-        runTimer(sql);
-        sql.exec("DELETE FROM notes");
-        insertNoteOnce(sql, phase.kind === "step" ? phase.phase : 3);
-        const before = dump(sql, CONTENT_TABLES);
-        for (const type of targeting) {
-          const replies = await send(sampleMessage(type));
+    await asOther(async ({ sql, letGo, send }) => {
+      for (const phase of PLACES)
+        for (const type of TARGETING) {
+          letGo();
+          arrange(sql, phase, type, {
+            authorId: AUTHOR.sub,
+            visibility: "private",
+          });
+          const before = dump(sql, CONTENT_TABLES);
+          const replies = await send(currentMessage(sql, phase, type));
           const place = `${type} @ ${JSON.stringify(phase)}`;
           expect(JSON.stringify(replies), place).not.toContain(PRIVATE_TEXT);
+          // 通った返事も返さない（決定の無い盤面での取り消しは「決定なし」を知らせ直すだけ）。
+          if (type !== "decision:clear")
+            expect(
+              replies.filter((reply) => !isRefusal(reply)),
+              place,
+            ).toEqual([]);
           expect(dump(sql, CONTENT_TABLES), place).toBe(before);
         }
-      }
     });
-  }, 30_000);
+  }, 60_000);
 
-  function insertNoteOnce(sql: SqlStorage, phase: number): void {
-    sql.exec("DELETE FROM note_appearances");
-    insertNote(sql, {
-      id: SAMPLE_NOTE_ID,
-      author_id: AUTHOR.sub,
-      content: PRIVATE_TEXT,
-      visibility: "private",
-      color: "yellow",
-      font_size: 14,
-      x: 10,
-      y: 10,
-      stack_order: 0,
-      phase,
-      excluded: false,
-      created_at: "2026-12-08T00:00:00.000Z",
-      updated_at: "2026-12-08T00:00:00.000Z",
+  // 上の検査が、公開範囲とは別の理由（古い版・発表の番など）で断られて空振りしていないことの対照。
+  it("同じ盤面で、さわってよい付箋なら、操作は少なくとも 1 つの工程で通る", async () => {
+    const passed = new Set<MessageType>();
+    await asOther(async ({ sql, letGo, send }) => {
+      for (const phase of PLACES)
+        for (const type of TARGETING) {
+          letGo();
+          arrange(sql, phase, type, {
+            authorId: OWN_ONLY.includes(type) ? OTHER.sub : AUTHOR.sub,
+            visibility: type === "note:publish" ? "private" : "shared",
+          });
+          const before = dump(sql);
+          const replies = await send(currentMessage(sql, phase, type));
+          if (!replies.some(isRefusal) && dump(sql) !== before)
+            passed.add(type);
+        }
     });
-  }
+    expect(TARGETING.filter((type) => !passed.has(type)).sort()).toEqual(
+      NEEDS_PRIOR_OPERATION,
+    );
+  }, 60_000);
 });
