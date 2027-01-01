@@ -33,11 +33,12 @@ export function FullNotoFont({ afterLoad }: { afterLoad: boolean }) {
     return afterPageLoad(document, window, () => setReady(true));
   }, [afterLoad]);
   // 読み直さずに公開ページへ移ると（ゲストのログアウトなど）、layout が「load まで代わりの書体で描く」印を
-  // html に付け直す。load はもう済んでいて、外すスクリプトは動かないので、描くたびに、表示の前に外す。
-  useLayoutEffect(() => {
-    if (document.readyState === "complete")
-      document.documentElement.classList.remove(FONTS_DEFERRED_CLASS);
-  });
+  // html に付け直す。外すスクリプトはもう動かないので、描くたびに、load が済んでいれば表示の前に、まだなら load で外す。
+  useLayoutEffect(() =>
+    afterPageLoad(document, window, () =>
+      document.documentElement.classList.remove(FONTS_DEFERRED_CLASS),
+    ),
+  );
   return ready ? (
     // chunk を取りに行く間、ほかの画面を止めないよう、ここで待つ。
     <Suspense fallback={null}>

@@ -100,3 +100,20 @@ it("公開ページの読み込みの途中では、代わりの書体の印を�
   render(<FullNotoFont afterLoad />);
   expect(document.documentElement).toHaveClass(FONTS_DEFERRED_CLASS);
 });
+
+it("読み込みの途中でログアウトしても、読み込みの後に代わりの書体の印を外す", () => {
+  let readyState = "interactive";
+  Object.defineProperty(document, "readyState", {
+    configurable: true,
+    get: () => readyState,
+  });
+  const { rerender } = render(<FullNotoFont afterLoad={false} />);
+  document.documentElement.classList.add(FONTS_DEFERRED_CLASS);
+  rerender(<FullNotoFont afterLoad />);
+  expect(document.documentElement).toHaveClass(FONTS_DEFERRED_CLASS);
+  readyState = "complete";
+  act(() => {
+    window.dispatchEvent(new Event("load"));
+  });
+  expect(document.documentElement).not.toHaveClass(FONTS_DEFERRED_CLASS);
+});
