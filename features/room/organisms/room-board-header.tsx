@@ -44,6 +44,7 @@ import {
 } from "../logic/room-reducer";
 import { getStepGuideReferenceSlides } from "../logic/step-guide-copy";
 import { getStepTimerDurationMs } from "../logic/step-minutes";
+import { useAutoTimerStart } from "../logic/use-auto-timer-start";
 import {
   useBoardHeaderOffsets,
   useSharingAnnouncementPlacement,
@@ -310,8 +311,6 @@ export function RoomBoardHeader({
     activeSharing?.currentIndex != null
       ? activeSharing.order[activeSharing.currentIndex]
       : null;
-  const canStartSharing =
-    presenter !== null || activeSharing?.status === "ready";
   const canAdvanceSharing = presenter !== null;
   const isLastPresenter =
     activeSharing?.status === "active" &&
@@ -403,81 +402,31 @@ export function RoomBoardHeader({
   // 紹介・案内は種類から引く（並べ替えたルームで、位置の別の種類の紹介を出さない）。
   const guidePhaseKey =
     phase.kind === "step" ? defaultStepKeyOf(phase) : "lobby";
-  const automaticStarterId = progress.connectedUserIds
-    .filter((id) => members.some((member) => member.userId === id))
-    .sort()[0];
-  const isAutomaticStarter = automaticStarterId === currentUserId;
-  const [readyGuidePhaseKey, setReadyGuidePhaseKey] = useState<string | null>(
-    null,
-  );
-  const requestedTimerStart = useRef<string | null>(null);
-  // 最初のステップ（1-1、アイデアから始めた部屋は 3-1）は、案内を閉じてからタイマーを始める。
   const startPhase = useBoardStartPhase();
-  const handleGuidePhaseReady = useCallback(
-    (readyPhaseKey: string) => {
-      if (readyPhaseKey === guidePhaseKey) setReadyGuidePhaseKey(readyPhaseKey);
-    },
-    [guidePhaseKey],
-  );
-  useEffect(() => {
-    if (isDisconnected) {
-      requestedTimerStart.current = null;
-      return;
-    }
-    if (
-      (isPhaseStep(phase, startPhase, 1) &&
-        readyGuidePhaseKey !== guidePhaseKey) ||
-      phase.kind !== "step" ||
-      !isAutomaticStarter ||
-      isRemovingMember ||
-      isNextPhasePending ||
-      outcomePublished ||
-      timer.status !== "idle"
-    )
-      return;
-    const startKey = `${inviteCode}:${currentUserId}:${phaseRevision}:${guidePhaseKey}:${activeSharing?.revision ?? ""}`;
-    if (requestedTimerStart.current === startKey) return;
-    if (isSharingStep(phase)) {
-      if (
-        activeSharing?.status === "ready" &&
-        !transitioning &&
-        onSharingStart
-      ) {
-        requestedTimerStart.current = startKey;
-        onSharingStart(sharingDuration);
-      }
-      return;
-    }
-    requestedTimerStart.current = startKey;
-    onTimerStart(getStepTimerDurationMs(phase, stepMinutes));
-  }, [
-    guidePhaseKey,
+  const markGuideRead = useAutoTimerStart({
+    roomKey: inviteCode,
     phase,
-    isAutomaticStarter,
-    readyGuidePhaseKey,
-    inviteCode,
-    currentUserId,
     phaseRevision,
-    isDisconnected,
-    isRemovingMember,
-    isNextPhasePending,
-    outcomePublished,
-    timer.status,
-    activeSharing,
-    transitioning,
-    onSharingStart,
-    sharingDuration,
-    onTimerStart,
-    stepMinutes,
+    guidePhaseKey,
     startPhase,
-  ]);
+    members,
+    connectedUserIds: progress.connectedUserIds,
+    currentUserId,
+    isDisconnected,
+    blocked: isRemovingMember || isNextPhasePending || outcomePublished,
+    timerIdle: timer.status === "idle",
+    stepMinutes,
+    sharing: activeSharing,
+    onTimerStart,
+    onSharingStart,
+  });
   const stepGuideRef = useRef<StepGuideController>(null);
   const trailGuideTriggerRef = useRef<HTMLButtonElement>(null);
   const phoneHintButtonRef = useRef<HTMLButtonElement>(null);
   const handleInitialOnboardingReady = useCallback(() => {
-    handleGuidePhaseReady(`${startPhase}-1`);
+    markGuideRead();
     onStepGuideSettled?.(guidePhaseKey);
-  }, [handleGuidePhaseReady, startPhase, onStepGuideSettled, guidePhaseKey]);
+  }, [markGuideRead, onStepGuideSettled, guidePhaseKey]);
   const isPhaseOnePrivateNoteEntry = isPhaseStep(phase, startPhase, 1);
   const isPhaseThreePrivateNoteEntry = isPhaseStep(phase, 3, 1);
   const isFinalStep = finalStep ?? isPhaseStep(phase, 3, 5);
@@ -1089,7 +1038,7 @@ export function RoomBoardHeader({
               />
             )}
 
-            {activeSharing?.status === "ready" && canStartSharing ? (
+            {activeSharing?.status === "ready" ? (
               <Button
                 className="text-sm h-10 shrink-0"
                 disabled={isDisconnected || isRemovingMember}
