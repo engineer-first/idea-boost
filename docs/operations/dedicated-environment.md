@@ -205,7 +205,7 @@ npx wrangler deploy -c wrangler.acme.dedicated.jsonc
 
 ## 関連
 
-- 招待コードの照会・参加・参加先の準備は、アカウントごとに 1 分 30 回まで（`ratelimits` の `INVITE_CODE_RATE_LIMITER`）。どの環境でも同じ。Cloudflare の Rate Limiting は拠点（データセンター）ごとの概算で、厳密な上限ではない。総当たりを遅くするためのもの。
+- 招待コードの照会・参加・参加先の準備・つないだ AI の参加は、合わせてアカウントごとに 1 分 30 回まで（`ratelimits` の `INVITE_CODE_RATE_LIMITER`）。どの環境でも同じ。Cloudflare の Rate Limiting は拠点（データセンター）ごとの概算で、厳密な上限ではない。総当たりを遅くするためのもの。
 - 本番の閲覧権限の付け方は[認証と権限付与](access.md)。`OPERATOR_OUTCOME_ACCESS=disabled` の環境では `shared_outcomes:read` を付けても閲覧できない。
 - 共有成果の保存と削除は[共有成果](shared-outcomes.md)。
 - IP 制限は `IP_ALLOWLIST` でかけられる（[設定](access-controls.md)）。コードを変えずに Cloudflare の画面でゾーンに WAF・Access をかけてもよい。`*.workers.dev` と Preview URL を閉じていないと、そこから迂回できるため、手順 3 の `workers_dev: false`・`preview_urls: false` を必ず入れる。

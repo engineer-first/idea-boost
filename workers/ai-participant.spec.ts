@@ -760,6 +760,66 @@ describe("自分の AI が参加者になる（MCP）", () => {
     expect((await join(Date.now() + 1000))?.isError).toBeFalsy();
   });
 
+  describe("招待コードで入るときは、人の参加と同じ制限を通る", () => {
+    const other: TestUser = {
+      sub: "a4444444-4444-4444-8444-444444444444",
+      name: "先に入った人",
+      email: "seated@test.invalid",
+    };
+    const joinWith = (code: string, vars: object, sub = visitor.sub) =>
+      runRoomTool(
+        { ...env, ...vars } as unknown as ApiWorkerEnv,
+        sub,
+        "join_room",
+        { inviteCode: code },
+        Date.now() + 1000,
+      );
+
+    it("期限を過ぎた招待コードでは入れず、期限切れと分かる", async () => {
+      const vars = { INVITE_CODE_MAX_AGE_HOURS: "24" };
+      const room = await createRoomAs(owner);
+      const seated = await connectAi(other);
+      await mcpTool(seated, "join_room", { inviteCode: room.inviteCode });
+      await env.DB.prepare(
+        "UPDATE rooms SET created_at = datetime('now', '-25 hours') WHERE id = ?1",
+      )
+        .bind(room.roomId)
+        .run();
+      const expired = await joinWith(room.inviteCode, vars);
+      expect(expired?.isError).toBe(true);
+      expect(expired?.content[0]?.text).toContain("有効期限が切れています");
+      const person = await Person.connect(owner, room.roomId);
+      expect(person.snapshot?.aiSeats).toHaveLength(1);
+      person.socket.close();
+      // 期限の前に入った AI は、つなぎ直した後も同じ席に戻れる。
+      await disconnect(other);
+      const back = await joinWith(room.inviteCode, vars, other.sub);
+      expect(back?.content[0]?.text).toContain(room.roomId);
+      // 期限の設定が無い環境では入れる。
+      expect((await joinWith(room.inviteCode, {}))?.isError).toBeFalsy();
+    });
+
+    it("試行回数をアカウントごとに数え、上限を超えたら正しいコードでも入れない", async () => {
+      const room = await createRoomAs(owner);
+      const keys: string[] = [];
+      const vars = {
+        INVITE_CODE_RATE_LIMITER: {
+          limit: async ({ key }: { key: string }) => {
+            keys.push(key);
+            return { success: keys.length <= 1 };
+          },
+        },
+      };
+      expect((await joinWith("ZZZZZZ", vars))?.content[0]?.text).toContain(
+        "見つかりません",
+      );
+      const limited = await joinWith(room.inviteCode, vars);
+      expect(limited?.isError).toBe(true);
+      expect(limited?.content[0]?.text).toContain("試行が多すぎます");
+      expect(keys).toEqual([visitor.sub, visitor.sub]);
+    });
+  });
+
   it("参加の途中で本人が外しても、外す前に許可したトークンで作った席は残さない", async () => {
     const other = await createRoomAs(visitor);
     const before = Date.now() - 1000;

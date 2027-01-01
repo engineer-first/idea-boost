@@ -142,6 +142,7 @@ import {
 } from "../room-do-migrations";
 import {
   detachAiSeat,
+  hasAiSeat,
   isAiSeatUsable,
   joinAiSeat,
   readAiRoom,
@@ -1233,6 +1234,10 @@ export class RoomDO extends DurableObject {
         connectedAt,
       ),
     );
+  }
+
+  async hasAiSeat(ownerUserId: string): Promise<boolean> {
+    return hasAiSeat(this.sql, ownerUserId);
   }
 
   /** 持ち主が AI を外した。席は付箋と票の印のために残し、参加者の一覧から外す（ADR 0055）。 */

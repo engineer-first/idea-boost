@@ -17,6 +17,8 @@ import { DOT_VOTE_LIMITS } from "../../contracts/room-protocol";
 import type { ApiWorkerEnv } from "../api-worker";
 import { findRoomByCode, findRoomById } from "../lib/db";
 import { namedDurableObject } from "../lib/durable-object-location";
+import { limitInviteCodeAttempts } from "../lib/invite-code-rate-limit";
+import { expiredInviteResponse } from "../lib/invite-expiry";
 import { AI_SEAT_MISSING } from "../room/ai-seats";
 import { accountStub } from "../room-participation-api";
 
@@ -82,6 +84,10 @@ function ok(value: Record<string, unknown>): ToolResult {
 function fail(message: string): ToolResult {
   return { content: [{ type: "text", text: message }], isError: true };
 }
+/** 人の API と共通の断り（Response）を、同じ文の道具の断りにする。 */
+async function failWith(response: Response): Promise<ToolResult> {
+  return fail(((await response.json()) as { error: string }).error);
+}
 function fromResult(result: AiSeatResult<AiRoomView>): ToolResult {
   return result.kind === "ok" ? ok(result.value) : fail(result.reason);
 }
@@ -104,6 +110,12 @@ async function join(
   let roomId: string;
   let via: "member" | "invite";
   if (inviteCode !== undefined) {
+    // 招待コードで入る道は、人の参加（POST /api/rooms/join）と同じ回数と期限を通す。
+    const limited = await limitInviteCodeAttempts(
+      env.INVITE_CODE_RATE_LIMITER,
+      userId,
+    );
+    if (limited) return failWith(limited);
     const code = normalizeInviteCode(inviteCode);
     const room = isValidInviteCode(code)
       ? await findRoomByCode(env.DB, code)
@@ -112,6 +124,13 @@ async function join(
       return fail(
         "招待コードのルームが見つかりません。利用者に確かめてください。",
       );
+    // 期限の前に入った AI は、人がルームに戻れるのと同じく、期限の後も自分の席に戻れる。
+    const expired = expiredInviteResponse(env, room);
+    if (
+      expired &&
+      !(await namedDurableObject(env.ROOM_DO, room.roomId).hasAiSeat(userId))
+    )
+      return failWith(expired);
     roomId = room.roomId;
     via = "invite";
   } else {
