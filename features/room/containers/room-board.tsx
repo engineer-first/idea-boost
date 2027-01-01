@@ -998,15 +998,29 @@ export function RoomBoard({
         currentUserId,
         receivedNoteIdsRef.current,
       );
-      const lost = grows.flatMap((grow, index) => {
-        const savedId = savedIds[index];
-        const dropped = grow.onSettled?.(savedId) ?? [];
-        return savedId === null ? [grow.content, ...dropped] : dropped;
+      const lost = grows.flatMap((grow, index) =>
+        savedIds[index] === null
+          ? [grow.content, ...(grow.onSettled?.(null) ?? [])]
+          : [],
+      );
+      const notifyLost = (contents: readonly string[]) => {
+        if (contents.length > 0)
+          setBoardFailure(
+            branchMessages("growFailed", {
+              content: growFailedContent(contents),
+            }),
+          );
+      };
+      notifyLost(lost);
+      // snapshot を畳み終わるまでは何も送れない（use-room-connection.ts）。待っていた子・孫を
+      // 送れるよう、付箋になっていた枝は畳み終えてから続ける。
+      queueMicrotask(() => {
+        const unsent = grows.flatMap((grow, index) => {
+          const savedId = savedIds[index];
+          return savedId === null ? [] : (grow.onSettled?.(savedId) ?? []);
+        });
+        if (unsent.length > 0) notifyLost([...lost, ...unsent]);
       });
-      if (lost.length > 0)
-        setBoardFailure(
-          branchMessages("growFailed", { content: growFailedContent(lost) }),
-        );
       receivedNoteIdsRef.current = new Set(
         message.notes.map((note) => note.id),
       );

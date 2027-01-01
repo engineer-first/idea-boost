@@ -8573,10 +8573,11 @@ describe("フリーボード", () => {
       const child = () =>
         protocolNote({ id: TARGET_NOTE_ID, content: "屋台", x: 700, y: 300 });
       // 「屋台」を送って切れ、saved の板でつなぎ直す。
-      function reconnect(
+      async function reconnect(
         key: "Tab" | "Enter" | "Escape",
         next: string,
         saved: boolean,
+        confirmNext = false,
       ) {
         const { socket } = connectWithSnapshot([root()], {
           phase: { kind: "free" },
@@ -8588,13 +8589,14 @@ describe("フリーボード", () => {
         fireEvent.keyDown(draft(), { key });
         expect(growsSent(socket)).toHaveLength(1);
         if (next) fireEvent.change(draft(), { target: { value: next } });
+        if (confirmNext) fireEvent.keyDown(draft(), { key: "Escape" });
         vi.useFakeTimers();
         act(() => socket.simulateUnexpectedClose());
         act(() => vi.advanceTimersByTime(10_000));
         const again = FakeWebSocket.instances.at(-1);
         if (!again || again === socket) throw new Error("つなぎ直していません");
         act(() => again.simulateOpen());
-        act(() =>
+        await act(async () =>
           again.simulateServerMessage({
             type: "snapshot",
             moveProtocolVersion: 1,
@@ -8621,27 +8623,35 @@ describe("フリーボード", () => {
 
       it.each(["Tab", "Enter", "Escape"] as const)(
         "%s で送った文が付箋になっていなければ、その文を知らせる",
-        (key) => {
-          reconnect(key, "", false);
+        async (key) => {
+          await reconnect(key, "", false);
           expect(screen.getByTestId("board-failure-notice")).toHaveTextContent(
             "屋台",
           );
         },
       );
 
-      it("付箋になっていなくても、書いている途中の子の文は残す", () => {
-        reconnect("Tab", "焼きそ", false);
+      it("付箋になっていなくても、書いている途中の子の文は残す", async () => {
+        await reconnect("Tab", "焼きそ", false);
         expect(draft()).toHaveValue("焼きそ");
       });
 
-      it("付箋になっていれば知らせず、書いている途中の子をその付箋の下へ送る", () => {
-        const socket = reconnect("Tab", "焼きそ", true);
+      it("付箋になっていれば知らせず、書いている途中の子をその付箋の下へ送る", async () => {
+        const socket = await reconnect("Tab", "焼きそ", true);
         expect(screen.queryByTestId("board-failure-notice")).toBeNull();
         expect(draft()).toHaveValue("焼きそ");
         fireEvent.keyDown(draft(), { key: "Escape" });
         expect(growsSent(socket)).toMatchObject([
           { parentId: TARGET_NOTE_ID, content: "焼きそ" },
         ]);
+      });
+
+      it("付箋になっていれば、確定して待っていた子もその付箋の下へ送る", async () => {
+        const socket = await reconnect("Tab", "焼きそば", true, true);
+        expect(growsSent(socket)).toMatchObject([
+          { parentId: TARGET_NOTE_ID, content: "焼きそば" },
+        ]);
+        expect(screen.queryByTestId("board-failure-notice")).toBeNull();
       });
     });
 
