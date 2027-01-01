@@ -97,6 +97,10 @@ const results = new Map<string, Trial[]>();
 // 部屋の ID・入室の控え・検索文字列は結果に残さない。
 const tidyPath = (url: URL) => redactUrls(url.pathname);
 
+// 作成と並べて張る接続（/api/room-creations/:id/ws）も、そのルームの接続として数える。
+const isRoomSocket = (url: URL) =>
+  /^\/api\/(rooms|room-creations)\//.test(url.pathname);
+
 function watchNetwork(page: Page) {
   const host = new URL(base).host;
   const open = new Map<Request, Call>();
@@ -134,7 +138,7 @@ function watchNetwork(page: Page) {
   });
   page.on("websocket", (socket) => {
     const url = new URL(socket.url());
-    if (!url.pathname.startsWith("/api/rooms/")) return;
+    if (!isRoomSocket(url)) return;
     const call: Call = {
       kind: "ws",
       label: `WS ${tidyPath(url)}`,
@@ -177,8 +181,7 @@ async function startScreencast(page: Page): Promise<CDPSession> {
   await cdp.send("Network.enable");
   const sockets = new Map<string, number>();
   cdp.on("Network.webSocketCreated", ({ requestId, url }) => {
-    if (new URL(url).pathname.startsWith("/api/rooms/"))
-      sockets.set(requestId, Date.now());
+    if (isRoomSocket(new URL(url))) sockets.set(requestId, Date.now());
   });
   cdp.on("Network.webSocketHandshakeResponseReceived", ({ requestId }) => {
     const createdAt = sockets.get(requestId);

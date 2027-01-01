@@ -8,6 +8,7 @@ import {
   createRoomClient,
   discardEarlyRoomSockets,
   openRoomSocketEarly,
+  renameEarlyRoomSocket,
 } from "@/lib/room-client/room-client";
 
 type Listener = (event: {
@@ -882,6 +883,67 @@ describe("先に張った接続の引き継ぎ", () => {
     });
     expect(FakeWebSocket.instances).toHaveLength(2);
     client.close();
+  });
+
+  it("作成と並べて張った接続を、できたルームの接続として引き継ぎ、付け替えた後に切れたら新しく張る", () => {
+    const creating = "ws://test/api/room-creations/request/ws";
+    openRoomSocketEarly(creating, factory);
+    const early = latestSocket();
+    renameEarlyRoomSocket(creating, url);
+    early.simulateOpen();
+    early.simulateMessage(JSON.stringify(deleted("1")));
+    // 移る直前に同じルームへ張ろうとしても、2 本目は張らない。
+    openRoomSocketEarly(url, factory);
+    const received: unknown[] = [];
+    const options = {
+      url,
+      onMessage: (message: unknown) => received.push(message),
+      webSocketFactory: factory,
+    };
+    const client = createRoomClient(options);
+    vi.advanceTimersByTime(0);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(received).toEqual([deleted("1")]);
+    client.close();
+
+    openRoomSocketEarly(creating, factory);
+    const broken = latestSocket();
+    renameEarlyRoomSocket(creating, url);
+    broken.simulateUnexpectedClose();
+    const next = createRoomClient(options);
+    expect(latestSocket()).not.toBe(broken);
+    next.close();
+  });
+
+  it("引き継いだ接続が一度もつながらずに切れたら、待たずにすぐ新しく張り、その後の失敗は間を空ける", () => {
+    openRoomSocketEarly(url, factory);
+    const early = latestSocket();
+    const statuses: string[] = [];
+    const client = createRoomClient({
+      url,
+      onMessage: () => {},
+      onStatusChange: (status) => statuses.push(status),
+      webSocketFactory: factory,
+    });
+    vi.advanceTimersByTime(0);
+    early.simulateUnexpectedClose();
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(statuses).toEqual(["connecting", "connecting"]);
+    latestSocket().simulateUnexpectedClose();
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(statuses.at(-1)).toBe("closed");
+    client.close();
+  });
+
+  it("付け替える先にもう接続があれば、作成と並べて張ったほうを閉じる", () => {
+    const creating = "ws://test/api/room-creations/request/ws";
+    openRoomSocketEarly(url, factory);
+    const kept = latestSocket();
+    openRoomSocketEarly(creating, factory);
+    const extra = latestSocket();
+    renameEarlyRoomSocket(creating, url);
+    expect(extra.readyState).toBe(3);
+    expect(kept.readyState).toBe(0);
   });
 
   it("URL を指定して捨てると、その接続だけを閉じる", () => {

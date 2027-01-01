@@ -44,6 +44,7 @@ import {
 import { OPERATOR_AUDIT_ACTIONS } from "../contracts/operator-audit";
 import {
   CreationPrincipalSchema,
+  CreationRequestIdSchema,
   CreationStatusInputSchema,
   issueCreationId,
   ROOM_CREATION_NAME_MAX,
@@ -714,6 +715,26 @@ async function handleRoomWebSocket(
   return stub.fetch(request.url, { headers });
 }
 
+// GET /api/room-creations/:requestId/ws — 本人が作っている最中のルームへの WebSocket。
+// 握手を作成と並べて進めるための入口で、作成が終わるまで返事をしない。認可は緩めない：
+// 待つのは本人の AccountDO で、終わったら /api/rooms/:id/ws と同じ確認を最初から通す。
+async function handleCreatingRoomWebSocket(
+  request: Request,
+  env: ApiWorkerEnv,
+  session: VerifiedSession,
+  requestId: string,
+): Promise<Response> {
+  if (request.headers.get("Upgrade") !== "websocket") {
+    return error(426, "WebSocket でアクセスしてください。");
+  }
+  const roomId = await accountStub(env, session.sub).waitForCreation(
+    session.sub,
+    requestId,
+  );
+  if (!roomId) return error(404, "ルームが見つかりませんでした。");
+  return handleRoomWebSocket(request, env, session, roomId);
+}
+
 export type AuthenticatedRoute = (
   request: Request,
   env: ApiWorkerEnv,
@@ -1201,6 +1222,20 @@ export function createApiWorker(
             403,
           );
         return json(issueCreationId());
+      }
+      const creationSocket = pathname.match(
+        /^\/api\/room-creations\/([^/]+)\/ws$/,
+      );
+      if (method === "GET" && creationSocket) {
+        const requestId = CreationRequestIdSchema.safeParse(creationSocket[1]);
+        if (!requestId.success)
+          return error(404, "ルームが見つかりませんでした。");
+        return handleCreatingRoomWebSocket(
+          request,
+          env,
+          session,
+          requestId.data,
+        );
       }
       const creationMatch = pathname.match(/^\/api\/room-creations\/([^/]+)$/);
       if (method === "GET" && creationMatch) {

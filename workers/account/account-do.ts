@@ -128,9 +128,18 @@ type AiConnectionRecord = { clientId: string; connectedAt: number };
 const AI_CONNECTION_RECORD_MS = 30 * 24 * 60 * 60 * 1000;
 const PARTICIPATION_INDEX_STARTED_AT = "2026-10-16 00:00:00";
 
+// 作成と並べて張った接続を、作成が終わるまで待たせる上限。過ぎたら画面は今までどおり張り直す。
+const CREATION_WAIT_MS = 5_000;
+
 // 各アカウントの要求を直列化する。途中の操作を永続化してから他DOを呼び、
 // source側receiptで応答消失と再起動を照合する。共有状態はRoomDOだけが持つ。
 export class AccountDO extends DurableObject<Env> {
+  // 作成の結果を待っている接続と、最後に終わった作成。どちらも消えてよい控えで、真実は D1 の作成の記録。
+  private creationWaiters = new Map<
+    string,
+    Set<(roomId: string | null) => void>
+  >();
+  private lastCreation: { requestId: string; roomId: string } | undefined;
   private stub(roomId: string) {
     return namedDurableObject(this.env.ROOM_DO, roomId);
   }
@@ -631,16 +640,66 @@ export class AccountDO extends DurableObject<Env> {
     operationId?: string,
     options?: { onlyWhenFree?: boolean },
   ): Promise<ParticipationResult> {
-    if (!(await this.ensureIndex(userId))) return participationUnavailable();
-    return this.ctx.blockConcurrencyWhile(() =>
-      this.prepareInside(
-        userId,
-        target,
-        automatic,
-        operationId,
-        options?.onlyWhenFree === true,
-      ),
+    let result = participationUnavailable();
+    try {
+      if (!(await this.ensureIndex(userId))) return result;
+      result = await this.ctx.blockConcurrencyWhile(() =>
+        this.prepareInside(
+          userId,
+          target,
+          automatic,
+          operationId,
+          options?.onlyWhenFree === true,
+        ),
+      );
+      return result;
+    } finally {
+      if (target.kind === "create")
+        this.settleCreation(
+          target.input.requestId,
+          result.kind === "ready" ? result.roomId : null,
+        );
+    }
+  }
+  private settleCreation(requestId: string, roomId: string | null): void {
+    const id = requestId.toLowerCase();
+    if (roomId) this.lastCreation = { requestId: id, roomId };
+    for (const resolve of this.creationWaiters.get(id) ?? []) resolve(roomId);
+  }
+  /**
+   * 本人の作成要求が終わるのを待ち、できたルームの ID を返す。断られた・時間切れなら null。
+   * 在籍も閲覧も認めない。呼ぶ側は、返った ID で /api/rooms/:id/ws と同じ確認を最初から行う。
+   */
+  async waitForCreation(
+    userId: string,
+    requestId: string,
+    limitMs = CREATION_WAIT_MS,
+  ): Promise<string | null> {
+    const id = requestId.toLowerCase();
+    if (this.lastCreation?.requestId === id) return this.lastCreation.roomId;
+    const waiters = this.creationWaiters.get(id) ?? new Set();
+    this.creationWaiters.set(id, waiters);
+    let settle: (roomId: string | null) => void = () => {};
+    const settled = new Promise<string | null>((resolve) => {
+      settle = resolve;
+    });
+    waiters.add(settle);
+    const timer = setTimeout(() => settle(null), limitMs);
+    // 待ち始める前に終わっていて、上の控えも無い（この DO が作り直された）ときのために記録も見る。
+    void getCreationStatus(this.env.DB, userId, id).then(
+      (status) => {
+        if (status.kind === "ready") settle(status.roomId);
+        if (status.kind === "closed") settle(null);
+      },
+      () => {},
     );
+    try {
+      return await settled;
+    } finally {
+      clearTimeout(timer);
+      waiters.delete(settle);
+      if (waiters.size === 0) this.creationWaiters.delete(id);
+    }
   }
   private pending(op: Operation): ParticipationResult {
     return {

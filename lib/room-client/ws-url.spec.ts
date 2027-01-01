@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   PRD_DOC_ROOM_NAME,
   prdDocServerUrl,
+  roomCreationWebSocketUrl,
   roomWebSocketUrl,
 } from "@/lib/room-client/ws-url";
 
@@ -33,6 +34,14 @@ describe("roomWebSocketUrl", () => {
         origin: "https://idea-boost.example",
       }),
     ).toBe(`wss://idea-boost.example/api/rooms/${ROOM_ID}/ws`);
+  });
+});
+
+describe("roomCreationWebSocketUrl", () => {
+  it("作成要求の ID で、作っている最中のルームへの接続先を返す", () => {
+    expect(
+      roomCreationWebSocketUrl(ROOM_ID, { base: "https://api.example.com" }),
+    ).toBe(`wss://api.example.com/api/room-creations/${ROOM_ID}/ws`);
   });
 });
 

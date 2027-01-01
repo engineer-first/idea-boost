@@ -69,6 +69,7 @@ const EARLY_SOCKET_TTL_MS = 15_000;
 // ためる知らせの上限。超えたら古い状態として捨て、移った先の画面に張り直させる。
 const EARLY_SOCKET_MAX_MESSAGES = 1_000;
 type EarlySocket = {
+  url: string;
   socket: WebSocket;
   messages: Array<{ data: unknown; receivedAt: number }>;
   // 切れたときの知らせ。引き継いだ後、渡す前に切れた分を画面へ伝えるために残す。
@@ -91,7 +92,7 @@ export function openRoomSocketEarly(
   } catch {
     return;
   }
-  const waiting = (): boolean => earlySockets.get(url) === early;
+  const waiting = (): boolean => earlySockets.get(early.url) === early;
   const onMessage = (event: MessageEvent): void => {
     early.messages.push({ data: event.data, receivedAt: Date.now() });
     if (waiting() && early.messages.length > EARLY_SOCKET_MAX_MESSAGES)
@@ -102,6 +103,7 @@ export function openRoomSocketEarly(
     if (waiting()) drop();
   };
   const early: EarlySocket = {
+    url,
     socket,
     messages: [],
     closed: null,
@@ -116,7 +118,7 @@ export function openRoomSocketEarly(
     },
   };
   function drop(): void {
-    if (waiting()) earlySockets.delete(url);
+    if (waiting()) earlySockets.delete(early.url);
     early.release();
   }
   // 引き継がれないまま時間が過ぎた・オフラインになった・ためすぎた接続は、閉じて捨てる。
@@ -129,6 +131,20 @@ export function openRoomSocketEarly(
   socket.addEventListener("message", onMessage);
   socket.addEventListener("close", onClose);
   earlySockets.set(url, early);
+}
+
+// 作成と並べて張った接続（ルームの ID がまだ無い）を、できたルームの接続として引き継がせる。
+// もう切れていれば何もせず、呼ぶ側が今までどおり張る。
+export function renameEarlyRoomSocket(from: string, to: string): void {
+  const early = earlySockets.get(from);
+  if (!early) return;
+  if (earlySockets.has(to)) {
+    discardEarlyRoomSockets(from);
+    return;
+  }
+  earlySockets.delete(from);
+  early.url = to;
+  earlySockets.set(to, early);
 }
 
 // 先に張ったまま引き継がれていない接続を閉じて捨てる。url を渡せばその接続だけ。
@@ -210,9 +226,11 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     const ws = early?.socket ?? factory(options.url);
     socket = ws;
     options.onStatusChange?.("connecting");
+    let opened = ws.readyState === WEBSOCKET_OPEN;
 
     const onOpen = (): void => {
       if (closedByUser || socket !== ws) return;
+      opened = true;
       reconnectAttempt = 0;
       options.onStatusChange?.("open");
     };
@@ -254,6 +272,11 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
             ? "removed"
             : "ended",
         );
+        return;
+      }
+      // 先に張った接続は、画面が頼む前の試し。つながらなかったら、間を空けずにふつうの接続を張る。
+      if (early && !opened && online()) {
+        connect();
         return;
       }
       options.onStatusChange?.("closed");

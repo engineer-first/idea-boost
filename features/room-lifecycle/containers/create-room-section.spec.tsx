@@ -81,6 +81,16 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("@/lib/analytics/capture-event", () => ({
   captureAnalyticsEvent: m.capture,
 }));
+const sockets = vi.hoisted(() => ({
+  open: vi.fn(),
+  rename: vi.fn(),
+  discard: vi.fn(),
+}));
+vi.mock("@/lib/room-client/room-client", () => ({
+  openRoomSocketEarly: sockets.open,
+  renameEarlyRoomSocket: sockets.rename,
+  discardEarlyRoomSockets: sockets.discard,
+}));
 vi.mock("../logic/lifecycle-notify", () => ({
   lifecycleNotify: { rememberDeparture: vi.fn() },
 }));
@@ -147,6 +157,49 @@ describe("ホームからのルーム作成", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(toast).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
+  });
+  it("作成の返事を待たずに接続を張り始め、できたルームの接続として引き継ぐ", async () => {
+    const issued = issueCreationId();
+    m.issue.mockResolvedValue({ ok: true, issued });
+    let finish = (_result: unknown) => {};
+    m.create.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<CreateRoomSection currentUserId={USER} />);
+    await click();
+    const creating = expect.stringContaining(
+      `/api/room-creations/${issued.requestId}/ws`,
+    );
+    await waitFor(() => expect(sockets.open).toHaveBeenCalledWith(creating));
+    expect(m.create).toHaveBeenCalled();
+    expect(sockets.rename).not.toHaveBeenCalled();
+    await act(async () => finish({ ok: true, roomId: ROOM }));
+    await waitFor(() => expect(m.push).toHaveBeenCalled());
+    expect(sockets.rename).toHaveBeenCalledWith(
+      creating,
+      expect.stringContaining(`/api/rooms/${ROOM}/ws`),
+    );
+    expect(sockets.discard).not.toHaveBeenCalled();
+  });
+  it.each([
+    [
+      "セッションを延ばして終わった",
+      () => Promise.resolve({ ok: true, roomId: ROOM, entryToken: "token" }),
+    ],
+    ["断られた", () => Promise.resolve({ ok: false, outcome: "unknown" })],
+    ["通信が切れた", () => Promise.reject(new Error("connection lost"))],
+  ])("作成が%sら、並べて張った接続を捨てる", async (_label, result) => {
+    m.create.mockImplementation(result);
+    render(<CreateRoomSection currentUserId={USER} />);
+    await click();
+    await waitFor(() =>
+      expect(sockets.discard).toHaveBeenCalledWith(
+        expect.stringContaining("/api/room-creations/"),
+      ),
+    );
+    expect(sockets.rename).not.toHaveBeenCalled();
   });
   it("作ったばかりのルームへは、戻り先を問い合わせ直さずに移る", async () => {
     render(<CreateRoomSection currentUserId={USER} />);
@@ -394,6 +447,9 @@ describe("ホームからのルーム作成", () => {
     view.rerender(<CreateRoomSection currentUserId={OTHER} />);
     await act(async () => resolve({ ok: true, roomId: ROOM }));
     expect(m.push).not.toHaveBeenCalled();
+    expect(sockets.discard).toHaveBeenCalledWith(
+      expect.stringContaining(`/api/rooms/${ROOM}/ws`),
+    );
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: "新しいルームを作成" }),
