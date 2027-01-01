@@ -2,6 +2,7 @@ import {
   AuthorizationError,
   type ConsentDescription,
   getOAuthApi,
+  OAuthError,
   OAuthProvider,
   type OAuthProviderOptions,
 } from "@cloudflare/workers-oauth-provider";
@@ -74,6 +75,17 @@ function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
           !(await isAllowedAccount(handlerEnv, props.data.userId))
         )
           return new Response(null, { status: 401 });
+        // 外した後は、消し切れずに残った許可のトークンも使わせない（revokeMcpGrants は KV の一覧に
+        // 載った分しか消せない）。確かめられなければ通さず、やり直してもらう。
+        const connection = await connectionState(
+          handlerEnv,
+          props.data.userId,
+          props.data.connectedAt ?? null,
+        );
+        if (connection === "disconnected")
+          return new Response(null, { status: 401 });
+        if (connection === "unknown")
+          return new Response(null, { status: 503 });
         return handlePrdMcp(
           request,
           handlerEnv,
@@ -97,7 +109,16 @@ function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
     refreshTokenIdleTTL: REFRESH_TOKEN_IDLE_SECONDS,
     // トークンを渡すたび（最初の許可と、1 時間ごとの取り直し）に、最後に使った時を残す。
     // 「つながっています」の表示に使うだけで、失敗してもトークンは渡す。
-    async tokenExchangeCallback({ grantId }) {
+    // 外した後に残った許可の取り直しは断る（invalid_grant にすると、その許可も消える）。
+    async tokenExchangeCallback({ grantId, userId, props }) {
+      const connectedAt = PropsSchema.safeParse(props).data?.connectedAt;
+      if (
+        (await connectionState(env, userId, connectedAt ?? null)) ===
+        "disconnected"
+      )
+        throw new OAuthError("invalid_grant", {
+          description: "The user has disconnected this client",
+        });
       try {
         await env.OAUTH_KV?.put(lastUsedKey(grantId), String(Date.now()), {
           expirationTtl: REFRESH_TOKEN_IDLE_SECONDS,
@@ -299,6 +320,21 @@ async function isAllowedAccount(
     return false;
   const domains = readDeploymentSettings(env).allowedEmailDomains;
   return domains === null || isEmailDomainAllowed(domains, identity.email);
+}
+
+/** そのトークンの許可を、本人が後から外していないか。読めなければ unknown（外したことにはしない）。 */
+async function connectionState(
+  env: ApiWorkerEnv,
+  userId: string,
+  connectedAt: number | null,
+): Promise<"connected" | "disconnected" | "unknown"> {
+  try {
+    return (await accountStub(env, userId).aiConnectionAllowed(connectedAt))
+      ? "connected"
+      : "disconnected";
+  } catch {
+    return "unknown";
+  }
 }
 
 /** 許可できる本人か。Google でログインした、許可された組織の、退会していない人だけ。 */

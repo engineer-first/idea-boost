@@ -18,8 +18,10 @@ import type {
 import type { ApiWorkerEnv } from "./api-worker";
 import {
   connectAi,
+  connectAiTokens,
   mcpRpc,
   mcpTool,
+  refreshAiTokens,
   type ToolCallResult,
 } from "./mcp/mcp-test-client";
 import { disconnectAi, listAiConnections } from "./mcp/oauth-gateway";
@@ -821,6 +823,65 @@ describe("自分の AI が参加者になる（MCP）", () => {
     );
     expect(owners).toHaveLength(1);
     expect(owners).not.toContain(visitor.sub);
+  });
+
+  describe("外したとき、許可・トークンがまだ KV の一覧に載っていない", () => {
+    const base = env as unknown as ApiWorkerEnv;
+    const kv = base.OAUTH_KV as KVNamespace;
+    // 一覧（list）だけが今のまま止まった KV。一覧への反映は 60 秒ほど遅れることがある。
+    async function kvListedNow(): Promise<KVNamespace> {
+      const { keys } = await kv.list();
+      return new Proxy(kv, {
+        get(target, property) {
+          if (property === "list")
+            return async (options?: KVNamespaceListOptions) => ({
+              keys: keys.filter(({ name }) =>
+                name.startsWith(options?.prefix ?? ""),
+              ),
+              list_complete: true,
+              cacheStatus: null,
+            });
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    }
+
+    it("つないだ直後に外しても、そのトークンは使えず、取り直せない。つなぎ直した AI は使える", async () => {
+      const listed = await kvListedNow();
+      const ai = await connectAiTokens(owner);
+      expect(await mcpStatus(ai.access)).toBe(200);
+      await disconnectAi({ ...base, OAUTH_KV: listed }, owner.sub);
+      expect(await mcpStatus(ai.access)).toBe(401);
+      expect(await refreshAiTokens(ai)).toBeNull();
+
+      const again = await connectAiTokens(owner);
+      expect(await mcpStatus(again.access)).toBe(200);
+      const renewed = await refreshAiTokens(again);
+      expect(await mcpStatus(renewed?.access ?? "")).toBe(200);
+      // 外す前の許可は、つなぎ直した後も使えない。
+      expect(await mcpStatus(ai.access)).toBe(401);
+    });
+
+    it("トークンを取り直した直後に外しても、新しいトークンは使えない", async () => {
+      const first = await connectAiTokens(owner);
+      const listed = await kvListedNow();
+      const renewed = await refreshAiTokens(first);
+      expect(await mcpStatus(renewed?.access ?? "")).toBe(200);
+      await disconnectAi({ ...base, OAUTH_KV: listed }, owner.sub);
+      expect(await mcpStatus(renewed?.access ?? "")).toBe(401);
+    });
+
+    it("本人が外していなければ、ほかの人が外してもつながったまま", async () => {
+      const ai = await connectAiTokens({
+        sub: crypto.randomUUID(),
+        name: "ほかの人",
+        email: "another@test.invalid",
+      });
+      await disconnectAi(base, owner.sub);
+      expect(await mcpStatus(ai.access)).toBe(200);
+      expect(await refreshAiTokens(ai)).not.toBeNull();
+    });
   });
 
   it("KV の一覧が古いままでも、つないだ直後の AI を出し、外した AI は出さない", async () => {

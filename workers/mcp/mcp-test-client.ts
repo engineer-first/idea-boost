@@ -29,8 +29,45 @@ function cookiesOf(response: Response): string {
     .join("; ");
 }
 
+export type AiTokens = { access: string; refresh: string; clientId: string };
+
+function requestTokens(body: Record<string, string>): Promise<Response> {
+  return call("/api/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ ...body, resource: `${origin}/api/mcp` }),
+  });
+}
+async function readTokens(
+  response: Response,
+  clientId: string,
+): Promise<AiTokens> {
+  const body = (await response.json()) as {
+    access_token: string;
+    refresh_token: string;
+  };
+  return { access: body.access_token, refresh: body.refresh_token, clientId };
+}
+
+/** トークンを取り直す。断られたら null。 */
+export async function refreshAiTokens(
+  tokens: AiTokens,
+): Promise<AiTokens | null> {
+  const response = await requestTokens({
+    grant_type: "refresh_token",
+    refresh_token: tokens.refresh,
+    client_id: tokens.clientId,
+  });
+  return response.ok ? readTokens(response, tokens.clientId) : null;
+}
+
 /** 本人がログインした状態で許可し、アクセストークンを受け取る。 */
 export async function connectAi(user: TestUser): Promise<string> {
+  return (await connectAiTokens(user)).access;
+}
+
+/** 本人がログインした状態で許可し、アクセストークンと取り直しのトークンを受け取る。 */
+export async function connectAiTokens(user: TestUser): Promise<AiTokens> {
   // つなげるのは D1 に Google のアカウントがある人だけ。ルームを作っていない人も登録しておく。
   await env.DB.prepare(
     "INSERT OR IGNORE INTO users (id, email, name) VALUES (?1, ?2, ?3)",
@@ -81,20 +118,15 @@ export async function connectAi(user: TestUser): Promise<string> {
   const code = new URL(approved.headers.get("Location") ?? "").searchParams.get(
     "code",
   );
-  const token = await call("/api/oauth/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
-      code: code ?? "",
-      redirect_uri: redirectUri,
-      client_id: clientId,
-      code_verifier: verifier,
-      resource: `${origin}/api/mcp`,
-    }),
+  const token = await requestTokens({
+    grant_type: "authorization_code",
+    code: code ?? "",
+    redirect_uri: redirectUri,
+    client_id: clientId,
+    code_verifier: verifier,
   });
   expect(token.status).toBe(200);
-  return ((await token.json()) as { access_token: string }).access_token;
+  return readTokens(token, clientId);
 }
 
 let id = 0;
