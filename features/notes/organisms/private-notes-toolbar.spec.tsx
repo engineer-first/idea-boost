@@ -1952,6 +1952,8 @@ describe("追加執筆のマイ付箋", () => {
       let pending = false;
       let receipt: { operationId: string; noteId: string } | undefined;
       let phase = "1-1";
+      let blocked: Partial<React.ComponentProps<typeof PrivateNotesToolbar>> =
+        {};
       const onAdd = vi.fn((content?: string) => {
         if (pending) return null;
         pending = true;
@@ -1967,6 +1969,7 @@ describe("追加執筆のマイ付箋", () => {
           noteCreationPending={pending}
           noteCreationReceipt={receipt}
           noteCreationFocusContext={phase}
+          {...blocked}
         />
       );
       const view = render(ui());
@@ -1997,6 +2000,10 @@ describe("追加執筆のマイ付箋", () => {
         write,
         movePhase: () => {
           phase = "1-2";
+        },
+        setBlocked: (next: typeof blocked) => {
+          blocked = next;
+          view.rerender(ui());
         },
       };
     }
@@ -2056,6 +2063,38 @@ describe("追加執筆のマイ付箋", () => {
       settle("saved");
       expect(sent).toEqual(["1 枚目"]);
       expect(composer).toHaveValue("2 枚目");
+    });
+
+    it.each([
+      ["回線が切れた", { disabled: true }],
+      ["編集できなくなった", { editingDisabled: true }],
+      ["書くステップでなくなった", { canCreateNote: false }],
+    ])(
+      "待っている間に%sら、送らず、また書けるときに欄へ戻っている",
+      (_name, blocked) => {
+        const { sent, setBlocked, settle, write } = setup();
+        write("1 枚目");
+        write("2 枚目");
+        setBlocked(blocked);
+        settle("saved");
+        expect(sent).toEqual(["1 枚目"]);
+        setBlocked({});
+        expect(sent).toEqual(["1 枚目"]);
+        expect(screen.getByRole("textbox", { name: "付箋を書く" })).toHaveValue(
+          "2 枚目",
+        );
+      },
+    );
+
+    it("変換を終えずに離れても、保存できなかった文を欄に戻す", () => {
+      const { composer, settle, write } = setup();
+      write("1 枚目");
+      fireEvent.compositionStart(composer);
+      fireEvent.change(composer, { target: { value: "へんかん" } });
+      settle("failed");
+      expect(composer).toHaveValue("へんかん");
+      fireEvent.blur(composer);
+      expect(composer).toHaveValue("1 枚目\nへんかん");
     });
   });
   it.each(["", " \n\t "])(
@@ -2294,6 +2333,18 @@ describe("書きかけの文を再読み込みの後に戻す", () => {
     });
     expect(composer()).toHaveValue("");
     expect(sessionStorage.length).toBe(0);
+  });
+
+  it("返事を待つ文・続けて Enter した文・書きかけの文を、書いた順に全部戻す", () => {
+    const { rerender } = render(<PrivateNotesToolbar {...base} />);
+    write("1 枚目");
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    rerender(<PrivateNotesToolbar {...base} noteCreationPending />);
+    write("2 枚目");
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    write("書きかけ");
+    reload();
+    expect(composer()).toHaveValue("1 枚目\n2 枚目\n書きかけ");
   });
 
   it.each(["notes", "composerOwnNotes"])(

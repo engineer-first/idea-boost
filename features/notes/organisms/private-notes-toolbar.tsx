@@ -40,6 +40,8 @@ import {
   isComposerNoteSaved,
   useComposerDraft,
 } from "../logic/use-composer-draft";
+import { useComposerNoteEntrance } from "../logic/use-composer-note-entrance";
+import { useNoteReorderMotion } from "../logic/use-note-reorder-motion";
 import { canUseMicrophone } from "../logic/voice-microphone";
 import {
   appendVoiceText,
@@ -144,183 +146,6 @@ const workspaceWidths = {
   "--private-note-composer-width":
     "calc(3 * var(--private-note-width) + 2 * var(--private-note-column-gap))",
 } as React.CSSProperties;
-
-type ComposerNoteScroll = {
-  targetTop: number;
-  waitingNotes: Set<HTMLElement>;
-  cancel: () => void;
-};
-
-type ComposerNoteMotion = {
-  scroll: ComposerNoteScroll | null;
-  animations: Set<Animation>;
-};
-
-function playComposerNoteEntrance(
-  note: HTMLElement,
-  x: number,
-  y: number,
-  animations?: Set<Animation>,
-) {
-  // 実カードを移動させ、最後は一覧上の位置に戻す。
-  const animation = note.animate?.(
-    [
-      { transform: `translate(${x}px, ${y}px)`, opacity: 0.35 },
-      { transform: "none", opacity: 1 },
-    ],
-    { duration: 250, easing: "ease-out" },
-  );
-  if (animation && animations) {
-    animations.add(animation);
-    const forgetAnimation = () => {
-      animations.delete(animation);
-    };
-    animation.onfinish = forgetAnimation;
-    animation.oncancel = forgetAnimation;
-  }
-  return animation;
-}
-
-function revealComposerNoteWhileScrolling(
-  note: HTMLElement,
-  composer: HTMLTextAreaElement,
-  scrollContainer: HTMLElement,
-  targetTop: number,
-  motion: ComposerNoteMotion,
-) {
-  const active = motion.scroll;
-  const waitingNotes = active?.waitingNotes ?? new Set<HTMLElement>();
-  waitingNotes.add(note);
-  if (active?.targetTop === targetTop) return;
-  active?.cancel();
-
-  const startTop = scrollContainer.scrollTop;
-  const scrollDistance = targetTop - startTop;
-  const animatingNotes = new Map<HTMLElement, Animation>();
-  const listeners = new AbortController();
-  const options = { signal: listeners.signal };
-  let frame: number;
-  let startedAt: number | undefined;
-  const finish = () => {
-    listeners.abort();
-    for (const card of animatingNotes.keys()) {
-      card.style.removeProperty("translate");
-    }
-    motion.scroll = null;
-  };
-  const cancel = () => {
-    cancelAnimationFrame(frame);
-    for (const animation of animatingNotes.values()) {
-      if (motion.animations.delete(animation)) animation.cancel();
-    }
-    finish();
-  };
-  const animateVisibleNotes = () => {
-    const clipTop =
-      scrollContainer.getBoundingClientRect().top + scrollContainer.clientTop;
-    const clipBottom = clipTop + scrollContainer.clientHeight;
-    const scrollOffset = scrollContainer.scrollTop - targetTop;
-    const translate = `0px ${scrollOffset}px`;
-    // 一覧が動いている間も、付箋の着地点はスクロール後の位置に保つ。
-    for (const card of animatingNotes.keys()) card.style.translate = translate;
-    for (const waitingNote of waitingNotes) {
-      if (!scrollContainer.contains(waitingNote)) {
-        waitingNotes.delete(waitingNote);
-        continue;
-      }
-      const bounds = waitingNote.getBoundingClientRect();
-      if (bounds.top >= clipBottom || bounds.bottom <= clipTop) continue;
-      const origin = composer.getBoundingClientRect();
-      waitingNote.style.translate = translate;
-      const animation = playComposerNoteEntrance(
-        waitingNote,
-        origin.left - bounds.left,
-        origin.bottom - bounds.top - scrollOffset,
-        motion.animations,
-      );
-      if (animation) {
-        animatingNotes.set(waitingNote, animation);
-      } else {
-        waitingNote.style.removeProperty("translate");
-      }
-      waitingNotes.delete(waitingNote);
-    }
-  };
-  const scrollFrame = (now: number) => {
-    startedAt ??= now;
-    const progress = Math.min((now - startedAt) / 200, 1);
-    const easedProgress = progress * progress * (3 - 2 * progress);
-    // 一覧と付箋の位置を同じフレームで更新して、着地点を固定する。
-    scrollContainer.scrollTo({
-      top: startTop + scrollDistance * easedProgress,
-      behavior: "instant",
-    });
-    animateVisibleNotes();
-    if (progress === 1) finish();
-    else frame = requestAnimationFrame(scrollFrame);
-  };
-
-  motion.scroll = { targetTop, waitingNotes, cancel };
-  scrollContainer.addEventListener("pointerdown", cancel, options);
-  scrollContainer.addEventListener("wheel", cancel, {
-    ...options,
-    passive: true,
-  });
-  frame = requestAnimationFrame(scrollFrame);
-}
-
-function animateNoteFromComposer(
-  note: HTMLElement,
-  composer: HTMLTextAreaElement,
-  scrollContainer: HTMLElement,
-  motion?: ComposerNoteMotion,
-) {
-  if (scrollContainer.clientHeight === 0) return;
-
-  const listViewportTop =
-    scrollContainer.getBoundingClientRect().top + scrollContainer.clientTop;
-  const bounds = note.getBoundingClientRect();
-  const lastFullyVisibleTop =
-    listViewportTop + scrollContainer.clientHeight - bounds.height;
-  const visibleNoteTop = Math.max(
-    listViewportTop,
-    Math.min(bounds.top, lastFullyVisibleTop),
-  );
-  const scrollTop = scrollContainer.scrollTop;
-  const targetTop = Math.max(
-    0,
-    Math.min(
-      scrollContainer.scrollHeight - scrollContainer.clientHeight,
-      scrollTop + bounds.top - visibleNoteTop,
-    ),
-  );
-  const reduceMotion = window.matchMedia?.(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
-  if (Math.abs(targetTop - scrollTop) >= 1) {
-    if (motion && !reduceMotion) {
-      revealComposerNoteWhileScrolling(
-        note,
-        composer,
-        scrollContainer,
-        targetTop,
-        motion,
-      );
-      return;
-    }
-    scrollContainer.scrollTop = targetTop;
-  }
-  if (reduceMotion) return;
-
-  const origin = composer.getBoundingClientRect();
-  const destination = note.getBoundingClientRect();
-  playComposerNoteEntrance(
-    note,
-    origin.left - destination.left,
-    origin.bottom - destination.top,
-    motion?.animations,
-  );
-}
 
 export function PrivateNotesToolbar({
   rollbackRevision = 0,
@@ -512,14 +337,7 @@ export function PrivateNotesToolbar({
     surface: Element | null;
   } | null>(null);
   const scrollContainerRef = useRef<HTMLElement>(null);
-  const composerNoteMotionRef = useRef<ComposerNoteMotion>({
-    scroll: null,
-    animations: new Set(),
-  });
   const listRef = useRef<HTMLDivElement>(null);
-  const previousNoteTopsRef = useRef(new Map<string, number>());
-  const noteAnimationsRef = useRef(new Map<HTMLElement, Animation>());
-  const noteOrderKey = JSON.stringify(notes.map((note) => note.id));
 
   useLayoutEffect(() => {
     const presentationChanged =
@@ -879,81 +697,13 @@ export function PrivateNotesToolbar({
     target?.focus({ preventScroll: true });
   }, [notes]);
 
-  useLayoutEffect(() => {
-    const elementsById = new Map<string, HTMLElement>();
-    for (const element of Array.from(
-      listRef.current?.querySelectorAll<HTMLElement>("[data-note-id]") ?? [],
-    )) {
-      const noteId = element.dataset.noteId;
-      if (noteId) elementsById.set(noteId, element);
-    }
-    const elements = (JSON.parse(noteOrderKey) as string[]).flatMap(
-      (noteId) => {
-        const element = elementsById.get(noteId);
-        return element ? [element] : [];
-      },
-    );
-    const nextTops = new Map<string, number>();
-    const reduceMotion =
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    for (const element of elements) {
-      const noteId = element.dataset.noteId;
-      if (!noteId) continue;
-      // スクロールや追加アニメーションに影響されない、一覧内のレイアウト位置を読む。
-      nextTops.set(noteId, element.offsetTop);
-    }
-    const previousTops = previousNoteTopsRef.current;
-    const isAppend =
-      nextTops.size > previousTops.size &&
-      Array.from(previousTops.keys()).every(
-        (id, index) => elements[index]?.dataset.noteId === id,
-      );
-    // geometryを全件readしてからanimationを開始し、各行のread/write反復を避ける。
-    for (const element of elements) {
-      const noteId = element.dataset.noteId;
-      if (!noteId) continue;
-      const top = nextTops.get(noteId);
-      if (top === undefined) continue;
-      const previousTop = previousTops.get(noteId);
-      const delta = previousTop === undefined ? 0 : previousTop - top;
-      if (!reduceMotion && !isAppend && delta !== 0) {
-        const animation = element.animate?.(
-          [
-            { transform: `translateY(${delta}px)` },
-            { transform: "translateY(0)" },
-          ],
-          { duration: 160, easing: "ease-out" },
-        );
-        if (animation) {
-          noteAnimationsRef.current.set(element, animation);
-          animation.onfinish = () => {
-            if (noteAnimationsRef.current.get(element) === animation) {
-              noteAnimationsRef.current.delete(element);
-            }
-          };
-        }
-      }
-    }
-    previousNoteTopsRef.current = nextTops;
-    return () => {
-      // 並びが続けて変わった場合は前の FLIP を止めてから新しい位置を測る。
-      for (const animation of noteAnimationsRef.current.values()) {
-        animation.cancel();
-      }
-      noteAnimationsRef.current.clear();
-    };
-  }, [noteOrderKey]);
-
-  useLayoutEffect(() => {
-    if (!isWritingCollapsed) return;
-    const motion = composerNoteMotionRef.current;
-    return () => {
-      motion.scroll?.cancel();
-      // 一覧のスクロールより後に終わる付箋の移動も止める。
-      for (const animation of motion.animations) animation.cancel();
-      motion.animations.clear();
-    };
-  }, [isWritingCollapsed]);
+  useNoteReorderMotion(listRef, notes);
+  const playNoteEntrance = useComposerNoteEntrance({
+    composerRef,
+    scrollContainerRef,
+    listRef,
+    listCollapsed: isWritingCollapsed,
+  });
 
   useLayoutEffect(() => {
     const settled = wasCreationPendingRef.current && !noteCreationPending;
@@ -1011,24 +761,8 @@ export function PrivateNotesToolbar({
     if (!inserted) return;
     createdFromComposerRef.current = null;
 
-    const composer = composerRef.current;
-    const scrollContainer = scrollContainerRef.current;
-    if (composer && scrollContainer && document.activeElement === composer) {
-      const card = Array.from(
-        listRef.current?.querySelectorAll<HTMLElement>(
-          '[data-testid="note-card"]',
-        ) ?? [],
-      ).find((element) => element.dataset.noteId === inserted.id);
-      if (card) {
-        animateNoteFromComposer(
-          card,
-          composer,
-          scrollContainer,
-          isWritingCollapsed ? composerNoteMotionRef.current : undefined,
-        );
-      }
-    }
-  }, [notes, noteCreationReceipt, isWritingCollapsed]);
+    playNoteEntrance(inserted.id);
+  }, [notes, noteCreationReceipt, playNoteEntrance]);
 
   useComposerDraft({
     draftKey: composerDraftKey,
