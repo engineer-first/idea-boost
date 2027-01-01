@@ -582,6 +582,17 @@ describe("applyDecisionServerMessage", () => {
     ).toBeNull();
   });
 
+  it("phase:updated に決定が付いていれば、進んだ後も残す（並べ替えたルーム）", () => {
+    expect(
+      applyDecisionServerMessage(null, {
+        type: "phase:updated",
+        phaseRevision: 0,
+        phase: { ...buildPhaseStep(2), stepKind: "group", stepId: "xg1" },
+        decision,
+      }),
+    ).toEqual(decision);
+  });
+
   it("決定に関係しないメッセージでは現在の決定を維持する", () => {
     expect(
       applyDecisionServerMessage(decision, {

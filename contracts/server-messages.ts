@@ -616,6 +616,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     isAdditionalWriting: z.boolean().optional(),
     rollbackTarget: RoomPhaseSchema.nullable().optional(),
     rollbackRevision: z.int().nonnegative().optional(),
+    // 決定の後に同じフェーズのステップが続く並びで、進んだ後も残っている決定。無ければ未決定。
+    decision: DecisionSchema.nullable().optional(),
   }),
   // 予告の開始（notice あり）と、進行以外での終了（notice: null と理由）。
   // 進んだときは phase:updated だけを配り、クライアントは工程の更新で予告を消す。

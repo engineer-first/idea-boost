@@ -1583,7 +1583,6 @@ export function RoomBoard({
           current.isNextPhasePending ||
           current.isLeaving ||
           current.roomState.outcomePublished ||
-          current.roomState.decision !== null ||
           !canPublishNoteInTurn(
             current.roomState.phase,
             current.roomState.sharing,

@@ -100,4 +100,13 @@ describe("useDecisionMode", () => {
     act(() => result.current.adoptNote("a"));
     expect(props.onNoteDecide).toHaveBeenCalledExactlyOnceWith("a");
   });
+
+  it.each([
+    ["決定のステップ", buildPhaseStep(5), true],
+    ["フリーボード", { kind: "free" }, true],
+    ["決定の後に続く共有", buildPhaseStep(2), false],
+  ] as const)("決定の取り消しを出すか：%s", (_name, phase, shown) => {
+    const { result } = setup({ phase, decidedNoteId: "a" });
+    expect(result.current.clear !== undefined).toBe(shown);
+  });
 });

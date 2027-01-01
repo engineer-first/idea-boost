@@ -1,5 +1,6 @@
 // 工程の変更の知らせ。
 import type { RoomPhase } from "../../contracts/phase";
+import { getDecision } from "./decisions";
 import type { HandlerCtx } from "./handler-context";
 import { getRollbackTarget } from "./phase-rollback";
 import { getPhaseRevision } from "./phase-store";
@@ -13,6 +14,8 @@ export function broadcastPhaseUpdated(
   const { group_revision, map_revision } = ctx.sql
     .exec("SELECT group_revision, map_revision FROM room_state WHERE id=1")
     .one();
+  const decision =
+    phase.kind === "step" ? getDecision(ctx.sql, phase.phase) : null;
   ctx.broadcaster.broadcastToAll({
     type: "phase:updated",
     groupRevision: Number(group_revision),
@@ -23,5 +26,6 @@ export function broadcastPhaseUpdated(
       : {}),
     phaseRevision: getPhaseRevision(ctx.sql),
     rollbackTarget: getRollbackTarget(ctx.sql),
+    ...(decision ? { decision } : {}),
   });
 }

@@ -3,10 +3,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { RoomPhase } from "../../contracts/phase";
 import {
+  arrangeSharingPresenter,
   connectRoomAs,
   createRoomAs,
+  joinRoomAs,
+  nextOfType,
   type RoomSocket,
   runInRoomDO,
+  startTimerForTest,
   type TestUser,
 } from "../test-helpers";
 import { getDecision, setDecision } from "./decisions";
@@ -26,7 +30,7 @@ type Step = { id: string; phase: 1 | 2 | 3; kind: string };
 // 並びと今の位置を、受け付けの制限を通さずに直接置く（制限を外す前に受け口を確かめる）。
 async function roomAt(steps: Step[], phase: string) {
   const owner = guest("はな");
-  const { roomId } = await createRoomAs(owner);
+  const { roomId, inviteCode } = await createRoomAs(owner);
   const socket = await connectRoomAs(owner, roomId);
   sockets.push(socket);
   await socket.next();
@@ -50,7 +54,7 @@ async function roomAt(steps: Step[], phase: string) {
         .phase_revision,
     );
   });
-  return { roomId, owner, socket, revision };
+  return { roomId, inviteCode, owner, socket, revision };
 }
 
 function send(socket: RoomSocket, message: Record<string, unknown>) {
@@ -205,6 +209,125 @@ describe("決定の後にステップがあるフェーズ（並べ替えたル�
       ),
     ).toBeNull();
   });
+});
+
+describe("決定の後に続くステップで、決定を持ち越す（並べ替えたルーム）", () => {
+  // 書く・共有を終えて 1 枚を決め、次のステップへ進んだところまで。
+  async function decidedThenAdvance(following: Step[]) {
+    const { roomId, inviteCode, owner, socket, revision } = await roomAt(
+      [
+        { id: "1-1", phase: 1, kind: "write" },
+        { id: "1-5", phase: 1, kind: "decide" },
+        ...following,
+        ...rest,
+      ],
+      "phase1-step2",
+    );
+    // 1 人のルームは発表なしで出すので、2 人にする。
+    const peer = guest("そら");
+    await joinRoomAs(peer, inviteCode);
+    sockets.push(await connectRoomAs(peer, roomId));
+    const [decided, draft] = [crypto.randomUUID(), crypto.randomUUID()];
+    await runInRoomDO(roomId, (_room, state) => {
+      for (const [id, visibility] of [
+        [decided, "shared"],
+        [draft, "private"],
+      ])
+        state.storage.sql.exec(
+          "INSERT INTO notes(id,author_id,content,visibility,color,x,y,phase,created_at,updated_at) VALUES(?,?,'候補',?,'yellow',0,0,1,'now','now')",
+          id,
+          owner.sub,
+          visibility,
+        );
+      setDecision(state.storage.sql, 1, decided, owner.sub, "候補");
+    });
+    send(socket, {
+      type: "phase:next",
+      expectedPhase: {
+        kind: "step",
+        phase: 1,
+        step: 2,
+        stepKind: "decide",
+        stepId: "1-5",
+      },
+      expectedRevision: revision,
+    });
+    const updated = await nextOfType(socket, "phase:updated", 30);
+    return { roomId, owner, socket, updated, decided, draft };
+  }
+
+  it("グループへ進んでも、つながったままの人と入り直した人が同じ決定を見る", async () => {
+    const { roomId, owner, updated, decided } = await decidedThenAdvance([
+      { id: "xg1", phase: 1, kind: "group" },
+    ]);
+    expect(updated.decision).toMatchObject({ phase: 1, noteId: decided });
+    const again = await connectRoomAs(owner, roomId);
+    sockets.push(again);
+    const { decision } = await nextOfType(again, "snapshot");
+    expect(decision).toEqual(updated.decision);
+  });
+
+  it("2 つ目の決定へ進んだら、未決定から始める", async () => {
+    const { updated } = await decidedThenAdvance([
+      { id: "xd1", phase: 1, kind: "decide" },
+    ]);
+    expect(updated).not.toHaveProperty("decision");
+  });
+
+  it("続く共有では、決定が残っていても自分の番に付箋を出せる", async () => {
+    const { roomId, owner, socket, updated, draft } = await decidedThenAdvance([
+      { id: "xs1", phase: 1, kind: "share" },
+    ]);
+    expect(updated.phase).toMatchObject({ stepKind: "share" });
+    await startTimerForTest(roomId);
+    await arrangeSharingPresenter(roomId, owner.sub);
+    send(socket, {
+      type: "note:publish",
+      noteId: draft,
+      x: 300,
+      y: 300,
+      operationId: crypto.randomUUID(),
+      expectedPhaseRevision: updated.phaseRevision,
+      expectedPositionRevision: 0,
+      expectedVisibilityRevision: 0,
+    });
+    expect(await nextOfType(socket, "note:share:result")).toMatchObject({
+      status: "committed",
+    });
+  });
+
+  it.each(["今の画面の形", "前の画面の形"])(
+    "続く共有でも、決めた付箋は個人へ戻せない（%s）",
+    async (shape) => {
+      const { roomId, owner, socket, updated, decided } =
+        await decidedThenAdvance([{ id: "xs1", phase: 1, kind: "share" }]);
+      await startTimerForTest(roomId);
+      await arrangeSharingPresenter(roomId, owner.sub);
+      send(socket, {
+        type: "note:unpublish",
+        noteId: decided,
+        ...(shape === "今の画面の形"
+          ? {
+              operationId: crypto.randomUUID(),
+              expectedPhaseRevision: updated.phaseRevision,
+              expectedPositionRevision: 0,
+              expectedVisibilityRevision: 0,
+            }
+          : {}),
+      });
+      const reply = await replyOf(socket, ["note:share:result", "error"]);
+      expect(reply).not.toMatchObject({ status: "committed" });
+      expect(
+        await runInRoomDO(
+          roomId,
+          (_room, state) =>
+            state.storage.sql
+              .exec("SELECT visibility FROM notes WHERE id = ?", decided)
+              .one().visibility,
+        ),
+      ).toBe("shared");
+    },
+  );
 });
 
 describe("既定に無いフェーズと種類の組み合わせ", () => {
