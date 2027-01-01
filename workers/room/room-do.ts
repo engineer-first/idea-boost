@@ -1,7 +1,6 @@
 import type { AiRoomView, AiSeatResult } from "../../contracts/ai-participant";
 import type { AiRequest } from "../../contracts/ai-requests";
 import type { AppLocale } from "../../contracts/app-locale";
-import { CONTINUATION_NAME_SUFFIX } from "../../contracts/canvas-continuation";
 import { readDeploymentSettings } from "../../contracts/deployment-settings";
 import type {
   FollowThroughResponse,
@@ -25,10 +24,9 @@ import type {
   ReflectionResponse,
 } from "../../contracts/outcome-reflection";
 import type { PrdBoardMaterials } from "../../contracts/prd-board-materials";
-import {
-  type CreationIdentity,
-  type CreationInspection,
-  ROOM_CREATION_NAME_MAX,
+import type {
+  CreationIdentity,
+  CreationInspection,
 } from "../../contracts/room-creation";
 import type { ParticipationSource } from "../../contracts/room-participation";
 import { SessionExpiresAtSchema } from "../../contracts/session";
@@ -36,6 +34,7 @@ import { meteredAi } from "../ai-usage";
 import { namedDurableObject } from "../lib/durable-object-location";
 import { AiRequestService, type TakenAiRequest } from "./ai-requests";
 import { cleanUpConnection, expireDrags } from "./connection-cleanup";
+import { ContinuationLink } from "./continuation-link";
 import { isEntryLocked } from "./entry-lock";
 import { MemberDeparture } from "./member-departure";
 import { applyAccountName } from "./member-name";
@@ -86,6 +85,7 @@ import { type TouchEditAnswer, TouchScreenAi } from "./touch-screen-ai";
 // - connection-cleanup.ts … 切れた接続が持っていた物（移動・カーソル・印）の片づけ
 // - room-creation.ts … ルームの作成（同じ要求の再送・期限切れ・取り消し）
 // - room-closing.ts … ルームを閉じる処理と、使われていないルームの期限
+// - continuation-link.ts … 完了した成果と、その続きのルームをつなぐ
 // - touch-screen-ai.ts … 触れる画面案と、本人の AI のやり取り
 // - phase-store.ts / phase.ts … 進行状態 (lobby / phase1-4) の真実と、進行操作の受け口
 // - timer.ts   … ルーム共有タイマーの真実（遷移は純粋関数）
@@ -114,7 +114,7 @@ import type {
   CompletedSceneKind,
   LeaveOutcomeAccess,
 } from "../../contracts/completed-rooms";
-import { isLobby, isSharingStep, type RoomPhase } from "../../contracts/phase";
+import { isSharingStep, type RoomPhase } from "../../contracts/phase";
 import {
   type ClientMessage,
   type DotVoteKind,
@@ -153,15 +153,11 @@ import {
 } from "./board-images";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
-  attachContinuation,
   type ContinuationClaim,
   type ContinuationSeed,
-  claimContinuation,
   continuationRoomOf,
   isContinuationRoom,
   readContinuation,
-  takeOverContinuation,
-  writeContinuation,
 } from "./canvas-continuation";
 import type { CardRequestStore } from "./card-requests";
 import {
@@ -170,7 +166,7 @@ import {
   isRoomClosed,
   readCompletion,
 } from "./completed-rooms";
-import { getDemoTheme, isDemoRoom } from "./demo-room-store";
+import { isDemoRoom } from "./demo-room-store";
 import { appendFreePresentationMember } from "./free-presentation";
 import type { HandlerCtx } from "./handler-context";
 import {
@@ -185,10 +181,7 @@ import { expireMoveOperations, syncMovePresence } from "./move-operations";
 import { generateNearNotes, NearNoteSearchService } from "./near-note-search";
 import { getPhase, getPhaseRevision, savePhase } from "./phase-store";
 import { getProgressState, syncProgressConnectedUsers } from "./progress";
-import {
-  ProgressHistoryStorage,
-  recordProgressTransition,
-} from "./progress-history";
+import { ProgressHistoryStorage } from "./progress-history";
 import { generateRecipeConsult, RecipeConsultService } from "./recipe-consult";
 import { SharedOutcomeStorage } from "./shared-outcome-storage";
 import { readOutcomeState } from "./shared-outcomes";
@@ -238,6 +231,7 @@ export class RoomDO extends DurableObject {
   private readonly upkeep: RoomUpkeep;
   private readonly closing: RoomClosing;
   private readonly creation: RoomCreation;
+  private readonly continuation: ContinuationLink;
   private readonly departure: MemberDeparture;
   private readonly reservations: ParticipationReservations;
   // 外部I/Oで受信順が逆転しないよう接続ごとに処理を連ねる。
@@ -299,6 +293,15 @@ export class RoomDO extends DurableObject {
       disband: () => this.disband(),
     });
     this.completed = new CompletedRoomStorage(ctx, env.DB, this.history);
+    this.continuation = new ContinuationLink({
+      storage: ctx.storage,
+      completed: this.completed,
+      outcomes: this.outcomes,
+      closing: this.closing,
+      isJoinable: () => this.isJoinable(),
+      closeRoom: () => this.closeRoom(),
+      refreshSnapshots: () => this.refreshSnapshots(),
+    });
     this.upkeep = new RoomUpkeep({
       storage: ctx.storage,
       broadcaster: this.broadcaster,
@@ -837,28 +840,18 @@ export class RoomDO extends DurableObject {
   }
 
   // ------------------------------------------------------------
-  // キャンバスで続ける（ADR 0044）
+  // キャンバスで続ける（ADR 0044。中身は continuation-link.ts）
   // ------------------------------------------------------------
 
-  /** 元の成果の側。見返せる人の押下を受け付け、続きのルームを 1 つだけ作る順番を決める。 */
   async claimContinuation(userId: string): Promise<ContinuationClaim> {
-    const result = this.ctx.storage.transactionSync(() =>
-      claimContinuation(this.sql, userId, this.continuationSeed(userId)),
-    );
-    await this.ctx.storage.sync();
-    return result;
+    return this.continuation.claim(userId);
   }
 
   async takeOverContinuation(
     userId: string,
     staleRequestId: string,
   ): Promise<string | null> {
-    if (!this.continuationSeed(userId)) return null;
-    const result = this.ctx.storage.transactionSync(() =>
-      takeOverContinuation(this.sql, userId, staleRequestId),
-    );
-    await this.ctx.storage.sync();
-    return result;
+    return this.continuation.takeOver(userId, staleRequestId);
   }
 
   async attachContinuation(
@@ -866,96 +859,25 @@ export class RoomDO extends DurableObject {
     roomId: string,
     inviteCode: string,
   ): Promise<{ roomId: string; inviteCode: string } | null> {
-    if (!readCompletion(this.sql)) return null;
-    const result = this.ctx.storage.transactionSync(() =>
-      attachContinuation(this.sql, requestId, roomId, inviteCode),
-    );
-    await this.ctx.storage.sync();
-    return result;
+    return this.continuation.attach(requestId, roomId, inviteCode);
   }
 
-  // 決めた課題・問い・アイデアと、見返せる人・期限。見返せない人には null。
-  private continuationSeed(userId: string): ContinuationSeed | null {
-    const viewer = this.completed.viewer(userId);
-    const viewers = this.completed.liveViewers();
-    if (!viewer || !viewers) return null;
-    const name = getRoomName(this.sql)?.trim() || "キャンバス";
-    return {
-      originRoomId: viewer.roomId,
-      originExpiresAt: viewer.expiresAt,
-      name: `${name.slice(0, ROOM_CREATION_NAME_MAX - CONTINUATION_NAME_SUFFIX.length)}${CONTINUATION_NAME_SUFFIX}`,
-      cards: viewer.decisions
-        .filter(
-          (decision): decision is typeof decision & { phase: 1 | 2 | 3 } =>
-            decision.phase === 1 ||
-            decision.phase === 2 ||
-            decision.phase === 3,
-        )
-        .map((decision) => ({
-          phase: decision.phase,
-          content: decision.content,
-        })),
-      viewers: viewers.userIds,
-      demoTheme: getDemoTheme(this.sql) ?? undefined,
-    };
-  }
-
-  /**
-   * 続きのルームの側。作ったばかりのルームを、決めた 3 件の札だけを置いたフリーボードにする。
-   * 開始待ちを飛ばしてフリーボードから始める。何度呼んでも同じ結果になる。
-   */
   async setupContinuation(seed: ContinuationSeed): Promise<boolean> {
-    if (!this.isJoinable()) return false;
-    const written = this.ctx.storage.transactionSync(() => {
-      if (!writeContinuation(this.sql, seed)) return false;
-      this.sql.exec(
-        "INSERT INTO board_mode(id, mode) VALUES(1, 'free') ON CONFLICT(id) DO UPDATE SET mode = excluded.mode",
-      );
-      // フリーボードで書くのは吹き出し。
-      this.sql.exec(
-        "INSERT INTO note_style(id, style) VALUES(1, 'bubble') ON CONFLICT(id) DO UPDATE SET style = excluded.style",
-      );
-      const phase = getPhase(this.sql);
-      if (isLobby(phase)) {
-        const free: RoomPhase = { kind: "free" };
-        recordProgressTransition(this.sql, phase, free, "next");
-        savePhase(this.sql, free);
-      }
-      return true;
-    });
-    if (written) {
-      this.closing.syncIdleDeadline();
-      await this.ctx.storage.sync();
-      await syncRoomAlarm(this.ctx.storage, this.sql);
-      this.refreshSnapshots();
-    }
-    if (isContinuationRoom(this.sql)) {
-      await this.outcomes.recordContinuationOrigin();
-      return true;
-    }
-    return false;
+    return this.continuation.setup(seed);
   }
 
-  /** 元の成果を消したときに、続きのルームも閉じる。 */
   async closeContinuation(originRoomId: string): Promise<void> {
-    if (readContinuation(this.sql)?.originRoomId !== originRoomId) return;
-    if (!isRoomClosed(this.sql)) this.closeRoom();
-    await this.ctx.storage.sync();
-    await syncRoomAlarm(this.ctx.storage, this.sql);
+    return this.continuation.closeWithOrigin(originRoomId);
   }
 
-  /** 元の成果の側。続きのルームへ入るときに、成果が残っていて本人が見返せるかを答える。 */
   async continuationAccess(
     userId: string,
   ): Promise<"ok" | "gone" | "forbidden"> {
-    if (!this.completed.liveViewers()) return "gone";
-    return this.completed.viewer(userId) ? "ok" : "forbidden";
+    return this.continuation.access(userId);
   }
 
-  /** 元の成果の側。閉じてしまった続きのルームを外し、次に押した人が作り直せるようにする。 */
   async detachContinuation(roomId: string): Promise<void> {
-    this.sql.exec("DELETE FROM outcome_continuation WHERE room_id=?", roomId);
-    await this.ctx.storage.sync();
+    return this.continuation.detach(roomId);
   }
 
   /** 続きのルームか（招待コードの期限を当てない判断に使う）。 */
