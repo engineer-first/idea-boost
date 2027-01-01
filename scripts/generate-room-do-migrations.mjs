@@ -147,7 +147,7 @@ function initialRows(db, table) {
     );
 }
 
-export function renderIndexFile(migrations, baselineSql = "") {
+export function renderIndexFile(migrations) {
   const header = `// このファイルは generate-room-do-migrations.mjs による自動生成です。
 // gitignore 済みの生成物なので、コミットされません。手で編集しないでください
 // （npm ci / test:workers / dev:api などの実行時に上書きされます）。
@@ -186,7 +186,7 @@ import type { RoomDoBaseline, RoomDoMigration } from "./apply";
   const baselineBlock = `// 上の migration をすべて流した結果。まだ何も無い RoomDO だけが使う（./apply.ts）。
 export const ROOM_DO_BASELINE: RoomDoBaseline = {
   ids: ROOM_DO_MIGRATIONS.map(({ id }) => id),
-  sql: \`${escapeForTemplateLiteral(baselineSql)}\`,
+  sql: \`${escapeForTemplateLiteral(buildBaselineSql(migrations))}\`,
 };
 `;
 
@@ -195,10 +195,7 @@ export const ROOM_DO_BASELINE: RoomDoBaseline = {
 
 function main() {
   const migrations = collectMigrations({ readdirSync, readFileSync });
-  writeFileSync(
-    OUTPUT_FILE,
-    renderIndexFile(migrations, buildBaselineSql(migrations)),
-  );
+  writeFileSync(OUTPUT_FILE, renderIndexFile(migrations));
   console.log(
     `Generated ${OUTPUT_FILE} from ${migrations.length} migration(s).`,
   );
