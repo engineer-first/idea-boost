@@ -45,7 +45,7 @@ UI / Server Actions / api-worker / RoomDOの境界を保つ。ブラウザにセ
 ## コード・設定から確認する
 
 - 配信とバインディング：[app設定](../../wrangler.jsonc)、[API設定](../../workers/wrangler.jsonc)、[API転送](../../workers/app-worker.ts)
-- ルームの入口：[RoomDO](../../workers/room/room-do.ts)、[進行](../../workers/room/phase.ts)、[可視性](../../workers/visibility.ts)
+- ルームの入口：[RoomDO](../../workers/room/room-do.ts)、[操作を受けるかの決まり](../../workers/room/message-rules.ts)、[進行](../../workers/room/phase.ts)、[可視性](../../workers/visibility.ts)
 - 保存と投影：[成果保全](../../workers/room/shared-outcome-storage.ts)、[進行記録](../../workers/room/progress-history.ts)、[完了ルーム](../../workers/room/completed-rooms.ts)
 - スキーマ：[D1 migrations](../../workers/migrations/)、[RoomDO migrations](../../workers/room-do-migrations/)。現在の図はStorybookの`Schema/*`を生成して確認する
 - 依存：Storybookの`Dependencies/*`。手書きの変動するfeature一覧を正本にしない

@@ -44,6 +44,7 @@ import {
 } from "./handler-context";
 import { broadcastIdeaMapState, isIdeaMapVisiblePhase } from "./idea-map";
 import { getMemberColor } from "./members";
+import { isTimerExemptPersonalNoteMutation } from "./message-rules";
 import { hasMoveLock } from "./move-operations";
 import { isNoteContentLockedNow } from "./note-content-lock";
 import { saveDeletedNote } from "./note-undelete";
@@ -72,11 +73,7 @@ import {
   unpublishNoteAtIndex,
   updateNoteFontSize,
 } from "./notes";
-import {
-  getPhase,
-  getPhaseRevision,
-  isTimerExemptPersonalNoteMutation,
-} from "./phase";
+import { getPhase, getPhaseRevision } from "./phase";
 import { commitShare } from "./share-operations";
 import { getSharingState } from "./sharing-state";
 import { getStartPhase } from "./start-phase-store";

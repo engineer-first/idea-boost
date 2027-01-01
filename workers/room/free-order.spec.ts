@@ -10,7 +10,8 @@ import {
   type TestUser,
 } from "../test-helpers";
 import { getDecision, setDecision } from "./decisions";
-import { getBoardMutationForbiddenMessage, getPhase } from "./phase";
+import { getBoardMutationForbiddenMessage } from "./message-rules";
+import { getPhase } from "./phase";
 
 const sockets: RoomSocket[] = [];
 afterEach(() => {

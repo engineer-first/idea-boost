@@ -1,5 +1,5 @@
 // 発表・レビューで「付箋がたくさん出た状態から AI がまとめる」所を見せるための、作り物の付箋。
-// 本文は contracts/demo-notes.ts。整理のステップ（1-3）でだけ入れられる（phase.ts の前段で判定）。
+// 本文は contracts/demo-notes.ts。整理のステップ（1-3）でだけ入れられる（受ける工程は message-rules.ts）。
 import {
   getNoteHeight,
   NOTE_DEFAULT_FONT_SIZE,
