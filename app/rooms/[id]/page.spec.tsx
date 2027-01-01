@@ -69,6 +69,9 @@ vi.mock("@/features/room-lifecycle", async () => ({
 }));
 vi.mock("@/features/room", () => ({
   RoomEntryPreview: () => <span>ルームの背景</span>,
+  RoomSocketScript: ({ roomId }: { roomId: string }) => (
+    <span data-testid="early-socket">{roomId}</span>
+  ),
   RoomBoard: () => <span>通常のボード</span>,
   RoomLobby: ({
     freshEntryForMs,
@@ -201,6 +204,44 @@ it("完了状態の確認が通信失敗したら再取得できる画面へ進�
   await expect(RoomPage({ params: Promise.resolve({ id }) })).rejects.toThrow(
     "redirect",
   );
+});
+
+it("控えなしで入れるときだけ、HTML から接続を先に張る", async () => {
+  const open = async (entry?: string) =>
+    render(
+      await RoomPage({
+        params: Promise.resolve({ id }),
+        searchParams: Promise.resolve({ entry }),
+      }),
+    );
+  const fresh = await open();
+  expect(screen.getByTestId("early-socket")).toHaveTextContent(id);
+  fresh.unmount();
+  const ticket = await open("ticket");
+  expect(screen.queryByTestId("early-socket")).not.toBeInTheDocument();
+  ticket.unmount();
+  mocks.enough.mockReturnValue(false);
+  await open();
+  expect(screen.queryByTestId("early-socket")).not.toBeInTheDocument();
+});
+
+it("startでも、控えなしで入れるときだけ接続を先に張る", async () => {
+  mocks.api.mockImplementation(async (path: string) =>
+    Response.json(
+      path.endsWith("/members")
+        ? { members: [] }
+        : { roomId: id, inviteCode: "ABCDEF", phase: { kind: "lobby" } },
+    ),
+  );
+  const Page = (await import("./start/page")).default;
+  const open = async () =>
+    render(await Page({ params: Promise.resolve({ id }) }));
+  const fresh = await open();
+  expect(screen.getByTestId("early-socket")).toHaveTextContent(id);
+  fresh.unmount();
+  mocks.enough.mockReturnValue(false);
+  await open();
+  expect(screen.queryByTestId("early-socket")).not.toBeInTheDocument();
 });
 
 it("残り時間が不足した新しい直リンクは共有画面をマウントしない", async () => {

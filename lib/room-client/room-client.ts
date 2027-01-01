@@ -16,6 +16,11 @@ import {
   WS_CLOSE_ROOM_DISBANDED,
   WS_CLOSE_ROOM_DISBANDED_REASON,
 } from "@/contracts/room-protocol";
+import {
+  EARLY_SOCKET_MAX_MESSAGES,
+  EARLY_SOCKET_TTL_MS,
+  takeDocumentRoomSocket,
+} from "./document-room-socket";
 
 const WEBSOCKET_OPEN = 1;
 
@@ -65,9 +70,7 @@ function isDisbandedClose(event: { code?: number; reason?: string }): boolean {
 
 // 画面を移る前に張り始めた接続。移った先の画面の createRoomClient が、同じ URL なら引き継ぐ。
 // 握手と最初の状態の受信を、画面の移動・描画と並べて進めるため。引き継がれなければ閉じる。
-const EARLY_SOCKET_TTL_MS = 15_000;
-// ためる知らせの上限。超えたら古い状態として捨て、移った先の画面に張り直させる。
-const EARLY_SOCKET_MAX_MESSAGES = 1_000;
+// ためる知らせが上限を超えたら古い状態として捨て、移った先の画面に張り直させる。
 type EarlySocket = {
   url: string;
   socket: WebSocket;
@@ -92,6 +95,14 @@ export function openRoomSocketEarly(
   } catch {
     return;
   }
+  holdEarlySocket(url, socket);
+}
+
+function holdEarlySocket(
+  url: string,
+  socket: WebSocket,
+  received: EarlySocket["messages"] = [],
+): void {
   const waiting = (): boolean => earlySockets.get(early.url) === early;
   const onMessage = (event: MessageEvent): void => {
     early.messages.push({ data: event.data, receivedAt: Date.now() });
@@ -105,7 +116,7 @@ export function openRoomSocketEarly(
   const early: EarlySocket = {
     url,
     socket,
-    messages: [],
+    messages: received,
     closed: null,
     stopWaiting: () => {
       clearTimeout(timer);
@@ -147,9 +158,18 @@ export function renameEarlyRoomSocket(from: string, to: string): void {
   earlySockets.set(to, early);
 }
 
+// HTML の script が張った接続を、画面を移る前に張った接続と同じ扱いに入れる。
+function adoptDocumentSocket(): void {
+  const opened = takeDocumentRoomSocket();
+  if (!opened) return;
+  if (earlySockets.has(opened.url)) opened.socket.close();
+  else holdEarlySocket(opened.url, opened.socket, opened.messages);
+}
+
 // 先に張ったまま引き継がれていない接続を閉じて捨てる。url を渡せばその接続だけ。
 // 移るのをやめたときと、本人が替わるとき（ログアウトなど）に呼ぶ。張った本人以外に引き継がせない。
 export function discardEarlyRoomSockets(url?: string): void {
+  adoptDocumentSocket();
   for (const [key, early] of [...earlySockets]) {
     if (url !== undefined && key !== url) continue;
     earlySockets.delete(key);
@@ -160,6 +180,7 @@ export function discardEarlyRoomSockets(url?: string): void {
 
 // 引き継ぐ側が release を呼ぶまで、届いた知らせを貯め続ける。
 function takeEarlySocket(url: string): EarlySocket | null {
+  adoptDocumentSocket();
   const early = earlySockets.get(url);
   if (!early) return null;
   earlySockets.delete(url);
