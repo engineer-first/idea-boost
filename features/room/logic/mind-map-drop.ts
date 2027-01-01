@@ -7,7 +7,7 @@ import {
 import { MIND_MAP_GAP_X, MIND_MAP_GAP_Y } from "./mind-map-layout";
 
 /** 盤面に描いている付箋の位置と大きさ（掴んでいる付箋は掴んだ位置）。 */
-type DropBox = {
+export type DropBox = {
   id: string;
   x: number;
   y: number;
