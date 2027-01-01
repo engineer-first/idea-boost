@@ -37,7 +37,7 @@ export function HomeFlowView({
 }: HomeFlowViewProps) {
   const t = useTranslations("app.homeFlow");
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="relative flex h-full min-h-0 flex-1 flex-col">
       <div className={styles.page} data-testid="home-flow-view">
         <div className={styles.content}>
           <div className={styles.board}>

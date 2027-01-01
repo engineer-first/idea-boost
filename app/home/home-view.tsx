@@ -76,7 +76,7 @@ export function HomeView({
   const notifications = useTranslations("app.notifications");
   const demo = useTranslations("app.demoRoom");
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="relative flex h-full min-h-0 flex-1 flex-col">
       <HomeScrollArea className={styles.home}>
         <div aria-hidden className={styles.art} />
         <div className={styles.content} style={HOME_NOTE_STYLE}>
