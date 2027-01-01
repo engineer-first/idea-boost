@@ -38,6 +38,7 @@ import { SessionExpiresAtSchema } from "../../contracts/session";
 import { meteredAi } from "../ai-usage";
 import { namedDurableObject } from "../lib/durable-object-location";
 import { AiRequestService, type TakenAiRequest } from "./ai-requests";
+import { cleanUpConnection, expireDrags } from "./connection-cleanup";
 import { isEntryLocked } from "./entry-lock";
 import { MemberDeparture } from "./member-departure";
 import { applyAccountName } from "./member-name";
@@ -83,6 +84,7 @@ import { RoomUpkeep } from "./room-upkeep";
 // - members.ts … メンバーシップ・表示色の真実
 // - participation-reservations.ts … 参加の予約と確定、別のルームへ移る退出
 // - member-departure.ts … 抜ける・外される・退会するときの処理
+// - connection-cleanup.ts … 切れた接続が持っていた物（移動・カーソル・印）の片づけ
 // - room-closing.ts … ルームを閉じる処理と、使われていないルームの期限
 // - phase-store.ts / phase.ts … 進行状態 (lobby / phase1-4) の真実と、進行操作の受け口
 // - timer.ts   … ルーム共有タイマーの真実（遷移は純粋関数）
@@ -175,11 +177,6 @@ import { getDemoTheme, isDemoRoom } from "./demo-room-store";
 import { appendFreePresentationMember } from "./free-presentation";
 import type { HandlerCtx } from "./handler-context";
 import {
-  broadcastIdeaMapState,
-  buildIdeaMapServerState,
-  isIdeaMapVisiblePhase,
-} from "./idea-map";
-import {
   findMember,
   isMember,
   listMembers,
@@ -187,19 +184,10 @@ import {
   upsertMember,
 } from "./members";
 import { ParticipationCheck } from "./message-gate";
-import {
-  expireMoveOperations,
-  releaseConnectionMoves,
-  syncMovePresence,
-} from "./move-operations";
+import { expireMoveOperations, syncMovePresence } from "./move-operations";
 import { generateNearNotes, NearNoteSearchService } from "./near-note-search";
-import { broadcastNoteUpdated, findNote } from "./notes";
 import { getPhase, getPhaseRevision, savePhase } from "./phase-store";
-import {
-  broadcastProgress,
-  getProgressState,
-  syncProgressConnectedUsers,
-} from "./progress";
+import { getProgressState, syncProgressConnectedUsers } from "./progress";
 import {
   ProgressHistoryStorage,
   recordProgressTransition,
@@ -207,7 +195,7 @@ import {
 import { generateRecipeConsult, RecipeConsultService } from "./recipe-consult";
 import { SharedOutcomeStorage } from "./shared-outcome-storage";
 import { readOutcomeState } from "./shared-outcomes";
-import { broadcastSharing, releaseSharingGuideWait } from "./sharing";
+import { broadcastSharing } from "./sharing";
 import {
   appendSharingMember,
   completeSharingWithoutTurns,
@@ -1899,120 +1887,17 @@ export class RoomDO extends DurableObject {
       this.prdDoc.close(ws);
       return;
     }
-    // メンバーシップ自体は REST leave まで維持するが、一時カーソルと
-    // 付箋の移動者表示は切断時に消す。
-    const previousAttachment =
-      ws.deserializeAttachment() as SocketAttachment | null;
-    // closeイベントの再到達より前に接続単位の所有権を外す。
-    // 同じ本人の新接続には触れず、二重cleanupも共有状態を消さない。
-    this.closing.syncIdleDeadline(ws);
-    this.ctx.waitUntil(syncRoomAlarm(this.ctx.storage, this.sql));
-    if (!previousAttachment) return;
-    const followingPresenterUserId =
-      previousAttachment.followingPresenterUserId;
-    const {
-      moveConnectionId: _connectionId,
-      activeMoveOperationId: _operationId,
-      movePreviewSequence: _sequence,
-      hasCursor: _cursor,
-      activeDrag: _drag,
-      followingPresenterUserId: _followingPresenterUserId,
-      sharingGuideRevision,
-      touchWriting,
-      ...identity
-    } = previousAttachment;
-    ws.serializeAttachment(identity);
-    if (sharingGuideRevision)
-      await releaseSharingGuideWait(
-        {
-          sql: this.sql,
-          storage: this.ctx.storage,
-          broadcaster: this.broadcaster,
-        },
-        ws,
-      );
-    if (touchWriting)
-      this.broadcaster.setTouchWriting(ws, null, (viewerId) =>
-        isMember(this.sql, viewerId),
-      );
-    if (followingPresenterUserId) {
-      this.broadcaster.broadcastPresenterFollowStatus(followingPresenterUserId);
-    }
-    if (previousAttachment?.moveConnectionId) {
-      releaseConnectionMoves(this.sql, previousAttachment.moveConnectionId);
-      syncMovePresence(this.sql, this.broadcaster);
-      // close対象は一覧から消えていることがある。他接続のretire件数によらず
-      // この操作自身を終了する。重複通知もoperation IDで安全に除去できる。
-      if (previousAttachment.activeMoveOperationId) {
-        this.broadcaster.broadcastMoveEnded(
-          previousAttachment.activeMoveOperationId,
-          (viewerId) => isMember(this.sql, viewerId),
-        );
-        if (
-          !this.broadcaster.hasOtherDragForUser(previousAttachment.userId, ws)
-        )
-          this.broadcaster.broadcastToAll({
-            type: "cursor:drag-ended",
-            userId: previousAttachment.userId,
-          });
-        broadcastIdeaMapState(this.sql, this.broadcaster);
-      }
-    }
-    if (previousAttachment?.activeDrag)
-      this.sql.exec(
-        "DELETE FROM legacy_note_drag_leases WHERE user_id=?1 AND drag_id=?2",
-        previousAttachment.userId,
-        previousAttachment.activeDrag.dragId,
-      );
-
-    const progressConnectionsChanged = syncProgressConnectedUsers(
-      this.sql,
-      this.broadcaster,
+    await cleanUpConnection(
+      {
+        storage: this.ctx.storage,
+        broadcaster: this.broadcaster,
+        closing: this.closing,
+        upkeep: this.upkeep,
+        preserveSharedOutcome: () => this.preserveSharedOutcome(),
+        waitUntil: (promise) => this.ctx.waitUntil(promise),
+      },
+      ws,
     );
-    if (previousAttachment?.moveConnectionId || previousAttachment?.activeDrag)
-      this.ctx.waitUntil(syncRoomAlarm(this.ctx.storage, this.sql));
-    if (previousAttachment?.hasCursor || previousAttachment?.activeDrag) {
-      const active = previousAttachment.activeDrag;
-      const attachment = previousAttachment;
-      if (active) {
-        const row = findNote(this.sql, active.noteId);
-        if (row?.visibility === "shared") {
-          // 終了メッセージが届かない切断でも、最後に受理した座標を保全する。
-          await this.preserveSharedOutcome();
-          broadcastNoteUpdated(this.sql, this.broadcaster, row);
-        }
-        if (isIdeaMapVisiblePhase(getPhase(this.sql))) {
-          this.broadcaster.broadcastToAll(
-            buildIdeaMapServerState(this.sql, this.broadcaster),
-          );
-        }
-      }
-      if (this.broadcaster.hasOtherPresenceForUser(attachment.userId, ws)) {
-        if (
-          active &&
-          !this.broadcaster.hasOtherDragForUser(attachment.userId, ws)
-        ) {
-          this.broadcaster.broadcastToAllExcept(
-            { type: "cursor:drag-ended", userId: attachment.userId },
-            attachment.userId,
-          );
-        }
-        return;
-      }
-      this.broadcaster.broadcastToAllExcept(
-        { type: "cursor:left", userId: attachment.userId },
-        attachment.userId,
-      );
-    }
-    if (progressConnectionsChanged)
-      broadcastProgress(
-        this.sql,
-        this.broadcaster,
-        getPhase(this.sql),
-        getPhaseRevision(this.sql),
-      );
-    await this.upkeep.advanceSharingAfterExtendedTimer();
-    await this.upkeep.reconcileAdvanceNotice();
   }
 
   override async webSocketError(ws: WebSocket, _error: unknown): Promise<void> {
@@ -2029,24 +1914,7 @@ export class RoomDO extends DurableObject {
     this.closing.closeExpiredIdleRoom();
     expireMoveOperations(this.sql);
     syncMovePresence(this.sql, this.broadcaster);
-    const expiredDrags = this.broadcaster.expireActiveDrags();
-    this.sql.exec(
-      "DELETE FROM legacy_note_drag_leases WHERE lease_until<=?1",
-      Date.now(),
-    );
-    for (const drag of expiredDrags)
-      if (
-        !this.broadcaster.hasOtherDragForUser(
-          drag.attachment.userId,
-          drag.socket,
-        )
-      )
-        this.broadcaster.broadcastToAll({
-          type: "cursor:drag-ended",
-          userId: drag.attachment.userId,
-        });
-    if (expiredDrags.length > 0)
-      broadcastIdeaMapState(this.sql, this.broadcaster);
+    expireDrags(this.sql, this.broadcaster);
 
     if (!(await this.processExpiredTransition())) return;
     await this.upkeep.onAlarm();
