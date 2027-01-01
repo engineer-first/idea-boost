@@ -104,3 +104,20 @@ for path in / /login; do
   fi
   echo "==> OK: ${path} rendered (200)"
 done
+
+# 公開の前から開いていた画面は、前の版で決まった ID で操作を送る（ADR 0080）。ファイル名と関数名だけから
+# 計算した ID で、いまビルドしたサーバーの操作に届くことを確かめる。名前が空なので、ゲストは作られない。
+echo "==> Checking Server Action IDs are the same across builds"
+action_id="$(node --no-warnings --input-type=module -e '
+import { stableActionId } from "./scripts/stable-action-ids.mts";
+process.stdout.write(stableActionId("40", "features/auth/logic/guest-identity-actions.ts", "prepareGuestIdentity"));
+')"
+action_result="$(curl -sS --connect-timeout 5 --max-time 20 -w '\nstatus=%{http_code}' \
+  -H "Next-Action: ${action_id}" -H "Origin: http://localhost:${PORT}" \
+  -H 'Accept: text/x-component' -H 'Content-Type: text/plain;charset=UTF-8' \
+  --data '[{"name":""}]' "http://localhost:${PORT}/login")"
+if [[ "$action_result" != *'"ok":false'* || "$action_result" != *'status=200' ]]; then
+  echo "Server Action was not reached by its stable ID: ${action_result}" >&2
+  exit 1
+fi
+echo "==> OK: Server Action answered by its stable ID"
