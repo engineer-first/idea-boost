@@ -35,7 +35,7 @@ export function useBoardSelectionEdits({
   phase: RoomPhase;
   notes: readonly Note[];
   groups: PersistentGroup[];
-  // 選んだ付箋のうち、全員の板に見えているもの。
+  // 選んだ付箋のうち、共有済みで、自分の画面でたたんで隠していないもの。
   selectedNotes: readonly Note[];
   selectedNoteId: string | null;
   selectionIds: readonly string[];
@@ -135,7 +135,7 @@ export function useBoardSelectionEdits({
     scopeRef: boardScrollerRef,
     getActions: freeBoardGroup ? () => freeBoardGroup : getFlowGroup,
   });
-  // 消す付箋の上にフォーカスがあると、付箋が外れた後に body へ落ち、盤面の Ctrl/Cmd+Z が届かない。
+  // 消す付箋の上にフォーカスがあると、付箋が外れた後に body へ落ち、盤面の中だけで受けるキーが届かない。
   // 消す前に盤面へ移しておく（文字の入力欄にいるときは動かさない）。
   function keepFocusOnBoard() {
     const scroller = boardScrollerRef.current;
