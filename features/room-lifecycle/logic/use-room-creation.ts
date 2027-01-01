@@ -66,7 +66,9 @@ async function createConnecting(
   let roomId: string | undefined;
   try {
     const result = await creating;
-    if (result.ok) roomId = result.roomId;
+    // 入室の控えが付くのは、作成の中でセッションを延ばしたとき。先に張った接続は延ばす前の期限を
+    // 持つので使わず、移る直前に新しいセッションで張り直す（entryDestination）。
+    if (result.ok && !result.entryToken) roomId = result.roomId;
     return result;
   } finally {
     if (roomId) renameEarlyRoomSocket(socketUrl, roomWebSocketUrl(roomId));

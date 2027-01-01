@@ -184,6 +184,10 @@ describe("ホームからのルーム作成", () => {
     expect(sockets.discard).not.toHaveBeenCalled();
   });
   it.each([
+    [
+      "セッションを延ばして終わった",
+      () => Promise.resolve({ ok: true, roomId: ROOM, entryToken: "token" }),
+    ],
     ["断られた", () => Promise.resolve({ ok: false, outcome: "unknown" })],
     ["通信が切れた", () => Promise.reject(new Error("connection lost"))],
   ])("作成が%sら、並べて張った接続を捨てる", async (_label, result) => {
@@ -195,7 +199,6 @@ describe("ホームからのルーム作成", () => {
         expect.stringContaining("/api/room-creations/"),
       ),
     );
-    expect(m.push).not.toHaveBeenCalled();
     expect(sockets.rename).not.toHaveBeenCalled();
   });
   it("作ったばかりのルームへは、戻り先を問い合わせ直さずに移る", async () => {
