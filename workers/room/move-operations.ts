@@ -1,4 +1,5 @@
-// 未確定座標はDBへ保存しない。固定集合・版・lock・receiptをDO SQLiteで所有する。
+// 付箋をまとめて動かす操作（始める・途中・確定・取り消し・照会・元に戻す）。未確定座標はDBへ保存しない。
+// 固定集合・版・lock・receiptをDO SQLiteで所有する（記録と占有の読み書きは move-store.ts）。
 
 import { CANVAS_COORDINATE_LIMIT } from "../../contracts/board";
 import {
@@ -12,13 +13,9 @@ import {
   isIdeaSharingStep,
   notePhaseOf,
 } from "../../contracts/phase";
-import type {
-  ClientMessage,
-  MoveReceipt,
-  ServerMessage,
-} from "../../contracts/room-protocol";
+import type { MoveReceipt } from "../../contracts/room-protocol";
 import { projectNoteForViewer } from "../visibility";
-import type { RoomBroadcaster, SocketAttachment } from "./broadcast";
+import type { SocketAttachment } from "./broadcast";
 import { isRoomClosed } from "./completed-rooms";
 import {
   canViewBoardGroup,
@@ -40,9 +37,24 @@ import {
   type MoveFailureOperation,
 } from "./move-failure-log";
 import {
+  expireMoveOperations,
+  finishMove,
+  type HistoryExpected,
+  hasMoveLock,
+  MOVE_LEASE_MS,
+  type MoveOperation,
+  type MoveResult,
+  moveConnectionId,
+  moveRevisions,
+  readMove,
+  type StoredMoveRequest,
+  savedMoveResult,
+  syncMovePresence,
+  visibleMoveResult,
+} from "./move-store";
+import {
   broadcastNoteUpdated,
   findNote,
-  isVisibleTo,
   listSharedNotes,
   type NoteRow,
   nextStackOrder,
@@ -51,282 +63,11 @@ import {
 import { getPhase, getPhaseRevision } from "./phase-store";
 import { getTimerState } from "./timer";
 
-type Start = Extract<ClientMessage, { type: "note:move:start" }>;
-type Result = Extract<ServerMessage, { type: "note:move:result" }>;
-type Operation = {
-  operation_id: string;
-  user_id: string;
-  connection_id: string;
-  request_json: string;
-  state: Result["status"];
-  lease_until: number;
-  result_json: string | null;
-};
-type HistoryExpected = {
-  targets: MoveReceipt["affected"];
-  groupRevision: number;
-  groups: Record<string, number>;
-};
-type StoredRequest = {
-  start: Start;
-  before: MoveReceipt["before"];
-  historyExpected?: HistoryExpected;
-};
-export const MOVE_LEASE_MS = 15_000;
 // 1ユーザーが1分間に開始できる移動（Undo/Redoを含む）の上限。
 // 短い移動を続けて並べ替える操作では1分60回を超えるため、人の操作では
 // 届かない毎秒10回を上限にし、機械的な大量送信だけを止める。
 export const MOVE_OPERATIONS_PER_MINUTE = 600;
-export const MOVE_RECEIPT_RETENTION_MS = 24 * 60 * 60 * 1000;
 
-export function moveRevisions(sql: SqlStorage): {
-  groupRevision: number;
-  mapRevision: number;
-} {
-  const row = sql
-    .exec("SELECT group_revision, map_revision FROM room_state WHERE id=1")
-    .one();
-  return {
-    groupRevision: Number(row.group_revision),
-    mapRevision: Number(row.map_revision),
-  };
-}
-// ステップが進む直前に離した移動（#1442）。進んだ直後のこの時間だけ、止まったタイマーを待たずに保存する。
-// 離してから進むまでの窓は約0.2秒で、送るのは先の移動の結果を待った後なので数秒で足りる。
-export const RELEASED_MOVE_GRACE_MS = 5_000;
-// 前の工程の版で離した移動の start / preview / commit か。新しいステップで始めた移動は含めない。
-export function isReleasedBeforeStepAdvance(
-  sql: SqlStorage,
-  message: ClientMessage,
-  now = Date.now(),
-): boolean {
-  let released: number | undefined;
-  if (message.type === "note:move:start")
-    released = message.releasedPhaseRevision;
-  else if (
-    message.type === "note:move:preview" ||
-    message.type === "note:move:commit"
-  ) {
-    const op = readOperation(sql, message.operationId);
-    if (op?.state !== "active") return false;
-    released = (JSON.parse(op.request_json) as StoredRequest).start
-      .releasedPhaseRevision;
-  }
-  if (released === undefined || released + 1 !== getPhaseRevision(sql))
-    return false;
-  const entered = sql
-    .exec(
-      "SELECT entered_at FROM progress_history WHERE exited_at IS NULL ORDER BY sequence DESC LIMIT 1",
-    )
-    .toArray()[0]?.entered_at;
-  if (typeof entered !== "number") return false;
-  return now >= entered && now - entered <= RELEASED_MOVE_GRACE_MS;
-}
-function readOperation(sql: SqlStorage, id: string): Operation | undefined {
-  return sql
-    .exec("SELECT * FROM note_move_operations WHERE operation_id=?1", id)
-    .toArray()[0] as Operation | undefined;
-}
-function finish(sql: SqlStorage, operationId: string, result: Result): void {
-  sql.exec(
-    "UPDATE note_move_operations SET state=?2,result_json=?3 WHERE operation_id=?1",
-    operationId,
-    result.status,
-    JSON.stringify(result),
-  );
-  sql.exec("DELETE FROM note_move_locks WHERE operation_id=?1", operationId);
-}
-export function expireMoveOperations(sql: SqlStorage, now = Date.now()): void {
-  for (const row of sql
-    .exec(
-      "SELECT operation_id FROM note_move_operations WHERE state='active' AND lease_until<=?1",
-      now,
-    )
-    .toArray()) {
-    logMoveFailure({ operation: "lease", kind: "lease-expired" }, "expired");
-    finish(sql, String(row.operation_id), {
-      type: "note:move:result",
-      operationId: String(row.operation_id),
-      status: "expired",
-      reason:
-        "移動の接続確認が期限切れになりました。もう一度操作してください。",
-    });
-  }
-  // IDの墓標は残し、古い再送を新規操作として確定しない。本文を含まないreceiptも期限で破棄。
-  sql.exec(
-    "UPDATE note_move_operations SET request_json='{}',result_json=NULL,state='expired' WHERE state<>'active' AND created_at<?1 AND request_json<>'{}'",
-    now - MOVE_RECEIPT_RETENTION_MS,
-  );
-}
-export function hasMoveLock(sql: SqlStorage, noteId?: string): boolean {
-  expireMoveOperations(sql);
-  return (
-    (noteId
-      ? sql.exec("SELECT 1 FROM note_move_locks WHERE note_id=?1", noteId)
-      : sql.exec("SELECT 1 FROM note_move_locks LIMIT 1")
-    ).toArray().length > 0
-  );
-}
-export function releaseConnectionMoves(
-  sql: SqlStorage,
-  connectionId: string,
-): void {
-  for (const row of sql
-    .exec(
-      "SELECT operation_id FROM note_move_operations WHERE connection_id=?1 AND state='active'",
-      connectionId,
-    )
-    .toArray())
-    finish(sql, String(row.operation_id), {
-      type: "note:move:result",
-      operationId: String(row.operation_id),
-      status: "cancelled",
-    });
-}
-
-// presenceは入力されたnote IDだけで認可しない。保存済み操作の全対象と
-// 所有接続・工程・専用版・lockを検証し、秘密の対象混合やstale集合を配信しない。
-function presenceOperation(
-  sql: SqlStorage,
-  attachment: SocketAttachment,
-): StoredRequest | null {
-  if (
-    !attachment.activeMoveOperationId ||
-    !attachment.moveConnectionId ||
-    !isMember(sql, attachment.userId) ||
-    isRoomClosed(sql)
-  )
-    return null;
-  const op = readOperation(sql, attachment.activeMoveOperationId);
-  if (
-    op?.state !== "active" ||
-    op.lease_until <= Date.now() ||
-    op.user_id !== attachment.userId ||
-    op.connection_id !== attachment.moveConnectionId
-  )
-    return null;
-  const request = JSON.parse(op.request_json) as StoredRequest;
-  const phase = getPhase(sql);
-  const revisions = moveRevisions(sql);
-  if (
-    notePhaseOf(phase) === null ||
-    request.start.expectedPhaseRevision !== getPhaseRevision(sql) ||
-    request.start.expectedMapRevision !== revisions.mapRevision ||
-    getBoardMutationForbiddenMessage(phase, {
-      type: "note:move",
-      noteId: "",
-      x: 0,
-      y: 0,
-    })
-  )
-    return null;
-  const locks = sql
-    .exec(
-      "SELECT note_id FROM note_move_locks WHERE operation_id=?1",
-      op.operation_id,
-    )
-    .toArray();
-  if (locks.length !== request.start.targets.length) return null;
-  for (const target of request.start.targets) {
-    const row = findNote(sql, target.noteId);
-    if (
-      row?.visibility !== "shared" ||
-      row.phase !== notePhaseOf(phase) ||
-      (row.position_revision ?? 0) !== target.positionRevision ||
-      (row.visibility_revision ?? 0) !== target.visibilityRevision ||
-      !locks.some((lock) => lock.note_id === target.noteId)
-    )
-      return null;
-  }
-  return request;
-}
-export function canShareMovePresence(ctx: HandlerCtx, noteId: string): boolean {
-  const attachment = ctx.ws.deserializeAttachment() as SocketAttachment | null;
-  if (!attachment || attachment.userId !== ctx.userId) return false;
-  return (
-    presenceOperation(ctx.sql, attachment)?.start.targets.some(
-      (target) => target.noteId === noteId,
-    ) ?? false
-  );
-}
-export function syncMovePresence(
-  sql: SqlStorage,
-  broadcaster: RoomBroadcaster,
-): number {
-  const retired = broadcaster.retireMovePresence(
-    (attachment) => {
-      if (presenceOperation(sql, attachment)) return true;
-      const op = attachment.activeMoveOperationId
-        ? readOperation(sql, attachment.activeMoveOperationId)
-        : undefined;
-      if (op?.state === "active")
-        finish(sql, op.operation_id, {
-          type: "note:move:result",
-          operationId: op.operation_id,
-          status: "cancelled",
-        });
-      return false;
-    },
-    (viewerId) => isMember(sql, viewerId),
-  );
-  if (retired > 0) broadcastIdeaMapState(sql, broadcaster);
-  return retired;
-}
-
-function connectionId(ctx: HandlerCtx): string {
-  const attachment = ctx.ws.deserializeAttachment() as SocketAttachment;
-  if (attachment.moveConnectionId) return attachment.moveConnectionId;
-  const id = crypto.randomUUID();
-  ctx.ws.serializeAttachment({
-    ...attachment,
-    moveConnectionId: id,
-  } satisfies SocketAttachment);
-  return id;
-}
-function storedResult(op: Operation): Result {
-  return op.result_json
-    ? (JSON.parse(op.result_json) as Result)
-    : {
-        type: "note:move:result",
-        operationId: op.operation_id,
-        status: op.state,
-      };
-}
-// 完全receiptの内容は保存時のまま。現在不可視な1件があれば全体を伏せる。
-// 成功を拒否へ変更せず、逆操作情報だけをfail-closedにする。
-function resultFor(ctx: HandlerCtx, op: Operation): Result {
-  const result = storedResult(op);
-  const receipt = result.receipt;
-  if (!receipt) return result;
-  const phase = getPhase(ctx.sql);
-  const ids = new Set(
-    [...receipt.before, ...receipt.after, ...receipt.affected].map(
-      (note) => note.noteId,
-    ),
-  );
-  for (const group of [...receipt.groupsBefore, ...receipt.groupsAfter])
-    for (const id of group.noteIds) ids.add(id);
-  const visible =
-    isMember(ctx.sql, ctx.userId) &&
-    notePhaseOf(phase) !== null &&
-    [...ids].every((id) => {
-      const note = findNote(ctx.sql, id);
-      return (
-        note !== null &&
-        note.phase === notePhaseOf(phase) &&
-        isVisibleTo(note, ctx.userId)
-      );
-    }) &&
-    (notePhaseOf(phase) !== 2 ||
-      (receipt.groupsBefore.length === 0 && receipt.groupsAfter.length === 0));
-  return visible
-    ? result
-    : {
-        type: "note:move:result",
-        operationId: result.operationId,
-        status: result.status,
-      };
-}
 function changedGroups(
   before: MoveReceipt["groupsBefore"],
   after: MoveReceipt["groupsAfter"],
@@ -364,7 +105,7 @@ function advanceHistory(
     .exec(
       "SELECT operation_id,request_json FROM note_move_operations WHERE user_id=?1 AND connection_id=?2 AND state='accepted'",
       ctx.userId,
-      connectionId(ctx),
+      moveConnectionId(ctx),
     )
     .toArray()) {
     const request = JSON.parse(String(row.request_json)) as {
@@ -478,14 +219,14 @@ function reject(
   existing = false,
 ): void {
   logMoveFailure(failure);
-  const result: Result = {
+  const result: MoveResult = {
     type: "note:move:result",
     operationId,
     status: "rejected",
     reason,
   };
   if (existing) {
-    finish(ctx.sql, operationId, result);
+    finishMove(ctx.sql, operationId, result);
     syncMovePresence(ctx.sql, ctx.broadcaster);
   }
   ctx.reply(result);
@@ -526,7 +267,7 @@ function usesIdeaMapCoordinates(phase: ReturnType<typeof getPhase>): boolean {
 // 受け付けられなければ、記録する理由の種類を返す。
 function validate(
   ctx: HandlerCtx,
-  request: StoredRequest,
+  request: StoredMoveRequest,
 ): NoteRow[] | MoveFailureKind {
   const { start } = request;
   const phase = getPhase(ctx.sql);
@@ -559,18 +300,18 @@ function activeOperation(
   ctx: HandlerCtx,
   id: string,
   operation: MoveFailureOperation,
-): { op: Operation; request: StoredRequest; rows: NoteRow[] } | null {
+): { op: MoveOperation; request: StoredMoveRequest; rows: NoteRow[] } | null {
   expireMoveOperations(ctx.sql);
-  const op = readOperation(ctx.sql, id);
+  const op = readMove(ctx.sql, id);
   if (!op || op.user_id !== ctx.userId) {
     ctx.reply({ type: "note:move:result", operationId: id, status: "unknown" });
     return null;
   }
   if (op.state !== "active") {
-    ctx.reply(resultFor(ctx, op));
+    ctx.reply(visibleMoveResult(ctx, op));
     return null;
   }
-  if (op.connection_id !== connectionId(ctx)) {
+  if (op.connection_id !== moveConnectionId(ctx)) {
     reject(
       ctx,
       id,
@@ -579,7 +320,7 @@ function activeOperation(
     );
     return null;
   }
-  const request = JSON.parse(op.request_json) as StoredRequest;
+  const request = JSON.parse(op.request_json) as StoredMoveRequest;
   const rows = validate(ctx, request);
   const locks = ctx.sql
     .exec("SELECT note_id FROM note_move_locks WHERE operation_id=?1", id)
@@ -648,7 +389,7 @@ export const moveHandlers: MessageHandlers<
 > = {
   "note:move:inverse": (ctx, message) => {
     expireMoveOperations(ctx.sql);
-    const previous = readOperation(ctx.sql, message.operationId);
+    const previous = readMove(ctx.sql, message.operationId);
     if (previous) {
       const saved = JSON.parse(previous.request_json) as {
         inverse?: typeof message;
@@ -661,12 +402,14 @@ export const moveHandlers: MessageHandlers<
           operation: "inverse",
           kind: "invalid-request",
         });
-      else ctx.reply(resultFor(ctx, previous));
+      else ctx.reply(visibleMoveResult(ctx, previous));
       return;
     }
-    const source = readOperation(ctx.sql, message.sourceOperationId);
+    const source = readMove(ctx.sql, message.sourceOperationId);
     const sourceReceipt =
-      source?.state === "accepted" ? storedResult(source).receipt : undefined;
+      source?.state === "accepted"
+        ? savedMoveResult(source).receipt
+        : undefined;
     const sourceRequest = source
       ? (JSON.parse(source.request_json) as {
           historyExpected?: HistoryExpected;
@@ -686,18 +429,18 @@ export const moveHandlers: MessageHandlers<
         "INSERT INTO note_move_operations(operation_id,user_id,connection_id,request_json,state,lease_until,created_at) VALUES (?1,?2,?3,?4,'rejected',0,?5)",
         message.operationId,
         ctx.userId,
-        connectionId(ctx),
+        moveConnectionId(ctx),
         JSON.stringify({ inverse: message }),
         Date.now(),
       );
-      finish(ctx.sql, message.operationId, {
+      finishMove(ctx.sql, message.operationId, {
         type: "note:move:result",
         operationId: message.operationId,
         status: "rejected",
         reason,
       });
-      const saved = readOperation(ctx.sql, message.operationId);
-      if (saved) ctx.reply(resultFor(ctx, saved));
+      const saved = readMove(ctx.sql, message.operationId);
+      if (saved) ctx.reply(visibleMoveResult(ctx, saved));
     };
     if (
       getTimerState(ctx.sql).status !== "running" &&
@@ -744,7 +487,7 @@ export const moveHandlers: MessageHandlers<
       denied("invalid-request");
       return;
     }
-    if (source.connection_id !== connectionId(ctx)) {
+    if (source.connection_id !== moveConnectionId(ctx)) {
       denied("other-connection");
       return;
     }
@@ -835,7 +578,7 @@ export const moveHandlers: MessageHandlers<
           "INSERT INTO note_move_operations(operation_id,user_id,connection_id,request_json,state,lease_until,created_at) VALUES (?1,?2,?3,?4,'active',?5,?6)",
           message.operationId,
           ctx.userId,
-          connectionId(ctx),
+          moveConnectionId(ctx),
           JSON.stringify({ inverse: message }),
           Date.now() + MOVE_LEASE_MS,
           Date.now(),
@@ -908,7 +651,7 @@ export const moveHandlers: MessageHandlers<
             historyExpected: expectedFrom(ctx.sql, result),
           }),
         );
-        finish(ctx.sql, message.operationId, {
+        finishMove(ctx.sql, message.operationId, {
           type: "note:move:result",
           operationId: message.operationId,
           status: "accepted",
@@ -960,13 +703,13 @@ export const moveHandlers: MessageHandlers<
         (viewerId) =>
           canViewBoardGroup(ctx.sql, viewerId, group, getPhase(ctx.sql)),
       );
-    const saved = readOperation(ctx.sql, message.operationId);
-    if (saved) ctx.reply(resultFor(ctx, saved));
+    const saved = readMove(ctx.sql, message.operationId);
+    if (saved) ctx.reply(visibleMoveResult(ctx, saved));
     ctx.onSharedDragEnd?.();
   },
   "note:move:start": (ctx, message) => {
     expireMoveOperations(ctx.sql);
-    const previous = readOperation(ctx.sql, message.operationId);
+    const previous = readMove(ctx.sql, message.operationId);
     if (previous) {
       if (previous.user_id !== ctx.userId) {
         reject(ctx, message.operationId, {
@@ -977,10 +720,11 @@ export const moveHandlers: MessageHandlers<
       }
       if (previous.state === "active") {
         const kind: MoveFailureKind | null =
-          previous.connection_id !== connectionId(ctx)
+          previous.connection_id !== moveConnectionId(ctx)
             ? "other-connection"
             : JSON.stringify(
-                  (JSON.parse(previous.request_json) as StoredRequest).start,
+                  (JSON.parse(previous.request_json) as StoredMoveRequest)
+                    .start,
                 ) !== JSON.stringify(message)
               ? "invalid-request"
               : null;
@@ -989,7 +733,7 @@ export const moveHandlers: MessageHandlers<
           return;
         }
       }
-      ctx.reply(resultFor(ctx, previous));
+      ctx.reply(visibleMoveResult(ctx, previous));
       return;
     }
     // 一接続は一つの固定集合だけを所有する。attachmentの上書きで旧previewを孤立させない。
@@ -1012,7 +756,7 @@ export const moveHandlers: MessageHandlers<
         .one().count,
     );
     const unique = new Set(message.targets.map((t) => t.noteId));
-    const request: StoredRequest = { start: message, before: [] };
+    const request: StoredMoveRequest = { start: message, before: [] };
     const rows = validate(ctx, request);
     const failure = startFailure(ctx, rows, {
       rateLimited: recent >= MOVE_OPERATIONS_PER_MINUTE,
@@ -1031,7 +775,7 @@ export const moveHandlers: MessageHandlers<
         "INSERT INTO note_move_operations(operation_id,user_id,connection_id,request_json,state,lease_until,created_at) VALUES (?1,?2,?3,?4,'active',?5,?6)",
         message.operationId,
         ctx.userId,
-        connectionId(ctx),
+        moveConnectionId(ctx),
         JSON.stringify(request),
         Date.now() + MOVE_LEASE_MS,
         Date.now(),
@@ -1100,7 +844,7 @@ export const moveHandlers: MessageHandlers<
   },
   "note:move:cancel": (ctx, message) => {
     expireMoveOperations(ctx.sql);
-    const op = readOperation(ctx.sql, message.operationId);
+    const op = readMove(ctx.sql, message.operationId);
     if (!op || op.user_id !== ctx.userId) {
       ctx.reply({
         type: "note:move:result",
@@ -1109,8 +853,8 @@ export const moveHandlers: MessageHandlers<
       });
       return;
     }
-    if (op.state === "active" && op.connection_id === connectionId(ctx)) {
-      finish(ctx.sql, message.operationId, {
+    if (op.state === "active" && op.connection_id === moveConnectionId(ctx)) {
+      finishMove(ctx.sql, message.operationId, {
         type: "note:move:result",
         operationId: message.operationId,
         status: "cancelled",
@@ -1123,28 +867,28 @@ export const moveHandlers: MessageHandlers<
     }
     syncMovePresence(ctx.sql, ctx.broadcaster);
     ctx.reply(
-      resultFor(ctx, readOperation(ctx.sql, message.operationId) ?? op),
+      visibleMoveResult(ctx, readMove(ctx.sql, message.operationId) ?? op),
     );
   },
   "note:move:status": (ctx, message) => {
     expireMoveOperations(ctx.sql);
-    let op = readOperation(ctx.sql, message.operationId);
+    let op = readMove(ctx.sql, message.operationId);
     if (
       op?.user_id === ctx.userId &&
       op.state === "active" &&
       isRoomClosed(ctx.sql)
     ) {
-      finish(ctx.sql, message.operationId, {
+      finishMove(ctx.sql, message.operationId, {
         type: "note:move:result",
         operationId: message.operationId,
         status: "cancelled",
       });
-      op = readOperation(ctx.sql, message.operationId);
+      op = readMove(ctx.sql, message.operationId);
     }
     syncMovePresence(ctx.sql, ctx.broadcaster);
     ctx.reply(
       op?.user_id === ctx.userId
-        ? resultFor(ctx, op)
+        ? visibleMoveResult(ctx, op)
         : {
             type: "note:move:result",
             operationId: message.operationId,
@@ -1266,7 +1010,7 @@ export const moveHandlers: MessageHandlers<
           message.operationId,
           JSON.stringify(request),
         );
-        finish(ctx.sql, message.operationId, {
+        finishMove(ctx.sql, message.operationId, {
           type: "note:move:result",
           operationId: message.operationId,
           status: "accepted",
@@ -1333,8 +1077,8 @@ export const moveHandlers: MessageHandlers<
         (viewerId) =>
           canViewBoardGroup(ctx.sql, viewerId, group, getPhase(ctx.sql)),
       );
-    const saved = readOperation(ctx.sql, message.operationId);
-    if (saved) ctx.reply(resultFor(ctx, saved));
+    const saved = readMove(ctx.sql, message.operationId);
+    if (saved) ctx.reply(visibleMoveResult(ctx, saved));
     if (changed) ctx.onSharedDragEnd?.();
   },
 };
@@ -1349,8 +1093,8 @@ export function placeNotesAsMove(
   request: Record<string, unknown>,
   placements: Map<string, { x: number; y: number }>,
   nextGroups: () => PersistentGroup[],
-): Result {
-  const rejected = (kind: MoveFailureKind, reason: string): Result => {
+): MoveResult {
+  const rejected = (kind: MoveFailureKind, reason: string): MoveResult => {
     logMoveFailure({ operation: "place", kind });
     return {
       type: "note:move:result",
@@ -1466,7 +1210,7 @@ export function placeNotesAsMove(
           result,
           groupVersionsBefore,
         );
-      const accepted: Result = {
+      const accepted: MoveResult = {
         type: "note:move:result",
         operationId,
         status: "accepted",
@@ -1476,7 +1220,7 @@ export function placeNotesAsMove(
         "INSERT INTO note_move_operations(operation_id,user_id,connection_id,request_json,state,lease_until,created_at,result_json) VALUES (?1,?2,?3,?4,'accepted',0,?5,?6)",
         operationId,
         ctx.userId,
-        connectionId(ctx),
+        moveConnectionId(ctx),
         JSON.stringify({
           ...request,
           historyExpected: expectedFrom(ctx.sql, result),
@@ -1540,9 +1284,9 @@ export function placeNotesAsMove(
           canViewBoardGroup(ctx.sql, viewerId, group, getPhase(ctx.sql)),
       );
   }
-  const saved = readOperation(ctx.sql, operationId);
+  const saved = readMove(ctx.sql, operationId);
   return saved
-    ? resultFor(ctx, saved)
+    ? visibleMoveResult(ctx, saved)
     : { type: "note:move:result", operationId, status: "accepted", receipt };
 }
 
@@ -1550,11 +1294,11 @@ export function placeNotesAsMove(
 export function storedMoveResult(
   ctx: HandlerCtx,
   operationId: string,
-): Result | null {
-  const op = readOperation(ctx.sql, operationId);
+): MoveResult | null {
+  const op = readMove(ctx.sql, operationId);
   if (!op) return null;
   // ほかの人の操作は、あるかどうかも見せない（移動の結果照会と同じ）。
   if (op.user_id !== ctx.userId)
     return { type: "note:move:result", operationId, status: "unknown" };
-  return resultFor(ctx, op);
+  return visibleMoveResult(ctx, op);
 }

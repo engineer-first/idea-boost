@@ -6,7 +6,7 @@ import {
   isIdeaMapVisiblePhase,
 } from "./idea-map";
 import { isMember } from "./members";
-import { releaseConnectionMoves, syncMovePresence } from "./move-operations";
+import { releaseConnectionMoves, syncMovePresence } from "./move-store";
 import { broadcastNoteUpdated, findNote } from "./notes";
 import { getPhase, getPhaseRevision } from "./phase-store";
 import { broadcastProgress, syncProgressConnectedUsers } from "./progress";

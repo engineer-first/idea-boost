@@ -12,7 +12,7 @@ import { syncRoomAlarm } from "./alarms";
 import type { RoomBroadcaster } from "./broadcast";
 import { isRoomClosed } from "./completed-rooms";
 import type { HandlerCtx } from "./handler-context";
-import { syncMovePresence } from "./move-operations";
+import { syncMovePresence } from "./move-store";
 import { completeExpiredPhaseTransition } from "./phase";
 import { getPhase, getPhaseRevision } from "./phase-store";
 import { readOutcomeState } from "./shared-outcomes";

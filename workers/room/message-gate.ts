@@ -22,7 +22,7 @@ import {
   optimisticOperationIdOf,
   ruleOf,
 } from "./message-rules";
-import { isReleasedBeforeStepAdvance } from "./move-operations";
+import { isReleasedBeforeStepAdvance } from "./move-store";
 import { getPhase } from "./phase-store";
 import { getStartPhase } from "./start-phase-store";
 import { getTimerState } from "./timer";

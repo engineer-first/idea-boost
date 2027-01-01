@@ -45,7 +45,7 @@ import {
 import { broadcastIdeaMapState, isIdeaMapVisiblePhase } from "./idea-map";
 import { getMemberColor } from "./members";
 import { isTimerExemptPersonalNoteMutation } from "./message-rules";
-import { hasMoveLock } from "./move-operations";
+import { hasMoveLock } from "./move-store";
 import { isNoteContentLockedNow } from "./note-content-lock";
 import { saveDeletedNote } from "./note-undelete";
 import {
