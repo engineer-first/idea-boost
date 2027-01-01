@@ -50,6 +50,7 @@
 - メンバー・付箋・フェーズ・投票・グルーピング等の共有状態は RoomDO だけが持つ。D1 の `rooms` 行は招待コードからルームを解決するディレクトリにすぎない。
 - ノートのスナップショットと配信は必ず [workers/visibility.ts](../../workers/visibility.ts) の `visibleTo()` を経由する。新しい情報は既定で受信者ごとの可視性判定を通し、全員配信は、全員共有と明示的に設計された情報（メンバー・フェーズ進行など）だけにする。
 - 可視性・認可の変更では、非メンバー・非 author・未認証が「できない」否定系を先に書く。[workers/visibility.spec.ts](../../workers/visibility.spec.ts) のテーブルと、関連する `workers/` の spec を必ず更新する。
+- 参加者の操作を足したら、受ける条件を [message-rules.ts](../../workers/room/message-rules.ts) の `MESSAGE_RULES` に書く（無いと型で落ちる）。処理へ渡す前に断るのは [message-gate.ts](../../workers/room/message-gate.ts) の 1 か所、「誰ができるか」の一覧は [message-authorization.spec.ts](../../workers/room/message-authorization.spec.ts)。付箋の作者と公開範囲は、付箋を読む処理で確かめる。
 - `authorId` / `roomId` 等、クライアントに書き換えさせたくないフィールドを、クライアントが送るメッセージに含めない。認可チェックだけに頼らず形で塞ぐ。
 
 ## Migration

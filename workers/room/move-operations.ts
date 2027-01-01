@@ -32,6 +32,7 @@ import {
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { broadcastIdeaMapState, isIdeaMapVisiblePhase } from "./idea-map";
 import { isMember } from "./members";
+import { getBoardMutationForbiddenMessage } from "./message-rules";
 import {
   logMoveFailure,
   type MoveFailure,
@@ -47,11 +48,7 @@ import {
   nextStackOrder,
   toProtocolNotes,
 } from "./notes";
-import {
-  getBoardMutationForbiddenMessage,
-  getPhase,
-  getPhaseRevision,
-} from "./phase";
+import { getPhase, getPhaseRevision } from "./phase";
 import { getTimerState } from "./timer";
 
 type Start = Extract<ClientMessage, { type: "note:move:start" }>;

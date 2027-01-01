@@ -117,7 +117,7 @@ RoomDO の進行状態は「フェーズ番号・ステップ番号」で持ち�
   - [進行仕様](../product/sprint-flow.md)
   - [共有成果の保存と閲覧権限](../operations/shared-outcomes.md)
 - 位置で振る舞いを決めている箇所：
-  - [RoomDO の進行と許す操作の表](../../workers/room/phase.ts)
+  - [RoomDO の進行](../../workers/room/phase.ts)、[許す操作の表](../../workers/room/message-rules.ts)
   - [決定の保存](../../workers/room/decisions.ts)
   - [成果の場面](../../workers/room/completed-rooms.ts)
 - コードの確認日：2026-12-10。

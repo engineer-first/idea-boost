@@ -10,13 +10,10 @@ import { isRoomClosed } from "./completed-rooms";
 import { getDecision } from "./decisions";
 import type { HandlerCtx } from "./handler-context";
 import { isMember } from "./members";
+import { getBoardMutationForbiddenMessage } from "./message-rules";
 import { hasMoveLock } from "./move-operations";
 import { findNote, type NoteRow } from "./notes";
-import {
-  getBoardMutationForbiddenMessage,
-  getPhase,
-  getPhaseRevision,
-} from "./phase";
+import { getPhase, getPhaseRevision } from "./phase";
 import { getSharingState } from "./sharing-state";
 
 type ShareMessage = Extract<

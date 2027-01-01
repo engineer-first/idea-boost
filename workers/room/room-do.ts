@@ -79,10 +79,11 @@ import {
 import { getRoomName, roomNameHandlers } from "./room-name";
 
 // 1ルーム = 1 Durable Object の権威サーバー（façade）。
-// エントリポイント（RPC / WebSocket）と横断ガード（phase ゲート）だけを持ち、
+// エントリポイント（RPC / WebSocket）だけを持ち、
 // ドメインロジックは workers/room/ の各モジュールに委譲する:
+// - message-gate.ts / message-rules.ts … 参加者の操作を処理へ渡す前に断る 1 か所と、操作ごとの決まり
 // - members.ts … メンバーシップ・表示色の真実
-// - phase.ts   … 進行状態 (lobby / phase1-4) の真実と phase ゲート判定
+// - phase.ts   … 進行状態 (lobby / phase1-4) の真実と進行操作
 // - timer.ts   … ルーム共有タイマーの真実（遷移は純粋関数）
 // - notes.ts / note-handlers.ts … 付箋の確定状態の真実と操作
 // - groups.ts  … グルーピングの真実と自動再編成
@@ -108,7 +109,6 @@ import type {
   CompletedSceneKind,
   LeaveOutcomeAccess,
 } from "../../contracts/completed-rooms";
-import { isGroupingLockedStep } from "../../contracts/flow-steps";
 import {
   isLobby,
   isSharingStep,
@@ -207,7 +207,7 @@ import {
   readCompletion,
 } from "./completed-rooms";
 import { decisionHandlers } from "./decision-handlers";
-import { getCarryovers, getDecision, isDecisionLocked } from "./decisions";
+import { getCarryovers, getDecision } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
 import { demoRoomHandlers } from "./demo-room";
 import { getDemoTheme, isDemoRoom, readDemoRoom } from "./demo-room-store";
@@ -252,8 +252,18 @@ import {
   upsertMember,
 } from "./members";
 import {
+  checkMessage,
+  outsiderReply,
+  ParticipationCheck,
+  unconfirmedReply,
+} from "./message-gate";
+import {
+  isBoardMutation,
+  optimisticOperationIdOf,
+  ruleOf,
+} from "./message-rules";
+import {
   expireMoveOperations,
-  isReleasedBeforeStepAdvance,
   moveHandlers,
   moveRevisions,
   releaseConnectionMoves,
@@ -275,12 +285,9 @@ import { canPublishOutcome } from "./outcome-publish";
 import {
   completeDueAdvanceNotice,
   completeExpiredPhaseTransition,
-  getBoardMutationForbiddenMessage,
   getPendingPhaseTransition,
   getPhase,
   getPhaseRevision,
-  isBoardMutation,
-  isTimerExemptPersonalNoteMutation,
   phaseHandlers,
   reconcileAdvanceNotice,
   savePhase,
@@ -417,83 +424,6 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...sharingReactionHandlers,
 };
 
-function optimisticOperationIdOf(message: ClientMessage): string | undefined {
-  switch (message.type) {
-    case "host:transfer":
-    case "member:remove":
-    case "room:rename":
-    case "room:entry-lock":
-    case "room:step-minutes":
-    case "room:idea-map-settings":
-    case "room:skipped-steps":
-    case "room:flow-steps":
-    case "room:recipe-consult":
-    case "stitch-prompt:examples":
-    case "room:board-mode":
-    case "room:start-phase":
-    case "room:board-features":
-    case "room:note-style":
-    case "member:rename":
-    case "member:cycle-avatar":
-    case "note:create":
-    case "note:duplicate":
-    case "note:exclude":
-    case "note:restore":
-    case "note:bulk-exclude":
-    case "note:bulk-restore":
-    case "note:update-font-size":
-    case "note:vote":
-    case "note:vote-reset":
-    case "note:vote-remove":
-    case "note:vote-sticker:add":
-    case "note:vote-sticker:move":
-    case "note:vote-sticker:remove":
-    case "note:move:inverse":
-    case "note:move:start":
-    case "note:move:preview":
-    case "note:move:cancel":
-    case "note:move:commit":
-    case "note:publish":
-    case "note:unpublish":
-    case "note:share:status":
-    case "note:move:status":
-    case "note:update-content":
-    case "group:auto:preview":
-    case "group:auto:apply":
-    case "group:arrange":
-    case "touch-screen:edit":
-      return message.operationId;
-    // 付箋のコメントは楽観しないので操作の ID を付けない。上限などで断ったときは、帯（kind: "failure"）で本人に知らせる。
-    default:
-      return undefined;
-  }
-}
-
-// 投票・2軸・決定を通った後の整理で受けない操作（handleClientMessage の前段）。
-const GROUPING_LOCKED_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set([
-  "group:create",
-  "group:update-name",
-  "group:delete",
-  "group:auto:apply",
-  "group:arrange",
-  "note:move",
-  "note:move:start",
-  "note:move:preview",
-  "note:move:commit",
-  "note:drag:start",
-  "note:drag:move",
-  "note:drag:end",
-]);
-
-// ドラッグ中の途中位置・カーソル・発表者の視点は、毎秒数十件届き、位置も票も確定しない
-// （途中位置が書くのは移動のロックの期限だけ）。これらにまでアカウントへの参加確認
-// （別の Durable Object への往復）を 1 件ずつ待つと、往復が送る間隔より遅いとき接続ごとの列に
-// 溜まり、見ている側で動きが大きく遅れて再生される。参加者であることはこの後で確かめ、
-// 移動は開始と確定のときに参加確認を通す。確定する種類をこの集合に入れない。
-const TRANSIENT_PRESENCE_MESSAGES: ReadonlySet<ClientMessage["type"]> = new Set(
-  ["note:move:preview", "cursor:update", "view:update"],
-);
-
 const OUTCOME_PRESERVE_FAILED = {
   type: "error",
   code: "invalid-message",
@@ -521,8 +451,7 @@ export class RoomDO extends DurableObject {
   private readonly outcomes: SharedOutcomeStorage;
   private readonly history: ProgressHistoryStorage;
   private readonly completed: CompletedRoomStorage;
-  // ディレクトリに公開済みの同一roomIdがある事実のみ。操作権は毎回AccountDOで確認する。
-  private directoryRoomId?: string;
+  private readonly participation: ParticipationCheck;
   // 外部I/Oで受信順が逆転しないよう接続ごとに処理を連ねる。
   // 未完了のイベントだけを保持し、共有状態・移動結果は従来どおりSQLが持つ。
   private readonly socketMessages = new WeakMap<WebSocket, Promise<void>>();
@@ -543,6 +472,7 @@ export class RoomDO extends DurableObject {
         );
       },
     );
+    this.participation = new ParticipationCheck(this.sql, () => this.env);
     const settings = readDeploymentSettings(env);
     this.history = new ProgressHistoryStorage(
       ctx,
@@ -2987,94 +2917,14 @@ export class RoomDO extends DurableObject {
     message: ClientMessage,
   ): Promise<void> {
     if (
-      !TRANSIENT_PRESENCE_MESSAGES.has(message.type) &&
-      isMember(this.sql, attachment.userId) &&
-      !isRoomClosed(this.sql)
+      !ruleOf(message).transient &&
+      !(await this.participation.mayOperate(attachment.userId))
     ) {
-      const identity = this.sql
-        .exec("SELECT room_id FROM shared_outcome_identity WHERE id=1")
-        .toArray()[0];
-      if (identity?.room_id) {
-        let allowed = false;
-        try {
-          const roomId = String(identity.room_id);
-          if (
-            this.directoryRoomId !== roomId &&
-            (await this.env.DB.prepare("SELECT 1 FROM rooms WHERE id=?")
-              .bind(roomId)
-              .first())
-          )
-            this.directoryRoomId = roomId;
-          // 直接構築する内部fixtureはディレクトリを持たない。
-          allowed =
-            this.directoryRoomId !== roomId ||
-            (await namedDurableObject(
-              this.env.ACCOUNT_DO,
-              attachment.userId,
-            ).mayOperate(attachment.userId, roomId));
-        } catch {
-          // 通信不明では変更を拒否し、WSを維持して再試行できるようにする。
-        }
-        if (!allowed) {
-          // 検索は何も変えないので、断ったことを帯で知らせず「見つからない」にする。
-          if (message.type === "note:search-near") {
-            this.broadcaster.sendTo(ws, {
-              type: "note:search-near:result",
-              requestId: message.requestId,
-              noteIds: [],
-            });
-            return;
-          }
-          this.broadcaster.sendTo(ws, {
-            type: "error",
-            code: "forbidden",
-            kind: "failure",
-            message:
-              "参加状況を確認できません。ホームからルームを開き直して確認できます。",
-            ...(optimisticOperationIdOf(message) === undefined
-              ? {}
-              : { operationId: optimisticOperationIdOf(message) }),
-          });
-          return;
-        }
-      }
+      this.broadcaster.sendTo(ws, unconfirmedReply(message));
+      return;
     }
     if (!isMember(this.sql, attachment.userId)) {
-      if (message.type === "note:move:inverse") {
-        // 失効した接続の新しい逆操作は専用の終端を返す。履歴の存在・内容は返さない。
-        this.broadcaster.sendTo(ws, {
-          type: "note:move:result",
-          operationId: message.operationId,
-          status: "rejected",
-          reason: "ルームに参加していません。",
-        });
-        return;
-      }
-      if (message.type === "note:share:status") {
-        this.broadcaster.sendTo(ws, {
-          type: "note:share:result",
-          operationId: message.operationId,
-          status: "unknown",
-        });
-        return;
-      }
-      if (message.type === "note:move:status") {
-        // 除外・期限削除後も結果不明を終端にする。存在/所有/内容は一切返さない。
-        this.broadcaster.sendTo(ws, {
-          type: "note:move:result",
-          operationId: message.operationId,
-          status: "unknown",
-        });
-        return;
-      }
-      this.broadcaster.sendTo(ws, {
-        type: "error",
-        code: "forbidden",
-        message: "ルームに参加していません。",
-        ...(optimisticOperationIdOf(message) === undefined
-          ? {}
-          : { operationId: optimisticOperationIdOf(message) }),
-      });
+      this.broadcaster.sendTo(ws, outsiderReply(message));
       return;
     }
     const ctx = this.createHandlerCtx(
@@ -3097,82 +2947,12 @@ export class RoomDO extends DurableObject {
       syncMovePresence(this.sql, this.broadcaster);
       return;
     }
-    // inverseは専用ハンドラで現在認可を検査し、拒否も照会可能な結果として保存する。
-    if (
-      isRoomClosed(this.sql) &&
-      message.type !== "outcome:publish" &&
-      message.type !== "note:move:inverse"
-    ) {
-      ctx.reply({
-        type: "error",
-        code: "forbidden",
-        message: "完了したルームは変更できません。",
-      });
+    const gate = checkMessage(this.sql, message);
+    if (gate.refusal !== null) {
+      ctx.reply({ type: "error", code: "forbidden", message: gate.refusal });
       return;
     }
-    const phase = getPhase(this.sql);
-    const timerBlocked =
-      isBoardMutation(message) &&
-      message.type !== "note:update-font-size" &&
-      message.type !== "idea-map:resize" &&
-      !isTimerExemptPersonalNoteMutation(
-        phase,
-        message,
-        getStartPhase(this.sql),
-      ) &&
-      !["running", "ended"].includes(getTimerState(this.sql).status) &&
-      // ステップが進む直前に離した移動は、進んだ直後に限り保存する（#1442）。
-      !isReleasedBeforeStepAdvance(this.sql, message);
-
-    // inverse の拒否は専用ハンドラで終端結果として保存する。
-    if (timerBlocked && message.type !== "note:move:inverse") {
-      ctx.reply({
-        type: "error",
-        code: "forbidden",
-        message: "タイマーが動作していないため、ボードを操作できません。",
-      });
-      return;
-    }
-    const forbiddenMessage =
-      phase.kind === "step" &&
-      isDecisionLocked(this.sql, phase) &&
-      isBoardMutation(message) &&
-      message.type !== "decision:clear" &&
-      // 採用結果は固定し、共有付箋の配置・重なり順だけは引き続き変更できる。
-      ![
-        "note:move",
-        "note:move:start",
-        "note:move:preview",
-        "note:move:commit",
-        "note:move:inverse",
-        "note:bring-to-front",
-        "note:drag:start",
-        "note:drag:move",
-        "note:drag:end",
-      ].includes(message.type)
-        ? "採用確定後はボードを変更できません。"
-        : getBoardMutationForbiddenMessage(phase, message);
-    if (forbiddenMessage && message.type !== "note:move:inverse") {
-      ctx.reply({
-        type: "error",
-        code: "forbidden",
-        message: forbiddenMessage,
-      });
-      return;
-    }
-    // 同じフェーズで投票・2軸・決定を通った後の整理では、票と決定が指す物を変えないよう、
-    // グループの中身と名前を変えない。本流のグループは近さで決まるので、付箋の移動も受けない。
-    if (
-      GROUPING_LOCKED_MESSAGES.has(message.type) &&
-      isGroupingLockedStep(phase, getFlowSteps(this.sql))
-    ) {
-      ctx.reply({
-        type: "error",
-        code: "forbidden",
-        message: "投票の後の整理では、グループを変えられません。",
-      });
-      return;
-    }
+    const { phase } = gate;
     // message.type とペイロード型の相関は TS がインデックスアクセス越しに
     // 追えないため、呼び出し時だけ widening する。網羅性は
     // clientMessageHandlers の型注釈で担保済み。

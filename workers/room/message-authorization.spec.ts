@@ -21,14 +21,13 @@ import {
   sampleMessage,
 } from "./client-messages.fixture";
 import { listMembers } from "./members";
-import { moveRevisions } from "./move-operations";
-import { insertNote } from "./notes";
 import {
   getBoardMutationForbiddenMessage,
-  getPhaseRevision,
   isBoardMutation,
-  savePhase,
-} from "./phase";
+} from "./message-rules";
+import { moveRevisions } from "./move-operations";
+import { insertNote } from "./notes";
+import { getPhaseRevision, savePhase } from "./phase";
 import { saveSharingState } from "./sharing-state";
 import { saveTimerState } from "./timer";
 

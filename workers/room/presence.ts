@@ -11,13 +11,14 @@ import { currentFreePresenterId } from "./free-presentation";
 import type { MessageHandlers } from "./handler-context";
 import { broadcastIdeaMapState, isIdeaMapVisiblePhase } from "./idea-map";
 import { findMember } from "./members";
+import { getBoardMutationForbiddenMessage } from "./message-rules";
 import {
   canShareMovePresence,
   releaseConnectionMoves,
   syncMovePresence,
 } from "./move-operations";
 import { broadcastNoteUpdated, canEdit, findNote } from "./notes";
-import { getBoardMutationForbiddenMessage, getPhase } from "./phase";
+import { getPhase } from "./phase";
 import { getSharingState } from "./sharing-state";
 
 // 視点を中継し、フォローできる発表者。本流は課題・問いの共有のステップで、発表が始まった人

@@ -5,7 +5,7 @@ import type { ClientMessage } from "../../contracts/room-protocol";
 import {
   getBoardMutationForbiddenMessage,
   listAllowedBoardMutations,
-} from "./phase";
+} from "./message-rules";
 
 // 並べ替えた流れ（ADR 0045）では、許す操作を位置でなくステップの種類で決める。
 const at = (phase: 1 | 2 | 3, step: number, stepKind?: StepKind): RoomPhase =>

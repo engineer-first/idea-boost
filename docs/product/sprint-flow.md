@@ -436,7 +436,7 @@ Googleで利用中の人には保存済みの表示名、未設定ならGoogle�
 
 ## 実装との照合先
 
-進行・時間は [contracts/phase.ts](../../contracts/phase.ts)、画面の工程名と操作表示は対応するUIコンポーネント、操作の許可は [RoomDOの進行処理](../../workers/room/phase.ts)と[反復操作のテスト](../../workers/room/iterative-workflow.spec.ts)で確認する。要求を変更するときはこの文書と対応する実装・検証を同じPRで更新する。
+進行・時間は [contracts/phase.ts](../../contracts/phase.ts)、画面の工程名と操作表示は対応するUIコンポーネント、操作の許可は [操作ごとの決まり](../../workers/room/message-rules.ts)と[反復操作のテスト](../../workers/room/iterative-workflow.spec.ts)で確認する。要求を変更するときはこの文書と対応する実装・検証を同じPRで更新する。
 
 ### 整理・評価の区切りと次の行き先
 
