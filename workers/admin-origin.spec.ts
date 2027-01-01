@@ -183,6 +183,57 @@ describe("管理の Worker の入口（admitOperator）", () => {
     expect((result as Response).status).toBe(403);
   });
 
+  it("Access のメールの大文字小文字が違っても本人に引き当てる", async () => {
+    const result = await admit("/admin", {
+      headers: {
+        "Cf-Access-Jwt-Assertion": `valid:${operator.email.toUpperCase()}`,
+      },
+    });
+    expect(result).toBeInstanceOf(Request);
+  });
+
+  it("同じメールのゲストなど、Google アカウントでない利用者には引き当てない", async () => {
+    await env.DB.prepare(
+      "INSERT INTO users(id,email,name,google_sub) VALUES(?,?,?,NULL) ON CONFLICT(id) DO NOTHING",
+    )
+      .bind(
+        "44444444-4444-4444-8444-444444444445",
+        "no-google@test.invalid",
+        "Google なし",
+      )
+      .run();
+    const result = await admit("/admin", {
+      headers: { "Cf-Access-Jwt-Assertion": "valid:no-google@test.invalid" },
+    });
+    expect((result as Response).status).toBe(403);
+  });
+
+  it("渡すセッションは 5 分で切れる", async () => {
+    const result = (await admit("/admin", { headers: asOperator })) as Request;
+    const token =
+      getCookieValue(result.headers.get("Cookie"), "idea_boost_session") ?? "";
+    const claims = JSON.parse(
+      atob((token.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/")),
+    );
+    expect(claims.exp - claims.iat).toBe(300);
+  });
+
+  it("止める応答はキャッシュにも検索にも残さない", async () => {
+    const result = (await admit("/admin")) as Response;
+    expect(result.status).toBe(403);
+    expect(result.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(result.headers.get("X-Robots-Tag")).toContain("noindex");
+  });
+
+  it("公開の側の行き先が無い環境では、管理の口でない画面を送り返さずに止める", async () => {
+    const result = (await admit(
+      "/rooms/abc",
+      { headers: asOperator },
+      { ...gateEnv, PUBLIC_ORIGIN: undefined },
+    )) as Response;
+    expect(result.status).toBe(404);
+  });
+
   it("管理の口でない画面は公開の側へ送り返し、/ は管理の概要へ送る", async () => {
     const room = (await admit("/rooms/abc?x=1", {
       headers: asOperator,
@@ -224,13 +275,41 @@ describe("管理の Worker の入口（admitOperator）", () => {
       body,
     });
     expect(sameOrigin).toBeInstanceOf(Request);
+    // Origin の無いブラウザの要求は、同じ画面から来たと示すものだけを通す。
+    const sameSiteHeader = await admit("/api/admin/access", {
+      method: "POST",
+      headers: { ...asOperator, "Sec-Fetch-Site": "same-origin" },
+      body,
+    });
+    expect(sameSiteHeader).toBeInstanceOf(Request);
+    // 別のオリジンなら、Sec-Fetch-Site が same-origin でも通さない。
+    const mismatched = await admit("/api/admin/access", {
+      method: "DELETE",
+      headers: {
+        ...asOperator,
+        Origin: "https://ideaboost.test",
+        "Sec-Fetch-Site": "same-origin",
+      },
+    });
+    expect((mismatched as Response).status).toBe(403);
   });
 
   it("管理の口でない API は送り返さずに止める", async () => {
-    const result = (await admit("/api/me/ai-connections", {
-      headers: asOperator,
-    })) as Response;
-    expect(result.status).toBe(404);
+    for (const [method, path] of [
+      ["GET", "/api/me/ai-connections"],
+      // 読むだけを許している口への書き込み。
+      ["PUT", "/api/me/display-name"],
+      ["POST", "/api/feedback"],
+      // 名前の前半だけが管理の口と同じ道。
+      ["GET", "/api/shared-outcomes-export"],
+      ["GET", "/api/administrators"],
+    ] as const) {
+      const result = (await admit(path, {
+        method,
+        headers: { ...asOperator, Origin: "https://admin.ideaboost.test" },
+      })) as Response;
+      expect(result.status, `${method} ${path}`).toBe(404);
+    }
   });
 
   it("管理の画面・API・Next の資源は通す", async () => {
@@ -272,13 +351,17 @@ describe("Access の JWT の確かめ方（verifyAccessJwt）", () => {
       );
       return Response.json({ keys: [jwk] });
     });
-    const sign = (claims: { iss: string; aud: string }, key = privateKey) =>
-      new SignJWT({ email: operator.email })
+    const sign = (
+      claims: { iss: string; aud: string },
+      key = privateKey,
+      { expires = "5m", email = operator.email as unknown } = {},
+    ) =>
+      new SignJWT({ email })
         .setProtectedHeader({ alg: "RS256", kid: "k1" })
         .setIssuer(claims.iss)
         .setAudience(claims.aud)
         .setIssuedAt()
-        .setExpirationTime("5m")
+        .setExpirationTime(expires)
         .sign(key);
     const target = { teamDomain, aud: "aud-1" };
 
@@ -304,6 +387,20 @@ describe("Access の JWT の確かめ方（verifyAccessJwt）", () => {
     expect(
       await verifyAccessJwt(
         await sign({ iss: teamDomain, aud: "aud-1" }, other.privateKey),
+        target,
+      ),
+    ).toBeNull();
+    const valid = { iss: teamDomain, aud: "aud-1" };
+    expect(
+      await verifyAccessJwt(
+        await sign(valid, privateKey, { expires: "-5m" }),
+        target,
+      ),
+    ).toBeNull();
+    // サービス用の JWT など、メールの無いものは人として通さない。
+    expect(
+      await verifyAccessJwt(
+        await sign(valid, privateKey, { email: null }),
         target,
       ),
     ).toBeNull();
