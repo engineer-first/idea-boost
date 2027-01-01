@@ -96,10 +96,7 @@ import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import type { Decision, Member } from "../logic/room-reducer";
 import { notesWorldBounds } from "../logic/screen-area";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
-import {
-  AUTO_GROUP_ENTRANCE_MS,
-  useAutoGroupEntrance,
-} from "../logic/use-auto-group-entrance";
+import { useAutoGroupEntrance } from "../logic/use-auto-group-entrance";
 import { useBoardActivity } from "../logic/use-board-activity";
 import { useBoardAlerts } from "../logic/use-board-alerts";
 import type { BoardFeatureControls } from "../logic/use-board-features";
@@ -136,16 +133,13 @@ import {
   AutoGroupButton,
   type AutoGroupButtonProps,
 } from "../molecules/auto-group-button";
-import autoGroupEntranceStyles from "../molecules/auto-group-entrance.module.css";
 import { BoardAlert } from "../molecules/board-alert";
 import { BoardCharacter } from "../molecules/board-character";
 import { BoardFitAllButton } from "../molecules/board-fit-all-button";
 import { BoardHeading } from "../molecules/board-heading";
+import { BoardStepTools } from "../molecules/board-step-tools";
 import { DayReviewAid } from "../molecules/day-review-aid";
-import {
-  DemoNotesButton,
-  type DemoNotesButtonProps,
-} from "../molecules/demo-notes-button";
+import type { DemoNotesButtonProps } from "../molecules/demo-notes-button";
 import type { FreeBoardPresentationProps } from "../molecules/free-board-session-control";
 import {
   FreeBoardToolOfferActions,
@@ -1252,25 +1246,6 @@ export function RoomBoardView({
   const autoGroupEntrance = useAutoGroupEntrance(
     showsAutoGroup && alerts.stepGuideSettled ? phaseKey : null,
   );
-  const autoGroupControl =
-    autoGrouping && showsAutoGroup ? (
-      // ステップが変わったら付け直し、「AI の学習に使われません」の吹き出しをまた出す。
-      <AutoGroupButton
-        key={phaseKey}
-        {...autoGrouping}
-        connected={
-          autoGrouping.connected && !isDisconnected && !boardInteractionBlocked
-        }
-        introReady={autoGroupEntrance.ready}
-        introDelayMs={autoGroupEntrance.entering ? AUTO_GROUP_ENTRANCE_MS : 0}
-      />
-    ) : null;
-  const demoNotesControl = demoNotes ? (
-    <DemoNotesButton
-      {...demoNotes}
-      disabled={demoNotes.disabled || isDisconnected || boardInteractionBlocked}
-    />
-  ) : null;
   // フリーボードは下の書く欄の邪魔をしないよう、左の道具欄に置き、押すと案のカードを横に開く。
   const freeAiTool =
     autoGrouping &&
@@ -1291,21 +1266,8 @@ export function RoomBoardView({
           />
         )
       : undefined;
-  const progressBarControls =
-    autoGroupControl !== null || demoNotesControl !== null ? (
-      // 上部の操作欄・決定ステップの操作欄と同じ高さ・角丸・影にそろえる。
-      // スマホ縦では横に収まらないので、枠の幅を保ったまま縦に積む。
-      <div
-        // ボタンが 1 つだけのスマホ縦では、付箋を広く見せるため、白い枠を外してボタンだけを浮かせる。
-        className={`pointer-events-auto flex min-h-14 max-w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-1.5 shadow-tool max-[639px]:flex-col max-[639px]:items-stretch ${demoNotesControl === null ? "max-[639px]:min-h-0 max-[639px]:rounded-lg max-[639px]:border-0 max-[639px]:p-0" : ""} ${autoGroupEntrance.entering ? autoGroupEntranceStyles.entrance : ""}`}
-        data-entering={autoGroupEntrance.entering || undefined}
-      >
-        {demoNotesControl}
-        {autoGroupControl}
-      </div>
-    ) : null;
-  const showPhaseLoopHud =
-    !isIdeaMapWorkspaceStep || progressBarControls !== null;
+  const showsStepTools = showsAutoGroup || demoNotes !== undefined;
+  const showPhaseLoopHud = !isIdeaMapWorkspaceStep || showsStepTools;
 
   const {
     boardRootRef,
@@ -2146,7 +2108,7 @@ export function RoomBoardView({
                   // 上へ逃がすと左の道具の列と同じ高さになるので、道具の列の幅だけ左を空ける。
                   // 広い画面でも、左下に検索の欄・「元の場所」が伸びている間は、その段の上へ逃がす。
                   // スマホ縦の「AI でグループ分け」は、付箋に重ねないよう左下のコメントと同じ段に置く。
-                  className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${autoGroupControl !== null ? "max-[639px]:px-[3.25rem]" : isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${bottomPresenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem] min-[1279px]:[body:has([data-testid=note-search-bar],[data-testid=note-search-return])_&]:bottom-[5.25rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
+                  className={`pointer-events-none absolute inset-x-3 bottom-3 z-40 flex justify-center ${showsAutoGroup ? "max-[639px]:px-[3.25rem]" : isResultStep(phase) ? "max-[639px]:bottom-[var(--board-operation-bottom)]" : "max-[639px]:bottom-[var(--board-mobile-phase-bottom)]"} ${bottomPresenterViewStatusControl !== null || !isIdeaMapWorkspaceStep ? "min-[640px]:max-[1279px]:bottom-[5.25rem] min-[640px]:max-[1279px]:pl-[4.5rem] min-[1279px]:[body:has([data-testid=note-search-bar],[data-testid=note-search-return])_&]:bottom-[5.25rem]" : "min-[640px]:max-[1279px]:justify-end"}`}
                   data-testid={
                     showPhaseLoopHud ? "phase-loop-hud" : "presenter-view-hud"
                   }
@@ -2157,7 +2119,15 @@ export function RoomBoardView({
                   <div className="pointer-events-auto flex min-w-0 flex-wrap items-center justify-center gap-2">
                     {bottomPresenterViewStatusControl}
                     {!isIdeaMapWorkspaceStep ? phaseLoopControls : null}
-                    {progressBarControls}
+                    {showsStepTools ? (
+                      <BoardStepTools
+                        phaseKey={phaseKey}
+                        autoGrouping={showsAutoGroup ? autoGrouping : undefined}
+                        autoGroupEntrance={autoGroupEntrance}
+                        demoNotes={demoNotes}
+                        disabled={isDisconnected || boardInteractionBlocked}
+                      />
+                    ) : null}
                   </div>
                 </div>
               ) : null}
