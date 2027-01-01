@@ -2188,6 +2188,35 @@ describe("スマホ縦の長押し（除外とコメント）", () => {
     expect(screen.queryByRole("dialog", { name: "選んだ付箋" })).toBeNull();
   });
 
+  it("待っている間に指の合図が取り消されたら、シートを開かない", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    mockPhoneWidth();
+    setup({
+      phase: buildPhaseStep(5),
+      notes: [buildNote({ id: "note-1", content: "候補A" })],
+    });
+    const target = screen.getByRole("button", { name: "採用する付箋: 候補A" });
+    const finger = { pointerId: 31, pointerType: "touch", isPrimary: true };
+    fireEvent.pointerDown(target, {
+      ...finger,
+      button: 0,
+      buttons: 1,
+      clientX: 40,
+      clientY: 40,
+    });
+    act(() => vi.advanceTimersByTime(200));
+    fireEvent.pointerCancel(target, finger);
+    act(() => vi.advanceTimersByTime(600));
+    expect(screen.queryByRole("dialog", { name: "選んだ付箋" })).toBeNull();
+
+    // 次の長押しは、いつもどおり開く。
+    longPress(target);
+    expect(screen.getByRole("dialog", { name: "選んだ付箋" })).toBeVisible();
+  });
+
   it("長押しの「コメント」でコメントのシートを開く", () => {
     vi.useFakeTimers();
     onTestFinished(() => {

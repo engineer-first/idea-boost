@@ -342,6 +342,8 @@ export function useBoardPointer({
           event.stopPropagation();
       },
       onPointerUpCapture: handlePointerUpCapture,
+      // 指の合図が取り消されたら、離したときと同じく長押しの待ちをやめる。
+      onPointerCancelCapture: longPress.onPointerEnd,
       onLostPointerCaptureCapture: (event: PointerEvent<HTMLDivElement>) => {
         // 捕捉を失っても、すぐには取り消さない。続いて届く離す合図で、離した位置を確定する。
         if (votes.hasPointer(event.pointerId, event.target))
