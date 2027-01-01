@@ -8,11 +8,9 @@ import {
   LockKeyhole,
   Send,
 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -30,34 +28,18 @@ import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
-import { hasLocalSpeechRecognition } from "../logic/local-speech-recognition";
 import type { Note } from "../logic/notes-reducer";
-import {
-  isComposerNoteSaved,
-  useComposerDraft,
-} from "../logic/use-composer-draft";
 import { useComposerNoteEntrance } from "../logic/use-composer-note-entrance";
+import { useNoteComposer } from "../logic/use-note-composer";
 import { useNoteReorderMotion } from "../logic/use-note-reorder-motion";
-import { canUseMicrophone } from "../logic/voice-microphone";
-import {
-  appendVoiceText,
-  endsSentence,
-  speechLangFor,
-} from "../logic/voice-text";
 import { NoteCard } from "../molecules/note-card";
+import {
+  NoteComposer,
+  useComposerVoiceInput,
+} from "../molecules/note-composer";
 import { StickyNote } from "../molecules/sticky-note";
-import { useVoiceInputSetting } from "../molecules/voice-input-setting";
-
-// マイクは押す人のブラウザでだけ使うので、初回表示の JS に含めず後から読み込む。
-const VoiceInputControl = lazy(() =>
-  import("../molecules/voice-input-control").then((module) => ({
-    default: module.VoiceInputControl,
-  })),
-);
 
 // スマホ縦のシートのつまみ。押したとみなす指のぶれと、引いたとみなす距離（px）。
 const SHEET_TAP_SLOP = 8;
@@ -135,9 +117,6 @@ const workspaceGrid =
   "max-w-[var(--private-notes-grid-width)] grid-cols-[repeat(auto-fill,var(--private-note-width))] justify-center-safe gap-x-[var(--private-note-column-gap)] gap-y-6";
 const workspaceComposer =
   "mx-auto w-full max-w-[var(--private-note-composer-width)]";
-const composerTextLayout =
-  "col-start-1 row-start-1 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] px-4 py-4 text-base leading-6";
-
 const workspaceWidths = {
   "--private-note-width": `${NOTE_WIDTH}px`,
   "--private-note-column-gap": "0.75rem",
@@ -223,105 +202,10 @@ export function PrivateNotesToolbar({
     id: string;
     slideIn: boolean;
   } | null>(null);
-  const [composerValue, setComposerValue] = useState("");
-  // 入力欄の文に声で書いた分が入っているか（最後に声で足した文）。付箋にしたときに数えるだけで、本文は送らない。
-  const composerVoiceTextRef = useRef<string | null>(null);
-  const voiceInputSetting = useVoiceInputSetting();
-  const [voiceInputSupported, setVoiceInputSupported] = useState(false);
-  useEffect(() => {
-    if (voiceInputSetting.enabled)
-      setVoiceInputSupported(
-        (voiceInputSetting.endpoint !== null && canUseMicrophone()) ||
-          hasLocalSpeechRecognition(),
-      );
-  }, [voiceInputSetting]);
-  const hasVoiceInput = voiceInputSetting.enabled && voiceInputSupported;
-  // 聞き取りの途中の文。欄の続きに薄く見せるだけで、付箋には入れない。
-  const [voiceInterim, setVoiceInterim] = useState("");
-  // 声の文が句点で終わったときの、欄の文。欄がそのままなら、次の声との間に句点を入れる。
-  const spokenSentenceEndsRef = useRef(new Set<string>());
-  const speechLang = speechLangFor(useLocale());
-  const composerComposingRef = useRef(false);
-  // 日本語を変換している間に確定した声の文。変換を壊さないよう、変換が終わってから足す。
-  const pendingVoiceTextsRef = useRef<string[]>([]);
-  const appendVoiceTexts = useCallback(
-    (texts: readonly string[]) => {
-      // 声で書いた文は入力欄に足すだけ。付箋にはせず、本人が直して Enter で出す。
-      setComposerValue((value) => {
-        const sentenceEnds = spokenSentenceEndsRef.current;
-        const next = texts.reduce((current, text) => {
-          const appended = appendVoiceText(
-            current,
-            text,
-            speechLang,
-            sentenceEnds.has(current),
-          );
-          if (appended !== current && endsSentence(text))
-            sentenceEnds.add(appended);
-          return appended;
-        }, value);
-        // 実際に足せた分（字数の上限で切れた後）を、声から書いた印にする。
-        const added = next.slice(value.length).trim();
-        if (added) composerVoiceTextRef.current = added;
-        return next;
-      });
-    },
-    [speechLang],
-  );
-  const flushPendingVoiceTexts = useCallback(() => {
-    const pending = pendingVoiceTextsRef.current;
-    if (pending.length === 0) return;
-    pendingVoiceTextsRef.current = [];
-    appendVoiceTexts(pending);
-  }, [appendVoiceTexts]);
-  const handleVoiceText = useCallback(
-    (text: string) => {
-      if (composerComposingRef.current) {
-        pendingVoiceTextsRef.current.push(text);
-        return;
-      }
-      appendVoiceTexts([text]);
-    },
-    [appendVoiceTexts],
-  );
+  const voiceInput = useComposerVoiceInput();
   const composerHelpId = useId();
   const noteListId = useId();
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  // 入力欄は Enter のたびに空ける。保存は 1 枚ずつなので、返事を待つ文と、続けて Enter した文を控える。
-  const pendingComposerCreationRef = useRef<{
-    operationId: string;
-    content: string;
-    knownNoteIds: readonly string[];
-  } | null>(null);
-  const queuedComposerNotesRef = useRef<
-    { content: string; context: string | undefined }[]
-  >([]);
-  const wasCreationPendingRef = useRef(noteCreationPending);
-  const createdFromComposerRef = useRef<string | null>(null);
-  // 日本語を変換している間に保存できなかった文。変換を壊さないよう、変換が終わってから欄に戻す。
-  const unsavedContentsRef = useRef<string[]>([]);
-  const flushUnsavedContents = useCallback(() => {
-    const unsaved = unsavedContentsRef.current;
-    if (unsaved.length === 0 || composerComposingRef.current) return;
-    unsavedContentsRef.current = [];
-    // 書き始めた次の文を消さず、前の文とつながらないよう行を分ける。
-    setComposerValue((value) =>
-      [...unsaved, ...(value ? [value] : [])].join("\n"),
-    );
-  }, []);
-  const sendComposerNote = useCallback(
-    (content: string): boolean => {
-      const operationId = onAdd(content);
-      if (!operationId) return false;
-      pendingComposerCreationRef.current = {
-        operationId,
-        content,
-        knownNoteIds: (composerOwnNotes ?? notes).map((note) => note.id),
-      };
-      return true;
-    },
-    [composerOwnNotes, notes, onAdd],
-  );
   const pendingCreationFocusRef = useRef<{
     operationId: string;
     generation: number;
@@ -402,51 +286,6 @@ export function PrivateNotesToolbar({
   const handleAdd = useCallback(
     () => handleAddWithContent(),
     [handleAddWithContent],
-  );
-
-  const handleComposerKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (
-        event.key !== "Enter" ||
-        event.shiftKey ||
-        event.nativeEvent.isComposing ||
-        event.keyCode === 229 ||
-        composerComposingRef.current
-      )
-        return;
-      event.preventDefault();
-      if (
-        event.repeat ||
-        event.altKey ||
-        (event.ctrlKey && event.metaKey) ||
-        !composerValue.trim() ||
-        disabled ||
-        !canCreateNote ||
-        editingDisabled
-      )
-        return;
-      if (noteCreationPending || pendingComposerCreationRef.current)
-        queuedComposerNotesRef.current.push({
-          content: composerValue,
-          context: noteCreationFocusContext,
-        });
-      else if (!sendComposerNote(composerValue)) return;
-      const voiceText = composerVoiceTextRef.current;
-      composerVoiceTextRef.current = null;
-      spokenSentenceEndsRef.current.clear();
-      if (voiceText !== null && composerValue.includes(voiceText))
-        void captureAnalyticsEvent("voice_input_note_added", {});
-      setComposerValue("");
-    },
-    [
-      canCreateNote,
-      composerValue,
-      disabled,
-      editingDisabled,
-      noteCreationFocusContext,
-      noteCreationPending,
-      sendComposerNote,
-    ],
   );
 
   useLayoutEffect(() => {
@@ -705,88 +544,18 @@ export function PrivateNotesToolbar({
     listCollapsed: isWritingCollapsed,
   });
 
-  useLayoutEffect(() => {
-    const settled = wasCreationPendingRef.current && !noteCreationPending;
-    wasCreationPendingRef.current = noteCreationPending;
-    const pending = pendingComposerCreationRef.current;
-    if (pending && pending.operationId === noteCreationReceipt?.operationId) {
-      pendingComposerCreationRef.current = null;
-      createdFromComposerRef.current = noteCreationReceipt.noteId;
-    } else if (pending && settled) {
-      pendingComposerCreationRef.current = null;
-      // 返事だけ届かなかったときは、つなぎ直した後の一覧に付箋がある。二重に書かせない。
-      if (!isComposerNoteSaved(pending, composerOwnNotes ?? notes)) {
-        unsavedContentsRef.current.push(
-          pending.content,
-          ...queuedComposerNotesRef.current.map(({ content }) => content),
-        );
-        queuedComposerNotesRef.current = [];
-      }
-    }
-
-    const queued = queuedComposerNotesRef.current;
-    const next = queued[0];
-    if (next && !noteCreationPending && !pendingComposerCreationRef.current) {
-      const sent =
-        !disabled &&
-        canCreateNote &&
-        !editingDisabled &&
-        // 書いた後にステップが変わったら、別のステップの付箋にしない。
-        next.context === noteCreationFocusContext &&
-        sendComposerNote(next.content);
-      if (sent) queued.shift();
-      else
-        unsavedContentsRef.current.push(
-          ...queued.splice(0).map(({ content }) => content),
-        );
-    }
-    flushUnsavedContents();
-  }, [
-    notes,
-    composerOwnNotes,
-    noteCreationPending,
-    noteCreationReceipt,
-    noteCreationFocusContext,
-    disabled,
+  const composer = useNoteComposer({
+    notes: composerOwnNotes ?? notes,
+    listedNotes: notes,
     canCreateNote,
-    editingDisabled,
-    sendComposerNote,
-    flushUnsavedContents,
-  ]);
-
-  useLayoutEffect(() => {
-    const createdId = noteCreationReceipt?.noteId;
-    if (!createdId || createdFromComposerRef.current !== createdId) return;
-    const inserted = notes.find((note) => note.id === createdId);
-    if (!inserted) return;
-    createdFromComposerRef.current = null;
-
-    playNoteEntrance(inserted.id);
-  }, [notes, noteCreationReceipt, playNoteEntrance]);
-
-  useComposerDraft({
+    canSend: !disabled && canCreateNote && !editingDisabled,
+    creationPending: noteCreationPending,
+    creationReceipt: noteCreationReceipt,
+    context: noteCreationFocusContext,
     draftKey: composerDraftKey,
-    phase: composerDraftPhase,
-    ready: canCreateNote,
-    ownNotes: composerOwnNotes ?? notes,
-    getDraft: () => {
-      const pending = pendingComposerCreationRef.current;
-      return {
-        text: [
-          ...unsavedContentsRef.current,
-          ...queuedComposerNotesRef.current.map(({ content }) => content),
-          composerValue,
-        ]
-          .filter(Boolean)
-          .join("\n"),
-        sending: pending && {
-          content: pending.content,
-          knownNoteIds: [...pending.knownNoteIds],
-        },
-      };
-    },
-    onRestore: (text) =>
-      setComposerValue((value) => (value ? `${text}\n${value}` : text)),
+    draftPhase: composerDraftPhase,
+    onAdd,
+    onCreated: playNoteEntrance,
   });
 
   const headerLabels = (
@@ -820,103 +589,24 @@ export function PrivateNotesToolbar({
       ) : null}
     </div>
   );
-  const voiceInterimTail = voiceInterim
-    ? appendVoiceText(composerValue, voiceInterim, speechLang).slice(
-        composerValue.length,
-      )
-    : "";
-  const composer = canCreateNote ? (
-    <div
+  const composerField = canCreateNote ? (
+    <NoteComposer
+      composer={composer}
+      voiceInput={voiceInput}
+      textareaRef={composerRef}
+      helpId={composerHelpId}
+      disabled={disabled}
+      editingDisabled={editingDisabled}
+      writesQuestion={writesQuestion}
+      compact={isWritingCollapsed}
       className={cn(
-        "grid w-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-md bg-muted/60 ring-1 ring-border/80 transition-[background-color,box-shadow] duration-150 focus-within:bg-background focus-within:outline-1 focus-within:outline-primary/70 focus-within:ring-4 focus-within:ring-primary/12 motion-reduce:transition-none",
         // 自分だけの欄は淡い面なので、入力欄は白で書く場所として浮かせる。
         isWorkspace && "bg-card",
-        isWritingCollapsed
-          ? "col-start-1 row-start-1 h-10 min-w-0"
-          : "min-h-14 max-h-32",
+        isWritingCollapsed && "col-start-1 row-start-1",
         workspaceCollapsible && !isWritingCollapsed && "col-span-2 row-start-2",
         isWorkspace && !workspaceCollapsible && workspaceComposer,
-        hasVoiceInput && "grid-cols-[minmax(0,1fr)_auto]",
       )}
-    >
-      <div
-        aria-hidden="true"
-        className={cn(composerTextLayout, "invisible overflow-hidden")}
-      >
-        {/* 末尾の改行の後にも1行分の高さを確保する。 */}
-        {composerValue}
-        {voiceInterimTail ? (
-          <span className="visible text-muted-foreground">
-            {voiceInterimTail}
-          </span>
-        ) : null}
-        {"\u200b"}
-      </div>
-      <textarea
-        ref={composerRef}
-        aria-label={t("inputLabel")}
-        aria-describedby={composerHelpId}
-        autoCapitalize="sentences"
-        data-private-note-composer="true"
-        // 回線が切れている間も書ける。止めるのは付箋にする所（Enter）だけ。
-        disabled={editingDisabled}
-        maxLength={NOTE_CONTENT_MAX_LENGTH}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
-          // 声で足した文を消したり打ち直したりしたら、声から書いた付箋として数えない。
-          const voiceText = composerVoiceTextRef.current;
-          if (voiceText !== null && !value.includes(voiceText))
-            composerVoiceTextRef.current = null;
-          setComposerValue(value);
-        }}
-        onCompositionStart={() => {
-          composerComposingRef.current = true;
-        }}
-        onCompositionEnd={() => {
-          composerComposingRef.current = false;
-          flushUnsavedContents();
-          // 変換を確定した input は compositionend より前に届く。待たせず足しても確定した文の後ろに並ぶ。
-          flushPendingVoiceTexts();
-        }}
-        onBlur={() => {
-          // 変換を終えずに離れたとき（compositionend が来ない）も、待たせた声の文を足す。
-          composerComposingRef.current = false;
-          flushUnsavedContents();
-          flushPendingVoiceTexts();
-        }}
-        onKeyDown={handleComposerKeyDown}
-        placeholder={
-          voiceInterimTail
-            ? undefined
-            : t(writesQuestion ? "questionPlaceholder" : "placeholder")
-        }
-        rows={1}
-        value={composerValue}
-        className={cn(
-          composerTextLayout,
-          "size-full min-h-0 resize-none bg-transparent placeholder:text-muted-foreground focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
-          // 右にマイクの知らせが出て狭くなっても、見本の文を折り返して切らない。
-          isWritingCollapsed &&
-            "px-3 py-2 placeholder-shown:overflow-hidden placeholder-shown:whitespace-nowrap",
-        )}
-      />
-      {hasVoiceInput ? (
-        <Suspense fallback={null}>
-          <VoiceInputControl
-            endpoint={voiceInputSetting.endpoint}
-            onText={handleVoiceText}
-            onInterim={setVoiceInterim}
-            // 押した後も入力欄で直せるよう、書く場所へ戻す。
-            onPressed={() => composerRef.current?.focus()}
-            disabled={disabled || editingDisabled}
-            className={cn(
-              "col-start-2 row-start-1 pe-1.5",
-              isWritingCollapsed ? "self-center" : "self-end pb-1.5",
-            )}
-          />
-        </Suspense>
-      ) : null}
-    </div>
+    />
   ) : null;
 
   return (
@@ -1019,7 +709,7 @@ export function PrivateNotesToolbar({
             data-testid="private-notes-controls"
           >
             {headerLabels}
-            {composer}
+            {composerField}
             <Button
               type="button"
               variant="outline"
@@ -1081,7 +771,7 @@ export function PrivateNotesToolbar({
                 </Button>
               ) : null}
             </div>
-            {composer}
+            {composerField}
           </>
         )}
         {!isWorkspace &&
