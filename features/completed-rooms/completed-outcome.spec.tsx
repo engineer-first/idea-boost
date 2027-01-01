@@ -16,6 +16,7 @@ import {
   followThroughResponseFixture,
   withFollowThroughFetch,
 } from "@/contracts/outcome-follow-through.fixture";
+import { roomWritingStorageKey } from "@/lib/room-client/room-writing-storage";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
 import { CompletedOutcome } from "./completed-outcome";
@@ -70,6 +71,18 @@ it.each([401, 404])(
     expect(alert).not.toHaveTextContent(/ログイン|Google|アカウント/);
   },
 );
+it("盤面に入らず成果を開いたときも、そのルームの書きかけを消す", async () => {
+  const room = completedRoomFixture();
+  const draftKey = roomWritingStorageKey("composer:v1", "user", room.roomId);
+  sessionStorage.setItem(draftKey, "書きかけ");
+  vi.stubGlobal(
+    "fetch",
+    withFollowThroughFetch(vi.fn().mockResolvedValue(Response.json(room))),
+  );
+  render(<CompletedOutcome roomId={room.roomId} />);
+  await screen.findByRole("button", { name: "検討の経緯を見る" });
+  expect(sessionStorage.getItem(draftKey)).toBeNull();
+});
 it("管理者が消した成果は、消したことと日付を出し、再取得を出さない", async () => {
   vi.stubGlobal(
     "fetch",

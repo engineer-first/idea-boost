@@ -2318,6 +2318,20 @@ describe("書きかけの文を再読み込みの後に戻す", () => {
     expect(composer()).toHaveValue("");
   });
 
+  it("返事が届かないうちに共有済みになっていた付箋の文も、欄に戻さない", () => {
+    const { rerender } = render(<PrivateNotesToolbar {...base} />);
+    write("共有した文");
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    rerender(<PrivateNotesToolbar {...base} noteCreationPending />);
+    rerender(
+      <PrivateNotesToolbar
+        {...base}
+        composerOwnNotes={[buildNote({ content: "共有した文" })]}
+      />,
+    );
+    expect(composer()).toHaveValue("");
+  });
+
   it("退出・ログアウトで消した後は、画面が残っている間に書いても残さない", () => {
     render(<PrivateNotesToolbar {...base} />);
     write("消える文");

@@ -17,6 +17,7 @@ import {
   type NextStep,
 } from "@/contracts/outcome-follow-through";
 import { useOutcomeMapAlternatives } from "@/features/room";
+import { clearRoomWriting } from "@/lib/room-client/room-writing-storage";
 import type { CompletedRoomGone } from "./completed-history";
 import { CompletedOutcomeView } from "./completed-outcome-view";
 import { OutcomeHistoryDialog } from "./outcome-history-overlay";
@@ -88,7 +89,10 @@ export function CompletedOutcome({
         return;
       }
       const data = CompletedRoomSchema.parse(await response.json());
-      if (!request.signal.aborted) setRoom(data);
+      if (request.signal.aborted) return;
+      // 盤面を離れている間に完了したルームの書きかけも、ここで消す。
+      clearRoomWriting(roomId);
+      setRoom(data);
     } catch {
       // 通信や応答の形の失敗は、ブラウザや検証のエラー文を出さず再取得を促す。
       if (!request.signal.aborted) setError("loadFailedRetry");

@@ -16,6 +16,7 @@ import {
   type RoomClient,
   type RoomSocketFactory,
 } from "@/lib/room-client/room-client";
+import { clearRoomWriting } from "@/lib/room-client/room-writing-storage";
 import { roomWebSocketUrl } from "@/lib/room-client/ws-url";
 import type { RoomScreenConnectionStatus } from "./connection-status";
 
@@ -147,6 +148,7 @@ export function useRoomConnection({
         synchronizedRef.current = false;
         cancelCompletionRequest();
         client?.close();
+        clearRoomWriting(roomId);
         router.replace(`/completed-rooms/${encodeURIComponent(roomId)}`);
       } catch {
         // オフラインや一時障害では通常のWS再接続を続け、次の失敗時に再確認する。

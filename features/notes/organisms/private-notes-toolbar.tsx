@@ -36,7 +36,10 @@ import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 import { hasLocalSpeechRecognition } from "../logic/local-speech-recognition";
 import type { Note } from "../logic/notes-reducer";
-import { useComposerDraft } from "../logic/use-composer-draft";
+import {
+  isComposerNoteSaved,
+  useComposerDraft,
+} from "../logic/use-composer-draft";
 import { canUseMicrophone } from "../logic/voice-microphone";
 import {
   appendVoiceText,
@@ -463,7 +466,7 @@ export function PrivateNotesToolbar({
   const pendingComposerCreationRef = useRef<{
     operationId: string;
     content: string;
-    knownNoteIds: ReadonlySet<string>;
+    knownNoteIds: readonly string[];
   } | null>(null);
   const queuedComposerNotesRef = useRef<
     { content: string; context: string | undefined }[]
@@ -488,9 +491,7 @@ export function PrivateNotesToolbar({
       pendingComposerCreationRef.current = {
         operationId,
         content,
-        knownNoteIds: new Set(
-          (composerOwnNotes ?? notes).map((note) => note.id),
-        ),
+        knownNoteIds: (composerOwnNotes ?? notes).map((note) => note.id),
       };
       return true;
     },
@@ -964,12 +965,7 @@ export function PrivateNotesToolbar({
     } else if (pending && settled) {
       pendingComposerCreationRef.current = null;
       // 返事だけ届かなかったときは、つなぎ直した後の一覧に付箋がある。二重に書かせない。
-      const saved = notes.some(
-        (note) =>
-          !pending.knownNoteIds.has(note.id) &&
-          note.content.trim() === pending.content.trim(),
-      );
-      if (!saved) {
+      if (!isComposerNoteSaved(pending, composerOwnNotes ?? notes)) {
         unsavedContentsRef.current.push(
           pending.content,
           ...queuedComposerNotesRef.current.map(({ content }) => content),
@@ -997,6 +993,7 @@ export function PrivateNotesToolbar({
     flushUnsavedContents();
   }, [
     notes,
+    composerOwnNotes,
     noteCreationPending,
     noteCreationReceipt,
     noteCreationFocusContext,
