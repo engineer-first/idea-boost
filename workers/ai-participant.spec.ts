@@ -416,34 +416,47 @@ describe("自分の AI が参加者になる（MCP）", () => {
     person.socket.close();
   }, 60_000);
 
-  it("外された人・抜けた人の AI は、それ以後は読めず書けない", async () => {
-    const room = await createRoomAs(owner);
-    await joinRoomAs(visitor, room.inviteCode);
-    const visitorAi = await connectAi(visitor);
-    await mcpTool(visitorAi, "join_room", {});
-    expect(
-      (await mcpTool(visitorAi, "read_room", { roomId: room.roomId })).isError,
-    ).toBeFalsy();
-    const person = await Person.connect(owner, room.roomId);
-    person.send({
-      type: "member:remove",
-      targetUserId: visitor.sub,
-      operationId: crypto.randomUUID(),
-    });
-    await person.until("member_left");
-    expect(
-      refusal(await mcpTool(visitorAi, "read_room", { roomId: room.roomId })),
-    ).toContain("join_room");
-    expect(
-      refusal(
-        await mcpTool(visitorAi, "write_note", {
-          roomId: room.roomId,
-          content: "外された後",
-        }),
-      ),
-    ).toContain("join_room");
-    person.socket.close();
-  });
+  it.each(["本人の後に AI が入った", "AI が招待コードで先に入った"])(
+    "外された人・抜けた人の AI は、それ以後は読めず書けない（%s）",
+    async (order) => {
+      const room = await createRoomAs(owner);
+      const visitorAi = await connectAi(visitor);
+      if (order === "AI が招待コードで先に入った")
+        await mcpTool(visitorAi, "join_room", { inviteCode: room.inviteCode });
+      await joinRoomAs(visitor, room.inviteCode);
+      if (order === "本人の後に AI が入った")
+        await mcpTool(visitorAi, "join_room", {});
+      expect(
+        (await mcpTool(visitorAi, "read_room", { roomId: room.roomId }))
+          .isError,
+      ).toBeFalsy();
+      const person = await Person.connect(owner, room.roomId);
+      person.send({
+        type: "member:remove",
+        targetUserId: visitor.sub,
+        operationId: crypto.randomUUID(),
+      });
+      await person.until("member_left");
+      expect(
+        refusal(await mcpTool(visitorAi, "read_room", { roomId: room.roomId })),
+      ).toContain("join_room");
+      expect(
+        refusal(
+          await mcpTool(visitorAi, "write_note", {
+            roomId: room.roomId,
+            content: "外された後",
+          }),
+        ),
+      ).toContain("join_room");
+      // 本人が入り直せば、同じ席をまた使える。
+      await joinRoomAs(visitor, room.inviteCode);
+      expect(
+        (await mcpTool(visitorAi, "read_room", { roomId: room.roomId }))
+          .isError,
+      ).toBeFalsy();
+      person.socket.close();
+    },
+  );
 
   it("外された人の AI が書いていた付箋は、共有のステップでも盤面に出ない", async () => {
     const room = await createRoomAs(owner);
