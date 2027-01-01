@@ -87,11 +87,51 @@ describe("useVoiceInput", () => {
 
     await act(() => result.current.toggle());
     expect(recognition.stopped).toBe(true);
-    expect(captureAnalyticsEvent).toHaveBeenCalledWith("voice_input_pressed", {
+    // 止めた分は別のイベントにし、押した回数には足さない。
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("voice_input_stopped", {
       action: "stop",
     });
+    expect(
+      captureAnalyticsEvent.mock.calls.filter(
+        ([event]) => event === "voice_input_pressed",
+      ),
+    ).toHaveLength(1);
     act(() => recognition.emitEnd());
     expect(result.current.status).toBe("idle");
+  });
+
+  it("マイクの許可を待つ間にもう一度押したら、止めたではなく取り消したと数える", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    await act(() => result.current.toggle());
+    await act(() => result.current.toggle());
+    expect(captureAnalyticsEvent.mock.calls).toEqual([
+      ["voice_input_pressed", { action: "start" }],
+      ["voice_input_stopped", { action: "cancel" }],
+    ]);
+  });
+
+  it("止めた後、文字になるのを待つ間に続けて押しても、止めた回数は 1 回と数える", async () => {
+    const fake = installFakeSpeechRecognition({ availability: "available" });
+    restore = fake.restore;
+    const { result } = renderHook(() =>
+      useVoiceInput({ enabled: true, onText: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    await act(() => result.current.toggle());
+    act(() => (fake.last() as FakeSpeechRecognition).emitStart());
+    await act(() => result.current.toggle());
+    expect(result.current.status).toBe("finishing");
+    await act(() => result.current.toggle());
+    expect(
+      captureAnalyticsEvent.mock.calls.filter(
+        ([event]) => event === "voice_input_stopped",
+      ),
+    ).toEqual([["voice_input_stopped", { action: "stop" }]]);
   });
 
   it("止めたときに確定していない文は、捨てずに渡す", async () => {
