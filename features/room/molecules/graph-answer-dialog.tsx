@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CARD_ANSWER_MAX, type GraphCard } from "@/contracts/outcome-graph";
+import type { GraphEditOutcome } from "../logic/use-outcome-graph";
 
 export type GraphReadable = { card: GraphCard; number: number };
 
@@ -27,8 +28,14 @@ export function GraphAnswerDialog({
   readable: GraphReadable | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** 直した文を保存する。保存できたら true。 */
-  onEdit?: (body: string) => Promise<boolean>;
+  /**
+   * 直した文を保存する。seenEditedAt は、本人が見ていた文が直された時刻（まだなら null）。
+   * 直している間にほかの人が直していたら conflict を返し、readable を今の文にする。
+   */
+  onEdit?: (
+    body: string,
+    seenEditedAt: number | null,
+  ) => Promise<GraphEditOutcome>;
   /** 開いたときから直す形にする（吹き出しの「直す」から開いたとき）。 */
   startEditing?: boolean;
 }) {
@@ -41,23 +48,42 @@ export function GraphAnswerDialog({
   );
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // ほかの人が先に直していた。今の文を見せている間は true。
+  const [conflicted, setConflicted] = useState(false);
+  const shownEditedAt = answer?.editedAt ?? null;
+  // 本人が見た文。直し始めたときのもので、ぶつかったら知らせと一緒に出した文にする。
+  const [seenEditedAt, setSeenEditedAt] = useState(shownEditedAt);
+  const [conflictArrived, setConflictArrived] = useState(false);
+  if (conflictArrived) {
+    setConflictArrived(false);
+    setConflicted(true);
+    setSeenEditedAt(shownEditedAt);
+  }
+  // やめた後に届いた保存の結果を、次に直すときへ持ち越さない。
+  const editing = useRef(0);
   async function save() {
     if (!onEdit || draft === null || draft.trim() === "" || saving) return;
+    const current = editing.current;
     setSaving(true);
     setFailed(false);
-    const ok = await onEdit(draft.trim());
+    const outcome = await onEdit(draft.trim(), seenEditedAt);
     setSaving(false);
-    if (ok) setDraft(null);
+    if (editing.current !== current) return;
+    if (outcome === "saved") stopEditing();
+    else if (outcome === "conflict") setConflictArrived(true);
     else setFailed(true);
+  }
+  function stopEditing() {
+    editing.current += 1;
+    setDraft(null);
+    setFailed(false);
+    setConflicted(false);
   }
   return (
     <Dialog
       open={open && readable !== null}
       onOpenChange={(next) => {
-        if (!next) {
-          setDraft(null);
-          setFailed(false);
-        }
+        if (!next) stopEditing();
         onOpenChange(next);
       }}
     >
@@ -89,7 +115,10 @@ export function GraphAnswerDialog({
                       variant="ghost"
                       size="sm"
                       className="ml-auto"
-                      onClick={() => setDraft(shown)}
+                      onClick={() => {
+                        setDraft(shown);
+                        setSeenEditedAt(shownEditedAt);
+                      }}
                     >
                       {t("edit")}
                     </Button>
@@ -103,6 +132,19 @@ export function GraphAnswerDialog({
                       void save();
                     }}
                   >
+                    {conflicted ? (
+                      <div
+                        // 続けてぶつかったときも、もう一度読み上げる。
+                        key={seenEditedAt}
+                        className="space-y-2 rounded-lg bg-warning-soft px-4 py-3 text-base text-warning"
+                      >
+                        <p role="alert">{t("editConflict")}</p>
+                        {/* 長い文でも、自分の欄と保存が画面の外へ出ないようにする。 */}
+                        <p className="max-h-40 overflow-y-auto whitespace-pre-line leading-7">
+                          {shown}
+                        </p>
+                      </div>
+                    ) : null}
                     <label htmlFor={fieldId} className="sr-only">
                       {t("editField")}
                     </label>
@@ -123,10 +165,7 @@ export function GraphAnswerDialog({
                       <Button
                         type="button"
                         variant="ghost"
-                        onClick={() => {
-                          setDraft(null);
-                          setFailed(false);
-                        }}
+                        onClick={stopEditing}
                       >
                         {t("editCancel")}
                       </Button>

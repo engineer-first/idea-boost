@@ -26,6 +26,7 @@ type Row = {
   answer: string | null;
   /** 人が直した回答。行が無ければ null。 */
   edited: string | null;
+  edited_at: number | null;
   answer_model: string | null;
   answered_by: string | null;
   answered_at: number | null;
@@ -45,6 +46,7 @@ export type GraphActionResult =
   | { kind: "ok"; value: GraphResponse }
   | { kind: "invalid"; error: string }
   | { kind: "full"; error: string }
+  | { kind: "conflict"; latest: GraphResponse }
   | { kind: "missing" };
 export type GraphAnswerResult =
   | { kind: "answered"; card: GraphCard }
@@ -54,7 +56,7 @@ export type GraphAnswerResult =
   | { kind: "missing" };
 
 const SELECT =
-  "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,e.body AS edited,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at,m.card_id AS mockup_id,m.summary,m.liked,(m.image IS NOT NULL) AS has_image,g.keys_json AS anchors_json FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id LEFT JOIN outcome_graph_answer_edits e ON e.card_id=c.id LEFT JOIN outcome_graph_mockups m ON m.card_id=c.id LEFT JOIN outcome_graph_anchors g ON g.card_id=c.id";
+  "SELECT c.id,c.seq,c.kind,c.parents_json,c.instruction,c.requested_by,a.body AS answer,e.body AS edited,e.edited_at,a.model AS answer_model,a.answered_by,a.answered_at,c.x,c.y,c.created_at,m.card_id AS mockup_id,m.summary,m.liked,(m.image IS NOT NULL) AS has_image,g.keys_json AS anchors_json FROM outcome_graph_cards c LEFT JOIN outcome_graph_answers a ON a.card_id=c.id LEFT JOIN outcome_graph_answer_edits e ON e.card_id=c.id LEFT JOIN outcome_graph_mockups m ON m.card_id=c.id LEFT JOIN outcome_graph_anchors g ON g.card_id=c.id";
 
 export const GRAPH_FULL_ERROR = `カードは 1 つの成果に ${GRAPH_CARDS_MAX} 枚までです。`;
 
@@ -124,7 +126,9 @@ export class OutcomeGraphStorage {
               model: row.answer_model,
               answeredAt: row.answered_at,
               mine: row.answered_by === userId,
-              ...(row.edited !== null ? { edited: row.edited } : {}),
+              ...(row.edited !== null && row.edited_at !== null
+                ? { edited: row.edited, editedAt: row.edited_at }
+                : {}),
             }
           : null,
       x: row.x,
@@ -193,12 +197,21 @@ export class OutcomeGraphStorage {
           kind: "invalid",
           error: "直せるのは、回答の入った AI のカードだけです。",
         };
+      if (action.body === row.edited)
+        return { kind: "ok", value: this.respond(viewer, userId) };
+      // 直し始めた後にほかの人が直していたら、黙って差し替えずに今の文を返す。
+      if (
+        action.seenEditedAt !== undefined &&
+        action.seenEditedAt !== row.edited_at
+      )
+        return { kind: "conflict", latest: this.respond(viewer, userId) };
       // AI の回答は書き換えず、人の直しを別の表に持つ。もう一度直すと差し替える。
       this.sql.exec(
         "INSERT INTO outcome_graph_answer_edits(card_id,body,edited_at) VALUES(?,?,?) ON CONFLICT(card_id) DO UPDATE SET body=excluded.body,edited_at=excluded.edited_at",
         action.cardId,
         action.body,
-        Date.now(),
+        // 同じミリ秒に 2 回直しても、見ていた文を取り違えない。
+        Math.max(Date.now(), (row.edited_at ?? 0) + 1),
       );
       return { kind: "ok", value: this.respond(viewer, userId) };
     }

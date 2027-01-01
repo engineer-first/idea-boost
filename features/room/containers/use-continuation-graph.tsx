@@ -519,7 +519,8 @@ export function useContinuationGraph({
             // AI の回答は人が直せる（AI の回答は消さずに残る）。
             onEdit={
               readable?.card.kind === "prompt" && !disabled
-                ? (body) => state.edit(readable.card.id, body)
+                ? (body, seenEditedAt) =>
+                    state.edit(readable.card.id, body, seenEditedAt)
                 : undefined
             }
           />

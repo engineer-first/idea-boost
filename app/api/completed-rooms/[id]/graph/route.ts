@@ -1,7 +1,7 @@
 import {
-  GRAPH_BODY_MAX,
   GRAPH_MOCKUP_BODY_MAX,
   GraphActionSchema,
+  graphActionBodyMax,
 } from "@/contracts/outcome-graph";
 import { proxyCompletedRooms } from "../../proxy";
 
@@ -41,10 +41,7 @@ export async function POST(
     );
   }
   const result = GraphActionSchema.safeParse(input);
-  if (
-    !result.success ||
-    (result.data.action !== "mockup" && length > GRAPH_BODY_MAX)
-  )
+  if (!result.success || length > graphActionBodyMax(result.data))
     return Response.json(
       { error: "入力が不正です。" },
       { status: 400, headers },
