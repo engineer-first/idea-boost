@@ -1,4 +1,4 @@
-// 次のステップへの移行の確定。進めてよいかの判定は advance-conditions.ts、予告と操作の受け口は phase.ts。
+// 次のステップへの移行の確定。進めてよいかの判定は advance-conditions.ts、予告は advance-notice-flow.ts、操作の受け口は phase.ts。
 import { getInitialIdeaMapSizeLevel } from "../../contracts/board";
 import { isGroupingLockedStep } from "../../contracts/flow-steps";
 import {
