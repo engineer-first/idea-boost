@@ -1,7 +1,8 @@
 name: Browser
 
-# 実ブラウザでの配置・到達性の検査。PR でも develop へのマージ後でも回さず、
+# 実ブラウザでの配置・到達性の検査。PR では回さず、
 # 本番の便の前に Deploy の gate と並べて、出す commit そのもので回す（deploy.yml の browser ジョブ）。
+# 便より前に気づけるよう、develop へのマージの後にも回す（train-check.yml、ADR 0081）。
 # PR の待ち時間の下限を決めていたのがこの検査で、PR でのやり直しの多くは揺れだったため（ADR 0036）。
 # 落ちたら Deploy の browser-report が、落ちたテストと前の便から入った PR の一覧を出す。
 # 手元で確かめたいブランチは workflow_dispatch で回せる（`gh workflow run browser.yml --ref <branch>`）。
@@ -27,6 +28,8 @@ jobs:
   shard:
     name: browser (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    # ふだんは 7 分ほど。固まった検査が、次のマージの検査（train-check.yml）を何時間も待たせないようにする。
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

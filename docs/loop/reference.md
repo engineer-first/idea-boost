@@ -6,7 +6,7 @@
 
 | ループ | Orca automation（JST）・モデル | 起こす条件（[precheck](../../scripts/loop/precheck.mts)） | 出力 | 指示書 |
 | - | - | - | - | - |
-| 修理 mend | `ib mend` 毎時 :05・Sonnet | develop への push の CI の最新が失敗 | 直す PR をマージ（直せなければ原因 PR を revert） | [mend.md](prompts/mend.md) |
+| 修理 mend | `ib mend` 毎時 :05・Sonnet | develop への push の、CI か Train check（便の門の browser と E2E）の、結果の出た最新が失敗 | 直す PR をマージ（直せなければ原因 PR を revert） | [mend.md](prompts/mend.md) |
 | 改善 build | `ib build` 30分ごと・Opus | 止まっている PR がある。または、拾える `loop:ready` があり、ループの open PR が2本未満。どちらも develop が緑 | 止まっている PR 1本を流すか、Issue 1件を直す PR をマージ | [build.md](prompts/build.md) |
 | 磨き polish | 止めている（`ib polish` は disabled） | 再開はオーナーの指示で。再開したら、前回の polish から2時間以上、ループの open PR が2本未満、develop が緑 | 画面を歩き、R0/R1 の欠陥1〜3件を1本の PR でマージ。提案 | [polish.md](prompts/polish.md) |
 | 巡回 patrol | `ib patrol` 毎日 8:20・13:20・18:20（列車の後）・Sonnet | 前回の巡回から画面・境界のコードが変わり、open の `loop:ux` が8件未満 | 所見の `loop:ux` Issue と提案の `loop:proposal` Issue | [patrol.md](prompts/patrol.md) |
