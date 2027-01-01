@@ -1,6 +1,7 @@
 import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { type Box, boxOf, overlaps } from "./geometry";
+import { drawnWithFonts } from "./story";
 
 // 続きのキャンバスの PRD の札（ADR 0068）。大きくした札でも、中身は札の中を動かさずに全部見え、
 // 四隅をつかんで大きさを変えられる。盤面を小さく見ていても、角のつまみは上の帯のボタンと見出しに被らない。
@@ -25,18 +26,20 @@ async function open(story: string): Promise<Locator> {
   page = await context.newPage();
   page.setDefaultTimeout(5000);
   await page.goto(`${origin}/iframe.html?id=${story}&viewMode=story`);
-  await page.evaluate(() => document.fonts.ready);
   const card = page.getByRole("region", { name: "企画書" });
-  await card.waitFor();
+  await drawnWithFonts(card);
   return card;
 }
 
-/** 大きくした札の上でその場で書く形。その場で書く文書（最後の節）が出るまで待つ。 */
-async function openResized(): Promise<Locator> {
-  const card = await open("room-continuationprd--on-board-inline-resized");
-  await card.getByRole("heading", { name: "残る問い" }).waitFor();
+/** その場で書く形の札。札の枠より後に出る文書（最後の節）まで待つ。 */
+async function openInline(story: string): Promise<Locator> {
+  const card = await open(`room-continuationprd--${story}`);
+  await drawnWithFonts(card.getByRole("heading", { name: "残る問い" }));
   return card;
 }
+
+/** 大きくした札の上でその場で書く形。 */
+const openResized = () => openInline("on-board-inline-resized");
 
 test("大きくした札の中に動かせる所が無く、最後の節まで札の枠に入る", async () => {
   const card = await openResized();
@@ -66,8 +69,7 @@ test.each([
   { story: "on-board-inline", name: "空の節がある札", height: 791 },
   { story: "on-board-inline-written", name: "全部の節を書いた札", height: 735 },
 ])("$name は、前より高くならない", async ({ story, height }) => {
-  const card = await open(`room-continuationprd--${story}`);
-  await card.getByRole("heading", { name: "残る問い" }).waitFor();
+  const card = await openInline(story);
   // story の倍率を掛ける前の、盤面の大きさで比べる。
   const own = await card.evaluate(
     (element) => (element as HTMLElement).offsetHeight,
@@ -76,14 +78,14 @@ test.each([
 });
 
 test("空の節に書き始めても、書いている所と下の節が動かない", async () => {
-  const card = await open("room-continuationprd--on-board-inline");
+  const card = await openInline("on-board-inline");
   const field = card.getByRole("group", { name: "機能" });
   const line = field.locator(".cm-line").first();
   const last = card.getByRole("heading", { name: "残る問い" });
   const before = [(await boxOf(line)).y, (await boxOf(last)).y];
   await field.locator(".cm-content").click();
   await field.locator(".cm-content").pressSequentially("募集");
-  await field.getByText("募集").waitFor();
+  await drawnWithFonts(field.getByText("募集"));
   const after = [(await boxOf(line)).y, (await boxOf(last)).y];
   expect(after[0]).toBeCloseTo(before[0], 0);
   expect(after[1]).toBeCloseTo(before[1], 0);
