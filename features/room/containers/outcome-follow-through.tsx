@@ -66,12 +66,15 @@ export type OutcomeFollowThroughProps = {
   onStepsChange?: (steps: readonly NextStep[]) => void;
   /** カレンダーの予定から戻ってきた（盤面が成果の URL の印を預かって渡す）。 */
   returned?: boolean;
+  /** 閉じても中身を外さない欄に入れるとき、欄が開いているか。開き直すと、ほかの人の変更を読み直す。 */
+  open?: boolean;
 };
 
 export function OutcomeFollowThrough({
   roomId,
   onStepsChange,
   returned = false,
+  open = true,
 }: OutcomeFollowThroughProps) {
   const t = useTranslations("app.followThrough");
   const [data, setData] = useState<FollowThroughResponse | null>(null);
@@ -122,6 +125,34 @@ export function OutcomeFollowThrough({
     void load();
     return () => controller.current?.abort();
   }, [load]);
+
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    const reopened = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (!reopened || !latest.current) return;
+    const request = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(endpoint, {
+          cache: "no-store",
+          signal: request.signal,
+        });
+        if (!response.ok) return;
+        const result = FollowThroughResponseSchema.parse(await response.json());
+        // 読み直している間に自分が保存していたら、古い結果では戻さない。
+        if (
+          !request.signal.aborted &&
+          !busy.current &&
+          result.revision > (latest.current?.revision ?? 0)
+        )
+          accept(result);
+      } catch {
+        // 読めなければ、出ている内容をそのままにする。
+      }
+    })();
+    return () => request.abort();
+  }, [open, endpoint, accept]);
 
   const steps = data?.plan.steps;
   // 一歩が画面に出た時点で「成果をコピー」の文にも入っているよう、描画の前に渡す。
