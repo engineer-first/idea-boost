@@ -10,6 +10,10 @@ import type { PrdResponse } from "../contracts/outcome-prd";
 import { toTouchWire } from "../contracts/touch-screen";
 import { touchPagesFixture } from "../contracts/touch-screen.fixture";
 import worker, { type ApiWorkerEnv } from "./api-worker";
+import { namedDurableObject } from "./lib/durable-object-location";
+import { disconnectAi } from "./mcp/oauth-gateway";
+import { handlePrdMcp } from "./mcp/prd-mcp-server";
+import type { TakenAiRequest } from "./room/ai-requests";
 import {
   connectRoomAs,
   createRoomAs,
@@ -1118,6 +1122,128 @@ describe("自分の AI に頼む依頼（待ち受け）", () => {
       );
       const got = await waiting;
       expect(got.result.structuredContent).toMatchObject({
+        request: { kind: "stitch-prompt", message: "短くして" },
+      });
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("待っている間に本人が AI を外したら、その後の依頼は渡さず、つなぎ直した AI が受け取る", async () => {
+    const { room, socket } = await openContinuation();
+    try {
+      const waiting = streamedTool(
+        await connect(host),
+        "wait_for_my_requests",
+        { roomId: room.roomId, maxWaitSeconds: 30 },
+      );
+      const listening = await nextOfType(socket, "ai-requests:updated");
+      expect(listening.state.listeningForMs).toBeGreaterThan(0);
+      await disconnectAi(env as ApiWorkerEnv, host.sub);
+      socket.ws.send(
+        JSON.stringify({
+          type: "ai-request:create",
+          request: { kind: "stitch-prompt", message: "短くして", draft: "" },
+        }),
+      );
+      expect((await waiting).result.structuredContent).toEqual({
+        request: null,
+      });
+      const again = await streamedTool(
+        await connect(host),
+        "wait_for_my_requests",
+        { roomId: room.roomId, maxWaitSeconds: 1 },
+      );
+      expect(again.result.structuredContent).toMatchObject({
+        request: { kind: "stitch-prompt", message: "短くして" },
+      });
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("戻した依頼は、先に待っているほかの待ち受けがすぐ受け取る", async () => {
+    const { room, continuationId, socket } = await openContinuation();
+    try {
+      const stub = namedDurableObject(
+        (env as ApiWorkerEnv).ROOM_DO,
+        continuationId,
+      );
+      const take = () =>
+        stub.waitForAiRequest(
+          host.sub,
+          room.roomId,
+          20_000,
+        ) as Promise<TakenAiRequest | null>;
+      const first = take();
+      socket.ws.send(
+        JSON.stringify({
+          type: "ai-request:create",
+          request: { kind: "stitch-prompt", message: "短くして", draft: "" },
+        }),
+      );
+      const taken = await first;
+      const second = take();
+      await stub.releaseAiRequest(host.sub, room.roomId, taken?.id ?? "");
+      expect(await second).toMatchObject({ id: taken?.id });
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  }, 10_000);
+
+  it("待っている間につながりを確かめられなければ、依頼を戻してもう一度呼んでもらう。依頼が無ければ待ち続ける", async () => {
+    const { room, socket } = await openContinuation();
+    try {
+      await connect(host);
+      const states = ["unknown", "unknown", "connected"] as const;
+      let checked = 0;
+      const wait = async (maxWaitSeconds: number) => {
+        const response = await handlePrdMcp(
+          new Request("https://api.test/api/mcp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: 1,
+              method: "tools/call",
+              params: {
+                name: "wait_for_my_requests",
+                arguments: { roomId: room.roomId, maxWaitSeconds },
+              },
+            }),
+          }),
+          env as ApiWorkerEnv,
+          host.sub,
+          () => {},
+          Date.now(),
+          async () => states[checked++] ?? "connected",
+        );
+        return (
+          (await response.json()) as {
+            result: { structuredContent: Record<string, unknown> };
+          }
+        ).result.structuredContent;
+      };
+      // 依頼が無いときは、時間切れのふつうの返事になる。
+      expect(await wait(1)).toEqual({
+        request: null,
+        next: expect.stringContaining("依頼はまだありません"),
+      });
+      socket.ws.send(
+        JSON.stringify({
+          type: "ai-request:create",
+          request: { kind: "stitch-prompt", message: "短くして", draft: "" },
+        }),
+      );
+      await nextOfType(socket, "ai-requests:updated");
+      expect(await wait(1)).toEqual({
+        request: null,
+        next: expect.stringContaining("確かめられませんでした"),
+      });
+      expect(await wait(1)).toMatchObject({
         request: { kind: "stitch-prompt", message: "短くして" },
       });
     } finally {

@@ -328,6 +328,7 @@ export class AiRequestService {
     );
     this.send(userId);
     this.cards.release(userId, requestId);
+    this.wake(userId);
   }
 
   /** 答える前に、本人の受け取った依頼かを確かめる。 */
