@@ -118,6 +118,7 @@ const ALL_TABLES = [
   "timer_state",
   "touch_screens",
   "used_note_drag_ids",
+  "word_swaps",
   "writing_interviews",
 ];
 

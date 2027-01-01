@@ -11,6 +11,7 @@ import type { RoomBroadcaster } from "./broadcast";
 import type { NearNoteSearchService } from "./near-note-search";
 import type { RecipeConsultService } from "./recipe-consult";
 import type { StitchPromptService } from "./stitch-prompt";
+import type { WordSwapService } from "./word-swaps";
 
 export type HandlerCtx = {
   sql: SqlStorage;
@@ -37,6 +38,8 @@ export type HandlerCtx = {
   autoGrouping?: AutoGroupingService;
   // 言葉で当たらない検索の、意味の近い付箋。結果の控えを使い回すため RoomDO に1つだけ持つ。
   nearNoteSearch?: NearNoteSearchService;
+  // 2-1 の「言葉をつまむ」。同じ課題で AI を重ねて呼ばないよう RoomDO に1つだけ持つ。
+  wordSwaps?: WordSwapService;
   // 開始待ちの「AI に流れを相談」。返事待ちの重複を防ぐため RoomDO に1つだけ持つ。
   recipeConsult?: RecipeConsultService;
   // 続きのルームの「依頼文の雛形」の下書きと例。例の返事待ちの重複を防ぐため RoomDO に1つだけ持つ。

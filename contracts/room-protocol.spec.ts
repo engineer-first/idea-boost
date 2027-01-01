@@ -1984,6 +1984,47 @@ describe("AI でグループ分け", () => {
       ).toBe(false);
   });
 
+  it("言葉をつまむ要求は、課題の文や宛先を受けない", () => {
+    const open = { type: "word-swaps:open", requestId: OP };
+    expect(ClientMessageSchema.safeParse(open).success).toBe(true);
+    for (const extra of [
+      { requestId: "not-a-guid" },
+      { problem: "食堂の列が長い" },
+      { userId: OP },
+      { retry: true },
+    ])
+      expect(ClientMessageSchema.safeParse({ ...open, ...extra }).success).toBe(
+        false,
+      );
+  });
+
+  it("言葉をつまむ結果は、入れ替えられる言葉が 1 つ以上ある文だけを持ち、頼んだ人や理由を持たない", () => {
+    const ready = {
+      type: "word-swaps:result",
+      requestId: OP,
+      status: "ready",
+      parts: [
+        { kind: "when", words: ["昼休み", "雨の日", "試験の前", "朝"] },
+        { text: "の列が長い" },
+      ],
+    };
+    const failed = {
+      type: "word-swaps:result",
+      requestId: OP,
+      status: "failed",
+      retryable: true,
+    };
+    expect(ServerMessageSchema.safeParse(ready).success).toBe(true);
+    expect(ServerMessageSchema.safeParse(failed).success).toBe(true);
+    for (const message of [
+      { ...ready, parts: [{ text: "食堂の列が長い" }] },
+      { ...ready, parts: [{ kind: "when", words: ["昼休み", "雨の日"] }] },
+      { ...ready, userId: OP },
+      { ...failed, reason: "limit" },
+    ])
+      expect(ServerMessageSchema.safeParse(message).success).toBe(false);
+  });
+
   it("案を見る要求は操作 ID と版だけを受け入れる", () => {
     expect(
       ClientMessageSchema.safeParse({

@@ -14,10 +14,12 @@ import styles from "./writing-aid.module.css";
 export function WritingAid({
   name,
   icon,
+  onOpen,
   children,
 }: {
   name: string;
   icon: ReactNode;
+  onOpen?: () => void;
   children: ReactNode;
 }) {
   const t = useTranslations("app.writingAid");
@@ -39,7 +41,10 @@ export function WritingAid({
           variant="outline"
           size="lg"
           className="rounded-full border-transparent px-4 text-sm font-bold max-sm:h-11"
-          onClick={() => setState("open")}
+          onClick={() => {
+            setState("open");
+            onOpen?.();
+          }}
         >
           {icon}
           {name}

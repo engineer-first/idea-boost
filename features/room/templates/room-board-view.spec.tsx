@@ -854,6 +854,31 @@ describe("1日をふり返る", () => {
   });
 });
 
+describe("言葉をつまむ", () => {
+  const entry = () => screen.queryByRole("button", { name: "言葉をつまむ" });
+  const wordSwaps = { problem: "昼休みの列が長い", onOpen: vi.fn() };
+
+  it("2-1 の書く欄にだけ出し、決めた課題が無い・AI を使わないときは出さない", () => {
+    setup({ phase: buildPhaseStep(1, 2), wordSwaps });
+    expect(
+      within(screen.getByTestId("private-notes-toolbar")).getByRole("button", {
+        name: "言葉をつまむ",
+      }),
+    ).toBe(entry());
+    for (const props of [
+      { phase: buildPhaseStep(1, 2) },
+      { phase: buildPhaseStep(1, 1), wordSwaps },
+      { phase: buildPhaseStep(2, 2), notes: [], wordSwaps },
+      { phase: buildPhaseStep(1, 3), wordSwaps },
+    ]) {
+      cleanup();
+      setup(props);
+      expect(entry()).toBeNull();
+    }
+    expect(wordSwaps.onOpen).not.toHaveBeenCalled();
+  });
+});
+
 describe("共有中のいいねの表示", () => {
   it.each([1, 2, 3] as const)(
     "%i-2で受信したいいねを表示し、対象外工程へ進むと消す",
