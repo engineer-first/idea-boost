@@ -15,7 +15,10 @@ export { RoomAdmissionGate } from "./containers/room-admission-gate";
 export { RoomOperationResume } from "./containers/room-operation-resume";
 export { RoomReauthentication } from "./containers/room-reauthentication";
 export { inviteMetadata } from "./logic/invite-metadata";
-export { readParticipationRecovery } from "./logic/participation-recovery";
+export {
+  readRoomCompletion,
+  readRoomPageAccess,
+} from "./logic/room-page-access";
 export { randomThemeStart } from "./logic/theme-examples";
 export { GuestIdentityUnavailable } from "./molecules/guest-identity-unavailable";
 export { OpeningBoardView } from "./molecules/opening-board-view";
@@ -24,3 +27,4 @@ export { InviteCodeDialogView } from "./templates/invite-code-dialog-view";
 export { InviteLoadingView } from "./templates/invite-loading-view";
 export { InviteStatusView } from "./templates/invite-status-view";
 export { JoinRoomSectionView } from "./templates/join-room-section-view";
+export { RoomUnconfirmedView } from "./templates/room-unconfirmed-view";
