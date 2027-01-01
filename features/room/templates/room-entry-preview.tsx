@@ -20,6 +20,39 @@ export type RoomEntryPreviewProps = {
 };
 const noop = (): void => {};
 
+export type RoomCreatingPreviewProps = { currentUserId: string };
+
+/** 作っている途中の開始待ち。名前・顔・招待コードは決まっていないので、場所だけ空けて描かない。 */
+export function RoomCreatingPreview({
+  currentUserId,
+}: RoomCreatingPreviewProps) {
+  return (
+    <div
+      inert
+      aria-hidden="true"
+      className="h-full min-h-0 flex-1 overflow-hidden py-4"
+      data-testid="room-creating-preview"
+    >
+      <RoomLobbyView
+        creating
+        phase={{ kind: "lobby" }}
+        // 作った本人 1 人で始まる。移った後と席の数・大きさを合わせるため、1 人分と AI の空き席を渡す。
+        members={[{ userId: currentUserId, name: "\u00a0", color: "yellow" }]}
+        onInviteAi={noop}
+        currentUserId={currentUserId}
+        inviteCode="000000"
+        inviteUrl=""
+        connectionStatus="connecting"
+        settingsLoaded={false}
+        isStarting={false}
+        isLeaving={false}
+        onStart={noop}
+        onLeave={noop}
+      />
+    </div>
+  );
+}
+
 // 入室確認前の背景。表示専用で、WS接続・本文取得・共有操作を行わない。
 export function RoomEntryPreview({ roomId, ...props }: RoomEntryPreviewProps) {
   const t = useTranslations("app.roomEntryPreview");

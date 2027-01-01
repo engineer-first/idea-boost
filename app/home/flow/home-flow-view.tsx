@@ -7,12 +7,15 @@ import type { RoomStartChoice } from "@/contracts/room-start-choice";
 import type { SavedRoomFlow } from "@/contracts/saved-room-flows";
 import {
   FlowSampleSlot,
+  RoomCreatingPreview,
   RoomFlowBuilder,
   roomSetupOf,
   SavedRoomFlowBase,
 } from "@/features/room";
 import { CreateRoomSection } from "@/features/room-lifecycle";
 import styles from "./home-flow-view.module.css";
+
+const OPENING_ID = "home-flow-room-opening";
 
 export type HomeFlowViewProps = {
   currentUserId: string;
@@ -34,37 +37,48 @@ export function HomeFlowView({
 }: HomeFlowViewProps) {
   const t = useTranslations("app.homeFlow");
   return (
-    <div className={styles.page} data-testid="home-flow-view">
-      <div className={styles.content}>
-        <div className={styles.board}>
-          <Link href="/home" className={styles.back}>
-            <ArrowLeft aria-hidden className="size-4 shrink-0" />
-            {t("back")}
-          </Link>
-          <header className={styles.header}>
-            <h1>{t("title")}</h1>
-            <p>{t("lead")}</p>
-          </header>
-          {savedFlowMissing && <p className={styles.missing}>{t("missing")}</p>}
-          {savedFlow && (
-            <SavedRoomFlowBase currentUserId={currentUserId} flow={savedFlow} />
-          )}
-          <FlowSampleSlot className={styles.sample} />
-        </div>
-        <div className={styles.panel}>
-          <CreateRoomSection
-            currentUserId={currentUserId}
-            themeStart={themeStart}
-            variant="custom"
-            recipePicker={
-              <RoomFlowBuilder
+    <div className="relative flex h-full min-h-0 flex-1 flex-col">
+      <div className={styles.page} data-testid="home-flow-view">
+        <div className={styles.content}>
+          <div className={styles.board}>
+            <Link href="/home" className={styles.back}>
+              <ArrowLeft aria-hidden className="size-4 shrink-0" />
+              {t("back")}
+            </Link>
+            <header className={styles.header}>
+              <h1>{t("title")}</h1>
+              <p>{t("lead")}</p>
+            </header>
+            {savedFlowMissing && (
+              <p className={styles.missing}>{t("missing")}</p>
+            )}
+            {savedFlow && (
+              <SavedRoomFlowBase
                 currentUserId={currentUserId}
-                initial={savedFlow?.setup ?? roomSetupOf(base)}
+                flow={savedFlow}
               />
-            }
-          />
+            )}
+            <FlowSampleSlot className={styles.sample} />
+          </div>
+          <div className={styles.panel}>
+            <CreateRoomSection
+              currentUserId={currentUserId}
+              themeStart={themeStart}
+              variant="custom"
+              opening={<RoomCreatingPreview currentUserId={currentUserId} />}
+              openingContainerId={OPENING_ID}
+              recipePicker={
+                <RoomFlowBuilder
+                  currentUserId={currentUserId}
+                  initial={savedFlow?.setup ?? roomSetupOf(base)}
+                />
+              }
+            />
+          </div>
         </div>
       </div>
+      {/* 作っている間、作るルームの開始待ちを重ねる。 */}
+      <div id={OPENING_ID} />
     </div>
   );
 }

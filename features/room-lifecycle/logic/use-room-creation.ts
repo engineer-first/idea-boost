@@ -50,6 +50,8 @@ export type RoomCreationControls = {
   reauthentication?: RoomEntryOperation;
   onCancelReauthentication: () => void;
   pending: boolean;
+  /** 新しいルームを作って、その開始待ちへ移る間。前回の続きを開くとき・失敗後のやり直しは含めない。 */
+  opening: boolean;
   onSubmit: (name: string, start?: PendingRoomStart) => void;
   intentName?: string;
   message?: string;
@@ -76,6 +78,21 @@ async function createConnecting(
   }
 }
 
+// 前回の控えを続けず、新しいルームを作るか。一度開いたルームや旧形式の成功控えは持ち越さない。
+function startsNewRoom(
+  intent: RoomCreationIntent | null,
+  attemptedRequestId: string | undefined,
+): boolean {
+  return (
+    !intent ||
+    intent.state === "closed" ||
+    intent.state === "expired" ||
+    (!!intent.roomId &&
+      (!intent.unopened || wasRoomCreationOpened(intent.roomId))) ||
+    (intent.state === "prepared" && attemptedRequestId !== intent.requestId)
+  );
+}
+
 export function useRoomCreation(currentUserId?: string): RoomCreationControls {
   const router = useRouter();
   // 選んだ流れの見本。前のルームからの移動を待って作った場合も、作った部屋へ控える。
@@ -86,6 +103,7 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
     useState<RoomEntryOperation>();
   const [pending, startTransition] = useTransition();
   const [navigating, setNavigating] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [submittedName, setSubmittedName] = useState<string>();
   const [intent, setIntent] = useState<RoomCreationIntent | null>(null);
   const [message, setMessage] = useState<string>();
@@ -105,6 +123,7 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
     setIntent(null);
     setLoadedPrincipal(undefined);
     setNavigating(false);
+    setOpening(false);
     setSubmittedName(undefined);
     setReauthentication(undefined);
     setSwitching(undefined);
@@ -154,11 +173,13 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
     chosenRecipe.current = recipeId;
     setSubmittedName(name);
     setMessage(undefined);
+    setOpening(startsNewRoom(intent, attempted.current));
     startTransition(async () => {
       let next = intent;
       let activeRequestId = intent?.requestId ?? null;
       // 作成と並べて張った接続。移らずに終わったら捨て、張った本人以外に引き継がせない。
       let connectedRoomId: string | undefined;
+      let moved = false;
       async function persist<T>(
         operation: () => Promise<T>,
         fallback: T,
@@ -195,16 +216,9 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
           activeRequestId = next?.requestId ?? null;
           setIntent(next);
         }
-        // 一度開いたルームや旧形式の成功控えは、新しい作成の意図へ持ち越さない。
-        if (
-          next &&
-          (next.state === "closed" ||
-            next.state === "expired" ||
-            (next.roomId &&
-              (!next.unopened || wasRoomCreationOpened(next.roomId))) ||
-            (next.state === "prepared" && attempted.current !== next.requestId))
-        )
-          next = null;
+        if (startsNewRoom(next, attempted.current)) next = null;
+        // ほかのタブの控えを続けると分かったら、行き先が開始待ちとは限らない。
+        else setOpening(false);
         // 終了・期限切れが判明した前回分は選択から外して新規発行する。
         if (next && !next.roomId) {
           const query = await queryRoomCreation(principal, next.requestId);
@@ -406,10 +420,12 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
           departure?.exitedRoomNames,
         );
         router.push(href);
+        moved = true;
         connectedRoomId = undefined;
         navigationTimer.current = setTimeout(() => {
           if (!sameActor()) return;
           setNavigating(false);
+          setOpening(false);
           setMessage(RETRY_MESSAGE);
         }, 15_000);
         notifyRoomCreations(false);
@@ -422,6 +438,7 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
         if (connectedRoomId)
           discardEarlyRoomSockets(roomWebSocketUrl(connectedRoomId));
         submitting.current = false;
+        if (!moved && sameActor()) setOpening(false);
       }
     });
   }
@@ -474,6 +491,7 @@ export function useRoomCreation(currentUserId?: string): RoomCreationControls {
     },
     reauthentication,
     onCancelReauthentication: () => setReauthentication(undefined),
+    opening,
     pending: pending || navigating || loadedPrincipal !== currentUserId,
     onSubmit: handleSubmit,
     intentName: submittedName,

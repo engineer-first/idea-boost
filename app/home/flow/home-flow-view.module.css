@@ -1,4 +1,6 @@
 .page {
+  /* 見本の予告の帯（z-index: 40）を、作成中に重ねる開始待ちより上に出さない。 */
+  isolation: isolate;
   display: flex;
   flex: 1;
   flex-direction: column;

@@ -550,6 +550,74 @@ it("通常の作成中は回復案内を出さず、成功後も移動まで名�
   expect(screen.getByRole("button", { name: "準備中…" })).toBeDisabled();
 });
 
+describe("作成を押した後の開始待ち", () => {
+  const opening = <p>開始待ち</p>;
+
+  it("押したらすぐ開始待ちを出し、移動まで出したままにする", async () => {
+    let issue = (_: unknown) => {};
+    m.issue.mockReturnValue(
+      new Promise((resolve) => {
+        issue = resolve;
+      }),
+    );
+    render(<CreateRoomSection currentUserId={USER} opening={opening} />);
+    expect(screen.queryByText("開始待ち")).not.toBeInTheDocument();
+    await click();
+    expect(screen.getByText("開始待ち")).toBeInTheDocument();
+    expect(m.create).not.toHaveBeenCalled();
+    await act(async () => issue({ ok: true, issued: issueCreationId() }));
+    await waitFor(() => expect(m.push).toHaveBeenCalledOnce());
+    expect(screen.getByText("開始待ち")).toBeInTheDocument();
+  });
+
+  it("置き場所を渡すと、作成の欄の外のその場所に出す", async () => {
+    render(
+      <>
+        <CreateRoomSection
+          currentUserId={USER}
+          opening={opening}
+          openingContainerId="opening-host"
+        />
+        <div id="opening-host" />
+      </>,
+    );
+    await click();
+    expect(document.getElementById("opening-host")).toHaveTextContent(
+      "開始待ち",
+    );
+    await waitFor(() => expect(m.push).toHaveBeenCalledOnce());
+  });
+
+  it("作れなかったら開始待ちを消し、ホームでやり直せる", async () => {
+    m.create.mockResolvedValue({ ok: false, outcome: "unknown", error: "x" });
+    render(<CreateRoomSection currentUserId={USER} opening={opening} />);
+    await click();
+    expect(await screen.findByText(/もう一度お試し/)).toBeInTheDocument();
+    expect(screen.queryByText("開始待ち")).not.toBeInTheDocument();
+  });
+
+  it("前回の続きを開くときは、開始待ちとは限らないので出さない", async () => {
+    m.read.mockResolvedValue({
+      ...intent(),
+      state: "known",
+      roomId: ROOM,
+      unopened: true,
+    });
+    let arrive = (_: unknown) => {};
+    m.returnTo.mockReturnValue(
+      new Promise((resolve) => {
+        arrive = resolve;
+      }),
+    );
+    render(<CreateRoomSection currentUserId={USER} opening={opening} />);
+    await click();
+    await waitFor(() => expect(m.returnTo).toHaveBeenCalled());
+    expect(screen.queryByText("開始待ち")).not.toBeInTheDocument();
+    await act(async () => arrive({ kind: "ready", href: `/rooms/${ROOM}` }));
+    expect(m.push).toHaveBeenCalledOnce();
+  });
+});
+
 it("移動が完了しない場合は保存済みの同じルームへ再試行できる", async () => {
   const { result } = renderHook(() => useRoomCreation(USER));
   await waitFor(() => expect(result.current.pending).toBe(false));
@@ -560,8 +628,10 @@ it("移動が完了しない場合は保存済みの同じルームへ再試行�
     expect(result.current.pending).toBe(true);
     act(() => result.current.onSubmit("別のルーム"));
     expect(m.issue).toHaveBeenCalledOnce();
+    expect(result.current.opening).toBe(true);
     act(() => vi.advanceTimersByTime(15_000));
     expect(result.current.pending).toBe(false);
+    expect(result.current.opening).toBe(false);
     expect(result.current.message).toContain("もう一度");
     await act(async () => result.current.onSubmit(""));
     expect(m.create).toHaveBeenCalledOnce();
