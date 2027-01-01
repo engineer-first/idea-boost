@@ -332,6 +332,33 @@
   "writingInterview": {
     "label": "インタビュー"
   },
+  "writingAid": {
+    "close": "閉じる",
+    "paste": "貼る",
+    "placeholder": "自分の言葉で書く"
+  },
+  "dayReview": {
+    "name": "1日をふり返る",
+    "pickScene": "どの場面で止まった？",
+    "pickEvent": "{scene}に、何かあった？",
+    "cue": "思い出す手がかり：{cue}",
+    "scenes": {
+      "wake": { "name": "起きる", "cue": "目覚まし・天気・布団の中" },
+      "prepare": { "name": "支度", "cue": "服・持ち物・朝ごはん" },
+      "commute": { "name": "通学", "cue": "駅・電車・道の途中" },
+      "morning": { "name": "午前", "cue": "教室・席・先生の話" },
+      "noon": { "name": "昼", "cue": "列・席・お金・だれと食べたか" },
+      "afternoon": { "name": "午後", "cue": "課題・眠気・グループ作業" },
+      "wayHome": { "name": "帰り", "cue": "寄り道・買い物・荷物" },
+      "night": { "name": "夜", "cue": "お風呂・スマホ・明日の準備" }
+    },
+    "events": {
+      "waited": { "name": "待った", "ask": "{scene}、何を待った？" },
+      "wavered": { "name": "迷った", "ask": "{scene}、何と何で迷った？" },
+      "redid": { "name": "やり直した", "ask": "{scene}、何をやり直した？" },
+      "gaveUp": { "name": "あきらめた", "ask": "{scene}、何をあきらめた？" }
+    }
+  },
   "boardHeader": {
     "votingComplete": "投票完了",
     "leaving": "退出中…",

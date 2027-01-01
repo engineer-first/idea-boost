@@ -332,6 +332,54 @@
   "writingInterview": {
     "label": "Interview"
   },
+  "writingAid": {
+    "close": "Close",
+    "paste": "Add note",
+    "placeholder": "Write in your own words"
+  },
+  "dayReview": {
+    "name": "Look back on a day",
+    "pickScene": "Where did you get stuck?",
+    "pickEvent": "{scene}: did anything happen?",
+    "cue": "To jog your memory: {cue}",
+    "scenes": {
+      "wake": { "name": "Waking up", "cue": "alarm, weather, staying in bed" },
+      "prepare": {
+        "name": "Getting ready",
+        "cue": "clothes, things to bring, breakfast"
+      },
+      "commute": {
+        "name": "On the way",
+        "cue": "station, train, along the road"
+      },
+      "morning": { "name": "Morning", "cue": "classroom, seats, the lecture" },
+      "noon": {
+        "name": "Lunch",
+        "cue": "lines, seats, money, who you ate with"
+      },
+      "afternoon": {
+        "name": "Afternoon",
+        "cue": "assignments, sleepiness, group work"
+      },
+      "wayHome": { "name": "Way home", "cue": "detours, shopping, bags" },
+      "night": {
+        "name": "Night",
+        "cue": "bath, phone, getting ready for tomorrow"
+      }
+    },
+    "events": {
+      "waited": { "name": "Waited", "ask": "{scene}: what did you wait for?" },
+      "wavered": {
+        "name": "Couldn't decide",
+        "ask": "{scene}: what were you torn between?"
+      },
+      "redid": { "name": "Redid", "ask": "{scene}: what did you do over?" },
+      "gaveUp": {
+        "name": "Gave up",
+        "ask": "{scene}: what did you give up on?"
+      }
+    }
+  },
   "boardHeader": {
     "votingComplete": "Voting complete",
     "leaving": "Leaving…",
