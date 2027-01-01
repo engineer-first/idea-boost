@@ -18,6 +18,18 @@ const ComposerDraftSchema = z.object({
 type ComposerDraft = z.infer<typeof ComposerDraftSchema>;
 export type ComposerSavedNote = { id: string; content: string };
 
+/** 送った文が付箋になったか。送る前からある、同じ文の付箋は数えない。 */
+export function isComposerNoteSaved(
+  sending: { content: string; knownNoteIds: readonly string[] },
+  ownNotes: readonly ComposerSavedNote[],
+): boolean {
+  return ownNotes.some(
+    ({ id, content }) =>
+      !sending.knownNoteIds.includes(id) &&
+      content.trim() === sending.content.trim(),
+  );
+}
+
 /** 欄に戻す文。付箋になっていた文は除く。違うフェーズの分・読めない記録は消して空にする。 */
 function takeComposerDraft(
   key: string,
@@ -32,13 +44,7 @@ function takeComposerDraft(
     const parsed = ComposerDraftSchema.safeParse(JSON.parse(raw));
     if (!parsed.success || parsed.data.phase !== phase) return "";
     const { sending, text } = parsed.data;
-    const saved =
-      sending === null ||
-      ownNotes.some(
-        ({ id, content }) =>
-          !sending.knownNoteIds.includes(id) &&
-          content.trim() === sending.content.trim(),
-      );
+    const saved = sending === null || isComposerNoteSaved(sending, ownNotes);
     return [saved ? "" : sending.content, text].filter(Boolean).join("\n");
   } catch {
     return "";

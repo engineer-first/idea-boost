@@ -26,6 +26,7 @@ import { buildPhaseStep } from "@/contracts/phase.fixture";
 import type { ServerMessage } from "@/contracts/room-protocol";
 import { ServerMessageSchema } from "@/contracts/room-protocol";
 import { readLastRoom } from "@/lib/room-client/last-room-storage";
+import { roomWritingStorageKey } from "@/lib/room-client/room-writing-storage";
 import { useRoomConnection } from "./use-room-connection";
 
 afterEach(() => vi.restoreAllMocks());
@@ -406,6 +407,8 @@ describe("切断後の完了ルーム復帰", () => {
     );
     const socket = lastSocket();
     const socketCount = FakeWebSocket.instances.length;
+    const draftKey = roomWritingStorageKey("composer:v1", "user", ROOM_ID);
+    sessionStorage.setItem(draftKey, "書きかけ");
     vi.useFakeTimers();
     await act(async () => {
       socket.simulateOpen();
@@ -414,6 +417,7 @@ describe("切断後の完了ルーム復帰", () => {
     expect(navigationMocks.replace).toHaveBeenCalledWith(
       `/completed-rooms/${ROOM_ID}`,
     );
+    expect(sessionStorage.getItem(draftKey)).toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(9000));
     expect(FakeWebSocket.instances).toHaveLength(socketCount);
     expect(fetchMock).toHaveBeenCalledWith(

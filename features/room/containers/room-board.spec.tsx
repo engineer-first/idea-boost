@@ -169,6 +169,7 @@ import {
   buildGroup,
   buildSharingState,
 } from "@/contracts/room-protocol.fixture";
+import { roomWritingStorageKey } from "@/lib/room-client/room-writing-storage";
 import { MIND_MAP_GAP_X } from "../logic/mind-map-layout";
 import { OutcomeExportActions } from "../molecules/outcome-export-actions";
 import { RoomBoard } from "./room-board";
@@ -3677,12 +3678,16 @@ describe("サーバーメッセージ → 画面反映", () => {
     fireEvent.click(screen.getByRole("button", { name: "完了して成果を表示" }));
     expectSent(socket, { type: "outcome:publish" });
     expect(screen.getByTestId("room-board-view-root")).toBeVisible();
+    // 付箋にしなかった書きかけは、完了したら残さない。
+    const draftKey = roomWritingStorageKey("composer:v1", USER_ID, ROOM_ID);
+    sessionStorage.setItem(draftKey, "書きかけ");
     act(() =>
       socket.simulateServerMessage({
         type: "outcome:published",
         published: true,
       }),
     );
+    expect(sessionStorage.getItem(draftKey)).toBeNull();
     await finishDecidedCard();
     expect(
       screen.getByRole("heading", { name: "チームで決めた成果" }),
@@ -5580,6 +5585,61 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
 
     expect(composer).toHaveValue("切れる前から続き");
     expect(socket.sent).toHaveLength(0);
+  });
+
+  describe.each([
+    { board: "フリーボード", phase: { kind: "free" } as const },
+    { board: "個人の書くステップ", phase: buildPhaseStep(1) },
+  ])("送った直後に回線が切れる（$board）", ({ phase }) => {
+    const visibility = phase.kind === "free" ? "shared" : "private";
+    const composer = () => screen.getByRole("textbox", { name: "付箋を書く" });
+    // 送って返事の前に切れ、次の文を書いている間につながり直す。
+    function reconnect(saved: ProtocolNote[], next: string) {
+      const before = protocolNote({ visibility, content: "同じ文" });
+      const { socket } = connectWithSnapshot([before], { phase });
+      fireEvent.change(composer(), { target: { value: "同じ文" } });
+      fireEvent.keyDown(composer(), { key: "Enter" });
+      expect(composer()).toHaveValue("");
+      vi.useFakeTimers();
+      act(() => socket.simulateUnexpectedClose());
+      if (next) fireEvent.change(composer(), { target: { value: next } });
+      act(() => vi.advanceTimersByTime(10_000));
+      const again = FakeWebSocket.instances.at(-1);
+      if (!again || again === socket) throw new Error("つなぎ直していません");
+      act(() => again.simulateOpen());
+      act(() =>
+        again.simulateServerMessage({
+          type: "snapshot",
+          moveProtocolVersion: 1,
+          noteCreateProtocolVersion: 1,
+          phaseRevision: 0,
+          notes: [before, ...saved],
+          members: [],
+          phase,
+          sharing: null,
+          decision: null,
+          outcomePublished: false,
+          carryovers: [],
+          completedVoterIds: [],
+          timer: { status: "idle" },
+          serverNow: Date.now(),
+        }),
+      );
+    }
+    afterEach(() => vi.useRealTimers());
+
+    it("付箋ができていたら、文を欄に戻さない", () => {
+      reconnect(
+        [protocolNote({ id: TARGET_NOTE_ID, visibility, content: "同じ文" })],
+        "",
+      );
+      expect(composer()).toHaveValue("");
+    });
+
+    it("付箋ができていなければ、次に書いている文も送った文も失わない", () => {
+      reconnect([], "次の文");
+      expect(composer()).toHaveValue("同じ文\n次の文");
+    });
   });
 
   it("共有付箋のドラッグ中に切断したらローカルの pointer capture も解除する", () => {
