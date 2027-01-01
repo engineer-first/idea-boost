@@ -146,11 +146,9 @@
   left: calc(70 * var(--u));
 }
 
-/* 動画から来た人の 2 つのボタン。左の列の幅では横に並べると文字が折れるので、縦に並べる */
-@media (min-width: 768px) and (min-aspect-ratio: 1 / 1) {
-  .heroStart > div {
-    grid-template-columns: 1fr;
-  }
+/* 動画から来た人の 2 つのボタン。横に並べると文字が折れる幅があるので、いつも縦に並べる */
+.heroStart > div {
+  grid-template-columns: 1fr;
 }
 /* 横長で小さい画面。文字の下限の大きさに合わせ、付箋と重ならない所まで寄せる */
 @media (max-width: 960px), (max-height: 560px) {
@@ -747,6 +745,12 @@
   /* 幅が狭いと付箋に重なるので出さない。今いる所は上の帯で分かる */
   .track[data-stage="on"] .dots {
     display: none;
+  }
+}
+/* 横向きのスマホ。高さに合わせると小さくなりすぎるので、縦向きと同じ大きさで続けて読ませる */
+@media (max-width: 767px) and (max-height: 559px) {
+  .hero {
+    --u: min(1vw, 3.9px);
   }
 }
 @media (min-width: 600px) and (max-aspect-ratio: 1 / 1) {
