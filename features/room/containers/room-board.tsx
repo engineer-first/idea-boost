@@ -3448,7 +3448,6 @@ export function RoomBoard({
               interactions={boardInteractions}
               help={help}
               remoteCursorStore={cursorPresence.remoteCursorStore}
-              presenterView={remotePresenterView}
               isFollowingPresenterView={
                 isFollowingPresenterView &&
                 displayPresenterId !== null &&
@@ -3468,12 +3467,6 @@ export function RoomBoard({
               presenterViewColor={displayPresenter?.color ?? null}
               onFollowPresenterView={() => setIsFollowingPresenterView(true)}
               onUnfollowPresenterView={() => setIsFollowingPresenterView(false)}
-              onPresenterViewChange={
-                isCurrentUserPresenter
-                  ? presenterViewPresence.updateView
-                  : undefined
-              }
-              onManualPanStart={() => setIsFollowingPresenterView(false)}
               noteSearch={{
                 open: noteSearchOpen,
                 onOpenChange: setNoteSearchOpen,

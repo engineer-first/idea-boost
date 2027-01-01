@@ -55,7 +55,6 @@ import {
 import type {
   Carryover,
   NoteColor,
-  PresenterView,
   SharingState,
 } from "@/contracts/room-protocol";
 import {
@@ -139,7 +138,6 @@ import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
 import { useOwnTurnAlert } from "../logic/use-own-turn-alert";
 import { usePhaseTransition } from "../logic/use-phase-transition";
-import type { RemotePresenterView } from "../logic/use-presenter-view";
 import { useReleaseWait } from "../logic/use-release-wait";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
@@ -323,12 +321,9 @@ export type RoomBoardViewProps = {
   /** stories・テスト用。実際の画面は remoteCursorStore から読む。 */
   remoteCursors?: RenderedRemoteCursorPresence[];
   remoteCursorStore?: RemoteCursorStore;
-  presenterView?: RemotePresenterView | null;
   isFollowingPresenterView?: boolean;
   canFollowPresenterView?: boolean;
   onFollowPresenterView?: () => void;
-  onPresenterViewChange?: (view: PresenterView) => void;
-  onManualPanStart?: () => void;
   sessionKind?: "guest" | "account";
   signOutAction?: () => Promise<void>;
   // ボード上に掲示する、フェーズ1から持ち越された決定課題の本文。
@@ -575,9 +570,6 @@ export function RoomBoardView({
   presenterViewColor = null,
   onFollowPresenterView,
   onUnfollowPresenterView,
-  presenterView,
-  onPresenterViewChange,
-  onManualPanStart,
   signOutAction,
   sessionKind,
   hmwDecidedIssue,
@@ -3770,9 +3762,6 @@ export function RoomBoardView({
                   presenterViewName={presenterViewName}
                   presenterViewColor={presenterViewColor}
                   voteTargetNoteId={voteTargetNoteId}
-                  presenterView={presenterView}
-                  onPresenterViewChange={onPresenterViewChange}
-                  onManualPanStart={onManualPanStart}
                 />
               </PhaseTransitionStage>
               {isHmwWriting ? (
