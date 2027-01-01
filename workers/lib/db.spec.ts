@@ -47,6 +47,11 @@ function fakeD1(script: {
         },
       };
     },
+    async batch(statements: { run(): Promise<unknown> }[]) {
+      const results: unknown[] = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
+    },
   } as unknown as D1Database;
 }
 
@@ -142,6 +147,41 @@ describe("upsertUserFromAssertion（本人は Google の識別子で決める）
     expect(await emailOf(previousId)).toBeNull();
   });
 
+  it.each([
+    "はじめて入る人",
+    "前から使っている人",
+    "Google の識別子がまだない人",
+  ])(
+    "%sのメールが、前の持ち主と大文字と小文字だけ違っても、前の人からメールと運営の権限を外す",
+    async (who) => {
+      const { db, login, emailOf } = await setup();
+      const name = crypto.randomUUID();
+      const previousId = await login(google(`Person-${name}@example.test`));
+      await db
+        .prepare(
+          "INSERT INTO user_permissions(user_id,permission) VALUES(?,'shared_outcomes:read')",
+        )
+        .bind(previousId)
+        .run();
+      const person = google();
+      const email = `person-${name}@example.test`;
+      if (who === "前から使っている人") await login(person);
+      if (who === "Google の識別子がまだない人")
+        await db
+          .prepare("INSERT INTO users(id,email) VALUES(?,?)")
+          .bind(crypto.randomUUID(), email)
+          .run();
+      const id = await login({ ...person, email });
+      expect(await emailOf(id)).toBe(email);
+      expect(await emailOf(previousId)).toBeNull();
+      const permissions = await db
+        .prepare("SELECT 1 FROM user_permissions WHERE user_id IN (?,?)")
+        .bind(id, previousId)
+        .all();
+      expect(permissions.results).toEqual([]);
+    },
+  );
+
   it("メールが変わった人のログインが重なっても、本人の運営の権限は残る", async () => {
     const { db, login } = await setup();
     const person = google();
@@ -195,5 +235,29 @@ describe("ゲスト行へのGoogle連携", () => {
     const email = `${crypto.randomUUID()}@example.test`;
     await linkGoogleToGuest(env.DB, { userId, googleSub, email });
     expect(await read()).toEqual({ ...before, google_sub: googleSub, email });
+  });
+
+  it("ほかの利用者のメールと大文字と小文字だけ違うときも、使われているとして連携しない", async () => {
+    const { env } = await import("cloudflare:workers");
+    const { linkGoogleToGuest } = await import("./db");
+    const name = crypto.randomUUID();
+    await upsertUserFromAssertion(env.DB, {
+      ...GOOGLE_ASSERTION,
+      googleSub: `google-${crypto.randomUUID()}`,
+      email: `Person-${name}@example.test`,
+    });
+    const userId = crypto.randomUUID();
+    await upsertUserFromAssertion(env.DB, {
+      kind: "guest",
+      userId,
+      displayName: "自分で選んだ名前",
+    });
+    expect(
+      await linkGoogleToGuest(env.DB, {
+        userId,
+        googleSub: `google-${crypto.randomUUID()}`,
+        email: `person-${name}@example.test`,
+      }),
+    ).toEqual({ ok: false, reason: "google_account_in_use" });
   });
 });
