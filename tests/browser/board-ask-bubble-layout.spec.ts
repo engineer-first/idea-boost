@@ -1,6 +1,7 @@
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { boxOf } from "./geometry";
+import { drawnWithFonts } from "./story";
 
 // 「AI に頼む」欄で一度送ると「自分の Claude で実行」が増える。文言の長さが違っても、
 // 操作は欄の枠の中に収まる（はみ出すと右下の地図の下に隠れて押せなくなる）。
@@ -31,8 +32,8 @@ describe.each([
     await page.goto(
       `${origin}/iframe.html?id=room-boardaskbubble--${story}&viewMode=story`,
     );
-    await page.evaluate(() => document.fonts.ready);
     const bubble = page.getByTestId("board-ask-bubble");
+    await drawnWithFonts(bubble);
     const frame = await boxOf(bubble);
     const controls = bubble.locator("form").locator("button, a");
     expect(await controls.count()).toBe(3);
@@ -55,9 +56,8 @@ test("選んだまま続けて置いたカードに、「AI に頼む」吹き�
   await page.goto(
     `${origin}/iframe.html?id=room-roomboardview--free-board-continuation-ask-placed&viewMode=story`,
   );
-  await page.evaluate(() => document.fonts.ready);
   const cards = page.getByTestId("ask-placed-card");
-  await cards.first().waitFor();
+  await drawnWithFonts(cards.first());
   expect(await cards.count()).toBe(2);
   const bubble = page.getByTestId("board-ask-bubble");
   for (const card of await cards.all())
@@ -88,8 +88,8 @@ test.each([640, 700, 744])(
     await page.goto(
       `${origin}/iframe.html?id=room-roomboardview--free-board-continuation-ask&viewMode=story`,
     );
-    await page.evaluate(() => document.fonts.ready);
     const bubble = page.getByTestId("board-ask-bubble");
+    await drawnWithFonts(bubble);
     const frame = await boxOf(bubble);
     expect(frame.width).toBeGreaterThanOrEqual(280);
     for (const control of await bubble.locator("button, textarea").all()) {

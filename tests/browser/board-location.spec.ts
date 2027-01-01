@@ -8,6 +8,7 @@ import {
   expect,
   test,
 } from "vitest";
+import { drawnWithFonts } from "./story";
 import { checksWidth, sizes, widths } from "./viewports";
 
 const origin = process.env.STORYBOOK_TEST_URL ?? "http://127.0.0.1:6006";
@@ -466,7 +467,6 @@ test.each(sizes([1280, 800], [768, 1024], [390, 844]))(
     await page.goto(
       `${origin}/iframe.html?id=room-roomboardlayout--phase-1-step-3&viewMode=story`,
     );
-    await page.evaluate(() => document.fonts.ready);
     const restart = page
       .getByTestId(
         width >= 900 || width < 640
@@ -474,7 +474,7 @@ test.each(sizes([1280, 800], [768, 1024], [390, 844]))(
           : "board-location-restart",
       )
       .first();
-    await restart.waitFor();
+    await drawnWithFonts(restart);
     const colors = () =>
       restart.evaluate((el) => {
         const style = getComputedStyle(el);

@@ -1,6 +1,7 @@
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { boxOf, overlaps } from "./geometry";
+import { drawnWithFonts } from "./story";
 
 // 続きのキャンバスの右下の地図（盤面を動かす操作をまとめた所）は、どの PC・iPad 幅でも画面に収まり、
 // 左下の道具・下の中央のふきだしの入力欄・右の欄と重ならない。左下にズームの列は出さない。
@@ -27,7 +28,7 @@ async function open(story: string, width: number, height: number) {
   await page.goto(
     `${origin}/iframe.html?id=room-roomboardview--${story}&viewMode=story`,
   );
-  await page.evaluate(() => document.fonts.ready);
+  await drawnWithFonts(page.getByTestId("board-minimap"));
 }
 
 async function checkMap(width: number, height: number) {

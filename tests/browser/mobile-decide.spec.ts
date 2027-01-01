@@ -9,6 +9,7 @@ import {
   expect,
   test,
 } from "vitest";
+import { drawnWithFonts } from "./story";
 import { includeMobile } from "./viewports";
 
 // スマホ縦の決定ステップ（案 B）。PC と同じく、候補を 1 回タップすると決まり、
@@ -48,8 +49,7 @@ describe.skipIf(!includeMobile).each([
     await page.goto(
       `${origin}/iframe.html?id=room-roomboardview--decide-on-phone&viewMode=story`,
     );
-    await page.evaluate(() => document.fonts.ready);
-    await page.locator("[data-adopt-mode]").waitFor();
+    await drawnWithFonts(page.locator("[data-adopt-mode]"));
     // 画面の中で、ほかの部品に隠れていない候補を、除く 1 枚以外から探す。
     const visibleTarget = (skip: string) =>
       page.evaluate((skip) => {
