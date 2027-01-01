@@ -76,4 +76,8 @@ it("load の前にログインして afterLoad でなくなったら、load を�
   expect(fontVariable()).toBeUndefined();
   rerender(<FullNotoFont afterLoad={false} />);
   expect(fontVariable()).toContain("--font-noto-sans-jp");
+
+  // 読み直さずにログアウトしても、読んだフォントを外さない。
+  rerender(<FullNotoFont afterLoad />);
+  expect(fontVariable()).toContain("--font-noto-sans-jp");
 });

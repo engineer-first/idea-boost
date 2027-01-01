@@ -84,7 +84,7 @@ export default async function RootLayout({
           <script>{FONTS_AFTER_LOAD_SCRIPT}</script>
           {/* JavaScript が動かない端末では、最初から Noto を使う。 */}
           <noscript>
-            <style>{`:root.${FONTS_DEFERRED_CLASS}{--font-body:var(--font-noto-sans-jp-site),var(--font-noto-sans-jp,ui-sans-serif,system-ui,sans-serif)}`}</style>
+            <style>{`:root.${FONTS_DEFERRED_CLASS}{--font-body:var(--font-noto-sans-jp-site),var(--font-noto-sans-jp,"IB Noto Sans JP Fallback",ui-sans-serif,system-ui,sans-serif)}`}</style>
           </noscript>
         </head>
       ) : null}

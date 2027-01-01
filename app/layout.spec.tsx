@@ -166,7 +166,7 @@ it("公開ページを未ログインで開くと、Noto は読み込みが終�
   expect(script).toContain("load");
 });
 
-it("公開ページでない画面は、最初から Noto を使う", async () => {
+it("公開ページでない画面は、最初から文言用の Noto を使う", async () => {
   const { default: RootLayout } = await import("./layout");
   const markup = renderToStaticMarkup(
     await RootLayout({ children: <main>本文</main> }),
