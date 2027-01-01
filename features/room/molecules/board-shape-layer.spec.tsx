@@ -9,7 +9,8 @@ import {
   buildLineShape,
   buildTextShape,
 } from "@/contracts/board-shape.fixture";
-import { BoardShapeLayer, type BoardTextEditing } from "./board-shape-layer";
+import type { BoardTextEditing } from "../logic/use-board-shape-tools";
+import { BoardShapeLayer } from "./board-shape-layer";
 
 const box = buildBoxShape({ x: 100, y: 50, z: 1 });
 const arrow = buildLineShape({ x1: 0, y1: 300, x2: 200, y2: 300, z: 2 });
