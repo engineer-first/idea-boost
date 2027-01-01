@@ -1,5 +1,0 @@
-blank_issues_enabled: true
-contact_links:
-  - name: Issue記述ルール
-    url: https://github.com/engineer-first/idea-boost/blob/develop/docs/team/issue-writing.md
-    about: 誰が・どの場面で・何に困っているかを短く
