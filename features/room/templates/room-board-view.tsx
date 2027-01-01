@@ -43,7 +43,6 @@ import { canCommentAt } from "@/contracts/note-comment";
 import type { NoteStyle } from "@/contracts/note-style";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
-  isGroupingStep,
   isIdeaMappingStep,
   isPersonalWritingStep,
   isPhaseStep,
@@ -89,10 +88,7 @@ import {
 } from "../logic/advance-notice";
 import { boardCompletionOf } from "../logic/board-completion";
 import { getBoardFitInsets } from "../logic/board-fit-insets";
-import {
-  canRewriteBoardNote,
-  getBoardPermissions,
-} from "../logic/board-permissions";
+import { getBoardPermissions } from "../logic/board-permissions";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
 import type { BranchToolAction } from "../logic/free-board-branches";
@@ -101,10 +97,6 @@ import {
   type FreeBoardToolOffer,
   useFreeBoardToolOffer,
 } from "../logic/free-board-tool-offer";
-import {
-  findGroupMovePosition,
-  getGroupMoveTargets,
-} from "../logic/group-move";
 import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
 import {
   getIdeaMapWorldLayout,
@@ -137,6 +129,7 @@ import { useCharacterHint } from "../logic/use-character-hint";
 import { useDecisionSmile } from "../logic/use-decision-smile";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
+import { useNoteLongPress } from "../logic/use-note-long-press";
 import { useOwnTurnAlert } from "../logic/use-own-turn-alert";
 import { usePhaseTransition } from "../logic/use-phase-transition";
 import { useReleaseWait } from "../logic/use-release-wait";
@@ -144,6 +137,7 @@ import type { RoomBoardInteractions } from "../logic/use-room-board-interactions
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
+import { useSelectedNoteSheet } from "../logic/use-selected-note-sheet";
 import { useSharingGuideWait } from "../logic/use-sharing-guide-wait";
 import { useTimerAlert } from "../logic/use-timer-alert";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
@@ -209,10 +203,6 @@ import { RoomBoardHeader } from "../organisms/room-board-header";
 // 何も外していないときの値。毎回新しい配列を作らず、配る先の再描画を増やさない。
 const NO_SKIPPED_STEPS: SkippedSteps = [];
 const NO_GROUPS: PersistentGroup[] = [];
-
-// スマホ縦の付箋の長押し（案 B）。これだけ押し続け、指がこれより動かなければ長押しにする。
-const LONG_PRESS_MS = 500;
-const LONG_PRESS_SLOP = 8;
 
 export type RoomBoardViewProps = {
   /** 付箋の検索。盤面を動かす操作は interactions から足す。 */
@@ -1068,154 +1058,26 @@ export function RoomBoardView({
       ?.querySelector<HTMLElement>('[data-testid="board-hint-button"]')
       ?.focus();
   }, [isHelpOpen, isPhoneBoard, interactions.boardRootRef]);
-  // スマホ縦で、指で引いて動かした付箋。動かした後も選んだままだが、シートは出さず盤面を隠さない。
-  // 改めてタップしたら出す。
-  const [draggedNoteId, setDraggedNoteId] = useState<string | null>(null);
-  if (draggedNoteId !== null && draggedNoteId !== selectedNoteId)
-    setDraggedNoteId(null);
-  // スマホ縦で共有の付箋を 1 枚タップで選ぶと、下のシートにその付箋でできる操作を出す（C1）。
-  // 盤面の倍率では小さくて書きにくいので、「直す」はキーボードの上の大きなカードで直す。
-  // 操作が 1 つも無いステップ（投票・決定・結果）では、選んでもシートを出さない。
-  const selectedSharedNote =
-    isPhoneBoard &&
-    !isAdoptMode &&
-    !isVoting &&
-    selectedNoteId !== null &&
-    selectedNoteId !== draggedNoteId
-      ? (confirmedNotes.find(
-          (note) =>
-            note.id === selectedNoteId &&
-            note.visibility === "shared" &&
-            !note.excluded,
-        ) ?? null)
-      : null;
-  const canEditSelectedNote =
-    selectedSharedNote !== null &&
-    !boardInteractionBlocked &&
-    permissions.canEditNote &&
-    canRewriteBoardNote(phase, selectedSharedNote, currentUserId, {
-      voting: isFreeVoting,
-      decidedNoteId: decision?.noteId,
-    }) &&
-    !outcomePublished;
-  const [editCardNoteId, setEditCardNoteId] = useState<string | null>(null);
-  const editCardNote =
-    canEditSelectedNote && editCardNoteId === selectedSharedNote?.id
-      ? selectedSharedNote
-      : null;
-  if (editCardNoteId !== null && editCardNote === null) setEditCardNoteId(null);
-
-  // スマホ縦の 2 軸マップでは、マップ全体を入れると付箋が小さく、指で狙って運びにくい。
-  // 付箋を選んでからマップの置きたい所をタップすると、そこを中心に置く（E1）。
-  // マイ付箋（3-2 の自分の番）は出し、共有付箋はドラッグと同じ移動の経路で動かす。
-  // 置く付箋は、今選んでいる付箋。マップの背景を押すと離したときに選択が外れるので、
-  // 押した時点で選んでいた付箋を押下と一緒に覚えておく。選択を外した後は置かない。
-  const usesPhoneMapPlacement =
-    isPhoneBoard &&
-    isIdeaMapViewportStep(phase) &&
-    !isVoting &&
-    !isResultStep(phase) &&
-    !isAdoptMode &&
-    !boardInteractionBlocked &&
-    !outcomePublished &&
-    connectionStatus === "open";
-  const canPublishPrivateNoteOnMap = canPublishNoteInTurn(
+  // スマホ縦で、付箋をタップで選ぶと出すシートと、長押しで出すシート。
+  const noteSheet = useSelectedNoteSheet({
+    isPhoneBoard,
     phase,
-    sharing,
+    notes: confirmedNotes,
+    groups,
+    selectedNoteId,
+    onSelect: setSelectedNoteId,
+    permissions,
+    modeActive: isAdoptMode || isVoting,
+    blocked: boardInteractionBlocked,
+    connected: connectionStatus === "open",
+    outcomePublished,
+    freeVoting: isFreeVoting,
+    decidedNoteId,
     currentUserId,
-  );
-  const findMapPlacementNote = (noteId: string | null) => {
-    // 引いて動かした付箋は、置き先の案内（シート）を出していないので、背景のタップで動かさない。
-    if (!usesPhoneMapPlacement || noteId === null || noteId === draggedNoteId)
-      return null;
-    const privateNote = canPublishPrivateNoteOnMap
-      ? interactions.privateNotes.find((note) => note.id === noteId)
-      : undefined;
-    if (privateNote) return privateNote;
-    return permissions.canMoveNote
-      ? (confirmedNotes.find(
-          (note) =>
-            note.id === noteId &&
-            note.visibility === "shared" &&
-            !note.excluded,
-        ) ?? null)
-      : null;
-  };
-  const mapPlacementSharedNote = (() => {
-    const note = findMapPlacementNote(selectedNoteId);
-    return note?.visibility === "shared" ? note : null;
-  })();
-  // 指で押した背景はカメラがパンの開始として扱い、クリックを抑える。押した位置を覚えておき、
-  // 動かさずに離したタップだけを置き先にする。
-  const mapPlacementPressRef = useRef<{
-    x: number;
-    y: number;
-    noteId: string | null;
-  } | null>(null);
-  const closeMapPlacement = () => setSelectedNoteId(null);
-  // スマホ縦の整理のステップでは、選んだ付箋をグループの一覧から選んで、そのグループの隣へ動かす（D1）。
-  // 動かす処理はドラッグと同じ移動の経路を使う。
-  const groupMoveNote =
-    isPhoneBoard &&
-    isGroupingStep(phase) &&
-    permissions.canMoveNote &&
-    !boardInteractionBlocked &&
-    !outcomePublished &&
-    // 移動を元に戻している間は動かせないので、一覧を出さない。
-    !moveHistory?.pending &&
-    connectionStatus === "open"
-      ? selectedSharedNote
-      : null;
-  const groupMoveTargets =
-    groupMoveNote !== null
-      ? getGroupMoveTargets(groupMoveNote.id, confirmedNotes, groups)
-      : [];
-  // 動かした後も選んだままにし、どこへ動かしたか（置けなかったか）をシートで知らせる。
-  // 行き先が画面の外でも、動いたことが分かる。
-  const [groupMoveResult, setGroupMoveResult] = useState<{
-    noteId: string;
-    result: { kind: "moved"; name: string } | { kind: "failed" };
-  } | null>(null);
-  // 選択を外したり別の付箋を選んだりしたら、前の結果は出さない。
-  if (groupMoveResult !== null && groupMoveResult.noteId !== selectedNoteId)
-    setGroupMoveResult(null);
-  const moveSelectedNoteToGroup = (noteId: string, groupId: string) => {
-    const target = groupMoveTargets.find((group) => group.id === groupId);
-    if (!target) return;
-    const position = findGroupMovePosition(
-      noteId,
-      confirmedNotes,
-      target.memberIds,
-    );
-    if (!position) {
-      setGroupMoveResult({ noteId, result: { kind: "failed" } });
-      return;
-    }
-    if (interactions.onNoteMoveTo?.(noteId, position.x, position.y))
-      setGroupMoveResult({
-        noteId,
-        result: { kind: "moved", name: target.name },
-      });
-  };
-  // 選んだ付箋のシートは、直せるとき（C1）か、マップの置き先を選ぶとき（E1）か、
-  // グループへ移動できるとき（D1）に出す。
-  const selectedNoteSheet =
-    editCardNote !== null
-      ? null
-      : canEditSelectedNote
-        ? selectedSharedNote
-        : (mapPlacementSharedNote ??
-          (groupMoveTargets.length > 0 ? groupMoveNote : null));
-
-  // スマホ縦は、付箋を長押しすると除外（決定のステップ）とコメントのシートを出す（案 B）。
-  // 短いタップは今までどおり（決定のステップでは決める）。
-  const [longPressNoteId, setLongPressNoteId] = useState<string | null>(null);
-  const longPressRef = useRef<{
-    pointerId: number;
-    x: number;
-    y: number;
-    timer: ReturnType<typeof setTimeout>;
-  } | null>(null);
+    sharing,
+    movePending: moveHistory?.pending === true,
+    interactions,
+  });
   const canExcludeOnLongPress =
     phase.kind === "step" &&
     isResultStep(phase) &&
@@ -1223,24 +1085,18 @@ export function RoomBoardView({
     decision === null &&
     !boardInteractionBlocked &&
     connectionStatus === "open";
-  const longPressNote =
-    isPhoneBoard && longPressNoteId !== null
-      ? (confirmedNotes.find(
-          (note) => note.id === longPressNoteId && note.visibility === "shared",
-        ) ?? null)
-      : null;
-  if (longPressNoteId !== null && longPressNote === null)
-    setLongPressNoteId(null);
-  const clearLongPress = () => {
-    if (longPressRef.current) clearTimeout(longPressRef.current.timer);
-    longPressRef.current = null;
-  };
-  useEffect(
-    () => () => {
-      if (longPressRef.current) clearTimeout(longPressRef.current.timer);
+  const { note: longPressNote, ...longPress } = useNoteLongPress({
+    isPhoneBoard,
+    enabled: commentsEnabled || canExcludeOnLongPress,
+    notes: confirmedNotes,
+    boardScrollerRef: interactions.boardScrollerRef,
+    onLongPress: (pointerId) => {
+      cancelRootPress();
+      cancelledRootPointerRef.current = pointerId;
+      interactions.cancelCurrentNoteDrag(false);
+      setSelectedNoteId(null);
     },
-    [],
-  );
+  });
 
   const cancelVoteDrag = useCallback((): boolean => {
     const current = voteStickerDragRef.current;
@@ -1637,15 +1493,15 @@ export function RoomBoardView({
     setOpenComment(null);
   // スマホ縦のシートは外を押しても閉じない。付箋を選ぶ・候補を押すなどでほかのシートが開いたら、
   // コメントのシートを閉じて重ねない（開くときは逆に、ほかのシートを閉じてから開く）。
-  if (isPhoneBoard && openComment !== null && selectedNoteSheet !== null)
+  if (isPhoneBoard && openComment !== null && noteSheet.sheetNote !== null)
     setOpenComment(null);
   // 検索の欄もシートと同じ画面の下に出るので、シートが開いたら閉じる。
   const closesNoteSearch =
     isPhoneBoard &&
     noteSearch?.open === true &&
     (openCommentNote !== null ||
-      selectedNoteSheet !== null ||
-      editCardNote !== null);
+      noteSheet.sheetNote !== null ||
+      noteSheet.editNote !== null);
   const closeNoteSearch = useEffectEvent(() => noteSearch?.onOpenChange(false));
   useEffect(() => {
     if (closesNoteSearch) closeNoteSearch();
@@ -2483,40 +2339,15 @@ export function RoomBoardView({
       );
     const suppressedPan = interactions.consumePanClick?.() ?? false;
     // スマホ縦の 2 軸マップで付箋を選んでいれば、マップの背景のタップをその付箋の置き先にする（E1）。
-    // ほかの付箋のタップは、今までどおりその付箋を選ぶ。指のタップはパンの開始としてクリックを
-    // 抑えられるので、押した位置から動かさずに離したかで見分ける。
-    const placementPress = mapPlacementPressRef.current;
-    mapPlacementPressRef.current = null;
-    const mapPlacementNote = findMapPlacementNote(
-      selectedNoteId ?? placementPress?.noteId ?? null,
-    );
+    // 指のタップはパンの開始としてクリックを抑えられるので、押した位置から動かさずに離したかで見分ける。
     if (
-      mapPlacementNote !== null &&
-      targetElement &&
-      ideaMapPlaneRef.current?.contains(targetElement) &&
-      !targetElement.closest("[data-note-id]") &&
-      interactionTool !== "hand" &&
-      !interactions.isNoteDragging &&
-      !suppressCanvasClickRef.current &&
-      (!suppressedPan ||
-        (placementPress !== null &&
-          Math.hypot(
-            event.clientX - placementPress.x,
-            event.clientY - placementPress.y,
-          ) < DRAG_THRESHOLD_PX))
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      const placed =
-        interactions.onNotePlaceOnMap?.(
-          mapPlacementNote.id,
-          event.clientX,
-          event.clientY,
-        ) ?? false;
-      // 置けなかったとき（元に戻すの応答待ちなど）は、選んだままにしてもう一度置けるようにする。
-      setSelectedNoteId(placed ? null : mapPlacementNote.id);
+      noteSheet.placeByTap(event, targetElement, {
+        suppressed:
+          interactionTool === "hand" || suppressCanvasClickRef.current,
+        panned: suppressedPan,
+      })
+    )
       return;
-    }
     const nativeCanvasActivation =
       targetElement?.closest("button, summary") &&
       targetElement.dataset.canvasNoteSurface !== "true";
@@ -2737,12 +2568,14 @@ export function RoomBoardView({
     hmwHintShown: hmwHintNudge.hasBeenShown,
   });
 
+  const { editNote } = noteSheet;
+
   const handleNoteSelect = (
     noteId: string | null,
     options: CanvasSelectionOptions = {},
   ) => {
     if (isAdoptMode && interactionTool === "select") return;
-    setDraggedNoteId(null);
+    noteSheet.clearDragged();
     setSelectedNoteId(noteId, options);
     const isSharedNote =
       noteId !== null &&
@@ -2853,53 +2686,10 @@ export function RoomBoardView({
               }`}
               onPointerDownCapture={(event) => {
                 lastPointerTypeRef.current = event.pointerType;
-                clearLongPress();
-                const pressedNoteId =
-                  isPhoneBoard &&
-                  event.pointerType === "touch" &&
-                  event.isPrimary !== false &&
-                  (commentsEnabled || canExcludeOnLongPress) &&
-                  event.target instanceof Element &&
-                  boardScrollerRef.current?.contains(event.target)
-                    ? (event.target.closest<HTMLElement>("[data-board-note-id]")
-                        ?.dataset.boardNoteId ?? null)
-                    : null;
-                if (
-                  pressedNoteId !== null &&
-                  confirmedNotes.some(
-                    (note) =>
-                      note.id === pressedNoteId && note.visibility === "shared",
-                  )
-                ) {
-                  const pointerId = event.pointerId;
-                  longPressRef.current = {
-                    pointerId,
-                    x: event.clientX,
-                    y: event.clientY,
-                    timer: setTimeout(() => {
-                      longPressRef.current = null;
-                      // 押していた付箋のタップ（決める・選ぶ）とドラッグにしない。
-                      cancelRootPress();
-                      cancelledRootPointerRef.current = pointerId;
-                      interactions.cancelCurrentNoteDrag(false);
-                      setSelectedNoteId(null);
-                      setLongPressNoteId(pressedNoteId);
-                    }, LONG_PRESS_MS),
-                  };
-                }
+                longPress.onPointerDown(event);
                 // 次の押下が届いたら、待っていた離す合図はもう届かない。
                 releaseWait.giveUpNow();
-                // 2 本目の指（ピンチなど）の押下では、1 本目の押下を上書きしない。
-                if (event.isPrimary !== false)
-                  mapPlacementPressRef.current =
-                    event.target instanceof Node &&
-                    ideaMapPlaneRef.current?.contains(event.target)
-                      ? {
-                          x: event.clientX,
-                          y: event.clientY,
-                          noteId: selectedNoteId,
-                        }
-                      : null;
+                noteSheet.onPointerDown(event);
                 const element =
                   event.target instanceof Element ? event.target : null;
                 const target =
@@ -2991,13 +2781,7 @@ export function RoomBoardView({
                 };
               }}
               onPointerMoveCapture={(event) => {
-                const press = longPressRef.current;
-                if (
-                  press?.pointerId === event.pointerId &&
-                  Math.hypot(event.clientX - press.x, event.clientY - press.y) >
-                    LONG_PRESS_SLOP
-                )
-                  clearLongPress();
+                longPress.onPointerMove(event);
                 if (
                   event.buttons !== 0 &&
                   (cancelledRootPointerRef.current === event.pointerId ||
@@ -3006,8 +2790,7 @@ export function RoomBoardView({
                   event.stopPropagation();
               }}
               onPointerUpCapture={(event) => {
-                if (longPressRef.current?.pointerId === event.pointerId)
-                  clearLongPress();
+                longPress.onPointerEnd(event);
                 if (
                   cancelledRootPointerRef.current === event.pointerId ||
                   rejectedVotePointersRef.current.has(event.pointerId)
@@ -3700,7 +3483,7 @@ export function RoomBoardView({
                       voteStickerDragRef.current !== null
                     )
                       return;
-                    if (isPhoneBoard) setDraggedNoteId(noteId);
+                    noteSheet.markDragged(noteId);
                     const ids = selection.selectionRef.current;
                     if (ids.length > 1 && ids.includes(noteId)) {
                       interactions.onSharedNotesDragIntent(
@@ -3740,7 +3523,7 @@ export function RoomBoardView({
                   onPrivateNoteDelete={onPrivateNoteDelete}
                   onPrivateNoteDragStart={(...args) => {
                     // マイ付箋も、指で引いて出した後にシートで盤面を隠さない。
-                    if (isPhoneBoard) setDraggedNoteId(args[0]);
+                    noteSheet.markDragged(args[0]);
                     handlePrivateDragStart(...args);
                   }}
                   onPrivateNotePublishToView={
@@ -3964,7 +3747,7 @@ export function RoomBoardView({
                   onComment={
                     commentsEnabled && !longPressNote.excluded
                       ? () => {
-                          setLongPressNoteId(null);
+                          longPress.close();
                           openNoteComment(longPressNote.id, true);
                         }
                       : undefined
@@ -3972,7 +3755,7 @@ export function RoomBoardView({
                   onToggleExclude={
                     canExcludeOnLongPress
                       ? () => {
-                          setLongPressNoteId(null);
+                          longPress.close();
                           if (longPressNote.excluded)
                             onNoteRestore(longPressNote.id);
                           else onNoteExclude(longPressNote.id);
@@ -3980,56 +3763,18 @@ export function RoomBoardView({
                       : undefined
                   }
                   excluded={longPressNote.excluded === true}
-                  onClose={() => setLongPressNoteId(null)}
+                  onClose={() => longPress.close()}
                 />
-              ) : selectedNoteSheet !== null ? (
+              ) : noteSheet.sheetNote !== null ? (
                 <SelectedNoteSheet
-                  key={selectedNoteSheet.id}
+                  key={noteSheet.sheetNote.id}
                   note={{
-                    color: selectedNoteSheet.color,
+                    color: noteSheet.sheetNote.color,
                     content:
-                      draftValue?.(selectedNoteSheet.id) ??
-                      selectedNoteSheet.content,
+                      draftValue?.(noteSheet.sheetNote.id) ??
+                      noteSheet.sheetNote.content,
                   }}
-                  onEdit={
-                    canEditSelectedNote
-                      ? () => setEditCardNoteId(selectedNoteSheet.id)
-                      : undefined
-                  }
-                  placingOnMap={
-                    mapPlacementSharedNote?.id === selectedNoteSheet.id
-                  }
-                  groupTargets={
-                    groupMoveNote?.id === selectedNoteSheet.id
-                      ? groupMoveTargets
-                      : undefined
-                  }
-                  groupMoveResult={
-                    groupMoveResult?.noteId === selectedNoteSheet.id
-                      ? groupMoveResult.result
-                      : undefined
-                  }
-                  onMoveToGroup={
-                    groupMoveNote?.id === selectedNoteSheet.id
-                      ? (groupId) =>
-                          moveSelectedNoteToGroup(selectedNoteSheet.id, groupId)
-                      : undefined
-                  }
-                  onClose={closeMapPlacement}
-                  // 大きなカードで直した後は開く前の場所が消えているので、選んだ付箋へ戻す。
-                  returnFocusTo={() =>
-                    Array.from(
-                      boardRootRef.current?.querySelectorAll<HTMLElement>(
-                        "[data-testid='note-card'][data-note-id]",
-                      ) ?? [],
-                    )
-                      .find(
-                        (card) => card.dataset.noteId === selectedNoteSheet.id,
-                      )
-                      ?.querySelector<HTMLElement>(
-                        "[data-canvas-note-surface]",
-                      ) ?? null
-                  }
+                  {...noteSheet.sheetActions}
                 />
               ) : null}
               {isPhoneBoard && openCommentNote !== null ? (
@@ -4046,20 +3791,18 @@ export function RoomBoardView({
                   onClose={() => setOpenComment(null)}
                 />
               ) : null}
-              {editCardNote !== null ? (
+              {editNote !== null ? (
                 <NoteEditCard
-                  key={editCardNote.id}
-                  noteId={editCardNote.id}
-                  color={editCardNote.color}
-                  initialContent={
-                    draftValue?.(editCardNote.id) ?? editCardNote.content
-                  }
+                  key={editNote.id}
+                  noteId={editNote.id}
+                  color={editNote.color}
+                  initialContent={draftValue?.(editNote.id) ?? editNote.content}
                   onDraftChange={onDraftChange}
                   onDraftCompositionStart={onDraftCompositionStart}
                   onDraftCompositionEnd={onDraftCompositionEnd}
                   onDone={(content) => {
-                    onNoteContentChange(editCardNote.id, content);
-                    setEditCardNoteId(null);
+                    onNoteContentChange(editNote.id, content);
+                    noteSheet.closeEdit();
                   }}
                 />
               ) : null}
