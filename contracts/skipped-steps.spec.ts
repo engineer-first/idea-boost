@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { ClientMessageSchema } from "./client-messages";
 import { getNextRoomPhase, type RoomPhase } from "./phase";
-import { ClientMessageSchema, ServerMessageSchema } from "./room-protocol";
+import { ServerMessageSchema } from "./server-messages";
 import { SKIPPABLE_STEP_KEYS, SkippedStepsSchema } from "./skipped-steps";
 
 const operationId = "11111111-1111-4111-8111-111111111111";

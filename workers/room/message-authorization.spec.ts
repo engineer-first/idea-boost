@@ -1,12 +1,12 @@
 // 「誰が・いつ・どの操作をできるか」の一覧。RoomDO の入口で断る決まりを、操作 1 つずつ固定する。
 // 操作を足したら client-messages.fixture.ts に見本が要り（型で落ちる）、ここの一覧にも行が要る。
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ClientMessageSchema } from "../../contracts/client-messages";
 import type { RoomPhase } from "../../contracts/phase";
 import { PHASE_NUMBERS, type StepKind } from "../../contracts/room-flow";
-import {
-  type ClientMessage,
-  ClientMessageSchema,
-  type ServerMessage,
+import type {
+  ClientMessage,
+  ServerMessage,
 } from "../../contracts/room-protocol";
 import {
   connectRoomAs,

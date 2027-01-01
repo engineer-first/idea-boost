@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AccessEmailSchema } from "./access";
-import { ClientMessageSchema } from "./room-protocol";
+import { ClientMessageSchema } from "./client-messages";
 import { SessionPayloadSchema } from "./session";
 
 describe("認証と WS の入力境界", () => {

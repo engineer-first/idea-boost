@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ClientMessageSchema } from "./room-protocol";
+import { ClientMessageSchema } from "./client-messages";
 import { canReclaimSharingTurn, SHARING_RECLAIM_MS } from "./sharing-reclaim";
 
 const A = "11111111-1111-4111-8111-111111111111";

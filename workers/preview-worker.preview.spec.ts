@@ -1,10 +1,8 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import {
-  parseServerMessage,
-  type ServerMessage,
-} from "../contracts/room-protocol";
+import type { ServerMessage } from "../contracts/room-protocol";
+import { parseServerMessage } from "../contracts/server-messages";
 import { TOKEN_AUDIENCE } from "../contracts/session";
 import { VERIFICATION_CHECKPOINTS } from "../contracts/verification";
 import { signToken } from "../lib/session/token";

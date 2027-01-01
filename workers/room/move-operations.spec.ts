@@ -1,14 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CANVAS_COORDINATE_LIMIT } from "../../contracts/board";
+import { parseClientMessage } from "../../contracts/client-messages";
 import { RESULT_STEP_BY_PHASE } from "../../contracts/phase";
 import type {
   ClientMessage,
   ServerMessage,
 } from "../../contracts/room-protocol";
-import {
-  parseClientMessage,
-  parseServerMessage,
-} from "../../contracts/room-protocol";
+import { parseServerMessage } from "../../contracts/server-messages";
 import { runInRoomDO } from "../test-helpers";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import { groupHandlers, listGroups, saveGroups } from "./groups";

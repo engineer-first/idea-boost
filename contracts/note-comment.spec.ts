@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { parseClientMessage } from "./client-messages";
 import {
   canCommentAt,
   NOTE_COMMENT_MAX_LENGTH,
   NoteCommentSchema,
 } from "./note-comment";
 import type { RoomPhase } from "./phase";
-import { parseClientMessage, parseServerMessage } from "./room-protocol";
+import { parseServerMessage } from "./server-messages";
 
 // 届いた文字列を読む境界の関数に、JSON にして渡す。
 const parseClient = (message: unknown) =>

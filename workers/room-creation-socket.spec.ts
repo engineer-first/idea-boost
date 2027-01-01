@@ -4,7 +4,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { issueCreationId } from "../contracts/room-creation";
-import { parseServerMessage } from "../contracts/room-protocol";
+import { parseServerMessage } from "../contracts/server-messages";
 import type { AccountDO } from "./account/account-do";
 import { sessionCookieFor, type TestUser } from "./test-helpers";
 

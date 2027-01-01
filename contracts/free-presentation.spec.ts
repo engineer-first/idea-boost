@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { ClientMessageSchema } from "./client-messages";
 import {
   FREE_PRESENTATION_ORDER_MAX,
   FreePresentationStateSchema,
 } from "./free-presentation";
-import { ClientMessageSchema, ServerMessageSchema } from "./room-protocol";
+import { ServerMessageSchema } from "./server-messages";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const REVISION = "22222222-2222-4222-8222-222222222222";

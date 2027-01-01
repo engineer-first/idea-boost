@@ -108,7 +108,7 @@ replan が選び build が作る材料。上ほど優先する。[今の注力](
 - **replan** は、台帳の `open` の原因の Issue が待ち行列に無ければ作る。
 - 下限は下げない。
 
-移動に関わるコードは、`features/notes/logic/`・`features/room/logic/` のドラッグと移動の処理、`features/notes/molecules/note-card.tsx`、`workers/room/` の移動・共有・ドラッグの処理、`contracts/room-protocol.ts` の移動のメッセージ。
+移動に関わるコードは、`features/notes/logic/`・`features/room/logic/` のドラッグと移動の処理、`features/notes/molecules/note-card.tsx`、`workers/room/` の移動・共有・ドラッグの処理、`contracts/client-messages.ts`・`contracts/server-messages.ts` の移動のメッセージ。
 
 ## 人の判断待ちにしない PR
 

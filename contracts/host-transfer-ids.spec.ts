@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseClientMessage } from "./room-protocol";
+import { parseClientMessage } from "./client-messages";
 
 const boundaries = [
   {

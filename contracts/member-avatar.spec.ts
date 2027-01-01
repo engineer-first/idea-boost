@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { RoomMemberSchema } from "./api";
-import {
-  ClientMessageSchema,
-  MemberSchema,
-  ServerMessageSchema,
-} from "./room-protocol";
+import { ClientMessageSchema } from "./client-messages";
+import { MemberSchema } from "./room-protocol";
+import { ServerMessageSchema } from "./server-messages";
 
 const userId = "11111111-1111-4111-8111-111111111111";
 const operationId = "22222222-2222-4222-8222-222222222222";

@@ -4,10 +4,10 @@ import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import type { RoomPhase } from "../contracts/phase";
 import {
-  parseServerMessage,
   type ServerMessage,
   TIMER_MAX_DURATION_MS,
 } from "../contracts/room-protocol";
+import { parseServerMessage } from "../contracts/server-messages";
 import { TOKEN_AUDIENCE } from "../contracts/session";
 import { signToken } from "../lib/session/token";
 import { syncRoomAlarm } from "./room/alarms";

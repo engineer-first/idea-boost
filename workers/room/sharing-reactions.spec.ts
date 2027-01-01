@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import type { RoomPhase } from "../../contracts/phase";
-import { parseServerMessage } from "../../contracts/room-protocol";
+import { parseServerMessage } from "../../contracts/server-messages";
 import {
   arrangeSharingPresenter,
   connectRoomAs,

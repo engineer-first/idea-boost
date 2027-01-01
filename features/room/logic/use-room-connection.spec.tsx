@@ -24,7 +24,7 @@ vi.mock("./room-notify", () => ({
 import { completedRoomFixture } from "@/contracts/completed-rooms.fixture";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
 import type { ServerMessage } from "@/contracts/room-protocol";
-import { ServerMessageSchema } from "@/contracts/room-protocol";
+import { ServerMessageSchema } from "@/contracts/server-messages";
 import { readLastRoom } from "@/lib/room-client/last-room-storage";
 import { roomWritingStorageKey } from "@/lib/room-client/room-writing-storage";
 import { useRoomConnection } from "./use-room-connection";
