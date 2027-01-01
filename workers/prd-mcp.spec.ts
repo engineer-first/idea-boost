@@ -1292,6 +1292,122 @@ describe("自分の AI に頼む依頼（待ち受け）", () => {
     }
   });
 
+  /** 名前の付いた RoomDO の呼び出しを、1 度だけ失敗させる（公開で DO が入れ替わった時など）。 */
+  function failOnce(method: string): ApiWorkerEnv {
+    const base = env as ApiWorkerEnv;
+    let failed = false;
+    const rooms = new Proxy(base.ROOM_DO, {
+      get(target, key) {
+        if (key !== "get") {
+          const value = Reflect.get(target, key);
+          return typeof value === "function" ? value.bind(target) : value;
+        }
+        return (...args: Parameters<typeof target.get>) =>
+          new Proxy(target.get(...args), {
+            get(stub, name) {
+              if (name === method && !failed)
+                return async () => {
+                  failed = true;
+                  throw new Error("RoomDO was reset");
+                };
+              const value = Reflect.get(stub, name) as (
+                ...values: unknown[]
+              ) => unknown;
+              return (...values: unknown[]) =>
+                Reflect.apply(value, stub, values);
+            },
+          });
+      },
+    });
+    return { ...base, ROOM_DO: rooms };
+  }
+
+  it.each([
+    ["流しながら待つ呼び出し", "text/event-stream"],
+    ["JSON で待つ呼び出し", "application/json"],
+  ])(
+    "待ち受けの途中でサーバーが失敗しても、%sは応答を終え、受け取った依頼はすぐ次の待ち受けに渡る",
+    async (_name, accept) => {
+      const { room, socket } = await openContinuation();
+      try {
+        await connect(host);
+        const wait = async (
+          target: ApiWorkerEnv,
+          state: "connected" | "unknown" = "connected",
+        ) => {
+          const background: Promise<unknown>[] = [];
+          const response = await handlePrdMcp(
+            new Request("https://api.test/api/mcp", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Accept: accept },
+              body: JSON.stringify({
+                jsonrpc: "2.0",
+                id: 1,
+                method: "tools/call",
+                params: {
+                  name: "wait_for_my_requests",
+                  arguments: { roomId: room.roomId, maxWaitSeconds: 1 },
+                },
+              }),
+            }),
+            target,
+            host.sub,
+            (promise) => {
+              background.push(promise.catch(() => {}));
+            },
+            Date.now(),
+            async () => state,
+          );
+          const text = await Promise.race([
+            response.text(),
+            scheduler.wait(3_000).then(() => "応答が終わらない"),
+          ]);
+          await Promise.all(background);
+          expect(text).not.toBe("応答が終わらない");
+          const data = text
+            .split("\n")
+            .find((line) => line.startsWith("data: "));
+          return (
+            JSON.parse(data ? data.slice(6) : text) as {
+              result: {
+                isError?: boolean;
+                content: { text: string }[];
+                structuredContent?: Record<string, unknown>;
+              };
+            }
+          ).result;
+        };
+        socket.ws.send(
+          JSON.stringify({
+            type: "ai-request:create",
+            request: { kind: "stitch-prompt", message: "短くして", draft: "" },
+          }),
+        );
+        await nextOfType(socket, "ai-requests:updated");
+        // 受け取る前に失敗した。
+        const before = await wait(failOnce("waitForAiRequest"));
+        expect(before.isError).toBe(true);
+        expect(before.content[0]?.text).toContain("もう一度呼んでください");
+        // 受け取った後、材料を読む所で失敗した。
+        const after = await wait(failOnce("getOutcomeForAi"));
+        expect(after.isError).toBe(true);
+        expect(after.content[0]?.text).toContain("もう一度呼んでください");
+        // 受け取った後、戻す所で失敗した。
+        const unreturned = await wait(failOnce("releaseAiRequest"), "unknown");
+        expect(unreturned.isError).toBe(true);
+        expect(
+          (await wait(env as ApiWorkerEnv)).structuredContent,
+        ).toMatchObject({
+          request: { kind: "stitch-prompt", message: "短くして" },
+        });
+      } finally {
+        socket.close();
+        room.socket.close();
+      }
+    },
+    20_000,
+  );
+
   it("PRD の節の続きを頼むと、AI は節の今の本文と盤面の材料を受け取り、成果の PRD に AI の版として書く。重なれば書かない", async () => {
     const { room, socket } = await openContinuation();
     try {

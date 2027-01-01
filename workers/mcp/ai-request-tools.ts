@@ -146,6 +146,21 @@ type WaitOutcome =
   | { kind: "result"; result: ToolResult }
   | { kind: "taken"; origin: ContinuationOrigin; request: TakenAiRequest };
 
+/** 受け取った依頼を待ちに戻す。失敗した stub は使い回せないので、呼ぶたびに作り直す。 */
+function giveBackOf(
+  env: ApiWorkerEnv,
+  userId: string,
+  { continuationId, originRoomId }: ContinuationOrigin,
+  requestId: string,
+): () => Promise<void> {
+  return async () =>
+    namedDurableObject(env.ROOM_DO, continuationId).releaseAiRequest(
+      userId,
+      originRoomId,
+      requestId,
+    );
+}
+
 async function waitLoop(
   env: ApiWorkerEnv,
   userId: string,
@@ -153,6 +168,7 @@ async function waitLoop(
   maxMs: number,
   tick: () => Promise<boolean>,
   connection: () => Promise<ConnectionState>,
+  onTaken: (giveBack: () => Promise<void>) => void,
 ): Promise<WaitOutcome> {
   const parsed = WaitForMyRequestsInputSchema.safeParse(input);
   if (!parsed.success)
@@ -174,15 +190,12 @@ async function waitLoop(
     )) as TakenAiRequest | null | "forbidden";
     if (taken === "forbidden")
       return { kind: "result", result: fail(NOT_FOUND) };
+    const giveBack = taken && giveBackOf(env, userId, origin, taken.id);
+    if (giveBack) onTaken(giveBack);
     // 待つ間に本人が外したら、受け取った依頼を戻してやめる。つなぎ直した AI が受け取る。
     // 確かめられないときも渡さない。依頼が無ければ、そのまま待って次の区切りで確かめ直す。
     const state = await connection();
-    if (taken && state !== "connected")
-      await origin.continuation.releaseAiRequest(
-        userId,
-        origin.originRoomId,
-        taken.id,
-      );
+    if (giveBack && state !== "connected") await giveBack();
     if (state === "disconnected")
       return { kind: "result", result: ok({ request: null }) };
     if (taken && state === "unknown")
@@ -228,12 +241,48 @@ async function takenResult(
     );
     return ok({ request: null, next: NO_REQUEST });
   }
-  await outcome.origin.continuation.releaseAiRequest(
-    userId,
-    outcome.origin.originRoomId,
-    outcome.request.id,
-  );
+  await giveBackOf(env, userId, outcome.origin, outcome.request.id)();
   return fail(NOT_FOUND);
+}
+
+/**
+ * 待って、AI に返す結果を作る。途中でサーバーが失敗しても（公開で DO が入れ替わった時など）投げず、
+ * 受け取った依頼を待ちに戻して、もう一度呼んでもらう。
+ * giveBack は、受け取った依頼を待ちに戻す（受け取っていなければ null）。
+ */
+async function waitResult(
+  env: ApiWorkerEnv,
+  userId: string,
+  input: unknown,
+  maxMs: number,
+  tick: () => Promise<boolean>,
+  connection: () => Promise<ConnectionState>,
+): Promise<{ result: ToolResult; giveBack: (() => Promise<void>) | null }> {
+  const held: { giveBack: (() => Promise<void>) | null } = { giveBack: null };
+  try {
+    const outcome = await waitLoop(
+      env,
+      userId,
+      input,
+      maxMs,
+      tick,
+      connection,
+      (giveBack) => {
+        held.giveBack = giveBack;
+      },
+    );
+    if (outcome.kind === "result")
+      return { result: outcome.result, giveBack: null };
+    return {
+      result: await takenResult(env, userId, outcome),
+      giveBack: held.giveBack,
+    };
+  } catch (error) {
+    console.error("[mcp] failed while waiting for requests", error);
+    // 戻せなければ、時間がたってから渡し直す。
+    await held.giveBack?.().catch(() => {});
+    return { result: fail(NOT_CONFIRMED), giveBack: null };
+  }
 }
 
 function rpcBody(id: string | number, result: ToolResult): string {
@@ -255,7 +304,7 @@ export function waitForMyRequests(
   const accept = request.headers.get("Accept") ?? "";
   if (!accept.includes("text/event-stream"))
     return (async () => {
-      const outcome = await waitLoop(
+      const { result } = await waitResult(
         env,
         userId,
         input,
@@ -263,10 +312,6 @@ export function waitForMyRequests(
         async () => true,
         connection,
       );
-      const result =
-        outcome.kind === "result"
-          ? outcome.result
-          : await takenResult(env, userId, outcome);
       return new Response(rpcBody(id, result), {
         headers: { ...headers, "Content-Type": "application/json" },
       });
@@ -302,7 +347,7 @@ export function waitForMyRequests(
   waitUntil(
     (async () => {
       await write(": open\n\n");
-      const outcome = await waitLoop(
+      const { result, giveBack } = await waitResult(
         env,
         userId,
         input,
@@ -310,20 +355,11 @@ export function waitForMyRequests(
         tick,
         connection,
       );
-      const result =
-        outcome.kind === "result"
-          ? outcome.result
-          : await takenResult(env, userId, outcome);
       const delivered = await write(
         `event: message\ndata: ${rpcBody(id, result)}\n\n`,
       );
       // 受け取った依頼を届けられなかったら、次の待ち受けで渡し直す。
-      if (!delivered && outcome.kind === "taken")
-        await outcome.origin.continuation.releaseAiRequest(
-          userId,
-          outcome.origin.originRoomId,
-          outcome.request.id,
-        );
+      if (!delivered) await giveBack?.();
       if (open) await writer.close().catch(() => {});
     })(),
   );
