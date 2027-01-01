@@ -1,5 +1,5 @@
 // 今の工程（開始待ち・フリーボード・フェーズ×ステップ）と、その版の読み書き。
-// 工程を変える書き込みは必ず savePhase を通す。進めてよいかの判定と進行操作は phase.ts。
+// 工程を変える書き込みは必ず savePhase を通す。進行操作は phase.ts。
 import {
   isLobby,
   type RoomPhase,
