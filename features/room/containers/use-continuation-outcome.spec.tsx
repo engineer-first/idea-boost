@@ -1,7 +1,7 @@
 // 続きのキャンバスに出す、元の成果の次に試すことの札と、つまみからコピーするまとめの文。
 // 中身は元の成果の REST で読み、盤面での位置だけを続きのルームへ送る。
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   OutcomeItemPosition,
   RoomContinuation,
@@ -11,6 +11,7 @@ import {
   completedRoomFixture,
   completedSceneBoardFixture,
 } from "@/contracts/completed-rooms.fixture";
+import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
   emptyFollowThroughResponseFixture,
   followThroughResponseFixture,
@@ -34,6 +35,24 @@ function ContinuationOutcome(props: ContinuationOutcomeOptions) {
 function Texts(props: ContinuationOutcomeOptions) {
   const outcome = useContinuationOutcome(props);
   return <pre data-testid="texts">{JSON.stringify(outcome.texts)}</pre>;
+}
+
+function Replaceable({ steps }: { steps: readonly NextStep[] }) {
+  const outcome = useContinuationOutcome({
+    originRoomId: origin,
+    continuation,
+    positions: [],
+    getZoom: () => 1,
+    onMove: () => {},
+  });
+  return (
+    <>
+      {outcome.layer}
+      <button type="button" onClick={() => outcome.replaceSteps(steps)}>
+        保存した
+      </button>
+    </>
+  );
 }
 
 afterEach(() => {
@@ -266,4 +285,82 @@ it("AI に渡す中身として、まとめマップと次に試すことを文�
   expect(texts.nextSteps).toContain(step.action);
   for (const item of followThrough.plan.steps)
     if (item.owner) expect(texts.nextSteps).not.toContain(item.owner);
+});
+
+describe("ほかの人が保存した次に試すこと", () => {
+  const plan = (revision: number, action: string) => {
+    const response = followThroughResponseFixture();
+    const [step] = response.plan.steps;
+    if (!step) throw new Error("次の一歩がありません");
+    return {
+      ...response,
+      revision,
+      plan: { ...response.plan, steps: [{ ...step, action }] },
+    };
+  };
+  function open(first: ReturnType<typeof followThroughResponseFixture>) {
+    vi.useFakeTimers();
+    const answer = { followThrough: first };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.endsWith("/follow-through")
+            ? answer.followThrough
+            : completedRoomFixture({ roomId: origin }),
+        ),
+      ),
+    );
+    render(<Replaceable steps={plan(0, "自分が直した一歩").plan.steps} />);
+    return { answer };
+  }
+  const wait = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  const card = () => screen.queryByRole("region", { name: "次に試すこと" });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("開いたままの盤面にも、間隔を置いて札が出て、直した中身に変わる", async () => {
+    const { answer } = open(emptyFollowThroughResponseFixture());
+    await wait(0);
+    expect(card()).toBeNull();
+    answer.followThrough = plan(1, "5 人に聞く");
+    await wait(5_000);
+    expect(card()).toHaveTextContent("5 人に聞く");
+    answer.followThrough = plan(2, "10 人に聞く");
+    await wait(5_000);
+    expect(card()).toHaveTextContent("10 人に聞く");
+  });
+
+  it("画面を見ていない間は読み直さない", async () => {
+    const { answer } = open(plan(1, "5 人に聞く"));
+    await wait(0);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    answer.followThrough = plan(2, "10 人に聞く");
+    await wait(20_000);
+    expect(card()).toHaveTextContent("5 人に聞く");
+  });
+
+  it("自分が保存する前に始めた読み直しが後から届いても、保存した中身を古い中身へ戻さない", async () => {
+    open(plan(1, "5 人に聞く"));
+    await wait(0);
+    let finish: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    );
+    await wait(5_000);
+    fireEvent.click(screen.getByRole("button", { name: "保存した" }));
+    await act(async () => finish(Response.json(plan(1, "5 人に聞く"))));
+    expect(card()).toHaveTextContent("自分が直した一歩");
+  });
 });

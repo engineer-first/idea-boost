@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type {
@@ -28,6 +29,7 @@ import {
 import { formatStepDue } from "../logic/follow-through";
 import { formatOutcomeMapMarkdown } from "../logic/outcome-map";
 import type { RoomOutcome } from "../logic/outcome-text";
+import { GRAPH_REFRESH_MS } from "../logic/use-outcome-graph";
 import { useOutcomeMapAlternatives } from "../logic/use-outcome-map-alternatives";
 import { ContinuationOutcomeLayer } from "../organisms/continuation-outcome-layer";
 
@@ -122,18 +124,27 @@ export function useContinuationOutcome({
     steps: boolean;
   } | null>(null);
 
+  // 中身が入れ替わった回数。その前に始めた読み直しの古い結果は使わない。
+  const stepsChanges = useRef(0);
+  // 読んで出している版。同じ版なら中身も同じなので、読み直すたびに盤面を描き直さない。
+  const shownRevision = useRef<number | null>(null);
+
   useEffect(() => {
     if (!originRoomId) return;
     const request = new AbortController();
     const base = `/api/completed-rooms/${encodeURIComponent(originRoomId)}`;
     const id = originRoomId;
     const finish = (part: "room" | "steps") =>
-      setFinished((current) => ({
-        id,
-        room: current?.id === id ? current.room : false,
-        steps: current?.id === id ? current.steps : false,
-        [part]: true,
-      }));
+      setFinished((current) =>
+        current?.id === id && current[part]
+          ? current
+          : {
+              id,
+              room: current?.id === id ? current.room : false,
+              steps: current?.id === id ? current.steps : false,
+              [part]: true,
+            },
+      );
     void (async () => {
       try {
         const response = await fetch(base, {
@@ -149,7 +160,9 @@ export function useContinuationOutcome({
         if (!request.signal.aborted) finish("room");
       }
     })();
-    void (async () => {
+    shownRevision.current = null;
+    async function loadSteps() {
+      const startedAt = stepsChanges.current;
       try {
         const response = await fetch(`${base}/follow-through`, {
           cache: "no-store",
@@ -157,20 +170,38 @@ export function useContinuationOutcome({
         });
         if (!response.ok) return;
         const data = FollowThroughResponseSchema.parse(await response.json());
-        if (!request.signal.aborted)
-          setSteps({ id: originRoomId, steps: data.plan.steps });
+        if (
+          request.signal.aborted ||
+          stepsChanges.current !== startedAt ||
+          data.revision === shownRevision.current
+        )
+          return;
+        shownRevision.current = data.revision;
+        stepsChanges.current += 1;
+        setSteps({ id, steps: data.plan.steps });
       } catch {
-        // 読めなければ札を出さない。
+        // 読めなければ札を出さない（出ている札はそのままにする）。
       } finally {
         if (!request.signal.aborted) finish("steps");
       }
-    })();
-    return () => request.abort();
+    }
+    void loadSteps();
+    // ほかの人が保存した次に試すことも、AI のカードと同じ間隔で出す。
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadSteps();
+    }, GRAPH_REFRESH_MS);
+    return () => {
+      window.clearInterval(timer);
+      request.abort();
+    };
   }, [originRoomId]);
 
   const replaceSteps = useCallback(
     (next: readonly NextStep[]) => {
-      if (originRoomId) setSteps({ id: originRoomId, steps: next });
+      if (!originRoomId) return;
+      stepsChanges.current += 1;
+      shownRevision.current = null;
+      setSteps({ id: originRoomId, steps: next });
     },
     [originRoomId],
   );
