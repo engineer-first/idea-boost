@@ -14,7 +14,7 @@ export type BoardNoteMode = {
   currentUserId: string | undefined;
   decidedNoteId: string | null;
   disconnected: boolean;
-  /** 時間切れ・AI の整理中などで、盤面の操作を止めている。 */
+  /** タイマーが始まる前・一時停止中で、盤面の操作を止めている。 */
   blocked: boolean;
   tool: CanvasTool;
   commentToolActive: boolean;

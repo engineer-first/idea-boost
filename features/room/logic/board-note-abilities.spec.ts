@@ -70,10 +70,11 @@ it("除外と戻すは、付箋の横のボタンか、手に取ったはんこ�
   });
   for (const mode of [{ multiSelected: true }, { pickingRunoff: true }])
     expect(abilities(RESULT, mode).canExclude).toBe(false);
-  expect(abilities(RESULT, { decidedNoteId: "other" })).toMatchObject({
-    canExclude: false,
-    isExcludeTarget: false,
-  });
+  expect(abilities(RESULT, { decidedNoteId: "other" }).canExclude).toBe(false);
+  expect(
+    abilities(RESULT, { decidedNoteId: "other", excluding: true })
+      .isExcludeTarget,
+  ).toBe(false);
 });
 
 it("フリーボードで決めた付箋は、取り消すまで書き直さず消さない", () => {
@@ -93,7 +94,7 @@ it("フリーボードで決めた付箋は、取り消すまで書き直さず�
   });
 });
 
-it("操作を止めている間は、どの操作もできない", () => {
+it("操作を止めている間は、決選投票の付箋選びのほかは何もできない", () => {
   for (const phase of [FREE, RESULT, buildPhaseStep(3), buildPhaseStep(4)])
     expect(
       abilities(phase, { blocked: true, adopting: true, excluding: true }),
@@ -106,5 +107,10 @@ it("操作を止めている間は、どの操作もできない", () => {
       canExclude: false,
       canRestore: false,
       canVote: false,
+    });
+  for (const excluded of [false, true])
+    expect(abilities(RESULT, { blocked: true }, { excluded })).toMatchObject({
+      canExclude: false,
+      canRestore: false,
     });
 });
