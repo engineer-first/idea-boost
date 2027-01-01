@@ -62,8 +62,8 @@ type Attempt =
 
 export type OutcomeFollowThroughProps = {
   roomId: string;
-  /** 読み込んだ・保存した次の一歩。成果の「テキストを保存」「成果をコピー」の文に入れるために親へ渡す。 */
-  onStepsChange?: (steps: readonly NextStep[]) => void;
+  /** 読み込んだ・保存した次の一歩とその版。成果の「テキストを保存」「成果をコピー」の文に入れるために親へ渡す。 */
+  onStepsChange?: (steps: readonly NextStep[], revision: number) => void;
   /** カレンダーの予定から戻ってきた（盤面が成果の URL の印を預かって渡す）。 */
   returned?: boolean;
   /** 閉じても中身を外さない欄に入れるとき、欄が開いているか。開き直すと、ほかの人の変更を読み直す。 */
@@ -154,11 +154,10 @@ export function OutcomeFollowThrough({
     return () => request.abort();
   }, [open, endpoint, accept]);
 
-  const steps = data?.plan.steps;
   // 一歩が画面に出た時点で「成果をコピー」の文にも入っているよう、描画の前に渡す。
   useLayoutEffect(() => {
-    if (steps) onStepsChange?.(steps);
-  }, [steps, onStepsChange]);
+    if (data) onStepsChange?.(data.plan.steps, data.revision);
+  }, [data, onStepsChange]);
 
   useEffect(() => {
     if (returned) void captureAnalyticsEvent("check_in_returned", {});

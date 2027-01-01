@@ -898,7 +898,10 @@ it("読み込んだ次の一歩と、足した後の一覧を、成果の保存�
   vi.stubGlobal("fetch", fetch);
   render(<OutcomeFollowThrough roomId="room" onStepsChange={onStepsChange} />);
   await waitFor(() =>
-    expect(onStepsChange).toHaveBeenLastCalledWith(current.plan.steps),
+    expect(onStepsChange).toHaveBeenLastCalledWith(
+      current.plan.steps,
+      current.revision,
+    ),
   );
   fireEvent.change(screen.getByLabelText("誰が"), {
     target: { value: "鈴木" },
@@ -908,10 +911,13 @@ it("読み込んだ次の一歩と、足した後の一覧を、成果の保存�
   });
   fireEvent.click(screen.getByRole("button", { name: "一歩を足す" }));
   await waitFor(() =>
-    expect(onStepsChange).toHaveBeenLastCalledWith([
-      ...current.plan.steps,
-      expect.objectContaining({ owner: "鈴木", action: "告知文を作る" }),
-    ]),
+    expect(onStepsChange).toHaveBeenLastCalledWith(
+      [
+        ...current.plan.steps,
+        expect.objectContaining({ owner: "鈴木", action: "告知文を作る" }),
+      ],
+      current.revision + 1,
+    ),
   );
 });
 
@@ -937,5 +943,5 @@ it("読み込んだ次の一歩が画面に出た時点で、親にも同じ次�
   respond(Response.json(current));
   await waitFor(() => expect(callsWhenShown).not.toBeNull());
   observer.disconnect();
-  expect(callsWhenShown).toEqual([[current.plan.steps]]);
+  expect(callsWhenShown).toEqual([[current.plan.steps, current.revision]]);
 });

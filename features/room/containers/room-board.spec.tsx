@@ -2814,6 +2814,7 @@ describe("サーバーメッセージ → 画面反映", () => {
           return Response.json(
             followThroughCalls++ === 0
               ? followThroughResponseFixture({
+                  revision: followThroughResponseFixture().revision - 1,
                   plan: {
                     ...followThroughResponseFixture().plan,
                     steps: [],
