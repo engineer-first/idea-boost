@@ -87,6 +87,11 @@ jobs:
     with:
       mobile: true
 
+  # 本物の画面とサーバーを通す E2E 1 本。browser と同じく gate と並べて走らせ、落ちたら本番を変える前に止まる（ADR 0078）。
+  e2e:
+    if: github.ref == 'refs/heads/release'
+    uses: ./.github/workflows/e2e.yml
+
   # browser が落ちたら、直す・外す（revert）を決められるよう、落ちたテストと
   # 前の便（最新の GitHub Release）からこの commit までに入った PR の一覧を Summary に出す。
   # release ループはこれを読み、原因の PR を直すか revert する（docs/loop/prompts/release.md）。
@@ -153,7 +158,7 @@ jobs:
           TARGET_SHA: ${{ github.sha }}
 
   deploy-api:
-    needs: [gate, browser]
+    needs: [gate, browser, e2e]
     runs-on: ubuntu-latest
     # cloudflare は release だけが使える environment
     environment: cloudflare

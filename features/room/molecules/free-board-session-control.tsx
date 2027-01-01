@@ -442,6 +442,7 @@ export function FreeBoardSessionControl({
           type="button"
           variant="ghost"
           className={rowClass}
+          data-testid="free-board-vote-toggle"
           // 投資の間は投票を始めない（ADR 0049）。投票を終えるのはいつでもできる。
           disabled={disabled || (investing && !voting)}
           onClick={() => {

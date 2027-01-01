@@ -157,6 +157,7 @@ export function LoginCard({
                   disabled={!isConfigured}
                   className={cn(startButtonClassName, "text-lg")}
                   ref={guestButtonRef}
+                  data-testid="login-guest"
                   onClick={() => {
                     onMethodChoose?.("guest");
                     setStep("guest");

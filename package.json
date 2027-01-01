@@ -56,6 +56,7 @@
     "smoke": "bash scripts/smoke-test.sh",
     "storybook": "npm run db:schema:diagrams && npm run deps:diagrams && storybook dev -p 6006",
     "build-storybook": "npm run db:schema:diagrams && npm run deps:diagrams && storybook build",
+    "test:e2e": "node --no-warnings scripts/e2e.mts",
     "test:browser": "vitest run --config vitest.browser.config.mts",
     "test:browser:related": "node scripts/browser-related.mts",
     "dev:verify": "node --no-warnings scripts/dev-server.mts -- scripts/verification.mts",
