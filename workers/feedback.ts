@@ -57,7 +57,8 @@ export async function acceptFeedback(
       { error: "対象・種類・2000文字以内の本文・評価を確認してください。" },
       400,
     );
-  const input = parsed.data;
+  // 半分だけの文字は D1 が別の字にして保存するので、先にそろえてから保存した行と比べる。
+  const input = { ...parsed.data, body: parsed.data.body.toWellFormed() };
   const now = Date.now();
   const existing = await env.DB.prepare("SELECT id FROM feedback WHERE id=?")
     .bind(input.id)
