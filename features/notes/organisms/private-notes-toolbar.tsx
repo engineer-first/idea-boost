@@ -34,12 +34,9 @@ import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
-import {
-  persistComposerDraft,
-  takeComposerDraft,
-} from "../logic/composer-draft-storage";
 import { hasLocalSpeechRecognition } from "../logic/local-speech-recognition";
 import type { Note } from "../logic/notes-reducer";
+import { useComposerDraft } from "../logic/use-composer-draft";
 import { canUseMicrophone } from "../logic/voice-microphone";
 import {
   appendVoiceText,
@@ -99,6 +96,8 @@ export type PrivateNotesToolbarProps = {
   composerDraftKey?: string;
   /** 書きかけを書いたフェーズ。違うフェーズの欄には戻さない。 */
   composerDraftPhase?: number;
+  /** 共有した物も含む本人の付箋。送った文が付箋になったかを見る。既定は notes。 */
+  composerOwnNotes?: readonly Note[];
   dropPlaceholder?: { noteId: string };
   onSelect: (noteId: string | null) => void;
   onAdd: (content?: string) => string | null;
@@ -352,6 +351,7 @@ export function PrivateNotesToolbar({
   noteCreationFocusContext,
   composerDraftKey,
   composerDraftPhase,
+  composerOwnNotes,
   dropPlaceholder,
   onSelect,
   onAdd,
@@ -1031,53 +1031,29 @@ export function PrivateNotesToolbar({
     }
   }, [notes, noteCreationReceipt, isWritingCollapsed]);
 
-  // 再読み込みの前の書きかけを、ルームの状態が届いて書けるようになった時に 1 度だけ戻す。
-  const [restoredDraftKey, setRestoredDraftKey] = useState<string | null>(null);
-  useLayoutEffect(() => {
-    if (
-      !composerDraftKey ||
-      composerDraftPhase === undefined ||
-      !canCreateNote ||
-      restoredDraftKey === composerDraftKey
-    )
-      return;
-    const text = takeComposerDraft(
-      composerDraftKey,
-      composerDraftPhase,
-      notes.map((note) => note.content),
-    );
-    setRestoredDraftKey(composerDraftKey);
-    if (text) setComposerValue((value) => (value ? `${text}\n${value}` : text));
-  }, [
-    composerDraftKey,
-    composerDraftPhase,
-    canCreateNote,
-    restoredDraftKey,
-    notes,
-  ]);
-  // 変わった時だけ書く。退出などで消した後に、描き直しただけで書き戻さない。
-  const savedDraftRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (
-      !composerDraftKey ||
-      composerDraftPhase === undefined ||
-      restoredDraftKey !== composerDraftKey
-    )
-      return;
-    const pending = pendingComposerCreationRef.current;
-    const draft = {
-      phase: composerDraftPhase,
-      text: composerValue,
-      sending: [
-        ...unsavedContentsRef.current,
-        ...(pending ? [pending.content] : []),
-        ...queuedComposerNotesRef.current.map(({ content }) => content),
-      ],
-    };
-    const serialized = JSON.stringify(draft);
-    if (savedDraftRef.current === serialized) return;
-    savedDraftRef.current = serialized;
-    persistComposerDraft(composerDraftKey, draft);
+  useComposerDraft({
+    draftKey: composerDraftKey,
+    phase: composerDraftPhase,
+    ready: canCreateNote,
+    ownNotes: composerOwnNotes ?? notes,
+    getDraft: () => {
+      const pending = pendingComposerCreationRef.current;
+      return {
+        text: [
+          ...unsavedContentsRef.current,
+          ...queuedComposerNotesRef.current.map(({ content }) => content),
+          composerValue,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        sending: pending && {
+          content: pending.content,
+          knownNoteIds: [...pending.knownNoteIds],
+        },
+      };
+    },
+    onRestore: (text) =>
+      setComposerValue((value) => (value ? `${text}\n${value}` : text)),
   });
 
   const headerLabels = (

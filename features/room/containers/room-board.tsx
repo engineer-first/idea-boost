@@ -3484,7 +3484,11 @@ export function RoomBoard({
               voteFeedback={notes.voteFeedback}
               onAddPrivateNote={handleAddPrivateNote}
               noteCreationPending={notes.noteCreationPending}
-              noteCreationSupported={notes.noteCreationSupported}
+              // 無くなったルームでは、もう付箋にできないので書く欄も出さない。
+              noteCreationSupported={
+                notes.noteCreationSupported &&
+                connectionStatus !== "unavailable"
+              }
               composerDraftKey={roomWritingStorageKey(
                 "composer:v1",
                 currentUserId,

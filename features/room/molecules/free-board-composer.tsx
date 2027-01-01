@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import type { NoteStyle } from "@/contracts/note-style";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
+import { type Note, useComposerDraft } from "@/features/notes";
 import { useKeyboardLift } from "../logic/use-keyboard-inset";
 import styles from "./free-board-composer.module.css";
 
@@ -17,7 +18,15 @@ export type FreeBoardComposerProps = {
   receipt?: { operationId: string; noteId: string };
   // 板に出る形。ふきだし型の部屋では欄の言葉も「ふきだし」にそろえる。
   noteStyle?: NoteStyle;
+  /** 渡すと、書きかけをこの鍵でタブの中に残し、再読み込みの後に戻す。 */
+  draftKey?: string;
+  /** 本人の付箋。送った文が付箋になったかを見る。 */
+  ownNotes?: readonly Note[];
 };
+
+// フリーボードにはフェーズが無い。
+const FREE_BOARD_PHASE = 0;
+const NO_NOTES: readonly Note[] = [];
 
 // フリーボードで付箋（ふきだし型の部屋ではふきだし）を書く欄。書いて Enter で、すぐ全員の板に出る。置き場所はアプリが決める。
 // 付箋に名前は出さない（ADR 0037 の「全員が同じ」に合わせ、誰が書いたかで見え方を変えない）。
@@ -27,6 +36,8 @@ export function FreeBoardComposer({
   pending = false,
   receipt,
   noteStyle = "sticky",
+  draftKey,
+  ownNotes = NO_NOTES,
 }: FreeBoardComposerProps) {
   const t = useTranslations("app.freeBoard.composer");
   const [value, setValue] = useState("");
@@ -37,7 +48,11 @@ export function FreeBoardComposer({
   const lift = useKeyboardLift(form, writing);
   const inputId = useId();
   const content = value.trim();
-  const sent = useRef<{ operationId: string; content: string } | null>(null);
+  const sent = useRef<{
+    operationId: string;
+    content: string;
+    knownNoteIds: string[];
+  } | null>(null);
   const wasPending = useRef(pending);
 
   useEffect(() => {
@@ -51,11 +66,31 @@ export function FreeBoardComposer({
     setValue((current) => (current === "" ? last.content : current));
   }, [pending, receipt]);
 
+  useComposerDraft({
+    draftKey,
+    phase: FREE_BOARD_PHASE,
+    ready: !disabled,
+    ownNotes,
+    getDraft: () => ({
+      text: value,
+      sending: sent.current && {
+        content: sent.current.content,
+        knownNoteIds: sent.current.knownNoteIds,
+      },
+    }),
+    onRestore: (text) =>
+      setValue((current) => (current ? `${text}\n${current}` : text)),
+  });
+
   function post(): void {
     if (disabled || content === "") return;
     const operationId = onAdd(content);
     if (operationId === null) return;
-    sent.current = { operationId, content };
+    sent.current = {
+      operationId,
+      content,
+      knownNoteIds: ownNotes.map((note) => note.id),
+    };
     setValue("");
     input.current?.focus();
   }

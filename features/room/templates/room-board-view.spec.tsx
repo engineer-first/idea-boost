@@ -1933,6 +1933,16 @@ describe("付箋が 1 枚も無い決定ステップ", () => {
     expect(guide().join()).not.toMatch(/除外|直前のステップ/);
   });
 
+  it("回線が切れている間は、押せない操作を案内しない", () => {
+    setup({
+      ...empty,
+      rollbackTarget: buildPhaseStep(4),
+      onRollbackPhase: vi.fn(),
+      connectionStatus: "closed",
+    });
+    expect(guide()).toContain("付箋がありません。");
+  });
+
   it("どちらもできないときは、できない操作を案内しない", () => {
     setup(empty);
     expect(guide()).toContain("付箋がありません。");

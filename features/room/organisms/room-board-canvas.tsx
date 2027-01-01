@@ -17,6 +17,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   ViewTransition,
@@ -1123,6 +1124,14 @@ export function RoomBoardCanvas({
   }
   // 取り消しを送ってまだ消えていない線。続けて押したときに同じ線を二度送らない。
   const undoingStrokeIds = useRef(new Set<string>());
+  // 本人の付箋（未共有と共有済み）。書く欄が、送った文が付箋になったかを見る。
+  const ownNotes = useMemo(
+    () => [
+      ...privateNotes,
+      ...notes.filter((note) => note.authorId === currentUserId),
+    ],
+    [privateNotes, notes, currentUserId],
+  );
   const latestOwnStroke = currentUserId
     ? findLatestStrokeBy(
         strokes.filter((stroke) => !undoingStrokeIds.current.has(stroke.id)),
@@ -4351,6 +4360,8 @@ export function RoomBoardCanvas({
                     pending={noteCreationPending}
                     receipt={noteCreationReceipt}
                     noteStyle={noteStyle}
+                    draftKey={composerDraftKey}
+                    ownNotes={ownNotes}
                   />
                 </div>
               </>
@@ -4428,6 +4439,7 @@ export function RoomBoardCanvas({
                 noteCreationReceipt={noteCreationReceipt}
                 noteCreationFocusContext={noteCreationFocusContext}
                 composerDraftKey={composerDraftKey}
+                composerOwnNotes={ownNotes}
                 composerDraftPhase={
                   phase.kind === "step" ? phase.phase : undefined
                 }

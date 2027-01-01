@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { buildNote } from "@/contracts/room-protocol.fixture";
 import { FreeBoardComposer } from "./free-board-composer";
 
 function setup(props: Partial<Parameters<typeof FreeBoardComposer>[0]> = {}) {
@@ -10,6 +11,24 @@ function setup(props: Partial<Parameters<typeof FreeBoardComposer>[0]> = {}) {
 }
 
 describe("フリーボードで付箋を書く欄", () => {
+  it("書きかけを再読み込みの後に戻し、板に出た文は戻さない", () => {
+    sessionStorage.clear();
+    const draftKey = "idea-boost:composer:v1:user-a:room-a";
+    const { input } = setup({ draftKey });
+    fireEvent.change(input, { target: { value: "書きかけ" } });
+    cleanup();
+    const again = setup({ draftKey });
+    expect(again.input).toHaveValue("書きかけ");
+    fireEvent.keyDown(again.input, { key: "Enter" });
+    cleanup();
+    const posted = setup({
+      draftKey,
+      ownNotes: [buildNote({ content: "書きかけ" })],
+    });
+    expect(posted.input).toHaveValue("");
+    expect(sessionStorage.length).toBe(0);
+  });
+
   it("書いて Enter で板に出し、欄を空にして続けて書ける", () => {
     const { onAdd, input } = setup();
     fireEvent.change(input, { target: { value: "  駅前で朝市 " } });

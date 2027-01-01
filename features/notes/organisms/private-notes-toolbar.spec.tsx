@@ -14,6 +14,7 @@ import { buildPhaseStep } from "@/contracts/phase.fixture";
 import type { ClientMessage } from "@/contracts/room-protocol";
 import { buildNote } from "@/contracts/room-protocol.fixture";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
+import { clearRoomWriting } from "@/lib/room-client/room-writing-storage";
 import { useNoteAutosave } from "../logic/use-note-autosave";
 import { PrivateNotesToolbar } from "./private-notes-toolbar";
 
@@ -2292,6 +2293,33 @@ describe("書きかけの文を再読み込みの後に戻す", () => {
       ],
     });
     expect(composer()).toHaveValue("");
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("同じ本文の付箋が前からあっても、送っている途中の文を捨てない", () => {
+    const notes = [
+      buildNote({ id: "old", visibility: "private", content: "同じ文" }),
+    ];
+    render(<PrivateNotesToolbar {...base} notes={notes} />);
+    write("同じ文");
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    reload({ notes });
+    expect(composer()).toHaveValue("同じ文");
+  });
+
+  it("送った文が共有済みの付箋になっていれば、二重に戻さない", () => {
+    render(<PrivateNotesToolbar {...base} />);
+    write("共有した文");
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    reload({ composerOwnNotes: [buildNote({ content: "共有した文" })] });
+    expect(composer()).toHaveValue("");
+  });
+
+  it("退出・ログアウトで消した後は、画面が残っている間に書いても残さない", () => {
+    render(<PrivateNotesToolbar {...base} />);
+    write("消える文");
+    clearRoomWriting("room-a");
+    write("消える文の続き");
     expect(sessionStorage.length).toBe(0);
   });
 

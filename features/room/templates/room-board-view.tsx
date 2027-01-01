@@ -4144,10 +4144,14 @@ export function RoomBoardView({
                   composerDraftKey={composerDraftKey}
                   emptyDecisionActions={{
                     canGoBack:
+                      !isDisconnected &&
                       rollbackTarget !== null &&
                       onRollbackPhase !== undefined &&
                       !outcomePublished,
-                    canAdvance: !isNextPhaseBlocked && !completion.isFinalStep,
+                    canAdvance:
+                      !isDisconnected &&
+                      !isNextPhaseBlocked &&
+                      !completion.isFinalStep,
                   }}
                   selectedNoteId={selectedNoteId}
                   selectedNoteIds={selectedNoteIds}
