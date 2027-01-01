@@ -1,10 +1,7 @@
 // 続きのキャンバスのカードについて、本人がつないだ自分の AI に頼む依頼（ADR 0075）。
 // 待ち受けと、だれの依頼を渡すかの確かめは ai-requests.ts が持ち、ここは表の読み書きだけをする。
 import { z } from "zod";
-import {
-  AI_REQUEST_LIST_MAX,
-  AI_REQUEST_WORKING_MS,
-} from "../../contracts/ai-requests";
+import { AI_REQUEST_LIST_MAX } from "../../contracts/ai-requests";
 import {
   type CardRequest,
   type CardRequestCreate,
@@ -169,15 +166,15 @@ export class CardRequestStore {
     this.send(userId);
   }
   /**
-   * 受け取ったまま答えの無い依頼は、待ちに戻して渡し直す。直しの依頼は ID も新しくし、
+   * before より前に受け取られたまま答えの無い依頼は、待ちに戻して渡し直す。直しの依頼は ID も新しくし、
    * 前に受け取った AI の遅れた答え（古い画面を元にした物）が入らないようにする。
    */
-  expireWorking(userId: string): void {
+  returnWorking(userId: string, before: number): void {
     const expired = this.sql
       .exec<{ id: string }>(
         "SELECT id FROM ai_card_requests WHERE user_id=? AND kind='touch-edit' AND status='working' AND updated_at<?",
         userId,
-        Date.now() - AI_REQUEST_WORKING_MS,
+        before,
       )
       .toArray();
     for (const { id } of expired)
@@ -189,7 +186,7 @@ export class CardRequestStore {
     this.sql.exec(
       "UPDATE ai_card_requests SET status='waiting' WHERE user_id=? AND status='working' AND updated_at<?",
       userId,
-      Date.now() - AI_REQUEST_WORKING_MS,
+      before,
     );
     if (expired.length > 0) this.send(userId);
   }

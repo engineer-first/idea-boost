@@ -1164,6 +1164,46 @@ describe("自分の AI に頼む依頼（待ち受け）", () => {
     }
   });
 
+  it("AI が受け取った後に本人が外したら、つなぎ直した AI がその依頼をすぐ受け取る。つなぎ直した AI が受け取った依頼は戻さない", async () => {
+    const { room, continuationId, socket } = await openContinuation();
+    const wait = async (token: string) =>
+      (
+        await streamedTool(token, "wait_for_my_requests", {
+          roomId: room.roomId,
+          maxWaitSeconds: 1,
+        })
+      ).result.structuredContent as { request: { id: string } | null };
+    try {
+      const first = await connect(host);
+      socket.ws.send(
+        JSON.stringify({
+          type: "ai-request:create",
+          request: { kind: "stitch-prompt", message: "短くして", draft: "" },
+        }),
+      );
+      await nextOfType(socket, "ai-requests:updated");
+      expect(await wait(first)).toMatchObject({
+        request: { kind: "stitch-prompt", message: "短くして" },
+      });
+      await disconnectAi(env as ApiWorkerEnv, host.sub);
+      const disconnectedAt = Date.now();
+      await scheduler.wait(5);
+      const second = await connect(host);
+      expect(await wait(second)).toMatchObject({
+        request: { kind: "stitch-prompt", message: "短くして" },
+      });
+      // 外した知らせが遅れて届いても、今の AI が答えている依頼は、ほかの待ち受けに渡さない。
+      await namedDurableObject(
+        (env as ApiWorkerEnv).ROOM_DO,
+        continuationId,
+      ).returnDisconnectedAiRequests(host.sub, disconnectedAt);
+      expect(await wait(second)).toMatchObject({ request: null });
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+
   it("戻した依頼は、先に待っているほかの待ち受けがすぐ受け取る", async () => {
     const { room, continuationId, socket } = await openContinuation();
     try {
@@ -1842,6 +1882,59 @@ describe("カードと触れる画面案の依頼（ADR 0075）", () => {
         instance.forgetAccount(host.sub),
       );
       expect(await status()).toEqual([]);
+    } finally {
+      socket.close();
+      room.socket.close();
+    }
+  });
+
+  it("部品の直しを受け取った AI を外したら、つなぎ直した AI が新しい ID で受け取り、外す前の ID では答えられない", async () => {
+    const { room, socket, say } = await openContinuation();
+    try {
+      const token = await connect(host);
+      const cardId = await placeCard(room.roomId, true);
+      await submitScreen(token, room.roomId, cardId);
+      const take = async (as: string) => {
+        const got = await streamedTool(as, "wait_for_my_requests", {
+          roomId: room.roomId,
+          maxWaitSeconds: 1,
+        });
+        return (
+          (got.result.structuredContent ?? {}).request as { id: string } | null
+        )?.id;
+      };
+      const answer = (
+        as: string,
+        requestId: string | undefined,
+        text: string,
+      ) =>
+        tool(as, "answer_my_request", {
+          roomId: room.roomId,
+          requestId,
+          reply: "直しました",
+          part: { id: "h1", component: "Heading", text },
+        });
+      say({
+        type: "card-request:create",
+        request: {
+          kind: "touch-edit",
+          cardId,
+          partId: "h1",
+          message: "直して",
+        },
+      });
+      await nextOfType(socket, "card-requests:updated");
+      const first = await take(token);
+      expect(first).toBeTruthy();
+      await disconnectAi(env as ApiWorkerEnv, host.sub);
+      const next = await connect(host);
+      const second = await take(next);
+      expect(second).toBeTruthy();
+      expect(second).not.toBe(first);
+      expect((await answer(next, first, "古い答え")).isError).toBe(true);
+      expect(
+        (await answer(next, second, "新しい答え")).structuredContent,
+      ).toMatchObject({ applied: true });
     } finally {
       socket.close();
       room.socket.close();

@@ -154,6 +154,7 @@ export async function revokeMcpGrants(
  * 本人がつないだ AI をすべて外す。許可とトークンを無効にし、本人が今いるルームと、AI が席を作った
  * ルーム（招待コードで入ったものを含む）の AI の席も外す（席は付箋と票の印のために残る）。
  * 席の行は消さず持ち主も残すので、外した後につなぎ直して入り直せば同じ席に戻る。
+ * 外した AI が受け取ったままの依頼は待ちに戻し、つなぎ直した AI が受け取れるようにする。
  */
 export async function disconnectAi(
   env: ApiWorkerEnv,
@@ -162,6 +163,7 @@ export async function disconnectAi(
   const account = accountStub(env, userId);
   // 先に外した時刻を残し、無効が行き渡る前の古いトークンでは席を作らせない。
   const seatRooms = await account.markAiDisconnected();
+  const disconnectedAt = Date.now();
   await revokeMcpGrants(env, userId);
   const rooms = await account.currentRooms(userId);
   // 今いるルームと、AI が席を作ったルーム（招待コードで入ったものを含む）。
@@ -171,9 +173,11 @@ export async function disconnectAi(
   ]);
   // 1 つのルームで失敗しても残りは外し、やり直してもらう。
   const results = await Promise.allSettled(
-    [...roomIds].map((roomId) =>
-      namedDurableObject(env.ROOM_DO, roomId).detachAiSeat(userId),
-    ),
+    [...roomIds].map(async (roomId) => {
+      const room = namedDurableObject(env.ROOM_DO, roomId);
+      await room.detachAiSeat(userId);
+      await room.returnDisconnectedAiRequests(userId, disconnectedAt);
+    }),
   );
   // 今いるルームを確かめられなければ、覚えた分だけ外して、やり直してもらう。
   if (rooms === null) return "rooms-unknown";

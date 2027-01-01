@@ -237,20 +237,37 @@ export class AiRequestService {
     this.send(ctx.userId);
   }
 
-  private take(userId: string): TakenAiRequest | null {
-    // 受け取ったまま答えの無い依頼は、届かなかったか途中で止まったとみなし、待ちに戻して渡し直す。
+  /** before より前に受け取られたまま答えの無い依頼を、待ちに戻す。 */
+  private returnWorking(userId: string, before: number): void {
     this.sql.exec(
       "UPDATE ai_requests SET status='waiting' WHERE user_id=? AND status='working' AND updated_at<?",
       userId,
-      Date.now() - AI_REQUEST_WORKING_MS,
+      before,
     );
+    this.cards.returnWorking(userId, before);
+  }
+
+  /**
+   * 本人が AI を外した。外した時刻（disconnectedAt）までに受け取った AI はもう答えられないので、
+   * その依頼を待ちに戻し、つなぎ直した AI へすぐ渡せるようにする。
+   */
+  returnDisconnected(userId: string, disconnectedAt: number): void {
+    if (readContinuation(this.sql) === null) return;
+    this.returnWorking(userId, disconnectedAt + 1);
+    this.send(userId);
+    this.cards.send(userId);
+    this.wake(userId);
+  }
+
+  private take(userId: string): TakenAiRequest | null {
+    // 受け取ったまま答えの無い依頼は、届かなかったか途中で止まったとみなし、待ちに戻して渡し直す。
+    this.returnWorking(userId, Date.now() - AI_REQUEST_WORKING_MS);
     const row = this.sql
       .exec<Row>(
         "SELECT id, kind, message, section, before, after, reply, status, created_at FROM ai_requests WHERE user_id=? AND status='waiting' ORDER BY created_at, rowid LIMIT 1",
         userId,
       )
       .toArray()[0];
-    this.cards.expireWorking(userId);
     const cardAt = this.cards.oldestWaitingAt(userId);
     if (cardAt !== null && (!row || cardAt < Number(row.created_at))) {
       const card = this.cards.take(userId);
