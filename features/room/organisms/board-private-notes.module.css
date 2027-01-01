@@ -96,7 +96,8 @@
   }
 }
 
-/* ボードの寸法・カメラには触れず、前面のパネルだけを下へスライドする。 */
+/* ボードの寸法・カメラには触れず、前面のパネルだけを下へスライドする。
+   高さ（--writing-panel-height）は盤面の additionalWritingCanvas が決める。 */
 .additionalWritingPanel {
   /* 下から出すパネルは左上の決定事項と離れているので、左端を寄せない。 */
   --private-panel-shift: 0px;

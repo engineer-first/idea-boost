@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { type ComponentProps, useRef } from "react";
+import { type ComponentProps, type CSSProperties, useRef } from "react";
 import { fn } from "storybook/test";
 import type { RoomPhase } from "@/contracts/phase";
 import { buildPhaseStep } from "@/contracts/phase.fixture";
@@ -7,6 +7,7 @@ import { buildNote } from "@/contracts/room-protocol.fixture";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { useAdditionalWriting } from "../logic/use-additional-writing";
 import { BoardPrivateNotes } from "./board-private-notes";
+import canvasStyles from "./room-board-canvas.module.css";
 
 const NOTES = [
   buildNote({ id: "a", content: "迷う所を先に見る", visibility: "private" }),
@@ -35,7 +36,12 @@ function Playground({
     panelRef: toolbarRef,
   });
   return (
-    <div data-testid="board-frame" className="relative h-dvh bg-canvas">
+    // 書く欄・シートの高さと位置は盤面が CSS 変数で渡すので、ここでも与える。
+    <div
+      data-testid="board-frame"
+      className={`relative h-dvh bg-canvas ${canvasStyles.additionalWritingCanvas}`}
+      style={{ "--board-private-dock-bottom": "7.5rem" } as CSSProperties}
+    >
       <BoardPrivateNotes
         {...props}
         phase={phase}

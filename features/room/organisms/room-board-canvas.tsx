@@ -42,11 +42,7 @@ import {
   isVotingStep,
   type RoomPhase,
 } from "@/contracts/phase";
-import type {
-  DotVoteKind,
-  NoteColor,
-  PresenterView,
-} from "@/contracts/room-protocol";
+import type { DotVoteKind, NoteColor } from "@/contracts/room-protocol";
 import {
   type DotVoteRemaining,
   dotVotePhaseOf,
@@ -132,7 +128,6 @@ import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import { useGroupShortcuts } from "../logic/use-group-shortcuts";
 import { useHeldNotePlacement } from "../logic/use-held-note-placement";
 import { type NoteSearchTarget, useNoteSearch } from "../logic/use-note-search";
-import type { RemotePresenterView } from "../logic/use-presenter-view";
 import {
   decidedGroupFrame,
   useRevealDecidedNote,
@@ -555,10 +550,7 @@ export type RoomBoardCanvasProps = BoardPrivateNotesPanelProps & {
   /** stories・テスト用。実際の画面は remoteCursorStore から読む。 */
   remoteCursors?: RenderedRemoteCursorPresence[];
   remoteCursorStore?: RemoteCursorStore;
-  presenterView?: RemotePresenterView | null;
   isFollowingPresenterView?: boolean;
-  onPresenterViewChange?: (view: PresenterView) => void;
-  onManualPanStart?: () => void;
 };
 
 export function RoomBoardCanvas({
