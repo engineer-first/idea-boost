@@ -1,5 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { OUTCOME_NOTE_COLORS } from "@/features/room";
+import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import appEn from "@/messages/en/app.json";
 import appJa from "@/messages/ja/app.json";
 import { CompletedRooms } from "./completed-rooms";
@@ -138,4 +140,25 @@ it("テーマを決めた回の付箋にだけ、採用したアイデアの上�
   ).toBeTruthy();
   // 未設定の回は、テーマの行も「未設定」の文字も出さない。
   expect(within(unnamed).getAllByRole("paragraph")).toHaveLength(1);
+});
+
+it("過去の成果の付箋は、開いた盤面で決めたアイデアと同じ色にする", () => {
+  render(
+    <CompletedRoomsView
+      {...props}
+      rooms={[
+        {
+          roomId: "11111111-1111-4111-8111-111111111111",
+          idea: "お化け屋敷",
+          completedAt: Date.UTC(2026, 11, 1),
+          expiresAt: Date.UTC(2027, 4, 30),
+        },
+      ]}
+    />,
+  );
+  const note = screen.getByText("お化け屋敷").closest("[data-note-id]");
+  expect(note?.querySelector('[data-slot="sticky-note-paper"]')).toHaveStyle({
+    backgroundColor:
+      NOTE_COLOR_STYLES[OUTCOME_NOTE_COLORS.idea].backgroundColor,
+  });
 });

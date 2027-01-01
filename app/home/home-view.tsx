@@ -15,6 +15,7 @@ import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 import { type AccountLinkResult, AccountLinkSection } from "@/features/auth";
 import {
+  OUTCOME_NOTE_COLORS,
   RoomRecipePicker,
   RoomStartChoiceProvider,
   RoomStartSample,
@@ -35,18 +36,20 @@ import styles from "./home-view.module.css";
 
 const CUSTOMIZE_PANEL_ID = "home-customize";
 
-// PC の幅で付箋になる最近のルームの色と影。進行中は課題、完了は決まったアイデアの付箋と同じ色にする。
+// PC の幅で付箋になる最近のルームの色と影。完了は、開いた盤面で決めたアイデアの付箋と同じ色にする。
+// 進行中も同じ黄なので、完了は決定のはんこで見分ける。
 const HOME_NOTE_STYLE = {
   "--home-note-active": NOTE_COLOR_STYLES.yellow.backgroundColor,
-  "--home-note-completed": NOTE_COLOR_STYLES.cyan.backgroundColor,
+  "--home-note-completed":
+    NOTE_COLOR_STYLES[OUTCOME_NOTE_COLORS.idea].backgroundColor,
   "--home-note-shadow": getPaperShadow("home-room"),
   "--home-note-shadow-lifted": getPaperShadow("home-room", { isLifted: true }),
 } as CSSProperties;
-// 過去の成果の入口に重ねる付箋の色。
+// 過去の成果の入口に重ねる付箋の色。いちばん手前を、開いた先の一覧と同じアイデアの色にする。
 const PAST_NOTES = [
-  NOTE_COLOR_STYLES.yellow,
-  NOTE_COLOR_STYLES.pink,
   NOTE_COLOR_STYLES.cyan,
+  NOTE_COLOR_STYLES.pink,
+  NOTE_COLOR_STYLES[OUTCOME_NOTE_COLORS.idea],
 ];
 
 export type HomeViewProps = {
