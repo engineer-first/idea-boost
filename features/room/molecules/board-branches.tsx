@@ -14,6 +14,8 @@ import {
   type BoardBranchSide,
   descendantsOf,
 } from "@/contracts/board-branch";
+import { TEMPORARY_FRONT_Z_INDEX } from "../logic/board-stacking";
+import { sidesOf } from "../logic/free-board-branches";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import {
   MIND_MAP_MOTION_STYLE,
@@ -34,9 +36,6 @@ export type BranchNote = {
 // 枝の線は付箋より下（付箋に隠れてよい）、たたむボタンは付箋より上に置く。
 const BRANCH_LINE_Z_INDEX = 0;
 const BRANCH_TOGGLE_Z_INDEX = 2_147_482_000;
-// 掴んだ付箋を離す先の線・輪は、掴んで手前に出した付箋よりも上に描く。盤面は付箋の後にこれを置くので、
-// 掴んだ付箋の高さ（room-board-canvas.tsx の TEMPORARY_FRONT_Z_INDEX）と同じ値にする。片方だけ変えない。
-const DROP_PREVIEW_Z_INDEX = 2_147_483_647;
 // 線は親の付箋の右端から結び目まで真っすぐ出て、結び目から子へ曲がる。たたむボタンは結び目の上に載せ、
 // 線が付箋とボタンのところで切れて見えないようにする（board-branches.module.css の .toggle・.grow と合わせる）。
 /** 付箋の右端から、線の結び目（たたむボタンの真ん中）までの長さ。 */
@@ -78,35 +77,6 @@ export function branchPath(
   side: Side = "right",
 ): string {
   return `${stemPath(from, side)}${curvePath(from, to, side).replace(/^M[^C]*/, "")}`;
-}
-
-/**
- * 付箋から子へ枝が伸びる向き。根のすぐ下の枝が根の左（left にある）なら、その先はみな左。
- * それ以外は右。輪になった枝では止める。
- */
-export function sidesOf(
-  branches: readonly BoardBranch[],
-  left: ReadonlySet<string> | undefined,
-): (childId: string) => Side {
-  const parentOf = new Map(branches.map((b) => [b.childId, b.parentId]));
-  const known = new Map<string, Side>();
-  return (childId) => {
-    const cached = known.get(childId);
-    if (cached) return cached;
-    if (!left || left.size === 0) return "right";
-    let current = childId;
-    const seen = new Set<string>();
-    // 根のすぐ下の付箋までさかのぼる。
-    while (!seen.has(current)) {
-      seen.add(current);
-      const parent = parentOf.get(current);
-      if (parent === undefined || !parentOf.has(parent)) break;
-      current = parent;
-    }
-    const side: Side = left.has(current) ? "left" : "right";
-    known.set(childId, side);
-    return side;
-  };
 }
 
 /**
@@ -292,7 +262,7 @@ export function MindMapDropPreview({
           left: intent.line.x,
           top: intent.line.y,
           width: intent.line.width,
-          zIndex: DROP_PREVIEW_Z_INDEX,
+          zIndex: TEMPORARY_FRONT_Z_INDEX,
         }}
       />
     );
@@ -309,7 +279,7 @@ export function MindMapDropPreview({
             top: target.y,
             width: target.width,
             height: target.height,
-            zIndex: DROP_PREVIEW_Z_INDEX,
+            zIndex: TEMPORARY_FRONT_Z_INDEX,
           }}
         />
       ) : null}
@@ -318,7 +288,7 @@ export function MindMapDropPreview({
         className="pointer-events-none absolute top-0 left-0 overflow-visible"
         width={1}
         height={1}
-        style={{ zIndex: DROP_PREVIEW_Z_INDEX }}
+        style={{ zIndex: TEMPORARY_FRONT_Z_INDEX }}
       >
         <path
           data-testid="mind-map-drop-line"
