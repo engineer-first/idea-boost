@@ -85,3 +85,4 @@
 | [0077](0077-production-watch-without-new-service.md) | 本番の見張りを、今ある記録と GitHub だけで作り、判断の前後に AI を使わない |
 | [0078](0078-short-e2e-before-release-train.md) | 本物の画面とサーバーを通す短い E2E を 1 本だけ作り、本番の便の前で回す |
 | [0079](0079-keep-nextjs-opennext-over-vinext.md) | 画面の土台は Next.js と OpenNext のまま保ち、vinext へは移さない |
+| [0080](0080-keep-server-action-ids-across-releases.md) | 操作の ID を公開をまたいで同じ値にし、開いたままの画面から続けて操作できるようにする |

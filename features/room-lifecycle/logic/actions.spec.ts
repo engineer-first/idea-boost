@@ -50,7 +50,13 @@ import { SESSION_TTL_SECONDS } from "@/lib/session/cookie";
 import { issueRoomEntry } from "@/lib/session/room-entry";
 import { verifyToken } from "@/lib/session/token";
 
-import { createRoom, joinRoom, returnToRoom } from "./actions";
+import {
+  createRoom,
+  issueRoomCreation,
+  joinRoom,
+  queryRoomCreation,
+  returnToRoom,
+} from "./actions";
 
 // 実物の redirect() は例外を投げて以降の処理を打ち切る。同じ制御フローを再現する。
 class RedirectSignal extends Error {
@@ -233,6 +239,40 @@ describe("createRoom", () => {
       error: "作成結果を確認できません。同じ作成を確認・再試行してください。",
     });
     expect(redirectMock).not.toHaveBeenCalled();
+  });
+});
+
+// 操作の ID は版が変わっても同じなので（ADR 0080）、公開の前から開いていた画面は、引数の形が違っても
+// 今の操作に届く。どの形でも、ルームを作る・入る API まで進めない。
+describe("別の版の画面が、違う形の引数を送ったとき", () => {
+  const principal = "123e4567-e89b-12d3-a456-426614174000";
+  const requestId = "11111111-1111-4111-8111-111111111111";
+  // サーバーに届く値は、型の通りとは限らない。
+  const call = (action: unknown, args: unknown[]) =>
+    (action as (...args: unknown[]) => Promise<unknown>)(...args);
+  it.each([
+    ["作成：引数が無い", createRoom, []],
+    ["作成：ID と名前を別々に送る", createRoom, [requestId, "企画会議"]],
+    ["作成：本人の項目が無い", createRoom, [{ requestId, name: "企画会議" }]],
+    [
+      "作成：今は無い項目がある",
+      createRoom,
+      [{ requestId, expectedPrincipal: principal, visibility: "private" }],
+    ],
+    ["作成の受付：まとめて送る", issueRoomCreation, [{ principal }]],
+    ["作成の照会：順番が逆", queryRoomCreation, [requestId, principal]],
+    ["戻る：まとめて送る", returnToRoom, [{ roomId: requestId }]],
+  ])("%s → 断って API を呼ばない", async (_, action, args) => {
+    expect(await call(action, args)).toSatisfy(
+      (result: { ok?: boolean; kind?: string }) =>
+        result.ok === false || result.kind === "unavailable_room",
+    );
+    expect(apiFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("参加：フォームでない形は、API を呼ばずに失敗する", async () => {
+    await expect(call(joinRoom, [{ code: "ABC123" }])).rejects.toThrow();
+    expect(apiFetchMock).not.toHaveBeenCalled();
   });
 });
 

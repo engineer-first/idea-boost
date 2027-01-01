@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --no-warnings scripts/dev-server.mts -- node_modules/next/dist/bin/next dev",
     "dev:persistent": "node --no-warnings scripts/dev-server.mts --persistent -- node_modules/next/dist/bin/next dev",
-    "build": "next build",
+    "build": "next build && node --no-warnings scripts/stable-action-ids.mts",
     "start": "next start",
     "lint": "biome check",
     "lint:boundaries": "ast-grep scan",
