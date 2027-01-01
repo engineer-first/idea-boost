@@ -20,7 +20,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 import {
   DRAG_THRESHOLD_PX,
   getNoteHeight,
@@ -54,7 +53,6 @@ import {
   type Note,
   NoteCard,
   NoteGroupCard,
-  StickyNote,
   useMovePreviewNotes,
 } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
@@ -127,6 +125,7 @@ import {
   decidedGroupFrame,
   useRevealDecidedNote,
 } from "../logic/use-reveal-decided-note";
+import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
 import { useTouchInput } from "../logic/use-touch-input";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import { BranchGrowHandle } from "../molecules/board-branches";
@@ -134,6 +133,10 @@ import { BoardStrokes } from "../molecules/board-strokes";
 import { BoardToolsMenu } from "../molecules/board-tools-menu";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
 import { ContinuationCards } from "../molecules/continuation-cards";
+import {
+  PrivateNoteDragPreview,
+  SharedNoteGhost,
+} from "../molecules/dragged-note";
 import { FreeBoardComposer } from "../molecules/free-board-composer";
 import { FreeBoardHeldNote } from "../molecules/free-board-held-note";
 import { IdeaMapResizeFrame } from "../molecules/idea-map-resize-frame";
@@ -208,23 +211,6 @@ function RemoteCursorsView({
   children: (cursors: RenderedRemoteCursorPresence[]) => ReactNode;
 }) {
   return children(useSmoothCursors(store, fallback));
-}
-
-// 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
-// 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
-function getMapDragPreviewTextStyle(
-  displayScale: number,
-  noteHeight: number,
-): React.CSSProperties {
-  const fontSize = getIdeaMapNoteBodyFontSize(displayScale);
-  const lineHeight = Math.ceil(fontSize * 1.5);
-  return {
-    fontSize: `${fontSize}px`,
-    lineHeight: `${lineHeight}px`,
-    display: "-webkit-box",
-    WebkitBoxOrient: "vertical",
-    WebkitLineClamp: Math.max(1, Math.floor((noteHeight - 16) / lineHeight)),
-  };
 }
 
 /**
@@ -351,20 +337,8 @@ export type RoomBoardCanvasProps = BoardPrivateNotesPanelProps & {
     kind: DotVoteKind;
     stickerId?: string;
   }>;
-  // ツールバー発ドラッグ中に、まだ notes に現れていない付箋を描くゴースト。
-  dragGhost: { note: Note; x: number; y: number } | null;
-  dragPreview?: {
-    note: Note;
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-    noteDisplayScale?: number;
-    /** ボードの上にある間の倍率。置いた後の付箋と同じ形（幅・高さ・文字）をこの倍率で描く。 */
-    boardZoom?: number;
-    unscaledNoteHeight?: number;
-    clipPath?: string;
-  } | null;
+  dragGhost: RoomBoardInteractions["dragGhost"];
+  dragPreview?: RoomBoardInteractions["dragPreview"];
   boardScrollerRef: RefObject<HTMLDivElement | null>;
   ideaMapPlaneRef: RefObject<HTMLDivElement | null>;
   privateToolbarRef: RefObject<HTMLDivElement | null>;
@@ -815,8 +789,6 @@ export function RoomBoardCanvas({
   useEffect(() => {
     if (phoneAddMode && selectionIds.length === 0) setPhoneAddMode(false);
   }, [phoneAddMode, selectionIds.length]);
-  // マイ付箋のドラッグプレビューを、置いた後の付箋の元の大きさから拡大・縮小する倍率。
-  const previewScale = dragPreview?.boardZoom ?? dragPreview?.noteDisplayScale;
   const renderGroups = getBoardRenderGroups(
     // たたんだ枝で隠した付箋は枠に含めない。
     hiddenNoteIds.size > 0
@@ -1640,56 +1612,6 @@ export function RoomBoardCanvas({
     );
   }
 
-  function renderIdeaMapDragGhost() {
-    if (!dragGhost) return null;
-    const ghostFontSize = ideaMapNoteBodyFontSize ?? dragGhost.note.fontSize;
-    const ghostHeight = getNoteHeight(
-      dragGhost.note.content,
-      dragGhost.note.fontSize,
-    );
-    const ghostDisplayHeight = Math.min(
-      IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT,
-      ghostHeight,
-    );
-    const ghostLineHeight = Math.ceil(ghostFontSize * 1.5);
-    // 影は票の欄を持たないので、上下の p-2 だけを除いた高さに収める。
-    const ghostLines = Math.max(
-      1,
-      Math.floor((ghostDisplayHeight - 16) / ghostLineHeight),
-    );
-    const position = getIdeaMapWorldNotePosition(
-      { value: dragGhost.y, feasibility: dragGhost.x },
-      ghostHeight,
-      ideaMapWorldPlane,
-    );
-    return (
-      <StickyNote
-        noteId={dragGhost.note.id}
-        testId="idea-map-drag-ghost"
-        isLifted
-        color={dragGhost.note.color}
-        height={ghostDisplayHeight}
-        className="pointer-events-none absolute"
-        style={{ ...position, zIndex: TEMPORARY_FRONT_Z_INDEX }}
-      >
-        <p
-          className="min-h-0 overflow-hidden whitespace-pre-wrap break-words p-2"
-          style={{
-            color: NOTE_COLOR_STYLES[dragGhost.note.color].foregroundColor,
-            fontSize: `${ghostFontSize}px`,
-            lineHeight: `${ghostLineHeight}px`,
-            // 置いた後の付箋と同じく、行の途中で切らずに「…」で省く。
-            display: "-webkit-box",
-            WebkitBoxOrient: "vertical",
-            WebkitLineClamp: ghostLines,
-          }}
-        >
-          {dragGhost.note.content || canvasMessages("notePlaceholder")}
-        </p>
-      </StickyNote>
-    );
-  }
-
   return (
     <div className="min-h-0 flex-1">
       <div
@@ -2101,7 +2023,12 @@ export function RoomBoardCanvas({
                   }
                 >
                   {orderedNotes.map(renderPositionedNote)}
-                  {renderIdeaMapDragGhost()}
+                  {dragGhost ? (
+                    <SharedNoteGhost
+                      ghost={dragGhost}
+                      map={{ plane: ideaMapWorldPlane, zoom: camera.zoom }}
+                    />
+                  ) : null}
                 </IdeaValueFeasibilityMap>
               ) : null}
               {isIdeaMapWorkspaceStep && !isPhoneBoard ? (
@@ -2221,34 +2148,7 @@ export function RoomBoardCanvas({
                 </div>
               ) : null}
               {!isIdeaValueFeasibilityMapVisible && dragGhost ? (
-                <StickyNote
-                  noteId={dragGhost.note.id}
-                  isLifted
-                  color={dragGhost.note.color}
-                  height={getNoteHeight(
-                    dragGhost.note.content,
-                    dragGhost.note.fontSize,
-                  )}
-                  className="pointer-events-none absolute"
-                  style={{
-                    left: dragGhost.x,
-                    top: dragGhost.y,
-                    zIndex: TEMPORARY_FRONT_Z_INDEX,
-                  }}
-                >
-                  <p
-                    className="min-h-0 flex-1 overflow-hidden p-2"
-                    style={{
-                      color:
-                        NOTE_COLOR_STYLES[dragGhost.note.color].foregroundColor,
-                      fontSize: `${dragGhost.note.fontSize}px`,
-                      lineHeight: `${Math.ceil(dragGhost.note.fontSize * 1.5)}px`,
-                    }}
-                  >
-                    {dragGhost.note.content ||
-                      canvasMessages("notePlaceholder")}
-                  </p>
-                </StickyNote>
+                <SharedNoteGhost ghost={dragGhost} />
               ) : null}
               {phase.kind === "free" ? (
                 <BoardStrokes strokes={strokes} />
@@ -2313,60 +2213,12 @@ export function RoomBoardCanvas({
           </div>
           {viewportOverlay}
         </div>
-        {dragPreview && typeof document !== "undefined"
-          ? createPortal(
-              <StickyNote
-                noteId={dragPreview.note.id}
-                testId="private-note-drag-preview"
-                isLifted
-                color={dragPreview.note.color}
-                className="pointer-events-none fixed z-[60] opacity-90"
-                style={{
-                  left: dragPreview.left,
-                  top: dragPreview.top,
-                  clipPath: dragPreview.clipPath,
-                  width:
-                    previewScale === undefined ? dragPreview.width : NOTE_WIDTH,
-                  height: dragPreview.unscaledNoteHeight ?? dragPreview.height,
-                  ...(previewScale === undefined
-                    ? {}
-                    : {
-                        transform: `scale(${previewScale})`,
-                        transformOrigin: "top left",
-                      }),
-                }}
-              >
-                <p
-                  className={
-                    dragPreview.boardZoom === undefined
-                      ? `min-h-0 flex-1 overflow-hidden p-2 text-foreground ${dragPreview.noteDisplayScale === undefined ? "text-sm" : ""}`
-                      : // 盤面の付箋の本文（NoteCard の textarea）と同じ余白・折り返しにする。
-                        "min-h-0 flex-1 overflow-hidden whitespace-pre-wrap break-words px-2 pt-2 text-foreground"
-                  }
-                  style={
-                    dragPreview.boardZoom !== undefined
-                      ? {
-                          fontSize: `${dragPreview.note.fontSize}px`,
-                          lineHeight: `${Math.ceil(dragPreview.note.fontSize * 1.5)}px`,
-                        }
-                      : dragPreview.noteDisplayScale === undefined
-                        ? undefined
-                        : getMapDragPreviewTextStyle(
-                            dragPreview.noteDisplayScale,
-                            dragPreview.unscaledNoteHeight ??
-                              dragPreview.height,
-                          )
-                  }
-                >
-                  {/* 編集を確定した直後に運ぶと、保存の応答前は下書きだけが新しい。 */}
-                  {(draftValue?.(dragPreview.note.id) ??
-                    dragPreview.note.content) ||
-                    canvasMessages("notePlaceholder")}
-                </p>
-              </StickyNote>,
-              document.body,
-            )
-          : null}
+        {dragPreview ? (
+          <PrivateNoteDragPreview
+            preview={dragPreview}
+            draftContent={draftValue?.(dragPreview.note.id)}
+          />
+        ) : null}
         {writing.collapsed &&
         writing.previewNoteId &&
         notes.some((note) => note.id === writing.previewNoteId) ? (
