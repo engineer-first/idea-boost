@@ -7,7 +7,11 @@
 // - place-notes.ts … 決まった位置へまとめて置く（AI でグループ分け・整列）
 import { CANVAS_COORDINATE_LIMIT } from "../../contracts/board";
 import { reorganizeGroups } from "../../contracts/grouping";
-import { isGroupingStep, notePhaseOf } from "../../contracts/phase";
+import {
+  isCursorSharingAllowed,
+  isGroupingStep,
+  notePhaseOf,
+} from "../../contracts/phase";
 import type { MoveReceipt } from "../../contracts/room-protocol";
 import type { SocketAttachment } from "./broadcast";
 import { isRoomClosed } from "./completed-rooms";
@@ -265,6 +269,11 @@ export const moveHandlers: MessageHandlers<
     ctx.ws.serializeAttachment({
       ...(ctx.ws.deserializeAttachment() as SocketAttachment),
       activeMoveOperationId: message.operationId,
+      // 前のステップ（投票など）で離した分を進んだ直後に受けるときも、隠したままにする。
+      ...(message.releasedPhaseRevision !== undefined ||
+      !isCursorSharingAllowed(getPhase(ctx.sql))
+        ? { moverHidden: true as const }
+        : {}),
     } satisfies SocketAttachment);
     if (isIdeaMapVisiblePhase(getPhase(ctx.sql)))
       broadcastIdeaMapState(ctx.sql, ctx.broadcaster);
@@ -300,7 +309,8 @@ export const moveHandlers: MessageHandlers<
       {
         type: "notes:move-preview",
         operationId: message.operationId,
-        userId: ctx.userId,
+        // カーソルを見せないステップ（投票など）では、だれが動かしているかも載せない。
+        userId: attachment.moverHidden ? message.operationId : ctx.userId,
         phaseRevision: active.request.start.expectedPhaseRevision,
         sequence,
         leaseMs: MOVE_LEASE_MS,

@@ -114,7 +114,11 @@ import type {
   CompletedSceneKind,
   LeaveOutcomeAccess,
 } from "../../contracts/completed-rooms";
-import { isSharingStep, type RoomPhase } from "../../contracts/phase";
+import {
+  isCursorSharingAllowed,
+  isSharingStep,
+  type RoomPhase,
+} from "../../contracts/phase";
 import {
   type ClientMessage,
   type DotVoteKind,
@@ -253,6 +257,7 @@ export class RoomDO extends DurableObject {
           ),
         );
       },
+      () => !isCursorSharingAllowed(getPhase(ctx.storage.sql)),
     );
     this.closing = new RoomClosing({
       storage: ctx.storage,

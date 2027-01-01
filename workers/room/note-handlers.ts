@@ -69,7 +69,6 @@ import {
   restoreNotesForBulkOperation,
   setNoteExcluded,
   toProtocolNote,
-  touchNote,
   unpublishNoteAtIndex,
   updateNoteFontSize,
 } from "./notes";
@@ -1071,12 +1070,10 @@ export const noteHandlers: MessageHandlers<
       addUserNoteVote(ctx.sql, message.noteId, ctx.userId, message.kind);
     }
 
-    const updatedAt = new Date().toISOString();
-    touchNote(ctx.sql, message.noteId, updatedAt);
     broadcastVoteUpdated(
       ctx.sql,
       ctx.broadcaster,
-      { ...row, updated_at: updatedAt },
+      row,
       ctx.userId,
       message.operationId,
     );
@@ -1102,12 +1099,10 @@ export const noteHandlers: MessageHandlers<
 
     removeUserNoteVotes(ctx.sql, message.noteId, ctx.userId, message.kind);
 
-    const updatedAt = new Date().toISOString();
-    touchNote(ctx.sql, message.noteId, updatedAt);
     broadcastVoteUpdated(
       ctx.sql,
       ctx.broadcaster,
-      { ...row, updated_at: updatedAt },
+      row,
       ctx.userId,
       message.operationId,
     );
@@ -1142,12 +1137,10 @@ export const noteHandlers: MessageHandlers<
       return;
     }
 
-    const updatedAt = new Date().toISOString();
-    touchNote(ctx.sql, message.noteId, updatedAt);
     broadcastVoteUpdated(
       ctx.sql,
       ctx.broadcaster,
-      { ...row, updated_at: updatedAt },
+      row,
       ctx.userId,
       message.operationId,
     );
@@ -1226,12 +1219,10 @@ export const noteHandlers: MessageHandlers<
       return;
     }
 
-    const updatedAt = new Date().toISOString();
-    touchNote(ctx.sql, message.noteId, updatedAt);
     broadcastVoteUpdated(
       ctx.sql,
       ctx.broadcaster,
-      { ...row, updated_at: updatedAt },
+      row,
       ctx.userId,
       message.operationId,
     );
@@ -1259,30 +1250,20 @@ export const noteHandlers: MessageHandlers<
       return;
     }
 
-    const updatedAt = new Date().toISOString();
-    ctx.storage.transactionSync(() => {
-      moveVoteSticker(
-        ctx.sql,
-        message.stickerId,
-        message.noteId,
-        message.x,
-        message.y,
-      );
-      touchNote(ctx.sql, source.id, updatedAt);
-      if (target.id !== source.id) touchNote(ctx.sql, target.id, updatedAt);
-    });
+    moveVoteSticker(
+      ctx.sql,
+      message.stickerId,
+      message.noteId,
+      message.x,
+      message.y,
+    );
     if (source.id !== target.id) {
-      broadcastVoteUpdated(
-        ctx.sql,
-        ctx.broadcaster,
-        { ...source, updated_at: updatedAt },
-        ctx.userId,
-      );
+      broadcastVoteUpdated(ctx.sql, ctx.broadcaster, source, ctx.userId);
     }
     broadcastVoteUpdated(
       ctx.sql,
       ctx.broadcaster,
-      { ...target, updated_at: updatedAt },
+      target,
       ctx.userId,
       message.operationId,
     );
@@ -1310,12 +1291,10 @@ export const noteHandlers: MessageHandlers<
       hasCompletedVoting(ctx.sql, ctx.userId, phase.phase);
 
     removeVoteSticker(ctx.sql, message.stickerId);
-    const updatedAt = new Date().toISOString();
-    touchNote(ctx.sql, row.id, updatedAt);
     broadcastVoteUpdated(
       ctx.sql,
       ctx.broadcaster,
-      { ...row, updated_at: updatedAt },
+      row,
       ctx.userId,
       message.operationId,
     );

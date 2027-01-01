@@ -32,6 +32,8 @@ export type SocketAttachment = {
   sessionExpiresAt?: number;
   moveConnectionId?: string;
   activeMoveOperationId?: string;
+  /** カーソルを見せないステップで始めた移動。終えるまで、だれが動かしているかを配らない。 */
+  moverHidden?: true;
   movePreviewSequence?: number;
   hasCursor?: boolean;
   // ハイバネーション後も排他ドラッグ権を復元できるよう接続へ保存する。
@@ -76,7 +78,18 @@ export class RoomBroadcaster {
   constructor(
     private readonly connections: Pick<DurableObjectState, "getWebSockets">,
     private readonly onExpired?: (socket: WebSocket) => void,
+    private readonly cursorsHidden: () => boolean = () => false,
   ) {}
+
+  // カーソルを見せないステップ（投票など）では、カーソルが消えた・ドラッグを終えた知らせも配らない。
+  // 画面はそのステップに入るときカーソルを空にしているので、表示は変わらない。
+  private hidesCursor(message: ServerMessage): boolean {
+    return (
+      (message.type === "cursor:left" ||
+        message.type === "cursor:drag-ended") &&
+      this.cursorsHidden()
+    );
+  }
 
   // transactionの確定前検査は副作用を起こさず、rollback後にauthorizeで閉じる。
   isAuthorized(socket: WebSocket): boolean {
@@ -107,10 +120,14 @@ export class RoomBroadcaster {
       const attachment =
         socket.deserializeAttachment() as SocketAttachment | null;
       if (!attachment?.activeMoveOperationId || isActive(attachment)) continue;
-      const { activeMoveOperationId: _operationId, ...next } = attachment;
+      const {
+        activeMoveOperationId: _operationId,
+        moverHidden,
+        ...next
+      } = attachment;
       socket.serializeAttachment(next);
       this.broadcastMoveEnded(_operationId, isMember);
-      if (!this.hasOtherDragForUser(attachment.userId, socket))
+      if (!moverHidden && !this.hasOtherDragForUser(attachment.userId, socket))
         this.broadcastToAll({
           type: "cursor:drag-ended",
           userId: attachment.userId,
@@ -373,6 +390,7 @@ export class RoomBroadcaster {
 
   // ノート以外の共有情報（member / phase / timer / decision）を全員に送る。
   broadcastToAll(message: ServerMessage): void {
+    if (this.hidesCursor(message)) return;
     const payload = JSON.stringify(message);
     for (const socket of this.connections.getWebSockets()) {
       this.trySend(socket, payload);
@@ -495,6 +513,7 @@ export class RoomBroadcaster {
   }
 
   broadcastToAllExcept(message: ServerMessage, exceptUserId: string): void {
+    if (this.hidesCursor(message)) return;
     const payload = JSON.stringify(message);
     for (const socket of this.connections.getWebSockets()) {
       const attachment =
