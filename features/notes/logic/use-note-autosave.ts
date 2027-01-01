@@ -2,7 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RoomPhase } from "@/contracts/phase";
+import {
+  isPersonalWritingStep,
+  isSharingStep,
+  type RoomPhase,
+} from "@/contracts/phase";
 import type {
   ClientMessage,
   ProtocolNote,
@@ -42,11 +46,25 @@ function editable(
   phase: RoomPhase,
   userId: string,
 ): boolean {
-  if (!note || phase.kind !== "step" || note.excluded || phase.step > 2)
-    return false;
-  if (phase.step === 1)
+  if (!note || note.excluded) return false;
+  if (isPersonalWritingStep(phase))
     return note.visibility === "private" && note.authorId === userId;
+  if (!isSharingStep(phase)) return false;
   return note.visibility === "shared" || note.authorId === userId;
+}
+
+// 同じフェーズの「書く」から「共有」へ移ったか。並べ替えたルームでは番号が 1・2 とは限らない。
+function movedFromWritingToSharing(
+  from: RoomPhase | undefined,
+  to: RoomPhase,
+): boolean {
+  return (
+    from?.kind === "step" &&
+    to.kind === "step" &&
+    from.phase === to.phase &&
+    isPersonalWritingStep(from) &&
+    isSharingStep(to)
+  );
 }
 
 // 保存開始後に版が変わっても継続できるのは、本人の個人→直後の同段階共有だけ。
@@ -62,11 +80,7 @@ function canContinueDraft(
   return (
     revision !== undefined &&
     server.phaseRevision === revision + 1 &&
-    draft.phase?.kind === "step" &&
-    draft.phase.step === 1 &&
-    server.phase.kind === "step" &&
-    server.phase.step === 2 &&
-    draft.phase.phase === server.phase.phase &&
+    movedFromWritingToSharing(draft.phase, server.phase) &&
     note?.visibility === "private" &&
     note.authorId === userId
   );
@@ -207,8 +221,7 @@ export function useNoteAutosave(options: {
         server.ready &&
         server.connected &&
         waiter.phaseRevision === server.phaseRevision &&
-        server.phase.kind === "step" &&
-        server.phase.step === 2 &&
+        isSharingStep(server.phase) &&
         note?.visibility === "private" &&
         note.authorId === options.userId &&
         !note.excluded &&
@@ -291,8 +304,7 @@ export function useNoteAutosave(options: {
       if (
         !server.ready ||
         !server.connected ||
-        server.phase.kind !== "step" ||
-        server.phase.step !== 2 ||
+        !isSharingStep(server.phase) ||
         note?.visibility !== "private" ||
         note.authorId !== options.userId ||
         note.excluded ||
@@ -626,11 +638,7 @@ export function useNoteAutosave(options: {
           message.code === "content-conflict" &&
           draft.inFlight &&
           draft.inFlight.expectedPhaseRevision < server.phaseRevision &&
-          draft.phase?.kind === "step" &&
-          draft.phase.step === 1 &&
-          server.phase.kind === "step" &&
-          server.phase.step === 2 &&
-          draft.phase.phase === server.phase.phase &&
+          movedFromWritingToSharing(draft.phase, server.phase) &&
           canContinueDraft(draft, server, options.userId) &&
           server.notes.get(draft.noteId)?.contentRevision ===
             draft.baseRevision &&

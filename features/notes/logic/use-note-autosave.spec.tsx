@@ -73,6 +73,79 @@ describe("useNoteAutosave", () => {
     );
   });
 
+  describe("並べ替えたルームで、書く・共有が 4・5 番目にある", () => {
+    const writing = {
+      kind: "step",
+      phase: 1,
+      step: 4,
+      stepKind: "write",
+    } as const;
+    const sharing = { ...writing, step: 5, stepKind: "share" } as const;
+    const contentsSent = () =>
+      send.mock.calls.flatMap(([message]) =>
+        message.type === "note:update-content" ? [message] : [],
+      );
+
+    it("書くで直した本文を保存する", () => {
+      const { result } = setup();
+      act(() => result.current.applyMessage({ ...snapshot(), phase: writing }));
+      act(() => result.current.change(noteId, "直した本文"));
+      act(() => vi.advanceTimersByTime(1000));
+      expect(contentsSent()).toMatchObject([{ content: "直した本文" }]);
+      expect(result.current.recoveries).toEqual([]);
+    });
+
+    it("書くで直した本文が未送信のまま共有へ進んだら、現在の工程の版で保存する", async () => {
+      const { result } = setup();
+      act(() => result.current.applyMessage({ ...snapshot(), phase: writing }));
+      act(() => result.current.change(noteId, "移行直前の本文"));
+      act(() =>
+        result.current.applyMessage({
+          type: "phase:updated",
+          phase: sharing,
+          phaseRevision: 3,
+        }),
+      );
+      await act(async () => {});
+      expect(contentsSent()).toMatchObject([
+        { content: "移行直前の本文", expectedPhaseRevision: 3 },
+      ]);
+    });
+
+    it("共有で、直していない付箋はすぐ、直した付箋は保存してから盤面へ出す", () => {
+      const { result } = setup();
+      const share = vi.fn();
+      act(() => result.current.applyMessage({ ...snapshot(), phase: sharing }));
+      act(() => result.current.saveBeforeShare(noteId, share));
+      expect(share).toHaveBeenCalledTimes(1);
+
+      act(() => result.current.change(noteId, "出す前に直した"));
+      act(() => result.current.saveBeforeShare(noteId, share));
+      expect(share).toHaveBeenCalledTimes(1);
+      const [request] = contentsSent();
+      act(() =>
+        result.current.applyMessage({
+          type: "note:content-saved",
+          operationId: request.operationId,
+          noteId,
+          contentRevision: 1,
+        }),
+      );
+      expect(share).toHaveBeenCalledTimes(2);
+    });
+
+    it("2 番目がグループの並びでは、そこで付箋を盤面へ出す操作を通さない", () => {
+      const { result } = setup();
+      const grouping = { ...writing, step: 2, stepKind: "group" } as const;
+      act(() =>
+        result.current.applyMessage({ ...snapshot(), phase: grouping }),
+      );
+      const share = vi.fn();
+      act(() => result.current.saveBeforeShare(noteId, share));
+      expect(share).not.toHaveBeenCalled();
+    });
+  });
+
   it("個人→共有後に古い保存の拒否が届いても受理照会後に新しい要求で継続する", async () => {
     const { result } = setup();
     act(() => result.current.applyMessage(snapshot()));
