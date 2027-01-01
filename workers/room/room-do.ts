@@ -39,6 +39,7 @@ import { meteredAi } from "../ai-usage";
 import { namedDurableObject } from "../lib/durable-object-location";
 import { AiRequestService, type TakenAiRequest } from "./ai-requests";
 import { isEntryLocked } from "./entry-lock";
+import { MemberDeparture } from "./member-departure";
 import { applyAccountName } from "./member-name";
 import { handleClientMessage } from "./message-handling";
 import {
@@ -80,6 +81,9 @@ import { RoomUpkeep } from "./room-upkeep";
 // - room-upkeep.ts … 操作や接続の変化の後と alarm で、進行を今の状態に合わせる
 // - room-snapshot.ts … 1 人へ届ける、ルームの今の状態の全体
 // - members.ts … メンバーシップ・表示色の真実
+// - participation-reservations.ts … 参加の予約と確定、別のルームへ移る退出
+// - member-departure.ts … 抜ける・外される・退会するときの処理
+// - room-closing.ts … ルームを閉じる処理と、使われていないルームの期限
 // - phase-store.ts / phase.ts … 進行状態 (lobby / phase1-4) の真実と、進行操作の受け口
 // - timer.ts   … ルーム共有タイマーの真実（遷移は純粋関数）
 // - notes.ts / note-handlers.ts … 付箋の確定状態の真実と操作
@@ -115,9 +119,6 @@ import {
   type TimerState,
   WS_CLOSE_AUTH_REQUIRED,
   WS_CLOSE_AUTH_REQUIRED_REASON,
-  WS_CLOSE_LEFT_ROOM,
-  WS_CLOSE_LEFT_ROOM_REASON,
-  WS_CLOSE_REMOVED_FROM_ROOM_REASON,
 } from "../../contracts/room-protocol";
 import type {
   ProgressHistoryRecord,
@@ -138,7 +139,6 @@ import {
 } from "../room-do-migrations";
 import {
   detachAiSeat,
-  forgetAiSeatOwner,
   isAiSeatUsable,
   joinAiSeat,
   readAiRoom,
@@ -172,16 +172,7 @@ import {
   readCompletion,
 } from "./completed-rooms";
 import { getDemoTheme, isDemoRoom } from "./demo-room-store";
-import {
-  broadcastInvestmentResult,
-  forgetInvestmentPresenterName,
-  forgetInvestor,
-} from "./free-investment";
-import {
-  appendFreePresentationMember,
-  broadcastFreePresentation,
-  departFreePresenter,
-} from "./free-presentation";
+import { appendFreePresentationMember } from "./free-presentation";
 import type { HandlerCtx } from "./handler-context";
 import {
   broadcastIdeaMapState,
@@ -192,7 +183,6 @@ import {
   findMember,
   isMember,
   listMembers,
-  removeMember,
   type UpsertMemberResult,
   upsertMember,
 } from "./members";
@@ -217,11 +207,7 @@ import {
 import { generateRecipeConsult, RecipeConsultService } from "./recipe-consult";
 import { SharedOutcomeStorage } from "./shared-outcome-storage";
 import { readOutcomeState } from "./shared-outcomes";
-import {
-  broadcastSharing,
-  passDepartedPresenter,
-  releaseSharingGuideWait,
-} from "./sharing";
+import { broadcastSharing, releaseSharingGuideWait } from "./sharing";
 import {
   appendSharingMember,
   completeSharingWithoutTurns,
@@ -273,6 +259,7 @@ export class RoomDO extends DurableObject {
   private readonly participation: ParticipationCheck;
   private readonly upkeep: RoomUpkeep;
   private readonly closing: RoomClosing;
+  private readonly departure: MemberDeparture;
   private readonly reservations: ParticipationReservations;
   // 外部I/Oで受信順が逆転しないよう接続ごとに処理を連ねる。
   // 未完了のイベントだけを保持し、共有状態・移動結果は従来どおりSQLが持つ。
@@ -308,7 +295,7 @@ export class RoomDO extends DurableObject {
       isMember: (userId) => this.isMember(userId),
       leaveMember: (userId, beforeRemove) =>
         this.leaveMember(userId, "retain", beforeRemove),
-      flushLeave: () => this.flushLeave(),
+      flushLeave: () => this.departure.flush(),
     });
     const settings = readDeploymentSettings(env);
     this.history = new ProgressHistoryStorage(
@@ -332,6 +319,16 @@ export class RoomDO extends DurableObject {
       recordSharedActivity: () => this.outcomes.recordSharedActivity(),
       preserveSharedOutcome: (...args) => this.preserveSharedOutcome(...args),
       flushSharedOutcome: () => this.flushSharedOutcome(),
+    });
+    this.departure = new MemberDeparture({
+      storage: ctx.storage,
+      broadcaster: this.broadcaster,
+      completed: this.completed,
+      upkeep: this.upkeep,
+      closing: this.closing,
+      roomSockets: () => this.roomSockets(),
+      preserveSharedOutcome: () => this.preserveSharedOutcome(),
+      waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
     this.followThrough = new OutcomeFollowThroughStorage(ctx, this.completed);
     this.prd = new OutcomePrdStorage(ctx, this.completed);
@@ -841,7 +838,7 @@ export class RoomDO extends DurableObject {
     _outcomeAccess?: LeaveOutcomeAccess,
   ): Promise<void> {
     this.leaveMember(userId, "retain");
-    await this.flushLeave();
+    await this.departure.flush();
   }
 
   /**
@@ -859,59 +856,8 @@ export class RoomDO extends DurableObject {
         userId,
       );
     this.leaveMember(userId, "discard");
-    this.ctx.storage.transactionSync(() => {
-      this.completed.revokeViewer(userId);
-      this.sql.exec(
-        "DELETE FROM retained_outcome_participants WHERE user_id=?",
-        userId,
-      );
-      this.sql.exec(
-        "DELETE FROM notes WHERE author_id=? AND visibility='private'",
-        userId,
-      );
-      this.sql.exec("DELETE FROM member_display_names WHERE user_id=?", userId);
-      // つないだ AI の席は付箋の印のために残し、本人とのつながりだけを切る（ADR 0055）。
-      forgetAiSeatOwner(this.sql, userId);
-      // 本人が消した付箋の控え。戻せるのは本人だけなので、退会したら残さない。
-      this.sql.exec("DELETE FROM deleted_notes WHERE deleted_by=?", userId);
-      // 付箋のコメントは付箋の中身として残し、本人とのつながりだけを切る（ADR 0070）。
-      this.sql.exec(
-        "UPDATE note_comments SET author_id='' WHERE author_id=?",
-        userId,
-      );
-      // 依頼文の雛形の、自分だけの下書き（ADR 0047）。
-      this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
-      // 自分の AI へのカードの依頼。本人にだけ見える（ADR 0075）。
-      this.sql.exec("DELETE FROM ai_card_requests WHERE user_id=?", userId);
-      // 一区切りの案内を見た印。退会したら残さない。
-      this.sql.exec("DELETE FROM outcome_break_seen WHERE user_id=?", userId);
-      // 発表ごとの投資の途中の額は、本人とつながらない形にして合計に残す（ADR 0049）。
-      forgetInvestor(this.sql, userId);
-      // 成果から続けたルームの、入れる人の写しと受付の作った人からも外す（ADR 0044）。
-      this.sql.exec(
-        "DELETE FROM room_continuation_viewers WHERE user_id=?",
-        userId,
-      );
-      this.sql.exec(
-        "UPDATE outcome_continuation SET creator_id='' WHERE creator_id=?",
-        userId,
-      );
-    });
-    await this.flushLeave();
-  }
-
-  private async flushLeave(): Promise<void> {
-    this.closing.syncIdleDeadline();
-    await this.completed.flush();
-    // 案内を読んでいた人が抜けたら、その人を待ち続けない。
-    await releaseSharingGuideWait({
-      sql: this.sql,
-      storage: this.ctx.storage,
-      broadcaster: this.broadcaster,
-    });
-    await this.upkeep.advanceSharingAfterExtendedTimer();
-    await this.upkeep.reconcileAdvanceNotice();
-    await syncRoomAlarm(this.ctx.storage, this.sql);
+    this.departure.forget(userId);
+    await this.departure.flush();
   }
 
   private leaveMember(
@@ -920,144 +866,7 @@ export class RoomDO extends DurableObject {
     beforeRemove?: () => void,
     removedByUserId?: string,
   ): void {
-    if (!isMember(this.sql, userId)) return;
-    let presenterPassed = false;
-    let freePresentation: ReturnType<typeof departFreePresenter> = {
-      changed: false,
-      timer: null,
-    };
-    let investmentResult: ReturnType<typeof forgetInvestmentPresenterName> =
-      null;
-    this.ctx.storage.transactionSync(() => {
-      const completion = readCompletion(this.sql);
-      if (outcomeAccess === "discard") this.completed.revokeViewer(userId);
-      if (
-        !completion &&
-        outcomeAccess === "retain" &&
-        !isRoomClosed(this.sql) &&
-        (readOutcomeState(this.sql)?.expires_at ?? 0) > Date.now()
-      )
-        this.sql.exec(
-          "INSERT INTO retained_outcome_participants(user_id) VALUES(?) ON CONFLICT(user_id) DO NOTHING",
-          userId,
-        );
-      else
-        this.sql.exec(
-          "DELETE FROM retained_outcome_participants WHERE user_id=?",
-          userId,
-        );
-      beforeRemove?.();
-      removeMember(this.sql, userId);
-      // 依頼文の雛形の、自分だけの下書き（ADR 0047）。抜けた後の退会はこのルームに届かないことがあるので、ここで消す。
-      // 一区切りの案内を見た印は、別のルームに移って盤面に戻っても出さないよう残す（退会は元の成果から届ける）。
-      this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);
-      // 発表中の人が抜けても共有が止まらないよう、同じtransactionで交代する。
-      presenterPassed = passDepartedPresenter(this.sql, userId);
-      // フリーボードの発表も、発表中の人が抜けたら次へ送り、順番から名前を消す（ADR 0048）。
-      freePresentation = departFreePresenter(this.sql, userId);
-      // 締め切った投資の結果からも、抜けた発表者の名前を消す（ADR 0049）。
-      investmentResult = forgetInvestmentPresenterName(this.sql, userId);
-      // 投資の途中の額は、本人とつながらない形にして合計に残す（ADR 0049）。
-      forgetInvestor(this.sql, userId);
-    });
-    const progressConnectionsChanged = syncProgressConnectedUsers(
-      this.sql,
-      this.broadcaster,
-    );
-    syncMovePresence(this.sql, this.broadcaster);
-    const retiredSharedNotes = new Set<string>();
-    const followedPresenterIds = new Set<string>();
-    let hadPresence = false;
-    let hadTouchWriting = false;
-    for (const socket of this.roomSockets()) {
-      const attachment =
-        socket.deserializeAttachment() as SocketAttachment | null;
-      if (attachment?.userId !== userId) continue;
-
-      hadTouchWriting ||= attachment.touchWriting !== undefined;
-      // attachmentを削除する前に、フォロー先の発表者IDを退避する。
-      if (attachment.followingPresenterUserId) {
-        followedPresenterIds.add(attachment.followingPresenterUserId);
-      }
-
-      hadPresence ||= Boolean(attachment.hasCursor || attachment.activeDrag);
-      const active = this.broadcaster.retireActiveDrag(socket);
-      if (active) retiredSharedNotes.add(active.noteId);
-      // closeイベントの到着・同じIDの再参加を待たずに旧タブを無効にする。
-      socket.serializeAttachment(null);
-      try {
-        socket.close(
-          WS_CLOSE_LEFT_ROOM,
-          removedByUserId
-            ? WS_CLOSE_REMOVED_FROM_ROOM_REASON
-            : WS_CLOSE_LEFT_ROOM_REASON,
-        );
-      } catch {
-        // 既に閉じている接続も会員削除を妨げない。
-      }
-    }
-    this.broadcaster.broadcastToAllExcept(
-      removedByUserId
-        ? { type: "member_left", userId, removedByUserId }
-        : { type: "member_left", userId },
-      userId,
-    );
-    // 本人の接続を閉じた後に、残った参加者へ交代を知らせる。
-    if (presenterPassed)
-      broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
-    if (freePresentation.changed)
-      broadcastFreePresentation(this.sql, this.broadcaster);
-    if (investmentResult)
-      broadcastInvestmentResult(this.broadcaster, investmentResult);
-    // 計り直したタイマーの alarm は、続く flushLeave で合わせる。
-    if (freePresentation.timer)
-      this.broadcaster.broadcastToAll({
-        type: "timer:updated",
-        timer: freePresentation.timer,
-        serverNow: Date.now(),
-      });
-    // 抜けた人が書いていた、触れる画面案の印を残った人の画面から外す。
-    if (hadTouchWriting)
-      this.broadcaster.broadcastTouchWritings((viewerId) =>
-        isMember(this.sql, viewerId),
-      );
-    // 退出によってフォロー接続がなくなった発表者へ状態を再通知する。
-    for (const presenterUserId of followedPresenterIds) {
-      this.broadcaster.broadcastPresenterFollowStatus(presenterUserId);
-    }
-    if (progressConnectionsChanged)
-      broadcastProgress(
-        this.sql,
-        this.broadcaster,
-        getPhase(this.sql),
-        getPhaseRevision(this.sql),
-      );
-    for (const noteId of retiredSharedNotes) {
-      const row = findNote(this.sql, noteId);
-      if (row?.visibility === "shared")
-        broadcastNoteUpdated(this.sql, this.broadcaster, row);
-    }
-    if (hadPresence)
-      this.broadcaster.broadcastToAllExcept(
-        { type: "cursor:left", userId },
-        userId,
-      );
-    if (retiredSharedNotes.size > 0) {
-      this.ctx.waitUntil(this.preserveSharedOutcome());
-      if (isIdeaMapVisiblePhase(getPhase(this.sql)))
-        this.broadcaster.broadcastToAll(
-          buildIdeaMapServerState(this.sql, this.broadcaster),
-        );
-    }
-    // 本人の接続は先に退出として閉じる。このメソッドはawaitを挟まないため、
-    // 最後の在籍削除から閉鎖まで別の参加要求は入り込まない。
-    // 続きのルームは全員が抜けても閉じず、元の成果の見返し期限まで板を残す（ADR 0044）。
-    if (
-      !isRoomClosed(this.sql) &&
-      listMembers(this.sql).length === 0 &&
-      !isContinuationRoom(this.sql)
-    )
-      this.closeRoom();
+    this.departure.leave(userId, outcomeAccess, beforeRemove, removedByUserId);
   }
 
   // 運営の即時削除。進行中なら閉じて作業中のデータも消し、共有成果・進行記録・
@@ -2311,7 +2120,7 @@ export class RoomDO extends DurableObject {
       refreshSnapshots: () => this.refreshSnapshots(),
       leaveMember: (targetUserId, removedByUserId) => {
         this.leaveMember(targetUserId, "discard", undefined, removedByUserId);
-        this.ctx.waitUntil(this.flushLeave());
+        this.ctx.waitUntil(this.departure.flush());
       },
     };
   }
