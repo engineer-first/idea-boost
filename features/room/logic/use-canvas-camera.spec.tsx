@@ -363,6 +363,75 @@ describe("useCanvasCamera", () => {
     }
   });
 
+  it.each([
+    ["付箋を選んでいない", { selectedNoteIds: [] }],
+    ["2軸マップ", { selectedNoteIds: ["note-1"], fitViewport: true }],
+  ])("%sときの Shift+2 は、表示を変えずブラウザへ渡す", (_name, options) => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);
+    document.body.append(viewport);
+    onTestFinished(() => viewport.remove());
+    const { result } = renderHook(() =>
+      useCanvasCamera({
+        viewportRef: { current: viewport },
+        notes: [],
+        ...options,
+      }),
+    );
+    const before = result.current.cameraRef.current;
+    const event = new KeyboardEvent("keydown", {
+      key: "@",
+      code: "Digit2",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      viewport.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(false);
+    expect(result.current.cameraRef.current).toBe(before);
+  });
+
+  it("日本語入力がオンでも、選んだ付箋の打ち始めを待つ欄の Space は一時パンにする", () => {
+    const viewport = document.createElement("div");
+    const target = document.createElement("textarea");
+    target.dataset.noteKeyTarget = "true";
+    viewport.append(target);
+    document.body.append(viewport);
+    onTestFinished(() => viewport.remove());
+    renderHook(() =>
+      useCanvasCamera({ viewportRef: { current: viewport }, notes: [] }),
+    );
+    const event = new KeyboardEvent("keydown", {
+      key: "Process",
+      code: "Space",
+      keyCode: 229,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      target.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("動かした直後に盤面が隠れても、camera は今の位置へそろう", async () => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 600, 400);
+    const viewportRef = { current: viewport };
+    const { result, rerender } = renderHook(
+      ({ isViewportEnabled }) =>
+        useCanvasCamera({ viewportRef, notes: [], isViewportEnabled }),
+      { initialProps: { isViewportEnabled: true } },
+    );
+    act(() => result.current.centerOn({ x: 900, y: 600 }));
+    rerender({ isViewportEnabled: false });
+    await waitFor(() =>
+      expect(result.current.camera).toEqual(result.current.cameraRef.current),
+    );
+  });
+
   it("2軸マップの100%基準は実寸のまま維持する", () => {
     const viewport = document.createElement("div");
     viewport.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);
@@ -2139,6 +2208,97 @@ describe("ボタン・キーの拡大縮小を滑らかにする", () => {
     // 押した時に伝えた行き先の倍率ではなく、止まった倍率を伝え直す（発表者の追従の比率がずれない）。
     expect(onZoomChange).toHaveBeenLastCalledWith(afterKey.zoom);
   });
+  it("発表者を追っている途中で矢印キーで動かしたら、追うのをやめてその位置を保つ", () => {
+    const { result, viewport } = setup();
+    act(() => result.current.followWorldCenter({ x: 3000, y: 2000 }, 0.75));
+    act(() => {
+      vi.advanceTimersByTime(32);
+    });
+    const controls = document.createElement("button");
+    controls.dataset.testid = "canvas-zoom-controls";
+    viewport.after(controls);
+    onTestFinished(() => controls.remove());
+    const followed = result.current.cameraRef.current.x;
+    act(() => {
+      controls.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
+      );
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.cameraRef.current.x).toBe(followed + 80);
+  });
+
+  it("発表者を追っている途中で＋を押したら、追うのをやめて拡大する", () => {
+    const { result } = setup();
+    act(() => result.current.followWorldCenter({ x: 3000, y: 2000 }, 0.75));
+    act(() => {
+      vi.advanceTimersByTime(32);
+    });
+    const zoom = result.current.cameraRef.current.zoom;
+    act(() => result.current.zoomIn());
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(result.current.cameraRef.current.zoom).toBeGreaterThan(zoom);
+    const settled = result.current.cameraRef.current;
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.cameraRef.current).toBe(settled);
+  });
+
+  it("発表者を追っている途中で手で動かし始めたら、手の位置を保つ", () => {
+    const { result, viewport } = setup();
+    act(() => result.current.setInteractionTool("hand"));
+    act(() => result.current.followWorldCenter({ x: 3000, y: 2000 }, 0.75));
+    act(() => {
+      vi.advanceTimersByTime(32);
+    });
+    const held = { ...result.current.cameraRef.current };
+    act(() =>
+      result.current.handlePointerDown({
+        target: viewport,
+        currentTarget: viewport,
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        pointerType: "mouse",
+        clientX: 100,
+        clientY: 100,
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      } as unknown as PointerEvent<HTMLDivElement>),
+    );
+    expect(result.current.isPanning).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.cameraRef.current).toEqual(held);
+  });
+
+  it("手で動かし終えたら、待たずに camera を今の位置へそろえる", () => {
+    const { result, viewport } = setup();
+    act(() => result.current.setInteractionTool("hand"));
+    const pointer = (clientX: number) =>
+      ({
+        target: viewport,
+        currentTarget: viewport,
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        pointerType: "mouse",
+        clientX,
+        clientY: 100,
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      }) as unknown as PointerEvent<HTMLDivElement>;
+    act(() => result.current.handlePointerDown(pointer(100)));
+    act(() => result.current.handlePointerMove(pointer(160)));
+    expect(result.current.camera).not.toEqual(result.current.cameraRef.current);
+    act(() => result.current.handlePointerEnd(pointer(160)));
+    expect(result.current.camera).toEqual(result.current.cameraRef.current);
+  });
+
   it("動きの途中で発表者の追従が来たら、途中の倍率を追従へ伝え直さない", () => {
     const onZoomChange = vi.fn();
     const { result } = setup(false, { onZoomChange });
