@@ -3376,6 +3376,9 @@ export function RoomBoard({
                     outcome,
                   });
               }}
+              onSharingGuide={(revision, reading) =>
+                send({ type: "sharing:guide", revision, reading })
+              }
               onSharingReclaim={() => {
                 if (roomState.sharing)
                   send({

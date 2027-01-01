@@ -1,8 +1,13 @@
 import { isSharingStep } from "../../contracts/phase";
-import type { SharingState } from "../../contracts/room-protocol";
+import {
+  SHARING_GUIDE_WAIT_MAX_MS,
+  type SharingState,
+} from "../../contracts/room-protocol";
+import { canWaitForSharingGuide } from "../../contracts/sharing-guide";
 import { canReclaimSharingTurn } from "../../contracts/sharing-reclaim";
 import { armSharingDoneNotice } from "./advance-notice";
 import { syncRoomAlarm } from "./alarms";
+import type { SocketAttachment } from "./broadcast";
 import {
   type HandlerCtx,
   type MessageHandlers,
@@ -16,6 +21,9 @@ import {
   saveSharingState,
 } from "./sharing-state";
 import { getTimerState, saveTimerState } from "./timer";
+
+// 発表を始める前の予告の長さ。
+const TURN_NOTICE_MS = 2000;
 
 export function broadcastSharing(
   ctx: Pick<HandlerCtx, "sql" | "broadcaster">,
@@ -71,7 +79,10 @@ function saveNextTurn(sql: SqlStorage, state: SharingState): void {
   state.currentIndex =
     state.results.length < state.order.length ? state.results.length : null;
   state.status = state.currentIndex === null ? "complete" : "active";
-  state.startsAt = state.currentIndex === null ? null : Date.now() + 2000;
+  state.startsAt =
+    state.currentIndex === null ? null : Date.now() + TURN_NOTICE_MS;
+  // 案内を待たせた記録は、その番だけのもの。
+  delete state.guide;
   saveSharingState(sql, state);
   // 最後の番が終わって一巡したら、次のステップへの予告を出す印を付ける。
   if (state.status === "complete") armSharingDoneNotice(sql, state.revision);
@@ -143,9 +154,79 @@ async function commitTurn(
   return committed;
 }
 
+type SharingScope = Pick<HandlerCtx, "sql" | "storage" | "broadcaster">;
+
+async function saveStart(
+  ctx: SharingScope,
+  sharing: SharingState,
+): Promise<void> {
+  await ctx.storage.transaction(async () => {
+    saveSharingState(ctx.sql, sharing);
+    await syncRoomAlarm(ctx.storage, ctx.sql);
+  });
+  broadcastSharing(ctx);
+}
+
+// 案内の待ちを終え、いつもの予告を出してから1人目の発表を始める。
+function endGuideWait(ctx: SharingScope, sharing: SharingState): Promise<void> {
+  return saveStart(ctx, {
+    ...sharing,
+    guide: "done",
+    startsAt: Date.now() + TURN_NOTICE_MS,
+  });
+}
+
+// 案内を読んでいる人がもういなければ、上限を待たずに始める。閉じた時と、接続が切れた時に呼ぶ。
+export async function releaseSharingGuideWait(
+  ctx: SharingScope,
+  closing?: WebSocket,
+): Promise<void> {
+  const sharing = getSharingState(ctx.sql);
+  if (sharing?.guide !== "reading") return;
+  if (
+    ctx.broadcaster.isReadingSharingGuide(
+      sharing.revision,
+      (userId) => isMember(ctx.sql, userId),
+      closing,
+    )
+  )
+    return;
+  await endGuideWait(ctx, sharing);
+}
+
 export const sharingHandlers: MessageHandlers<
-  "sharing:start" | "sharing:advance" | "sharing:reclaim"
+  "sharing:start" | "sharing:advance" | "sharing:reclaim" | "sharing:guide"
 > = {
+  // 番が進んだ後などの行き違いは、知らせても本人にできることが無いので黙って捨てる。
+  "sharing:guide": async (ctx, message) => {
+    const sharing = getSharingState(ctx.sql);
+    if (
+      !isMember(ctx.sql, ctx.userId) ||
+      !isSharingStep(getPhase(ctx.sql)) ||
+      !canWaitForSharingGuide(sharing) ||
+      sharing.revision !== message.revision
+    )
+      return;
+    const { sharingGuideRevision: _previous, ...attachment } =
+      (ctx.ws.deserializeAttachment() as SocketAttachment | null) ?? {
+        userId: ctx.userId,
+      };
+    ctx.ws.serializeAttachment({
+      ...attachment,
+      ...(message.reading ? { sharingGuideRevision: message.revision } : {}),
+    } satisfies SocketAttachment);
+    if (!message.reading) {
+      await releaseSharingGuideWait(ctx);
+      return;
+    }
+    // 後から読み始めた人がいても、上限は延ばさない。
+    if (sharing.guide === "reading") return;
+    await saveStart(ctx, {
+      ...sharing,
+      guide: "reading",
+      startsAt: Date.now() + SHARING_GUIDE_WAIT_MAX_MS,
+    });
+  },
   "sharing:start": async (ctx, message) => {
     const state = controllableState(ctx, message.revision);
     if (!state || (state.status !== "ready" && state.status !== "complete"))
@@ -192,12 +273,16 @@ export const sharingHandlers: MessageHandlers<
 };
 
 export async function startPendingSharingTurn(
-  ctx: Pick<HandlerCtx, "sql" | "storage" | "broadcaster">,
+  ctx: SharingScope,
 ): Promise<boolean> {
   const sharing = getSharingState(ctx.sql);
   if (!sharing || sharing.startsAt === null) return false;
   if (sharing.startsAt > Date.now()) {
     await syncRoomAlarm(ctx.storage, ctx.sql);
+    return true;
+  }
+  if (sharing.guide === "reading") {
+    await endGuideWait(ctx, sharing);
     return true;
   }
   const serverNow = Date.now();

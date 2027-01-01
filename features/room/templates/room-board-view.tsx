@@ -145,6 +145,7 @@ import type { RoomBoardInteractions } from "../logic/use-room-board-interactions
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
 import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
+import { useSharingGuideWait } from "../logic/use-sharing-guide-wait";
 import { useTimerAlert } from "../logic/use-timer-alert";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
 import { useWritingAidDraft } from "../logic/use-writing-aid-draft";
@@ -375,6 +376,8 @@ export type RoomBoardViewProps = {
   onSharingStart?: (durationMs: number) => void;
   onSharingAdvance?: (outcome: "done" | "passed") => void;
   onSharingReclaim?: () => void;
+  /** 共有に入ったとき、進め方の案内を読んでいる（true）・済んだ（false）ことを伝える。 */
+  onSharingGuide?: (revision: string, reading: boolean) => void;
   timer: TimerState;
   timerServerOffsetMs: number;
   timerUpdateVersion?: number;
@@ -642,6 +645,7 @@ export function RoomBoardView({
   onSharingStart,
   onSharingAdvance,
   onSharingReclaim,
+  onSharingGuide,
   timer,
   timerServerOffsetMs,
   timerUpdateVersion = 0,
@@ -1811,6 +1815,12 @@ export function RoomBoardView({
     stepGuideKey !== null &&
     (settledStepGuideKey === stepGuideKey ||
       getStepGuideSlides(stepGuideKey).length === 0);
+  useSharingGuideWait({
+    sharing,
+    active: !isDisconnected && isSharingStep(phase) && !outcomePublished,
+    guideSettled: stepGuideSettled,
+    onChange: onSharingGuide,
+  });
   const ownTurnAlert = useOwnTurnAlert({
     sharing,
     currentUserId,

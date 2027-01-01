@@ -51,6 +51,7 @@ import type {
   SharingState,
   TimerState,
 } from "@/contracts/room-protocol";
+import { canWaitForSharingGuide } from "@/contracts/sharing-guide";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { AiConnectButton } from "@/features/ai-connect";
 import { SignOutControl } from "@/features/auth";
@@ -670,6 +671,11 @@ export function RoomBoardHeader({
   const usesPhoneStepBar = isPhoneBoard && phase.kind === "step";
   const phoneStepBarRef = useRef<HTMLDivElement>(null);
   usePhoneStepBarBottom(phoneStepBarRef);
+  // 自分の番の間は、進め方の案内を重ねない。1人目が案内を読み終えるのを待っている間だけは別。
+  const isOwnSharingTurn =
+    activeSharing?.status === "active" &&
+    presenter?.userId === currentUserId &&
+    !canWaitForSharingGuide(activeSharing);
   const stepGuide = (
     <StepOneOnboardingSlide
       controllerRef={stepGuideRef}
@@ -678,6 +684,7 @@ export function RoomBoardHeader({
       phaseKey={guidePhaseKey}
       userId={currentUserId}
       isReady={!isDisconnected && !isPhaseTransitioning}
+      covered={isOwnSharingTurn}
       onReady={handleInitialOnboardingReady}
     />
   );
