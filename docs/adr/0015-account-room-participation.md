@@ -40,7 +40,7 @@ date: "2026-10-14"
 - [現在の構成とデータ責務](../architecture/overview.md)
 - [作成の受付・回復と参加先切り替え](../operations/room-creation.md)
 - [実装 PR #652](https://github.com/engineer-first/idea-boost/pull/652)
-- [本人単位の調整](../../workers/account/account-do.ts)
+- [本人単位の調整](../../workers/account/participation-move.ts)
 - [照合した実装・規約](../../workers/account/account-do.ts)（確認日：2026-11-03）。
 - 2026-10-12にオーナーが複数ルーム利用への疑問を示し、2026-10-14に確定仕様の実装を依頼した。本人の単一参加の意図と、AIが選んだAccountDO方式の採用承認は区別する。
 - [書き直し前の記録と詳細](https://github.com/engineer-first/idea-boost/blob/ac5e7b56/docs/adr/0015-account-room-participation.md)。実装詳細の正本は上記の仕様・運用文書または実装PRを参照する。

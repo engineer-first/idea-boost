@@ -132,10 +132,11 @@ describe("確認しない参加切替", () => {
     const account = env.ACCOUNT_DO.get(env.ACCOUNT_DO.idFromName(actor.sub));
     const operationId = crypto.randomUUID();
     await runInDurableObject(account, async (instance) => {
-      const original = Reflect.get(instance, "reconcileExits").bind(instance);
+      const move = Reflect.get(instance, "move");
+      const original = Reflect.get(move, "reconcileExits").bind(move);
       let lost = false;
       Reflect.set(
-        instance,
+        move,
         "reconcileExits",
         async (userId: string, op: { phase: string }) => {
           await original(userId, op);
@@ -161,7 +162,7 @@ describe("確認しない参加切替", () => {
         });
         expect(await instance.mayOperate(actor.sub, target.roomId)).toBe(true);
       } finally {
-        Reflect.set(instance, "reconcileExits", original);
+        Reflect.set(move, "reconcileExits", original);
       }
     });
     expect(await listMemberIds(source.roomId)).not.toContain(actor.sub);
@@ -184,9 +185,10 @@ describe("確認しない参加切替", () => {
     const firstId = crypto.randomUUID(),
       otherId = crypto.randomUUID();
     await runInDurableObject(account, async (instance) => {
-      const original = Reflect.get(instance, "admission").bind(instance);
+      const move = Reflect.get(instance, "move");
+      const original = Reflect.get(move, "admission").bind(move);
       let attempts = 0;
-      Reflect.set(instance, "admission", async () => {
+      Reflect.set(move, "admission", async () => {
         attempts++;
         throw new Error("一時障害");
       });
@@ -215,7 +217,7 @@ describe("確認しない参加切替", () => {
           }),
         ).toMatchObject({ kind: "pending", operationId: firstId });
       } finally {
-        Reflect.set(instance, "admission", original);
+        Reflect.set(move, "admission", original);
       }
     });
     const result = await account.status(actor.sub, firstId);
