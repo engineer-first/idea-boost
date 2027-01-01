@@ -371,6 +371,31 @@ describe("成果の PRD の同時編集", () => {
     },
   );
 
+  it.each(["保存", "同時編集"])(
+    "%sで半分だけの文字が入っても、置き換えた字でそろい、読んだ版のままの保存が通る",
+    async (by) => {
+      const room = await complete();
+      const peer = await connect(room.roomId, guest);
+      const broken = "x\ud83d y";
+      const save = async (body: string) =>
+        request(room.roomId, host, {
+          section: "features",
+          revision: (await section(room.roomId, "features")).revision,
+          body,
+        });
+      if (by === "保存") expect((await save(broken)).status).toBe(200);
+      else peer.doc.getText(prdDocTextKey("features")).insert(0, broken);
+      await peer.until(() => peer.text("features") !== "");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const { body, revision } = await section(room.roomId, "features");
+      expect(body).toBe("x\ufffd y");
+      expect((await section(room.roomId, "features")).revision).toBe(revision);
+      expect((await save("書き直し")).status).toBe(200);
+      await peer.until(() => peer.text("features") === "書き直し");
+      peer.close();
+    },
+  );
+
   it("誰も打たないまま RoomDO が休んだ後に AI が書いても、開いている人へ届く", async () => {
     const room = await complete();
     const peer = await connect(room.roomId, guest);

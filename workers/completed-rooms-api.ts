@@ -419,7 +419,8 @@ async function handleTouchPrd(
   }
   const parsed = TouchPrdInputSchema.safeParse(input);
   if (!parsed.success) return completedJson({ error: "入力が不正です。" }, 400);
-  const { text } = parsed.data;
+  // 企画書に保存される形にそろえる。次に比べるとき、入れた文と覚えた文が食い違わない。
+  const text = parsed.data.text.toWellFormed();
   const origin = await continuationFor(env, userId, roomId);
   if (!origin) return notFound();
   const stub = namedDurableObject(env.ROOM_DO, roomId);
