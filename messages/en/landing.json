@@ -135,8 +135,7 @@
           ["Log progress", "30 min before"],
           ["Tell a friend", "when I'm done"]
         ],
-        "decided": "Decided",
-        "copy": "Copy"
+        "decided": "Decided"
       }
     },
     "flow": {
@@ -392,10 +391,6 @@
         "Log in to return to the previous page",
         "Return to the previous page"
       ]
-    },
-    "heroDemo": {
-      "steps": ["Problems", "Question", "Ideas", "Vote", "Decide"],
-      "ai": "AI"
     }
   },
   "landingBoardCopy": {

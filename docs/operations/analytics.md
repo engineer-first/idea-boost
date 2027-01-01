@@ -477,7 +477,13 @@ LP のどの場面まで見られたかを見るイベント（2026-12-21 から
 
 | イベント | いつ | 値 |
 | - | - | - |
-| `landing_section_viewed` | LP の場面が画面に入った | `section`：トップ（`/`・`/en`）は上から `hero`（1 画面目の実演）・`flow`（使い方の場面）・`motto`・`grouping`・`why`（なぜ、いいアイデアが出るのか）・`outcomes`・`background`・`faq`・`closing`（締め）、`/yt` は `hero`・`footer`。`page`：`top`・`video` |
+| `landing_section_viewed` | LP の場面が画面に入った | `section`：トップ（`/`・`/en`）は上から `hero`（1 画面目）・`flow`（1 画面目の続きの盤面。課題から決定まで）・`motto`・`grouping`・`why`（なぜ、いいアイデアが出るのか）・`outcomes`・`background`・`faq`・`closing`（締め）、`/yt` は `hero`・`footer`。`page`：`top`・`video` |
+
+2027-01-01 の PR「LP の最初を 1 枚の盤面にする」で、トップの骨組みを替えた（`/en` も同じ）。本番に出た時刻は、この PR が入った [Release](https://github.com/engineer-first/idea-boost/releases) で確かめる。前後を比べるときは、その時刻で `timestamp` を分ける。A/B の `hero-copy-1` も止めずに続けているので、変種どうしは前後をまたいで比べてよいが、ボタンの率そのものは前後で分けて読む。
+
+- `flow`：前は下の「使い方」の 5 場面、後は 1 画面目の続きの盤面の最初の場面に着いたとき。位置が違うので、前後の数を比べない。
+- `start`：前は「使い方」の終わり、後は盤面の最後（決定の場面）のボタン。
+- ほかの節とボタンは、印も数え方も同じ。
 
 ```sql
 -- 直近 7 日：LP の場面ごとに、見た端末の数（運営チーム・デモ・確認用の端末を除く）

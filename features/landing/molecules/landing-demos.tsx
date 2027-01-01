@@ -24,6 +24,10 @@ import {
   addSharingReaction,
   BOARD_SAMPLE_STAGE_WIDTH,
   BoardGroupingSample,
+  BoardPictureCursor,
+  BoardPictureGroup,
+  BoardPictureNote,
+  BoardPictureTrail,
   BoardSampleStage,
   boardSampleSceneAt,
   getRoomTimerDisplay,
@@ -34,6 +38,25 @@ import {
   TimerClockFace,
 } from "@/features/room";
 import styles from "./landing-demo.module.css";
+
+// 上の 1 枚の盤面（landing-journey.tsx）に置く本物の部品。下の実演と同じ塊で読む。
+const JOURNEY_PARTS = {
+  BoardPictureCursor,
+  BoardPictureGroup,
+  BoardPictureNote,
+  BoardPictureTrail,
+};
+export type JourneyParts = typeof JOURNEY_PARTS;
+
+/** 読み終えたら、盤面に置く部品を渡す。何も描かない。 */
+export function JourneyPartsLoader({
+  onLoad,
+}: {
+  onLoad: (parts: JourneyParts) => void;
+}) {
+  useEffect(() => onLoad(JOURNEY_PARTS), [onLoad]);
+  return null;
+}
 
 /** still: 止まった絵 / wait: 見えるのを待っている / play: 繰り返し動かす。 */
 export type LandingDemoStatus = "still" | "wait" | "play";

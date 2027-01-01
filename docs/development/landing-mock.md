@@ -2,12 +2,14 @@
 
 LPは実画面のスクリーンショットではなく、説明用のHTML/CSSモックを表示する。
 
-- 1 画面目のボード: `features/landing/molecules/landing-hero-board.tsx`。動きは CSS が持ち、`landing-replay.tsx` が見えている間だけ流し直す。reduced-motion では最後の形で止める。
+- 最初の 1 枚の盤面（1 画面目から、課題 → 問い → アイデア → 投票 → 決定まで）: `features/landing/molecules/landing-journey.tsx`。
+  スクロールで盤面の中を移動する。止まる場所と絵の位置は `features/landing/logic/journey-board.ts`（PC と縦長の 2 つの配置）、絵は `landing-journey-art.tsx`、1 画面目の見出しと付箋は `landing-hero-section.tsx`。
+  付箋・グループ・カーソル・道のりはルームの実物の部品（`features/room/molecules/board-picture-pieces.tsx`）。読み始めてから読み込み、それまでは同じ見た目の紙の付箋を出す。
+  低い画面と reduced-motion では動かさず、同じ場面を縦に並べる。
 - モットー・グループ分け・「なぜ、いいアイデアが出るのか」: `landing-demos.tsx`。ルームの実物の部品を数秒で 1 周させる。
   研究の裏づけは原典を読んで確かめた物だけを載せ、出典へリンクする。撤回された論文は使わない。
-- 5 場面のボード: `landing-flow-story.tsx`（スクロールで場面を進める）と `landing-flow-art.tsx`（絵）。狭い画面・低い画面・reduced-motion では 5 場面を縦に並べる。
 - 文言: `messages/ja/landing.json`・`messages/en/landing.json`（`features/landing/logic/landing-content.ts` が読む）。実際の掲載許可済み成果は `landing-outcomes.ts` に保持し、混同しない。
-- 色・配置・動き: `landing.module.css`。
+- 色・配置・動き: `landing.module.css`（盤面は `landing-journey.module.css`、実演は `landing-demo.module.css`）。
 
 画面イメージは操作できず、装飾は読み上げ対象外。
 確認はLandingの各storyと実アプリのPC・狭幅で行う。ボードの更新に画像生成は不要。装飾画像は下記を参照。

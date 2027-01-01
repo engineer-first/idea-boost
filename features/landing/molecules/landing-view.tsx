@@ -17,16 +17,17 @@ import {
 import type { LandingVariant } from "../logic/landing-variants";
 import styles from "./landing.module.css";
 import { LandingBackgroundSection } from "./landing-background-section";
+import { LandingDecidedNote } from "./landing-decided-note";
 import { LandingFaqSection } from "./landing-faq-section";
-import { LandingDecidedNote } from "./landing-flow-art";
 import { LandingFlowDetails } from "./landing-flow-details";
-import { LandingFlowStory } from "./landing-flow-story";
 import { LandingGroupingSection } from "./landing-grouping-section";
 import { LandingHeaderCodeEntry } from "./landing-header-code-entry";
 import { LandingHeroSection } from "./landing-hero-section";
+import { LandingJourney } from "./landing-journey";
 import { LandingMottoSection } from "./landing-motto-section";
 import { LandingOutcomesSection } from "./landing-outcomes-section";
 import { LandingPopularGuides } from "./landing-popular-guides";
+import { LandingRoomMessages } from "./landing-room-messages";
 import { LandingSectionAnalytics } from "./landing-section-analytics";
 import { LandingSiteNav } from "./landing-site-nav";
 import { LandingWhySection } from "./landing-why-section";
@@ -139,17 +140,26 @@ export function LandingView({
           </div>
         </div>
       </header>
-      <LandingHeroSection
-        locale={locale}
-        entry={entry}
-        heroCopy={variant?.hero}
-        videoEntry={variant?.videoEntry}
-      />
-      {/* 節ごとに地の色を変えて、画面の端まで塗る（場面の色 → 淡い地のモットー → 濃い青のグループ分け → 淡い黄の「なぜ」 → 空色 → 薄紫 → 白 → 締めの黄） */}
-      <LandingFlowStory
-        locale={locale}
-        after={<LandingFlowDetails locale={locale} entry={entry} />}
-      />
+      {/* 上から 3 つの役目で読む（2026-12 の刷新を 2027-01-01 に組み替え）。
+          1. 1 枚の盤面で、困りごとから決定までの進め方を通して見せる。
+          2. 起きがちな困りごとと、それへの工夫・裏づけで納得してもらう。1 と同じ話が出てもよい。
+          3. 始めるボタン。 */}
+      <LandingRoomMessages locale={locale}>
+        <LandingJourney
+          locale={locale}
+          entry={entry}
+          heading={variant?.hero?.heading}
+          hero={
+            <LandingHeroSection
+              locale={locale}
+              entry={entry}
+              heroCopy={variant?.hero}
+              videoEntry={variant?.videoEntry}
+            />
+          }
+        />
+      </LandingRoomMessages>
+      {/* 節ごとに地の色を変えて、画面の端まで塗る（盤面 → 淡い地のモットー → 濃い青のグループ分け → 淡い黄の「なぜ」 → 空色 → 薄紫 → 白 → 締めの黄） */}
       <LandingMottoSection locale={locale} />
       <LandingGroupingSection locale={locale} />
       <LandingWhySection locale={locale} />
@@ -157,6 +167,7 @@ export function LandingView({
       <LandingBackgroundSection locale={locale} />
       <div className="mx-auto max-w-6xl px-6 sm:px-10">
         <LandingFaqSection locale={locale} />
+        <LandingFlowDetails locale={locale} entry={entry} />
       </div>
       <footer>
         <div className={styles.closingBand} data-analytics-section="closing">

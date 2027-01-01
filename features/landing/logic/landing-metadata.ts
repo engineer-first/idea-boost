@@ -12,7 +12,7 @@ export const ABOUT_PATHS: Record<AppLocale, string> = {
 };
 
 /** LP の中身（文言・よくある質問）を最後に変えた日（YYYY-MM-DD）。サイトマップの lastmod に使う。 */
-export const LANDING_UPDATED_AT = "2026-12-10";
+export const LANDING_UPDATED_AT = "2027-01-01";
 
 /** 本番の origin。検索エンジン・SNS・AI へ渡す絶対 URL の基準にする。 */
 export const SITE_ORIGIN = "https://ideaboost.dev";
