@@ -1,5 +1,6 @@
 "use client";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { takeHomeThemeDraftOrigin } from "@/lib/room-client/home-theme-draft";
 import type { PendingRoomStart } from "@/lib/room-client/pending-room-recipe";
@@ -22,6 +23,10 @@ export type CreateRoomSectionProps = {
   variant?: "home" | "custom";
   // テーマの例の始まりの番号。
   themeStart?: number;
+  // 作っている間に画面へ重ねる、開始待ちの見た目（app/ が room feature の部品を差し込む）。
+  opening?: ReactNode;
+  // 開始待ちを重ねる場所の id。渡さなければこの欄の中に置く。
+  openingContainerId?: string;
 };
 
 export function CreateRoomSection({
@@ -30,8 +35,22 @@ export function CreateRoomSection({
   sample,
   variant,
   themeStart,
+  opening,
+  openingContainerId,
 }: CreateRoomSectionProps) {
-  const controls = useRoomCreation(currentUserId);
+  const { opening: isOpening, ...controls } = useRoomCreation(currentUserId);
+  const [openingContainer, setOpeningContainer] = useState<HTMLElement | null>(
+    null,
+  );
+  useEffect(() => {
+    setOpeningContainer(
+      openingContainerId ? document.getElementById(openingContainerId) : null,
+    );
+  }, [openingContainerId]);
+  const openingView =
+    isOpening && opening ? (
+      <div className="absolute inset-0 z-10 bg-background">{opening}</div>
+    ) : null;
   // 主ボタンだけで作ったか、どのプリセットか、自分で組み立てた流れかを数える。テーマも設定の中身も送らない。
   // LP の付箋に書いた困りごとをそのまま使って作ったときは、そのことも数える（LP → ルーム作成の率を見る）。
   const submit = (name: string, start: PendingRoomStart = "thorough") => {
@@ -53,6 +72,9 @@ export function CreateRoomSection({
         variant={variant}
         themeStart={themeStart}
       />
+      {openingContainer
+        ? createPortal(openingView, openingContainer)
+        : openingView}
       {controls.switching && (
         <ParticipationSwitch
           key={participationSwitchKey(controls.switching)}

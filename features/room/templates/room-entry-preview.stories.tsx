@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { buildLobbyPhase, buildPhaseStep } from "@/contracts/phase.fixture";
 import { buildMembers } from "@/contracts/room-protocol.fixture";
-import { RoomEntryPreview } from "./room-entry-preview";
+import { RoomCreatingPreview, RoomEntryPreview } from "./room-entry-preview";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const meta = {
@@ -28,3 +28,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Board: Story = {};
 export const Lobby: Story = { args: { phase: buildLobbyPhase() } };
+// ホームで作成を押してから、作ったルームの開始待ちへ移るまで。
+export const Creating: Story = {
+  render: ({ currentUserId }) => (
+    <RoomCreatingPreview currentUserId={currentUserId} />
+  ),
+};

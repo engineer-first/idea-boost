@@ -59,6 +59,8 @@ export type RoomLobbyViewProps = {
   inviteUrl: string;
   // 接続状態は Container 側で生成し、ここでは表示するだけ。
   connectionStatus: RoomScreenConnectionStatus;
+  // 作っている途中。名前・顔・招待コードは、場所を保ったまま描かない。
+  creating?: boolean;
   // 本人が直す必要のある失敗（開始の記録を保存できない など）。閉じるまで接続の案内の所に出す。
   failureNotice?: {
     message: string;
@@ -121,6 +123,7 @@ export function RoomLobbyView({
   inviteCode,
   inviteUrl,
   connectionStatus,
+  creating = false,
   failureNotice,
   isStarting,
   onStart,
@@ -187,6 +190,7 @@ export function RoomLobbyView({
       tabIndex={-1}
       className={styles.lobby}
       data-testid="room-lobby-view"
+      data-creating={creating || undefined}
       data-phase={
         phase.kind === "step"
           ? `phase${phase.phase}-step${phase.step}`

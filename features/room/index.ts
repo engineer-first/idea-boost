@@ -54,4 +54,7 @@ export { SharingReactionChoices } from "./molecules/sharing-reaction-choices";
 export { SharingReactionDisplay } from "./molecules/sharing-reaction-display";
 export { TimerClockFace } from "./molecules/timer-clock-face";
 
-export { RoomEntryPreview } from "./templates/room-entry-preview";
+export {
+  RoomCreatingPreview,
+  RoomEntryPreview,
+} from "./templates/room-entry-preview";

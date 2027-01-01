@@ -245,6 +245,11 @@
 .inviteCode button {
   letter-spacing: 0.08em;
 }
+/* 作っている途中は、決まっていない値を見せず、場所だけ保つ。 */
+.lobby[data-creating] .inviteCode button,
+.lobby[data-creating] .stageScroll > fieldset {
+  visibility: hidden;
+}
 .start {
   position: fixed;
   z-index: 20;

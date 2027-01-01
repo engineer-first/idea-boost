@@ -16,6 +16,7 @@ import type { CSSProperties } from "react";
 import { type AccountLinkResult, AccountLinkSection } from "@/features/auth";
 import {
   OUTCOME_NOTE_COLORS,
+  RoomCreatingPreview,
   RoomRecipePicker,
   RoomStartChoiceProvider,
   RoomStartSample,
@@ -35,6 +36,7 @@ import { HomeScrollArea } from "./home-scroll-area";
 import styles from "./home-view.module.css";
 
 const CUSTOMIZE_PANEL_ID = "home-customize";
+const OPENING_ID = "home-room-opening";
 
 // PC の幅で付箋になる最近のルームの色と影。完了は、開いた盤面で決めたアイデアの付箋と同じ色にする。
 // 進行中も同じ黄なので、完了は決定のはんこで見分ける。
@@ -74,82 +76,90 @@ export function HomeView({
   const notifications = useTranslations("app.notifications");
   const demo = useTranslations("app.demoRoom");
   return (
-    <HomeScrollArea className={styles.home}>
-      <div aria-hidden className={styles.art} />
-      <div className={styles.content} style={HOME_NOTE_STYLE}>
-        {/* 見出しの一言と説明はLPで伝わるので画面には出さず、読み上げ用の見出しだけ残す。 */}
-        <h1 className="sr-only">{t("title")}</h1>
-        <div className={styles.alerts}>
-          {error ? <HomeErrorAlert message={error} /> : null}
-          {notice === "removed" ? (
-            <HomeNotice message={notifications("removedFromRoom")} />
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <HomeScrollArea className={styles.home}>
+        <div aria-hidden className={styles.art} />
+        <div className={styles.content} style={HOME_NOTE_STYLE}>
+          {/* 見出しの一言と説明はLPで伝わるので画面には出さず、読み上げ用の見出しだけ残す。 */}
+          <h1 className="sr-only">{t("title")}</h1>
+          <div className={styles.alerts}>
+            {error ? <HomeErrorAlert message={error} /> : null}
+            {notice === "removed" ? (
+              <HomeNotice message={notifications("removedFromRoom")} />
+            ) : null}
+          </div>
+          <div className={styles.rooms}>
+            {accountLinkStatus === "linked" ? (
+              // アカウントの参加の記録から出す。端末の「直前のルーム」はこの一覧の先頭と重なるので出さない。
+              <RecentRoomsSection currentUserId={currentUserId} />
+            ) : (
+              <ReturnRoomSection currentUserId={currentUserId} />
+            )}
+          </div>
+          {/* 選ぶ所と盤面の絵が、同じ選んだ流れを見る。 */}
+          <RoomStartChoiceProvider>
+            {/* 読む順は見出しと作成を先にする。PC 幅では盤面を左に置く。 */}
+            <div className={styles.split}>
+              <div className={styles.side}>
+                <CreateRoomSection
+                  currentUserId={currentUserId}
+                  themeStart={themeStart}
+                  opening={
+                    <RoomCreatingPreview currentUserId={currentUserId} />
+                  }
+                  openingContainerId={OPENING_ID}
+                  recipePicker={
+                    <RoomRecipePicker
+                      name="recipe"
+                      customHref="/home/flow"
+                      panelContainerId={CUSTOMIZE_PANEL_ID}
+                      savedFlows={
+                        <SavedRoomFlows
+                          currentUserId={currentUserId}
+                          href="/home/flow"
+                        />
+                      }
+                    />
+                  }
+                />
+                <JoinRoomSection />
+              </div>
+              <div className={styles.board}>
+                <RoomStartSample />
+              </div>
+            </div>
+            {/* 開いたカスタマイズの一覧。盤面と作成の並びを崩さないよう、その下に全幅で出す。 */}
+            <div id={CUSTOMIZE_PANEL_ID} className={styles.customize} />
+          </RoomStartChoiceProvider>
+          <nav aria-label={t("historyAria")} className={styles.history}>
+            <Link href="/completed-rooms" className={styles.past}>
+              <span aria-hidden className={styles.pile}>
+                {PAST_NOTES.map(({ backgroundColor }) => (
+                  <span key={backgroundColor} style={{ backgroundColor }} />
+                ))}
+              </span>
+              <span className={styles.pastLabel}>{t("history")}</span>
+              <ArrowRight className="size-4 shrink-0" aria-hidden />
+            </Link>
+            <Link href="/demo" className={styles.demo}>
+              <Play className={styles.demoIcon} aria-hidden />
+              <span className={styles.demoLabel}>{demo("entry")}</span>
+            </Link>
+          </nav>
+          {/* 連携済みの人には困りごとが無いので、案内を出さない。連携の結果だけは知らせる。 */}
+          {accountLinkStatus === "guest" || accountLinkResult ? (
+            <div className={styles.account}>
+              <AccountLinkSection
+                status={accountLinkStatus}
+                next="/home"
+                result={accountLinkResult}
+              />
+            </div>
           ) : null}
         </div>
-        <div className={styles.rooms}>
-          {accountLinkStatus === "linked" ? (
-            // アカウントの参加の記録から出す。端末の「直前のルーム」はこの一覧の先頭と重なるので出さない。
-            <RecentRoomsSection currentUserId={currentUserId} />
-          ) : (
-            <ReturnRoomSection currentUserId={currentUserId} />
-          )}
-        </div>
-        {/* 選ぶ所と盤面の絵が、同じ選んだ流れを見る。 */}
-        <RoomStartChoiceProvider>
-          {/* 読む順は見出しと作成を先にする。PC 幅では盤面を左に置く。 */}
-          <div className={styles.split}>
-            <div className={styles.side}>
-              <CreateRoomSection
-                currentUserId={currentUserId}
-                themeStart={themeStart}
-                recipePicker={
-                  <RoomRecipePicker
-                    name="recipe"
-                    customHref="/home/flow"
-                    panelContainerId={CUSTOMIZE_PANEL_ID}
-                    savedFlows={
-                      <SavedRoomFlows
-                        currentUserId={currentUserId}
-                        href="/home/flow"
-                      />
-                    }
-                  />
-                }
-              />
-              <JoinRoomSection />
-            </div>
-            <div className={styles.board}>
-              <RoomStartSample />
-            </div>
-          </div>
-          {/* 開いたカスタマイズの一覧。盤面と作成の並びを崩さないよう、その下に全幅で出す。 */}
-          <div id={CUSTOMIZE_PANEL_ID} className={styles.customize} />
-        </RoomStartChoiceProvider>
-        <nav aria-label={t("historyAria")} className={styles.history}>
-          <Link href="/completed-rooms" className={styles.past}>
-            <span aria-hidden className={styles.pile}>
-              {PAST_NOTES.map(({ backgroundColor }) => (
-                <span key={backgroundColor} style={{ backgroundColor }} />
-              ))}
-            </span>
-            <span className={styles.pastLabel}>{t("history")}</span>
-            <ArrowRight className="size-4 shrink-0" aria-hidden />
-          </Link>
-          <Link href="/demo" className={styles.demo}>
-            <Play className={styles.demoIcon} aria-hidden />
-            <span className={styles.demoLabel}>{demo("entry")}</span>
-          </Link>
-        </nav>
-        {/* 連携済みの人には困りごとが無いので、案内を出さない。連携の結果だけは知らせる。 */}
-        {accountLinkStatus === "guest" || accountLinkResult ? (
-          <div className={styles.account}>
-            <AccountLinkSection
-              status={accountLinkStatus}
-              next="/home"
-              result={accountLinkResult}
-            />
-          </div>
-        ) : null}
-      </div>
-    </HomeScrollArea>
+      </HomeScrollArea>
+      {/* 作っている間、作るルームの開始待ちをホームに重ねる。 */}
+      <div id={OPENING_ID} />
+    </div>
   );
 }
