@@ -74,11 +74,39 @@ if (typeof Element !== "undefined") {
 }
 if (typeof window !== "undefined") {
   delete (window as Partial<Window>).matchMedia;
-  // jsdom のコマの時刻は窓を作ったときが起点で、performance.now() とずれる。ブラウザと同じく、
-  // 同じ時計の時刻を渡す。
-  const request = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = (callback) =>
-    request(() => callback(performance.now()));
+  // コマ（requestAnimationFrame）は、いつも本物の時計で進める。jsdom は次のコマの予約に、その時の
+  // setTimeout を使う。vi.useFakeTimers の間に予約が入り（フォーカスのある要素が消えたときなど）、
+  // そのまま本物の時計へ戻すと、予約が残ったまま動かず、同じファイルの後のテストにコマが来なくなる。
+  // コマの時刻も、ブラウザと同じく performance.now() と同じ時計で渡す（jsdom は窓を作ったときが起点）。
+  const setRealTimeout = window.setTimeout.bind(window);
+  const callbacks = new Map<number, FrameRequestCallback>();
+  let lastHandle = 0;
+  let scheduled = false;
+  const runFrame = () => {
+    scheduled = false;
+    for (const handle of [...callbacks.keys()]) {
+      // 先に走った関数が取り消していれば、もう無い。
+      const callback = callbacks.get(handle);
+      callbacks.delete(handle);
+      try {
+        callback?.(performance.now());
+      } catch (error) {
+        // 1 つが失敗しても、同じコマの残りは走らせる。失敗は隠さず、テストの実行を落とす。
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
+  };
+  window.requestAnimationFrame = (callback) => {
+    callbacks.set(++lastHandle, callback);
+    if (!scheduled) setRealTimeout(runFrame, 1000 / 60);
+    scheduled = true;
+    return lastHandle;
+  };
+  window.cancelAnimationFrame = (handle) => void callbacks.delete(handle);
+  // 窓を片づけた後に走らせない。
+  afterAll(() => callbacks.clear());
 }
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
