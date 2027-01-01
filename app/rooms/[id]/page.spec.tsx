@@ -159,9 +159,9 @@ it("退出済みの完了時閲覧者は現在の在籍判定より先に再訪�
   await expect(RoomPage({ params: Promise.resolve({ id }) })).rejects.toThrow(
     "redirect",
   );
-  expect(mocks.api).not.toHaveBeenCalledWith(`/api/rooms/${id}`);
+  expect(mocks.redirect).toHaveBeenCalledWith(`/completed-rooms/${id}`);
 });
-it("メンバーの問い合わせは、完了の確認とルームの問い合わせを待たずに始める", async () => {
+it("完了の確認が終わるまでは、先に届いたルームの結果で画面を決めない", async () => {
   const answer = mocks.api.getMockImplementation();
   let releaseCompleted = () => {};
   const completedGate = new Promise<void>((resolve) => {
@@ -171,14 +171,30 @@ it("メンバーの問い合わせは、完了の確認とルームの問い合�
     if (path.startsWith("/api/completed-rooms/")) await completedGate;
     return answer?.(path);
   });
-  const page = RoomPage({ params: Promise.resolve({ id }) });
-  await vi.waitFor(() =>
-    expect(mocks.api).toHaveBeenCalledWith(`/api/rooms/${id}/members`),
-  );
-  expect(mocks.api).not.toHaveBeenCalledWith(`/api/rooms/${id}`);
+  let settled = false;
+  const page = RoomPage({ params: Promise.resolve({ id }) }).finally(() => {
+    settled = true;
+  });
+  await vi.waitFor(() => {
+    expect(mocks.api).toHaveBeenCalledWith(`/api/rooms/${id}/members`);
+    expect(mocks.api).toHaveBeenCalledWith(`/api/rooms/${id}`);
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(settled).toBe(false);
   releaseCompleted();
   render(await page);
   expect(screen.getByText("通常のボード")).toBeInTheDocument();
+});
+it("ルームの問い合わせが失敗しても、完了していれば再訪へ進む", async () => {
+  mocks.api.mockImplementation(async (path: string) => {
+    if (path.startsWith("/api/completed-rooms/"))
+      return Response.json({ roomId: id });
+    throw new Error("connection lost");
+  });
+  await expect(RoomPage({ params: Promise.resolve({ id }) })).rejects.toThrow(
+    "redirect",
+  );
+  expect(mocks.redirect).toHaveBeenCalledWith(`/completed-rooms/${id}`);
 });
 it("完了状態の確認が通信失敗したら再取得できる画面へ進む", async () => {
   mocks.api.mockRejectedValue(new Error("connection lost"));

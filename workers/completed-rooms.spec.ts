@@ -1,5 +1,7 @@
+import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
+import type { AccountDO } from "./account/account-do";
 import worker from "./api-worker";
 import {
   connectRoomAs,
@@ -74,6 +76,38 @@ async function complete(
   return { ...room, socket };
 }
 describe("本人向けの完了ルーム再訪", () => {
+  it("完了したルームの情報を読んでも、途中で止まっているルームの移動には触れない", async () => {
+    // ルームの画面は、完了の確認の返事を待たずに GET /api/rooms/:id も始める。
+    const room = await complete();
+    const account = env.ACCOUNT_DO.get(
+      env.ACCOUNT_DO.idFromName(host.sub),
+    ) as DurableObjectStub<AccountDO>;
+    const active = crypto.randomUUID();
+    const open = await createRoomAs(outsider);
+    const outsiderAccount = env.ACCOUNT_DO.get(
+      env.ACCOUNT_DO.idFromName(outsider.sub),
+    ) as DurableObjectStub<AccountDO>;
+    for (const stub of [account, outsiderAccount])
+      await runInDurableObject(stub, (_instance, state) =>
+        state.storage.put("active", active),
+      );
+    try {
+      // 進行中のルームでは移動の記録を見て止まる。完了したルームでは見ずに返す。
+      expect((await request(`rooms/${open.roomId}`, outsider)).status).toBe(
+        409,
+      );
+      expect((await request(`rooms/${room.roomId}`)).status).toBe(200);
+      await runInDurableObject(account, async (_instance, state) =>
+        expect(await state.storage.get("active")).toBe(active),
+      );
+    } finally {
+      for (const stub of [account, outsiderAccount])
+        await runInDurableObject(stub, (_instance, state) =>
+          state.storage.delete("active"),
+        );
+      room.socket.close();
+    }
+  });
   it("一覧は、決めたテーマを見返せる本人にだけ返し、未設定の回には項目ごと入れない", async () => {
     const sub = crypto.randomUUID();
     const viewer = { sub, name: "Viewer", email: `${sub}@test.invalid` };
