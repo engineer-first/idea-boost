@@ -76,7 +76,10 @@ export function toClientErrorReport(
   const frames = (error?.stack ?? "")
     .split("\n")
     .filter((line) => line.includes(own))
-    .flatMap((line) => line.match(/[\w.~-]{1,80}\.js:\d+:\d+/) ?? [])
+    .flatMap(
+      (line) =>
+        line.match(/(turbopack-)?[0-9a-z_~-]{13}\.js:\d+:\d+/)?.[0] ?? [],
+    )
     .slice(0, MAX_FRAMES);
   // 拡張機能や外部のスクリプトの例外は直せないので数えない
   if (kind !== "render" && frames.length === 0) return null;

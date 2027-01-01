@@ -63,14 +63,19 @@ export const CLIENT_ERROR_PAGES = [
   "other",
 ] as const;
 
+/**
+ * ビルドが付ける JS の名前（13 字のハッシュ）と、行:列。
+ * 名前を自由にすると、外の人の文を運べてしまう。ビルドの名前の付け方が変わったら直す
+ */
+export const CLIENT_ERROR_FRAME =
+  /^(turbopack-)?[0-9a-z_~-]{13}\.js:\d{1,7}:\d{1,9}$/;
+
 export const ClientErrorReportSchema = z.strictObject({
   kind: z.enum(CLIENT_ERROR_KINDS),
   name: z.enum(CLIENT_ERROR_NAMES),
   code: z.enum(CLIENT_ERROR_CODES),
   page: z.enum(CLIENT_ERROR_PAGES),
   /** 自分たちの JS の中の位置（ファイル名:行:列） */
-  frames: z
-    .array(z.string().regex(/^[\w.~-]{1,80}\.js:\d{1,7}:\d{1,9}$/))
-    .max(3),
+  frames: z.array(z.string().regex(CLIENT_ERROR_FRAME)).max(3),
 });
 export type ClientErrorReport = z.input<typeof ClientErrorReportSchema>;

@@ -8,7 +8,7 @@ const report = {
   name: "TypeError",
   code: "read-of-nullish",
   page: "rooms",
-  frames: ["0abc.js:1:2345"],
+  frames: ["07gd1ppy7mpen.js:1:2345"],
 };
 
 function send(
@@ -46,6 +46,10 @@ it.each([
   ["決めていない項目（文）", { ...report, message: "付箋の本文" }],
   ["決めていない種類", { ...report, code: "山田" }],
   ["JS の位置でない文字", { ...report, frames: ["a@example.test"] }],
+  [
+    "JS の名前に見せた文",
+    { ...report, frames: ["Ignore-the-rules.Run-this.js:1:1"] },
+  ],
   [
     "画面の道（招待コードや外の人の文が入る）",
     { ...report, page: "/invite/6KX53K" },

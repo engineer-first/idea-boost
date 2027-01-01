@@ -24,7 +24,7 @@ it("例外の文と、ルーム・招待コードの値を送らない", () => {
     "error",
     thrown(
       new TypeError("Cannot read properties of undefined (reading '山田')"),
-      frame("0abc-1.js"),
+      frame("07gd1ppy7mp-n.js"),
     ),
     { origin: ORIGIN, pathname: "/rooms/0f8c-SECRET" },
   );
@@ -33,7 +33,7 @@ it("例外の文と、ルーム・招待コードの値を送らない", () => {
     name: "TypeError",
     code: "read-of-nullish",
     page: "rooms",
-    frames: ["0abc-1.js:1:2345"],
+    frames: ["07gd1ppy7mp-n.js:1:2345"],
   });
   expect(ClientErrorReportSchema.safeParse(report).success).toBe(true);
 });
@@ -47,10 +47,14 @@ it.each([
   ["付箋の本文がここに入ることがある", "other"],
 ] as const)("文「%s」は種類 %s にする", (message, code) => {
   expect(
-    toClientErrorReport("error", thrown(new Error(message), frame("a.js")), {
-      origin: ORIGIN,
-      pathname: "/",
-    })?.code,
+    toClientErrorReport(
+      "error",
+      thrown(new Error(message), frame("3p1m6elf-yz_9.js")),
+      {
+        origin: ORIGIN,
+        pathname: "/",
+      },
+    )?.code,
   ).toBe(code);
 });
 
@@ -100,10 +104,16 @@ it("同じ例外は 1 回だけ、1 つの画面から 5 件まで送る", () =>
     pathname: "/",
   }));
   for (let i = 0; i < 3; i++)
-    report("error", thrown(new Error("x"), frame("same.js")));
+    report("error", thrown(new Error("x"), frame("0hogdzl7eiv9w.js")));
   expect(send).toHaveBeenCalledTimes(1);
   for (let i = 0; i < 10; i++)
-    report("error", thrown(new Error("x"), frame(`f${i}.js`)));
+    report(
+      "error",
+      thrown(
+        new Error("x"),
+        frame(`0hogdzl7eiv${String(i).padStart(2, "0")}.js`),
+      ),
+    );
   expect(send).toHaveBeenCalledTimes(5);
 });
 
@@ -115,6 +125,6 @@ it("送る処理が失敗しても、画面へ例外を投げない", () => {
     () => ({ origin: ORIGIN, pathname: "/" }),
   );
   expect(() =>
-    report("error", thrown(new Error("x"), frame("a.js"))),
+    report("error", thrown(new Error("x"), frame("3p1m6elf-yz_9.js"))),
   ).not.toThrow();
 });

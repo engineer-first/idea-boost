@@ -56,7 +56,7 @@ node --no-warnings scripts/loop/prod-watch.mts check               # 起こす�
 
 ## 予約（Orca automation）
 
-`ib watch`・毎時 :20・Opus。ほかの設定は[automation の登録](reference.md#orca-automation-の登録)と同じ。確認コマンドは次のとおり（exit 0 のときだけ起こす）。
+`ib watch`・毎時 :20・Opus。ほかの設定は[automation の登録](reference.md#orca-automation-の登録)と同じ。確認コマンドは次のとおり（exit 0 のときだけ起こす）。**確認の制限時間（`--precheck-timeout`）は 180 秒にする。** 既定の 60 秒では、時間切れが「起こさない」と扱われる。
 
 ```sh
 d=$(mktemp -d) && git fetch -q origin develop && for f in prod-watch.mts loop-secret.sh; do git show "origin/develop:scripts/loop/$f" > "$d/$f" || exit 3; done && node --no-warnings "$d/prod-watch.mts" check --write; rc=$?; rm -rf "$d"; exit $rc

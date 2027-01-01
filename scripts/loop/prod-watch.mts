@@ -317,7 +317,10 @@ export function bundle(
             Array.isArray(s.frames)
               ? s.frames.filter(
                   (f) =>
-                    typeof f === "string" && /^[\w.~-]+\.js:\d+:\d+$/.test(f),
+                    typeof f === "string" &&
+                    /^(turbopack-)?[0-9a-z_~-]{13}\.js:\d{1,7}:\d{1,9}$/.test(
+                      f,
+                    ),
                 )
               : [],
           ),
@@ -590,7 +593,12 @@ export function plan(s: {
   const tracked = (id: string, mode: "anomaly" | "improve") =>
     s.issues.some((i) => {
       if (!readMarkers(i.body).some((m) => m.id === id)) return false;
-      if (i.state === "OPEN" || needsVerification(i, s.actor)) return true;
+      if (
+        i.state === "OPEN" ||
+        needsVerification(i, s.actor) ||
+        needsReopen(i, s.actor)
+      )
+        return true;
       const age = s.now - Date.parse(i.closedAt ?? "");
       if (i.notPlanned) return age < 30 * DAY;
       // 直近 7 日の集計に、直す前の分が残っている間は候補にしない
@@ -741,6 +749,8 @@ const secret = (name: string) =>
   });
 
 const MAX_TRIES = 5;
+/** 予約の確認の制限（180 秒）より先に、自分で終わる。時間切れは「起こさない」と扱われるため */
+const DEADLINE = Date.now() + 120_000;
 const errorLine = (error: unknown) =>
   safeText(String((error as Error).message));
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -760,16 +770,25 @@ export async function post(
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(
+        Math.max(1, Math.min(30_000, DEADLINE - Date.now())),
+      ),
     });
     if (res.ok) return res.json();
     const retryable = res.status === 429 || res.status >= 500;
-    if (!retryable || tries >= MAX_TRIES)
+    const after = Math.min(
+      Number(res.headers.get("retry-after")) || 2 ** tries,
+      20,
+    );
+    if (
+      !retryable ||
+      tries >= MAX_TRIES ||
+      Date.now() + after * 1000 >= DEADLINE
+    )
       throw new Error(
         `${new URL(url).hostname} ${STATUS_WORDS[res.status] ?? "failed"}`,
       );
-    const after = Number(res.headers.get("retry-after")) || 2 ** tries;
-    await wait(Math.min(after, 20) * 1000);
+    await wait(after * 1000);
   }
 }
 const STATUS_WORDS: Record<number, string> = {
@@ -781,6 +800,7 @@ const STATUS_WORDS: Record<number, string> = {
 
 // Workers Logs は、1 度に読む量の上限がアカウントで 1 つなので、1 本ずつ送る。
 // 24 時間ぶんと 7 日ぶんの集計は同じ記録を読むので、同じ問い合わせは 1 回で済ませる。
+// 1 本が最後まで失敗したら、残りも読めないとみなして送らない。
 let queue: Promise<unknown> = Promise.resolve();
 const answers = new Map<string, Promise<unknown>>();
 function postOnce(url: string, auth: string, body: unknown): Promise<unknown> {
@@ -788,7 +808,8 @@ function postOnce(url: string, auth: string, body: unknown): Promise<unknown> {
   const known = answers.get(key);
   if (known) return known;
   const answer = queue.then(() => post(url, auth, body));
-  queue = answer.catch(() => {});
+  queue = answer;
+  answer.catch(() => {});
   answers.set(key, answer);
   return answer;
 }
@@ -840,8 +861,6 @@ const EVENT_FILTERS: Filter[][] = [
     { key: "event", operation: "exists", type: "string" },
     neq("event", "client_error"),
   ],
-  // ブラウザの例外。誰でも送れるので、上の本物の記録を押し出さないよう別に読む
-  [eq("event", "client_error")],
   // 途中で止まった実行
   [
     eq("$metadata.type", "cf-worker-event"),
@@ -855,7 +874,10 @@ const EVENT_FILTERS: Filter[][] = [
       value: 500,
     },
   ],
+  // ブラウザの例外。誰でも送れるので、上の本物の記録を押し出さないよう別に読む
+  [eq("event", "client_error")],
 ];
+const BROWSER_PAGE = EVENT_FILTERS.length - 1;
 
 async function logEvents(auth: string, w: Window) {
   const pages = await Promise.all(
@@ -867,8 +889,13 @@ async function logEvents(auth: string, w: Window) {
   return {
     events: lists.flat(),
     // 上限まで返ってきたら、古い分が欠けて「普段」が少なく出る
-    truncated:
-      lists.some((l) => l.length >= EVENT_LIMIT) || pages.some(isSampled),
+    partial: (["logs", "browser"] as const).filter((source) =>
+      pages.some(
+        (page, i) =>
+          (i === BROWSER_PAGE) === (source === "browser") &&
+          (isSampled(page) || lists[i].length >= EVENT_LIMIT),
+      ),
+    ),
   };
 }
 
@@ -1058,22 +1085,30 @@ export type Status = {
   gaps: Gap[];
 };
 
-export type Source = "logs" | "latency" | "ai" | "usage";
+export type Source = "logs" | "browser" | "latency" | "ai" | "usage";
 /** 欠けているもの。unreadable は、まったく読めなかった */
 export type Gap = { source: Source; unreadable: boolean; text: string };
 export const sourceOf = (kind: Kind): Source =>
   kind === "slow"
     ? "latency"
-    : kind === "ai" || kind === "usage"
+    : kind === "ai" || kind === "usage" || kind === "browser"
       ? kind
       : "logs";
 
-export async function collect(now: number, hours: number): Promise<Status> {
+export async function collect(
+  now: number,
+  hours: number,
+  /** 普段の期間も読むか。直した後の値だけを見るときは要らない */
+  compare = true,
+): Promise<Status> {
   const from = now - hours * HOUR;
   const usualFrom = Math.min(now - RETENTION, from - DAY);
   const w = { usualFrom, from, to: now };
   const current = { from, to: now };
-  const usual = { from: Math.max(usualFrom, now - RETENTION), to: from };
+  const usual = {
+    from: compare ? Math.max(usualFrom, now - RETENTION) : from,
+    to: from,
+  };
   const usualDays = (usual.to - usual.from) / DAY;
   const days = hours / 24;
   const gaps: Gap[] = [];
@@ -1112,9 +1147,9 @@ export async function collect(now: number, hours: number): Promise<Status> {
       [],
     ),
   ]);
-  if (logs.truncated)
+  for (const source of logs.partial)
     gaps.push({
-      source: "logs",
+      source,
       unreadable: false,
       text: "ログの一部だけを読んでいる（上限か標本）。回数が少なく出ている",
     });
@@ -1379,7 +1414,7 @@ async function verifyOne(
   if (!released) return undefined;
   const hours = Math.min((now - released) / HOUR, RETENTION / HOUR);
   if (hours < 24) return undefined;
-  const { problems, gaps } = await collect(now, hours);
+  const { problems, gaps } = await collect(now, hours, false);
   const results = readMarkers(issue.body).map((m) => {
     const after = problems.find((p) => p.id === m.id);
     const incomplete = gaps.some((g) => g.source === sourceOf(m.kind));
@@ -1410,7 +1445,7 @@ async function verifyOne(
 }
 
 /** 1 回に確かめる数。1 件ごとに問い合わせが増えるため */
-const MAX_VERIFICATIONS = 3;
+const MAX_VERIFICATIONS = 1;
 
 /** 確かめの失敗で、新しい異常の判定を止めない。1 件ずつ失敗を閉じ込める */
 async function verify(
@@ -1479,7 +1514,6 @@ async function check(write: boolean): Promise<number> {
   } catch (error) {
     return unreadable(log, errorLine(error), now, write);
   }
-  await verify(issues, now, write);
   const decided = plan({
     problems: status.problems,
     weekly: week.problems,
@@ -1491,12 +1525,19 @@ async function check(write: boolean): Promise<number> {
   for (const g of status.gaps) console.error(`欠けているもの: ${g.text}`);
   const lost = status.gaps.find((g) => g.unreadable);
   // 普段と違うものは先に渡す。無い日は、読めない先を直すほうを良くすることより先に扱う
-  if (lost && decided.mode !== "anomaly" && decided.mode !== "browser")
-    return unreadable(log, lost.text, now, write);
+  if (lost && decided.mode !== "anomaly" && decided.mode !== "browser") {
+    const code = unreadable(log, lost.text, now, write);
+    if (code !== 0) await verify(issues, now, write);
+    return code;
+  }
   if (!lost && write && brokenSince(log.comments, ACTOR) !== undefined)
     comment(log.number, "watch-ok");
   console.log(`${decided.run ? "run" : "skip"}: ${decided.reason}`);
-  if (!decided.run) return 1;
+  if (!decided.run) {
+    // 起こす回は待たせない。確かめは、起こさない回に 1 件ずつ進める
+    await verify(issues, now, write);
+    return 1;
+  }
   // 公開の記録には、ログから来た文を書かない。中身は Claude が手元で show を打って読む
   const lines = decided.problems.map(
     (p) => `- ${p.id} ${p.kind} ${p.why}・${p.count} 回`,

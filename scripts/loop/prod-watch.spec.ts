@@ -21,6 +21,7 @@ import {
   routeOf,
   safeText,
   slowProblems,
+  sourceOf,
   usageProblems,
   verdictOf,
   type WatchIssue,
@@ -226,12 +227,14 @@ describe("束ねる", () => {
           frames: [`${file}.js:1:20`],
         },
       });
-    expect(bundle([at("a1"), at("b2")], WINDOW)).toMatchObject([
+    expect(
+      bundle([at("07gd1ppy7mpen"), at("3p1m6elf-yz_9")], WINDOW),
+    ).toMatchObject([
       {
         kind: "browser",
         title: "TypeError read-of-nullish (rooms)",
         count: 2,
-        frames: ["a1.js:1:20", "b2.js:1:20"],
+        frames: ["07gd1ppy7mpen.js:1:20", "3p1m6elf-yz_9.js:1:20"],
       },
     ]);
   });
@@ -548,6 +551,12 @@ describe("直した後を確かめる", () => {
     ).toBe("wait");
   });
 
+  it("誰でも送れるブラウザの知らせの欠けは、ほかの確かめを止めない", () => {
+    expect(sourceOf("browser")).toBe("browser");
+    for (const kind of ["error", "warn", "http", "record"] as const)
+      expect(sourceOf(kind)).toBe("logs");
+  });
+
   it("遅さは、期間の長さによらず 24 時間ずつ読む（長い期間は標本になる）", () => {
     const days = daysOf({ from: NOW - 2.5 * DAY, to: NOW });
     expect(days.map((d) => (d.to - d.from) / DAY)).toEqual([1, 1, 0.5]);
@@ -570,6 +579,9 @@ describe("直した後を確かめる", () => {
       ],
     };
     expect(needsReopen(issue, ACTOR)).toBe(true);
+    const [p] = warn(40, 0);
+    const marked = { ...issue, body: markerOf(p) };
+    expect(planOf([p], { issues: [marked] }).run).toBe(false);
     expect(needsReopen({ ...issue, state: "OPEN" }, ACTOR)).toBe(false);
     // 直し直して閉じた後は、前の記録で開き直さない
     expect(
