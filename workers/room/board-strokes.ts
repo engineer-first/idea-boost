@@ -16,7 +16,7 @@ import type { ServerMessage } from "../../contracts/room-protocol";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 type StrokeRow = {
   id: string;

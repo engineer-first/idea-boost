@@ -14,7 +14,7 @@ import {
 } from "../test-helpers";
 import { getIdeaMapSizeState, isIdeaMapVisiblePhase } from "./idea-map";
 import { insertNote } from "./notes";
-import { getPhase, getPhaseRevision, savePhase } from "./phase";
+import { getPhase, getPhaseRevision, savePhase } from "./phase-store";
 import { resetSharingForPhase } from "./sharing-state";
 
 const sockets: RoomSocket[] = [];

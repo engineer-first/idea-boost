@@ -10,7 +10,7 @@ import {
   type TestUser,
 } from "../test-helpers";
 import { getFlowSteps } from "./flow-steps";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 const sockets: RoomSocket[] = [];
 afterEach(() => {

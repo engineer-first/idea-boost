@@ -12,7 +12,7 @@ import previewWorker from "./preview-worker";
 import { getDecision } from "./room/decisions";
 import { getIdeaMapSizeState } from "./room/idea-map";
 import { listNotes } from "./room/notes";
-import { getPhase } from "./room/phase";
+import { getPhase } from "./room/phase-store";
 import { sessionCookieFor, startTimerForTest } from "./test-helpers";
 import { visibleTo } from "./visibility";
 

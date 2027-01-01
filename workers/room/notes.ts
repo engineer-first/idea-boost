@@ -31,7 +31,7 @@ import {
   isNoteContentLocked,
   loadContentLockContext,
 } from "./note-content-lock";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { listVoteStickerRows, type VoteStickerRow } from "./votes";
 
 export type NoteRow = {

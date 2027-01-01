@@ -25,7 +25,7 @@ import {
   type NoteRow,
   nextStackOrder,
 } from "./notes";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 function allBoardBranches(sql: SqlStorage): BoardBranch[] {
   return sql

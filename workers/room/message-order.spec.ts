@@ -11,7 +11,7 @@ import {
   runInRoomDO,
 } from "../test-helpers";
 import { findNote, insertNote } from "./notes";
-import { getPhaseRevision, savePhase } from "./phase";
+import { getPhaseRevision, savePhase } from "./phase-store";
 import { saveTimerState } from "./timer";
 
 const A = {

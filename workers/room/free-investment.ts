@@ -16,7 +16,7 @@ import {
   replyForbidden,
 } from "./handler-context";
 import { isMember, listMembers } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 /** 本人が今の投資で入れた額。 */
 export function myInvestments(

@@ -26,7 +26,7 @@ import {
   replyForbidden,
 } from "./handler-context";
 import { isMember, listMembers } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { getTimerState, saveTimerState } from "./timer";
 
 export function getFreePresentation(

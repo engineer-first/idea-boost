@@ -2,7 +2,7 @@ import { isLobby } from "../../contracts/phase";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
 import { getNoteStyle } from "./note-style-store";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 // 盤面の付箋の形は、開始待ちの間に在籍する参加者全員が同じ権限で選ぶ（ホストなし、ADR 0025）。
 export const noteStyleHandlers: MessageHandlers<"room:note-style"> = {

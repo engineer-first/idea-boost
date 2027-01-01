@@ -11,7 +11,7 @@ import {
   runInRoomDO,
   type TestUser,
 } from "../test-helpers";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { getStartPhase } from "./start-phase-store";
 
 const sockets: RoomSocket[] = [];

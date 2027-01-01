@@ -22,7 +22,7 @@ import {
   findNote,
   requireNoteInCurrentPhase,
 } from "./notes";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 function canComment(ctx: HandlerCtx): boolean {
   return (

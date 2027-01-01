@@ -16,7 +16,7 @@ import type { PhaseNumber } from "../../contracts/room-flow";
 import type { HandlerCtx } from "./handler-context";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { getSkippedSteps } from "./skipped-steps";
 import { getStartPhase } from "./start-phase-store";
 

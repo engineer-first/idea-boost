@@ -6,7 +6,8 @@ import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
 import { requireNoteInCurrentPhase } from "./notes";
 import { canPublishOutcome } from "./outcome-publish";
-import { discardPrivateNotes, getPhase } from "./phase";
+import { discardPrivateNotes } from "./phase";
+import { getPhase } from "./phase-store";
 
 export const decisionHandlers: MessageHandlers<
   "note:decide" | "decision:clear" | "outcome:publish"

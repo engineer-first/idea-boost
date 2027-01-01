@@ -14,7 +14,8 @@ import {
   startTimerForTest,
 } from "../test-helpers";
 import { RoomBroadcaster } from "./broadcast";
-import { getPhase, getPhaseRevision, phaseHandlers } from "./phase";
+import { phaseHandlers } from "./phase";
+import { getPhase, getPhaseRevision } from "./phase-store";
 import { getTimerState, saveTimerState } from "./timer";
 
 const host = {

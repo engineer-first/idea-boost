@@ -17,7 +17,7 @@ import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { isMember } from "./members";
 import { listSharedNotes } from "./notes";
 import { parseWorkersAiJson } from "./outcome-reflection";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 // 1 ルームで 1 日に AI を呼ぶ回数の上限。
 export const NEAR_NOTE_SEARCHES_PER_DAY = 60;

@@ -57,11 +57,8 @@ import type { RoomPhase } from "../contracts/phase";
 import type { ProgressHistoryResponse } from "../contracts/shared-outcomes";
 import worker from "./api-worker";
 import { RoomBroadcaster } from "./room/broadcast";
-import {
-  completeExpiredPhaseTransition,
-  getPhaseRevision,
-  phaseHandlers,
-} from "./room/phase";
+import { completeExpiredPhaseTransition, phaseHandlers } from "./room/phase";
+import { getPhaseRevision } from "./room/phase-store";
 import { recordProgressTransition } from "./room/progress-history";
 import { getSharingState, saveSharingState } from "./room/sharing-state";
 import { sessionCookieFor } from "./test-helpers";

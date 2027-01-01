@@ -20,7 +20,7 @@ import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { replyForbidden } from "./handler-context";
 import { placeNotesAsMove, storedMoveResult } from "./move-operations";
 import { listSharedNotes } from "./notes";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 export const groupArrangeHandlers: MessageHandlers<"group:arrange"> = {
   "group:arrange": (ctx, message) => {

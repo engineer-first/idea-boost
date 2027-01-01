@@ -285,16 +285,18 @@ import { canPublishOutcome } from "./outcome-publish";
 import {
   completeDueAdvanceNotice,
   completeExpiredPhaseTransition,
-  getPendingPhaseTransition,
-  getPhase,
-  getPhaseRevision,
   phaseHandlers,
   reconcileAdvanceNotice,
-  savePhase,
   startCompletionNotice,
   takeDueCompletionNotice,
 } from "./phase";
 import { getRollbackTarget, rollbackHandlers } from "./phase-rollback";
+import {
+  getPendingPhaseTransition,
+  getPhase,
+  getPhaseRevision,
+  savePhase,
+} from "./phase-store";
 import { presenceHandlers } from "./presence";
 import {
   broadcastProgress,

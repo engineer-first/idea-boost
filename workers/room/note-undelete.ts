@@ -21,7 +21,7 @@ import { replyForbidden } from "./handler-context";
 import { isMember } from "./members";
 import { listFreeBoardFootprints } from "./note-handlers";
 import { broadcastNoteInserted, findNote, isVisibleTo } from "./notes";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 import { hasReachedVoteLimit } from "./votes";
 
 type Row = Record<string, SqlStorageValue>;

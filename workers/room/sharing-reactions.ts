@@ -4,7 +4,7 @@ import {
 } from "../../contracts/sharing-reactions";
 import type { MessageHandlers } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase, getPhaseRevision } from "./phase";
+import { getPhase, getPhaseRevision } from "./phase-store";
 
 export const sharingReactionHandlers: MessageHandlers<"reaction:send"> = {
   "reaction:send": (ctx, message) => {

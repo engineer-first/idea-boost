@@ -14,7 +14,7 @@ import {
 } from "../test-helpers";
 import { setDecision } from "./decisions";
 import { deleteNote } from "./notes";
-import { savePhase } from "./phase";
+import { savePhase } from "./phase-store";
 
 const sockets: RoomSocket[] = [];
 afterEach(() => {

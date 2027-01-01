@@ -13,7 +13,7 @@ import { isMember } from "./members";
 import { getBoardMutationForbiddenMessage } from "./message-rules";
 import { hasMoveLock } from "./move-operations";
 import { findNote, type NoteRow } from "./notes";
-import { getPhase, getPhaseRevision } from "./phase";
+import { getPhase, getPhaseRevision } from "./phase-store";
 import { getSharingState } from "./sharing-state";
 
 type ShareMessage = Extract<

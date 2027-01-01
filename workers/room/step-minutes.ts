@@ -6,7 +6,7 @@ import {
 import { getFlowSteps } from "./flow-steps";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { isMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 export function getStepMinutes(sql: SqlStorage): StepMinutesMap {
   const rows = sql.exec("SELECT step, minutes FROM step_minutes").toArray();

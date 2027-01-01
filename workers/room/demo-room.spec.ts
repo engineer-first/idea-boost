@@ -26,7 +26,7 @@ import {
 import { getDecision } from "./decisions";
 import { isDemoRoom } from "./demo-room-store";
 import { listSharedNotes } from "./notes";
-import { getPhase, getPhaseRevision } from "./phase";
+import { getPhase, getPhaseRevision } from "./phase-store";
 import { getSharingState } from "./sharing-state";
 
 const creator = {

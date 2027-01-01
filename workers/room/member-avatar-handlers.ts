@@ -2,7 +2,7 @@ import { isLobby } from "../../contracts/phase";
 import { type MessageHandlers, replyForbidden } from "./handler-context";
 import { cycleMemberAvatar } from "./member-avatars";
 import { findMember } from "./members";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 export const memberAvatarHandlers: MessageHandlers<"member:cycle-avatar"> = {
   "member:cycle-avatar": (ctx, message) => {

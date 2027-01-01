@@ -7,7 +7,7 @@ import {
 } from "../../contracts/writing-interview";
 import { connectRoomAs, createRoomAs, runInRoomDO } from "../test-helpers";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
-import { savePhase } from "./phase";
+import { savePhase } from "./phase-store";
 import {
   generateWritingInterview,
   type WritingInterviewGenerator,

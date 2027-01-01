@@ -22,7 +22,7 @@ import type { RoomBroadcaster } from "./broadcast";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { isMember } from "./members";
 import { parseWorkersAiJson } from "./outcome-reflection";
-import { getPhase } from "./phase";
+import { getPhase } from "./phase-store";
 
 export type RecipeConsultRequest = {
   scene: string;
