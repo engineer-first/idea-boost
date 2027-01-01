@@ -42,7 +42,6 @@ import {
   isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
-  isSharingStep,
   isVotingStep,
   type RoomPhase,
 } from "@/contracts/phase";
@@ -148,6 +147,10 @@ import { useOutcomeBreak } from "../logic/use-outcome-break";
 import { usePendingPositions } from "../logic/use-pending-values";
 import { usePhaseActions } from "../logic/use-phase-actions";
 import { usePresenterFollow } from "../logic/use-presenter-follow";
+import {
+  isPrivateNotesHandoff,
+  usePrivateNotesHandoff,
+} from "../logic/use-private-notes-handoff";
 import { usePublishPresenterView } from "../logic/use-publish-presenter-view";
 import { useRoomBoardInteractions } from "../logic/use-room-board-interactions";
 import { useRoomConnection } from "../logic/use-room-connection";
@@ -266,19 +269,6 @@ function growFailedContent(contents: readonly string[]): string {
   return joined.length > 80 ? `${joined.slice(0, 80)}…` : joined;
 }
 
-function isPrivateNotesWorkspaceHandoff(
-  from: RoomPhase,
-  to: RoomPhase,
-): boolean {
-  return (
-    from.kind === "step" &&
-    to.kind === "step" &&
-    from.phase === to.phase &&
-    isPersonalWritingStep(from) &&
-    isSharingStep(to)
-  );
-}
-
 function getPersonalNoteExamples(
   phase: RoomPhase,
   examples: readonly string[] = HMW_EXAMPLES,
@@ -340,9 +330,7 @@ export function RoomBoard({
   const [outcomeNextSteps, setOutcomeNextSteps] = useState<readonly NextStep[]>(
     [],
   );
-  const [isPrivateNotesHandoffPending, setIsPrivateNotesHandoffPending] =
-    useState(false);
-  const privateNotesHandoffCleanupRef = useRef<(() => void) | null>(null);
+  const privateNotesHandoff = usePrivateNotesHandoff();
 
   const roomState = useRoomState({ initialMembers, initialPhase });
   // 保存できない・上限・追加や移動の失敗は、直るか閉じるまで盤面の上の帯で出す。
@@ -693,48 +681,6 @@ export function RoomBoard({
     [arrival, boardFailure, dismissBoardFailure],
   );
 
-  function beginPrivateNotesHandoff(): void {
-    privateNotesHandoffCleanupRef.current?.();
-    privateNotesHandoffCleanupRef.current = null;
-    if (
-      typeof document === "undefined" ||
-      typeof document.startViewTransition !== "function" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setIsPrivateNotesHandoffPending(false);
-      return;
-    }
-
-    setIsPrivateNotesHandoffPending(true);
-    let timeoutId: number | undefined;
-    const finish = (): void => {
-      cleanup();
-      setIsPrivateNotesHandoffPending(false);
-    };
-    const onAnimationEnd = (event: AnimationEvent): void => {
-      if (event.pseudoElement === "::view-transition-group(private-notes-area)")
-        finish();
-    };
-    const cleanup = (): void => {
-      document.removeEventListener("animationend", onAnimationEnd, true);
-      document.removeEventListener("animationcancel", onAnimationEnd, true);
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-      if (privateNotesHandoffCleanupRef.current === cleanup)
-        privateNotesHandoffCleanupRef.current = null;
-    };
-    document.addEventListener("animationend", onAnimationEnd, true);
-    document.addEventListener("animationcancel", onAnimationEnd, true);
-    timeoutId = window.setTimeout(finish, 1000);
-    privateNotesHandoffCleanupRef.current = cleanup;
-  }
-
-  useEffect(
-    () => () => {
-      privateNotesHandoffCleanupRef.current?.();
-    },
-    [],
-  );
-
   function handleServerMessage(message: ServerMessage, receivedAt: number) {
     // 状態が届き直したら、前の失敗の帯は外す（押し直せる状態に戻ったため）。
     // 接続が切れて戻した操作の失敗もここで外れ、つなぎ直した盤面そのもので結果を見せる。
@@ -907,9 +853,9 @@ export function RoomBoard({
     noteGroups.applyMessage(message);
     if (
       (message.type === "phase:updated" || message.type === "snapshot") &&
-      isPrivateNotesWorkspaceHandoff(roomState.phase, message.phase)
+      isPrivateNotesHandoff(roomState.phase, message.phase)
     ) {
-      beginPrivateNotesHandoff();
+      privateNotesHandoff.begin();
       startTransition(() => roomState.applyMessage(message, receivedAt));
     } else {
       roomState.applyMessage(message, receivedAt);
@@ -2458,7 +2404,7 @@ export function RoomBoard({
                   />
                 ) : undefined
               }
-              isPrivateNotesHandoffPending={isPrivateNotesHandoffPending}
+              isPrivateNotesHandoffPending={privateNotesHandoff.pending}
               sharingReactionDisplay={<RoomSharingReactionDisplay />}
               reactionControls={renderSharingReactionControls}
               reactionChoices={renderSharingReactionChoices}
