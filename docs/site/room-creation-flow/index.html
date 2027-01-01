@@ -829,7 +829,8 @@ footer {
         <li class="index-row"><span class="index-path">app/invite/[inviteCode]/route.ts</span><span class="index-desc">招待 URL 経由の参加ルート</span></li>
         <li class="index-row"><span class="index-path">lib/api-client.ts</span><span class="index-desc">api-worker への apiFetch（Cookie 転送・Service Binding）</span></li>
         <li class="index-row"><span class="index-path">lib/session/current-user.ts</span><span class="index-desc">getCurrentUser — Next 側のセッション検証</span></li>
-        <li class="index-row"><span class="index-path">workers/api-worker.ts</span><span class="index-desc">D1・RoomDO への唯一の入口。handleCreateRoom / handleJoinRoom</span></li>
+        <li class="index-row"><span class="index-path">workers/api-worker.ts</span><span class="index-desc">D1・RoomDO への唯一の入口。セッションを確かめて振り分ける</span></li>
+        <li class="index-row"><span class="index-path">workers/rooms-api.ts</span><span class="index-desc">ルームの API。handleCreateRoom / handleJoinRoom</span></li>
         <li class="index-row"><span class="index-path">workers/lib/db.ts</span><span class="index-desc">ユーザー・ルーム・成果索引のD1操作</span></li>
         <li class="index-row"><span class="index-path">workers/room/room-do.ts</span><span class="index-desc">RoomDO 本体。initializeNewRoom / upsertMember / isMember RPC、members・notes の権威</span></li>
         <li class="index-row"><span class="index-path">workers/migrations/0001_lobby.sql</span><span class="index-desc">D1スキーマの初期版。現行の全テーブルはSchema/*とmigration一覧で確認</span></li>
