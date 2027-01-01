@@ -5,6 +5,7 @@ import type { RoomDO } from "../room/room-do";
 
 export type ContinuationOrigin = {
   originRoomId: string;
+  continuationId: string;
   continuation: ReturnType<typeof namedDurableObject<RoomDO>>;
 };
 
@@ -22,6 +23,7 @@ export async function continuationFor(
   if (!continuationId) return null;
   return {
     originRoomId: roomId,
+    continuationId,
     continuation: namedDurableObject(env.ROOM_DO, continuationId),
   };
 }
