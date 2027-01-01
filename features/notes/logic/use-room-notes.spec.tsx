@@ -919,6 +919,12 @@ describe("useRoomNotes", () => {
         stickerId: "44444444-4444-4444-8444-444444444444",
         kind: "objective",
         action: "add",
+        sticker: {
+          id: "44444444-4444-4444-8444-444444444444",
+          kind: "objective",
+          x: 0.5,
+          y: 0.5,
+        },
       },
     ]);
     expect(shownNotes(result.current)[0]?.dotVotes.objective.ownCount).toBe(1);
@@ -1109,7 +1115,7 @@ describe("useRoomNotes", () => {
       expect.objectContaining({
         stickerId: STICKER_ID,
         action: "move",
-        previous: { noteId: NOTE_ID, x: 0.2, y: 0.3 },
+        sourceNoteId: NOTE_ID,
       }),
     ]);
   });
@@ -1187,6 +1193,84 @@ describe("useRoomNotes", () => {
       expect(result.current.pendingVoteOperations).toEqual([]);
       expect(own()).toEqual([0, 1]);
     });
+
+    const reject = (
+      result: ReturnType<typeof open>["result"],
+      operationId: string | undefined,
+    ) =>
+      act(() =>
+        result.current.applyMessage({
+          type: "error",
+          code: "forbidden",
+          message: "投票できませんでした。",
+          operationId,
+        }),
+      );
+    const stickerIds = (result: ReturnType<typeof open>["result"]) =>
+      shownNotes(result.current).map((note) =>
+        note.dotVoteStickers.map(({ id }) => id),
+      );
+
+    it("別の端末で先に外れていたシールは、この画面で外すのを断られても戻さない", () => {
+      const { result, receive, own, operationIds } = open([voted(NOTE_ID, 1)]);
+      act(() => result.current.removeVoteSticker(sticker(1).id));
+      receive(voted(NOTE_ID));
+      reject(result, operationIds()[0]);
+      expect(own()).toEqual([0]);
+      expect(stickerIds(result)).toEqual([[]]);
+    });
+
+    it.each([
+      ["移した先", voted(TARGET_NOTE_ID)],
+      ["元", voted(NOTE_ID, 1)],
+    ])(
+      "シールを移す間に%sの付箋が更新されても、シールは移した先に見せ、断られたら元へ戻す",
+      (_, note) => {
+        const { result, receive, own, operationIds } = open([
+          voted(NOTE_ID, 1),
+          voted(TARGET_NOTE_ID),
+        ]);
+        act(() =>
+          result.current.moveVoteSticker(
+            sticker(1).id,
+            TARGET_NOTE_ID,
+            0.5,
+            0.5,
+          ),
+        );
+        receive(note);
+        expect(own()).toEqual([0, 1]);
+        expect(stickerIds(result)).toEqual([[], [sticker(1).id]]);
+        reject(result, operationIds()[0]);
+        expect(own()).toEqual([1, 0]);
+        expect(stickerIds(result)).toEqual([[sticker(1).id], []]);
+      },
+    );
+
+    it.each([
+      ["移す", TARGET_NOTE_ID],
+      ["外す", null],
+    ])(
+      "この画面で%s間に別の端末がほかの付箋へ移していたら、断られた後はその付箋に見せる",
+      (_, target) => {
+        const other = "99999999-9999-4999-8999-999999999999";
+        const { result, receive, own, operationIds } = open([
+          voted(NOTE_ID, 1),
+          voted(other),
+          voted(TARGET_NOTE_ID),
+        ]);
+        act(() =>
+          target
+            ? result.current.moveVoteSticker(sticker(1).id, target, 0.5, 0.5)
+            : result.current.removeVoteSticker(sticker(1).id),
+        );
+        receive(voted(NOTE_ID));
+        receive(voted(other, 1));
+        reject(result, operationIds()[0]);
+        expect(own()).toEqual([0, 1, 0]);
+        expect(stickerIds(result)).toEqual([[], [sticker(1).id], []]);
+      },
+    );
 
     it("続けて貼った 2 枚は、1 枚目の返事が先に届いても 2 枚のまま見せる", () => {
       const { result, receive, own, operationIds } = open([voted(NOTE_ID)]);
