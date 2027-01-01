@@ -98,7 +98,8 @@ export function useBoardShapeTools({
         controller.commitNewText(edited, text);
         return true;
       }
-      controller.commitText(edited.id, text);
+      // 変えずに閉じた欄の文で、その間にほかの人が直した文を上書きしない。
+      if (text !== edited.text) controller.commitText(edited.id, text);
       controller.select(edited.id, false);
       return true;
     },
