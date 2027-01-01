@@ -7128,6 +7128,75 @@ describe("移動履歴の入口", () => {
     expect(moveHistory.onUndo).toHaveBeenCalledTimes(2);
     expect(moveHistory.onRedo).toHaveBeenCalledTimes(2);
   });
+  it.each(["盤面", "どこも選んでいないとき"])(
+    "%sの Ctrl/Cmd+Z は、案内が開いている・付箋を動かしている・Alt つき・使えない間は受けない",
+    (where) => {
+      const moveHistory = history();
+      const notes = buildNotes(1);
+      const interactions = buildInteractions(notes, []);
+      const { props, rerender } = setup({ moveHistory, notes, interactions });
+      const target = () =>
+        where === "盤面" ? screen.getByTestId("board-scroller") : document.body;
+      const press = (init = {}) =>
+        fireEvent.keyDown(target(), { key: "z", ctrlKey: true, ...init });
+      expect(press({ altKey: true })).toBe(true);
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      document.body.append(dialog);
+      expect(press()).toBe(true);
+      dialog.remove();
+      for (const blocked of [
+        { interactions: { ...interactions, isNoteDragging: true } },
+        { moveHistory: { ...moveHistory, pending: true } },
+        {
+          moveHistory: {
+            ...moveHistory,
+            undo: { ...moveHistory.undo, disabled: true },
+          },
+        },
+      ]) {
+        rerender(<TestBoardView {...props} {...blocked} />);
+        expect(press()).toBe(true);
+      }
+      expect(moveHistory.onUndo).not.toHaveBeenCalled();
+      rerender(<TestBoardView {...props} />);
+      expect(press()).toBe(false);
+      expect(moveHistory.onUndo).toHaveBeenCalledOnce();
+    },
+  );
+  it("付箋を動かしている途中に Delete・Backspace・文字のキーを押しても、消さず、書き始めない", () => {
+    const notes = buildNotes(1).map((note) => ({ ...note, authorId: ME }));
+    const interactions = {
+      ...buildInteractions(notes, []),
+      isNoteDragging: true,
+    };
+    const { props } = setup({ notes, interactions, phase: { kind: "free" } });
+    const card = screen.getByTestId("note-card");
+    const surface = getNoteSurface(card);
+    surface.focus();
+    for (const key of ["Delete", "Backspace", "a"])
+      expect(fireEvent.keyDown(surface, { key }), key).toBe(false);
+    expect(props.onNoteDelete).not.toHaveBeenCalled();
+    expect(card).not.toHaveAttribute("data-editing");
+  });
+  it("決定するモードで手のひらを持っていれば、Escape は 1 回目でモードだけを抜け、2 回目で選択に戻す", () => {
+    const notes = buildNotes(1);
+    setup({
+      notes,
+      interactions: buildInteractions(notes, []),
+      phase: buildPhaseStep(5),
+    });
+    const hand = screen.getByRole("button", { name: "手のひらツール" });
+    fireEvent.click(hand);
+    const canvas = screen.getByTestId("board-scroller");
+    const decide = screen.getByRole("button", { name: "決定" });
+    expect(decide).toHaveAttribute("aria-pressed", "true");
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(decide).toHaveAttribute("aria-pressed", "false");
+    expect(hand).toHaveAttribute("aria-pressed", "true");
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(hand).toHaveAttribute("aria-pressed", "false");
+  });
   it("フリーボードで付箋を Delete で消した後も、Ctrl/Cmd+Z で元に戻せる。書く欄での Ctrl/Cmd+Z は盤面の元に戻すにしない", () => {
     const moveHistory = history();
     const notes = buildNotes(1).map((note) => ({

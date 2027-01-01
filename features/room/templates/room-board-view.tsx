@@ -113,6 +113,7 @@ import {
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import { useBoardHudLayout } from "../logic/use-board-hud-layout";
+import { useBoardKeys } from "../logic/use-board-keys";
 import type { BoardNoteSearch } from "../logic/use-board-note-search";
 import { useBoardPointer } from "../logic/use-board-pointer";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
@@ -931,41 +932,6 @@ export function RoomBoardView({
           : moveHistory.redo.reason,
     },
   };
-  // 選んでいた付箋が元に戻す・ほかの人の操作で板から消えると、フォーカスが body に落ちて
-  // 板の Ctrl/⌘+Z が届かなくなる。body に落ちたキーだけ、板と同じ条件で元に戻す・やり直すへ渡す。
-  const bodyHistoryKeyRef = useRef<(event: KeyboardEvent) => void>(() => {});
-  bodyHistoryKeyRef.current = (event) => {
-    if (
-      !moveHistoryControls ||
-      event.target !== document.body ||
-      votes.isHeld ||
-      votes.hasDrag() ||
-      !(event.ctrlKey || event.metaKey) ||
-      event.altKey ||
-      event.key.toLowerCase() !== "z" ||
-      event.isComposing ||
-      event.keyCode === 229 ||
-      event.repeat ||
-      document.querySelector(
-        '[role="dialog"], [role="alertdialog"], dialog[open]',
-      ) ||
-      pointer.hasActiveGesture()
-    )
-      return;
-    const action = event.shiftKey
-      ? moveHistoryControls.redo
-      : moveHistoryControls.undo;
-    if (moveHistoryControls.pending || action.disabled) return;
-    event.preventDefault();
-    if (event.shiftKey) moveHistoryControls.onRedo();
-    else moveHistoryControls.onUndo();
-  };
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) =>
-      bodyHistoryKeyRef.current(event);
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
   // 決定ステップは、入った時点で決定するモードにしておく（2026-12-08 のオーナーの指摘：
   // ステップに入ってから下でモードを選ぶのが手間）。途中から入った人・再読み込みした人も同じ。
   // スマホ縦は候補を押すとシートで読んでから決める。それより広い幅は、はんこのカーソル
@@ -1269,115 +1235,32 @@ export function RoomBoardView({
     });
   }
 
-  useEffect(() => {
-    // private placeholderでsurfaceが外れてbodyへfocusが移る場合も、
-    // 所有中gestureの取消をtoolbarの選択解除より先に1段だけ扱う。
-    function cancelOwnedGesture(event: KeyboardEvent): void {
-      if (event.key !== "Escape" || event.isComposing || event.keyCode === 229)
-        return;
-      const target = event.target;
-      if (
-        !(target instanceof HTMLElement) ||
-        target.closest(
-          "input, textarea:not([data-note-key-target]), select, [contenteditable='true'], [role='dialog'], [role='menu']",
-        )
-      )
-        return;
-      const root = interactions.boardRootRef.current;
-      if (target !== document.body && !root?.contains(target)) return;
-      if (target.closest("details[open]")) return;
-      if (event.defaultPrevented) {
-        if (rootPress.pressRef.current?.owner === target) cancelRootPress();
-        return;
-      }
-      if (selection.cancel()) {
-        // 開始前の選択を復元する。
-      } else if (interactions.isNoteDragging) {
-        interactions.cancelCurrentNoteDrag(true);
-      } else if (interactions.hasPan?.()) {
-        interactions.cancelPan?.();
-      } else if (!cancelVoteDrag() && !cancelRootPress()) return;
-      cancelRootPress();
-      rootPress.suppressClickRef.current = true;
-      event.preventDefault();
-      event.stopPropagation();
-      if (!interactions.boardRootRef.current?.contains(target))
-        interactions.boardScrollerRef.current?.focus({ preventScroll: true });
-    }
-    function handleKey(event: KeyboardEvent): void {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229)
-        return;
-      const target = event.target;
-      if (!(target instanceof HTMLElement)) return;
-      if (
-        target.closest(
-          "input, textarea:not([data-note-key-target]), select, [contenteditable='true'], [role='dialog'], [role='menu']",
-        )
-      )
-        return;
-      const root = interactions.boardRootRef.current;
-      // 投票後にコントロールがフォーカスを失っても、bodyからシール選択を解除できる。
-      const canReleaseVoteSelection =
-        target === document.body &&
-        event.key === "Escape" &&
-        votes.selectedKind !== null;
-      if (!root?.contains(target) && !canReleaseVoteSelection) return;
-      if (event.key === "Escape") {
-        if (votes.selectedKind !== null) {
-          votes.release();
-          event.preventDefault();
-          return;
-        }
-        if (isCommenting) {
+  const handleKeyDownCapture = useBoardKeys({
+    votes,
+    selection,
+    interactions,
+    rootPress,
+    pointer,
+    tool: interactionTool,
+    drawingAvailable: penAvailable,
+    onToolChange: changeTool,
+    onLeaveMode: isCommenting
+      ? () => {
           setCommentMode(false);
           setOpenComment(null);
-          event.preventDefault();
-          return;
         }
-        if (isAdoptMode || isExcludeMode) {
-          setAdoptChoice("normal");
-          event.preventDefault();
-          return;
-        }
-        if (rootPress.pressRef.current) {
-          cancelRootPress();
-          rootPress.suppressClickRef.current = true;
-          event.preventDefault();
-          return;
-        }
-        if (selection.selectionRef.current.length > 0) {
-          selection.selectNote(null);
-          event.preventDefault();
-          return;
-        }
-        if (interactionTool === "hand" || isDrawingTool(interactionTool)) {
-          changeTool("select");
-          event.preventDefault();
-        }
-        return;
-      }
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const viewport = interactions.boardScrollerRef.current;
-      if (target !== viewport && target.dataset.canvasBackground !== "true")
-        return;
-      const key = event.key.toLowerCase();
-      if (key === "h" || key === "v") {
-        changeTool(key === "h" ? "hand" : "select");
-        event.preventDefault();
-      } else if (key === "p" && penAvailable) {
-        changeTool("pen");
-        event.preventDefault();
-      } else if (key === "t" && penAvailable && !event.shiftKey) {
-        changeTool("text");
-        event.preventDefault();
-      }
-    }
-    window.addEventListener("keydown", cancelOwnedGesture, true);
-    window.addEventListener("keydown", handleKey);
-    return () => {
-      window.removeEventListener("keydown", cancelOwnedGesture, true);
-      window.removeEventListener("keydown", handleKey);
-    };
+      : isAdoptMode || isExcludeMode
+        ? () => setAdoptChoice("normal")
+        : undefined,
+    moveHistory: moveHistoryControls,
+    composingRef,
+    canAddPrivateNote:
+      !isDisconnected &&
+      shouldExpandPrivateNotes &&
+      permissions.canCreateNote &&
+      noteCreationSupported &&
+      !noteCreationPending,
+    onAddPrivateNote: () => privateNoteAddRef.current?.(),
   });
 
   const resetVotes = votes.reset;
@@ -2032,132 +1915,7 @@ export function RoomBoardView({
                 composingRef.current = false;
                 hmwHintNudge.setComposing(false);
               }}
-              onKeyDownCapture={(event) => {
-                const target = event.target;
-                const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-                if (
-                  event.key === "Enter" &&
-                  (isMac
-                    ? event.metaKey && !event.ctrlKey
-                    : event.ctrlKey && !event.metaKey) &&
-                  !event.altKey &&
-                  !event.shiftKey &&
-                  !event.defaultPrevented &&
-                  !event.nativeEvent.isComposing &&
-                  event.keyCode !== 229 &&
-                  !composingRef.current &&
-                  target instanceof HTMLElement
-                ) {
-                  const inPrivateToolbar =
-                    target.closest('[data-testid="private-notes-toolbar"]') !==
-                    null;
-                  const isPrivateComposer =
-                    target.closest('[data-private-note-composer="true"]') !==
-                    null;
-                  const isPrivateWorkspace =
-                    inPrivateToolbar &&
-                    privateToolbarRef.current?.dataset.presentation ===
-                      "workspace";
-                  const isPrivateSurface =
-                    inPrivateToolbar &&
-                    target.dataset.canvasNoteSurface === "true";
-                  const isPrivateEditor =
-                    inPrivateToolbar &&
-                    target instanceof HTMLTextAreaElement &&
-                    !target.readOnly;
-                  // 個人作業で付箋を作れる場所はマイ付箋エリアだけ。背景キャンバスは起点にしない。
-                  if (
-                    !isPrivateComposer &&
-                    (isPrivateSurface ||
-                      isPrivateEditor ||
-                      isPrivateWorkspace) &&
-                    !target.closest(
-                      '[data-board-native-control], [role="menu"], [role="dialog"]',
-                    )
-                  ) {
-                    // 追加できない間も、同じキーでsurfaceのclickや本文の改行を合成しない。
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (
-                      !event.repeat &&
-                      !isDisconnected &&
-                      shouldExpandPrivateNotes &&
-                      permissions.canCreateNote &&
-                      noteCreationSupported &&
-                      !noteCreationPending &&
-                      !pointer.hasActiveGesture() &&
-                      !document.querySelector(
-                        '[role="dialog"], [role="alertdialog"], [role="menu"], dialog[open], details[open]',
-                      )
-                    )
-                      privateNoteAddRef.current?.();
-                    return;
-                  }
-                }
-                if (
-                  moveHistoryControls &&
-                  !votes.isHeld &&
-                  !votes.hasDrag() &&
-                  target instanceof HTMLElement &&
-                  (event.ctrlKey || event.metaKey) &&
-                  !event.altKey &&
-                  event.key.toLowerCase() === "z" &&
-                  !event.nativeEvent.isComposing &&
-                  event.keyCode !== 229 &&
-                  !event.repeat &&
-                  !target.closest(
-                    'input, textarea:not([data-note-key-target]), select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]:not([data-note-key-target]), [role="dialog"], [role="alertdialog"], dialog',
-                  ) &&
-                  !document.querySelector(
-                    '[role="dialog"], [role="alertdialog"], dialog[open]',
-                  ) &&
-                  !pointer.hasActiveGesture()
-                ) {
-                  const action = event.shiftKey
-                    ? moveHistoryControls.redo
-                    : moveHistoryControls.undo;
-                  if (!moveHistoryControls.pending && !action.disabled) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (event.shiftKey) moveHistoryControls.onRedo();
-                    else moveHistoryControls.onUndo();
-                  }
-                  return;
-                }
-                // 選んだ付箋の打ち始めを待つ欄も、付箋の表面と同じに扱う。
-                const noteKeyTarget =
-                  target instanceof HTMLElement &&
-                  (target.dataset.canvasNoteSurface === "true" ||
-                    target.dataset.noteKeyTarget !== undefined);
-                if (
-                  !(target instanceof HTMLElement) ||
-                  (!noteKeyTarget && target.dataset.adoptTarget !== "true") ||
-                  event.nativeEvent.isComposing ||
-                  event.keyCode === 229 ||
-                  event.key === "Escape" ||
-                  event.key === "Tab"
-                )
-                  return;
-                const activeGesture = pointer.hasActiveGesture();
-                if (event.key === "Enter" || event.key === " ") {
-                  if (activeGesture || !event.repeat)
-                    pointer.setKeyClickCancelled(target, activeGesture);
-                }
-                if (event.ctrlKey || event.metaKey || event.altKey) return;
-                const customSemanticKey =
-                  event.key === "Enter" ||
-                  event.key === " " ||
-                  (noteKeyTarget &&
-                    (event.key === "Delete" ||
-                      event.key === "Backspace" ||
-                      (event.shiftKey && event.key === "F10") ||
-                      event.code === "Space" ||
-                      event.key.length === 1));
-                if (activeGesture && customSemanticKey) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                }
-              }}
+              onKeyDownCapture={handleKeyDownCapture}
             >
               <BoardHeading phase={phase} />
               <RoomBoardHeader
