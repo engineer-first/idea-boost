@@ -40,6 +40,7 @@ import {
 import { SessionExpiresAtSchema } from "../../contracts/session";
 import { meteredAi } from "../ai-usage";
 import { namedDurableObject } from "../lib/durable-object-location";
+import { type AiLeftovers, sweepAiLeftovers } from "./ai-leftovers";
 import {
   AiRequestService,
   aiRequestHandlers,
@@ -1490,6 +1491,11 @@ export class RoomDO extends DurableObject {
       await namedDurableObject(this.env.ROOM_DO, recreated)
         .closeContinuation(originRoomId)
         .catch(() => undefined);
+  }
+
+  /** 一時の処理。管理者の権限を確かめた後にだけ呼ぶ（room-ai-leftovers-api.ts）。 */
+  async sweepAiLeftovers(remove: boolean): Promise<AiLeftovers> {
+    return sweepAiLeftovers(this.ctx.storage, remove);
   }
 
   /**
