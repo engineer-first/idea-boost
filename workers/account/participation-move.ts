@@ -792,8 +792,7 @@ export class ParticipationMove {
               op.generation ?? 0,
               admission.expiresAt,
             );
-            if (leaving === "busy" || leaving === "reservation-expired")
-              return this.pending(op);
+            if (leaving === "reservation-expired") return this.pending(op);
             if (leaving === "changed") {
               const current = await this.index.sources(
                 userId,

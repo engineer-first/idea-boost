@@ -396,7 +396,7 @@ describe("RoomDO メンバーシップ", () => {
 
 describe("RoomDO 進行状態", () => {
   it("getPhase の新規ルーム既定は lobby", async () => {
-    // マイグレーション v2 の既定は phase1。新規ルームは initializeNewRoom で lobby にする。
+    // マイグレーション v2 の既定は phase1。新規ルームは作成時に lobby にする。
     const stub = roomStub("room-phase-default");
     await initializeTestRoom(stub, USER_A, "Host");
     expect(await stub.getPhase()).toEqual(LOBBY);
@@ -500,8 +500,8 @@ describe("RoomDO 解散", () => {
         });
       await stub.disband();
 
-      expect(await stub.resumeRoomCreation(USER_A, "Host", { roomId })).toBe(
-        "closed",
+      await expect(initializeTestRoom(stub, USER_A, "Host")).rejects.toThrow(
+        hasMarker ? "終了したルームです。" : "既存ルームは再初期化できません。",
       );
       expect(await stub.isJoinable()).toBe(false);
       expect(await stub.upsertMember(USER_B, "Member")).toEqual({

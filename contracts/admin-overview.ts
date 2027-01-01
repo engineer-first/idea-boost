@@ -48,7 +48,6 @@ export const AdminPermissionsSchema = z.object({
   readFeedback: z.boolean(),
   manageAccess: z.boolean(),
 });
-export type AdminPermissions = z.infer<typeof AdminPermissionsSchema>;
 
 const Count = z.int().nonnegative();
 // 個人の投票先や参加者の氏名など、保存していない・個人に結びつく値は含めない。

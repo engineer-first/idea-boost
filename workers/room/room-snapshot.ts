@@ -43,11 +43,7 @@ import { getNoteStyle } from "./note-style-store";
 import { listNotes } from "./notes";
 import { outcomeBreakSeenFor } from "./outcome-break";
 import { getRollbackTarget } from "./phase-rollback";
-import {
-  getPendingPhaseTransition,
-  getPhase,
-  getPhaseRevision,
-} from "./phase-store";
+import { getPhase, getPhaseRevision } from "./phase-store";
 import { prdCardForSnapshot } from "./prd-card";
 import { getProgressState } from "./progress";
 import { isAdditionalWriting } from "./progress-history";
@@ -152,7 +148,8 @@ export function sendSnapshot(
     phase,
     phaseRevision: getPhaseRevision(sql),
     ...(isAdditionalWriting(sql, phase) ? { isAdditionalWriting: true } : {}),
-    pendingPhaseTransition: getPendingPhaseTransition(sql),
+    // 前の版の画面が読む欄。今は予約を作らないので、いつも null を送る。
+    pendingPhaseTransition: null,
     rollbackTarget: getRollbackTarget(sql),
     rollbackRevision: Number(
       sql.exec("SELECT rollback_revision FROM room_state WHERE id=1").one()

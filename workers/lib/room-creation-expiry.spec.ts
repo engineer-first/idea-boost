@@ -1,6 +1,10 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { runInRoomDO, sessionCookieFor } from "../test-helpers";
+import {
+  initializeTestRoom,
+  runInRoomDO,
+  sessionCookieFor,
+} from "../test-helpers";
 import { ensureUser, findRoomById } from "./db";
 import { reserveRoomCreation } from "./room-creation";
 
@@ -103,7 +107,7 @@ describe("24h作成と独立した公開・回復契約", () => {
         ).status,
       ).toBe(404);
   });
-  it("旧RPCはmarkerなしの既存メンバー状態を再初期化しない", async () => {
+  it("markerなしの既存メンバー状態を再初期化しない", async () => {
     const roomId = crypto.randomUUID();
     await runInRoomDO(roomId, async (instance) => {
       await instance.upsertMember(owner.sub, owner.name);
@@ -113,8 +117,8 @@ describe("24h作成と独立した公開・回復契約", () => {
         .exec("SELECT * FROM room_state")
         .toArray();
       await expect(
-        instance.initializeNewRoom(owner.sub, owner.name, { roomId }),
-      ).rejects.toThrow();
+        initializeTestRoom(instance, owner.sub, owner.name, { roomId }),
+      ).rejects.toThrow("既存ルームは再初期化できません。");
       expect(
         state.storage.sql.exec("SELECT * FROM room_state").toArray(),
       ).toEqual(before);

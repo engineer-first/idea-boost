@@ -31,22 +31,6 @@ export class RoomCreation {
     return this.scope.storage.sql;
   }
 
-  /** この人が作り終えた、閉じても期限切れでもないルームか。違えば例外にする。 */
-  requireCreated(hostId: string): void {
-    const marker = this.sql
-      .exec<{ host_id: string }>(
-        "SELECT host_id FROM room_creation_marker WHERE id=1",
-      )
-      .toArray()[0];
-    if (
-      !marker ||
-      marker.host_id !== hostId ||
-      isRoomClosed(this.sql) ||
-      (readOutcomeState(this.sql)?.expires_at ?? Infinity) <= Date.now()
-    )
-      throw new Error("終了したルーム、または旧作成プロトコルです。");
-  }
-
   /** 作る。期限を過ぎた要求と、取り消した後に届いた要求では作らない。 */
   async initialize(
     identity: CreationIdentity,

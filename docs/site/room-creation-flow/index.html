@@ -612,7 +612,7 @@ footer {
 
         <div class="step">
           <div class="step-node">5</div>
-          <div class="step-row"><span class="step-zone">RoomDO — write</span><span class="step-title">initializeNewRoom — 作成者をホスト・最初のメンバーに</span></div>
+          <div class="step-row"><span class="step-zone">RoomDO — write</span><span class="step-title">initializeCreation — 作成者をホスト・最初のメンバーに</span></div>
           <p class="step-desc">
             <code style="font-family:var(--font-mono)">roomId</code> から <code style="font-family:var(--font-mono)">idFromName</code> で決定的に DO インスタンスへ到達し、
             <code style="font-family:var(--font-mono)">members</code>へ登録し、room_ownerのホストとlobby状態を初期化する。この時点で D1 と RoomDO、2 つの独立したストアに書き込みが分かれて着地する。
@@ -637,7 +637,7 @@ footer {
       </div>
       <p class="body-text">
         参加は「鍵」を提示するだけの経路。D1 に新しい行は増えず、<strong>SELECT で照合するだけ</strong>。
-        入口はフォーム入力と招待 URL の 2 つがあるが、api-workerから先は<code>upsertMember()</code>で参加する。作成時は<code>initializeNewRoom()</code>でホストと開始前の状態も初期化する。
+        入口はフォーム入力と招待 URL の 2 つがあるが、api-workerから先は<code>upsertMember()</code>で参加する。作成時は<code>initializeCreation()</code>でホストと開始前の状態も初期化する。
       </p>
 
       <div class="riser" style="margin-top:24px;">
@@ -710,7 +710,7 @@ footer {
             </tr>
             <tr>
               <td>RoomDO への操作</td>
-              <td class="mono">initializeNewRoom(hostId, hostName, …)</td>
+              <td class="mono">initializeCreation(identity, hostName, …)</td>
               <td class="mono">upsertMember(userId, name)</td>
             </tr>
             <tr>
@@ -832,7 +832,7 @@ footer {
         <li class="index-row"><span class="index-path">workers/api-worker.ts</span><span class="index-desc">D1・RoomDO への唯一の入口。セッションを確かめて振り分ける</span></li>
         <li class="index-row"><span class="index-path">workers/rooms-api.ts</span><span class="index-desc">ルームの API。handleCreateRoom / handleJoinRoom</span></li>
         <li class="index-row"><span class="index-path">workers/lib/db.ts</span><span class="index-desc">ユーザー・ルーム・成果索引のD1操作</span></li>
-        <li class="index-row"><span class="index-path">workers/room/room-do.ts</span><span class="index-desc">RoomDO 本体。initializeNewRoom / upsertMember / isMember RPC、members・notes の権威</span></li>
+        <li class="index-row"><span class="index-path">workers/room/room-do.ts</span><span class="index-desc">RoomDO 本体。initializeCreation / upsertMember / isMember RPC、members・notes の権威</span></li>
         <li class="index-row"><span class="index-path">workers/migrations/0001_lobby.sql</span><span class="index-desc">D1スキーマの初期版。現行の全テーブルはSchema/*とmigration一覧で確認</span></li>
         <li class="index-row"><span class="index-path">contracts/api.ts</span><span class="index-desc">CreateRoomResponseSchema / JoinRoomResponseSchema</span></li>
         <li class="index-row"><span class="index-path">contracts/invite-code.ts</span><span class="index-desc">招待コードの生成・正規化・検証（クライアント/サーバー共有）</span></li>

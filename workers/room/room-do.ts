@@ -507,27 +507,6 @@ export class RoomDO extends DurableObject {
     return true;
   }
 
-  // 旧callerは初回初期化できない。既存markerの照合だけに縮退。
-  async initializeNewRoom(
-    hostId: string,
-    _hostName: string | undefined,
-    _identity?: { roomId: string; name?: string },
-  ): Promise<void> {
-    this.creation.requireCreated(hostId);
-  }
-  async resumeRoomCreation(
-    hostId: string,
-    hostName: string | undefined,
-    identity: { roomId: string; name?: string },
-  ): Promise<"ready" | "closed"> {
-    try {
-      await this.initializeNewRoom(hostId, hostName, identity);
-      return "ready";
-    } catch {
-      return "closed";
-    }
-  }
-
   async initializeCreation(
     identity: CreationIdentity,
     hostName?: string,
@@ -631,10 +610,6 @@ export class RoomDO extends DurableObject {
     generation: number,
   ): Promise<void> {
     await this.reservations.cancel(userId, operationId, generation);
-  }
-
-  cancelParticipationReservation(userId: string, operationId: string): void {
-    this.reservations.release(userId, operationId);
   }
 
   async commitParticipation(

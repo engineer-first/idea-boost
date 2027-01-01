@@ -44,7 +44,7 @@ unknownは作成されなかった証明ではないため、送信後の結果�
 
 本番操作はリリース担当が[リリース運用](release.md)に従って実施する。このPRではdeployしない。D1 migration0009は既存v4だけへ適用時刻＋24hの固定互換猶予を設定する。新規v4は拒否し、旧タブは更新してから明示別作成する。D1のINSERT guardで、migration後の旧Workerがcontrolなしの要求を予約するSQLもbatch全体で拒否する。既存v4の大小衝突はどちらも消さず409にする。名前・状態・所有者を照合して運用者が個別判断する。
 
-1. 追加D1 migration→新API/DO→新Appの順に配備する。GCは既定無効。混在中の旧RPCは初回初期化を拒否し、新Appが旧DOへ到達した一時障害は控えを保持する。
+1. 追加D1 migration→新API/DO→新Appの順に配備する。GCは既定無効。混在中の旧RPCは初回初期化を拒否し（この旧RPCは2027-01-02に消した）、新Appが旧DOへ到達した一時障害は控えを保持する。
 2. 新Appの発行・保存・作成・結果照会、新DO guard、公開gate、既存v4照会を確認する。古いWorkerの実行が残っていないことを確認してからGCを有効化する。migrationを知らない旧DOへのrollbackは不可。新migrationを含む互換版またはforward fixを使う。
 3. 対象を明示してpolicyを確認し、有効化する。ローカル検証では`--remote`を`--local`へ置換し、本番と混同しない。
 
