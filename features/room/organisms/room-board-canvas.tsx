@@ -115,14 +115,7 @@ import {
   NO_EMPTY_DECISION_ACTIONS,
 } from "../logic/empty-decision";
 import {
-  arrangeNotes,
-  SELECTION_ACTIONS_OFFSET,
-  selectionActionsAnchor,
-} from "../logic/free-board-arrange";
-import {
-  arrangeBranch,
   type BranchToolAction,
-  branchActionsFor,
   hiddenByCollapse,
 } from "../logic/free-board-branches";
 import {
@@ -236,7 +229,7 @@ import { PenToolOptions } from "../molecules/pen-tool-options";
 import { PhoneNoteSearchControls } from "../molecules/phone-note-search-controls";
 import { PhoneOwnNotesStrip } from "../molecules/phone-own-notes-strip";
 import { RemoteCursor } from "../molecules/remote-cursor";
-import { SelectionActions } from "../molecules/selection-actions";
+import { SelectedActionsRow } from "../molecules/selected-actions-row";
 import { ShapeSurface } from "../molecules/shape-surface";
 import { ShapeToolOptions } from "../molecules/shape-tool-options";
 import { SharedNotePreview } from "../molecules/shared-note-preview";
@@ -245,6 +238,7 @@ import {
   useBoardFlowSteps,
   useBoardStartPhase,
 } from "../molecules/skipped-steps-context";
+import { NoteSelectionActions } from "./note-selection-actions";
 import styles from "./room-board-canvas.module.css";
 
 // スマホ縦の図形・文字の操作は2段になるので、上の帯に隠れないよう、上に出すのに要る余白を
@@ -944,6 +938,8 @@ export function RoomBoardCanvas({
   const selectedShapes = boardShapes.filter((shape) =>
     shapeBoard?.controller.selectedIds.has(shape.id),
   );
+  const selectedTexts = selectedShapes.filter((shape) => shape.kind === "text");
+  const selectedBoxShapes = selectedShapes.filter(isBoxShape);
   function updateSelectedShapes(
     change: (shape: BoardShapeUpdate) => BoardShapeUpdate,
   ): void {
@@ -1185,57 +1181,7 @@ export function RoomBoardCanvas({
       note.visibility === "shared" &&
       !hiddenNoteIds.has(note.id),
   );
-  // 選んだ付箋の操作の画面上の大きさと、置ける広さ。すぐ上の付箋を隠すなら下に出すのに使う。
-  const [selectionActionsSize, setSelectionActionsSize] = useState<{
-    width: number;
-    height: number;
-    availableWidth: number;
-    availableHeight: number | undefined;
-  } | null>(null);
-  const [selectionActionsWrapper, setSelectionActionsWrapper] =
-    useState<HTMLDivElement | null>(null);
   const bottomHudRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const wrapper = selectionActionsWrapper;
-    const stack = wrapper?.lastElementChild;
-    if (!wrapper || !stack) {
-      setSelectionActionsSize(null);
-      return;
-    }
-    const board =
-      wrapper.offsetParent instanceof HTMLElement ? wrapper.offsetParent : null;
-    const bottomHud = bottomHudRef.current;
-    const update = () => {
-      const { width, height } = stack.getBoundingClientRect();
-      const availableWidth = wrapper.getBoundingClientRect().width;
-      // 下の付箋を書く欄やペンの道具の上までを、操作を置ける高さにする。
-      let availableHeight = board?.clientHeight || undefined;
-      if (board && bottomHud && availableHeight !== undefined) {
-        const hudBox = bottomHud.getBoundingClientRect();
-        if (hudBox.height > 0)
-          availableHeight = Math.min(
-            availableHeight,
-            hudBox.top - board.getBoundingClientRect().top,
-          );
-      }
-      setSelectionActionsSize((previous) =>
-        previous?.width === width &&
-        previous.height === height &&
-        previous.availableWidth === availableWidth &&
-        previous.availableHeight === availableHeight
-          ? previous
-          : { width, height, availableWidth, availableHeight },
-      );
-    };
-    update();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(update);
-    observer.observe(stack);
-    observer.observe(wrapper);
-    if (board) observer.observe(board);
-    if (bottomHud) observer.observe(bottomHud);
-    return () => observer.disconnect();
-  }, [selectionActionsWrapper]);
   // 付箋ごとの票の札の置き場（どの付箋より前の層）。付箋はここへ札を描く。
   // ref の関数を付箋ごとに保ち、描き直しのたびに置き場を付け直さない。
   const [voteBadgeHosts, setVoteBadgeHosts] = useState<
@@ -1755,13 +1701,6 @@ export function RoomBoardCanvas({
             : linkDrag.point,
         }
       : null;
-  const selectedSharedIds = new Set(selectedSharedNotes.map((note) => note.id));
-  const selectedNoteBoxes = sharedNoteBoxes.filter((note) =>
-    selectedSharedIds.has(note.id),
-  );
-  const otherNoteBoxes = sharedNoteBoxes.filter(
-    (note) => !selectionIds.includes(note.id),
-  );
   const maxNoteStackOrder = notes.reduce(
     (max, note) => Math.max(max, note.stackOrder),
     0,
@@ -3135,141 +3074,45 @@ export function RoomBoardCanvas({
             // 掴んで動かしている間だけ隠す。付箋を選ぶと最前面へ送るが、その返事は待たずに出す。
             localDraggingNoteId === null &&
             selectedSharedNotes.length > 0 ? (
-              // 選んだ付箋のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す。拡大しても大きさは変えない。
-              <LiveCameraView live={liveCamera} fallback={camera}>
-                {(liveCameraValue) => {
-                  const anchor = selectionActionsAnchor(
-                    selectedNoteBoxes,
-                    liveCameraValue,
-                    selectionActionsSize &&
-                      selectionActionsSize.width > 0 &&
-                      selectionActionsSize.height > 0
-                      ? {
-                          others: otherNoteBoxes,
-                          size: selectionActionsSize,
-                          availableWidth: selectionActionsSize.availableWidth,
-                          availableHeight: selectionActionsSize.availableHeight,
-                        }
-                      : undefined,
-                  );
-                  return (
-                    // 左右の端から 8px 内側に置き、狭い画面では左の空きが縮んで操作の列が画面からはみ出さない。
-                    <div
-                      ref={setSelectionActionsWrapper}
-                      className="pointer-events-none absolute inset-x-2 z-30 flex"
-                      data-placement={anchor.placement}
-                      style={{
-                        top: anchor.top,
-                        transform:
-                          anchor.placement === "above"
-                            ? `translateY(calc(-100% - ${SELECTION_ACTIONS_OFFSET}px))`
-                            : `translateY(${SELECTION_ACTIONS_OFFSET}px)`,
-                      }}
-                    >
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
-                        }}
-                      />
-                      <SelectionActions
-                        count={selectedSharedNotes.length}
-                        placement={anchor.placement}
-                        disabled={isDisconnected}
-                        addMode={phoneAddModeOn}
-                        onToggleAddMode={
-                          isPhoneBoard && phase.kind === "free"
-                            ? () => setPhoneAddMode((on) => !on)
-                            : undefined
-                        }
-                        onDelete={
-                          canDeleteSelection ? deleteSelection : undefined
-                        }
-                        onDuplicate={() =>
-                          onDuplicateNotes(
-                            selectedSharedNotes.map((note) => note.id),
-                          )
-                        }
-                        group={freeBoardGroup ?? undefined}
-                        branch={
-                          branchAvailable
-                            ? {
-                                actions: {
-                                  ...branchActionsFor(
-                                    selectedSharedNotes,
-                                    branches,
-                                  ),
-                                  // 自動で並べる部屋では、並べ直す必要がない。
-                                  ...(autoLayout ? { arrange: null } : {}),
-                                },
-                                onConnect: () => {
-                                  const connect = branchActionsFor(
-                                    selectedSharedNotes,
-                                    branches,
-                                  ).connect;
-                                  if (!connect) return;
-                                  onConnectBranch?.(
-                                    connect.parentId,
-                                    connect.childId,
-                                  );
-                                  onBranchToolUsed?.("connect");
-                                },
-                                onDisconnect: () => {
-                                  const childId = selectedSharedNotes[0]?.id;
-                                  if (!childId) return;
-                                  pinAsRoots([childId]);
-                                  onDisconnectBranch?.(childId);
-                                  onBranchToolUsed?.("disconnect");
-                                },
-                                onArrange: () => {
-                                  const rootId = selectedSharedNotes[0]?.id;
-                                  if (!rootId) return;
-                                  const shared = notes.filter(
-                                    (note) => note.visibility === "shared",
-                                  );
-                                  // すでにその位置にある付箋は送らない。
-                                  onPlaceNotes?.(
-                                    arrangeBranch(
-                                      rootId,
-                                      shared,
-                                      branches,
-                                    ).filter(
-                                      (next) =>
-                                        !shared.some(
-                                          (note) =>
-                                            note.id === next.id &&
-                                            note.x === next.x &&
-                                            note.y === next.y,
-                                        ),
-                                    ),
-                                  );
-                                  onBranchToolUsed?.("arrange");
-                                },
-                              }
-                            : undefined
-                        }
-                        onArrange={(arrangement) =>
-                          // すでにその位置にある付箋は送らない。
-                          onPlaceNotes(
-                            arrangeNotes(
-                              selectedSharedNotes,
-                              arrangement,
-                            ).filter(
-                              (next) =>
-                                !selectedSharedNotes.some(
-                                  (note) =>
-                                    note.id === next.id &&
-                                    note.x === next.x &&
-                                    note.y === next.y,
-                                ),
-                            ),
-                          )
-                        }
-                      />
-                    </div>
-                  );
+              <NoteSelectionActions
+                live={liveCamera}
+                camera={camera}
+                boxes={sharedNoteBoxes.filter((note) =>
+                  selectedSharedNotes.some(({ id }) => id === note.id),
+                )}
+                avoid={{
+                  others: sharedNoteBoxes.filter(
+                    (note) => !selectionIds.includes(note.id),
+                  ),
+                  bottomHudRef,
                 }}
-              </LiveCameraView>
+                selected={selectedSharedNotes}
+                disabled={isDisconnected}
+                addMode={phoneAddModeOn}
+                onToggleAddMode={
+                  isPhoneBoard ? () => setPhoneAddMode((on) => !on) : undefined
+                }
+                onDelete={canDeleteSelection ? deleteSelection : undefined}
+                onDuplicate={onDuplicateNotes}
+                group={freeBoardGroup ?? undefined}
+                onPlace={onPlaceNotes}
+                branch={
+                  branchAvailable
+                    ? {
+                        notes,
+                        branches,
+                        autoLayout,
+                        onConnect: (parentId, childId) =>
+                          onConnectBranch?.(parentId, childId),
+                        onDisconnect: (childId) => {
+                          pinAsRoots([childId]);
+                          onDisconnectBranch?.(childId);
+                        },
+                        onUsed: (action) => onBranchToolUsed?.(action),
+                      }
+                    : undefined
+                }
+              />
             ) : null}
             {askActions &&
             // 範囲選択の途中と付箋を引きずっている間は隠す。
@@ -3326,91 +3169,63 @@ export function RoomBoardCanvas({
             !shapeDragging &&
             editingText === null &&
             selectedShapes.length > 0 ? (
-              // 選んだ図形・文字のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す（付箋の操作の列と同じ）。
-              <LiveCameraView live={liveCamera} fallback={camera}>
-                {(liveCameraValue) => {
-                  const anchor = selectionActionsAnchor(
-                    selectedShapes.map((shape) => shapeBounds(shape)),
-                    liveCameraValue,
-                    undefined,
-                    isPhoneBoard
-                      ? SHAPE_ACTIONS_PHONE_TOP_CLEARANCE
-                      : undefined,
-                  );
-                  const texts = selectedShapes.filter(
-                    (shape) => shape.kind === "text",
-                  );
-                  const boxes = selectedShapes.filter(isBoxShape);
-                  return (
-                    <div
-                      className="pointer-events-none absolute inset-x-2 z-30 flex"
-                      data-placement={anchor.placement}
-                      data-testid="board-shape-actions-anchor"
-                      style={{
-                        top: anchor.top,
-                        transform:
-                          anchor.placement === "above"
-                            ? `translateY(calc(-100% - ${SELECTION_ACTIONS_OFFSET}px))`
-                            : `translateY(${SELECTION_ACTIONS_OFFSET}px)`,
-                      }}
-                    >
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
-                        }}
-                      />
-                      <BoardShapeActions
-                        color={commonOf<BoardStrokeColor>(
-                          selectedShapes.map((shape) => shape.color),
-                        )}
-                        opacity={commonOf<BoardShapeOpacity>(
-                          selectedShapes.map((shape) => shape.opacity),
-                        )}
-                        textSize={
-                          texts.length > 0
-                            ? commonOf<BoardTextSize>(
-                                texts.map((shape) => shape.size),
-                              )
-                            : undefined
-                        }
-                        fill={
-                          boxes.length > 0
-                            ? commonOf<BoardShapeFill>(
-                                boxes.map((shape) => shape.fill),
-                              )
-                            : undefined
-                        }
-                        disabled={isDisconnected}
-                        onColorChange={(color) =>
-                          updateSelectedShapes((shape) => ({ ...shape, color }))
-                        }
-                        onOpacityChange={(opacity) =>
-                          updateSelectedShapes((shape) => ({
-                            ...shape,
-                            opacity,
-                          }))
-                        }
-                        onTextSizeChange={(size) =>
-                          updateSelectedShapes((shape) =>
-                            shape.kind === "text" ? { ...shape, size } : shape,
+              <SelectedActionsRow
+                live={liveCamera}
+                camera={camera}
+                boxes={selectedShapes.map((shape) => shapeBounds(shape))}
+                topClearance={
+                  isPhoneBoard ? SHAPE_ACTIONS_PHONE_TOP_CLEARANCE : undefined
+                }
+                testId="board-shape-actions-anchor"
+              >
+                {() => (
+                  <BoardShapeActions
+                    color={commonOf<BoardStrokeColor>(
+                      selectedShapes.map((shape) => shape.color),
+                    )}
+                    opacity={commonOf<BoardShapeOpacity>(
+                      selectedShapes.map((shape) => shape.opacity),
+                    )}
+                    textSize={
+                      selectedTexts.length > 0
+                        ? commonOf<BoardTextSize>(
+                            selectedTexts.map((shape) => shape.size),
                           )
-                        }
-                        onFillChange={(fill) =>
-                          updateSelectedShapes((shape) =>
-                            isBoxShape(shape) ? { ...shape, fill } : shape,
+                        : undefined
+                    }
+                    fill={
+                      selectedBoxShapes.length > 0
+                        ? commonOf<BoardShapeFill>(
+                            selectedBoxShapes.map((shape) => shape.fill),
                           )
-                        }
-                        onBringToFront={() =>
-                          shapeBoard?.controller.bringToFront()
-                        }
-                        onSendToBack={() => shapeBoard?.controller.sendToBack()}
-                        onDelete={() => shapeBoard?.controller.remove()}
-                      />
-                    </div>
-                  );
-                }}
-              </LiveCameraView>
+                        : undefined
+                    }
+                    disabled={isDisconnected}
+                    onColorChange={(color) =>
+                      updateSelectedShapes((shape) => ({ ...shape, color }))
+                    }
+                    onOpacityChange={(opacity) =>
+                      updateSelectedShapes((shape) => ({
+                        ...shape,
+                        opacity,
+                      }))
+                    }
+                    onTextSizeChange={(size) =>
+                      updateSelectedShapes((shape) =>
+                        shape.kind === "text" ? { ...shape, size } : shape,
+                      )
+                    }
+                    onFillChange={(fill) =>
+                      updateSelectedShapes((shape) =>
+                        isBoxShape(shape) ? { ...shape, fill } : shape,
+                      )
+                    }
+                    onBringToFront={() => shapeBoard?.controller.bringToFront()}
+                    onSendToBack={() => shapeBoard?.controller.sendToBack()}
+                    onDelete={() => shapeBoard?.controller.remove()}
+                  />
+                )}
+              </SelectedActionsRow>
             ) : null}
             {phase.kind === "free" &&
             !isIdeaValueFeasibilityMapVisible &&
@@ -3418,41 +3233,15 @@ export function RoomBoardCanvas({
             boardImages?.actions &&
             boardImages.actions.placement !== "ask" &&
             boardImages.actions.boxes.length > 0 ? (
-              // 選んだ画面のいちばん上の左端のすぐ上に出す。上に入りきらなければ下に出す（付箋の操作の列と同じ）。
-              <LiveCameraView live={liveCamera} fallback={camera}>
-                {(liveCameraValue) => {
-                  const actions = boardImages.actions;
-                  if (!actions) return null;
-                  const anchor = selectionActionsAnchor(
-                    actions.boxes,
-                    liveCameraValue,
-                    undefined,
-                    actions.topClearance,
-                  );
-                  return (
-                    <div
-                      className="pointer-events-none absolute inset-x-2 z-30 flex"
-                      data-placement={anchor.placement}
-                      data-testid="board-image-actions-anchor"
-                      style={{
-                        top: anchor.top,
-                        transform:
-                          anchor.placement === "above"
-                            ? `translateY(calc(-100% - ${SELECTION_ACTIONS_OFFSET}px))`
-                            : `translateY(${SELECTION_ACTIONS_OFFSET}px)`,
-                      }}
-                    >
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          flex: `0 1 ${Math.max(0, anchor.left - 8)}px`,
-                        }}
-                      />
-                      {actions.node}
-                    </div>
-                  );
-                }}
-              </LiveCameraView>
+              <SelectedActionsRow
+                live={liveCamera}
+                camera={camera}
+                boxes={boardImages.actions.boxes}
+                topClearance={boardImages.actions.topClearance}
+                testId="board-image-actions-anchor"
+              >
+                {() => boardImages.actions?.node}
+              </SelectedActionsRow>
             ) : null}
             <div
               ref={boardCanvasRef}

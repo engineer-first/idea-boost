@@ -28,6 +28,19 @@ export function arrangeNotes(
   );
 }
 
+// 並べ直した位置のうち、今の位置から動くものだけを残す（すでにその位置にある付箋は送らない）。
+export function placementsToMove(
+  placements: readonly Positioned[],
+  current: readonly Positioned[],
+): Positioned[] {
+  return placements.filter(
+    (next) =>
+      !current.some(
+        (note) => note.id === next.id && note.x === next.x && note.y === next.y,
+      ),
+  );
+}
+
 // 上の帯や四隅の道具に隠れない余白。これより上に入りきらなければ、選んだ付箋の下に出す。
 const ACTIONS_TOP_CLEARANCE = 120;
 const ACTIONS_EDGE = 8;
@@ -73,7 +86,7 @@ export function selectionActionsAnchor(
   if (top < topClearance) return { left, top: bottom, placement: "below" };
   if (avoid) {
     const { width, height } = avoid.size;
-    // 盤面は左の空きを縮めて操作を画面に収める（room-board-canvas の inset-x-2 と左の空き）。
+    // 盤面は左の空きを縮めて操作を画面に収める（selected-actions-row の inset-x-2 と左の空き）。
     const actionsLeft =
       avoid.availableWidth === undefined
         ? left
