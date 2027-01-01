@@ -52,12 +52,6 @@ export function IdeaSupportSidebarContent({
       title: translate("methods.reverse.title"),
       content: getPrompts("reverse", 3),
     },
-    {
-      id: "industry",
-      label: translate("methods.industry.label"),
-      title: translate("methods.industry.title"),
-      content: getPrompts("industry", 4),
-    },
   ];
   const displayContents = contents ?? translatedContents;
   const [expanded, setExpanded] = useState<
@@ -89,7 +83,7 @@ export function IdeaSupportSidebarContent({
       <Tabs defaultValue={defaultContentId} className="w-full gap-0">
         <TabsList
           variant="line"
-          className="grid w-full grid-cols-4 gap-0 border-b border-border p-0 group-data-horizontal/tabs:h-7"
+          className="grid w-full grid-cols-3 gap-0 border-b border-border p-0 group-data-horizontal/tabs:h-7"
           aria-label={t("tabAria")}
         >
           {displayContents.map((item) => (

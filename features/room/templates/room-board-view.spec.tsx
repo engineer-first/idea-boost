@@ -879,6 +879,28 @@ describe("言葉をつまむ", () => {
   });
 });
 
+describe("ほかの業界の工夫を見る", () => {
+  it("3-1 の書く欄に出し、ほかの書くステップと共有では出さない", () => {
+    const entry = () =>
+      screen.queryByRole("button", { name: "ほかの業界の工夫を見る" });
+    setup({ phase: buildPhaseStep(1, 3) });
+    expect(
+      within(screen.getByTestId("private-notes-toolbar")).getByRole("button", {
+        name: "ほかの業界の工夫を見る",
+      }),
+    ).toBe(entry());
+    for (const phase of [
+      buildPhaseStep(1, 1),
+      buildPhaseStep(1, 2),
+      buildPhaseStep(2, 3),
+    ]) {
+      cleanup();
+      setup({ phase, notes: [] });
+      expect(entry()).toBeNull();
+    }
+  });
+});
+
 describe("共有中のいいねの表示", () => {
   it.each([1, 2, 3] as const)(
     "%i-2で受信したいいねを表示し、対象外工程へ進むと消す",

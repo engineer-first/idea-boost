@@ -118,15 +118,15 @@ it("発想法から書き出しへ戻り、再び広げると選んだ道具を�
     onIdeaHintSelect: vi.fn(),
   };
   const { rerender } = render(<BoardHelpPanel {...props} />);
-  fireEvent.mouseDown(screen.getByRole("tab", { name: "他業界事例" }), {
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "逆転発想" }), {
     button: 0,
   });
   rerender(<BoardHelpPanel {...props} tab="write" />);
   expect(
-    screen.queryByRole("heading", { name: "他業界からヒントを探す" }),
+    screen.queryByRole("heading", { name: "逆転発想で考える" }),
   ).not.toBeInTheDocument();
   rerender(<BoardHelpPanel {...props} />);
-  expect(screen.getByRole("tab", { name: "他業界事例" })).toHaveAttribute(
+  expect(screen.getByRole("tab", { name: "逆転発想" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
