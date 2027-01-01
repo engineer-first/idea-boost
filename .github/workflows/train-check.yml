@@ -1,0 +1,47 @@
+name: Train check
+
+# 便の門（Deploy）で回る browser と E2E を、develop へのマージの後にも同じ形で回し、便を止める不具合に便より前に気づく（ADR 0081）。
+# PR の必須チェックではなく、便の門の代わりでもない。便の門は、出す commit そのものでこれまでどおり回る。
+# 落ちたら ib mend が拾う（scripts/loop/precheck.mts の DEVELOP_RUNS、docs/loop/prompts/mend.md）。
+on:
+  push:
+    branches: [develop]
+    # browser と E2E のどちらの結果も変えない、文書とエージェントの指示だけのマージでは回さない。
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+      - ".agents/**"
+      - ".claude/**"
+      - ".release-history/**"
+
+permissions:
+  contents: read
+
+# 実行中の run は取り消さず、必ず結果を出す。待つのは最新の 1 つだけで、間のマージの run は GitHub が取り消す。
+# 取り消すと、数分おきにマージが続く間は結果が一度も出ない。
+concurrency:
+  group: train-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  browser:
+    uses: ./.github/workflows/browser.yml
+    with:
+      mobile: true
+
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+
+  # 時間切れや起動の失敗も含めて、両方の成功以外を失敗にする（mend は run の失敗だけを見る）。
+  train-check:
+    needs: [browser, e2e]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require browser and E2E to succeed
+        run: |
+          echo "browser=$BROWSER e2e=$E2E"
+          [ "$BROWSER" = success ] && [ "$E2E" = success ]
+        env:
+          BROWSER: ${{ needs.browser.result }}
+          E2E: ${{ needs.e2e.result }}

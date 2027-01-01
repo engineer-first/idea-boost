@@ -2,6 +2,7 @@ name: E2E
 
 # 本物の画面とサーバーを通す短い E2E 1 本（tests/e2e/）。2 人で入り、付箋を書き、投票し、読み直しても残るかを見る。
 # PR では回さず、本番の便の前に Deploy の gate と並べて、出す commit そのもので回す（deploy.yml の e2e ジョブ、ADR 0078）。
+# 便より前に気づけるよう、develop へのマージの後にも回す（train-check.yml、ADR 0081）。
 # サーバーはこのジョブの中で起動し、本番や Preview にはつながない。秘密の値も使わない。
 # 手元では `npm run test:e2e`、ブランチは `gh workflow run e2e.yml --ref <branch>` で回せる。
 on:

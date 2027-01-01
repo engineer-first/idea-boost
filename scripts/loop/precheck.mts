@@ -138,9 +138,13 @@ export function isReady(i: ReadyIssue, actor: string): boolean {
 
 type Run = { status: string; conclusion: string };
 
-/** 新しい順の run から、完了した最新の結果が失敗かを返す（実行中は飛ばす） */
+/** 結果の出た最新の run。実行中と、後のマージに追い越されて取り消された run は飛ばす */
+const latestConcluded = <T extends Run>(runs: T[]): T | undefined =>
+  runs.find((r) => r.status === "completed" && r.conclusion !== "cancelled");
+
+/** 新しい順の run から、結果の出た最新の run が失敗かを返す */
 export function latestConclusionFailed(runs: Run[]): boolean {
-  const done = runs.find((r) => r.status === "completed");
+  const done = latestConcluded(runs);
   return done ? ["failure", "timed_out"].includes(done.conclusion) : false;
 }
 
@@ -559,12 +563,18 @@ const stopped = () =>
   );
 
 /**
- * develop への push の CI の、完了した最新の run が失敗なら、その run を1行で返す。
- * Browser は develop への push では回さない（本番の便の前の Deploy の gate で回す）。
- * 緑なら undefined。
+ * develop への push で回り、落ちたら見る workflow。
+ * mend は、便の門の browser と E2E を先に回す train-check も直す。
+ * green（build・polish・release が進む条件）には入れない。便に出すかは、便の門が出す commit そのもので決める。
  */
-function failedDevelopRun(): string | undefined {
-  for (const wf of ["ci.yml"]) {
+export const DEVELOP_RUNS = {
+  green: ["ci.yml"],
+  mend: ["ci.yml", "train-check.yml"],
+};
+
+/** develop への push の、結果の出た最新の run が失敗なら、その run を1行で返す。緑なら undefined。 */
+function failedDevelopRun(workflows: string[]): string | undefined {
+  for (const wf of workflows) {
     const runs =
       ghJson<(Run & { databaseId: number; headSha: string })[]>([
         "run",
@@ -577,20 +587,21 @@ function failedDevelopRun(): string | undefined {
         "develop",
         "--event",
         "push",
+        // 続けてマージされると取り消しが並ぶので、結果の出た run に届く数を読む。
         "-L",
-        "5",
+        "50",
         "--json",
         "status,conclusion,databaseId,headSha",
       ]) ?? [];
     if (latestConclusionFailed(runs)) {
-      const run = runs.find((r) => r.status === "completed");
+      const run = latestConcluded(runs);
       return `${wf} run ${run?.databaseId} / ${run?.headSha.slice(0, 7)}`;
     }
   }
   return undefined;
 }
 
-const developRed = () => failedDevelopRun() !== undefined;
+const developRed = () => failedDevelopRun(DEVELOP_RUNS.green) !== undefined;
 
 const openLoopPrs = () =>
   (
@@ -934,7 +945,7 @@ const LOOPS = {
       now: Date.now(),
     }),
   mend: () => {
-    const failedRun = failedDevelopRun();
+    const failedRun = failedDevelopRun(DEVELOP_RUNS.mend);
     return decideMend({
       stopped: stopped(),
       developRed: failedRun !== undefined,

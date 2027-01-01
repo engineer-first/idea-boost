@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { DEVELOP_RUNS } from "../../scripts/loop/precheck.mts";
 
 type Step = {
   id?: string;
@@ -38,7 +39,7 @@ describe("PRごとのCIで待つ検査", () => {
     expect(browser.name).not.toBe("CI");
   });
 
-  it("browser は PR でも develop へのマージ後でも回さず、本番の便の前（Deploy の gate）で回す", () => {
+  it("browser は PR では回さず、本番の便の前（Deploy の gate）で回す", () => {
     // PR の待ち時間の下限を決めていたのが browser（中央値 5 分）で、やり直しの多くは揺れだった。
     // 画面の配置の検査は本番の便ごとに、出す commit そのもので回す。
     expect(browser.on).not.toHaveProperty("pull_request");
@@ -114,7 +115,7 @@ describe("PRごとのCIで待つ検査", () => {
     expect(run).toContain("browser-classified.json");
   });
 
-  it("通しの E2E は PR でも develop へのマージ後でも回さず、本番の便の前だけで回し、落ちたら便を止める", () => {
+  it("通しの E2E は PR では回さず、本番の便の前に回し、落ちたら便を止める", () => {
     const e2e = workflow("e2e.yml");
     expect(Object.keys(e2e.on).sort()).toEqual([
       "workflow_call",
@@ -127,6 +128,47 @@ describe("PRごとのCIで待つ検査", () => {
     expect(deploy.jobs["deploy-api"].needs).toContain("e2e");
     // 本番につながる値を渡さない。
     expect(JSON.stringify(e2e)).not.toMatch(/secrets\.|vars\./);
+  });
+
+  it("便の門の browser と E2E は develop へのマージ後にも同じ形で回し、途中で取り消さず最新の 1 つを待たせる", () => {
+    const check = workflow("train-check.yml") as unknown as {
+      on: { push: { branches: string[] } };
+      concurrency: Record<string, unknown>;
+      jobs: Record<
+        string,
+        {
+          uses?: string;
+          with?: unknown;
+          needs?: string[];
+          if?: string;
+          steps?: Step[];
+        }
+      >;
+    };
+    // PR の必須チェックにも、便の門の代わりにもしない。
+    expect(Object.keys(check.on)).toEqual(["push"]);
+    expect(check.on.push.branches).toEqual(["develop"]);
+    // 取り消すと、マージが続く間ずっと結果が出ない（2027-01-02 の夜、CI の半分以上が取り消された）。
+    expect(check.concurrency["cancel-in-progress"]).toBe(false);
+    expect(check.concurrency.queue).toBeUndefined();
+    const deploy = workflow("deploy.yml").jobs as unknown as Record<
+      string,
+      { uses?: string; with?: unknown }
+    >;
+    for (const name of ["browser", "e2e"]) {
+      expect(check.jobs[name].uses, name).toBe(deploy[name].uses);
+      expect(check.jobs[name].with, name).toEqual(deploy[name].with);
+    }
+    // 片方が時間切れ・取り消しでも、run を失敗にして mend が拾えるようにする。
+    const result = check.jobs["train-check"];
+    expect(result.needs).toEqual(["browser", "e2e"]);
+    expect(result.if).toContain("!cancelled()");
+  });
+
+  it("mend は CI と便の前ぶれの検査の両方を見て、build と release は CI だけで止まる", () => {
+    // 便に出すかは便の門が出す commit そのもので決める。前の commit の前ぶれの結果では便を見送らない。
+    expect(DEVELOP_RUNS.mend).toEqual(["ci.yml", "train-check.yml"]);
+    expect(DEVELOP_RUNS.green).toEqual(["ci.yml"]);
   });
 
   it("unit は4つに分けて並列に回し、必須チェック test は unit と worker 系の成功を集約する", () => {

@@ -86,3 +86,4 @@
 | [0078](0078-short-e2e-before-release-train.md) | 本物の画面とサーバーを通す短い E2E を 1 本だけ作り、本番の便の前で回す |
 | [0079](0079-keep-nextjs-opennext-over-vinext.md) | 画面の土台は Next.js と OpenNext のまま保ち、vinext へは移さない |
 | [0080](0080-keep-server-action-ids-across-releases.md) | 操作の ID を公開をまたいで同じ値にし、開いたままの画面から続けて操作できるようにする |
+| [0081](0081-run-train-gate-checks-on-develop.md) | 便の門の browser と E2E を develop へのマージの後にも回し、落ちたら mend が便より前に直す |

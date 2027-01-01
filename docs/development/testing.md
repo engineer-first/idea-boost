@@ -102,14 +102,15 @@
 | lint・型 | 毎回 | 毎回 | 毎回 |
 | unit / DOM・build・ミューテーション | 毎回（`docs/site` 以外の `docs/` だけの PR は省く） | 毎回 | 毎回（ミューテーションを除く） |
 | Worker / Preview / verification テスト | `workers/`・`contracts/`・`lib/`・`scripts/` 等の変更 | 毎回 | `test:workers` だけ |
-| browser（PC・iPad・スマホ幅） | 画面を変えた PR で関係する spec だけ（PC・iPad） | なし | 毎回（落ちたファイルを1回やり直す） |
-| 通しの E2E（1 本） | なし | なし | 毎回（落ちたら1回やり直す） |
+| browser（PC・iPad・スマホ幅） | 画面を変えた PR で関係する spec だけ（PC・iPad） | Train check（実行中は取り消さず、待つのは最新の 1 つ） | 毎回（落ちたファイルを1回やり直す） |
+| 通しの E2E（1 本） | なし | Train check（同上） | 毎回（落ちたら1回やり直す） |
 | smoke（本番構成の疎通） | 依存・ツールの版・ビルド設定・Worker に入るコードの変更 | 毎回 | 毎回 |
 
 - 必須チェック `test` は `unit (N/4)`・`workers (N/2)`・`layout (N/4)` をまとめて報告する。落ちたら分けた先のジョブのログを読み、手元では `npm run test -- --shard=3/4` のように再現する。
 - 対象外の検査は、ステップを飛ばしてジョブを成功で終える。ジョブごと skipped にすると、走っていないことが結果から読めない（[ADR 0041](../adr/0041-pr-smoke-before-merge.md)）。
 - 便の前の browser（[ADR 0050](../adr/0050-browser-before-release-train.md)）は、2回とも落ちたテストを本物、やり直しで通ったテストを揺れとし、本物があると本番を変える前に止まる（[ADR 0054](../adr/0054-train-browser-flaky-and-culprits.md)）。全部を先に確かめたいときは `gh workflow run browser.yml --ref <ブランチ>`。
-- develop の Worker テストが落ちたら、その PR の作業者が直す。smoke などの赤は [mend](../loop/prompts/mend.md)、便の前の browser は [release](../loop/prompts/release.md) のループが直すか戻す。
+- Train check（[train-check.yml](../../.github/workflows/train-check.yml)、[ADR 0081](../adr/0081-run-train-gate-checks-on-develop.md)）は、便の門の browser と E2E を develop で先に回す。文書とエージェントの指示だけのマージでは回さない。落ちたら mend が直す。通っても、便の門は省かない。
+- develop の Worker テストが落ちたら、その PR の作業者が直す。smoke などの赤と Train check は [mend](../loop/prompts/mend.md)、便の前の browser は [release](../loop/prompts/release.md) のループが直すか戻す。
 
 ## 公開 Storybook で表示を確認する
 

@@ -270,6 +270,26 @@ describe("latestConclusionFailed: develop の最新の完了した run が失敗
     ).toBe(false);
     expect(latestConclusionFailed([])).toBe(false);
   });
+
+  it("取り消された run は結果が無いので飛ばし、その前に落ちた run を見失わない", () => {
+    // 続けてマージされると、落ちた run の後ろに、待ちのまま取り消された run が並ぶ。
+    const cancelled = { status: "completed", conclusion: "cancelled" };
+    expect(
+      latestConclusionFailed([
+        { status: "in_progress", conclusion: "" },
+        cancelled,
+        cancelled,
+        { status: "completed", conclusion: "failure" },
+      ]),
+    ).toBe(true);
+    expect(
+      latestConclusionFailed([
+        cancelled,
+        { status: "completed", conclusion: "success" },
+        { status: "completed", conclusion: "failure" },
+      ]),
+    ).toBe(false);
+  });
 });
 
 describe("decideBuild: 拾える改善があり、develop が緑で、ループの PR が詰まっていないとき起こす", () => {
