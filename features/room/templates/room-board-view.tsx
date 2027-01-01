@@ -147,6 +147,7 @@ import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
 import { useTimerAlert } from "../logic/use-timer-alert";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
+import { useWritingAidDraft } from "../logic/use-writing-aid-draft";
 import { AdoptNoteControl } from "../molecules/adopt-note-control";
 import { AdvanceNoticeBand } from "../molecules/advance-notice-band";
 import {
@@ -158,6 +159,7 @@ import { BoardAlert } from "../molecules/board-alert";
 import { BoardCharacter } from "../molecules/board-character";
 import { BoardFitAllButton } from "../molecules/board-fit-all-button";
 import { BoardHeading } from "../molecules/board-heading";
+import { DayReviewAid } from "../molecules/day-review-aid";
 import {
   DemoNotesButton,
   type DemoNotesButtonProps,
@@ -863,6 +865,8 @@ export function RoomBoardView({
           (item) => item.phase === phase.phase && item.step === phase.step,
         )
       : undefined;
+  const isProblemWriting =
+    phase.kind === "step" && phase.phase === 1 && isPersonalWritingStep(phase);
   const selection = useCanvasSelection({
     viewportRef: interactions.boardScrollerRef,
     notes: [...notes, ...interactions.privateNotes],
@@ -2783,6 +2787,28 @@ export function RoomBoardView({
         (draftValue?.(note.id) ?? note.content).trim(),
     ).length,
   });
+  const handleAddPrivateNote = (content?: string) => {
+    hmwHintNudge.markActivity();
+    return content === undefined
+      ? onAddPrivateNote()
+      : onAddPrivateNote(content);
+  };
+  const writingAidDraft = useWritingAidDraft({
+    draftKey: phase.kind === "step" ? `${phase.phase}` : phase.kind,
+    color: members.find((member) => member.userId === currentUserId)?.color,
+    disabled:
+      isDisconnected ||
+      boardInteractionBlocked ||
+      !permissions.canCreateNote ||
+      !noteCreationSupported ||
+      isNextPhasePending ||
+      isLeaving ||
+      isRemovingMember,
+    pending: noteCreationPending,
+    notes: toolbarNotes,
+    receipt: noteCreationReceipt,
+    onAdd: handleAddPrivateNote,
+  });
 
   const advanceNoticeCause =
     shownAdvanceNotice?.trigger === "member"
@@ -4008,10 +4034,17 @@ export function RoomBoardView({
                   isAdditionalWriting={isAdditionalWriting}
                   exampleNotes={exampleNotes}
                   privateNotesWorkspaceAside={
-                    currentWritingInterview ? (
-                      <WritingInterviewCards
-                        prompts={currentWritingInterview.prompts}
-                      />
+                    isProblemWriting || currentWritingInterview ? (
+                      <div className="flex flex-col gap-3">
+                        {isProblemWriting ? (
+                          <DayReviewAid draft={writingAidDraft} />
+                        ) : null}
+                        {currentWritingInterview ? (
+                          <WritingInterviewCards
+                            prompts={currentWritingInterview.prompts}
+                          />
+                        ) : null}
+                      </div>
                     ) : undefined
                   }
                   isSavingBeforeShare={isSavingBeforeShare}
@@ -4304,12 +4337,7 @@ export function RoomBoardView({
                   onGroupArrange={onGroupArrange}
                   groupingLocked={groupingLocked}
                   groupsLocked={groupingLocked || freeGroupingLocked}
-                  onAddPrivateNote={(content) => {
-                    hmwHintNudge.markActivity();
-                    return content === undefined
-                      ? onAddPrivateNote()
-                      : onAddPrivateNote(content);
-                  }}
+                  onAddPrivateNote={handleAddPrivateNote}
                   onPrivateNoteContentChange={onPrivateNoteContentChange}
                   onPrivateNoteDelete={onPrivateNoteDelete}
                   onPrivateNoteDragStart={(...args) => {

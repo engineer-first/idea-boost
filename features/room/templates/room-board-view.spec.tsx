@@ -799,6 +799,61 @@ describe("インタビュー（ADR 0056）", () => {
   });
 });
 
+describe("1日をふり返る", () => {
+  const entry = () => screen.queryByRole("button", { name: "1日をふり返る" });
+
+  it("1-1 の書く欄に出し、ほかの書くステップと共有では出さない", () => {
+    setup({ phase: buildPhaseStep(1, 1) });
+    expect(
+      within(screen.getByTestId("private-notes-toolbar")).getByRole("button", {
+        name: "1日をふり返る",
+      }),
+    ).toBe(entry());
+    for (const phase of [
+      buildPhaseStep(2, 1),
+      buildPhaseStep(1, 2),
+      buildPhaseStep(1, 3),
+    ]) {
+      cleanup();
+      setup({ phase, notes: [] });
+      expect(entry()).toBeNull();
+    }
+  });
+
+  it("⌘/Ctrl＋Enter でも、空の付箋を足さずに書いた文を貼る", async () => {
+    const user = userEvent.setup();
+    const { props } = setup({
+      phase: buildPhaseStep(1, 1),
+      noteCreationSupported: true,
+    });
+    await user.click(entry() as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "昼" }));
+    await user.click(screen.getByRole("button", { name: "待った" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "昼、何を待った？" }),
+      "列が長い{Control>}{Enter}{/Control}",
+    );
+    expect(props.onAddPrivateNote).toHaveBeenCalledExactlyOnceWith("列が長い");
+  });
+
+  it("切断中は、書けても貼れない", async () => {
+    const user = userEvent.setup();
+    const { props } = setup({
+      phase: buildPhaseStep(1, 1),
+      connectionStatus: "closed",
+    });
+    await user.click(entry() as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "昼" }));
+    await user.click(screen.getByRole("button", { name: "待った" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "昼、何を待った？" }),
+      "列が長い{Enter}",
+    );
+    expect(screen.getByRole("button", { name: "貼る" })).toBeDisabled();
+    expect(props.onAddPrivateNote).not.toHaveBeenCalled();
+  });
+});
+
 describe("共有中のいいねの表示", () => {
   it.each([1, 2, 3] as const)(
     "%i-2で受信したいいねを表示し、対象外工程へ進むと消す",
