@@ -116,6 +116,17 @@ describe("任意の意見", () => {
       .run();
     expect((await call("/api/feedback", outsider)).status).toBe(403);
   });
+  it("本文に半分だけの文字が混じっても受け取り、送り直しても一件のままにする", async () => {
+    const { roomId } = await createRoomAs(owner);
+    const path = `/api/rooms/${roomId}/feedback`;
+    const body = input({ body: "押せない\ud83d" });
+    expect((await call(path, owner, body)).status).toBe(200);
+    expect((await call(path, owner, body)).status).toBe(200);
+    const saved = await env.DB.prepare("SELECT body FROM feedback WHERE id=?")
+      .bind(body.id)
+      .all<{ body: string }>();
+    expect(saved.results).toEqual([{ body: "押せない\ufffd" }]);
+  });
   it("対象・本文上限・評価・付加属性を検証する", async () => {
     const { roomId } = await createRoomAs(owner);
     const path = `/api/rooms/${roomId}/feedback`;
