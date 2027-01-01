@@ -534,15 +534,6 @@ export function deleteNote(sql: SqlStorage, noteId: string): void {
   );
 }
 
-// updated_at だけを進める（投票の変化を note:updated として配信するため）。
-export function touchNote(
-  sql: SqlStorage,
-  noteId: string,
-  updatedAt: string,
-): void {
-  sql.exec("UPDATE notes SET updated_at = ?2 WHERE id = ?1", noteId, updatedAt);
-}
-
 export function toProtocolNote(
   sql: SqlStorage,
   row: NoteRow,
@@ -687,15 +678,17 @@ function projectNote(
     },
     // 投票中（フリーボードを含む）は受信者本人のシールだけ、結果では全シールを返す。
     // user_id はプロトコルへ写さないため、投票者の特定情報はブラウザへ流れない。
-    dotVoteStickers: stickers
-      .filter((sticker) => !voting || sticker.user_id === viewerId)
-      .map(({ id, kind, x, y, user_id }) => ({
-        id,
-        kind,
-        x,
-        y,
-        ...(extras.aiSeatIds.has(user_id) ? { ai: true as const } : {}),
-      })),
+    // 結果では貼った順を見せない。投票中は本人の分だけなので、貼った順のまま返す（末尾が最新）。
+    dotVoteStickers: (voting
+      ? stickers.filter((sticker) => sticker.user_id === viewerId)
+      : stickers.toSorted((a, b) => (a.id < b.id ? -1 : 1))
+    ).map(({ id, kind, x, y, user_id }) => ({
+      id,
+      kind,
+      x,
+      y,
+      ...(extras.aiSeatIds.has(user_id) ? { ai: true as const } : {}),
+    })),
     ...previousVotesOf(extras.previousVotes.get(row.id)),
     ...(extras.aiSeatIds.has(row.author_id)
       ? { aiAuthored: true as const }

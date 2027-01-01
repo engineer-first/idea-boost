@@ -277,8 +277,10 @@ export async function handleClientMessage(
   const votingProgressChanged =
     votingProgressAfter !== null &&
     votingProgressAfter !== votingProgressBefore;
+  // 投票を終えた人が変わったときだけ配る。1 票ごとに配ると、投票した時がほかの人に分かる。
   if (
     !rejected &&
+    votingProgressChanged &&
     (message.type.startsWith("note:vote") || message.type === "demo:fill")
   ) {
     const currentProgressPhase = getPhase(sql);
@@ -286,7 +288,7 @@ export async function handleClientMessage(
       currentProgressPhase.kind === "step" &&
       isVotingStep(currentProgressPhase)
     ) {
-      if (votingProgressChanged) bumpProgressRevision(sql);
+      bumpProgressRevision(sql);
       broadcastProgress(
         sql,
         broadcaster,

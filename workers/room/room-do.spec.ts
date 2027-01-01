@@ -7822,7 +7822,8 @@ describe("new move presence WS lifecycle", () => {
             message.type === "cursor:drag-ended" ||
             message.type === "cursor:left",
         ),
-      ).toBe(true);
+        // 投票へ進んだときは、画面が phase:updated でカーソルごと消す。だれが動かしていたかは配らない。
+      ).toBe(end !== "phase");
       expect(received).toContainEqual(
         expect.objectContaining({ type: "idea-map:state", isDragging: false }),
       );

@@ -43,6 +43,7 @@ export async function cleanUpConnection(
   const {
     moveConnectionId: _connectionId,
     activeMoveOperationId: _operationId,
+    moverHidden: _moverHidden,
     movePreviewSequence: _sequence,
     hasCursor: _cursor,
     activeDrag: _drag,
@@ -71,7 +72,10 @@ export async function cleanUpConnection(
         previousAttachment.activeMoveOperationId,
         (viewerId) => isMember(sql, viewerId),
       );
-      if (!broadcaster.hasOtherDragForUser(previousAttachment.userId, ws))
+      if (
+        !previousAttachment.moverHidden &&
+        !broadcaster.hasOtherDragForUser(previousAttachment.userId, ws)
+      )
         broadcaster.broadcastToAll({
           type: "cursor:drag-ended",
           userId: previousAttachment.userId,
