@@ -2,7 +2,7 @@
 // 1. 参加の確認（ParticipationCheck）… 本人のアカウントが、今もこのルームの参加者か
 // 2. 在籍（outsiderReply）… このルームに在籍しているか
 // 3. 今受けてよいか（checkMessage）… 終わったルーム・タイマー・採用確定・工程・グループの固定
-// 結果の照会（STATUS）と、共有・取り下げの再送は、2 の後に前の結果を答えて終わる（room-do.ts）。
+// 結果の照会（STATUS）と、共有・取り下げの再送は、2 の後に前の結果を答えて終わる（message-handling.ts）。
 // 操作ごとの決まりは message-rules.ts の MESSAGE_RULES に書く。
 // 付箋の作者と公開範囲は、付箋を読む各処理が visibility.ts を通して確かめる。
 import { isGroupingLockedStep } from "../../contracts/flow-steps";
