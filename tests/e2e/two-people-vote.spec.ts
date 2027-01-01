@@ -78,9 +78,10 @@ it("2人がルームに入り、付箋を書き、投票し、読み直しても
   const start = owner.getByTestId("start-phase-button");
   await start.waitFor();
 
-  // 2 人目が招待から入る。
+  // 2 人目が招待から入る。本物の招待コードが届くまでは、見えない場所取りがあるので、見えている物を待つ。
   const inviteCode = await owner
     .getByText(/^[A-Z0-9]{6}$/)
+    .filter({ visible: true })
     .first()
     .innerText();
   const member = await enterAsGuest("e2e-member", `/invite/${inviteCode}`);
