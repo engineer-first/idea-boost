@@ -1,7 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { ComponentProps, PointerEvent as ReactPointerEvent } from "react";
 import styles from "./note-stamp-target.module.css";
 
 export type ExcludeStampTargetProps = {
@@ -68,6 +68,34 @@ export function RunoffPickTarget({
         {picked ? <Check className="size-4" strokeWidth={3} /> : null}
       </span>
     </button>
+  );
+}
+
+export type AdoptTargetProps = Omit<
+  ComponentProps<"button">,
+  "type" | "aria-label" | "className" | "children"
+> & {
+  label: string;
+  // はんこがカーソルの代わりに付いて動く間は、矢印のカーソルを消す。
+  hidesCursor: boolean;
+};
+
+// 決定するモードの間に、付箋の上へ重ねる当たり判定。はんこと枠は付箋のほうが描く。
+export function AdoptTarget({
+  label,
+  hidesCursor,
+  ...handlers
+}: AdoptTargetProps) {
+  return (
+    <button
+      type="button"
+      data-adopt-target="true"
+      aria-label={label}
+      className={`absolute inset-0 z-20 rounded-[inherit] border-4 border-transparent bg-transparent outline-none ${
+        hidesCursor ? "cursor-none" : "cursor-pointer"
+      }`}
+      {...handlers}
+    />
   );
 }
 
