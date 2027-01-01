@@ -60,13 +60,15 @@ export function FreeBoardComposer({
   const wasPending = useRef(pending);
   // 日本語を変換している間に欄を書き換えると変換が壊れるので、戻す文を変換が終わるまで控える。
   const composing = useRef(false);
-  const unsaved = useRef<string | null>(null);
+  const unsaved = useRef<string[]>([]);
   const flushUnsaved = useCallback(() => {
-    const last = unsaved.current;
-    if (last === null || composing.current) return;
-    unsaved.current = null;
+    const contents = unsaved.current;
+    if (contents.length === 0 || composing.current) return;
+    unsaved.current = [];
     // 書き始めた次の文を消さず、前の文とつながらないよう行を分ける。
-    setValue((current) => (current ? `${last}\n${current}` : last));
+    setValue((current) =>
+      [...contents, ...(current ? [current] : [])].join("\n"),
+    );
   }, []);
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export function FreeBoardComposer({
     if (receipt?.operationId === last.operationId) return;
     // 返事だけ届かなかったときは、つなぎ直した後の板に付箋がある。二重に書かせない。
     if (isComposerNoteSaved(last, ownNotes)) return;
-    unsaved.current = last.content;
+    unsaved.current.push(last.content);
     flushUnsaved();
   }, [pending, receipt, ownNotes, flushUnsaved]);
 
@@ -88,7 +90,7 @@ export function FreeBoardComposer({
     ready: !disabled,
     ownNotes,
     getDraft: () => ({
-      text: [unsaved.current, value].filter(Boolean).join("\n"),
+      text: [...unsaved.current, value].filter(Boolean).join("\n"),
       sending: sent.current && {
         content: sent.current.content,
         knownNoteIds: sent.current.knownNoteIds,
@@ -143,6 +145,11 @@ export function FreeBoardComposer({
           composing.current = true;
         }}
         onCompositionEnd={() => {
+          composing.current = false;
+          flushUnsaved();
+        }}
+        onBlur={() => {
+          // 変換の途中で欄を離れると compositionend が来ないことがある。控えた文をここで戻す。
           composing.current = false;
           flushUnsaved();
         }}

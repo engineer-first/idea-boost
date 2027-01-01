@@ -5636,6 +5636,14 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
       expect(composer()).toHaveValue("");
     });
 
+    it("付箋ができていたら、次に書いている文だけを残す", () => {
+      reconnect(
+        [protocolNote({ id: TARGET_NOTE_ID, visibility, content: "同じ文" })],
+        "次の文",
+      );
+      expect(composer()).toHaveValue("次の文");
+    });
+
     it("付箋ができていなければ、次に書いている文も送った文も失わない", () => {
       reconnect([], "次の文");
       expect(composer()).toHaveValue("同じ文\n次の文");

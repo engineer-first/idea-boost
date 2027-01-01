@@ -96,6 +96,20 @@ describe("フリーボードで付箋を書く欄", () => {
     expect(input).toHaveValue("戻る\nつぎ");
   });
 
+  it("変換の終わりが届かないまま欄を離れても、作れなかった文を戻す", () => {
+    const onAdd = vi.fn((): string | null => "op-1");
+    const view = render(<FreeBoardComposer onAdd={onAdd} disabled={false} />);
+    const input = screen.getByRole("textbox", { name: "付箋を書く" });
+    fireEvent.change(input, { target: { value: "戻る" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    view.rerender(<FreeBoardComposer onAdd={onAdd} disabled={false} pending />);
+    fireEvent.compositionStart(input);
+    view.rerender(<FreeBoardComposer onAdd={onAdd} disabled={false} />);
+    expect(input).toHaveValue("");
+    fireEvent.blur(input);
+    expect(input).toHaveValue("戻る");
+  });
+
   it("作れたときは欄を空のままにする", () => {
     const onAdd = vi.fn((): string | null => "op-1");
     const view = render(
