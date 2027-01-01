@@ -43,6 +43,7 @@ export function useBoardImageTexts({
       void loader
         .current(`/api/rooms/${roomId}/images/${image.id}`)
         .then(async (response) => {
+          if (response.status >= 500) throw new Error("読めませんでした");
           if (!response.ok) return null;
           const body = await response.text();
           const html = (response.headers.get("Content-Type") ?? "").startsWith(
@@ -55,7 +56,11 @@ export function useBoardImageTexts({
             width: htmlScreenViewport(body).width,
           };
         })
-        .catch(() => null)
+        .catch(() => {
+          // 通信やサーバーの一時的な失敗は、板が次に届いたとき（つなぎ直しを含む）に読み直す。
+          requested.current.delete(image.id);
+          return null;
+        })
         .then((read) =>
           setState((current) => ({
             texts: { ...current.texts, [image.id]: read?.text ?? null },
