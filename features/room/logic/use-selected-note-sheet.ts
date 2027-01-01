@@ -44,7 +44,7 @@ export function useSelectedNoteSheet({
 }: {
   isPhoneBoard: boolean;
   phase: RoomPhase;
-  // 受理された付箋（動かしている途中の位置を重ねる前）。
+  // サーバーから届いた共有の付箋（応答待ちの除外・戻すと、マインドマップの並びを重ねる前）。
   notes: Note[];
   groups: PersistentGroup[];
   selectedNoteId: string | null;
@@ -152,7 +152,7 @@ export function useSelectedNoteSheet({
   const placeByTap = (
     event: MouseEvent,
     target: HTMLElement | null,
-    // suppressed は手のひら・取り消した押下、panned はカメラがパンとして扱った押下。
+    // suppressed は手のひら・取り消した押下・動かした押下、panned はカメラがパンとして扱った押下。
     { suppressed, panned }: { suppressed: boolean; panned: boolean },
   ): boolean => {
     const press = mapPressRef.current;

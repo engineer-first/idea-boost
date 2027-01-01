@@ -9,10 +9,11 @@ import {
 } from "react";
 import type { Note } from "@/features/notes";
 
+// これだけ押し続け、指がこれ（px）より動かなければ長押しにする。
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_SLOP = 8;
 
-// スマホ縦で、板の付箋を指で押し続けたことを見分ける（案 B）。短いタップとドラッグは今までどおり。
+// スマホ縦で、板の付箋を指で押し続けたことを見分ける（案 B）。短いタップ（決める・選ぶ）とドラッグ（動かす）はここでは扱わない。
 export function useNoteLongPress({
   isPhoneBoard,
   enabled,
@@ -35,6 +36,7 @@ export function useNoteLongPress({
     y: number;
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
+  // 除外した付箋も含める（長押しで戻すため）。
   const findSharedNote = (id: string | null) =>
     notes.find((note) => note.id === id && note.visibility === "shared") ??
     null;
