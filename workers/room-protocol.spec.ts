@@ -18,9 +18,9 @@ import {
 import { buildLobbyPhase, buildPhaseStep } from "../contracts/phase.fixture";
 import {
   NOTE_COLOR_PALETTE,
-  parseServerMessage,
   type ServerMessage,
 } from "../contracts/room-protocol";
+import { parseServerMessage } from "../contracts/server-messages";
 import { NOTE_DRAG_START_RATE_LIMIT_PER_MINUTE } from "./room/drag-operations";
 import {
   arrangeSharingComplete,

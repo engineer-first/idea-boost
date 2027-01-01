@@ -6,7 +6,6 @@
 // 差分の取りこぼしを追跡する必要がない（復帰パスをサーバーの契約にしている）。
 import {
   type ClientMessage,
-  parseServerMessage,
   type ServerMessage,
   WS_CLOSE_AUTH_REQUIRED,
   WS_CLOSE_AUTH_REQUIRED_REASON,
@@ -16,6 +15,7 @@ import {
   WS_CLOSE_ROOM_DISBANDED,
   WS_CLOSE_ROOM_DISBANDED_REASON,
 } from "@/contracts/room-protocol";
+import { parseServerMessage } from "@/contracts/server-messages";
 import {
   EARLY_SOCKET_MAX_MESSAGES,
   EARLY_SOCKET_TTL_MS,

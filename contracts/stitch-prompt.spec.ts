@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ClientMessageSchema, ServerMessageSchema } from "./room-protocol";
+import { ClientMessageSchema } from "./client-messages";
+import { ServerMessageSchema } from "./server-messages";
 import {
   STITCH_PROMPT_DRAFT_MAX,
   STITCH_PROMPT_EXAMPLE_MAX,

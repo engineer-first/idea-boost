@@ -425,7 +425,7 @@
     <div class="contracts-rail">
       <div class="name">contracts/</div>
       <div class="desc">境界を流れるデータの「形」。クライアントとサーバーの両方が import する。</div>
-      <div class="files">room-protocol.ts<br>api.ts<br>session.ts<br>board.ts<br>invite-code.ts<br>ids.ts</div>
+      <div class="files">client-messages.ts<br>server-messages.ts<br>room-protocol.ts<br>api.ts<br>session.ts<br>board.ts<br>invite-code.ts<br>ids.ts</div>
       <div class="desc">→ Q2 で詳述</div>
     </div>
   </div>
@@ -530,7 +530,7 @@
   </div>
 
   <h3>なぜ「両方が import する」ことに意味があるのか</h3>
-  <p>クライアント（<code>lib/room-client</code>）とサーバー（RoomDO）が<strong>同一のスキーマオブジェクト</strong>を import しているため、「クライアントは送れると思っているがサーバーは受け取れない」というズレが構造的に起きません。<code>contracts/board.ts</code> の座標安全上限もこの共有境界の一例です。</p>
+  <p>クライアント（<code>lib/room-client</code>）とサーバー（RoomDO）が<strong>同じスキーマ</strong>（画面→サーバーの操作は、画面側ではそのスキーマから作った型だけ）を import しているため、「クライアントは送れると思っているがサーバーは受け取れない」というズレが構造的に起きません。<code>contracts/board.ts</code> の座標安全上限もこの共有境界の一例です。</p>
   <p>つまり、<strong>形さえ合意されていれば、実装はどちら側も安全に書き直せる</strong>という設計です。</p>
 
   <h3>バリデーションを超えた責任 — 「形で塞ぐ」セキュリティ</h3>

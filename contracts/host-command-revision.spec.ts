@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ClientMessageSchema, ServerMessageSchema } from "./room-protocol";
+import { ClientMessageSchema } from "./client-messages";
+import { ServerMessageSchema } from "./server-messages";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const phase = { kind: "step", phase: 1, step: 1 };

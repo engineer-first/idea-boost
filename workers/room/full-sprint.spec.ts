@@ -5,14 +5,14 @@ import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CompletedRoom } from "../../contracts/completed-rooms";
 import type { RoomPhase } from "../../contracts/phase";
-import {
-  type ClientMessage,
-  type PhaseProgress,
-  type ProtocolNote,
-  parseServerMessage,
-  type ServerMessage,
-  type SharingState,
+import type {
+  ClientMessage,
+  PhaseProgress,
+  ProtocolNote,
+  ServerMessage,
+  SharingState,
 } from "../../contracts/room-protocol";
+import { parseServerMessage } from "../../contracts/server-messages";
 import {
   connectRoomAs,
   createRoomAs,

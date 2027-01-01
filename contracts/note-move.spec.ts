@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CANVAS_COORDINATE_LIMIT } from "./board";
-import { parseClientMessage, parseServerMessage } from "./room-protocol";
+import { parseClientMessage } from "./client-messages";
+import { parseServerMessage } from "./server-messages";
 
 const operationId = "55555555-5555-4555-8555-555555555555";
 const noteId = "33333333-3333-4333-8333-333333333333";

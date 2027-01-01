@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ClientMessageSchema } from "./client-messages";
 import { RoomNameSchema } from "./room-name";
-import { ClientMessageSchema } from "./room-protocol";
 
 describe("テーマ（ルーム名）の上限", () => {
   it("30文字を受理し、31文字と空白だけを拒否する", () => {

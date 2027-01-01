@@ -86,6 +86,7 @@ import { type TouchEditAnswer, TouchScreenAi } from "./touch-screen-ai";
 // - connection-cleanup.ts … 切れた接続が持っていた物（移動・カーソル・印）の片づけ
 // - room-creation.ts … ルームの作成（同じ要求の再送・期限切れ・取り消し）
 // - room-closing.ts … ルームを閉じる処理と、使われていないルームの期限
+// - touch-screen-ai.ts … 触れる画面案と、本人の AI のやり取り
 // - phase-store.ts / phase.ts … 進行状態 (lobby / phase1-4) の真実と、進行操作の受け口
 // - timer.ts   … ルーム共有タイマーの真実（遷移は純粋関数）
 // - notes.ts / note-handlers.ts … 付箋の確定状態の真実と操作
@@ -106,6 +107,7 @@ import type {
   BoardImageDraft,
   BoardImageUploadResponse,
 } from "../../contracts/board-image";
+import { parseClientMessage } from "../../contracts/client-messages";
 import type {
   CompletedBoardResponse,
   CompletedRoom,
@@ -117,7 +119,6 @@ import {
   type ClientMessage,
   type DotVoteKind,
   type ProtocolMember,
-  parseClientMessage,
   type TimerState,
   WS_CLOSE_AUTH_REQUIRED,
   WS_CLOSE_AUTH_REQUIRED_REASON,

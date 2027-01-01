@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 import { IDEA_MAP_SIZE_LEVEL_RANGE, NOTE_FONT_SIZE_RANGE } from "./board";
 import { BOARD_STROKE_LIMIT } from "./board-stroke";
 import { PRD_CARD_MAX_WIDTH, PRD_CARD_MIN_WIDTH } from "./canvas-continuation";
+import { ClientMessageSchema, parseClientMessage } from "./client-messages";
 import { buildLobbyPhase, buildPhaseStep } from "./phase.fixture";
 import {
-  ClientMessageSchema,
   DecisionSchema,
   MEMBER_COLOR_ASSIGNMENT_ORDER,
   MemberSchema,
@@ -17,13 +17,11 @@ import {
   NOTE_CONTENT_MAX_LENGTH,
   NoteColorSchema,
   NoteSchema,
-  parseClientMessage,
-  parseServerMessage,
   RUNOFF_CANDIDATES_MAX,
-  ServerMessageSchema,
   TimerStateSchema,
 } from "./room-protocol";
 import { buildDecision, buildNote } from "./room-protocol.fixture";
+import { parseServerMessage, ServerMessageSchema } from "./server-messages";
 
 const USER_A = "11111111-1111-4111-8111-111111111111";
 const USER_B = "22222222-2222-4222-8222-222222222222";

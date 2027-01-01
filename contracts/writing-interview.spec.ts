@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ServerMessageSchema } from "./room-protocol";
+import { ServerMessageSchema } from "./server-messages";
 import {
   WRITING_INTERVIEW_PROMPT_MAX,
   WritingInterviewSchema,

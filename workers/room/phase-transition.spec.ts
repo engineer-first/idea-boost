@@ -1,10 +1,8 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import { buildPhaseStep } from "../../contracts/phase.fixture";
-import {
-  parseServerMessage,
-  type ServerMessage,
-} from "../../contracts/room-protocol";
+import type { ServerMessage } from "../../contracts/room-protocol";
+import { parseServerMessage } from "../../contracts/server-messages";
 import {
   connectRoomAs,
   createRoomAs,
