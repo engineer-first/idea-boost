@@ -74,7 +74,6 @@ import {
 } from "@/features/feedback";
 import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { MovePreviewStore, Note } from "@/features/notes";
-import { NOTE_COLOR_STYLES } from "@/features/room-members";
 import { isBoardAdvanceBlocked } from "../logic/advance-notice";
 import { boardCompletionOf } from "../logic/board-completion";
 import { getBoardFitInsets } from "../logic/board-fit-insets";
@@ -92,6 +91,7 @@ import {
 } from "../logic/idea-value-feasibility-map";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { isOwnSharingTurnOver } from "../logic/own-sharing-turn";
+import { presenterViewStatusOf } from "../logic/presenter-view-status";
 import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import type { Decision, Member } from "../logic/room-reducer";
 import { notesWorldBounds } from "../logic/screen-area";
@@ -165,6 +165,7 @@ import { OtherIndustriesAid } from "../molecules/other-industries-aid";
 import { PhaseLoopControls } from "../molecules/phase-loop-controls";
 import { PhaseTransitionOverlay } from "../molecules/phase-transition-overlay";
 import { PhaseTransitionStage } from "../molecules/phase-transition-stage";
+import { PresenterViewStatus } from "../molecules/presenter-view-status";
 import { RoomDisplayNameDialog } from "../molecules/room-display-name-dialog";
 import { RoomNameDialog } from "../molecules/room-name-dialog";
 import { RoomOutcomeView } from "../molecules/room-outcome-view";
@@ -625,81 +626,23 @@ export function RoomBoardView({
   const phaseKey =
     phase.kind === "step" ? `${phase.phase}-${phase.step}` : "lobby";
 
-  // スマホ縦のステップは、フォロー中の帯を出さない。盤面を自分で動かして外れたときだけ、
-  // 「発表に戻る」を出す（案 B）。フリーボードは今のまま。
-  const isPhoneStepBoard = isPhoneBoardWidth && phase.kind === "step";
-  const presenterViewStatusControl = isPhoneStepBoard ? (
-    !isPresenterViewOwner &&
-    canFollowPresenterView &&
-    !isFollowingPresenterView ? (
-      <button
-        type="button"
-        className="pointer-events-auto h-10 rounded-lg border bg-background px-3 text-sm font-medium shadow-tool hover:bg-muted"
-        onClick={onFollowPresenterView}
-      >
-        {t("returnToPresentation")}
-      </button>
-    ) : null
-  ) : isPresenterViewOwner &&
-    isPresenterViewFollowedByOthers &&
-    presenterViewColor ? (
-    <div
-      role="status"
-      className="pointer-events-auto flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-tool"
-      style={{
-        borderColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-      }}
-    >
-      <span
-        aria-hidden="true"
-        className="size-2 shrink-0 rounded-full"
-        style={{
-          backgroundColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-        }}
-      />
-      <span>{t("followingView")}</span>
-    </div>
-  ) : isFollowingPresenterView &&
-    !isPresenterViewOwner &&
-    presenterViewName &&
-    presenterViewColor ? (
-    <div
-      className="pointer-events-auto flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-tool"
-      style={{
-        borderColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-      }}
-    >
-      <span
-        aria-hidden="true"
-        className="size-2 shrink-0 rounded-full"
-        style={{
-          backgroundColor: NOTE_COLOR_STYLES[presenterViewColor].accentColor,
-        }}
-      />
-      <span className="whitespace-nowrap">
-        {t("followingPresenter", { name: presenterViewName })}
-      </span>
-      <button
-        type="button"
-        className="whitespace-nowrap rounded-lg px-2 py-1 hover:bg-muted"
-        onClick={onUnfollowPresenterView}
-      >
-        {t("stopFollowing")}
-      </button>
-    </div>
-  ) : !isPresenterViewOwner && canFollowPresenterView ? (
-    <button
-      type="button"
-      className="pointer-events-auto rounded-lg border bg-background px-3 py-2 text-sm font-medium shadow-tool hover:bg-muted"
-      style={{
-        borderColor: presenterViewColor
-          ? NOTE_COLOR_STYLES[presenterViewColor].accentColor
-          : undefined,
-      }}
-      onClick={onFollowPresenterView}
-    >
-      {t("followPresenter")}
-    </button>
+  const presenterViewStatus = presenterViewStatusOf({
+    isPhoneStepBoard: isPhoneBoardWidth && phase.kind === "step",
+    isOwner: isPresenterViewOwner,
+    isFollowedByOthers: isPresenterViewFollowedByOthers,
+    canFollow: canFollowPresenterView,
+    isFollowing: isFollowingPresenterView,
+    presenterName: presenterViewName,
+    presenterColor: presenterViewColor,
+  });
+  const presenterViewStatusControl = presenterViewStatus ? (
+    <PresenterViewStatus
+      kind={presenterViewStatus}
+      presenterName={presenterViewName}
+      presenterColor={presenterViewColor}
+      onFollow={onFollowPresenterView}
+      onUnfollow={onUnfollowPresenterView}
+    />
   ) : null;
   // フリーボードは下に書く欄があるので、フォローの帯はその上（盤面の下の列）に積む。
   const bottomPresenterViewStatusControl =
