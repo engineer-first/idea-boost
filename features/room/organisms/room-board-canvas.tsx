@@ -15,7 +15,6 @@ import {
   memo,
   useCallback,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -26,15 +25,9 @@ import { createPortal } from "react-dom";
 import {
   DRAG_THRESHOLD_PX,
   getNoteHeight,
-  NOTE_DEFAULT_FONT_SIZE,
-  NOTE_HEIGHT,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import {
-  type BoardBranch,
-  type BoardBranchSide,
-  descendantsOf,
-} from "@/contracts/board-branch";
+import type { BoardBranch, BoardBranchSide } from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStroke, BoardStrokeDraft } from "@/contracts/board-stroke";
 import type { RoomContinuation } from "@/contracts/canvas-continuation";
@@ -69,7 +62,6 @@ import {
   decidedNotePlacementOnBoard,
   type MovePreviewStore,
   type Note,
-  type NoteBranchKey,
   NoteCard,
   NoteGroupCard,
   PrivateNotesToolbar,
@@ -84,7 +76,7 @@ import {
   canRewriteBoardNote,
 } from "../logic/board-permissions";
 import { getBoardRenderGroups } from "../logic/board-render-groups";
-import { branchNavigationTarget } from "../logic/branch-keyboard";
+import { TEMPORARY_FRONT_Z_INDEX } from "../logic/board-stacking";
 import {
   type CanvasBounds,
   type CanvasCamera,
@@ -97,10 +89,7 @@ import {
   emptyDecisionMessageKey,
   NO_EMPTY_DECISION_ACTIONS,
 } from "../logic/empty-decision";
-import {
-  type BranchToolAction,
-  hiddenByCollapse,
-} from "../logic/free-board-branches";
+import type { BranchToolAction } from "../logic/free-board-branches";
 import {
   freeBoardGroupActions,
   nextFreeBoardGroupLetter,
@@ -114,16 +103,8 @@ import {
   IDEA_MAP_VIEWPORT_NOTE_HEIGHT_LIMIT,
 } from "../logic/idea-value-feasibility-map";
 import { cameraTransform, type LiveCamera } from "../logic/live-camera";
-import {
-  type MindMapDropIntent,
-  mindMapDropIntent,
-} from "../logic/mind-map-drop";
-import {
-  applyMindMapLayout,
-  boardNoteSize,
-  followMovingNotes,
-  layoutMindMap,
-} from "../logic/mind-map-layout";
+import type { MindMapDropIntent } from "../logic/mind-map-drop";
+import { boardNoteSize } from "../logic/mind-map-layout";
 import { MIND_MAP_MOTION_STYLE } from "../logic/mind-map-motion";
 import {
   type RemoteCursorStore,
@@ -135,17 +116,14 @@ import type { ScreenArea } from "../logic/screen-area";
 import { arePropsShallowEqual, useStableHandlers } from "../logic/stable-props";
 import { useAdoptPointer } from "../logic/use-adopt-pointer";
 import { useAskReveal } from "../logic/use-ask-reveal";
+import { useBoardBranches } from "../logic/use-board-branches";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import { useBoardPen } from "../logic/use-board-pen";
 import {
   type ShapeBoard,
   useBoardShapeTools,
 } from "../logic/use-board-shape-tools";
-import {
-  BRANCH_DRAFT_ID,
-  type BranchGrowSettled,
-  useBranchDrafts,
-} from "../logic/use-branch-drafts";
+import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import { useBranchLinkDrag } from "../logic/use-branch-link-drag";
 import type {
   CanvasMarquee,
@@ -164,19 +142,9 @@ import {
 import { useTouchInput } from "../logic/use-touch-input";
 import { usePhoneBoard } from "../logic/use-wide-board";
 import { voteBadgePlacementsOnBoard } from "../logic/vote-badge-placement";
-import {
-  BoardBranchLines,
-  BoardBranchToggles,
-  BranchGrowHandle,
-  MindMapDropPreview,
-  sidesOf,
-} from "../molecules/board-branches";
+import { BranchGrowHandle } from "../molecules/board-branches";
 import { BoardStrokes } from "../molecules/board-strokes";
 import { BoardToolsMenu } from "../molecules/board-tools-menu";
-import {
-  BranchDraftNote,
-  BranchPendingNote,
-} from "../molecules/branch-draft-note";
 import { CanvasZoomControls } from "../molecules/canvas-zoom-controls";
 import { ContinuationCards } from "../molecules/continuation-cards";
 import { FreeBoardComposer } from "../molecules/free-board-composer";
@@ -207,6 +175,10 @@ import {
   useBoardFlowSteps,
   useBoardStartPhase,
 } from "../molecules/skipped-steps-context";
+import {
+  BoardBranchesBehindNotes,
+  BoardBranchesInFront,
+} from "./board-branch-layer";
 import { BoardPenOptions, BoardPenSurface } from "./board-pen";
 import {
   BoardShapeOptions,
@@ -217,8 +189,6 @@ import {
 import { NoteSelectionActions } from "./note-selection-actions";
 import styles from "./room-board-canvas.module.css";
 
-// 掴んだ付箋の高さ。離す先の線・輪（molecules/board-branches.tsx の DROP_PREVIEW_Z_INDEX）も同じ値にする。
-const TEMPORARY_FRONT_Z_INDEX = 2_147_483_647;
 // 票の札の層。付箋の重なり順（決定・除外で変わる）と別に、どの付箋より前に描く。
 // ペンの線（board-strokes）と枝をたたむボタン（board-branches）より後ろに置き、線を隠さずボタンの押下も奪わない。
 // 掴んで動かしている付箋だけは、その札ごと TEMPORARY_FRONT_Z_INDEX で前に出す。
@@ -231,8 +201,6 @@ const GROUP_NAME_HEIGHT = 32;
 const NO_STROKES: readonly BoardStroke[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
 const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();
-const NO_BRANCH_NOTES: readonly Note[] = [];
-// 枝の線で、書きかけの付箋を指す印（付箋の id とは重ならない）。
 
 // 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
@@ -850,36 +818,6 @@ export function RoomBoardCanvas({
     locked: freeVoting,
   });
   const shapeMode = interactionTool === "text" ? "text" : "shape";
-  // フリーボードの枝。たたむのは押した人の画面だけで、ほかの人の板は変えない。
-  const branchAvailable = phase.kind === "free" && onGrowBranch !== undefined;
-  const [collapsedBranches, setCollapsedBranches] =
-    useState<ReadonlySet<string>>(NO_HIDDEN_NOTES);
-  const hiddenNoteIds = branchAvailable
-    ? hiddenByCollapse(branches, collapsedBranches)
-    : NO_HIDDEN_NOTES;
-  const toggleBranchCollapse = (noteId: string, counted = true) => {
-    const collapsing = !collapsedBranches.has(noteId);
-    // 隠れる付箋を選んだままにしない（見えないまま動かしたり数えたりしない）。
-    if (collapsing) {
-      const hiding = new Set(descendantsOf(branches, noteId));
-      if (selectionIds.some((id) => hiding.has(id))) onSelect(null);
-    }
-    setCollapsedBranches((current) => {
-      const next = new Set(current);
-      if (next.has(noteId)) next.delete(noteId);
-      else next.add(noteId);
-      return next;
-    });
-    if (counted) onBranchToolUsed?.(collapsing ? "collapse" : "expand");
-  };
-  // 子がいなくなった付箋は、たたんだ印を外す（あとで子をつないだときにいきなり隠さない）。
-  useEffect(() => {
-    setCollapsedBranches((current) => {
-      const parents = new Set(branches.map((branch) => branch.parentId));
-      const next = new Set([...current].filter((id) => parents.has(id)));
-      return next.size === current.size ? current : next;
-    });
-  }, [branches]);
   // フリーボードで書いた付箋は、書いた本人の画面でだけ、書く欄のすぐ上にいったん置く（置き場所を選ぶ）。
   // 掴んで板に置けばその場所へ動かし、触らなければ約 3 秒でアプリが決めた場所へ入る様子を見せる。
   // ペンに持ち替えたら、待たずに板へ入れる。
@@ -951,12 +889,6 @@ export function RoomBoardCanvas({
   const selectionIds =
     selectedNoteIds ?? (selectedNoteId ? [selectedNoteId] : []);
   const isMultiSelected = selectionIds.length > 1;
-  const selectedSharedNotes = notes.filter(
-    (note) =>
-      selectionIds.includes(note.id) &&
-      note.visibility === "shared" &&
-      !hiddenNoteIds.has(note.id),
-  );
   const bottomHudRef = useRef<HTMLDivElement>(null);
   // 付箋ごとの票の札の置き場（どの付箋より前の層）。付箋はここへ札を描く。
   // ref の関数を付箋ごとに保ち、描き直しのたびに置き場を付け直さない。
@@ -981,324 +913,42 @@ export function RoomBoardCanvas({
     voteBadgeHostRefs.current.set(noteId, ref);
     return ref;
   };
-  // キーで選び直した付箋へ、描いた後にフォーカスを移す（付箋のキーを続けて受けるため）。
-  const focusNoteRef = useRef<string | null>(null);
-  const selectByKey = (noteId: string | null) => {
-    onSelect(noteId);
-    focusNoteRef.current = noteId;
-  };
-  useLayoutEffect(() => {
-    const noteId = focusNoteRef.current;
-    if (noteId === null) return;
-    if (!selectionIds.includes(noteId)) {
-      // 選び直す前の描画なら待ち、ほかの付箋が選ばれたらやめる。
-      if (selectionIds.length > 0) focusNoteRef.current = null;
-      return;
-    }
-    const surface = document.querySelector<HTMLElement>(
-      `[data-note-id="${CSS.escape(noteId)}"] [data-canvas-note-surface]`,
-    );
-    if (!surface) return;
-    focusNoteRef.current = null;
-    surface.focus({ preventScroll: true });
-  });
-  const ownGrownNoteIdsRef = useRef(new Set<string>());
-  // 枝の先の書きかけ。Tab・Enter・端の＋で、その場に書きかけの付箋を出して書き続ける。
-  const draftNotes = branchAvailable
-    ? notes.filter(
-        (note) => note.visibility === "shared" && !hiddenNoteIds.has(note.id),
-      )
-    : NO_BRANCH_NOTES;
-  // 枝の形で自動に並べる部屋。
-  const autoLayout = branchAvailable && isAutoLayoutOn(boardFeatures?.features);
-  // 自動で並べる部屋の書きかけは、並べた後の場所が決まってから見える所へ寄せる。
-  const revealDraftRef = useRef(false);
-  const branchDrafts = useBranchDrafts({
-    notes: draftNotes,
+  const branchAvailable = phase.kind === "free" && onGrowBranch !== undefined;
+  const branchBoard = useBoardBranches({
+    available: branchAvailable,
+    autoLayout: branchAvailable && isAutoLayoutOn(boardFeatures?.features),
+    canGrow:
+      !isDisconnected &&
+      !boardInteractionBlocked &&
+      !freeVoting &&
+      !isAdoptMode &&
+      interactionTool === "select",
+    disconnected: isDisconnected,
+    notes,
+    boardNotes,
     branches,
-    left: leftBranches,
-    grow: (parentId, content, onSettled, side) => {
-      if (!onGrowBranch) return false;
-      // 畳んだ枝に足したら、足した付箋が見えるように広げる。
-      if (collapsedBranches.has(parentId))
-        toggleBranchCollapse(parentId, false);
-      const sent = onGrowBranch(
-        parentId,
-        content,
-        (childId) => {
-          // 自分の書きかけから届いた付箋は、書きかけと入れ替わるだけなので、ふわっと出さない。
-          if (childId !== null) ownGrownNoteIdsRef.current.add(childId);
-          return onSettled?.(childId) ?? [];
-        },
-        side,
-      );
-      if (sent) onBranchToolUsed?.("grow");
-      return sent;
-    },
-    select: selectByKey,
-    reveal: (bounds) => {
-      if (autoLayout) revealDraftRef.current = true;
-      else onRevealBounds?.(bounds);
-    },
+    leftBranches,
+    noteStyle,
+    selectionIds,
+    heldNoteId: draggingNoteId ?? localDraggingNoteId,
+    startNoteId: branchStartNoteId,
+    onSelect,
+    onGrow: onGrowBranch,
+    onPlaceNotes,
+    onRevealBounds,
+    onDropIntent: onMindMapDropIntent,
+    onStartHandled: onBranchStartHandled,
+    onToolUsed: onBranchToolUsed,
   });
-  const branchDraft = branchAvailable ? branchDrafts.draft : null;
-  // 枝の形で自動に並べる部屋。板の付箋はコンテナが並べ終えて渡すが、書きかけ・送ってまだ届かない付箋・
-  // たたんだ枝はこの画面だけのものなので、ここで足して並べ直す（保存した位置は変えない）。
-  // 掴んでいる途中の位置ではなく掴む前の位置で並べ、掴んだ枝は後で持ち運ぶ。
-  const draftPending = branchAvailable ? branchDrafts.pending() : [];
-  // 足して届いたが、枝がまだ届いていない付箋の枝。届いた付箋を枝の先から動かさない。
-  const draftArrived = branchAvailable ? branchDrafts.arrived() : [];
-  // 根の左へ伸ばした枝の子。届いた分に、この画面だけの書きかけ・届く前の付箋を足す。
-  const draftLeft = autoLayout ? branchDrafts.left() : [];
-  const mapLeft: ReadonlySet<string> =
-    draftLeft.length > 0
-      ? new Set([...leftBranches, ...draftLeft])
-      : leftBranches;
-  const mapPositions =
-    autoLayout &&
-    (branchDraft !== null ||
-      draftPending.length > 0 ||
-      draftArrived.length > 0 ||
-      hiddenNoteIds.size > 0)
-      ? layoutMindMap(
-          [
-            ...boardNotes
-              .filter(
-                (note) =>
-                  note.visibility === "shared" && !hiddenNoteIds.has(note.id),
-              )
-              .map((note) => ({
-                id: note.id,
-                x: note.x,
-                y: note.y,
-                ...boardNoteSize(note, noteStyle),
-              })),
-            ...draftPending.map((note) => ({
-              id: note.id,
-              x: note.x,
-              y: note.y,
-              ...boardNoteSize(note, noteStyle),
-            })),
-            ...(branchDraft
-              ? [
-                  {
-                    id: BRANCH_DRAFT_ID,
-                    x: branchDraft.x,
-                    y: branchDraft.y,
-                    ...boardNoteSize(
-                      { content: "", fontSize: NOTE_DEFAULT_FONT_SIZE },
-                      noteStyle,
-                    ),
-                  },
-                ]
-              : []),
-          ],
-          [
-            ...branches,
-            ...draftArrived,
-            ...draftPending.map((note) => ({
-              parentId: note.parentRef,
-              childId: note.id,
-            })),
-            ...(branchDraft
-              ? [{ parentId: branchDraft.parentRef, childId: BRANCH_DRAFT_ID }]
-              : []),
-          ],
-          { last: BRANCH_DRAFT_ID, left: mapLeft },
-        )
-      : null;
-  const laidOutNotes = mapPositions
-    ? applyMindMapLayout(notes, mapPositions)
-    : notes;
-  // 掴んでいる（自分・ほかの人が動かしている途中の）付箋。枝につながる付箋なら、子孫も同じだけずらして
-  // 枝ごと持ち運ぶ。並べた場所（slots）は掴む前の場所で、離すと並べ替え・つなぎ直し・元へ戻すを決める。
-  const branchNoteIds = new Set(
-    branches.flatMap((branch) => [branch.parentId, branch.childId]),
+  const { autoLayout, hiddenNoteIds } = branchBoard;
+  const selectedSharedNotes = notes.filter(
+    (note) =>
+      selectionIds.includes(note.id) &&
+      note.visibility === "shared" &&
+      !hiddenNoteIds.has(note.id),
   );
-  const heldPositions = new Map<string, { x: number; y: number }>();
-  const slotPositions = new Map<string, { x: number; y: number }>();
-  if (autoLayout) {
-    const shownById = new Map(notes.map((note) => [note.id, note]));
-    for (const note of boardNotes) {
-      const slot = mapPositions?.get(note.id) ?? note;
-      slotPositions.set(note.id, { x: slot.x, y: slot.y });
-      const shown = shownById.get(note.id);
-      if (
-        shown &&
-        branchNoteIds.has(note.id) &&
-        (shown.x !== note.x || shown.y !== note.y)
-      )
-        heldPositions.set(note.id, { x: shown.x, y: shown.y });
-    }
-  }
-  const mapNotes =
-    heldPositions.size > 0
-      ? applyMindMapLayout(
-          laidOutNotes,
-          followMovingNotes(slotPositions, heldPositions, branches),
-        )
-      : laidOutNotes;
-  // 自分が掴んでいる付箋を今離したら何をするか（並べ替え・つなぎ直し）。線や輪で先に見せ、離したときにコンテナが送る。
-  const ownHeldId = draggingNoteId ?? localDraggingNoteId;
-  const dropIntent: MindMapDropIntent | null =
-    autoLayout && ownHeldId !== null && heldPositions.has(ownHeldId)
-      ? mindMapDropIntent({
-          boxes: mapNotes
-            .filter(
-              (note) =>
-                note.visibility === "shared" && !hiddenNoteIds.has(note.id),
-            )
-            .map((note) => ({
-              id: note.id,
-              x: note.x,
-              y: note.y,
-              ...boardNoteSize(note, noteStyle),
-            })),
-          slots: slotPositions,
-          branches,
-          left: leftBranches,
-          draggedId: ownHeldId,
-        })
-      : null;
-  const dropIntentKey = dropIntent ? JSON.stringify(dropIntent) : "";
-  const dropIntentRef = useRef(dropIntent);
-  dropIntentRef.current = dropIntent;
-  // 描いた直後に知らせる（次のこまより前に離されても、見えている線と同じことをする）。
-  useLayoutEffect(() => {
-    onMindMapDropIntent?.(dropIntentKey === "" ? null : dropIntentRef.current);
-  }, [dropIntentKey, onMindMapDropIntent]);
-  const branchDraftAt = branchDraft
-    ? (mapPositions?.get(BRANCH_DRAFT_ID) ?? branchDraft)
-    : null;
-  // 確定して送り、まだ板に届いていない付箋の、盤面に描く位置と大きさ。
-  const pendingBranchNotes = draftPending.map((note) => {
-    const at = mapPositions?.get(note.id) ?? note;
-    return {
-      id: note.id,
-      content: note.content,
-      x: at.x,
-      y: at.y,
-      ...boardNoteSize(note, noteStyle),
-    };
-  });
-  useLayoutEffect(() => {
-    if (!revealDraftRef.current) return;
-    revealDraftRef.current = false;
-    if (branchDraftAt)
-      onRevealBounds?.({
-        x: branchDraftAt.x,
-        y: branchDraftAt.y,
-        ...boardNoteSize(
-          { content: "", fontSize: NOTE_DEFAULT_FONT_SIZE },
-          noteStyle,
-        ),
-      });
-  });
-  // 開いた後に新しく出た付箋（ほかの人が足した・戻した付箋）。マインドマップでは、ふわっと出す。
-  // ふわっと出し終えた付箋もここに足し、たたんだ枝を開き直したときに出し直さない。
-  const mountedNoteIdsRef = useRef<Set<string> | null>(null);
-  if (autoLayout && mountedNoteIdsRef.current === null)
-    mountedNoteIdsRef.current = new Set(notes.map((note) => note.id));
-  const mountedNoteIds = mountedNoteIdsRef.current;
-  const enteringNoteIds: ReadonlySet<string> =
-    autoLayout && mountedNoteIds !== null
-      ? new Set(
-          notes
-            .filter(
-              (note) =>
-                !mountedNoteIds.has(note.id) &&
-                !ownGrownNoteIdsRef.current.has(note.id),
-            )
-            .map((note) => note.id),
-        )
-      : NO_HIDDEN_NOTES;
-  // 自動で並べる部屋で枝が外れて根になる付箋は、今見えている所に置いてから外す・消す
-  // （根は保存した位置に描くので、置かずに外すと前に置かれた所へ飛ぶ）。
-  const pinAsRoots = (ids: readonly string[]) => {
-    if (!autoLayout || !onPlaceNotes) return;
-    const shown = ids.flatMap((id) => {
-      const note = mapNotes.find((candidate) => candidate.id === id);
-      return note ? [{ id, x: note.x, y: note.y }] : [];
-    });
-    if (shown.length > 0) onPlaceNotes(shown);
-  };
-  const pinChildrenOf = (parentIds: readonly string[]) => {
-    const removing = new Set(parentIds);
-    pinAsRoots(
-      branches
-        .filter(
-          (branch) =>
-            removing.has(branch.parentId) && !removing.has(branch.childId),
-        )
-        .map((branch) => branch.childId),
-    );
-  };
   const singleSelectedId =
     selectedSharedNotes.length === 1 ? selectedSharedNotes[0].id : null;
-  // 枝を足すのは（キー・端の＋・真ん中の付箋のどれでも）、選ぶ道具で、つながっていて、
-  // 決める・投票の間でないときだけ。
-  const branchGrowAvailable =
-    branchAvailable &&
-    !isDisconnected &&
-    !boardInteractionBlocked &&
-    !freeVoting &&
-    !isAdoptMode &&
-    interactionTool === "select";
-  const branchChildIds = new Set(branches.map((branch) => branch.childId));
-  // 付箋の＋を出す側。マインドマップの根は左右の両方に出し、ほかは枝の伸びる側に出す。
-  const branchSideOf = sidesOf(branches, autoLayout ? leftBranches : undefined);
-  // その側に子があれば、＋は線の結び目の外に置く。
-  const hasChildrenOn = (noteId: string, side: BoardBranchSide) =>
-    branches.some(
-      (branch) =>
-        branch.parentId === noteId && branchSideOf(branch.childId) === side,
-    );
-  const growSidesOf = (noteId: string): readonly BoardBranchSide[] =>
-    !autoLayout
-      ? ["right"]
-      : branchChildIds.has(noteId)
-        ? [branchSideOf(noteId)]
-        : ["right", "left"];
-  // 選んだ付箋で押した Tab・Enter・矢印。足すか、枝をたどって選び直す。
-  const onBranchKey = (noteId: string, key: NoteBranchKey): boolean => {
-    if (key === "child" || key === "sibling")
-      return branchGrowAvailable && branchDrafts.open(key, noteId);
-    if (!branchAvailable) return false;
-    const target = branchNavigationTarget(noteId, key, draftNotes, branches);
-    if (target === null) return true;
-    selectByKey(target);
-    const note = draftNotes.find((candidate) => candidate.id === target);
-    if (note)
-      onRevealBounds?.({
-        x: note.x,
-        y: note.y,
-        width: NOTE_WIDTH,
-        height: getNoteHeight(note.content, note.fontSize),
-      });
-    return true;
-  };
-  // マインドマップの真ん中の付箋が板に載ったら 1 回だけ扱う。枝を使えるときだけ子の書きかけを出し、
-  // どちらでも親に返す。
-  const branchStartReady =
-    branchStartNoteId != null &&
-    notes.some((note) => note.id === branchStartNoteId)
-      ? branchStartNoteId
-      : null;
-  // つながる前に載ったときは、つながってから出す（真ん中の付箋は書き始める所なので）。
-  // ほかの理由（ペン・投票）で足せないときは待たずに済ませ、後から突然出さない。
-  const branchStartToOpen =
-    branchStartReady !== null && (!branchAvailable || !isDisconnected)
-      ? branchStartReady
-      : null;
-  const openBranchStart = useEffectEvent((noteId: string) => {
-    // 真ん中の付箋は部屋を開いたカメラが見せるので、ここでは寄せない（寄せる動きとぶつけない）。
-    if (branchGrowAvailable)
-      branchDrafts.open("child", noteId, { reveal: false });
-    onBranchStartHandled?.();
-  });
-  useEffect(() => {
-    if (branchStartToOpen !== null) openBranchStart(branchStartToOpen);
-  }, [branchStartToOpen]);
   // スマホ縦のフリーボードで「付箋を足して選ぶ」を押している間。選んだ付箋が無くなったらやめる。
   const [phoneAddMode, setPhoneAddMode] = useState(false);
   const phoneAddModeOn = phoneAddMode && selectionIds.length > 0;
@@ -1334,7 +984,7 @@ export function RoomBoardCanvas({
     localDraggingNoteId === null &&
     peerMovingIds.size === 0 &&
     peerDraggingNoteIds.size === 0;
-  const orderedNotes = mapNotes
+  const orderedNotes = branchBoard.notes
     .filter((note) => !hiddenNoteIds.has(note.id))
     .sort((left, right) => Number(right.excluded) - Number(left.excluded));
   // 板に出た付箋の位置と、盤面に描いている大きさ（文で高さが、ふきだし型は幅も変わる）。
@@ -1351,12 +1001,7 @@ export function RoomBoardCanvas({
       id: note.id,
       x: note.x,
       y: note.y,
-      ...(noteStyle === "bubble"
-        ? bubbleNoteSize(note.content, note.fontSize, { bottomSpace: 8 })
-        : {
-            width: NOTE_WIDTH,
-            height: getNoteHeight(note.content, note.fontSize),
-          }),
+      ...boardNoteSize(note, noteStyle),
     }));
   const branchNotes = branchAvailable ? sharedNoteBoxes : [];
   const linkDrag = useBranchLinkDrag({
@@ -1551,15 +1196,7 @@ export function RoomBoardCanvas({
     onFit: (bounds) => noteSearch?.onFit(bounds) ?? null,
     onMove: (next) => noteSearch?.onMove(next) ?? false,
     onJump: noteSearch?.onJump,
-    onReveal: (noteId) =>
-      setCollapsedBranches(
-        (current) =>
-          new Set(
-            [...current].filter(
-              (id) => !descendantsOf(branches, id).includes(noteId),
-            ),
-          ),
-      ),
+    onReveal: branchBoard.revealHidden,
     onActiveChange: noteSearch?.onActiveChange,
     onFindNear: noteSearch?.onFindNear,
     followsPresenter: noteSearch?.followsPresenter,
@@ -1905,7 +1542,7 @@ export function RoomBoardCanvas({
     const ids = selectedSharedNotes.map((note) => note.id);
     keepFocusOnBoard();
     onSelect(null);
-    pinChildrenOf(ids);
+    branchBoard.pinChildrenOf(ids);
     for (const id of ids) onNoteDelete(id);
   }
 
@@ -1914,7 +1551,7 @@ export function RoomBoardCanvas({
     if (selectedNoteId === noteId) {
       onSelect(null);
     }
-    pinChildrenOf([noteId]);
+    branchBoard.pinChildrenOf([noteId]);
     onNoteDelete(noteId);
   }
 
@@ -1965,7 +1602,7 @@ export function RoomBoardCanvas({
         editsInPlace
         onBranchKey={
           branchAvailable && note.visibility === "shared"
-            ? handler("onBranchKey", onBranchKey)
+            ? handler("onBranchKey", branchBoard.onKey)
             : undefined
         }
         canEditNote={
@@ -2026,7 +1663,7 @@ export function RoomBoardCanvas({
             options?: { shiftKey?: boolean; bringToFront?: boolean },
           ) => {
             // 付箋を押して選んだら、届いた付箋を後から選び直さない（押した付箋を奪わない）。
-            branchDrafts.forgetSelection();
+            branchBoard.drafts.forgetSelection();
             if (writingCollapsed && id) setPreviewNoteId(id);
             else if (phoneAddModeOn && id)
               onSelect(id, { ...options, shiftKey: true });
@@ -2249,7 +1886,7 @@ export function RoomBoardCanvas({
         ? ""
         : // 並べる部屋では、ほかの人が掴んだ付箋も子や線と同じく動きを付けずに動かす（根だけ遅れない）。
           autoLayout
-          ? `${mapMoving ? styles.mapNote : ""}${enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
+          ? `${mapMoving ? styles.mapNote : ""}${branchBoard.enteringNoteIds.has(note.id) ? ` ${styles.mapNoteEnter}` : ""}`
           : peerMovingIds.has(note.id)
             ? ""
             : // フリーボードで寄せてグループにする・元に戻すときは、離れた所から滑らかに寄せる。
@@ -2258,13 +1895,13 @@ export function RoomBoardCanvas({
               : "transition-[left,top] duration-100 ease-out motion-reduce:transition-none";
 
     const showGrowHandle =
-      branchGrowAvailable &&
+      branchBoard.growable &&
       !commentToolActive &&
       note.visibility === "shared" &&
       !isAdoptTarget &&
       !isExcludeTarget &&
       !isRunoffPickTarget &&
-      branchDraft === null;
+      branchBoard.draft === null;
     // コメントは全員の板に出ている付箋にだけ付く。件数の印は 1 件以上で出し、開いている間は 0 件でも置き場を残す。
     const commentable =
       noteComments !== undefined && note.visibility === "shared";
@@ -2291,10 +1928,10 @@ export function RoomBoardCanvas({
               : `board-note-${note.id}`
           }
           onAnimationEnd={
-            enteringNoteIds.has(note.id)
+            branchBoard.enteringNoteIds.has(note.id)
               ? (event) => {
                   if (event.target === event.currentTarget)
-                    mountedNoteIdsRef.current?.add(note.id);
+                    branchBoard.markEntered(note.id);
                 }
               : undefined
           }
@@ -2313,22 +1950,24 @@ export function RoomBoardCanvas({
         >
           {renderNoteCard(note, undefined, 1, isAdoptTarget)}
           {showGrowHandle
-            ? growSidesOf(note.id).map((side) => (
-                <BranchGrowHandle
-                  key={side}
-                  side={side}
-                  hasChildren={hasChildrenOn(note.id, side)}
-                  visible={singleSelectedId === note.id}
-                  onGrow={() => {
-                    // ＋から線を引いてつないだ後の click では、書きかけを開かない。
-                    if (linkDrag.consumeClick()) return;
-                    branchDrafts.open("child", note.id, { side });
-                  }}
-                  onLinkPointerDown={(event) =>
-                    linkDrag.start(note.id, event, side)
-                  }
-                />
-              ))
+            ? branchBoard
+                .growHandlesOf(note.id)
+                .map(({ side, hasChildren }) => (
+                  <BranchGrowHandle
+                    key={side}
+                    side={side}
+                    hasChildren={hasChildren}
+                    visible={singleSelectedId === note.id}
+                    onGrow={() => {
+                      // ＋から線を引いてつないだ後の click では、書きかけを開かない。
+                      if (linkDrag.consumeClick()) return;
+                      branchBoard.drafts.open("child", note.id, { side });
+                    }}
+                    onLinkPointerDown={(event) =>
+                      linkDrag.start(note.id, event, side)
+                    }
+                  />
+                ))
             : null}
           {isExcludeTarget ? (
             <ExcludeStampTarget
@@ -2774,7 +2413,7 @@ export function RoomBoardCanvas({
                         onConnect: (parentId, childId) =>
                           onConnectBranch?.(parentId, childId),
                         onDisconnect: (childId) => {
-                          pinAsRoots([childId]);
+                          branchBoard.pinAsRoots([childId]);
                           onDisconnectBranch?.(childId);
                         },
                         onUsed: (action) => onBranchToolUsed?.(action),
@@ -3016,122 +2655,24 @@ export function RoomBoardCanvas({
                 </div>
               ) : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
-                <BoardBranchLines
-                  notes={
-                    branchDraft
-                      ? [
-                          ...branchNotes,
-                          ...pendingBranchNotes,
-                          {
-                            id: BRANCH_DRAFT_ID,
-                            x: branchDraftAt?.x ?? branchDraft.x,
-                            y: branchDraftAt?.y ?? branchDraft.y,
-                            ...(noteStyle === "bubble"
-                              ? bubbleNoteSize("", NOTE_DEFAULT_FONT_SIZE, {
-                                  bottomSpace: 8,
-                                })
-                              : { width: NOTE_WIDTH, height: NOTE_HEIGHT }),
-                          },
-                        ]
-                      : [...branchNotes, ...pendingBranchNotes]
-                  }
-                  branches={[
-                    ...branches,
-                    ...draftArrived,
-                    ...draftPending.map((note) => ({
-                      parentId: note.parentRef,
-                      childId: note.id,
-                    })),
-                    ...(branchDraft
-                      ? [
-                          {
-                            parentId: branchDraft.parentRef,
-                            childId: BRANCH_DRAFT_ID,
-                          },
-                        ]
-                      : []),
-                  ]}
-                  colorful={autoLayout}
-                  left={autoLayout ? mapLeft : undefined}
+                <BoardBranchesBehindNotes
+                  board={branchBoard}
+                  notes={branchNotes}
                   animate={mapMoving}
-                  entering={enteringNoteIds}
-                  dimmed={
-                    dropIntent?.kind === "connect"
-                      ? dropIntent.childId
-                      : undefined
-                  }
                 />
               ) : null}
               {!isIdeaValueFeasibilityMapVisible
                 ? orderedNotes.map(renderPositionedNote)
                 : null}
               {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
-                <BoardBranchToggles
+                <BoardBranchesInFront
+                  board={branchBoard}
                   notes={branchNotes}
-                  branches={branches}
-                  collapsed={collapsedBranches}
-                  onToggle={toggleBranchCollapse}
                   animate={mapMoving}
-                  colorful={autoLayout}
-                  left={autoLayout ? leftBranches : undefined}
+                  linkDrag={linkDrag}
+                  noteStyle={noteStyle}
+                  color={branchDraftColor}
                 />
-              ) : null}
-              {branchAvailable && !isIdeaValueFeasibilityMapVisible ? (
-                <MindMapDropPreview
-                  bubble={noteStyle === "bubble"}
-                  intent={linkDrag.intent ?? dropIntent}
-                  target={
-                    linkDrag.intent
-                      ? linkDrag.target
-                      : dropIntent?.kind === "connect"
-                        ? (branchNotes.find(
-                            (note) => note.id === dropIntent.parentId,
-                          ) ?? null)
-                        : null
-                  }
-                />
-              ) : null}
-              {!isIdeaValueFeasibilityMapVisible
-                ? pendingBranchNotes.map((note) => (
-                    // 確定して送り、まだ届いていない付箋。届くまで書きかけのあった場所に出しておく。
-                    <div
-                      key={note.id}
-                      data-testid="branch-pending-note"
-                      className={`pointer-events-none absolute ${mapMoving ? styles.mapNote : ""}`}
-                      style={{
-                        left: note.x,
-                        top: note.y,
-                        ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
-                      }}
-                    >
-                      <BranchPendingNote
-                        color={branchDraftColor}
-                        shape={noteStyle}
-                        content={note.content}
-                        width={note.width}
-                        height={note.height}
-                      />
-                    </div>
-                  ))
-                : null}
-              {branchDraft && !isIdeaValueFeasibilityMapVisible ? (
-                <div
-                  className={`pointer-events-auto absolute ${mapMoving ? styles.mapNote : ""}`}
-                  style={{
-                    left: branchDraftAt?.x ?? branchDraft.x,
-                    top: branchDraftAt?.y ?? branchDraft.y,
-                    ...(autoLayout ? MIND_MAP_MOTION_STYLE : {}),
-                    zIndex: TEMPORARY_FRONT_Z_INDEX,
-                  }}
-                >
-                  <BranchDraftNote
-                    key={branchDraft.id}
-                    color={branchDraftColor}
-                    shape={noteStyle}
-                    onConfirm={branchDrafts.confirm}
-                    onCancel={branchDrafts.cancel}
-                  />
-                </div>
               ) : null}
               {isResultStep(phase) &&
               notes.length > 0 &&

@@ -6,6 +6,7 @@ import {
 import {
   BOARD_BRANCH_GAP_X,
   type BoardBranch,
+  type BoardBranchSide,
   descendantsOf,
   wouldCreateCycle,
 } from "@/contracts/board-branch";
@@ -134,4 +135,33 @@ export function arrangeBranch(
   };
   place(root, root.x, root.y);
   return positions;
+}
+
+/**
+ * 付箋から子へ枝が伸びる向き。根のすぐ下の枝が根の左（left にある）なら、その先はみな左。
+ * それ以外は右。輪になった枝では止める。
+ */
+export function sidesOf(
+  branches: readonly BoardBranch[],
+  left: ReadonlySet<string> | undefined,
+): (childId: string) => BoardBranchSide {
+  const parentOf = new Map(branches.map((b) => [b.childId, b.parentId]));
+  const known = new Map<string, BoardBranchSide>();
+  return (childId) => {
+    const cached = known.get(childId);
+    if (cached) return cached;
+    if (!left || left.size === 0) return "right";
+    let current = childId;
+    const seen = new Set<string>();
+    // 根のすぐ下の付箋までさかのぼる。
+    while (!seen.has(current)) {
+      seen.add(current);
+      const parent = parentOf.get(current);
+      if (parent === undefined || !parentOf.has(parent)) break;
+      current = parent;
+    }
+    const side: BoardBranchSide = left.has(current) ? "left" : "right";
+    known.set(childId, side);
+    return side;
+  };
 }

@@ -19,6 +19,8 @@ import {
 // 付箋の＋をこれより動かしたら、押すのではなく線を引いてつなぐ操作にする。
 const DRAG_THRESHOLD_PX = 4;
 
+export type BranchLinkDrag = ReturnType<typeof useBranchLinkDrag>;
+
 // 付箋の＋を押したまま引くと、離した先の付箋を子としてつなぐ（線と輪で先に見せる）。
 export function useBranchLinkDrag({
   notes,
