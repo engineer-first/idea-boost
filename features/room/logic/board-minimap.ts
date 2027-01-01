@@ -10,6 +10,8 @@ import type {
 /** 地図で名前を出して移れる区画。 */
 export const BOARD_AREA_KEYS = ["outcome", "mockup", "ai", "prd"] as const;
 export type BoardAreaKey = (typeof BOARD_AREA_KEYS)[number];
+/** 空いていれば、最初にすることを出す区画。 */
+export type BoardStartArea = Exclude<BoardAreaKey, "outcome">;
 /** empty は、まだ物の無い区画（地図では点線で待たせ、押すとそこで最初にすることを出す）。 */
 export type BoardArea = {
   key: BoardAreaKey;

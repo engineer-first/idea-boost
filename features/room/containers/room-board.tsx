@@ -73,26 +73,16 @@ import {
 import { getBoardFitInsets } from "../logic/board-fit-insets";
 import type { BoardImageSource } from "../logic/board-image-input";
 import { boardImageSourcesFromFiles } from "../logic/board-image-input";
-import {
-  BOARD_AREA_PADDING,
-  boardAreas,
-  unionBounds,
-} from "../logic/board-minimap";
+import { BOARD_AREA_PADDING, boardAreas } from "../logic/board-minimap";
 import { getBoardPermissions } from "../logic/board-permissions";
-import type { CanvasBounds } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
 import { continuationStack } from "../logic/continuation-stack";
-import {
-  DEMO_MOCKUP_IDS,
-  demoPrdOf,
-  loadDemoMockups,
-} from "../logic/demo-outcome";
+import { demoPrdOf } from "../logic/demo-outcome";
 import { type DemoAction, nextDemoAction } from "../logic/demo-step";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
 import { useMindMapNotes } from "../logic/mind-map-layout";
 import {
-  type NextPathKey,
   nextPathClearArea,
   nextPathTags,
   outcomeImageArea,
@@ -134,6 +124,7 @@ import {
 } from "../logic/use-mind-map-history";
 import { useMindMapStart } from "../logic/use-mind-map-start";
 import { useNearNoteSearch } from "../logic/use-near-note-search";
+import { useNextPath } from "../logic/use-next-path";
 import { useOutcomeBoardOpening } from "../logic/use-outcome-board-opening";
 import { useOutcomeBreak } from "../logic/use-outcome-break";
 import { usePendingPositions } from "../logic/use-pending-values";
@@ -158,10 +149,7 @@ import { useTrailGather } from "../logic/use-trail-gather";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { useWordSwaps } from "../logic/use-word-swaps";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
-import {
-  BoardAreaStart,
-  type BoardStartArea,
-} from "../molecules/board-area-start";
+import { BoardAreaStart } from "../molecules/board-area-start";
 import { BoardHomeContext } from "../molecules/board-home-link";
 import { BoardImageActions } from "../molecules/board-image-actions";
 import {
@@ -1574,12 +1562,6 @@ export function RoomBoard({
       roomState.phase.kind === "free",
     open: breakVisible,
   });
-  // 地図で空いた区画へ移ったら、その区画で最初にすることを出す。物が置かれたら消える。
-  const [visitedEmptyArea, setVisitedEmptyArea] =
-    useState<BoardStartArea | null>(null);
-  const emptyAreaToStart = visitedEmptyArea
-    ? boardMapAreas.find((area) => area.key === visitedEmptyArea && area.empty)
-    : undefined;
   const boardNoteList = notes.notes;
   const boardMapItems = useMemo(
     () => [
@@ -1601,76 +1583,29 @@ export function RoomBoard({
     const rect = viewport.getBoundingClientRect();
     return { width: rect.width, height: rect.height };
   }, [boardScrollerRef]);
-  const fitBoardBounds = boardInteractions.onFitBounds;
-  // 画面の指示の欄を開いてから寄せる区画。欄の幅を差し引いて、区画を欄に隠さない。
-  const [areaFitAfterPanel, setAreaFitAfterPanel] =
-    useState<CanvasBounds | null>(null);
-  useEffect(() => {
-    if (!areaFitAfterPanel) return;
-    // 欄を開けなかったとき（使えない部屋など）は、欄を待たずにそのまま寄せる。
-    if (!stitchPrompt.open) {
-      fitBoardBounds?.(areaFitAfterPanel, { smooth: true });
-      setAreaFitAfterPanel(null);
-      return;
-    }
-    const frame = requestAnimationFrame(() => {
-      fitBoardBounds?.(areaFitAfterPanel, { smooth: true });
-      setAreaFitAfterPanel(null);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [areaFitAfterPanel, stitchPrompt.open, fitBoardBounds]);
+  const demoTheme = roomState.continuation?.demoTheme;
+  const nextPath = useNextPath({
+    areas: boardMapAreas,
+    outcomeRim,
+    pathTagRects,
+    demoTheme,
+    isPhoneBoard,
+    onFitBounds: boardInteractions.onFitBounds,
+    stitchPromptOpen: stitchPrompt.open,
+    setStitchPromptOpen: stitchPrompt.setOpen,
+    images: boardImages,
+    hasMockup: mockupRects.length > 0,
+    getObstacles: boardImageObstacles,
+    onTake: () => setExportOpen(true),
+    onPrd: prd.start,
+  });
+  const { emptyArea } = nextPath;
   const centerBoardOn = boardInteractions.onCenterOn;
   // 周りの欄を避けて合わせられない狭さなら、左下のボタンと同じく欄を無視して合わせ直す。
   const fitAllFromMap = () => {
-    setVisitedEmptyArea(null);
+    nextPath.forgetEmptyArea();
     if (onFitToNotes(undefined, { smooth: true }) === false)
       onFitToNotes({ top: 0, right: 0, bottom: 0, left: 0 }, { smooth: true });
-  };
-  // 展示のデモの成果から続けたルームでは、外の AI へ移らず、用意した見本をその場に置く。
-  const demoTheme = roomState.continuation?.demoTheme;
-  const [demoMockupsPlacing, setDemoMockupsPlacing] = useState(false);
-  const startMockup = (bounds: CanvasBounds | undefined) => {
-    if (!demoTheme || !bounds) {
-      stitchPrompt.setOpen(true);
-      return;
-    }
-    if (demoMockupsPlacing || mockupRects.length > 0) return;
-    setDemoMockupsPlacing(true);
-    void loadDemoMockups(demoTheme)
-      .then((sources) =>
-        addBoardImages(
-          sources,
-          bounds,
-          boardImageObstacles(),
-          "pick",
-          DEMO_MOCKUP_IDS,
-        ),
-      )
-      .catch(() => boardImages.showNotice("failed"))
-      .finally(() => setDemoMockupsPlacing(false));
-  };
-  // 次の道の札。持って帰るは保存・共有を開き、ほかはその区画へ移って最初にすることを始める。
-  const selectNextPath = (key: NextPathKey) => {
-    if (key === "take") {
-      setExportOpen(true);
-      return;
-    }
-    const area = boardMapAreas.find((item) => item.key === key);
-    setVisitedEmptyArea(null);
-    if (key === "mockup") {
-      // 依頼文は決めた事を見ながら書くので、欄の横に成果と道の札を残す。展示のデモだけは、絵を置く所へ移る。
-      // スマホは欄が下から重なるだけなので盤面を動かさない（閉じたら押す前の見え方に戻る）。
-      const beside = demoTheme
-        ? area?.bounds
-        : unionBounds([...(outcomeRim ? [outcomeRim] : []), ...pathTagRects]);
-      if (beside && (demoTheme || !isPhoneBoard)) setAreaFitAfterPanel(beside);
-      startMockup(area?.bounds);
-      return;
-    }
-    // 別の道へ進んだら、画面案の依頼文の欄は閉じる（書きかけは下書きに残る）。
-    stitchPrompt.setOpen(false);
-    if (area && !isPhoneBoard) fitBoardBounds?.(area.bounds, { smooth: true });
-    prd.start();
   };
   const boardMap =
     continuationOrigin !== null ? (
@@ -1680,12 +1615,7 @@ export function RoomBoard({
         camera={boardCamera}
         liveCamera={boardLiveCamera}
         getViewportSize={getBoardViewportSize}
-        onAreaSelect={(area) => {
-          fitBoardBounds?.(area.bounds, { smooth: true });
-          setVisitedEmptyArea(
-            area.empty && area.key !== "outcome" ? area.key : null,
-          );
-        }}
+        onAreaSelect={nextPath.goToArea}
         onCenter={(point) => centerBoardOn?.(point)}
         onZoomIn={boardInteractions.onZoomIn}
         onZoomOut={boardInteractions.onZoomOut}
@@ -1715,19 +1645,19 @@ export function RoomBoard({
                 <NextPathTags
                   tags={pathTags}
                   disabled={connectionStatus !== "open"}
-                  onSelect={selectNextPath}
+                  onSelect={nextPath.select}
                 />
               </>
             ) : null}
-            {emptyAreaToStart && emptyAreaToStart.key !== "outcome" ? (
+            {emptyArea ? (
               <BoardAreaStart
-                area={emptyAreaToStart.key}
-                bounds={emptyAreaToStart.bounds}
+                area={emptyArea.key}
+                bounds={emptyArea.bounds}
                 disabled={connectionStatus !== "open"}
                 onStart={() => {
-                  const { key, bounds } = emptyAreaToStart;
-                  setVisitedEmptyArea(null);
-                  if (key === "mockup") startMockup(bounds);
+                  const { key, bounds } = emptyArea;
+                  nextPath.forgetEmptyArea();
+                  if (key === "mockup") nextPath.startMockup(bounds);
                   else if (key === "prd") prd.press();
                   else
                     continuationGraph.askFromRoot({
@@ -2497,7 +2427,7 @@ export function RoomBoard({
           disabled={!breakConnected}
           onSelect={(key) => {
             setBreakOpen(false);
-            selectNextPath(key);
+            nextPath.select(key);
           }}
           onClose={() => setBreakOpen(false)}
         />

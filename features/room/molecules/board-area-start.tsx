@@ -8,10 +8,8 @@ import {
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { BoardStartArea } from "../logic/board-minimap";
 import type { CanvasBounds } from "../logic/canvas-camera";
-
-/** 空いた区画で、最初にすること。 */
-export type BoardStartArea = "mockup" | "ai" | "prd";
 
 const ICONS: Record<BoardStartArea, LucideIcon> = {
   mockup: PanelsTopLeft,
