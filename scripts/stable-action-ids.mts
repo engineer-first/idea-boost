@@ -71,14 +71,20 @@ export function replaceActionIds(
   );
 }
 
-// 前のビルドの控え（cache）と、写した依存（node_modules）には ID が無い。
-const SKIPPED_DIRECTORIES = new Set(["cache", "node_modules"]);
+// next build が消さずに残す、直下の物。前のビルドの控えと、開発サーバーの出力（ID は別の鍵で作られている）。
+// 直下に限る。どの深さでも飛ばすと、アプリの /dev/… の画面が漏れる。
+const KEPT_BY_NEXT_BUILD = new Set(["cache", "dev"]);
 
-async function* filesIn(directory: string): AsyncGenerator<string> {
+async function* filesIn(
+  directory: string,
+  skipped: ReadonlySet<string> = new Set(),
+): AsyncGenerator<string> {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.has(entry.name)) yield* filesIn(path);
+      // 写した依存（node_modules）には ID が無い。
+      if (entry.name !== "node_modules" && !skipped.has(entry.name))
+        yield* filesIn(path);
     } else if (entry.isFile()) yield path;
   }
 }
@@ -92,7 +98,7 @@ export async function stabilizeActionIds(distDir: string): Promise<number> {
   let sentToBrowser = false;
   // サーバーのコード・ブラウザへ配る JS・OpenNext が使う写し（standalone）を、同じ対応で書き換える。
   // どれかが古いままだと画面とサーバーの ID がずれ、どの操作も通らなくなる。
-  for await (const path of filesIn(distDir)) {
+  for await (const path of filesIn(distDir, KEPT_BY_NEXT_BUILD)) {
     // 1 バイトを 1 文字として読み書きし、フォントや画像が混ざっていても中身を変えない。
     const before = await readFile(path, "latin1");
     const after = replaceActionIds(before, ids);

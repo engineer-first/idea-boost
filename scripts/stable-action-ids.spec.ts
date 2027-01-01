@@ -138,6 +138,18 @@ describe("ビルドの出力の書き換え", () => {
     expect(await readFile(join(dist, "static/media/a.jpg"))).toEqual(image);
   });
 
+  it("開発サーバーが直下の dev に残した出力は読まず、アプリの dev の画面は書き換える", async () => {
+    await build("鍵1");
+    // next build は .next/dev を消さない。中の ID は、開発サーバーが別の鍵で作った物。
+    const left = JSON.stringify(manifestOf("開発の鍵"));
+    await put(`dev/${SERVER_MANIFEST}`, left);
+    const page = `server/app/dev/verify/page/server-reference-manifest.json`;
+    await put(page, JSON.stringify(manifestOf("鍵1")));
+    await stabilizeActionIds(dist);
+    expect(await get(`dev/${SERVER_MANIFEST}`)).toBe(left);
+    expect(await get(page)).not.toContain(builtId("鍵1", "createRoom"));
+  });
+
   it("2 回かけても同じ結果になる", async () => {
     await build("鍵1");
     await stabilizeActionIds(dist);
