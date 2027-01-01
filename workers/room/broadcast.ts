@@ -37,6 +37,8 @@ export type SocketAttachment = {
   // ハイバネーション後も排他ドラッグ権を復元できるよう接続へ保存する。
   activeDrag?: { noteId: string; dragId: string; leaseUntil?: number };
   followingPresenterUserId?: string;
+  // この接続の画面で、進め方の案内を読んでいる共有の番（revision）。接続と一緒に消える。
+  sharingGuideRevision?: string;
   // 触れる画面案（ADR 0074）で今書いている文。接続と一緒に消え、更新が途切れたら until で切れる。
   touchWriting?: TouchWriting & { until: number };
 };
@@ -127,6 +129,23 @@ export class RoomBroadcaster {
           (socket.deserializeAttachment() as SocketAttachment | null)
             ?.userId === userId,
       );
+  }
+
+  // 進め方の案内を読んでいる参加者がいるか。closing は閉じている途中の接続で、数えない。
+  isReadingSharingGuide(
+    revision: string,
+    isMember: (userId: string) => boolean,
+    closing?: WebSocket,
+  ): boolean {
+    return this.connections.getWebSockets().some((socket) => {
+      if (socket === closing || !this.isAuthorized(socket)) return false;
+      const attachment =
+        socket.deserializeAttachment() as SocketAttachment | null;
+      return (
+        attachment?.sharingGuideRevision === revision &&
+        isMember(attachment.userId)
+      );
+    });
   }
 
   connectedUserIds(isMember: (userId: string) => boolean): string[] {

@@ -242,6 +242,84 @@ describe("共有で自分の番になった知らせ", () => {
     );
   });
 
+  it("1人目を待つ間に案内を開いていることと、閉じたことをサーバーへ知らせる", async () => {
+    const onSharingGuide = vi.fn();
+    setup(
+      {
+        phase: buildPhaseStep(2),
+        timer: { status: "idle" },
+        sharing: turnOf(0, MY_TURN),
+        onSharingGuide,
+      },
+      { showOnboarding: true },
+    );
+    const guide = await screen.findByRole("dialog");
+    expect(onSharingGuide.mock.calls).toEqual([[MY_TURN, true]]);
+    fireEvent.click(within(guide).getByRole("button", { name: "閉じる" }));
+    await waitFor(() =>
+      expect(onSharingGuide.mock.calls).toEqual([
+        [MY_TURN, true],
+        [MY_TURN, false],
+      ]),
+    );
+  });
+
+  it("離れていた人が自分の番の途中で戻っても案内を重ねず、番が終わった後も開かない", async () => {
+    const mine = { ...turnOf(0, MY_TURN), startsAt: null };
+    const onSharingGuide = vi.fn();
+    const { rerender, props } = setup(
+      {
+        phase: buildPhaseStep(2),
+        timer: {
+          status: "running",
+          endsAt: Date.now() + 90_000,
+          durationMs: 180_000,
+        },
+        sharing: mine,
+        onSharingGuide,
+      },
+      { showOnboarding: true },
+    );
+    expect(await screen.findByTestId("board-alert")).toHaveTextContent(
+      /^あなたの番です！$/,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(<TestBoardView {...props} sharing={turnOf(1, OTHERS_TURN)} />);
+    rerender(
+      <TestBoardView
+        {...props}
+        sharing={turnOf(1, OTHERS_TURN)}
+        connectionStatus="reconnecting"
+      />,
+    );
+    rerender(<TestBoardView {...props} sharing={turnOf(1, OTHERS_TURN)} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onSharingGuide).not.toHaveBeenCalled();
+  });
+
+  it("案内を開いたまま自分の番が始まったら、案内を閉じる", async () => {
+    const { rerender, props } = setup(
+      {
+        phase: buildPhaseStep(2),
+        timer: {
+          status: "running",
+          endsAt: Date.now() + 90_000,
+          durationMs: 180_000,
+        },
+        sharing: { ...turnOf(1, OTHERS_TURN), startsAt: null },
+      },
+      { showOnboarding: true },
+    );
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    rerender(
+      <TestBoardView
+        {...props}
+        sharing={{ ...turnOf(0, MY_TURN), startsAt: null }}
+      />,
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("共有ではないステップでは、順番の状態が残っていても出さない", () => {
     setup({
       phase: buildPhaseStep(1, 1),

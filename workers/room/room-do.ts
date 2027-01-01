@@ -310,6 +310,7 @@ import { captureSharedOutcome, readOutcomeState } from "./shared-outcomes";
 import {
   broadcastSharing,
   passDepartedPresenter,
+  releaseSharingGuideWait,
   sharingHandlers,
   startPendingSharingTurn,
 } from "./sharing";
@@ -1320,6 +1321,12 @@ export class RoomDO extends DurableObject {
   private async flushLeave(): Promise<void> {
     this.syncIdleDeadline();
     await this.completed.flush();
+    // 案内を読んでいた人が抜けたら、その人を待ち続けない。
+    await releaseSharingGuideWait({
+      sql: this.sql,
+      storage: this.ctx.storage,
+      broadcaster: this.broadcaster,
+    });
     await this.advanceSharingAfterExtendedTimer();
     await this.reconcileAdvanceNotice();
     await syncRoomAlarm(this.ctx.storage, this.sql);
@@ -2664,10 +2671,20 @@ export class RoomDO extends DurableObject {
       hasCursor: _cursor,
       activeDrag: _drag,
       followingPresenterUserId: _followingPresenterUserId,
+      sharingGuideRevision,
       touchWriting,
       ...identity
     } = previousAttachment;
     ws.serializeAttachment(identity);
+    if (sharingGuideRevision)
+      await releaseSharingGuideWait(
+        {
+          sql: this.sql,
+          storage: this.ctx.storage,
+          broadcaster: this.broadcaster,
+        },
+        ws,
+      );
     if (touchWriting)
       this.broadcaster.setTouchWriting(ws, null, (viewerId) =>
         isMember(this.sql, viewerId),

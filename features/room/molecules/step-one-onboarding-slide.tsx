@@ -50,6 +50,9 @@ export type StepOneOnboardingSlideProps = {
   phaseKey: string;
   userId: string;
   isReady: boolean;
+  // 案内で隠してはいけない間（共有の自分の番）。自動では開かず、開いていれば閉じる。
+  // 「進め方」から自分で開くことはできる。
+  covered?: boolean;
   onReady?: () => void;
   // 「進め方」ボタンの外（中央のステップバー）から開くための操作。
   controllerRef?: Ref<StepGuideController>;
@@ -172,6 +175,7 @@ export function StepOneOnboardingSlide({
   phaseKey,
   userId,
   isReady,
+  covered = false,
   onReady,
   controllerRef,
   alternateTriggerRef,
@@ -199,6 +203,10 @@ export function StepOneOnboardingSlide({
   const closeTimerRef = useRef<number | null>(null);
   const pendingSlideIndexRef = useRef(0);
   const activeVisitRef = useRef<string | null>(null);
+  const coveredRef = useRef(covered);
+  coveredRef.current = covered;
+  // 自分の番と重なって開かなかった案内。番が終わった後に急に開かず、次に共有へ入ったときに開く。
+  const passedVisitRef = useRef<string | null>(null);
   const wasOpenRef = useRef(false);
   // 「進め方」から開ける案内。自動で開くかどうかは getStepGuideSlides で決める。
   const customIdeaMapAxes = useCustomIdeaMapAxes();
@@ -273,6 +281,12 @@ export function StepOneOnboardingSlide({
     }
 
     const storageKey = stepGuideSeenStorageKey(userId, phaseKey);
+    if (coveredRef.current) passedVisitRef.current = storageKey;
+    if (passedVisitRef.current === storageKey) {
+      onReady?.();
+      return;
+    }
+    passedVisitRef.current = null;
     // StrictModeのEffect再実行では、この訪問で開いた案内を閉じない。
     if (activeVisitRef.current === storageKey) return;
     activeVisitRef.current = storageKey;
@@ -288,6 +302,10 @@ export function StepOneOnboardingSlide({
     }
     setOpen(true);
   }, [isReady, autoOpen, phaseKey, userId, onReady]);
+
+  useEffect(() => {
+    if (covered) setOpen(false);
+  }, [covered]);
 
   useEffect(() => {
     if (open) {

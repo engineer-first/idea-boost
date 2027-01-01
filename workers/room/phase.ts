@@ -413,6 +413,7 @@ export function isBoardMutation(message: ClientMessage): boolean {
     case "sharing:start":
     case "sharing:advance":
     case "sharing:reclaim":
+    case "sharing:guide":
     case "timer:start":
     case "timer:pause":
     case "timer:resume":
