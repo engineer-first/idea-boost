@@ -42,7 +42,6 @@ import {
   isPersonalWritingStep,
   isPhaseStep,
   isResultStep,
-  isSharingStep,
   isVotingStep,
   type RoomPhase,
 } from "@/contracts/phase";
@@ -108,7 +107,6 @@ import {
 import { type PendingGrow, savedGrowNoteIds } from "../logic/pending-grows";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import { prdInlineReadable } from "../logic/prd-inline-zoom";
-import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
 import {
   applyBoardBranchServerMessage,
@@ -147,7 +145,12 @@ import { useNearNoteSearch } from "../logic/use-near-note-search";
 import { useOutcomeBoardOpening } from "../logic/use-outcome-board-opening";
 import { useOutcomeBreak } from "../logic/use-outcome-break";
 import { usePendingPositions } from "../logic/use-pending-values";
+import { usePhaseActions } from "../logic/use-phase-actions";
 import { usePresenterFollow } from "../logic/use-presenter-follow";
+import {
+  isPrivateNotesHandoff,
+  usePrivateNotesHandoff,
+} from "../logic/use-private-notes-handoff";
 import { usePublishPresenterView } from "../logic/use-publish-presenter-view";
 import { useRoomBoardInteractions } from "../logic/use-room-board-interactions";
 import { useRoomConnection } from "../logic/use-room-connection";
@@ -266,19 +269,6 @@ function growFailedContent(contents: readonly string[]): string {
   return joined.length > 80 ? `${joined.slice(0, 80)}…` : joined;
 }
 
-function isPrivateNotesWorkspaceHandoff(
-  from: RoomPhase,
-  to: RoomPhase,
-): boolean {
-  return (
-    from.kind === "step" &&
-    to.kind === "step" &&
-    from.phase === to.phase &&
-    isPersonalWritingStep(from) &&
-    isSharingStep(to)
-  );
-}
-
 function getPersonalNoteExamples(
   phase: RoomPhase,
   examples: readonly string[] = HMW_EXAMPLES,
@@ -335,18 +325,12 @@ export function RoomBoard({
     [],
   );
   const completionNavigationStarted = useRef(false);
-  // 自分が「まって！」で止めた工程。準備ができたら自分で押すよう、次へを光らせる。
-  const [heldPhaseRevision, setHeldPhaseRevision] = useState<number | null>(
-    null,
-  );
   const [isNextPhasePending, setIsNextPhasePending] = useState(false);
   // 成果画面の「テキストを保存」「成果をコピー」の文に入れる、決めた次の一歩。
   const [outcomeNextSteps, setOutcomeNextSteps] = useState<readonly NextStep[]>(
     [],
   );
-  const [isPrivateNotesHandoffPending, setIsPrivateNotesHandoffPending] =
-    useState(false);
-  const privateNotesHandoffCleanupRef = useRef<(() => void) | null>(null);
+  const privateNotesHandoff = usePrivateNotesHandoff();
 
   const roomState = useRoomState({ initialMembers, initialPhase });
   // 保存できない・上限・追加や移動の失敗は、直るか閉じるまで盤面の上の帯で出す。
@@ -706,48 +690,6 @@ export function RoomBoard({
     [arrival, boardFailure, dismissBoardFailure],
   );
 
-  function beginPrivateNotesHandoff(): void {
-    privateNotesHandoffCleanupRef.current?.();
-    privateNotesHandoffCleanupRef.current = null;
-    if (
-      typeof document === "undefined" ||
-      typeof document.startViewTransition !== "function" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setIsPrivateNotesHandoffPending(false);
-      return;
-    }
-
-    setIsPrivateNotesHandoffPending(true);
-    let timeoutId: number | undefined;
-    const finish = (): void => {
-      cleanup();
-      setIsPrivateNotesHandoffPending(false);
-    };
-    const onAnimationEnd = (event: AnimationEvent): void => {
-      if (event.pseudoElement === "::view-transition-group(private-notes-area)")
-        finish();
-    };
-    const cleanup = (): void => {
-      document.removeEventListener("animationend", onAnimationEnd, true);
-      document.removeEventListener("animationcancel", onAnimationEnd, true);
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-      if (privateNotesHandoffCleanupRef.current === cleanup)
-        privateNotesHandoffCleanupRef.current = null;
-    };
-    document.addEventListener("animationend", onAnimationEnd, true);
-    document.addEventListener("animationcancel", onAnimationEnd, true);
-    timeoutId = window.setTimeout(finish, 1000);
-    privateNotesHandoffCleanupRef.current = cleanup;
-  }
-
-  useEffect(
-    () => () => {
-      privateNotesHandoffCleanupRef.current?.();
-    },
-    [],
-  );
-
   function handleServerMessage(message: ServerMessage, receivedAt: number) {
     // 状態が届き直したら、前の失敗の帯は外す（押し直せる状態に戻ったため）。
     // 接続が切れて戻した操作の失敗もここで外れ、つなぎ直した盤面そのもので結果を見せる。
@@ -920,9 +862,9 @@ export function RoomBoard({
     noteGroups.applyMessage(message);
     if (
       (message.type === "phase:updated" || message.type === "snapshot") &&
-      isPrivateNotesWorkspaceHandoff(roomState.phase, message.phase)
+      isPrivateNotesHandoff(roomState.phase, message.phase)
     ) {
-      beginPrivateNotesHandoff();
+      privateNotesHandoff.begin();
       startTransition(() => roomState.applyMessage(message, receivedAt));
     } else {
       roomState.applyMessage(message, receivedAt);
@@ -932,28 +874,16 @@ export function RoomBoard({
     sharingReactionMessageRef.current?.applyMessage(message, receivedAt);
   }
 
-  const handleNextPhase = useCallback(() => {
-    if (
-      connectionStatus !== "open" ||
-      memberRemoval.isPending() ||
-      isNextPhasePending
-    )
-      return;
-    setIsNextPhasePending(true);
-    const sent = send({
-      type: "phase:next",
-      expectedPhase: roomState.phase,
-      expectedRevision: roomState.phaseRevision,
-    });
-    if (sent === false) setIsNextPhasePending(false);
-  }, [
+  const phaseActions = usePhaseActions({
+    state: roomState,
+    currentUserId,
     connectionStatus,
-    memberRemoval.isPending,
-    isNextPhasePending,
+    isLeaving,
+    pending: isNextPhasePending,
+    setPending: setIsNextPhasePending,
+    isMemberRemovalPending: memberRemoval.isPending,
     send,
-    roomState.phase,
-    roomState.phaseRevision,
-  ]);
+  });
 
   // 完了した瞬間に、決まったアイデアのカードを見せる。見ている間は盤面を残し、見終えたら
   // 既存の成果詳細画面へ移動する。
@@ -1003,7 +933,7 @@ export function RoomBoard({
         type: "demo:fill",
         expectedPhaseRevision: roomState.phaseRevision,
       });
-    else if (action === "next") handleNextPhase();
+    else if (action === "next") phaseActions.next();
     else send({ type: "outcome:publish" });
   };
   // 1 人で見るデモでは見本が自動で入り、押すのは「次へ」だけにする。
@@ -1033,62 +963,6 @@ export function RoomBoard({
     boardRef: demoBoardRef,
   });
   const demoLeadsNext = showsDemoBar && demoAction !== null;
-
-  // 予告を取り消す。誰が止めたかはサーバーが配らないので、自分で止めたことは手元で覚える。
-  const currentAdvanceNotice = roomState.advanceNotice.notice;
-  const handleHoldAdvanceNotice = useCallback(() => {
-    if (connectionStatus !== "open" || !currentAdvanceNotice) return;
-    const sent = send({
-      type: "phase:hold",
-      noticeId: currentAdvanceNotice.noticeId,
-    });
-    if (sent !== false) {
-      // 「まって！」が押された回数を、今のステップの種類だけで数える。
-      void captureAnalyticsEvent("advance_notice_held", {
-        kind: roomStepKindOf(roomState.phase),
-      });
-    }
-    if (
-      sent !== false &&
-      currentAdvanceNotice.initiatorUserId !== currentUserId
-    )
-      setHeldPhaseRevision(currentAdvanceNotice.phaseRevision);
-  }, [
-    connectionStatus,
-    currentAdvanceNotice,
-    currentUserId,
-    roomState.phase,
-    send,
-  ]);
-
-  const handleRollbackPhase = useCallback(() => {
-    if (
-      !roomState.rollbackTarget ||
-      roomState.outcomePublished ||
-      connectionStatus !== "open" ||
-      memberRemoval.isPending() ||
-      isNextPhasePending ||
-      isLeaving
-    )
-      return;
-    setIsNextPhasePending(true);
-    const sent = send({
-      type: "phase:rollback",
-      expectedPhase: roomState.phase,
-      expectedRevision: roomState.phaseRevision,
-    });
-    if (sent === false) setIsNextPhasePending(false);
-  }, [
-    roomState.rollbackTarget,
-    roomState.outcomePublished,
-    connectionStatus,
-    memberRemoval.isPending,
-    isNextPhasePending,
-    isLeaving,
-    send,
-    roomState.phase,
-    roomState.phaseRevision,
-  ]);
 
   // フリーボードのペン。線は RoomDO から届いてから板に描く。
   const handleAddStroke = useCallback(
@@ -1281,46 +1155,6 @@ export function RoomBoard({
     if (!roomState.decision || roomState.outcomePublished) return;
     send({ type: "decision:clear", noteId: roomState.decision.noteId });
   }, [roomState.decision, roomState.outcomePublished, send]);
-
-  const handleLoopPhase = useCallback(
-    (type: "phase:restart-writing") => {
-      if (memberRemoval.isPending() || isNextPhasePending) return;
-      setIsNextPhasePending(true);
-      send({
-        type,
-        expectedPhase: roomState.phase,
-        expectedRevision: roomState.phaseRevision,
-      });
-    },
-    [
-      memberRemoval.isPending,
-      isNextPhasePending,
-      send,
-      roomState.phase,
-      roomState.phaseRevision,
-    ],
-  );
-
-  // 決選投票は予告の帯を通ってから戻る。予告が届くまで、入口と始めるボタンを押せなくする。
-  const handleRunoff = useCallback(
-    (candidateNoteIds: string[]) => {
-      if (memberRemoval.isPending() || isNextPhasePending) return;
-      setIsNextPhasePending(true);
-      send({
-        type: "phase:runoff",
-        expectedPhase: roomState.phase,
-        expectedRevision: roomState.phaseRevision,
-        candidateNoteIds,
-      });
-    },
-    [
-      memberRemoval.isPending,
-      isNextPhasePending,
-      send,
-      roomState.phase,
-      roomState.phaseRevision,
-    ],
-  );
 
   const handleTimerStart = useCallback(
     (durationMs: number) => send({ type: "timer:start", durationMs }),
@@ -2584,7 +2418,7 @@ export function RoomBoard({
                   />
                 ) : undefined
               }
-              isPrivateNotesHandoffPending={isPrivateNotesHandoffPending}
+              isPrivateNotesHandoffPending={privateNotesHandoff.pending}
               sharingReactionDisplay={<RoomSharingReactionDisplay />}
               reactionControls={renderSharingReactionControls}
               reactionChoices={renderSharingReactionChoices}
@@ -2792,7 +2626,7 @@ export function RoomBoard({
               isAdditionalWriting={roomState.isAdditionalWriting}
               rollbackTarget={roomState.rollbackTarget}
               rollbackRevision={roomState.rollbackRevision}
-              onRollbackPhase={handleRollbackPhase}
+              onRollbackPhase={phaseActions.rollback}
               ideaMapSizeLevel={roomState.ideaMap.sizeLevel}
               ideaMapSizeInitialized={roomState.ideaMap.initialized}
               ideaMapIsDragging={roomState.ideaMap.isDragging}
@@ -2865,8 +2699,8 @@ export function RoomBoard({
               progress={roomState.progress}
               advanceNotice={roomState.advanceNotice}
               advanceNoticeDurationMs={demo ? DEMO_NOTICE_MS : undefined}
-              onHoldAdvanceNotice={handleHoldAdvanceNotice}
-              nextEmphasized={heldPhaseRevision === roomState.phaseRevision}
+              onHoldAdvanceNotice={phaseActions.hold}
+              nextEmphasized={phaseActions.heldByMe}
               isNextPhasePending={isNextPhasePending}
               // ドラッグ表示を適用する前の付箋を使い、共有の確定を待ってから案内する。
               hasNoUnsharedNotes={
@@ -2942,7 +2776,7 @@ export function RoomBoard({
               startPhase={roomState.startPhase}
               onPrivateNoteContentChange={drafts.blur}
               onPrivateNoteDelete={notes.deleteNote}
-              onNextPhase={handleNextPhase}
+              onNextPhase={phaseActions.next}
               onTimerStart={handleTimerStart}
               onTimerPause={handleTimerPause}
               onTimerResume={handleTimerResume}
@@ -2987,8 +2821,8 @@ export function RoomBoard({
               onNoteDecide={handleNoteDecide}
               onDecisionClear={handleDecisionClear}
               onPublishOutcome={() => send({ type: "outcome:publish" })}
-              onRestartWriting={() => handleLoopPhase("phase:restart-writing")}
-              onRunoff={handleRunoff}
+              onRestartWriting={phaseActions.restartWriting}
+              onRunoff={phaseActions.runoff}
               onLeave={leaveAgain}
               leaveFailure={leaveFailureNotice}
               isLeaving={isLeaving}
