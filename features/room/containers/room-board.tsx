@@ -40,7 +40,6 @@ import { isPhaseStep, type RoomPhase } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
 import {
-  useAiConnect,
   useAiConnectListenRoom,
   useAiConnectRefreshOn,
 } from "@/features/ai-connect";
@@ -130,10 +129,10 @@ import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
+import { useTimerActions } from "../logic/use-timer-actions";
 import { useTouchScreens } from "../logic/use-touch-screens";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
 import { useWordSwaps } from "../logic/use-word-swaps";
-import { AiAssistThread } from "../molecules/ai-assist-thread";
 import { BoardAreaStart } from "../molecules/board-area-start";
 import { BoardHomeContext } from "../molecules/board-home-link";
 import {
@@ -144,15 +143,11 @@ import { DecisionCelebration } from "../molecules/decision-celebration";
 import { DemoAgainBar } from "../molecules/demo-again-bar";
 import { DemoBar } from "../molecules/demo-bar";
 import { DemoBoardFrame } from "../molecules/demo-board-frame";
-import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
-import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
-import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
 import { PrdCardTool } from "../molecules/prd-card-tool";
 import { StepGuideAutoOpenContext } from "../molecules/skipped-steps-context";
 import { SoloDemoTryBar } from "../molecules/solo-demo-try-bar";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
-import { StitchPromptPanel } from "../molecules/stitch-prompt-panel";
 import { StitchPromptTool } from "../molecules/stitch-prompt-tool";
 import { BoardMinimap } from "../organisms/board-minimap";
 import { RoomBoardView } from "../templates/room-board-view";
@@ -168,6 +163,7 @@ import {
   RoomSharingReactions,
   type SharingReactionMessageHandler,
 } from "./room-sharing-reactions";
+import { StitchPromptSide } from "./stitch-prompt-side";
 import {
   type BoardAsk,
   type BoardAskCardKey,
@@ -180,6 +176,7 @@ import {
   useContinuationGraph,
 } from "./use-continuation-graph";
 import { useContinuationOutcome } from "./use-continuation-outcome";
+import { useFreePresentationParts } from "./use-free-presentation-parts";
 
 const renderSharingReactionControls = (disabled: boolean) => (
   <RoomSharingReactionControls disabled={disabled} />
@@ -260,7 +257,6 @@ export function RoomBoard({
     key: string,
     values?: Record<string, string | number>,
   ) => string;
-  const tFreePresentation = useTranslations("app.freePresentation");
   const tAiAssist = useTranslations("app.aiAssist");
   const completionNavigationStarted = useRef(false);
   const [isNextPhasePending, setIsNextPhasePending] = useState(false);
@@ -361,7 +357,6 @@ export function RoomBoard({
   // カードの答えと、画面案の選んだ部品の直しの依頼（ADR 0075）。
   const cardRequests = useCardRequests({ send });
   const reloadGraphRef = useRef<() => void>(() => {});
-  const aiConnect = useAiConnect();
   useAiConnectListenRoom(
     aiRequests.available
       ? (roomState.continuation?.originRoomId ?? null)
@@ -848,30 +843,7 @@ export function RoomBoard({
     send({ type: "decision:clear", noteId: roomState.decision.noteId });
   }, [roomState.decision, roomState.outcomePublished, send]);
 
-  const handleTimerStart = useCallback(
-    (durationMs: number) => send({ type: "timer:start", durationMs }),
-    [send],
-  );
-  const handleTimerPause = useCallback(
-    () => send({ type: "timer:pause" }),
-    [send],
-  );
-  const handleTimerResume = useCallback(
-    () => send({ type: "timer:resume" }),
-    [send],
-  );
-  const handleTimerExtend = useCallback(
-    () => send({ type: "timer:extend" }),
-    [send],
-  );
-  const handleTimerStop = useCallback(
-    () => send({ type: "timer:stop" }),
-    [send],
-  );
-  const handleTimerReset = useCallback(
-    () => send({ type: "timer:reset" }),
-    [send],
-  );
+  const timerActions = useTimerActions(send);
   const handleIdeaMapResize = useCallback(
     (sizeLevel: number) => send({ type: "idea-map:resize", sizeLevel }),
     [send],
@@ -1320,10 +1292,9 @@ export function RoomBoard({
   );
   // 投資の結果（ADR 0049）。次の発表を始めるまで、右上と画面の札から見返せる。
   const investmentResult = freePresentation.investment.result;
-  const shownInvestmentResult = freeBoardPhase ? investmentResult : null;
   const imageInvestmentTotals = useMemo(
-    () => investmentTotalsByImage(shownInvestmentResult),
-    [shownInvestmentResult],
+    () => investmentTotalsByImage(freeBoardPhase ? investmentResult : null),
+    [freeBoardPhase, investmentResult],
   );
   const imageCards = useBoardImageCards({
     roomId,
@@ -1342,18 +1313,19 @@ export function RoomBoard({
     keepSelectionOnModifier: continuationOrigin !== null,
     investmentTotals: imageInvestmentTotals,
   });
-  const investCase = freeBoardPhase ? freePresentation.investCase : null;
-  const investCaseMember = investCase
-    ? roomState.members.find(
-        (member) => member.userId === investCase.presenter.userId,
-      )
-    : undefined;
+  const presentationParts = useFreePresentationParts({
+    enabled: freeBoardPhase,
+    freePresentation,
+    currentUserId,
+    members: roomState.members,
+    connectedUserIds: roomState.progress.connectedUserIds,
+    connected: connectionStatus === "open",
+  });
   // 続きのキャンバスの PRD の札（ADR 0052）。中身は元の成果の PRD で、ここは位置だけを持つ。
   const prdOrigin = freeBoardPhase
     ? (roomState.continuation?.originRoomId ?? null)
     : null;
   usePreloadContinuationPrd(prdOrigin !== null && !prdCard);
-  const stitchAiPending = aiRequests.pending("stitch-prompt") !== null;
   // 続きのキャンバスの右下の地図。区画は中の物の広がりから決め、物が動けば付いていく。
   const boardMapAreas = useMemo(
     () =>
@@ -1752,62 +1724,7 @@ export function RoomBoard({
               reactionChoices={renderSharingReactionChoices}
               loginReturnHref={`/rooms/${roomId}`}
               boardImages={imageBoard}
-              freePresentation={
-                freeBoardPhase
-                  ? {
-                      presenting: freePresentation.presentation !== null,
-                      investing: freePresentation.investing,
-                      onStart: freePresentation.start,
-                      onStop: freePresentation.stop,
-                    }
-                  : undefined
-              }
-              freePresentationStatus={
-                freeBoardPhase && freePresentation.presentation ? (
-                  <FreePresentationStatus
-                    presentation={freePresentation.presentation}
-                    currentUserId={currentUserId}
-                    members={roomState.members}
-                    connectedUserIds={roomState.progress.connectedUserIds}
-                    disabled={connectionStatus !== "open"}
-                    onAdvance={freePresentation.advance}
-                    onMove={freePresentation.move}
-                    onStop={freePresentation.stop}
-                    investment={
-                      freePresentation.presentation.invest
-                        ? {
-                            mine: freePresentation.investment.mine,
-                            totals:
-                              investmentResult?.presentationId ===
-                              freePresentation.presentation.id
-                                ? investmentResult.totals
-                                : null,
-                            onClose: freePresentation.closeInvestment,
-                          }
-                        : undefined
-                    }
-                  />
-                ) : shownInvestmentResult ? (
-                  <FreeInvestmentResultPanel
-                    result={shownInvestmentResult}
-                    members={roomState.members}
-                  />
-                ) : undefined
-              }
-              freeInvestmentControl={
-                investCase ? (
-                  <FreeInvestmentStepper
-                    investCase={investCase}
-                    name={
-                      investCaseMember?.name ||
-                      investCase.presenter.name ||
-                      tFreePresentation("formerMember")
-                    }
-                    disabled={connectionStatus !== "open"}
-                    onChange={freePresentation.invest}
-                  />
-                ) : undefined
-              }
+              {...presentationParts}
               sidePanel={
                 freeBoardPhase &&
                 !stitchPrompt.open &&
@@ -1817,48 +1734,10 @@ export function RoomBoard({
                 prdSideAvailable ? (
                   <div ref={prd.setSideHost} />
                 ) : freeBoardPhase && stitchPrompt.open ? (
-                  <StitchPromptPanel
-                    text={stitchPrompt.text}
-                    openBlanks={stitchPrompt.openBlanks}
-                    examples={stitchPrompt.examples}
-                    requesting={stitchPrompt.requesting}
-                    disabled={connectionStatus !== "open"}
-                    copied={stitchPrompt.copied}
-                    copyFailed={stitchPrompt.copyFailed}
-                    openBlocked={stitchPrompt.openBlocked}
-                    onTextChange={stitchPrompt.setText}
-                    onSaveNow={stitchPrompt.saveNow}
-                    onRequestExamples={stitchPrompt.requestExamples}
-                    onFillBlank={stitchPrompt.fillBlank}
-                    onCopyAndOpen={stitchPrompt.copyAndOpen}
-                    onClose={() => stitchPrompt.setOpen(false)}
-                    editorLocked={stitchAiPending}
-                    assist={
-                      aiRequests.available ? (
-                        <AiAssistThread
-                          listening={aiRequests.listening}
-                          requests={aiRequests.requests.filter(
-                            (request) => request.kind === "stitch-prompt",
-                          )}
-                          disabled={connectionStatus !== "open"}
-                          onSend={(message) => {
-                            stitchPrompt.saveNow();
-                            return aiRequests.ask({
-                              kind: "stitch-prompt",
-                              message,
-                              draft: stitchPrompt.text,
-                            });
-                          }}
-                          onCancel={aiRequests.cancel}
-                          onUndo={(request) => {
-                            if (request.kind !== "stitch-prompt") return;
-                            stitchPrompt.setText(request.before);
-                            stitchPrompt.saveNow();
-                          }}
-                          onConnect={() => aiConnect?.open("free-board")}
-                        />
-                      ) : undefined
-                    }
+                  <StitchPromptSide
+                    stitchPrompt={stitchPrompt}
+                    aiRequests={aiRequests}
+                    connected={connectionStatus === "open"}
                   />
                 ) : undefined
               }
@@ -2099,12 +1978,7 @@ export function RoomBoard({
               onPrivateNoteContentChange={drafts.blur}
               onPrivateNoteDelete={notes.deleteNote}
               onNextPhase={phaseActions.next}
-              onTimerStart={handleTimerStart}
-              onTimerPause={handleTimerPause}
-              onTimerResume={handleTimerResume}
-              onTimerExtend={handleTimerExtend}
-              onTimerStop={handleTimerStop}
-              onTimerReset={handleTimerReset}
+              {...timerActions}
               onNoteContentChange={
                 freeBoardEditing ? freeRewrite.commit : drafts.blur
               }
