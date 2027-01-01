@@ -380,6 +380,23 @@
       }
     }
   },
+  "wordSwap": {
+    "name": "Swap a word",
+    "pick": "Tap a word that catches your eye",
+    "kinds": { "when": "When", "who": "Who", "what": "What" },
+    "asks": {
+      "when": "What would the question be at this time?",
+      "who": "What if it were this person's question?",
+      "what": "What would the question be if this were the trouble?"
+    },
+    "cue": "Tap the same word to swap it again.",
+    "placeholder": "How might we",
+    "swap": "Swap {kind}: \"{word}\"",
+    "reset": "Original sentence",
+    "loading": "Thinking",
+    "failed": "Couldn't come up with words",
+    "retry": "Try again"
+  },
   "boardHeader": {
     "votingComplete": "Voting complete",
     "leaving": "Leaving…",

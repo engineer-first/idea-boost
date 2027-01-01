@@ -3,7 +3,7 @@
 // まだ出ていない機能は status: "planned" にし、出たらここを書き換える。
 
 /** このページを最後に見直した日。本文の「更新日」とサイトマップの更新日に使う。 */
-export const SECURITY_UPDATED_AT = "2026-12-31";
+export const SECURITY_UPDATED_AT = "2027-01-01";
 
 export type Source = { id: string; label: string; url: string };
 
@@ -108,6 +108,12 @@ export const AI_USES: readonly {
     when: "参加者が1人のルームで、個人で書くステップの付箋を3枚書いたとき",
     sends:
       "共有する前の付箋も含めて、本人がそのフェーズで書いた付箋の本文と、ルームのテーマ、先に決めた課題・問いを送り、書く物を引き出す聞き方を3つ作ります。ボタンを押さなくても、ステップごとに1回送ります。",
+  },
+  {
+    source: "workers/room/word-swaps.ts",
+    when: "問いを書くステップで、参加者が「言葉をつまむ」を開いたとき",
+    sends:
+      "決めた課題の文を送り、文の中の「いつ・だれ・何」を入れ替える言葉を作ります（失敗したときのやり直しを含めて、ルームで12回まで）。同じ課題では、できた言葉を使い回して送り直しません。",
   },
   {
     source: "workers/room/recipe-consult.ts",

@@ -113,6 +113,7 @@ import {
   TouchWritingSchema,
   TouchWritingsSchema,
 } from "./touch-screen-ops";
+import { WordSwapPartsSchema } from "./word-swaps";
 import {
   WRITING_INTERVIEW_ROOM_LIMIT,
   WritingInterviewSchema,
@@ -1101,6 +1102,11 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     requestId: z.guid(),
     query: z.string().trim().min(1).max(NEAR_NOTE_QUERY_MAX_LENGTH),
   }),
+  // 2-1 で「言葉をつまむ」を開いた。課題の文は RoomDO が決定から読むので、画面からは何も送らない。
+  z.strictObject({
+    type: z.literal("word-swaps:open"),
+    requestId: z.guid(),
+  }),
   // 本流の整理のステップで、選んだ付箋を人の手でグループにする（ほかの付箋と混ざらない所へ寄せて並べる）、
   // またはそのグループを解く（グループの付箋を離して並べる）。グループは近さで決まるので、
   // 位置は RoomDO が決めて移動として記録し、「移動を元に戻す」で戻せる。
@@ -1782,6 +1788,21 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     requestId: z.guid(),
     noteIds: z.array(z.guid()).max(NEAR_NOTES_MAX),
   }),
+  // 「言葉をつまむ」の言葉。頼んだ接続だけに送る。retryable は、もう一度頼めるか。
+  z.discriminatedUnion("status", [
+    z.strictObject({
+      type: z.literal("word-swaps:result"),
+      requestId: z.guid(),
+      status: z.literal("ready"),
+      parts: WordSwapPartsSchema,
+    }),
+    z.strictObject({
+      type: z.literal("word-swaps:result"),
+      requestId: z.guid(),
+      status: z.literal("failed"),
+      retryable: z.boolean(),
+    }),
+  ]),
   // 分類内容が不可視でも、共有の競合検査版は現在memberへ同期する。
   z.strictObject({
     type: z.literal("group:revision"),

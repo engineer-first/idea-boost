@@ -194,6 +194,7 @@ import {
   SkippedStepsProvider,
   StartPhaseProvider,
 } from "../molecules/skipped-steps-context";
+import { WordSwapAid, type WordSwaps } from "../molecules/word-swap-aid";
 import { WritingInterviewCards } from "../molecules/writing-interview-cards";
 import { BoardHelpPanel } from "../organisms/board-help-panel";
 import {
@@ -410,6 +411,8 @@ export type RoomBoardViewProps = {
   aiSeatCount?: number;
   // 出たインタビュー（ADR 0056）。今の個人で書くステップの分だけ盤面の横に出す。
   writingInterviews?: readonly WritingInterview[];
+  /** 2-1 の「言葉をつまむ」。決めた課題が無い・AI を使わない環境では渡さない。 */
+  wordSwaps?: WordSwaps;
   loginReturnHref?: string;
   currentUserId: string;
   // 全票を使い切ったメンバーの userId。投票先は含まない。
@@ -655,6 +658,7 @@ export function RoomBoardView({
   members,
   aiSeatCount = 0,
   writingInterviews = [],
+  wordSwaps,
   loginReturnHref,
   currentUserId,
   completedVoterIds = [],
@@ -4034,10 +4038,19 @@ export function RoomBoardView({
                   isAdditionalWriting={isAdditionalWriting}
                   exampleNotes={exampleNotes}
                   privateNotesWorkspaceAside={
-                    isProblemWriting || currentWritingInterview ? (
+                    isProblemWriting ||
+                    (isHmwWriting && wordSwaps) ||
+                    currentWritingInterview ? (
                       <div className="flex flex-col gap-3">
                         {isProblemWriting ? (
                           <DayReviewAid draft={writingAidDraft} />
+                        ) : null}
+                        {isHmwWriting && wordSwaps ? (
+                          <WordSwapAid
+                            key={wordSwaps.problem}
+                            swaps={wordSwaps}
+                            draft={writingAidDraft}
+                          />
                         ) : null}
                         {currentWritingInterview ? (
                           <WritingInterviewCards

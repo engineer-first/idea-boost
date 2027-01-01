@@ -359,6 +359,23 @@
       "gaveUp": { "name": "あきらめた", "ask": "{scene}、何をあきらめた？" }
     }
   },
+  "wordSwap": {
+    "name": "言葉をつまむ",
+    "pick": "気になる言葉を押す",
+    "kinds": { "when": "いつ", "who": "だれ", "what": "何" },
+    "asks": {
+      "when": "この時なら、どんな問いになる？",
+      "who": "この人の問いにすると？",
+      "what": "困る所がここなら、どんな問いになる？"
+    },
+    "cue": "同じ言葉を押すと、また替わる。",
+    "placeholder": "どうすれば、",
+    "swap": "{kind}「{word}」を入れ替える",
+    "reset": "元の文",
+    "loading": "考えています",
+    "failed": "言葉を出せませんでした",
+    "retry": "もう一度"
+  },
   "boardHeader": {
     "votingComplete": "投票完了",
     "leaving": "退出中…",

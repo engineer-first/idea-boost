@@ -171,6 +171,7 @@ import { useStitchPrompt } from "../logic/use-stitch-prompt";
 import { useTouchScreens } from "../logic/use-touch-screens";
 import { useTrailGather } from "../logic/use-trail-gather";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
+import { useWordSwaps } from "../logic/use-word-swaps";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
 import {
   BoardAreaStart,
@@ -713,6 +714,13 @@ export function RoomBoard({
   }, [phaseKey, holdPresenterView]);
 
   const nearNoteSearch = useNearNoteSearch({ send: sendRaw });
+  const wordSwapProblem =
+    roomState.phase.kind === "step" && roomState.phase.phase === 2
+      ? roomState.carryovers
+          .find((carryover) => carryover.phase === 1)
+          ?.content.trim() || null
+      : null;
+  const wordSwaps = useWordSwaps({ problem: wordSwapProblem, send: sendRaw });
 
   const shouldFollowPresenterView = presenterFollow.follows;
   // スマホ縦の 2 軸マップの共有は、発表者の視点の代わりに出た付箋へ寄る（案 B）。
@@ -938,6 +946,7 @@ export function RoomBoard({
     mindMapHistory.applyMessage(message);
     if (boardFeatures.applyMessage(message)) return;
     if (nearNoteSearch.applyMessage(message)) return;
+    if (wordSwaps.applyMessage(message)) return;
     autoGrouping.applyMessage(message);
     // フリーボードで自分が寄せてグループにした付箋が届いたら、見える所へ視点を動かす（下の effect）。
     if (message.type === "note:move:result") {
@@ -3400,6 +3409,15 @@ export function RoomBoard({
               members={roomState.members}
               aiSeatCount={roomState.aiSeats.length}
               writingInterviews={roomState.writingInterviews}
+              wordSwaps={
+                aiFeatures && wordSwapProblem !== null
+                  ? {
+                      problem: wordSwapProblem,
+                      state: wordSwaps.state,
+                      onOpen: wordSwaps.open,
+                    }
+                  : undefined
+              }
               currentUserId={currentUserId}
               completedVoterIds={roomState.completedVoterIds}
               progress={roomState.progress}

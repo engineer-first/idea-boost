@@ -341,6 +341,11 @@ import {
 } from "./touch-screens";
 import { listCompletedVoterIds } from "./votes";
 import {
+  generateWordSwaps,
+  WordSwapService,
+  wordSwapHandlers,
+} from "./word-swaps";
+import {
   generateWritingInterview,
   WritingInterviewService,
 } from "./writing-interview";
@@ -398,6 +403,7 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...groupHandlers,
   ...autoGroupingHandlers,
   ...nearNoteSearchHandlers,
+  ...wordSwapHandlers,
   ...groupArrangeHandlers,
   ...demoNoteHandlers,
   ...demoRoomHandlers,
@@ -499,6 +505,7 @@ export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
   private readonly autoGrouping: AutoGroupingService;
   private readonly nearNoteSearch: NearNoteSearchService;
+  private readonly wordSwaps: WordSwapService;
   private readonly recipeConsult: RecipeConsultService;
   private readonly stitchPrompt: StitchPromptService;
   private readonly writingInterviews: WritingInterviewService;
@@ -585,6 +592,14 @@ export class RoomDO extends DurableObject {
       // AI_FEATURES=disabled の環境では付箋の本文も探した言葉も AI に渡さない。
       generate: settings.aiFeatures
         ? (request) => generateNearNotes(ai(), request)
+        : null,
+      waitUntil: (promise) => this.ctx.waitUntil(promise),
+    });
+    this.wordSwaps = new WordSwapService({
+      sql: this.sql,
+      // AI_FEATURES=disabled の環境では課題の文を AI に渡さない。
+      generate: settings.aiFeatures
+        ? (sentence) => generateWordSwaps(ai(), sentence)
         : null,
       waitUntil: (promise) => this.ctx.waitUntil(promise),
     });
@@ -1586,6 +1601,7 @@ export class RoomDO extends DurableObject {
         "perspective_questions",
         "auto_groupings",
         "near_note_searches",
+        "word_swaps",
         "ai_requests",
         "ai_listeners",
         "board_strokes",
@@ -3313,6 +3329,7 @@ export class RoomDO extends DurableObject {
       broadcaster: this.broadcaster,
       autoGrouping: this.autoGrouping,
       nearNoteSearch: this.nearNoteSearch,
+      wordSwaps: this.wordSwaps,
       recipeConsult: this.recipeConsult,
       stitchPrompt: this.stitchPrompt,
       aiRequests: this.aiRequests,
