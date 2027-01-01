@@ -206,6 +206,8 @@ const unavailable = () =>
 const lost = async (): Promise<Response> => {
   throw new DOMException("timeout", "TimeoutError");
 };
+const rejected = (reason: string) =>
+  Response.json({ kind: "rejected", reason, error: "断り" }, { status: 409 });
 // 中身の形が崩れた応答も、確かめられなかった扱いにする。
 const broken = () => new Response("<html>", { status: 200 });
 
@@ -225,15 +227,12 @@ it.each([
       path.startsWith("/api/completed-rooms/") ? respond() : answer?.(path),
     );
     const { unmount } = render(
-      await RoomPage({
-        params: Promise.resolve({ id }),
-        searchParams: Promise.resolve({ entry: "ticket" }),
-      }),
+      await RoomPage({ params: Promise.resolve({ id }) }),
     );
     expect(mocks.redirect).not.toHaveBeenCalled();
     expect(screen.getByTestId("room-unconfirmed")).toHaveAttribute(
       "data-retry-href",
-      `/rooms/${id}?entry=ticket`,
+      `/rooms/${id}`,
     );
     // 完了したかが分からない間は、盤面も招待情報も接続も出さない。
     expect(screen.queryByText("通常のボード")).not.toBeInTheDocument();
@@ -245,6 +244,20 @@ it.each([
     expect(screen.getByText("通常のボード")).toBeInTheDocument();
   },
 );
+
+it("確かめられないときの読み直し先は、入室の控えを残す", async () => {
+  mocks.api.mockImplementation(async () => unavailable());
+  render(
+    await RoomPage({
+      params: Promise.resolve({ id }),
+      searchParams: Promise.resolve({ entry: "ticket" }),
+    }),
+  );
+  expect(screen.getByTestId("room-unconfirmed")).toHaveAttribute(
+    "data-retry-href",
+    `/rooms/${id}?entry=ticket`,
+  );
+});
 
 it("管理者が消した成果の410は、消した日時を出す成果の画面へ進む", async () => {
   mocks.api.mockImplementation(async (path: string) =>
@@ -266,7 +279,7 @@ it("管理者が消した成果の410は、消した日時を出す成果の画�
 });
 
 it.each([401, 403])(
-  "完了の確認が%iで断られたら、ルームの結果を使わず開けない画面にする",
+  "完了の確認が%iで断られたら、ルームの結果を使わず本人確認の案内がある成果の画面へ進む",
   async (status) => {
     const answer = mocks.api.getMockImplementation();
     mocks.api.mockImplementation(async (path: string) =>
@@ -275,9 +288,9 @@ it.each([401, 403])(
         : answer?.(path),
     );
     await expect(RoomPage({ params: Promise.resolve({ id }) })).rejects.toThrow(
-      "404",
+      "redirect",
     );
-    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(mocks.redirect).toHaveBeenCalledWith(`/completed-rooms/${id}`);
   },
 );
 
@@ -301,18 +314,9 @@ describe.each(["board", "start"])("%sのルームの問い合わせ", (kind) => 
     { failure: "500", respond: () => new Response(null, { status: 500 }) },
     { failure: "読めない本文", respond: broken },
     // 在籍は確かめたが、参加先の記録を今は読めないとき（workers/account/）。
-    {
-      failure: "参加状況を確かめられない409",
-      respond: () =>
-        Response.json(
-          {
-            kind: "rejected",
-            reason: "participation_unavailable",
-            error: "参加状況を確認できません。もう一度お試しください。",
-          },
-          { status: 409 },
-        ),
-    },
+    ...["participation_unavailable", "destination_unavailable", "busy"].map(
+      (reason) => ({ failure: reason, respond: () => rejected(reason) }),
+    ),
   ])(
     "確かめられなければ（$failure）、無いルームと案内せず読み直せる画面にする",
     async ({ respond }) => {
@@ -326,6 +330,10 @@ describe.each(["board", "start"])("%sのルームの問い合わせ", (kind) => 
       expect(screen.queryByTestId("lobby")).not.toBeInTheDocument();
     },
   );
+  it("移動先が終わっていると断られたら、今までどおり開けない画面にする", async () => {
+    answerRoom(() => rejected("destination_closed"));
+    await expect(open()).rejects.toThrow("404");
+  });
   it.each([401, 403, 404])(
     "%iなら、今までどおり開けない画面にする",
     async (status) => {

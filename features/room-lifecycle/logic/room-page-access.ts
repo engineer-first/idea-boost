@@ -8,6 +8,15 @@ import { participationSwitchProps } from "./participation-switch-props";
 // 「完了した」「見られない」と「今は確かめられない」（時間切れ・5xx・読めない本文）を分ける。
 // 確かめられないだけなのを終わった・権限が無いと読むと、進行中のルームへ戻れなくなる。
 
+// 画面では読み直しだけを案内するので、つながらなかった理由はサーバーのログに残す。
+function reportUnreachable(cause: unknown): null {
+  console.warn(
+    "ルームの問い合わせがつながりませんでした:",
+    cause instanceof Error ? cause.name : "unknown",
+  );
+  return null;
+}
+
 /** 完了した成果（GET /api/completed-rooms/:id）の返事。completed には、管理者が消した知らせも含む（成果の画面が日時を出す）。 */
 export type RoomCompletion =
   "completed" | "not-completed" | "denied" | "unconfirmed";
@@ -15,7 +24,7 @@ export type RoomCompletion =
 export async function readRoomCompletion(
   request: Promise<Response>,
 ): Promise<RoomCompletion> {
-  const response = await request.catch(() => null);
+  const response = await request.catch(reportUnreachable);
   if (!response) return "unconfirmed";
   if (response.ok) return "completed";
   if (response.status === 404) return "not-completed";
@@ -47,7 +56,7 @@ export type RoomPageAccess =
 export async function readRoomPageAccess(
   request: Promise<Response>,
 ): Promise<RoomPageAccess> {
-  const response = await request.catch(() => null);
+  const response = await request.catch(reportUnreachable);
   if (!response) return { kind: "unconfirmed" };
   if ([401, 403, 404].includes(response.status)) return { kind: "missing" };
   const recovery = await readParticipationRecovery(response);
@@ -56,7 +65,7 @@ export async function readRoomPageAccess(
       kind: "switching",
       switchProps: participationSwitchProps(recovery.confirmation),
     };
-  if (recovery?.kind === "pending" || (recovery && recovery.failure))
+  if (recovery?.kind === "pending" || recovery?.failure)
     return {
       kind: "switching",
       switchProps: participationSwitchProps(recovery),

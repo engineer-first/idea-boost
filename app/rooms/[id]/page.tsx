@@ -83,8 +83,9 @@ export default async function RoomPage({
   const completion = await readRoomCompletion(
     apiFetch(`/api/completed-rooms/${id}`, { cache: "no-store" }),
   );
-  if (completion === "completed") redirect(`/completed-rooms/${id}`);
-  if (completion === "denied") notFound();
+  // 本人と認められない（401・403）ときの案内は、成果の画面が持つ。
+  if (completion === "completed" || completion === "denied")
+    redirect(`/completed-rooms/${id}`);
   // 確かめられないだけで成果へ送ると、回復した後は「閲覧できる本人ではない」と出てルームへ戻れない。
   // 完了したかが分からない間は、ルームの結果が届いていても作業用の本文や招待情報を出さない。
   if (completion === "unconfirmed")
