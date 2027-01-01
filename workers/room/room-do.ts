@@ -33,10 +33,7 @@ import {
   ROOM_CREATION_NAME_MAX,
   ROOM_CREATION_WINDOW_MS,
 } from "../../contracts/room-creation";
-import {
-  PARTICIPATION_RESERVATION_MS,
-  type ParticipationSource,
-} from "../../contracts/room-participation";
+import type { ParticipationSource } from "../../contracts/room-participation";
 import { SessionExpiresAtSchema } from "../../contracts/session";
 import { meteredAi } from "../ai-usage";
 import { namedDurableObject } from "../lib/durable-object-location";
@@ -59,6 +56,11 @@ import {
   generateReflection,
   OutcomeReflectionStorage,
 } from "./outcome-reflection";
+import {
+  type LeaveForParticipationResult,
+  type ParticipationAcceptance,
+  ParticipationReservations,
+} from "./participation-reservations";
 import { readPrdBoardMaterials } from "./prd-board-materials";
 import {
   markDeletionRequested,
@@ -160,7 +162,6 @@ import {
   continuationExpiresAt,
   continuationRoomOf,
   isContinuationRoom,
-  mayEnterContinuation,
   readContinuation,
   takeOverContinuation,
   writeContinuation,
@@ -205,12 +206,7 @@ import {
 } from "./move-operations";
 import { generateNearNotes, NearNoteSearchService } from "./near-note-search";
 import { broadcastNoteUpdated, findNote } from "./notes";
-import {
-  getPendingPhaseTransition,
-  getPhase,
-  getPhaseRevision,
-  savePhase,
-} from "./phase-store";
+import { getPhase, getPhaseRevision, savePhase } from "./phase-store";
 import {
   broadcastProgress,
   getProgressState,
@@ -278,6 +274,7 @@ export class RoomDO extends DurableObject {
   private readonly completed: CompletedRoomStorage;
   private readonly participation: ParticipationCheck;
   private readonly upkeep: RoomUpkeep;
+  private readonly reservations: ParticipationReservations;
   // 外部I/Oで受信順が逆転しないよう接続ごとに処理を連ねる。
   // 未完了のイベントだけを保持し、共有状態・移動結果は従来どおりSQLが持つ。
   private readonly socketMessages = new WeakMap<WebSocket, Promise<void>>();
@@ -299,6 +296,15 @@ export class RoomDO extends DurableObject {
       },
     );
     this.participation = new ParticipationCheck(this.sql, () => this.env);
+    this.reservations = new ParticipationReservations({
+      storage: ctx.storage,
+      broadcaster: this.broadcaster,
+      isJoinable: () => this.isJoinable(),
+      isMember: (userId) => this.isMember(userId),
+      leaveMember: (userId, beforeRemove) =>
+        this.leaveMember(userId, "retain", beforeRemove),
+      flushLeave: () => this.flushLeave(),
+    });
     const settings = readDeploymentSettings(env);
     this.history = new ProgressHistoryStorage(
       ctx,
@@ -726,104 +732,27 @@ export class RoomDO extends DurableObject {
       .toArray()[0];
     return String(identity?.room_name || `ルーム ${inviteCode}`);
   }
+  // 参加の予約と確定（participation-reservations.ts）。AccountDO が、本人の在籍を別のルームへ
+  // 移す手順の中で呼ぶ。
   participationPreview(
     userId: string,
     roomId: string,
     inviteCode: string,
     _creatorSeed: string,
   ): ParticipationSource | null {
-    if (!this.isMember(userId) || isRoomClosed(this.sql)) return null;
-    const identity = this.sql
-      .exec("SELECT room_name FROM shared_outcome_identity WHERE id=1")
-      .toArray()[0];
-    return {
-      roomId,
-      inviteCode,
-      name: String(identity?.room_name || `ルーム ${inviteCode}`),
-      action: "leave",
-    };
+    return this.reservations.preview(userId, roomId, inviteCode);
   }
 
-  canAcceptParticipation(
-    userId: string,
-  ): "ok" | "room-full" | "room-closed" | "room-locked" {
-    if (!this.isJoinable()) return "room-closed";
-    if (isMember(this.sql, userId)) return "ok";
-    // 続きのルームは、元の成果を見返せる人だけが入れる（招待コードでも同じ、ADR 0044）。
-    if (!mayEnterContinuation(this.sql, userId)) return "room-locked";
-    // 締め切り後は、在籍していない人（退出した人を含む）を新しく入れない。
-    if (isEntryLocked(this.sql)) return "room-locked";
-    const assigned = this.sql
-      .exec("SELECT 1 FROM member_color_assignments WHERE user_id=?", userId)
-      .toArray().length;
-    return assigned ||
-      Number(
-        this.sql
-          .exec("SELECT COUNT(*) AS n FROM member_color_assignments")
-          .one().n,
-      ) < 20
-      ? "ok"
-      : "room-full";
+  canAcceptParticipation(userId: string): ParticipationAcceptance {
+    return this.reservations.canAccept(userId);
   }
 
   reserveParticipation(
     userId: string,
     operationId: string,
     generation: number,
-  ): "ok" | "room-full" | "room-closed" | "room-locked" | "stale" {
-    return this.ctx.storage.transactionSync(() => {
-      this.sql.exec(
-        "DELETE FROM room_participation_reservations WHERE expires_at<=?",
-        Date.now(),
-      );
-      const fence = this.sql
-        .exec(
-          "SELECT generation,operation_id FROM room_participation_fences WHERE user_id=?",
-          userId,
-        )
-        .toArray()[0];
-      if (
-        fence &&
-        (Number(fence.generation) > generation ||
-          (Number(fence.generation) === generation &&
-            fence.operation_id !== operationId))
-      )
-        return "stale";
-      const accepted = this.canAcceptParticipation(userId);
-      if (accepted !== "ok") return accepted;
-      const ownsColor = this.sql
-        .exec("SELECT 1 FROM member_color_assignments WHERE user_id=?", userId)
-        .toArray().length;
-      const occupied =
-        Number(
-          this.sql
-            .exec("SELECT COUNT(*) AS n FROM member_color_assignments")
-            .one().n,
-        ) +
-        Number(
-          this.sql
-            .exec(
-              "SELECT COUNT(*) AS n FROM room_participation_reservations r WHERE user_id<>? AND NOT EXISTS(SELECT 1 FROM member_color_assignments c WHERE c.user_id=r.user_id)",
-              userId,
-            )
-            .one().n,
-        );
-      if (!ownsColor && occupied >= 20) return "room-full";
-      this.sql.exec(
-        "INSERT INTO room_participation_reservations(user_id,operation_id,generation,expires_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET operation_id=excluded.operation_id,generation=excluded.generation,expires_at=excluded.expires_at",
-        userId,
-        operationId,
-        generation,
-        Date.now() + PARTICIPATION_RESERVATION_MS,
-      );
-      this.sql.exec(
-        "INSERT INTO room_participation_fences(user_id,generation,operation_id) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET generation=excluded.generation,operation_id=excluded.operation_id,joined=0 WHERE generation<excluded.generation",
-        userId,
-        generation,
-        operationId,
-      );
-      return "ok";
-    });
+  ): ParticipationAcceptance | "stale" {
+    return this.reservations.reserve(userId, operationId, generation);
   }
 
   participationAdmission(
@@ -831,70 +760,27 @@ export class RoomDO extends DurableObject {
     operationId: string,
     generation: number,
   ): "joined" | "prepared" | "stale" | "missing" {
-    const fence = this.sql
-      .exec(
-        "SELECT generation,operation_id,joined FROM room_participation_fences WHERE user_id=?",
-        userId,
-      )
-      .toArray()[0];
-    if (!fence) return "missing";
-    if (fence.generation !== generation || fence.operation_id !== operationId)
-      return "stale";
-    if (fence.joined === 1) return "joined";
-    return this.participationReservationExpiresAt(
-      userId,
-      operationId,
-      generation,
-    ) !== null
-      ? "prepared"
-      : "missing";
+    return this.reservations.admission(userId, operationId, generation);
   }
+
   participationReservationExpiresAt(
     userId: string,
     operationId: string,
     generation: number,
   ): number | null {
-    const row = this.sql
-      .exec(
-        "SELECT expires_at FROM room_participation_reservations WHERE user_id=? AND operation_id=? AND generation=? AND expires_at>?",
-        userId,
-        operationId,
-        generation,
-        Date.now(),
-      )
-      .toArray()[0];
-    return row ? Number(row.expires_at) : null;
+    return this.reservations.expiresAt(userId, operationId, generation);
   }
+
   async cancelParticipation(
     userId: string,
     operationId: string,
     generation: number,
   ): Promise<void> {
-    // 取消しも単調なfenceとして残し、先に照合したreceiptの後に届く旧RPCを拒否する。
-    this.ctx.storage.transactionSync(() => {
-      this.cancelParticipationReservation(userId, operationId);
-      const fence = this.sql
-        .exec(
-          "SELECT generation FROM room_participation_fences WHERE user_id=?",
-          userId,
-        )
-        .toArray()[0];
-      if (!fence || Number(fence.generation) <= generation)
-        this.sql.exec(
-          "INSERT INTO room_participation_fences(user_id,generation,operation_id,joined) VALUES(?,?,?,0) ON CONFLICT(user_id) DO UPDATE SET generation=excluded.generation,operation_id=excluded.operation_id,joined=0",
-          userId,
-          generation + 1,
-          `cancel:${operationId}`,
-        );
-    });
-    await this.ctx.storage.sync();
+    await this.reservations.cancel(userId, operationId, generation);
   }
+
   cancelParticipationReservation(userId: string, operationId: string): void {
-    this.sql.exec(
-      "DELETE FROM room_participation_reservations WHERE user_id=? AND operation_id=?",
-      userId,
-      operationId,
-    );
+    this.reservations.release(userId, operationId);
   }
 
   async commitParticipation(
@@ -903,118 +789,32 @@ export class RoomDO extends DurableObject {
     operationId: string,
     generation: number,
   ): Promise<"ok" | "stale" | "unavailable"> {
-    const fence = this.sql
-      .exec(
-        "SELECT generation,operation_id,joined FROM room_participation_fences WHERE user_id=?",
-        userId,
-      )
-      .toArray()[0];
-    if (
-      !fence ||
-      fence.generation !== generation ||
-      fence.operation_id !== operationId
-    )
-      return "stale";
-    // 再送では会員を再作成しない。退出・除外後もreceiptは操作の終端として残る。
-    if (fence.joined === 1) return "ok";
-    const reservation = this.sql
-      .exec(
-        "SELECT expires_at FROM room_participation_reservations WHERE user_id=? AND operation_id=?",
-        userId,
-        operationId,
-      )
-      .toArray()[0];
-    if (
-      !reservation ||
-      Number(reservation.expires_at) <= Date.now() ||
-      !this.isJoinable() ||
-      // 予約の後に締め切られたら、まだ在籍していない人は確定させない。
-      (isEntryLocked(this.sql) && !isMember(this.sql, userId)) ||
-      // 予約の後に元の成果を見返せなくなった人も確定させない（ADR 0044）。
-      (!mayEnterContinuation(this.sql, userId) && !isMember(this.sql, userId))
-    )
-      return "unavailable";
-    const result = this.ctx.storage.transactionSync(() => {
-      const joined = upsertMember(this.sql, this.broadcaster, userId, name);
-      if (!joined.ok) return "unavailable" as const;
-      this.sql.exec(
-        "UPDATE room_participation_fences SET joined=1 WHERE user_id=?",
-        userId,
-      );
-      this.cancelParticipationReservation(userId, operationId);
-      return "ok" as const;
-    });
-    const member = result === "ok" ? findMember(this.sql, userId) : null;
-    if (member && appendSharingMember(this.sql, member))
-      broadcastSharing({ sql: this.sql, broadcaster: this.broadcaster });
-    if (member)
-      appendFreePresentationMember(this.sql, this.broadcaster, member);
-    await this.ctx.storage.sync();
-    return result;
+    return this.reservations.commit(userId, name, operationId, generation);
   }
 
   participationReceipt(
     userId: string,
     operationId: string,
   ): "left" | "disbanded" | null {
-    const row = this.sql
-      .exec(
-        "SELECT result FROM room_participation_receipts WHERE operation_id=? AND user_id=?",
-        operationId,
-        userId,
-      )
-      .toArray()[0];
-    return row ? (row.result as "left" | "disbanded") : null;
+    return this.reservations.receipt(userId, operationId);
   }
 
   async leaveForParticipation(
     userId: string,
     operationId: string,
     expected: ParticipationSource,
-    creatorSeed: string,
+    _creatorSeed: string,
     _outcomeAccess: LeaveOutcomeAccess,
     generation: number,
     destinationLeaseExpiresAt?: number,
-  ): Promise<
-    "left" | "disbanded" | "changed" | "busy" | "reservation-expired"
-  > {
-    const receipt = this.participationReceipt(userId, operationId);
-    if (receipt) {
-      await this.ctx.storage.sync();
-      await this.flushLeave();
-      return receipt;
-    }
-    const fence = this.sql
-      .exec(
-        "SELECT generation FROM room_participation_fences WHERE user_id=?",
-        userId,
-      )
-      .toArray()[0];
-    if (fence && Number(fence.generation) > generation) return "changed";
-    if (
-      destinationLeaseExpiresAt !== undefined &&
-      Date.now() >= destinationLeaseExpiresAt
-    )
-      return "reservation-expired";
-    const current = this.participationPreview(
+  ): Promise<LeaveForParticipationResult> {
+    return this.reservations.leaveFor(
       userId,
-      expected.roomId,
-      expected.inviteCode,
-      creatorSeed,
+      operationId,
+      expected,
+      generation,
+      destinationLeaseExpiresAt,
     );
-    if (JSON.stringify(current) !== JSON.stringify(expected)) return "changed";
-    if (getPendingPhaseTransition(this.sql)) return "busy";
-    // 閲覧権・在籍・receiptを同じ同期transactionで確定する。
-    this.leaveMember(userId, "retain", () => {
-      this.sql.exec(
-        "INSERT INTO room_participation_receipts(operation_id,user_id,result) VALUES(?,?,'left')",
-        operationId,
-        userId,
-      );
-    });
-    await this.ctx.storage.sync();
-    await this.flushLeave();
-    return "left";
   }
 
   // 旧intent・ホスト世代は無視し、本人の在籍だけを外す。
