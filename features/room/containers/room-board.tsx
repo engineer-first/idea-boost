@@ -16,7 +16,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -26,7 +25,6 @@ import {
   NOTE_DEFAULT_FONT_SIZE,
   NOTE_WIDTH,
 } from "@/contracts/board";
-import type { BoardBranchSide } from "@/contracts/board-branch";
 import { isAutoLayoutOn } from "@/contracts/board-features";
 import type { BoardStrokeDraft } from "@/contracts/board-stroke";
 import type {
@@ -67,7 +65,6 @@ import {
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { withDemoLinkMark } from "@/lib/analytics/demo-session";
 import { consumeCheckInReturn } from "@/lib/room-client/check-in-return-storage";
-import { takePendingMindMapCenter } from "@/lib/room-client/pending-room-recipe";
 import type { RoomSocketFactory } from "@/lib/room-client/room-client";
 import {
   clearRoomWriting,
@@ -91,10 +88,8 @@ import {
   loadDemoMockups,
 } from "../logic/demo-outcome";
 import { type DemoAction, nextDemoAction } from "../logic/demo-step";
-import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
-import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { useMindMapNotes } from "../logic/mind-map-layout";
 import {
   type NextPathKey,
@@ -104,17 +99,13 @@ import {
   outcomeRimBounds,
   phoneOutcomeFitBounds,
 } from "../logic/outcome-rim";
-import { type PendingGrow, savedGrowNoteIds } from "../logic/pending-grows";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
 import { prdInlineReadable } from "../logic/prd-inline-zoom";
 import { roomNotify } from "../logic/room-notify";
-import {
-  applyBoardBranchServerMessage,
-  applyBoardBranchSideServerMessage,
-  type Member,
-} from "../logic/room-reducer";
+import type { Member } from "../logic/room-reducer";
 import { useAiRequests } from "../logic/use-ai-requests";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
+import { useBoardBranchEdits } from "../logic/use-board-branch-edits";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useBoardHistory } from "../logic/use-board-history";
@@ -123,7 +114,6 @@ import { useBoardImageTexts } from "../logic/use-board-image-texts";
 import { type BoardImageVia, useBoardImages } from "../logic/use-board-images";
 import { useBoardPrdCard, usePrdCardPlace } from "../logic/use-board-prd-card";
 import { useBoardShapes } from "../logic/use-board-shapes";
-import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCardRequests } from "../logic/use-card-requests";
 import { useCursorPresence } from "../logic/use-cursor-presence";
@@ -141,6 +131,7 @@ import {
   type MindMapHistoryState,
   useMindMapHistory,
 } from "../logic/use-mind-map-history";
+import { useMindMapStart } from "../logic/use-mind-map-start";
 import { useNearNoteSearch } from "../logic/use-near-note-search";
 import { useOutcomeBoardOpening } from "../logic/use-outcome-board-opening";
 import { useOutcomeBreak } from "../logic/use-outcome-break";
@@ -263,12 +254,6 @@ export type RoomBoardProps = {
   outcomeOpening?: ReactNode;
 };
 
-// 枝を伸ばせなかった文を帯に出す形にする（長い文は 80 字で切る）。
-function growFailedContent(contents: readonly string[]): string {
-  const joined = contents.filter((content) => content !== "").join("、");
-  return joined.length > 80 ? `${joined.slice(0, 80)}…` : joined;
-}
-
 function getPersonalNoteExamples(
   phase: RoomPhase,
   examples: readonly string[] = HMW_EXAMPLES,
@@ -278,9 +263,6 @@ function getPersonalNoteExamples(
 }
 
 const NO_CONTINUATION_CARDS: readonly ContinuationCard[] = [];
-
-// 掴んで離した並べ替えを、届くまで先に並べておく長さ。
-const PENDING_BRANCH_MOVE_MS = 3_000;
 
 // 届く前の移動を重ねる札の鍵。
 const graphPositionKey = (position: { cardId: string }) => position.cardId;
@@ -313,17 +295,8 @@ export function RoomBoard({
     key: string,
     values?: Record<string, string | number>,
   ) => string;
-  const branchMessages = useTranslations("app.freeBoard.branch");
-  const mindMapMessages = useTranslations("app.freeBoard.mindMap");
   const tFreePresentation = useTranslations("app.freePresentation");
   const tAiAssist = useTranslations("app.aiAssist");
-  const mindMapCenterOperationRef = useRef<string | null>(null);
-  const [mindMapCenterId, setMindMapCenterId] = useState<string | null>(null);
-  // 一度選んだら（枝を使えず選ばなかったときも）忘れる。後から選択を奪わない。
-  const handleBranchStartHandled = useCallback(
-    () => setMindMapCenterId(null),
-    [],
-  );
   const completionNavigationStarted = useRef(false);
   const [isNextPhasePending, setIsNextPhasePending] = useState(false);
   // 成果画面の「テキストを保存」「成果をコピー」の文に入れる、決めた次の一歩。
@@ -742,75 +715,8 @@ export function RoomBoard({
       !mindMapLayoutOn
     )
       markNoteArrived(message.note.id);
-    if (
-      message.type === "note:inserted" &&
-      message.operationId !== undefined &&
-      message.operationId === mindMapCenterOperationRef.current
-    ) {
-      mindMapCenterOperationRef.current = null;
-      setMindMapCenterId(message.note.id);
-    }
-    if (message.type === "note:inserted" && message.operationId !== undefined) {
-      const grow = pendingGrowsRef.current.get(message.operationId);
-      pendingGrowsRef.current.delete(message.operationId);
-      grow?.onSettled?.(message.note.id);
-    }
-    // つなぎ直したら、返事の来ない枝は待たない。付箋になっていれば届いた物として続け、
-    // なっていなければ、その文と、下に書いて送れずに捨てた子・孫の文を知らせる。
-    if (message.type === "snapshot") {
-      const grows = [...pendingGrowsRef.current.values()];
-      pendingGrowsRef.current.clear();
-      const savedIds = savedGrowNoteIds(
-        grows,
-        message.notes,
-        currentUserId,
-        receivedNoteIdsRef.current,
-      );
-      const lost = grows.flatMap((grow, index) =>
-        savedIds[index] === null
-          ? [grow.content, ...(grow.onSettled?.(null) ?? [])]
-          : [],
-      );
-      const notifyLost = (contents: readonly string[]) => {
-        if (contents.length > 0)
-          setBoardFailure(
-            branchMessages("growFailed", {
-              content: growFailedContent(contents),
-            }),
-          );
-      };
-      notifyLost(lost);
-      // snapshot を畳み終わるまでは何も送れない（use-room-connection.ts）。待っていた子・孫を
-      // 送れるよう、付箋になっていた枝は畳み終えてから続ける。
-      queueMicrotask(() => {
-        const unsent = grows.flatMap((grow, index) => {
-          const savedId = savedIds[index];
-          return savedId === null ? [] : (grow.onSettled?.(savedId) ?? []);
-        });
-        if (unsent.length > 0) notifyLost([...lost, ...unsent]);
-      });
-      receivedNoteIdsRef.current = new Set(
-        message.notes.map((note) => note.id),
-      );
-    }
-    if (message.type === "note:inserted")
-      receivedNoteIdsRef.current.add(message.note.id);
-    if (
-      message.type === "error" &&
-      message.operationId !== undefined &&
-      pendingGrowsRef.current.has(message.operationId)
-    ) {
-      const grow = pendingGrowsRef.current.get(message.operationId);
-      pendingGrowsRef.current.delete(message.operationId);
-      // 断られた付箋と、その下に書いて送れずに捨てた子・孫の文を、まとめて知らせる。
-      const dropped = grow?.onSettled?.(null) ?? [];
-      setBoardFailure(
-        branchMessages("growFailed", {
-          content: growFailedContent([grow?.content ?? "", ...dropped]),
-        }),
-      );
-      return;
-    }
+    mindMapStart.applyMessage(message);
+    if (branchEdits.applyMessage(message)) return;
     if (message.type === "error") {
       notes.applyMessage(message);
       if (message.operationId !== undefined) {
@@ -979,107 +885,26 @@ export function RoomBoard({
     [send],
   );
 
-  // フリーボードの枝。子の付箋の置き場所はサーバーが親の右に決める。
-  // 枝の先に書いた文は、送った時点で欄から消える。断られたら、その文を添えて知らせる。
-  const pendingGrowsRef = useRef(
-    new Map<string, PendingGrow & { onSettled?: BranchGrowSettled }>(),
-  );
-  // この画面に届いた付箋。つなぎ直した板で、返事を待っていた枝の付箋と見分ける。
-  const receivedNoteIdsRef = useRef<Set<string>>(new Set());
-  const handleGrowBranch = useCallback(
-    (
-      parentId: string,
-      content: string,
-      onSettled?: BranchGrowSettled,
-      side?: BoardBranchSide,
-    ) => {
-      const operationId = crypto.randomUUID();
-      const sent =
-        send({
-          type: "branch:grow",
-          parentId,
-          content,
-          operationId,
-          ...(side === "left" ? { side } : {}),
-        }) !== false;
-      if (sent)
-        pendingGrowsRef.current.set(operationId, {
-          content,
-          onSettled,
-        });
-      return sent;
-    },
-    [send],
-  );
-  const handleConnectBranch = useCallback(
-    (parentId: string, childId: string, side?: BoardBranchSide) =>
-      send({
-        type: "branch:connect",
-        parentId,
-        childId,
-        ...(side === "left" ? { side } : {}),
-      }),
-    [send],
-  );
-  // 掴んで離した並べ替え・つなぎ直しは、届くまでこの画面だけ先に並べる（元の場所へ戻りかけない）。
-  // 枝が届いて変わったら（または届かずに時間が過ぎたら）外す。
-  const [pendingBranchMove, setPendingBranchMove] = useState<{
-    base: typeof roomState.branches;
-    messages: Extract<
-      ServerMessage,
-      { type: "branch:added" | "branch:reordered" | "branch:sided" }
-    >[];
-  } | null>(null);
-  const shownBranches = useMemo(
-    () =>
-      pendingBranchMove?.base === roomState.branches
-        ? pendingBranchMove.messages.reduce(
-            applyBoardBranchServerMessage,
-            roomState.branches,
-          )
-        : roomState.branches,
-    [pendingBranchMove, roomState.branches],
-  );
-  // 根の反対側へ運んだ向きも、届くまでこの画面だけ先に変える。
-  const shownLeftBranches = useMemo(
-    () =>
-      pendingBranchMove?.base === roomState.branches
-        ? pendingBranchMove.messages.reduce(
-            applyBoardBranchSideServerMessage,
-            roomState.leftBranches,
-          )
-        : roomState.leftBranches,
-    [pendingBranchMove, roomState.branches, roomState.leftBranches],
-  );
+  // 付箋を枝の形で並べるか。盤面が並べるとき（フリーボードの最中）と同じ条件にする。
+  const mindMapLayoutOn =
+    roomState.boardMode === "free" &&
+    roomState.phase.kind === "free" &&
+    isAutoLayoutOn(roomState.boardFeatures);
+  const branchEdits = useBoardBranchEdits({
+    send,
+    branches: roomState.branches,
+    leftBranches: roomState.leftBranches,
+    layoutOn: mindMapLayoutOn,
+    notes,
+    currentUserId,
+    onGrowFailed: setBoardFailure,
+  });
   mindMapHistoryStateRef.current = {
-    branches: shownBranches,
-    leftBranches: shownLeftBranches,
+    branches: branchEdits.branches,
+    leftBranches: branchEdits.leftBranches,
     notes: notes.notes,
     phaseRevision: roomState.phaseRevision,
   };
-  useEffect(() => {
-    if (!pendingBranchMove) return;
-    const timer = setTimeout(
-      () => setPendingBranchMove(null),
-      PENDING_BRANCH_MOVE_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [pendingBranchMove]);
-  // マインドマップで掴んでいる付箋を今離したら何をするか（盤面が線や輪で見せている内容）。
-  const mindMapDropRef = useRef<MindMapDropIntent | null>(null);
-  const handleMindMapDropIntent = useCallback(
-    (intent: MindMapDropIntent | null) => {
-      mindMapDropRef.current = intent;
-    },
-    [],
-  );
-  const handleDisconnectBranch = useCallback(
-    (childId: string) => send({ type: "branch:disconnect", childId }),
-    [send],
-  );
-  const handleBranchToolUsed = useCallback((action: BranchToolAction) => {
-    void captureAnalyticsEvent("branch_tool_used", { action });
-  }, []);
   // フリーボードで選んだ付箋をグループにする・解く。使われているかを数える（本文は送らない）。
   const { createGroup, deleteGroup } = noteGroups;
   const freeBoardGrouping = roomState.phase.kind === "free";
@@ -1205,13 +1030,8 @@ export function RoomBoard({
     [candidates.notes],
   );
   // マインドマップの部屋は、枝の形から付箋の描く位置を決める（保存した位置は変えない）。
-  // 盤面が並べるとき（フリーボードの最中）と同じ条件にする。
-  const mindMapLayoutOn =
-    roomState.boardMode === "free" &&
-    roomState.phase.kind === "free" &&
-    isAutoLayoutOn(roomState.boardFeatures);
-  const boardNotes = useMindMapNotes(sharedBoardNotes, shownBranches, {
-    left: shownLeftBranches,
+  const boardNotes = useMindMapNotes(sharedBoardNotes, branchEdits.branches, {
+    left: branchEdits.leftBranches,
     on: mindMapLayoutOn,
     noteStyle: roomState.boardMode === "free" ? roomState.noteStyle : "sticky",
   });
@@ -1500,114 +1320,6 @@ export function RoomBoard({
         : undefined,
     [soloDemo, isPhoneBoard, roomState.phase, boardNotes],
   );
-  // 並べる部屋で掴んだ付箋を離したとき。子の付箋は置いた位置を保存せず（並びの場所へ戻る）、
-  // 盤面が見せていた並べ替え・つなぎ直しを送る。別の付箋へつなぐ根も、つないだ先の並びに入るので保存しない。
-  const mindMapDropContextRef = useRef({
-    on: mindMapLayoutOn,
-    branches: roomState.branches,
-  });
-  useLayoutEffect(() => {
-    mindMapDropContextRef.current = {
-      on: mindMapLayoutOn,
-      branches: roomState.branches,
-    };
-  });
-  // 並べる部屋で子の付箋を掴んだら、選んでいるほかの付箋は動かさない（離すと子は並びへ戻り、
-  // 一緒に動かした根まで取り消さないため）。
-  const multiDragRef = useRef(false);
-  const handleNoteDragStart = useCallback(
-    (noteId: string, selectedNoteIds?: readonly string[]) => {
-      const { on, branches } = mindMapDropContextRef.current;
-      const child = on && branches.some((branch) => branch.childId === noteId);
-      const targets = child ? [noteId] : selectedNoteIds;
-      multiDragRef.current = (targets?.length ?? 1) > 1;
-      notes.startNoteDrag(noteId, targets);
-    },
-    [notes.startNoteDrag],
-  );
-  const handleNoteDragEnd = useCallback(
-    (noteId: string, x: number, y: number) => {
-      const drop =
-        mindMapDropRef.current?.childId === noteId
-          ? mindMapDropRef.current
-          : null;
-      mindMapDropRef.current = null;
-      const { on, branches } = mindMapDropContextRef.current;
-      // つなぐ・並べ替えるを先に送り、ほかの人の画面で一度元の場所へ戻らないようにする。
-      if (drop) {
-        const beforeChildId =
-          drop.kind === "reorder" ? drop.beforeChildId : null;
-        // 根の反対側へ運んだ・根の左へつないだときだけ向きを送る。
-        const side =
-          drop.kind === "reorder"
-            ? drop.side
-            : branches.some((branch) => branch.childId === drop.parentId)
-              ? undefined
-              : drop.side;
-        const sent =
-          send({
-            type: "branch:connect",
-            parentId: drop.parentId,
-            childId: drop.childId,
-            beforeChildId,
-            ...(side ? { side } : {}),
-          }) !== false;
-        const parentChanged = !branches.some(
-          (branch) =>
-            branch.childId === drop.childId &&
-            branch.parentId === drop.parentId,
-        );
-        if (sent)
-          setPendingBranchMove({
-            base: branches,
-            messages: [
-              ...(parentChanged
-                ? [
-                    {
-                      type: "branch:added" as const,
-                      branch: {
-                        parentId: drop.parentId,
-                        childId: drop.childId,
-                      },
-                    },
-                  ]
-                : []),
-              ...(side
-                ? [
-                    {
-                      type: "branch:sided" as const,
-                      childId: drop.childId,
-                      side,
-                    },
-                  ]
-                : []),
-              {
-                type: "branch:reordered" as const,
-                childId: drop.childId,
-                beforeChildId,
-              },
-            ],
-          });
-        handleBranchToolUsed(drop.kind === "reorder" ? "reorder" : "connect");
-      }
-      // 子の付箋は置いた位置を保存しない（並びの場所へ戻る）。1 枚だけ掴んで別の付箋へつなぐ根も、
-      // つないだ先の並びに入るので保存しない。複数を一緒に動かしたときは、ほかの付箋の移動を残す。
-      const placedByLayout =
-        on &&
-        (branches.some((branch) => branch.childId === noteId) ||
-          (drop !== null && !multiDragRef.current));
-      if (placedByLayout) notes.cancelNoteDrag(noteId);
-      else notes.endNoteDrag(noteId, x, y);
-    },
-    [notes.cancelNoteDrag, notes.endNoteDrag, send, handleBranchToolUsed],
-  );
-  const handleNoteDragCancel = useCallback(
-    (noteId: string) => {
-      mindMapDropRef.current = null;
-      notes.cancelNoteDrag(noteId);
-    },
-    [notes.cancelNoteDrag],
-  );
   const boardInteractions = useRoomBoardInteractions({
     freeBoardRoom: roomState.boardMode === "free",
     movePending: notes.movePending || moveHistory.pending,
@@ -1637,10 +1349,8 @@ export function RoomBoard({
     ideaMapSizeInitialized: roomState.ideaMap.initialized,
     presenterView: presenterFollow.remoteView,
     isFollowingPresenter: presenterFollow.isFollowing,
-    onNoteDragStart: handleNoteDragStart,
+    ...branchEdits.noteDrag,
     onNoteDragMove: notes.moveNote,
-    onNoteDragEnd: handleNoteDragEnd,
-    onNoteDragCancel: handleNoteDragCancel,
     onPrivateNotePublish: handlePrivateNotePublish,
     onCursorMove: cursorPresence.updateCursor,
     onCursorLeave: cursorPresence.leaveCanvas,
@@ -2265,48 +1975,17 @@ export function RoomBoard({
   });
   historyObserverRef.current = boardHistory.observeOutgoing;
 
-  // マインドマップで作った部屋は、フリーボードが始まった板が空なら、テーマの付箋を見えている所に置く。
-  // 作った本人のタブが 1 回だけ置き、届いたら選んで枝の欄を開く（ほかの人の板は付箋が増えるだけ）。
-  // 置けなかったとき（送れない・断られた）は置き直さない。手で書ける。
-  // 開始待ちで流れに沿う進め方へ変えて始めた部屋では、控えを捨てる（後でフリーボードに戻しても置かない）。
-  const flowStarted = roomState.phase.kind === "step" && roomName.loaded;
-  useEffect(() => {
-    if (flowStarted) takePendingMindMapCenter(roomId);
-  }, [flowStarted, roomId]);
-  const freeBoardStarted =
-    roomState.phase.kind === "free" &&
-    connectionStatus === "open" &&
-    roomName.loaded;
-  const sharedNoteCount = notes.notes.filter(
-    (note) => note.visibility === "shared",
-  ).length;
-  const mindMapFallbackName = mindMapMessages("center");
-  useEffect(() => {
-    if (!freeBoardStarted || !takePendingMindMapCenter(roomId)) return;
-    if (sharedNoteCount > 0) return;
-    // ふつうの付箋と同じく見えている所を添えて送る（スマホでも画面の中に置く）。書く欄の上の
-    // 手元には置かず、すぐ板に出す（選んで枝の欄を開くため）。
-    const area = getPlacementArea();
-    const operationId = crypto.randomUUID();
-    // 自分で書いた付箋ではないので、元に戻すの履歴に入れない（最初の Ctrl/⌘+Z でテーマが消えないように）。
-    if (
-      sendRaw({
-        type: "note:create",
-        content: roomName.name ?? mindMapFallbackName,
-        operationId,
-        ...(area ? { placementArea: area } : {}),
-      }) !== false
-    )
-      mindMapCenterOperationRef.current = operationId;
-  }, [
-    getPlacementArea,
-    freeBoardStarted,
+  const mindMapStart = useMindMapStart({
     roomId,
-    roomName.name,
-    mindMapFallbackName,
-    sendRaw,
-    sharedNoteCount,
-  ]);
+    roomName: roomName.name,
+    roomNameLoaded: roomName.loaded,
+    phase: roomState.phase,
+    connectionStatus,
+    sharedNoteCount: notes.notes.filter((note) => note.visibility === "shared")
+      .length,
+    getPlacementArea,
+    send: sendRaw,
+  });
   usePublishPresenterView({
     // 検索で動いた視点は、元の場所へ戻る・自分で盤面を動かすまで送らない。
     enabled:
@@ -2750,20 +2429,14 @@ export function RoomBoard({
               onEraseStrokes={handleEraseStrokes}
               onRestoreStrokes={handleRestoreStrokes}
               shapeBoard={freeBoardPhase ? shapeBoard : undefined}
-              branches={shownBranches}
-              leftBranches={shownLeftBranches}
-              onGrowBranch={handleGrowBranch}
+              {...branchEdits.board}
               branchDraftColor={
                 roomState.members.find(
                   (member) => member.userId === currentUserId,
                 )?.color
               }
-              branchStartNoteId={mindMapCenterId}
-              onBranchStartHandled={handleBranchStartHandled}
-              onConnectBranch={handleConnectBranch}
-              onMindMapDropIntent={handleMindMapDropIntent}
-              onDisconnectBranch={handleDisconnectBranch}
-              onBranchToolUsed={handleBranchToolUsed}
+              branchStartNoteId={mindMapStart.startNoteId}
+              onBranchStartHandled={mindMapStart.onStartHandled}
               onDuplicateNotes={handleDuplicateNotes}
               onPlaceNotes={handlePlaceNotes}
               onFreeBoardHoldChange={setFreeBoardHold}
