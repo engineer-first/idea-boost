@@ -76,6 +76,7 @@ export default async function RoomPage({
   const membersRequest = readInitialMembers(id);
   // ルームの問い合わせも並べて始める。完了したルームでは、途中の移動に触れずに読むだけで返る
   // （workers/completed-rooms.spec.ts）。結果を使うのは、下の完了の確認が終わってから。
+  // 進行中のルームは、完了の確認が失敗しても、開いた本人の途中の移動が進むことがある（開き直しと同じ）。
   const roomRequest = apiFetch(`/api/rooms/${id}`);
   // 完了していて結果を使わないときに、失敗を受け手の無いまま残さない。
   roomRequest.catch(() => {});
