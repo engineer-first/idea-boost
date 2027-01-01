@@ -226,9 +226,11 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     const ws = early?.socket ?? factory(options.url);
     socket = ws;
     options.onStatusChange?.("connecting");
+    let opened = ws.readyState === WEBSOCKET_OPEN;
 
     const onOpen = (): void => {
       if (closedByUser || socket !== ws) return;
+      opened = true;
       reconnectAttempt = 0;
       options.onStatusChange?.("open");
     };
@@ -270,6 +272,11 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
             ? "removed"
             : "ended",
         );
+        return;
+      }
+      // 先に張った接続は、画面が頼む前の試し。つながらなかったら、間を空けずにふつうの接続を張る。
+      if (early && !opened && online()) {
+        connect();
         return;
       }
       options.onStatusChange?.("closed");
