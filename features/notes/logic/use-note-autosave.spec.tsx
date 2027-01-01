@@ -134,7 +134,7 @@ describe("useNoteAutosave", () => {
       expect(share).toHaveBeenCalledTimes(2);
     });
 
-    it("2 番目がグループの並びでは、そこで本文を保存しない", () => {
+    it("2 番目がグループの並びでは、そこで付箋を盤面へ出す操作を通さない", () => {
       const { result } = setup();
       const grouping = { ...writing, step: 2, stepKind: "group" } as const;
       act(() =>
