@@ -3006,6 +3006,31 @@ describe("候補操作（除外・戻す）を隠す", () => {
     expect(getCandidateAction()).toHaveClass("opacity-100");
   });
 
+  it("選んだ付箋では、ボタンの上の Esc で選択も外すよう伝える", () => {
+    const onCandidateActionDismiss = vi.fn();
+    setup({ canExcludeNote: true, isSelected: true, onCandidateActionDismiss });
+    act(() => getCandidateAction().focus());
+
+    fireEvent.keyDown(getCandidateAction(), { key: "Escape" });
+
+    expect(onCandidateActionDismiss).toHaveBeenCalledOnce();
+    expect(getNoteSurface()).toHaveFocus();
+  });
+
+  it("メニューの Esc は、メニューだけを閉じてフォーカスを付箋へ戻す", () => {
+    const onCandidateActionDismiss = vi.fn();
+    setup({ canExcludeNote: true, isSelected: true, onCandidateActionDismiss });
+    fireEvent.contextMenu(getNoteSurface());
+    const item = screen.getByRole("menuitem", { name: "除外する" });
+    expect(item).toHaveFocus();
+
+    fireEvent.keyDown(item, { key: "Escape" });
+
+    expect(item).not.toBeInTheDocument();
+    expect(getNoteSurface()).toHaveFocus();
+    expect(onCandidateActionDismiss).not.toHaveBeenCalled();
+  });
+
   it("付箋の上の Esc でも隠す", () => {
     render(<CandidateBoard />);
     act(() => getNoteSurface().focus());

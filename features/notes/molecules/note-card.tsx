@@ -1,6 +1,5 @@
 "use client";
 
-import { ListMinus, ListPlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 // 付箋1枚の表示用コンポーネント。データ層には一切依存せず、位置(x, y)や
@@ -11,8 +10,6 @@ import { useLocale, useTranslations } from "next-intl";
 // drag・Shift・工程コマンドと単一対象の編集を分ける。
 import {
   Fragment,
-  type ReactNode,
-  type RefObject,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -20,8 +17,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
-import { Button } from "@/components/ui/button";
 import {
   DRAG_THRESHOLD_PX,
   getNoteHeight,
@@ -31,7 +26,6 @@ import type { NoteStyle } from "@/contracts/note-style";
 import type { DotVoteKind } from "@/contracts/room-protocol";
 import { NOTE_CONTENT_MAX_LENGTH } from "@/contracts/room-protocol";
 import { type DotVoteRemaining, dotVoteStickerName } from "@/features/dot-vote";
-import { cn } from "@/lib/utils";
 import { bubbleNoteSize } from "../logic/bubble-note-size";
 import {
   DECISION_STAMP_TEXT_SPACE,
@@ -40,6 +34,8 @@ import {
 import { playNoteArrival } from "../logic/note-arrival";
 import { searchRanges } from "../logic/note-search";
 import type { Note } from "../logic/notes-reducer";
+import { useCandidateAction } from "../logic/use-candidate-action";
+import { CandidateActionOverlay } from "./candidate-action-overlay";
 import {
   type NoteVoteBadgeVote,
   noteVoteBadge,
@@ -191,203 +187,12 @@ type PointerOrigin = {
   shiftKey: boolean;
 };
 
-type CandidateActionPlacement = "top" | "bottom";
-
-type FloatingPosition = {
-  left: number;
-  top: number;
-  placement: CandidateActionPlacement;
-};
-
-type CandidateOverlayLayout = {
-  action: FloatingPosition;
-  anchor: {
-    height: number;
-    left: number;
-    top: number;
-    width: number;
-  };
-  menu: FloatingPosition;
-};
-
-type CandidateTouchActionOwner = {
-  hide: () => void;
-  noteId: string;
-};
-
-const CANDIDATE_ACTION_WIDTH_PX = 80;
-const CANDIDATE_ACTION_HEIGHT_PX = 44;
-const CANDIDATE_MENU_WIDTH_PX = 160;
-const CANDIDATE_MENU_HEIGHT_PX = 50;
-const VIEWPORT_EDGE_MARGIN_PX = 8;
-const ACTION_HIDE_DELAY_MS = 120;
-// ポインターで操作を出している付箋は同時に1枚だけ。別の付箋へ乗ったら
-// 前の付箋の表示を待たずに畳み、新しい付箋が即座に引き継ぐ。
-const candidatePointerActionOwners = new WeakMap<
-  Document,
-  { noteId: string; hide: () => void }
->();
-const candidateTouchActionOwners = new WeakMap<
-  Document,
-  CandidateTouchActionOwner
->();
-const TABBABLE_SELECTOR = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  '[tabindex]:not([tabindex="-1"])',
-].join(",");
-
-const NOTE_LABEL_CONTENT_MAX_CHARS = 20;
-
-// 読み上げの名前に添える本文。改行と連続する空白を1つにまとめ、長ければ先頭だけにする。
-function summarizeNoteContentForLabel(content: string): string | null {
-  const normalized = content.replace(/\s+/g, " ").trim();
-  if (normalized === "") return null;
-  const chars = Array.from(normalized);
-  if (chars.length <= NOTE_LABEL_CONTENT_MAX_CHARS) return normalized;
-  return `${chars.slice(0, NOTE_LABEL_CONTENT_MAX_CHARS - 1).join("")}…`;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), Math.max(min, max));
-}
-
-function getFloatingPosition(
-  anchor: DOMRect,
-  viewport: { height: number; width: number },
-  floating: { height: number; width: number },
-): FloatingPosition {
-  const canFitBelow =
-    anchor.bottom + floating.height <=
-    viewport.height - VIEWPORT_EDGE_MARGIN_PX;
-  const placement: CandidateActionPlacement = canFitBelow ? "bottom" : "top";
-  const preferredTop =
-    placement === "bottom" ? anchor.bottom : anchor.top - floating.height;
-
-  return {
-    left: clamp(
-      anchor.left,
-      VIEWPORT_EDGE_MARGIN_PX,
-      viewport.width - floating.width - VIEWPORT_EDGE_MARGIN_PX,
-    ),
-    top: clamp(
-      preferredTop,
-      VIEWPORT_EDGE_MARGIN_PX,
-      viewport.height - floating.height - VIEWPORT_EDGE_MARGIN_PX,
-    ),
-    placement,
-  };
-}
-
-/**
- * 候補の操作（除外・戻す）を付箋の外の最前面へ出す。付箋の位置は、操作が見えている間（tracking）
- * だけ測って追従する（画面の大きさ・スクロール・付箋の大きさ）。見えていない間は透明で押せないので
- * 位置を測らない。決定のステップへ切り替わったとき、付箋の数だけ測って全部をもう一度描き直さないため。
- * 位置の状態はこの層だけが持ち、測り直して描き直すのもこの層だけにする。
- */
-function CandidateOverlayPortal({
-  anchorRef,
-  tracking,
-  children,
-}: {
-  anchorRef: RefObject<HTMLDivElement | null>;
-  tracking: boolean;
-  children: (layout: CandidateOverlayLayout | null) => ReactNode;
-}): ReactNode {
-  const [layout, setLayout] = useState<CandidateOverlayLayout | null>(null);
-  const update = useCallback(() => {
-    const anchor = anchorRef.current?.getBoundingClientRect();
-    if (!anchor) return;
-    const viewport = {
-      height: window.innerHeight,
-      width: window.innerWidth,
-    };
-    const nextLayout: CandidateOverlayLayout = {
-      action: getFloatingPosition(anchor, viewport, {
-        height: CANDIDATE_ACTION_HEIGHT_PX,
-        width: CANDIDATE_ACTION_WIDTH_PX,
-      }),
-      anchor: {
-        height: anchor.height,
-        left: anchor.left,
-        top: anchor.top,
-        width: anchor.width,
-      },
-      menu: getFloatingPosition(anchor, viewport, {
-        height: CANDIDATE_MENU_HEIGHT_PX,
-        width: CANDIDATE_MENU_WIDTH_PX,
-      }),
-    };
-    setLayout((current) =>
-      isSameCandidateOverlayLayout(current, nextLayout) ? current : nextLayout,
-    );
-  }, [anchorRef]);
-
-  useLayoutEffect(() => {
-    if (!tracking) return;
-    update();
-    const anchor = anchorRef.current;
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
-    const observer =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    if (anchor) observer?.observe(anchor);
-    return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
-      observer?.disconnect();
-    };
-  }, [anchorRef, tracking, update]);
-
-  useLayoutEffect(() => {
-    if (tracking) update();
-  });
-
-  if (typeof document === "undefined") return null;
-  return createPortal(children(layout), document.body);
-}
-
-function isSameCandidateOverlayLayout(
-  left: CandidateOverlayLayout | null,
-  right: CandidateOverlayLayout,
-): boolean {
-  return (
-    left?.action.left === right.action.left &&
-    left.action.top === right.action.top &&
-    left.action.placement === right.action.placement &&
-    left.menu.left === right.menu.left &&
-    left.menu.top === right.menu.top &&
-    left.menu.placement === right.menu.placement &&
-    left.anchor.left === right.anchor.left &&
-    left.anchor.top === right.anchor.top &&
-    left.anchor.width === right.anchor.width &&
-    left.anchor.height === right.anchor.height
-  );
-}
-
 function isPrintableCharacterKey(
   event: React.KeyboardEvent<HTMLElement>,
 ): boolean {
   return (
     event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey
   );
-}
-
-function getNextTabbableElement(current: HTMLElement): HTMLElement | null {
-  const candidates = Array.from(
-    current.ownerDocument.querySelectorAll<HTMLElement>(TABBABLE_SELECTOR),
-  ).filter(
-    (candidate) =>
-      !candidate.hasAttribute("data-candidate-action") &&
-      candidate.getAttribute("tabindex") !== "-1" &&
-      candidate.getAttribute("aria-hidden") !== "true" &&
-      candidate.closest("[hidden], [inert]") === null,
-  );
-  const currentIndex = candidates.indexOf(current);
-  return currentIndex < 0 ? null : (candidates[currentIndex + 1] ?? null);
 }
 
 export function NoteCard({
@@ -446,10 +251,6 @@ export function NoteCard({
   const [isEditing, setIsEditing] = useState(false);
   // 編集を終えてから、blur で本文を親へ渡し終えるまでも true。この間は親の古い本文を映さない。
   const [isContentHeld, setIsContentHeld] = useState(false);
-  const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
-  const [isTouchActionVisible, setIsTouchActionVisible] = useState(false);
-  const [isPointerActionVisible, setIsPointerActionVisible] = useState(false);
-  const [isFocusActionVisible, setIsFocusActionVisible] = useState(false);
   const wasEditingRef = useRef(false);
   // 編集を始めたときの本文。Escape で取り消すと、ここへ戻す。
   const editStartContentRef = useRef<string | null>(null);
@@ -482,8 +283,6 @@ export function NoteCard({
     if (noteRef.current) playNoteArrival(note.id, noteRef.current);
   }, [note.id]);
   const surfaceRef = useRef<HTMLButtonElement>(null);
-  const candidateActionRef = useRef<HTMLButtonElement>(null);
-  const menuItemRef = useRef<HTMLButtonElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const compositionActiveRef = useRef(false);
   const blurDuringCompositionRef = useRef(false);
@@ -500,201 +299,21 @@ export function NoteCard({
     if (disabled) cancel();
     return cancel;
   }, [disabled]);
-  const pointerOwnerDocumentRef = useRef<Document | null>(null);
-  const touchOwnerDocumentRef = useRef<Document | null>(null);
-  const pointerHideTimeoutRef = useRef<number | null>(null);
-  const focusHideTimeoutRef = useRef<number | null>(null);
-  // 操作を済ませたときポインターが付箋の上に残っていた。乗り直すまで、乗った合図では出さない。
-  const pointerShowSuppressedRef = useRef(false);
-  // 操作を済ませた後に付箋へ戻すフォーカスでは、ボタンを出さない。
-  const silentSurfaceFocusRef = useRef(false);
-  const canCandidateAction =
-    !isMultiSelected && (note.excluded ? canRestoreNote : canExcludeNote);
-  const candidateActionLabel = t(
-    note.excluded ? "restoreAction" : "excludeAction",
-  );
-  // 浮遊ボタンは付箋の数だけ支援技術に並ぶため、名前に本文の先頭を添えて区別する。
-  // メニューは開いた付箋の1つだけなので、見える文言のままにする。
-  const candidateActionButtonLabel = t(
-    note.excluded ? "restoreActionFor" : "excludeActionFor",
-    { content: summarizeNoteContentForLabel(note.content) ?? t("noContent") },
-  );
-  const candidateActionText = t(note.excluded ? "restore" : "exclude");
-  const isCandidateActionVisible =
-    !hidesCandidateAction &&
-    !isOwnDrag &&
-    (isSelected ||
-      isTouchActionVisible ||
-      isPointerActionVisible ||
-      isFocusActionVisible);
-
-  const cancelPointerActionHide = useCallback(() => {
-    if (pointerHideTimeoutRef.current === null) return;
-    window.clearTimeout(pointerHideTimeoutRef.current);
-    pointerHideTimeoutRef.current = null;
-  }, []);
-
-  const hidePointerAction = useCallback(() => {
-    cancelPointerActionHide();
-    setIsPointerActionVisible(false);
-  }, [cancelPointerActionHide]);
-
-  const claimPointerAction = useCallback((): boolean => {
-    const ownerDocument = noteRef.current?.ownerDocument;
-    if (!ownerDocument) return false;
-    const currentOwner = candidatePointerActionOwners.get(ownerDocument);
-    if (currentOwner !== undefined && currentOwner.noteId !== note.id) {
-      currentOwner.hide();
-    }
-    candidatePointerActionOwners.set(ownerDocument, {
-      noteId: note.id,
-      hide: hidePointerAction,
-    });
-    pointerOwnerDocumentRef.current = ownerDocument;
-    return true;
-  }, [hidePointerAction, note.id]);
-
-  const releasePointerAction = useCallback(() => {
-    const ownerDocument =
-      pointerOwnerDocumentRef.current ?? noteRef.current?.ownerDocument;
-    if (
-      ownerDocument &&
-      candidatePointerActionOwners.get(ownerDocument)?.noteId === note.id
-    ) {
-      candidatePointerActionOwners.delete(ownerDocument);
-    }
-    pointerOwnerDocumentRef.current = null;
-  }, [note.id]);
-
-  const hideTouchAction = useCallback(() => {
-    setIsTouchActionVisible(false);
-  }, []);
-
-  const releaseTouchAction = useCallback(() => {
-    const ownerDocument =
-      touchOwnerDocumentRef.current ?? noteRef.current?.ownerDocument;
-    if (
-      ownerDocument &&
-      candidateTouchActionOwners.get(ownerDocument)?.noteId === note.id
-    ) {
-      candidateTouchActionOwners.delete(ownerDocument);
-    }
-    touchOwnerDocumentRef.current = null;
-  }, [note.id]);
-
-  const showTouchAction = useCallback(() => {
-    const ownerDocument = noteRef.current?.ownerDocument;
-    if (!ownerDocument) return;
-    const currentOwner = candidateTouchActionOwners.get(ownerDocument);
-    if (currentOwner?.noteId !== note.id) currentOwner?.hide();
-    candidateTouchActionOwners.set(ownerDocument, {
-      hide: hideTouchAction,
-      noteId: note.id,
-    });
-    touchOwnerDocumentRef.current = ownerDocument;
-    setIsTouchActionVisible(true);
-  }, [hideTouchAction, note.id]);
-
-  const schedulePointerActionShow = useCallback(() => {
-    if (pointerShowSuppressedRef.current) return;
-    cancelPointerActionHide();
-    claimPointerAction();
-    setIsPointerActionVisible(true);
-  }, [cancelPointerActionHide, claimPointerAction]);
-
-  const schedulePointerActionHide = useCallback(() => {
-    cancelPointerActionHide();
-    pointerHideTimeoutRef.current = window.setTimeout(() => {
-      setIsPointerActionVisible(false);
-      releasePointerAction();
-      pointerHideTimeoutRef.current = null;
-    }, ACTION_HIDE_DELAY_MS);
-  }, [cancelPointerActionHide, releasePointerAction]);
-
-  const wasAdoptionTargetHoveredRef = useRef(false);
-  const isPointerOverCandidateActionRef = useRef(false);
-  useEffect(() => {
-    const wasHovered = wasAdoptionTargetHoveredRef.current;
-    wasAdoptionTargetHoveredRef.current = isAdoptionTargetHovered;
-    if (isAdoptionTargetHovered) schedulePointerActionShow();
-    else if (wasHovered) {
-      pointerShowSuppressedRef.current = false;
-      // 当たり判定から除外ボタンへ移ったときは、ボタン側の hover を優先して消さない。
-      if (!isPointerOverCandidateActionRef.current) schedulePointerActionHide();
-    }
-  }, [
-    isAdoptionTargetHovered,
-    schedulePointerActionShow,
-    schedulePointerActionHide,
-  ]);
-
-  useEffect(() => {
-    if (!isFocusActionVisible) return;
-    const ownerDocument = noteRef.current?.ownerDocument;
-    if (!ownerDocument) return;
-    // 前面順のDOM移動でblurが届かない場合も、実際の次のfocusに追従する。
-    const handleFocusIn = (event: FocusEvent) => {
-      if (
-        event.target !== surfaceRef.current &&
-        event.target !== candidateActionRef.current
-      )
-        setIsFocusActionVisible(false);
-    };
-    ownerDocument.addEventListener("focusin", handleFocusIn);
-    return () => ownerDocument.removeEventListener("focusin", handleFocusIn);
-  }, [isFocusActionVisible]);
-
-  // タッチやフォーカスで出したボタンは、付箋とボタンの外を押したら隠す。
-  // タッチでは、ほかを押してもフォーカスが動かない端末がある。
-  useEffect(() => {
-    if (!isTouchActionVisible && !isFocusActionVisible) return;
-    const ownerDocument = noteRef.current?.ownerDocument;
-    if (!ownerDocument) return;
-    const hideOnOutsidePress = (event: PointerEvent) => {
-      const target = event.target;
-      if (
-        target instanceof Element &&
-        (noteRef.current?.contains(target) ||
-          target.closest("[data-candidate-action], [data-candidate-menu]"))
-      )
-        return;
-      setIsFocusActionVisible(false);
-      hideTouchAction();
-      releaseTouchAction();
-    };
-    ownerDocument.addEventListener("pointerdown", hideOnOutsidePress, true);
-    return () =>
-      ownerDocument.removeEventListener(
-        "pointerdown",
-        hideOnOutsidePress,
-        true,
-      );
-  }, [
-    hideTouchAction,
-    isFocusActionVisible,
-    isTouchActionVisible,
-    releaseTouchAction,
-  ]);
-
-  const cancelFocusActionHide = useCallback(() => {
-    if (focusHideTimeoutRef.current === null) return;
-    window.clearTimeout(focusHideTimeoutRef.current);
-    focusHideTimeoutRef.current = null;
-  }, []);
-
-  const scheduleFocusActionHide = useCallback(() => {
-    cancelFocusActionHide();
-    focusHideTimeoutRef.current = window.setTimeout(() => {
-      const activeElement = document.activeElement;
-      if (
-        activeElement !== surfaceRef.current &&
-        activeElement !== candidateActionRef.current
-      ) {
-        setIsFocusActionVisible(false);
-      }
-      focusHideTimeoutRef.current = null;
-    }, 0);
-  }, [cancelFocusActionHide]);
+  const candidateAction = useCandidateAction({
+    noteId: note.id,
+    excluded: note.excluded,
+    available:
+      !isMultiSelected && (note.excluded ? canRestoreNote : canExcludeNote),
+    suppressed: hidesCandidateAction || isOwnDrag,
+    isSelected,
+    isHovered: isAdoptionTargetHovered,
+    disabled,
+    pending: candidatePending,
+    noteRef,
+    surfaceRef,
+    onAction: () => (note.excluded ? onRestore : onExclude)?.(note.id),
+    onDismiss: () => onCandidateActionDismiss?.(note.id),
+  });
 
   useEffect(() => {
     if (!isEditing) onEditingEnd?.(note.id);
@@ -742,40 +361,6 @@ export function NoteCard({
       setLocalContent(note.content);
     }
   }, [canEditNote, isEditing, note.content]);
-
-  useEffect(() => {
-    if (isActionMenuOpen) menuItemRef.current?.focus();
-  }, [isActionMenuOpen]);
-
-  useEffect(() => {
-    if (canCandidateAction) return;
-    // ボタンごと外れると pointerleave が届かないので、ボタン上の印もここで外す。
-    isPointerOverCandidateActionRef.current = false;
-    cancelPointerActionHide();
-    setIsPointerActionVisible(false);
-    releasePointerAction();
-  }, [canCandidateAction, cancelPointerActionHide, releasePointerAction]);
-
-  useEffect(() => {
-    if (note.excluded || canCandidateAction) return;
-    hideTouchAction();
-    releaseTouchAction();
-  }, [canCandidateAction, hideTouchAction, note.excluded, releaseTouchAction]);
-
-  useEffect(
-    () => () => {
-      cancelPointerActionHide();
-      cancelFocusActionHide();
-      releasePointerAction();
-      releaseTouchAction();
-    },
-    [
-      cancelFocusActionHide,
-      cancelPointerActionHide,
-      releasePointerAction,
-      releaseTouchAction,
-    ],
-  );
 
   useEffect(() => {
     if (
@@ -1034,9 +619,9 @@ export function NoteCard({
     });
     if (
       event.pointerType === "touch" &&
-      (note.excluded || canCandidateAction)
+      (note.excluded || candidateAction.available)
     ) {
-      showTouchAction();
+      candidateAction.showByTouch();
     }
     if (
       origin.wasSelected &&
@@ -1125,64 +710,6 @@ export function NoteCard({
       waitForRelease();
   }
 
-  // どの出し方（乗せた・押した・フォーカス）で出ていても、この付箋のボタンを隠す。
-  function hideCandidateAction() {
-    hideTouchAction();
-    releaseTouchAction();
-    hidePointerAction();
-    releasePointerAction();
-    isPointerOverCandidateActionRef.current = false;
-    cancelFocusActionHide();
-    setIsFocusActionVisible(false);
-  }
-
-  function isCandidateOverlayFocused(): boolean {
-    const active = document.activeElement;
-    return (
-      active !== null &&
-      (active === candidateActionRef.current || active === menuItemRef.current)
-    );
-  }
-
-  // ボタンを出さずに、フォーカスを付箋へ戻す。
-  function focusSurfaceSilently() {
-    silentSurfaceFocusRef.current = true;
-    surfaceRef.current?.focus({ preventScroll: true });
-    silentSurfaceFocusRef.current = false;
-  }
-
-  function performCandidateAction(event: React.MouseEvent<HTMLElement>) {
-    const fromMenu = isActionMenuOpen;
-    setIsActionMenuOpen(false);
-    if (disabled || candidatePending || isMultiSelected) return;
-    // Enter・Space で押したときの click は detail が 0。
-    if (event.detail === 0) {
-      // キーボードでは、フォーカスのあるボタンを出したままにする（続けて戻せる）。
-      // メニューは閉じるので、フォーカスを付箋へ戻す。
-      if (fromMenu) surfaceRef.current?.focus({ preventScroll: true });
-    } else {
-      // マウス・タッチでは、済んだらボタンを隠し、付箋の選択も外す。
-      hideCandidateAction();
-      const rect = noteRef.current?.getBoundingClientRect();
-      // ボタンが付箋に重なる位置にあったときは、消えた直後に付箋へ乗った合図が届く。
-      // ポインターが付箋を出て乗り直すまで、出し直さない。
-      pointerShowSuppressedRef.current =
-        rect !== undefined &&
-        event.clientX >= rect.left &&
-        event.clientX < rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY < rect.bottom;
-      onCandidateActionDismiss?.(note.id);
-      // 隠れたボタン・閉じるメニューにフォーカスを残さない。
-      if (isCandidateOverlayFocused()) focusSurfaceSilently();
-    }
-    if (note.excluded) {
-      if (canRestoreNote) onRestore?.(note.id);
-      return;
-    }
-    if (canExcludeNote) onExclude?.(note.id);
-  }
-
   function branchKeyOf(
     event: React.KeyboardEvent<HTMLElement>,
   ): NoteBranchKey | null {
@@ -1228,18 +755,18 @@ export function NoteCard({
       return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     // Esc は出ているボタンを隠す。選択を外すのは盤面（この後に届く）。
-    if (event.key === "Escape") hideCandidateAction();
+    if (event.key === "Escape") candidateAction.hide();
     if (passBranchKey(event)) return;
-    if (event.key === "Tab" && !event.shiftKey && canCandidateAction) {
+    if (event.key === "Tab" && !event.shiftKey && candidateAction.available) {
       event.preventDefault();
-      candidateActionRef.current?.focus();
+      candidateAction.buttonRef.current?.focus();
       return;
     }
     if (event.shiftKey && event.key === "F10") {
-      if (!canCandidateAction) return;
+      if (!candidateAction.available) return;
       event.preventDefault();
       event.stopPropagation();
-      setIsActionMenuOpen(true);
+      candidateAction.openMenu();
       return;
     }
     if (interactionTool === "hand") {
@@ -1321,7 +848,7 @@ export function NoteCard({
     if (passBranchKey(event)) return;
     if (event.key === "Tab") {
       // 付箋の候補操作（除外・戻す）があれば、表面と同じくそちらへ移る。
-      if (!event.shiftKey && canCandidateAction) {
+      if (!event.shiftKey && candidateAction.available) {
         handleKeyDown(event);
         return;
       }
@@ -1349,7 +876,7 @@ export function NoteCard({
       return;
     }
     if (event.key === "Escape") {
-      hideCandidateAction();
+      candidateAction.hide();
       return;
     }
     handleKeyDown(event);
@@ -1363,175 +890,12 @@ export function NoteCard({
   }
 
   function handleContextMenu(event: React.MouseEvent<HTMLButtonElement>) {
-    if (disabled || !canCandidateAction) return;
+    if (disabled || !candidateAction.available) return;
     event.preventDefault();
-    setIsActionMenuOpen(true);
+    candidateAction.openMenu();
   }
 
   const isPrivateReading = note.visibility === "private" && !isEditing;
-  const candidateOverlay = canCandidateAction ? (
-    <CandidateOverlayPortal
-      anchorRef={noteRef}
-      tracking={isCandidateActionVisible || isActionMenuOpen}
-    >
-      {(candidateOverlayLayout) => (
-        <>
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none fixed z-[39] transition-opacity ${
-              isCandidateActionVisible ? "opacity-100" : "opacity-0"
-            }`}
-            style={{
-              height: candidateOverlayLayout?.anchor.height,
-              left: candidateOverlayLayout?.anchor.left,
-              top: candidateOverlayLayout?.anchor.top,
-              width: candidateOverlayLayout?.anchor.width,
-            }}
-          >
-            <span
-              data-testid="candidate-target-corner"
-              className="absolute left-0 top-0 size-3 border-state-select border-l-2 border-t-2"
-            />
-            <span
-              data-testid="candidate-target-corner"
-              className="absolute right-0 top-0 size-3 border-state-select border-r-2 border-t-2"
-            />
-            <span
-              data-testid="candidate-target-corner"
-              className="absolute bottom-0 left-0 size-3 border-state-select border-b-2 border-l-2"
-            />
-            <span
-              data-testid="candidate-target-corner"
-              className="absolute bottom-0 right-0 size-3 border-state-select border-b-2 border-r-2"
-            />
-          </div>
-          <Button
-            ref={candidateActionRef}
-            type="button"
-            variant="outline"
-            size="lg"
-            aria-label={candidateActionButtonLabel}
-            data-candidate-action="true"
-            data-candidate-action-note-id={note.id}
-            data-placement={candidateOverlayLayout?.action.placement}
-            // 処理中は disabled にしない。disabled にするとキーボードのフォーカスが外れる。
-            // 二重押下は performCandidateAction が止める。
-            disabled={disabled}
-            aria-disabled={candidatePending || undefined}
-            aria-busy={candidatePending}
-            tabIndex={isCandidateActionVisible ? 0 : -1}
-            onPointerEnter={() => {
-              isPointerOverCandidateActionRef.current = true;
-              cancelPointerActionHide();
-              claimPointerAction();
-              setIsPointerActionVisible(true);
-            }}
-            onPointerLeave={() => {
-              isPointerOverCandidateActionRef.current = false;
-              schedulePointerActionHide();
-            }}
-            onFocus={() => {
-              cancelFocusActionHide();
-              setIsFocusActionVisible(true);
-            }}
-            onBlur={scheduleFocusActionHide}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && !event.nativeEvent.isComposing) {
-                // Esc で隠し、フォーカスは付箋へ戻す（Tab でまた出せる）。
-                event.preventDefault();
-                event.stopPropagation();
-                hideCandidateAction();
-                focusSurfaceSilently();
-                onCandidateActionDismiss?.(note.id);
-                return;
-              }
-              if (event.key !== "Tab") return;
-              if (event.shiftKey) {
-                event.preventDefault();
-                surfaceRef.current?.focus({ preventScroll: true });
-                return;
-              }
-              const surface = surfaceRef.current;
-              if (!surface) return;
-              const nextFocus = getNextTabbableElement(surface);
-              if (!nextFocus) return;
-              event.preventDefault();
-              nextFocus.focus();
-            }}
-            onClick={(event) => {
-              event.stopPropagation();
-              performCandidateAction(event);
-            }}
-            // ほかの道具（メニュー・HUD）と同じ白い浮遊ボタンにし、
-            // 除外の意味は文字とアイコンの危険色だけで伝える（DESIGN.md「ボタン」）。
-            // 送信中も文言・透明度をチラつかせず、当たり判定を保ったまま二重押下だけ防ぐ。
-            className={cn(
-              "fixed z-40 gap-1 px-1 text-xs font-bold shadow-tool transition-opacity",
-              note.excluded
-                ? "text-foreground"
-                : "text-danger-text hover:bg-danger-soft hover:text-danger-text",
-              isCandidateActionVisible
-                ? "pointer-events-auto opacity-100 disabled:pointer-events-auto"
-                : "pointer-events-none opacity-0",
-            )}
-            style={{
-              height: CANDIDATE_ACTION_HEIGHT_PX,
-              left: candidateOverlayLayout?.action.left,
-              top: candidateOverlayLayout?.action.top,
-              width: CANDIDATE_ACTION_WIDTH_PX,
-            }}
-          >
-            {note.excluded ? (
-              <ListPlus aria-hidden="true" className="size-4" />
-            ) : (
-              <ListMinus aria-hidden="true" className="size-4" />
-            )}
-            {candidateActionText}
-          </Button>
-          {isActionMenuOpen ? (
-            <div
-              role="menu"
-              data-candidate-menu="true"
-              aria-label={t("candidateActions")}
-              className="fixed z-[41] min-w-36 rounded-lg border border-border bg-popover p-1 shadow-tool"
-              style={{
-                left: candidateOverlayLayout?.menu.left,
-                top: candidateOverlayLayout?.menu.top,
-                width: CANDIDATE_MENU_WIDTH_PX,
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Escape" || event.nativeEvent.isComposing)
-                  return;
-                event.preventDefault();
-                event.stopPropagation();
-                setIsActionMenuOpen(false);
-                surfaceRef.current?.focus({ preventScroll: true });
-              }}
-            >
-              <button
-                ref={menuItemRef}
-                type="button"
-                role="menuitem"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  performCandidateAction(event);
-                }}
-                className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-base font-semibold text-foreground outline-none hover:bg-muted focus:bg-muted"
-              >
-                {note.excluded ? (
-                  <ListPlus aria-hidden="true" className="size-4" />
-                ) : (
-                  <ListMinus aria-hidden="true" className="size-4" />
-                )}
-                {candidateActionLabel}
-              </button>
-            </div>
-          ) : null}
-        </>
-      )}
-    </CandidateOverlayPortal>
-  ) : null;
-
   const decisionStampTextSpace = isDecided ? DECISION_STAMP_TEXT_SPACE : 0;
   const noteHeight = Math.min(
     maxDisplayHeight,
@@ -1588,7 +952,7 @@ export function NoteCard({
   });
 
   const excludedTone = note.excluded
-    ? `${isSelected || isTouchActionVisible ? "opacity-90" : "opacity-45"} grayscale`
+    ? `${isSelected || candidateAction.shownByTouch ? "opacity-90" : "opacity-45"} grayscale`
     : "";
 
   // 候補の操作は付箋の本体の後ろに置く（本体の ref が付いてから位置を測るため。描く先は body）。
@@ -1885,28 +1249,22 @@ export function NoteCard({
                 : undefined
             }
             aria-disabled={disabled || undefined}
-            aria-haspopup={canCandidateAction ? "menu" : undefined}
-            aria-expanded={canCandidateAction ? isActionMenuOpen : undefined}
+            aria-haspopup={candidateAction.available ? "menu" : undefined}
+            aria-expanded={
+              candidateAction.available ? candidateAction.menuOpen : undefined
+            }
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={cancelPointer}
             onLostPointerCapture={handlePointerCaptureLost}
-            onPointerEnter={schedulePointerActionShow}
-            onPointerLeave={() => {
-              pointerShowSuppressedRef.current = false;
-              schedulePointerActionHide();
-            }}
+            {...candidateAction.surface}
             onFocus={() => {
-              // 操作を済ませた後に戻したフォーカスでは、ボタンを出し直さない。
-              if (silentSurfaceFocusRef.current) return;
-              cancelFocusActionHide();
-              setIsFocusActionVisible(true);
+              if (!candidateAction.surface.onFocus()) return;
               // 打ち始めを待つ欄があれば、キーはそちらで受ける。
               if (isKeyTargetArmed && !leavingKeyTargetRef.current)
                 focusKeyTarget();
             }}
-            onBlur={scheduleFocusActionHide}
             onKeyDown={handleKeyDown}
             onContextMenu={handleContextMenu}
             className={`absolute inset-0 z-10 touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
@@ -1923,7 +1281,14 @@ export function NoteCard({
           />
         )}
       </StickyNote>
-      {candidateOverlay}
+      <CandidateActionOverlay
+        action={candidateAction}
+        noteId={note.id}
+        content={note.content}
+        excluded={note.excluded}
+        noteRef={noteRef}
+        surfaceRef={surfaceRef}
+      />
     </>
   );
 }
