@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 
-export type RootPress = {
+type RootPress = {
   pointerId: number;
   x: number;
   y: number;

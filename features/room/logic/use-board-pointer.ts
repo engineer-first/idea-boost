@@ -29,6 +29,7 @@ export function useBoardPointer({
   votes,
   selection,
   interactions,
+  hasOtherGesture,
   longPress,
   noteSheet,
   blocked,
@@ -40,6 +41,8 @@ export function useBoardPointer({
   votes: ReturnType<typeof useVoteStickers>;
   selection: ReturnType<typeof useCanvasSelection>;
   interactions: RoomBoardInteractions;
+  // 付箋の移動・範囲選択・パンの途中。
+  hasOtherGesture: () => boolean;
   longPress: Pick<
     ReturnType<typeof useNoteLongPress>,
     "onPointerDown" | "onPointerMove" | "onPointerEnd"
@@ -102,12 +105,8 @@ export function useBoardPointer({
   const isOnBoard = (target: EventTarget | null) =>
     target instanceof Node &&
     interactions.boardScrollerRef.current?.contains(target) === true;
-  // 付箋の移動・範囲選択・パンの途中。
-  const hasOtherGesture = () =>
-    interactions.isNoteDragging ||
-    selection.hasGesture() ||
-    interactions.hasPan?.() === true;
-  // 付箋・シール・範囲・盤面のどれかを動かしている（押しただけは含まない）。
+  // 付箋・シール・範囲・盤面のどれかを動かしている。付箋とシールは動かし始めてから、
+  // 範囲選択とパンは背景を押した時点から true になる。
   const hasActiveGesture = () =>
     pressRef.current?.didDrag === true ||
     votes.hasMovedDrag() ||

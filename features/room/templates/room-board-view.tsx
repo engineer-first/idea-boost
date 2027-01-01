@@ -840,6 +840,10 @@ export function RoomBoardView({
   }, []);
   // ハイドレーション直後の高速接続確立によるMismatchedを防ぐため、マウント完了までは接続中（非活性）扱いにする
   const isDisconnected = isMounted ? connectionStatus !== "open" : true;
+  const hasOtherGesture = () =>
+    interactions.isNoteDragging ||
+    selection.hasGesture() ||
+    interactions.hasPan?.() === true;
   const votes = useVoteStickers({
     phase,
     stepKey: `${phaseKey}:${phaseRevision ?? ""}`,
@@ -854,10 +858,7 @@ export function RoomBoardView({
     rootPressRef: rootPress.pressRef,
     setRootPointerPressed: rootPress.setPressed,
     suppressCanvasClickRef: rootPress.suppressClickRef,
-    hasOtherGesture: () =>
-      interactions.isNoteDragging ||
-      selection.hasGesture() ||
-      interactions.hasPan?.() === true,
+    hasOtherGesture,
     onDeselectNotes: () => selection.selectNote(null),
     onNoteVote,
     onNoteVoteStickerMove,
@@ -1074,6 +1075,7 @@ export function RoomBoardView({
     votes,
     selection,
     interactions,
+    hasOtherGesture,
     longPress,
     noteSheet,
     blocked: boardInteractionBlocked,
