@@ -67,6 +67,7 @@ import {
   sharedOutcomeDisplayId,
   syncRetentionFromEnv,
 } from "./retention";
+import { RoomClosing } from "./room-closing";
 import { getRoomName } from "./room-name";
 import { type SnapshotScope, sendSnapshot } from "./room-snapshot";
 import { RoomUpkeep } from "./room-upkeep";
@@ -117,8 +118,6 @@ import {
   WS_CLOSE_LEFT_ROOM,
   WS_CLOSE_LEFT_ROOM_REASON,
   WS_CLOSE_REMOVED_FROM_ROOM_REASON,
-  WS_CLOSE_ROOM_DISBANDED,
-  WS_CLOSE_ROOM_DISBANDED_REASON,
 } from "../../contracts/room-protocol";
 import type {
   ProgressHistoryRecord,
@@ -159,7 +158,6 @@ import {
   type ContinuationClaim,
   type ContinuationSeed,
   claimContinuation,
-  continuationExpiresAt,
   continuationRoomOf,
   isContinuationRoom,
   readContinuation,
@@ -274,6 +272,7 @@ export class RoomDO extends DurableObject {
   private readonly completed: CompletedRoomStorage;
   private readonly participation: ParticipationCheck;
   private readonly upkeep: RoomUpkeep;
+  private readonly closing: RoomClosing;
   private readonly reservations: ParticipationReservations;
   // 外部I/Oで受信順が逆転しないよう接続ごとに処理を連ねる。
   // 未完了のイベントだけを保持し、共有状態・移動結果は従来どおりSQLが持つ。
@@ -295,6 +294,12 @@ export class RoomDO extends DurableObject {
         );
       },
     );
+    this.closing = new RoomClosing({
+      storage: ctx.storage,
+      broadcaster: this.broadcaster,
+      roomSockets: () => this.roomSockets(),
+      waitUntil: (promise) => this.ctx.waitUntil(promise),
+    });
     this.participation = new ParticipationCheck(this.sql, () => this.env);
     this.reservations = new ParticipationReservations({
       storage: ctx.storage,
@@ -435,7 +440,7 @@ export class RoomDO extends DurableObject {
           leaseUntil,
         );
       }
-      this.syncIdleDeadline();
+      this.closing.syncIdleDeadline();
       if (
         this.sql.exec("SELECT 1 FROM room_idle_deadline LIMIT 1").toArray()
           .length > 0 ||
@@ -644,7 +649,7 @@ export class RoomDO extends DurableObject {
     const result = this.decideCreation(identity, false, hostName, name);
     await this.ctx.storage.sync();
     if (result === "ready") {
-      this.syncIdleDeadline();
+      this.closing.syncIdleDeadline();
       await syncRoomAlarm(this.ctx.storage, this.sql);
       await this.outcomes.flushSharedOutcome();
     }
@@ -703,7 +708,7 @@ export class RoomDO extends DurableObject {
   }
 
   isJoinable(): boolean {
-    this.closeExpiredIdleRoom();
+    this.closing.closeExpiredIdleRoom();
     return !isRoomClosed(this.sql);
   }
 
@@ -896,7 +901,7 @@ export class RoomDO extends DurableObject {
   }
 
   private async flushLeave(): Promise<void> {
-    this.syncIdleDeadline();
+    this.closing.syncIdleDeadline();
     await this.completed.flush();
     // 案内を読んでいた人が抜けたら、その人を待ち続けない。
     await releaseSharingGuideWait({
@@ -1126,153 +1131,8 @@ export class RoomDO extends DurableObject {
     return true;
   }
 
-  // 閉鎖と在籍消去は、参加要求と競合しないようawaitより前に確定する。
   private closeRoom(operationId?: string, byUserId?: string): void {
-    for (const socket of this.roomSockets()) {
-      try {
-        socket.close(WS_CLOSE_ROOM_DISBANDED, WS_CLOSE_ROOM_DISBANDED_REASON);
-      } catch {
-        // 既に閉じている等のエラーは握りつぶす
-      }
-    }
-    // 保全済みデータと outbox は解散後も維持し、自動再試行を継続する。
-    this.ctx.storage.transactionSync(() => {
-      if (operationId && byUserId)
-        this.sql.exec(
-          "INSERT INTO room_participation_receipts(operation_id,user_id,result) VALUES(?,?,'disbanded')",
-          operationId,
-          byUserId,
-        );
-      this.sql.exec("DELETE FROM room_idle_deadline");
-      // 成果未初期化でも、閉鎖と参加状態の消去を同時に永続化する。
-      this.sql.exec("UPDATE room_creation_marker SET closed=1 WHERE id=1");
-      this.sql.exec(
-        "UPDATE shared_outcome_identity SET disbanded = 1 WHERE id = 1",
-      );
-      for (const table of [
-        "notes",
-        "members",
-        "retained_outcome_participants",
-        "groups",
-        "decisions",
-        "note_votes",
-        "note_vote_stickers",
-        "note_previous_votes",
-        "runoff_candidates",
-        "note_comments",
-        "note_content_receipts",
-        "used_note_drag_ids",
-        "legacy_note_drag_leases",
-        "note_move_locks",
-        "note_move_operations",
-        "note_share_operations",
-        "member_avatar_assignments",
-        "member_color_assignments",
-        "member_display_names",
-        "member_account_name_revisions",
-        "pending_phase_transition",
-        "sharing_state",
-        "phase_rollback_checkpoints",
-        "recipe_consultations",
-        "writing_interviews",
-        // writing_interviews の元の表（写した後も行が残っている）。
-        "perspective_questions",
-        "auto_groupings",
-        "near_note_searches",
-        "word_swaps",
-        "ai_requests",
-        "ai_listeners",
-        "board_strokes",
-        "board_shapes",
-        "board_branches",
-        "note_content_history",
-        "deleted_notes",
-        // 成果から続けたルームの、引き継いだ決定の写しと入れる人（ADR 0044）。
-        "room_continuation",
-        "room_continuation_viewers",
-        "board_images",
-        "board_image_counter",
-        "stitch_prompt_drafts",
-        "stitch_prompt_examples",
-        "outcome_break_seen",
-        "free_presentation",
-        "free_investment_entries",
-        "free_investment_eligible",
-        "free_investment_result",
-        "free_investment_departed",
-        "continuation_board_positions",
-        "touch_screens",
-        "ai_card_requests",
-      ]) {
-        const exists = this.sql
-          .exec(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
-            table,
-          )
-          .toArray().length;
-        if (exists) this.sql.exec(`DELETE FROM ${table}`);
-      }
-      this.sql.exec(
-        "UPDATE timer_state SET status = 'idle', ends_at = NULL, remaining_ms = NULL, duration_ms = NULL WHERE id = 1",
-      );
-      // D1削除失敗時の本人による解散再試行に使う。期限後の完全削除で消去する。
-      // 閉鎖済みのDOではこのIDから操作権を復活させない。
-    });
-  }
-
-  private closeExpiredIdleRoom(): void {
-    const idle = this.sql
-      .exec("SELECT expires_at FROM room_idle_deadline WHERE id=1")
-      .toArray()[0];
-    if (
-      typeof idle?.expires_at !== "number" ||
-      idle.expires_at > Date.now() ||
-      isRoomClosed(this.sql)
-    )
-      return;
-    this.syncIdleDeadline();
-    if (
-      this.sql
-        .exec(
-          "SELECT 1 FROM room_idle_deadline WHERE expires_at<=?",
-          Date.now(),
-        )
-        .toArray().length > 0
-    ) {
-      this.closeRoom();
-      this.ctx.waitUntil(syncRoomAlarm(this.ctx.storage, this.sql));
-    }
-  }
-
-  private syncIdleDeadline(exclude?: WebSocket): void {
-    if (isRoomClosed(this.sql)) {
-      this.sql.exec("DELETE FROM room_idle_deadline");
-      return;
-    }
-    // 続きのルームは使っていない間も閉じず、元の成果の見返し期限で閉じる（ADR 0044）。
-    const continuationDeadline = continuationExpiresAt(this.sql);
-    if (continuationDeadline !== null) {
-      this.sql.exec(
-        "INSERT INTO room_idle_deadline(id,expires_at) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET expires_at=excluded.expires_at",
-        continuationDeadline,
-      );
-      return;
-    }
-    const connected = this.roomSockets().some((socket) => {
-      if (socket === exclude || !this.broadcaster.isAuthorized(socket))
-        return false;
-      const attachment =
-        socket.deserializeAttachment() as SocketAttachment | null;
-      return attachment !== null && isMember(this.sql, attachment.userId);
-    });
-    if (connected) this.sql.exec("DELETE FROM room_idle_deadline");
-    else if (
-      this.sql.exec("SELECT 1 FROM members LIMIT 1").toArray().length > 0
-    )
-      this.sql.exec(
-        "INSERT INTO room_idle_deadline(id,expires_at) VALUES(1,?) ON CONFLICT(id) DO NOTHING",
-        Date.now() + 24 * 60 * 60 * 1000,
-      );
+    this.closing.closeRoom(operationId, byUserId);
   }
 
   async ensureSharedOutcome(roomId: string, createdAt?: number): Promise<void> {
@@ -1406,7 +1266,7 @@ export class RoomDO extends DurableObject {
       return true;
     });
     if (written) {
-      this.syncIdleDeadline();
+      this.closing.syncIdleDeadline();
       await this.ctx.storage.sync();
       await syncRoomAlarm(this.ctx.storage, this.sql);
       this.refreshSnapshots();
@@ -1871,7 +1731,7 @@ export class RoomDO extends DurableObject {
     via: "member" | "invite",
     connectedAt: number | null,
   ): Promise<AiSeatResult<{ seatId: string }>> {
-    this.closeExpiredIdleRoom();
+    this.closing.closeExpiredIdleRoom();
     if (via === "member" && !this.isMember(ownerUserId))
       return {
         kind: "refused",
@@ -2070,7 +1930,7 @@ export class RoomDO extends DurableObject {
       if (!userId) return new Response("not found", { status: 404 });
       return this.prdDoc.accept(userId, expiry.data);
     }
-    this.closeExpiredIdleRoom();
+    this.closing.closeExpiredIdleRoom();
     if (!(await this.processExpiredTransition()))
       return new Response("保存期限後の削除を再試行しています。", {
         status: 503,
@@ -2121,7 +1981,7 @@ export class RoomDO extends DurableObject {
       sessionExpiresAt: expiry.data,
     };
     server.serializeAttachment(attachment);
-    this.syncIdleDeadline();
+    this.closing.syncIdleDeadline();
     this.ctx.waitUntil(syncRoomAlarm(this.ctx.storage, this.sql));
 
     const progressConnectionsChanged = syncProgressConnectedUsers(
@@ -2236,7 +2096,7 @@ export class RoomDO extends DurableObject {
       ws.deserializeAttachment() as SocketAttachment | null;
     // closeイベントの再到達より前に接続単位の所有権を外す。
     // 同じ本人の新接続には触れず、二重cleanupも共有状態を消さない。
-    this.syncIdleDeadline(ws);
+    this.closing.syncIdleDeadline(ws);
     this.ctx.waitUntil(syncRoomAlarm(this.ctx.storage, this.sql));
     if (!previousAttachment) return;
     const followingPresenterUserId =
@@ -2356,8 +2216,8 @@ export class RoomDO extends DurableObject {
   }
 
   override async alarm(): Promise<void> {
-    this.syncIdleDeadline();
-    this.closeExpiredIdleRoom();
+    this.closing.syncIdleDeadline();
+    this.closing.closeExpiredIdleRoom();
     expireMoveOperations(this.sql);
     syncMovePresence(this.sql, this.broadcaster);
     const expiredDrags = this.broadcaster.expireActiveDrags();
