@@ -18,6 +18,7 @@ import {
   type BrowserContext,
   type CDPSession,
   chromium,
+  type Locator,
   type Page,
   type Request,
 } from "playwright";
@@ -337,6 +338,23 @@ function wsSeen(types: string[]) {
   };
 }
 
+// 現れた・消えた時刻を 10ms 刻みで見る。Playwright の waitFor は見直す間隔が最大 0.5 秒まで
+// 開くので、その間に現れると、実際より最大 0.5 秒遅い数字になる。
+async function until(check: () => Promise<boolean>, what: string) {
+  const deadline = Date.now() + 30_000;
+  // 画面が移る途中は問い合わせ自体が失敗するので、次の回で見直す。
+  while (!(await check().catch(() => false))) {
+    if (Date.now() > deadline) throw new Error(`${what} を待ち切れません`);
+    await page.waitForTimeout(10);
+  }
+}
+const shown = (locator: Locator) =>
+  until(() => locator.first().isVisible(), String(locator));
+const attached = (locator: Locator) =>
+  until(async () => (await locator.count()) > 0, String(locator));
+const gone = (locator: Locator) =>
+  until(async () => !(await locator.first().isVisible()), String(locator));
+
 const createButton = page.getByRole("button", { name: "新しいルームを作成" });
 const loginButton = page.getByRole("button", {
   name: local ? /開発用ユーザーでログイン/ : "ゲストではじめる",
@@ -362,16 +380,16 @@ try {
     async () => {
       await page.waitForLoadState("load");
       // ログイン済みの LP は、入口の代わりにホームへのリンクを出す。
-      await page
-        .getByRole("link", { name: "無料で始める" })
-        .or(page.getByRole("link", { name: "ホーム", exact: true }))
-        .first()
-        .waitFor();
+      await shown(
+        page
+          .getByRole("link", { name: "無料で始める" })
+          .or(page.getByRole("link", { name: "ホーム", exact: true })),
+      );
     },
   );
   // 読み込みの完了より後にボタンが出ることがあるので、ホームかログイン画面のどちらかが出るまで待つ。
   await page.goto(withTag("/home"));
-  await createButton.or(loginButton).first().waitFor();
+  await shown(createButton.or(loginButton));
   const loggedIn = await createButton.isVisible();
   if (!loggedIn) {
     await page.goto(withTag("/?view=lp"));
@@ -381,7 +399,7 @@ try {
       () => page.getByRole("link", { name: "無料で始める" }).first().click(),
       async () => {
         await page.waitForURL(/\/login/);
-        await loginButton.waitFor();
+        await shown(loginButton);
       },
     );
     if (!local) {
@@ -396,7 +414,7 @@ try {
           : page.getByRole("button", { name: "この名前ではじめる" }).click(),
       async () => {
         await page.waitForURL(/\/home/);
-        await createButton.waitFor();
+        await shown(createButton);
       },
     );
     if (statePath) await context.storageState({ path: statePath });
@@ -404,7 +422,7 @@ try {
 
   for (let run = 0; run < runs; run++) {
     await page.goto(withTag("/home"));
-    await createButton.waitFor();
+    await shown(createButton);
     await page.waitForLoadState("networkidle");
     await page.locator("input[name=name]").fill(ROOM_NAME);
     // 1 回目は前のルームが無い作成、2 回目以降は前の試し用ルームから移る作成。
@@ -414,7 +432,7 @@ try {
       async (mark) => {
         await page.waitForURL(/\/rooms\/[^/]+\/start/);
         mark("画面が開始待ちへ移った");
-        await startButton.waitFor();
+        await shown(startButton);
         mark("スタートが見えた");
         await wsSeen(["snapshot"])();
       },
@@ -427,7 +445,7 @@ try {
     async (mark) => {
       await page.waitForURL(/\/rooms\/[^/]+(\?|$)/);
       mark("画面が盤面へ移った");
-      await page.locator('textarea[placeholder="付箋を書く"]').waitFor();
+      await shown(page.locator('textarea[placeholder="付箋を書く"]'));
     },
   );
   await closeGuide();
@@ -438,22 +456,22 @@ try {
       await composer.fill(`試し書き ${step + 1}`);
       await composer.press("Enter");
     }
-    await nextButton.waitFor();
+    await shown(nextButton);
     const notice = page.getByRole("status", { name: "次のステップへ進む予告" });
     await scene(
       "step-notice",
       () => nextButton.click(),
-      () => notice.waitFor(),
+      () => shown(notice),
     );
     // 押してから 5 秒は予告の帯。切り替えの重さは、進んだ知らせが届いてからの時間で見る。
     await scene(
       "step-switch",
       async () => {},
       async () => {
-        await notice.waitFor({ state: "hidden" });
-        await page
-          .locator('button[aria-label="次のステップへ"]:not([disabled])')
-          .waitFor({ state: "attached" });
+        await gone(notice);
+        await attached(
+          page.locator('button[aria-label="次のステップへ"]:not([disabled])'),
+        );
       },
       ["snapshot", "phase:updated"],
     );
@@ -464,9 +482,7 @@ try {
     "room-reload",
     () => page.reload().then(() => {}),
     async () => {
-      await page
-        .locator('button[aria-label="次のステップへ"]')
-        .waitFor({ state: "attached" });
+      await attached(page.locator('button[aria-label="次のステップへ"]'));
       await wsSeen(["snapshot"])();
     },
   );
