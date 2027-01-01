@@ -408,6 +408,7 @@ export function RoomLobby({
     connected: connectionStatus === "open",
     blocked: isStarting || isLeaving,
     members: roomState.members,
+    aiSeats: roomState.aiSeats,
     send,
   });
   // 既にボード工程ならボードへ直行（SSR でも redirect しているが、state 初期値が
@@ -572,7 +573,7 @@ export function RoomLobby({
   return (
     <RoomLobbyView
       demo={roomState.demo}
-      aiSeatCount={roomState.aiSeats.length}
+      aiSeats={roomState.aiSeats}
       onInviteAi={aiConnect ? () => aiConnect.open("lobby") : undefined}
       introduceCharacter={introduceCharacter}
       failureNotice={

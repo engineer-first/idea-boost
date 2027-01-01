@@ -1145,16 +1145,49 @@ describe("RoomBoardHeader", () => {
   });
 
   it("AI の席は人の数に入れず、一覧に名前も持ち主も出さずに並べる", () => {
-    setup({ aiSeatCount: 2 });
+    setup({
+      aiSeats: [
+        { seatId: "33333333-3333-4333-8333-333333333333" },
+        { seatId: "44444444-4444-4444-8444-444444444444" },
+      ],
+    });
 
     expect(screen.getByTestId("member-ai-seat-marks").children).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /^参加者 2人・AI 2/ }));
     const rows = screen.getAllByTestId("ai-seat-row");
     expect(rows).toHaveLength(2);
-    for (const row of rows) {
-      expect(row).toHaveTextContent(/^AI$/);
+    expect(rows.map((row) => row.textContent)).toEqual(["AI 1", "AI 2"]);
+    for (const row of rows)
       expect(within(row).queryByRole("button")).toBeNull();
-    }
+  });
+
+  it("一覧の AI の席を、人の行と同じ操作で選んで外せる", () => {
+    const onSelectMember = vi.fn();
+    setup({
+      onSelectMember,
+      aiSeats: [
+        { seatId: "33333333-3333-4333-8333-333333333333" },
+        { seatId: "44444444-4444-4444-8444-444444444444" },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人・AI 2/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "AI 2：ルームから外す" }),
+    );
+    expect(onSelectMember).toHaveBeenCalledExactlyOnceWith(
+      "44444444-4444-4444-8444-444444444444",
+    );
+  });
+
+  it("AI の席が 1 つなら、番号を付けずに出す", () => {
+    setup({
+      aiSeats: [{ seatId: "33333333-3333-4333-8333-333333333333" }],
+      onSelectMember: vi.fn(),
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^参加者 2人・AI 1/ }));
+    expect(
+      screen.getByRole("button", { name: "AI：ルームから外す" }),
+    ).toHaveTextContent(/^AI$/);
   });
 
   it("AI の席が無ければ一覧にも HUD にも出さない", () => {

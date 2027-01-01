@@ -46,6 +46,7 @@ import {
   type RoomPhase,
 } from "@/contracts/phase";
 import type {
+  AiSeat,
   Carryover,
   NoteColor,
   SharingState,
@@ -263,8 +264,8 @@ export type RoomBoardViewProps = {
   } | null;
   draggingNoteId: string | null;
   members: Member[];
-  // 自分の AI として入った席の数（名前も持ち主も持たない）。
-  aiSeatCount?: number;
+  // 自分の AI として入った席（名前も持ち主も持たない）。
+  aiSeats?: readonly AiSeat[];
   // 出たインタビュー（ADR 0056）。今の個人で書くステップの分だけ盤面の横に出す。
   writingInterviews?: readonly WritingInterview[];
   /** 2-1 の「言葉をつまむ」。決めた課題が無い・AI を使わない環境では渡さない。 */
@@ -496,7 +497,7 @@ export function RoomBoardView({
   failureNotice,
   draggingNoteId,
   members,
-  aiSeatCount = 0,
+  aiSeats = [],
   writingInterviews = [],
   wordSwaps,
   loginReturnHref,
@@ -1568,7 +1569,7 @@ export function RoomBoardView({
                 onStepGuideSettled={alerts.onStepGuideSettled}
                 connectionStatus={connectionStatus}
                 members={members}
-                aiSeatCount={aiSeatCount}
+                aiSeats={aiSeats}
                 currentUserId={currentUserId}
                 completedVoterIds={completedVoterIds}
                 hasCastVote={

@@ -5,6 +5,8 @@ import { useMemberRemoval } from "./use-member-removal";
 
 const TARGET = "22222222-2222-4222-8222-222222222222";
 const HOST = "11111111-1111-4111-8111-111111111111";
+const SEAT = "33333333-3333-4333-8333-333333333333";
+const OTHER_SEAT = "44444444-4444-4444-8444-444444444444";
 function setup(
   overrides: Partial<Parameters<typeof useMemberRemoval>[0]> = {},
 ) {
@@ -15,6 +17,7 @@ function setup(
     connected: true,
     blocked: false,
     members: [{ userId: TARGET, name: "Hana Sato", color: "blue" as const }],
+    aiSeats: [{ seatId: SEAT }, { seatId: OTHER_SEAT }],
     send,
     ...overrides,
   };
@@ -133,6 +136,50 @@ describe("参加者の退出操作", () => {
     );
     expect(result.current.open).toBe(false);
     expect(result.current.target?.userId).toBe(TARGET);
+  });
+  it("AI の席も同じ確認から外し、閉じる途中も選んだ席を示す", () => {
+    const { result, rerender, props, send } = setup();
+    act(() => result.current.request(OTHER_SEAT));
+    expect(result.current.target).toEqual({
+      userId: OTHER_SEAT,
+      aiSeat: { index: 1, count: 2 },
+    });
+    act(() => result.current.onConfirm());
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        type: "member:remove",
+        targetUserId: OTHER_SEAT,
+      }),
+    );
+    const op = send.mock.calls[0][0] as Extract<
+      ClientMessage,
+      { type: "member:remove" }
+    >;
+    rerender({ ...props, aiSeats: [{ seatId: SEAT }] });
+    expect(result.current.target).toMatchObject({ userId: OTHER_SEAT });
+    act(() =>
+      result.current.applyMessage({
+        type: "member:removed",
+        targetUserId: OTHER_SEAT,
+        operationId: op.operationId,
+      }),
+    );
+    expect(result.current.open).toBe(false);
+  });
+  it("確認中に、選んだ AI の席だけが外れたら確認を閉じる", () => {
+    const { result } = setup();
+    act(() => result.current.request(SEAT));
+    act(() =>
+      result.current.applyMessage({
+        type: "ai-seat:left",
+        seatId: OTHER_SEAT,
+      }),
+    );
+    expect(result.current.open).toBe(true);
+    act(() =>
+      result.current.applyMessage({ type: "ai-seat:left", seatId: SEAT }),
+    );
+    expect(result.current.open).toBe(false);
   });
   it("確認中に対象が他の操作で退出したら対象なしにする", () => {
     const { result, rerender, props } = setup();

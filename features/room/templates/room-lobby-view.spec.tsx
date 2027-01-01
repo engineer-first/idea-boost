@@ -17,6 +17,10 @@ import { useMemberRemoval } from "../logic/use-member-removal";
 import { RoomLobbyView } from "./room-lobby-view";
 
 const ME = "11111111-1111-4111-8111-111111111111";
+const buildAiSeats = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    seatId: `33333333-3333-4333-8333-33333333333${index}`,
+  }));
 
 function renderView(
   overrides: Partial<React.ComponentProps<typeof RoomLobbyView>> = {},
@@ -143,10 +147,10 @@ describe("RoomLobbyView", () => {
   });
 
   it("入った AI の席を、参加メンバーの並びに AI として出す", () => {
-    renderView({ members: buildMembers(1, ME), aiSeatCount: 2 });
+    renderView({ members: buildMembers(1, ME), aiSeats: buildAiSeats(2) });
     const members = screen.getByRole("group", { name: "参加者" });
     expect(within(members).getAllByTestId("lobby-ai-seat")).toHaveLength(2);
-    expect(within(members).getAllByText("AI")).toHaveLength(2);
+    expect(within(members).getAllByText(/^AI \d$/)).toHaveLength(2);
   });
 
   it.each([
@@ -160,7 +164,7 @@ describe("RoomLobbyView", () => {
     (people, seats, shownSeats, invite) => {
       renderView({
         members: buildMembers(people, ME),
-        aiSeatCount: seats,
+        aiSeats: buildAiSeats(seats),
         onInviteAi: vi.fn(),
       });
       expect(screen.queryAllByTestId("lobby-ai-seat")).toHaveLength(shownSeats);
@@ -392,14 +396,18 @@ it("招待URLの共有は明示操作からURLだけを送る", async () => {
   }
 });
 
+const NO_AI_SEATS = buildAiSeats(0);
 function MemberRemovalPreview({
   members,
+  aiSeats = NO_AI_SEATS,
 }: {
   members: ReturnType<typeof buildMembers>;
+  aiSeats?: ReturnType<typeof buildAiSeats>;
 }) {
   const memberRemoval = useMemberRemoval({
     currentUserId: ME,
     members,
+    aiSeats,
     connected: true,
     blocked: false,
     send: () => true,
@@ -407,6 +415,7 @@ function MemberRemovalPreview({
   return (
     <RoomLobbyView
       members={members}
+      aiSeats={aiSeats}
       currentUserId={ME}
       phase={buildLobbyPhase()}
       inviteCode="AB12CD"
@@ -434,6 +443,26 @@ it("20人全員を表示し、参加者の除外を取消すと選んだ参加�
   expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "キャンセル" }));
   await vi.waitFor(() => expect(target).toHaveFocus());
+});
+
+it("開始待ちの AI の席も、人と同じ確認から外す。2 つあるときは選んだ方を確認に出す", async () => {
+  const user = userEvent.setup();
+  render(
+    <MemberRemovalPreview
+      members={buildMembers(1, ME)}
+      aiSeats={buildAiSeats(2)}
+    />,
+  );
+  await user.click(
+    screen.getByRole("button", { name: "AI 2：ルームから外す" }),
+  );
+  const dialog = screen.getByRole("alertdialog", {
+    name: "この参加者をルームから外しますか？",
+  });
+  expect(within(dialog).getByText("AI 2")).toBeVisible();
+  expect(
+    within(dialog).getByRole("button", { name: "ルームから外す" }),
+  ).toBeEnabled();
 });
 
 it("参加者がロビーで成果を選ばず退出を確認できる", async () => {

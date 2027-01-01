@@ -26,6 +26,7 @@ import {
 } from "./mcp/mcp-test-client";
 import { disconnectAi, listAiConnections } from "./mcp/oauth-gateway";
 import { runRoomTool } from "./mcp/room-mcp-tools";
+import { savePhase } from "./room/phase-store";
 import {
   connectRoomAs,
   createRoomAs,
@@ -1037,6 +1038,270 @@ describe("自分の AI が参加者になる（MCP）", () => {
     expect(
       [...person.notes.values()].some((note) => note.content === "AI-1"),
     ).toBe(false);
+  });
+
+  describe("参加者が AI の席を外す", () => {
+    // 上の visitor は、退会のテストでアカウントが消えている。
+    const visitor: TestUser = {
+      sub: "a3333333-3333-4333-8333-333333333333",
+      name: "AI の持ち主",
+      email: "ai-owner@test.invalid",
+    };
+    const removeSeat = (person: Person, targetUserId: string) => {
+      const operationId = crypto.randomUUID();
+      person.send({ type: "member:remove", targetUserId, operationId });
+      return operationId;
+    };
+    const seatIds = (person: Person) =>
+      (person.snapshot?.aiSeats ?? []).map(({ seatId }) => seatId);
+    /** ほかの人（ルームの参加者でない）の AI が、招待コードで席を持つルーム。 */
+    async function roomWithVisitorAi() {
+      const room = await createRoomAs(owner);
+      const visitorAi = await connectAi(visitor);
+      accepted(
+        await mcpTool(visitorAi, "join_room", { inviteCode: room.inviteCode }),
+      );
+      const person = await Person.connect(owner, room.roomId);
+      const [seatId] = seatIds(person);
+      if (!seatId) throw new Error("AI の席がありません");
+      return { room, visitorAi, person, seatId };
+    }
+    const accepted = (result: ToolCallResult) =>
+      expect(result.isError, result.content[0]?.text).toBeFalsy();
+
+    it("外した席は、その時から読む・書く・投票のどれもできず、全員の一覧から消える", async () => {
+      const { room, visitorAi, person, seatId } = await roomWithVisitorAi();
+      const operationId = removeSeat(person, seatId);
+      expect((await person.until("ai-seat:left")).seatId).toBe(seatId);
+      expect(await person.until("member:removed")).toEqual({
+        type: "member:removed",
+        targetUserId: seatId,
+        operationId,
+      });
+      for (const [tool, input] of [
+        ["read_room", {}],
+        ["read_room", { wait: true }],
+        ["write_note", { content: "外された後" }],
+        ["vote", { noteId: crypto.randomUUID(), kind: "subjective" }],
+      ] as const)
+        expect(
+          refusal(
+            await mcpTool(visitorAi, tool, { roomId: room.roomId, ...input }),
+          ),
+        ).toContain("AI の席がありません");
+      const again = await Person.connect(owner, room.roomId);
+      expect(seatIds(again)).toEqual([]);
+      again.socket.close();
+      person.socket.close();
+    });
+
+    it("待ち受けの途中で外すと、盤面を渡さずに終わる", async () => {
+      const { room, visitorAi, person, seatId } = await roomWithVisitorAi();
+      const started = Date.now();
+      const waiting = mcpTool(visitorAi, "read_room", {
+        roomId: room.roomId,
+        wait: true,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      removeSeat(person, seatId);
+      await person.until("member:removed");
+      expect(refusal(await waiting)).toContain("AI の席がありません");
+      expect(Date.now() - started).toBeLessThan(10_000);
+      person.socket.close();
+    }, 30_000);
+
+    it("同じ人の AI は、入り直し・招待コード・つなぎ直し・本人の参加のどれでも席に戻れない。本人は参加できる", async () => {
+      const { room, visitorAi, person, seatId } = await roomWithVisitorAi();
+      removeSeat(person, seatId);
+      await person.until("member:removed");
+      const byCode = { inviteCode: room.inviteCode };
+      expect(refusal(await mcpTool(visitorAi, "join_room", byCode))).toContain(
+        "入れません",
+      );
+      // 持ち主が自分で外してから、つなぎ直しても戻れない。
+      expect((await disconnect(visitor)).status).toBe(204);
+      const reconnected = await connectAi(visitor);
+      expect(
+        refusal(await mcpTool(reconnected, "join_room", byCode)),
+      ).toContain("入れません");
+      // 本人の参加は変わらない。本人が参加者になっても、その人の AI は戻れない。
+      await joinRoomAs(visitor, room.inviteCode);
+      const visitorPerson = await Person.connect(visitor, room.roomId);
+      expect(refusal(await mcpTool(reconnected, "join_room", {}))).toContain(
+        "入れません",
+      );
+      expect(
+        refusal(
+          await mcpTool(reconnected, "read_room", { roomId: room.roomId }),
+        ),
+      ).toContain("AI の席がありません");
+      expect(seatIds(visitorPerson)).toEqual([]);
+      visitorPerson.socket.close();
+      person.socket.close();
+    });
+
+    it("持ち主が先に自分で外した席も、外したら戻れない", async () => {
+      const { room, person, seatId } = await roomWithVisitorAi();
+      expect((await disconnect(visitor)).status).toBe(204);
+      await person.until("ai-seat:left");
+      removeSeat(person, seatId);
+      await person.until("member:removed");
+      const reconnected = await connectAi(visitor);
+      expect(
+        refusal(
+          await mcpTool(reconnected, "join_room", {
+            inviteCode: room.inviteCode,
+          }),
+        ),
+      ).toContain("入れません");
+      person.socket.close();
+    });
+
+    it("removed_at を読まない前の版でも戻れないよう、外した時刻をどの許可の時刻より後にする", async () => {
+      const { room, person, seatId } = await roomWithVisitorAi();
+      expect((await disconnect(visitor)).status).toBe(204);
+      await person.until("ai-seat:left");
+      removeSeat(person, seatId);
+      await person.until("member:removed");
+      // 前の版は、許可した時刻（connectedAt）が detached_at 以上なら席を戻す。
+      const detachedAt = await runInRoomDO(room.roomId, (_instance, state) =>
+        Number(
+          state.storage.sql
+            .exec("SELECT detached_at FROM ai_seats WHERE seat_id = ?", seatId)
+            .one().detached_at,
+        ),
+      );
+      const centuryLater = Date.now() + 100 * 365 * 24 * 60 * 60 * 1000;
+      expect(detachedAt).toBeGreaterThan(centuryLater);
+      person.socket.close();
+    });
+
+    it("持ち主が外して入り直した席は、読み直した人の一覧でも最後に並ぶ（番号が人によって入れ替わらない）", async () => {
+      const { room, person, seatId } = await roomWithVisitorAi();
+      await mcpTool(await connectAi(owner), "join_room", {});
+      const ownSeat = (await person.until("ai-seat:joined")).seat.seatId;
+      expect((await disconnect(visitor)).status).toBe(204);
+      await person.until("ai-seat:left");
+      accepted(
+        await mcpTool(await connectAi(visitor), "join_room", {
+          inviteCode: room.inviteCode,
+        }),
+      );
+      const again = await Person.connect(owner, room.roomId);
+      expect(seatIds(again)).toEqual([ownSeat, seatId]);
+      again.socket.close();
+      person.socket.close();
+    });
+
+    it("ほかの AI の席はそのまま使え、外した席は入れる数に数えない", async () => {
+      const { room, visitorAi, person, seatId } = await roomWithVisitorAi();
+      const ownAi = await connectAi(owner);
+      await mcpTool(ownAi, "join_room", {});
+      await runInRoomDO(room.roomId, (_instance, state) => {
+        for (const n of [1, 2, 3])
+          state.storage.sql.exec(
+            "INSERT INTO ai_seats (seat_id, owner_user_id, via, created_at) VALUES (?1, ?2, 'invite', ?3)",
+            crypto.randomUUID(),
+            `filler-${n}`,
+            n,
+          );
+      });
+      removeSeat(person, seatId);
+      await person.until("member:removed");
+      expect((await readRoom(ownAi, room.roomId)).roomId).toBe(room.roomId);
+      const join = (ownerUserId: string) =>
+        runInRoomDO(room.roomId, (instance) =>
+          instance.joinAiSeat(ownerUserId, "invite", Date.now()),
+        );
+      expect((await join("newcomer")).kind).toBe("ok");
+      expect((await join("one-too-many")).kind).toBe("refused");
+      accepted(
+        await mcpTool(ownAi, "join_room", { inviteCode: room.inviteCode }),
+      );
+      expect(
+        refusal(await mcpTool(visitorAi, "read_room", { roomId: room.roomId })),
+      ).toContain("AI の席がありません");
+      person.socket.close();
+    });
+
+    it("AI が書いた付箋と入れた票は、外した後も印つきで残る", async () => {
+      const { room, person, seatId } = await roomWithVisitorAi();
+      const noteId = crypto.randomUUID();
+      const dump = () =>
+        runInRoomDO(room.roomId, (_instance, state) =>
+          ["notes", "note_votes"].map((table) =>
+            state.storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
+          ),
+        );
+      await runInRoomDO(room.roomId, (_instance, state) => {
+        state.storage.sql.exec(
+          "INSERT INTO notes (id, author_id, content, visibility, color, x, y, stack_order, created_at, updated_at, phase, excluded) VALUES (?1, ?2, 'AI の付箋', 'shared', 'sky', 0, 0, 0, ?3, ?3, 1, 0)",
+          noteId,
+          seatId,
+          new Date().toISOString(),
+        );
+        savePhase(state.storage.sql, { kind: "step", phase: 1, step: 2 });
+      });
+      const before = await dump();
+      removeSeat(person, seatId);
+      await person.until("member:removed");
+      expect(await dump()).toEqual(before);
+      const again = await Person.connect(owner, room.roomId);
+      expect(again.notes.get(noteId)).toMatchObject({
+        content: "AI の付箋",
+        aiAuthored: true,
+      });
+      again.socket.close();
+      person.socket.close();
+    });
+
+    it("別のルームの席・もう外した席・終わったルームの席は外せない", async () => {
+      const { room, visitorAi, person, seatId } = await roomWithVisitorAi();
+      const other = await createRoomAs(visitor);
+      const outsider = await Person.connect(visitor, other.roomId);
+      removeSeat(outsider, seatId);
+      expect((await outsider.until("error")).code).toBe("forbidden");
+      accepted(await mcpTool(visitorAi, "read_room", { roomId: room.roomId }));
+      outsider.socket.close();
+
+      removeSeat(person, seatId);
+      await person.until("member:removed");
+      removeSeat(person, seatId);
+      expect((await person.until("error")).code).toBe("forbidden");
+
+      const ownAi = await connectAi(owner);
+      accepted(
+        await mcpTool(ownAi, "join_room", { inviteCode: room.inviteCode }),
+      );
+      const ownSeat = (await person.until("ai-seat:joined")).seat.seatId;
+      await runInRoomDO(room.roomId, (_instance, state) =>
+        state.storage.sql.exec(
+          "UPDATE shared_outcome_identity SET disbanded=1 WHERE id=1",
+        ),
+      );
+      removeSeat(person, ownSeat);
+      expect((await person.until("error")).code).toBe("forbidden");
+      person.socket.close();
+    });
+
+    it("外された人は、開いていた接続からも AI の席を外せない", async () => {
+      const room = await createRoomAs(owner);
+      await joinRoomAs(visitor, room.inviteCode);
+      const ownAi = await connectAi(owner);
+      const removed = await Person.connect(visitor, room.roomId);
+      await mcpTool(ownAi, "join_room", { inviteCode: room.inviteCode });
+      const seatId = (await removed.until("ai-seat:joined")).seat.seatId;
+      const person = await Person.connect(owner, room.roomId);
+      removeSeat(person, visitor.sub);
+      await person.until("member:removed");
+      try {
+        removeSeat(removed, seatId);
+      } catch {
+        // 接続はもう閉じている。
+      }
+      expect((await readRoom(ownAi, room.roomId)).roomId).toBe(room.roomId);
+      person.socket.close();
+    });
   });
 
   it("道具を呼べる回数に上限がある", async () => {

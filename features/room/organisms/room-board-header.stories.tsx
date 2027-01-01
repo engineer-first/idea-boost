@@ -142,7 +142,7 @@ export const SoloVoteCast: Story = {
 
 // 自分の AI が席に入っている。人の数には入れず、水色のひし形の印だけを並べる。
 export const WithAiSeat: Story = {
-  args: { aiSeatCount: 1 },
+  args: { aiSeats: [{ seatId: "33333333-3333-4333-8333-333333333333" }] },
 };
 
 // いつでも押せるステップ（個人・整理・2軸評価）。「次のステップへ」は光らせず、

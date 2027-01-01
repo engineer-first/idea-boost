@@ -6897,6 +6897,54 @@ describe("ボードの参加者退出", () => {
     );
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
+
+  it("参加者一覧の AI の席を確認して外すと、その席だけが一覧から消える", () => {
+    const seats = [
+      "33333333-3333-4333-8333-333333333333",
+      "44444444-4444-4444-8444-444444444444",
+    ];
+    const { socket } = connectWithSnapshot();
+    act(() =>
+      socket.simulateServerMessage({
+        type: "snapshot",
+        notes: [],
+        members: [{ userId: USER_ID, name: "Yuki Tanaka", color: "yellow" }],
+        aiSeats: seats.map((seatId) => ({ seatId })),
+        phase: buildPhaseStep(1),
+        phaseRevision: 0,
+        decision: null,
+        outcomePublished: false,
+        carryovers: [],
+        completedVoterIds: [],
+        timer: { status: "idle" },
+        serverNow: Date.now(),
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /参加者/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "AI 1：ルームから外す" }),
+    );
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("AI 1");
+    fireEvent.click(screen.getByRole("button", { name: "ルームから外す" }));
+    const operation = JSON.parse(socket.sent.at(-1) ?? "");
+    expect(operation).toMatchObject({
+      type: "member:remove",
+      targetUserId: seats[0],
+    });
+    act(() => {
+      socket.simulateServerMessage({ type: "ai-seat:left", seatId: seats[0] });
+      socket.simulateServerMessage({
+        type: "member:removed",
+        targetUserId: seats[0],
+        operationId: operation.operationId,
+      });
+    });
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /参加者/ }));
+    expect(
+      screen.getByRole("button", { name: "AI：ルームから外す" }),
+    ).toBeVisible();
+  });
 });
 
 describe("transaction interruption DOM", () => {

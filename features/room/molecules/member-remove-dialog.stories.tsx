@@ -23,6 +23,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Confirm: Story = {};
+/** AI の席。2 つ以上あるときは、一覧と同じ番号を添える。 */
+export const AiSeat: Story = {
+  args: {
+    target: {
+      userId: "33333333-3333-4333-8333-333333333333",
+      aiSeat: { index: 0, count: 2 },
+    },
+  },
+};
 export const Pending: Story = { args: { pending: true } };
 export const Failed: Story = {
   args: {

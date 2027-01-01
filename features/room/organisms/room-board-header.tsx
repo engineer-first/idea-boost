@@ -25,6 +25,7 @@ import {
   type RoomPhase,
 } from "@/contracts/phase";
 import type {
+  AiSeat,
   Carryover,
   SharingState,
   TimerState,
@@ -159,8 +160,8 @@ export type RoomBoardHeaderProps = {
     tone?: "failure" | "info";
   } | null;
   members: Member[];
-  // 自分の AI として入った席の数。名前も持ち主も出さず、人の数には入れない。
-  aiSeatCount?: number;
+  // 自分の AI として入った席。名前も持ち主も出さず、人の数には入れない。
+  aiSeats?: readonly AiSeat[];
   currentUserId: string;
   completedVoterIds?: ReadonlyArray<string>;
   // 自分がこの投票で 1 票でも入れたか。接続中が自分 1 人なら、それで投票がそろったとみなす（ADR 0037）。
@@ -220,7 +221,7 @@ export type RoomBoardHeaderProps = {
 
 export function RoomBoardHeader({
   children,
-  aiSeatCount = 0,
+  aiSeats = [],
   hasCastVote = false,
   characterMessage,
   onOpenHelp,
@@ -1024,7 +1025,7 @@ export function RoomBoardHeader({
                 // スマホ縦では参加者の顔（自分の顔も）を出さず、一覧は「…」のメニューから開く（案 B）。
                 hasTrigger={!usesPhoneStepBar}
                 members={members}
-                aiSeatCount={aiSeatCount}
+                aiSeats={aiSeats}
                 currentUserId={currentUserId}
                 // 完了の印は、投票で票を使い切った人だけ。
                 completedMemberIds={
@@ -1095,7 +1096,7 @@ export function RoomBoardHeader({
                 usesPhoneStepBar ? () => setMembersOpen(true) : undefined
               }
               memberCount={members.length}
-              aiSeatCount={aiSeatCount}
+              aiSeatCount={aiSeats.length}
               runoff={
                 usesPhoneStepBar && (showsNextStep || showsFinalCompletion) ? (
                   <div className="mb-1 flex [&>*]:w-full">
