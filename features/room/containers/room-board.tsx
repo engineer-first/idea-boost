@@ -125,6 +125,7 @@ import { useFirstNoteAnalytics } from "../logic/use-first-note-analytics";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import { useFreeBoardRewrite } from "../logic/use-free-board-rewrite";
 import { useFreePresentation } from "../logic/use-free-presentation";
+import { useGroupEdits } from "../logic/use-group-edits";
 import { useLeaveRoom } from "../logic/use-leave-room";
 import { useMemberRemoval } from "../logic/use-member-removal";
 import {
@@ -695,14 +696,7 @@ export function RoomBoard({
     if (nearNoteSearch.applyMessage(message)) return;
     if (wordSwaps.applyMessage(message)) return;
     autoGrouping.applyMessage(message);
-    // フリーボードで自分が寄せてグループにした付箋が届いたら、見える所へ視点を動かす（下の effect）。
-    if (message.type === "note:move:result") {
-      const gathered = gatherRequestsRef.current.get(message.operationId);
-      if (gathered) {
-        gatherRequestsRef.current.delete(message.operationId);
-        if (message.status === "accepted") setRevealGatheredIds(gathered);
-      }
-    }
+    groupEdits.applyMessage(message);
     if (message.type === "group:auto:state") return;
     if (memberRemoval.applyMessage(message)) return;
     drafts.applyMessage(message);
@@ -905,51 +899,6 @@ export function RoomBoard({
     notes: notes.notes,
     phaseRevision: roomState.phaseRevision,
   };
-  // フリーボードで選んだ付箋をグループにする・解く。使われているかを数える（本文は送らない）。
-  const { createGroup, deleteGroup } = noteGroups;
-  const freeBoardGrouping = roomState.phase.kind === "free";
-  const handleGroupCreate = useCallback(
-    (name: string, noteIds: string[]) => {
-      createGroup(name, noteIds, { exclusive: freeBoardGrouping });
-      if (freeBoardGrouping)
-        void captureAnalyticsEvent("free_board_group", { action: "group" });
-    },
-    [createGroup, freeBoardGrouping],
-  );
-  const handleGroupDelete = useCallback(
-    (groupId: string) => {
-      deleteGroup(groupId);
-      void captureAnalyticsEvent("free_board_group", { action: "ungroup" });
-    },
-    [deleteGroup],
-  );
-
-  // フリーボードで寄せてグループにするよう頼んだ操作と、その付箋。通ったら見える所へ視点を動かす。
-  const gatherRequestsRef = useRef(new Map<string, string[]>());
-  const [revealGatheredIds, setRevealGatheredIds] = useState<string[] | null>(
-    null,
-  );
-  // 本流の整理で、選んだ付箋をグループにする（寄せる）・解く（離す）。フリーボードでは名前を付けて
-  // グループにし、重心のあたりへ寄せる。位置は RoomDO が決め、移動として記録するので
-  // 「移動を元に戻す」で戻る（workers/room/group-arrange.ts）。
-  const handleGroupArrange = useCallback(
-    (mode: "group" | "ungroup", noteIds: string[], name?: string) => {
-      const operationId = crypto.randomUUID();
-      if (freeBoardGrouping)
-        gatherRequestsRef.current.set(operationId, noteIds);
-      send({
-        type: "group:arrange",
-        operationId,
-        mode,
-        noteIds,
-        ...(name === undefined ? {} : { name }),
-      });
-      if (freeBoardGrouping)
-        void captureAnalyticsEvent("free_board_group", { action: "group" });
-    },
-    [send, freeBoardGrouping],
-  );
-
   // フリーボードで選んだ付箋を複製する。置き場所はサーバーが元のすぐ隣に決める。
   const handleDuplicateNotes = useCallback(
     (noteIds: string[]) => {
@@ -1356,30 +1305,14 @@ export function RoomBoard({
     onCursorLeave: cursorPresence.leaveCanvas,
     onManualPanStart: presenterFollow.lookAway,
   });
-  // フリーボードで寄せたまとまりが画面の外に出たら、押した人の視点だけを倍率を変えずにそこへ動かす。
-  const onRevealBounds = boardInteractions.onRevealBounds;
-  useEffect(() => {
-    if (!revealGatheredIds) return;
-    setRevealGatheredIds(null);
-    const gathered = notes.notes.filter((note) =>
-      revealGatheredIds.includes(note.id),
-    );
-    if (gathered.length === 0 || !onRevealBounds) return;
-    const left = Math.min(...gathered.map((note) => note.x));
-    const top = Math.min(...gathered.map((note) => note.y));
-    const right = Math.max(...gathered.map((note) => note.x + NOTE_WIDTH));
-    const bottom = Math.max(
-      ...gathered.map(
-        (note) => note.y + getNoteHeight(note.content, note.fontSize),
-      ),
-    );
-    onRevealBounds({
-      x: left,
-      y: top,
-      width: right - left,
-      height: bottom - top,
-    });
-  }, [revealGatheredIds, notes.notes, onRevealBounds]);
+  const { onRevealBounds } = boardInteractions;
+  const groupEdits = useGroupEdits({
+    isFreeBoard: roomState.phase.kind === "free",
+    groups: noteGroups,
+    notes: notes.notes,
+    onRevealBounds,
+    send,
+  });
   // AI でグループ分けを押した人の画面だけ、並べた結果の全体が見えるよう合わせる。
   // ほかの人の視点は動かさない（各自が「付箋全体を表示」で合わせられる）。
   const onFitToNotes = boardInteractions.onFitToNotes;
@@ -2482,10 +2415,10 @@ export function RoomBoard({
               onNoteRestore={candidates.restore}
               onNoteCommentAdd={notes.addNoteComment}
               onNoteCommentDelete={notes.deleteNoteComment}
-              onGroupCreate={handleGroupCreate}
+              onGroupCreate={groupEdits.create}
               onGroupUpdateName={noteGroups.renameGroup}
-              onGroupDelete={handleGroupDelete}
-              onGroupArrange={handleGroupArrange}
+              onGroupDelete={groupEdits.remove}
+              onGroupArrange={groupEdits.arrange}
               onNoteVote={notes.voteNote}
               onNoteVoteRemove={notes.removeNoteVote}
               onNoteVoteStickerRemove={notes.removeVoteSticker}
