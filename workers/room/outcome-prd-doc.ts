@@ -52,6 +52,11 @@ function toBuffer(bytes: Uint8Array): ArrayBuffer {
   ) as ArrayBuffer;
 }
 
+/** この位置で切ると、絵文字のように 2 つの単位でできた 1 文字が割れるか。割れた字は Yjs が別の字に替える。 */
+function splitsCharacter(text: string, index: number): boolean {
+  return index > 0 && (text.codePointAt(index - 1) ?? 0) > 0xffff;
+}
+
 /** 節の Y.Text に文字を足し引きするだけの更新か。節でない場所・入れ子の型・地図の書き込みは受けない。 */
 function isSectionTextUpdate(update: Uint8Array): boolean {
   try {
@@ -365,8 +370,11 @@ export class OutcomePrdDoc {
     doc.transact(() => {
       for (const key of PRD_SECTION_KEYS) {
         const text = doc.getText(prdDocTextKey(key));
-        if (text.length > PRD_SECTION_BODY_MAX)
-          text.delete(PRD_SECTION_BODY_MAX, text.length - PRD_SECTION_BODY_MAX);
+        if (text.length <= PRD_SECTION_BODY_MAX) continue;
+        const kept = splitsCharacter(text.toString(), PRD_SECTION_BODY_MAX)
+          ? PRD_SECTION_BODY_MAX - 1
+          : PRD_SECTION_BODY_MAX;
+        text.delete(kept, text.length - kept);
       }
     }, SERVER);
     if (Date.now() - this.recordedAt >= RECORD_INTERVAL_MS) this.record();
@@ -442,7 +450,9 @@ export class OutcomePrdDoc {
     if (!this.completed.viewer(userId)) return null;
     if (this.alive()) this.record();
     const result = this.prd.update(userId, update, author);
-    if (result?.kind !== "saved" || !this.stored()) return result;
+    if (result?.kind !== "saved") return result;
+    // 文書の行がまだなくても、開いている人がいれば作って届ける。
+    if (!this.stored() && this.sockets().length === 0) return result;
     const doc = this.load();
     const text = doc.getText(prdDocTextKey(update.section));
     const current = text.toString();
@@ -455,6 +465,8 @@ export class OutcomePrdDoc {
       current[start] === update.body[start]
     )
       start += 1;
+    if (splitsCharacter(current, start) || splitsCharacter(update.body, start))
+      start -= 1;
     let end = 0;
     while (
       end < current.length - start &&
@@ -463,6 +475,11 @@ export class OutcomePrdDoc {
         update.body[update.body.length - 1 - end]
     )
       end += 1;
+    if (
+      splitsCharacter(current, current.length - end) ||
+      splitsCharacter(update.body, update.body.length - end)
+    )
+      end -= 1;
     doc.transact(() => {
       text.delete(start, current.length - start - end);
       text.insert(start, update.body.slice(start, update.body.length - end));

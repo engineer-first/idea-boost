@@ -1,5 +1,6 @@
 // 成果の PRD を、閲覧者どうしが同じ文を文字単位で同時に書けること（Yjs）を確かめる。
 // 書いた文字は RoomDO に残り、節の版（REST・MCP が読む）へ写り、AI の書き込みも打っている人へ届く。
+import { evictDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import * as decoding from "lib0/decoding";
 import * as encoding from "lib0/encoding";
@@ -340,6 +341,53 @@ describe("成果の PRD の同時編集", () => {
     peer.close();
   });
 
+  it.each([
+    ["絵文字を別の絵文字に替える", "🟡 予定", "🟢 予定"],
+    ["後ろの半分が同じ絵文字に替える", "🔖 予定", "🤖 予定"],
+    [
+      "絵文字で始まる行の前に行を足す",
+      "- 📱 写真を撮る",
+      "- 📊 集計を見る\n- 📱 写真を撮る",
+    ],
+  ])(
+    "AI の保存で%sと、打っている人の画面も節の版もその文になり、次の保存も通る",
+    async (_name, before, after) => {
+      const room = await complete();
+      const peer = await connect(room.roomId, guest);
+      peer.doc.getText(prdDocTextKey("features")).insert(0, before);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const save = async (body: string) =>
+        request(room.roomId, host, {
+          section: "features",
+          revision: (await section(room.roomId, "features")).revision,
+          body,
+        });
+      expect((await save(after)).status).toBe(200);
+      await peer.until(() => peer.text("features") !== before);
+      expect(peer.text("features")).toBe(after);
+      expect((await section(room.roomId, "features")).body).toBe(after);
+      expect((await save("書き直し")).status).toBe(200);
+      peer.close();
+    },
+  );
+
+  it("誰も打たないまま RoomDO が休んだ後に AI が書いても、開いている人へ届く", async () => {
+    const room = await complete();
+    const peer = await connect(room.roomId, guest);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await evictDurableObject(
+      env.ROOM_DO.get(env.ROOM_DO.idFromName(room.roomId)),
+    );
+    const saved = await request(room.roomId, host, {
+      section: "problem",
+      revision: 0,
+      body: "AI の課題",
+    });
+    expect(saved.status).toBe(200);
+    await peer.until(() => peer.text("problem") === "AI の課題");
+    peer.close();
+  });
+
   it("相手のカーソルが届き、名前と色はサーバーが決めた参加者の名前と付箋の色になる", async () => {
     const room = await complete();
     const a = await connect(room.roomId, host);
@@ -397,6 +445,19 @@ describe("成果の PRD の同時編集", () => {
     expect((await section(room.roomId, "features")).body).toHaveLength(
       PRD_SECTION_BODY_MAX,
     );
+  });
+
+  it("節の上限に絵文字がかかるときは、絵文字ごと切る", async () => {
+    const room = await complete();
+    const peer = await connect(room.roomId, host);
+    const kept = "あ".repeat(PRD_SECTION_BODY_MAX - 1);
+    peer.doc.getText(prdDocTextKey("features")).insert(0, `${kept}😀`);
+    await peer.until(
+      () => peer.text("features").length <= PRD_SECTION_BODY_MAX,
+    );
+    expect(peer.text("features")).toBe(kept);
+    expect((await section(room.roomId, "features")).body).toBe(kept);
+    peer.close();
   });
 
   it("成果の期限が過ぎたら書き込みを受けず、セッションが切れた接続は閉じる", async () => {
