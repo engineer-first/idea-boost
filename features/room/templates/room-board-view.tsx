@@ -36,7 +36,6 @@ import {
   DEFAULT_IDEA_MAP_SETTINGS,
   type IdeaMapSettings,
 } from "@/contracts/idea-map-settings";
-import { canCommentAt } from "@/contracts/note-comment";
 import type { NoteStyle } from "@/contracts/note-style";
 import type { NextStep } from "@/contracts/outcome-follow-through";
 import {
@@ -78,7 +77,6 @@ import {
 import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { MovePreviewStore, Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import {
   advanceNoticeStopOf,
   isBoardAdvanceBlocked,
@@ -110,6 +108,7 @@ import {
   AUTO_GROUP_ENTRANCE_MS,
   useAutoGroupEntrance,
 } from "../logic/use-auto-group-entrance";
+import { useBoardActivity } from "../logic/use-board-activity";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import { useBoardHudLayout } from "../logic/use-board-hud-layout";
@@ -120,8 +119,6 @@ import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import {
   type CanvasPicks,
   type CanvasSelectionOptions,
-  type CanvasTool,
-  isDrawingTool,
   useCanvasSelection,
 } from "../logic/use-canvas-selection";
 import { useCharacterHint } from "../logic/use-character-hint";
@@ -751,7 +748,6 @@ export function RoomBoardView({
   const selectedNoteId =
     selectedNoteIds.length === 1 ? selectedNoteIds[0] : null;
   const setSelectedNoteId = selection.selectNote;
-  const [chosenTool, setInteractionTool] = useState<CanvasTool>("select");
   const rootPress = useRootPress();
   const cancelRootPress = rootPress.cancel;
   // 決定のステップで自分が選んでいるモード。「決定する」モードは各自の画面だけが持ち、
@@ -777,32 +773,6 @@ export function RoomBoardView({
   };
   const composingRef = useRef(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
-  // フリーボードの投票モード。FigJam の投票のように、いつでも入って抜けられる（人ごとの切り替え）。
-  const [freeVoteMode, setFreeVoteMode] = useState(false);
-  // フリーボードの決定するモード。投票と同じく、右上の「タイマー・投票・決定」からいつでも入って抜ける。
-  const [freeDecideMode, setFreeDecideMode] = useState(false);
-  // 発表ごとの投資（ADR 0049）の間は投票モードに入らない。ほかの人が投資つきの発表を始めたら、投票モードを抜ける。
-  const freeInvesting =
-    phase.kind === "free" && Boolean(freePresentation?.investing);
-  useEffect(() => {
-    if (freeInvesting) setFreeVoteMode(false);
-  }, [freeInvesting]);
-  const isFreeVoting = phase.kind === "free" && freeVoteMode;
-  const isVoting = isVotingStep(phase) || isFreeVoting;
-  // 付箋のコメント（ADR 0070）。書く・共有のステップ以外で、道具の列から書くモードに入って付箋を押す。
-  // 開いている付箋は 1 枚だけ。write は書くために開いた（欄にフォーカスを入れる）。
-  const commentsEnabled = canCommentAt(phase);
-  const [commentMode, setCommentMode] = useState(false);
-  const [openComment, setOpenComment] = useState<{
-    noteId: string;
-    write: boolean;
-  } | null>(null);
-  // 書けないステップへ移ったら閉じる。
-  if (!commentsEnabled && (commentMode || openComment !== null)) {
-    setCommentMode(false);
-    setOpenComment(null);
-  }
-  const isCommenting = commentsEnabled && commentMode;
   const previousPhase = useRef({ phase, phaseRevision, rollbackRevision });
   const phasePermissions = getBoardPermissions(phase, decision !== null);
   const isPhoneBoard = usePhoneBoard();
@@ -813,23 +783,31 @@ export function RoomBoardView({
     offsetTop: "calc(var(--board-phone-step-bar-bottom, 2.25rem) + 0.5rem)",
     closeInside: true,
   });
-  // スマホ縦には選択と手のひらの切り替えが無い（指は 1 本で盤面を動かせる）。広い幅で手のひらを
-  // 選んだまま幅が狭まっても戻せなくならないよう、スマホ縦では選択として扱う。
-  // ペンはスマホ縦でも、フリーボードの道具の列から入ってやめられる。
-  // ペン・文字・図形はフリーボードでいつも持てる。フリーボードを出たら、ペンを使っていた人は選択に戻る。
   const penAvailable = phase.kind === "free" && onAddStroke !== undefined;
-  // スマホ縦のフリーボードは、押すたびに入る・やめるペンだけを選べる（手のひらは選択として扱う）。
-  const interactionTool: CanvasTool = isDrawingTool(chosenTool)
-    ? penAvailable
-      ? chosenTool
-      : "select"
-    : isPhoneBoard
-      ? "select"
-      : chosenTool;
-  useEffect(() => {
-    if (!penAvailable && isDrawingTool(chosenTool))
-      setInteractionTool("select");
-  }, [penAvailable, chosenTool]);
+  const activity = useBoardActivity({
+    phase,
+    investing: Boolean(freePresentation?.investing),
+    drawingAvailable: penAvailable,
+    isPhoneBoard,
+    isBusy: () =>
+      // 図形・文字を置き終えた（離した）ときは、盤面の押下が片付く前に選択へ戻す。
+      (rootPress.pressRef.current !== null &&
+        !rootPress.pressRef.current.owner.closest("[data-shape-surface]")) ||
+      hasOtherGesture() ||
+      votes.hasDrag() ||
+      interactions.boardScrollerRef.current?.querySelector(
+        "[data-editing='true']",
+      ) != null ||
+      // 右上の「タイマー・投票・決定」の欄は、そこから投票に入るので持ち替えを止めない。
+      // 付箋のコメントの欄も、開いたまま道具を持ち替えられる（持ち替えると閉じる）。
+      document.querySelector(
+        "[role='dialog']:not([data-free-board-session]):not([data-note-comments]):not([data-testid='note-comment-sheet']), [role='menu']",
+      ) !== null,
+    onToolChange: interactions.onToolChange,
+    onEnterComment: () => votes.release(),
+    onDeselectNotes: () => setSelectedNoteId(null),
+  });
+  const { tool: interactionTool, isVoting, openComment } = activity;
   // 流れに沿うステップは、タイマーが動いている間だけ板を触れる。フリーボードのタイマーは
   // 目安として押した人が始めるだけなので、止まっていても板を触れる（サーバーと同じ）。
   const boardInteractionBlocked =
@@ -867,7 +845,8 @@ export function RoomBoardView({
   });
   const cancelVoteDrag = votes.cancelDrag;
   // シールを持ったら、コメントを書くモードを抜ける（同時に持たない）。
-  if (commentMode && votes.selectedKind !== null) setCommentMode(false);
+  if (activity.isCommenting && votes.selectedKind !== null)
+    activity.stopCommenting();
   // スマホ縦の投票中は、指で付箋を押したときに貼るつもりが動かしてしまわないよう、
   // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
   // シールを持っている間だけ止める。
@@ -895,13 +874,13 @@ export function RoomBoardView({
   );
   const permissions = {
     ...phasePermissions,
-    canShowVote: phasePermissions.canShowVote || isFreeVoting,
-    canVote: phasePermissions.canVote || isFreeVoting,
+    canShowVote: phasePermissions.canShowVote || activity.isFreeVoting,
+    canVote: phasePermissions.canVote || activity.isFreeVoting,
     // フリーボードの投票中・決定中は、票と決定が指す物を変えないよう、グループを変えない。
     canGroupNote:
       phasePermissions.canGroupNote &&
-      !isFreeVoting &&
-      !(phase.kind === "free" && freeDecideMode) &&
+      !activity.isFreeVoting &&
+      !activity.isFreeDeciding &&
       !freeGroupingOff &&
       !freeGroupingLocked &&
       !groupingLocked,
@@ -952,14 +931,14 @@ export function RoomBoardView({
     // ステップが変わった・決まった・取り消されたら、決選投票の付箋選びはやめる。
     setRunoffPicks(null);
     // フリーボードは、決まったら決定するモードを抜け、普通の板に戻す。
-    if (decidedNoteId !== null) setFreeDecideMode(false);
+    if (decidedNoteId !== null) activity.leaveFreeDecide();
   }
   // コメントの道具を持っている間は決定するモードの外に置く（道具を置けば、選んでいたモードに戻る）。
   const isAdoptMode =
     (phase.kind === "free"
-      ? freeDecideMode
+      ? activity.isFreeDeciding
       : adoptChoice === "decide" && runoffPicks === null) &&
-    !isCommenting &&
+    !activity.isCommenting &&
     phasePermissions.canDecide &&
     !boardInteractionBlocked &&
     connectionStatus === "open" &&
@@ -971,7 +950,7 @@ export function RoomBoardView({
     phase.kind === "step" &&
     isResultStep(phase) &&
     adoptChoice === "exclude" &&
-    !isCommenting &&
+    !activity.isCommenting &&
     runoffPicks === null &&
     decision === null &&
     phasePermissions.canExcludeNote &&
@@ -1009,7 +988,7 @@ export function RoomBoardView({
     blocked: boardInteractionBlocked,
     connected: connectionStatus === "open",
     outcomePublished,
-    freeVoting: isFreeVoting,
+    freeVoting: activity.isFreeVoting,
     decidedNoteId,
     currentUserId,
     sharing,
@@ -1025,7 +1004,7 @@ export function RoomBoardView({
     connectionStatus === "open";
   const { note: longPressNote, ...longPress } = useNoteLongPress({
     isPhoneBoard,
-    enabled: commentsEnabled || canExcludeOnLongPress,
+    enabled: activity.commentsEnabled || canExcludeOnLongPress,
     notes: confirmedNotes,
     boardScrollerRef: interactions.boardScrollerRef,
     onLongPress: (pointerId) => {
@@ -1134,7 +1113,7 @@ export function RoomBoardView({
 
   // ほかの人の盤面には自分のカーソルが名前つきで出る。コメントを書いている間も出すと、
   // コメントが付いた瞬間に付箋の上にいた人が分かるので、その間は自分のカーソルを引っ込める（ADR 0070）。
-  const hidesCursorForComment = isCommenting || openComment !== null;
+  const hidesCursorForComment = activity.isCommenting || openComment !== null;
   const onCursorHiddenChange = interactions.onCursorHiddenChange;
   useEffect(() => {
     onCursorHiddenChange?.(hidesCursorForComment);
@@ -1150,91 +1129,6 @@ export function RoomBoardView({
     );
   });
 
-  // 持ち替えられたかを返す。操作の途中などで持ち替えないときは false。
-  function changeTool(tool: CanvasTool): boolean {
-    if (
-      // 図形・文字を置き終えた（離した）ときは、盤面の押下が片付く前に選択へ戻す。
-      (rootPress.pressRef.current !== null &&
-        !rootPress.pressRef.current.owner.closest("[data-shape-surface]")) ||
-      selection.hasGesture() ||
-      interactions.hasPan?.() ||
-      interactions.isNoteDragging ||
-      votes.hasDrag() ||
-      interactions.boardScrollerRef.current?.querySelector(
-        "[data-editing='true']",
-      ) ||
-      // 右上の「タイマー・投票・決定」の欄は、そこから投票に入るので持ち替えを止めない。
-      // 付箋のコメントの欄も、開いたまま道具を持ち替えられる（持ち替えると閉じる）。
-      document.querySelector(
-        "[role='dialog']:not([data-free-board-session]):not([data-note-comments]):not([data-testid='note-comment-sheet']), [role='menu']",
-      )
-    )
-      return false;
-    setInteractionTool(tool);
-    interactions.onToolChange?.(tool);
-    // 道具を持ち替えたら、コメントを書くモードから抜け、開いていたコメントも閉じる。
-    setCommentMode(false);
-    setOpenComment(null);
-    // ペン・文字・図形に持ち替えたら投票・決定するモードから抜ける（シールや決定と同時に持たない）。
-    if (isDrawingTool(tool)) {
-      setFreeVoteMode(false);
-      setFreeDecideMode(false);
-    }
-    return true;
-  }
-
-  // コメントを書くモード。選択ツールに持ち替え、シール・投票・決定するモードと同時に持たない。
-  function toggleComment(): void {
-    const entering = !commentMode;
-    if (entering && chosenTool !== "select" && !changeTool("select")) return;
-    setCommentMode(entering);
-    if (entering) {
-      setFreeVoteMode(false);
-      setFreeDecideMode(false);
-      votes.release();
-      setSelectedNoteId(null);
-    } else setOpenComment(null);
-  }
-
-  function openNoteComment(noteId: string, write: boolean): void {
-    // スマホ縦は下のシートに出す。選んだ付箋・決定のシートと重ねない。
-    if (isPhoneBoard) setSelectedNoteId(null);
-    // 開いた数を、読むためか書くためかだけで数える（本文・付箋は送らない）。同じ付箋の欄を開き直しても数えない。
-    if (openComment?.noteId !== noteId)
-      void captureAnalyticsEvent("note_comment_opened", {
-        mode: write ? "write" : "read",
-      });
-    setOpenComment({ noteId, write });
-  }
-
-  function toggleFreeVote(): void {
-    const entering = !freeVoteMode;
-    // ペンを置けないときは投票モードに入らない（シールとペンを同時に持たない）。
-    if (entering && isDrawingTool(chosenTool) && !changeTool("select")) return;
-    setFreeVoteMode(entering);
-    if (entering) {
-      setFreeDecideMode(false);
-      setCommentMode(false);
-    }
-    void captureAnalyticsEvent("free_board_vote_mode", {
-      action: entering ? "enter" : "leave",
-    });
-  }
-
-  function toggleFreeDecide(): void {
-    const entering = !freeDecideMode;
-    if (entering && isDrawingTool(chosenTool) && !changeTool("select")) return;
-    setFreeDecideMode(entering);
-    if (entering) {
-      setFreeVoteMode(false);
-      setCommentMode(false);
-      setSelectedNoteId(null);
-    }
-    void captureAnalyticsEvent("free_board_decide_mode", {
-      action: entering ? "enter" : "leave",
-    });
-  }
-
   const handleKeyDownCapture = useBoardKeys({
     votes,
     selection,
@@ -1243,12 +1137,9 @@ export function RoomBoardView({
     pointer,
     tool: interactionTool,
     drawingAvailable: penAvailable,
-    onToolChange: changeTool,
-    onLeaveMode: isCommenting
-      ? () => {
-          setCommentMode(false);
-          setOpenComment(null);
-        }
+    onToolChange: activity.changeTool,
+    onLeaveMode: activity.isCommenting
+      ? activity.leaveComment
       : isAdoptMode || isExcludeMode
         ? () => setAdoptChoice("normal")
         : undefined,
@@ -1269,24 +1160,28 @@ export function RoomBoardView({
   }, [isVoting, resetVotes]);
 
   const canWriteComments =
-    commentsEnabled &&
+    activity.commentsEnabled &&
     onNoteCommentAdd !== undefined &&
     !isDisconnected &&
     !outcomePublished;
   // 開いていた付箋が消えた・本人だけに戻ったら閉じる。
   const openCommentNote =
-    commentsEnabled && openComment !== null
+    activity.commentsEnabled && openComment !== null
       ? (interactions.notes.find(
           (note) =>
             note.id === openComment.noteId && note.visibility === "shared",
         ) ?? null)
       : null;
-  if (openComment !== null && commentsEnabled && openCommentNote === null)
-    setOpenComment(null);
+  if (
+    openComment !== null &&
+    activity.commentsEnabled &&
+    openCommentNote === null
+  )
+    activity.closeComment();
   // スマホ縦のシートは外を押しても閉じない。付箋を選ぶ・候補を押すなどでほかのシートが開いたら、
   // コメントのシートを閉じて重ねない（開くときは逆に、ほかのシートを閉じてから開く）。
   if (isPhoneBoard && openComment !== null && noteSheet.sheetNote !== null)
-    setOpenComment(null);
+    activity.closeComment();
   // 検索の欄もシートと同じ画面の下に出るので、シートが開いたら閉じる。
   const closesNoteSearch =
     isPhoneBoard &&
@@ -1387,7 +1282,7 @@ export function RoomBoardView({
       !continuation,
     noteCount: freeNoteCount,
     busy:
-      isFreeVoting ||
+      activity.isFreeVoting ||
       isAdoptMode ||
       decision !== null ||
       Boolean(freePresentation?.presenting),
@@ -1569,7 +1464,7 @@ export function RoomBoardView({
         onModeChange={(mode) => {
           if (mode !== "normal") {
             setSelectedNoteId(null);
-            setCommentMode(false);
+            activity.stopCommenting();
           }
           setAdoptChoice(mode);
         }}
@@ -2012,9 +1907,9 @@ export function RoomBoardView({
                 onTimerExtend={onTimerExtend}
                 onTimerStop={onTimerStop}
                 onTimerReset={onTimerReset}
-                freeVoting={isFreeVoting}
+                freeVoting={activity.isFreeVoting}
                 onFreeVoteToggle={
-                  phase.kind === "free" ? toggleFreeVote : undefined
+                  phase.kind === "free" ? activity.toggleFreeVote : undefined
                 }
                 freePresentation={
                   phase.kind === "free" ? freePresentation : undefined
@@ -2050,7 +1945,7 @@ export function RoomBoardView({
                           candidateNotes.some(
                             (note) => note.content.trim() !== "",
                           ),
-                        onToggle: toggleFreeDecide,
+                        onToggle: activity.toggleFreeDecide,
                         onClear: clearDecision,
                       }
                     : undefined
@@ -2168,14 +2063,14 @@ export function RoomBoardView({
                   onPlaceNotes={onPlaceNotes}
                   onFreeBoardHoldChange={onFreeBoardHoldChange}
                   boardFeatures={boardFeatures}
-                  freeVoting={isFreeVoting}
+                  freeVoting={activity.isFreeVoting}
                   aiTool={freeAiTool}
                   boardImages={boardImages}
                   promptTool={promptTool}
                   freeFollowControl={
                     // 投票中は書く欄の代わりに投票パレットが下に出るので、帯はパレットの上に積む。
                     // 投資の欄は投票と同時には出ない（投資の間は投票を始めない。ADR 0049）。
-                    phase.kind === "free" && !isFreeVoting ? (
+                    phase.kind === "free" && !activity.isFreeVoting ? (
                       <>
                         {freeInvestmentControl}
                         {presenterViewStatusControl}
@@ -2189,8 +2084,8 @@ export function RoomBoardView({
                         isSelecting
                         decisionContent={null}
                         disabled={isDisconnected || boardInteractionBlocked}
-                        onStartSelection={() => setFreeDecideMode(true)}
-                        onCancelSelection={toggleFreeDecide}
+                        onStartSelection={activity.startFreeDecide}
+                        onCancelSelection={activity.toggleFreeDecide}
                       />
                     ) : null
                   }
@@ -2213,20 +2108,20 @@ export function RoomBoardView({
                   selectedNoteId={selectedNoteId}
                   selectedNoteIds={selectedNoteIds}
                   interactionTool={interactionTool}
-                  onToolChange={changeTool}
+                  onToolChange={activity.changeTool}
                   noteComments={
-                    commentsEnabled
+                    activity.commentsEnabled
                       ? {
-                          toolActive: isCommenting,
+                          toolActive: activity.isCommenting,
                           onToolToggle:
                             onNoteCommentAdd !== undefined && !outcomePublished
-                              ? toggleComment
+                              ? activity.toggleComment
                               : undefined,
                           openNoteId: openCommentNote?.id ?? null,
                           write: openComment?.write ?? false,
                           inline: !isPhoneBoard,
-                          onOpen: openNoteComment,
-                          onClose: () => setOpenComment(null),
+                          onOpen: activity.openNoteComment,
+                          onClose: activity.closeComment,
                           canWrite: canWriteComments,
                           onAdd: onNoteCommentAdd,
                           onDelete: onNoteCommentDelete,
@@ -2531,7 +2426,7 @@ export function RoomBoardView({
                   data-yields-to-note-search=""
                 >
                   <div className="flex flex-col items-center gap-2">
-                    {isFreeVoting ? presenterViewStatusControl : null}
+                    {activity.isFreeVoting ? presenterViewStatusControl : null}
                     <DotVotePalette
                       phase={dotVotePhaseOf(phase)}
                       {...votes.palette}
@@ -2599,10 +2494,10 @@ export function RoomBoardView({
                     content: longPressNote.content,
                   }}
                   onComment={
-                    commentsEnabled && !longPressNote.excluded
+                    activity.commentsEnabled && !longPressNote.excluded
                       ? () => {
                           longPress.close();
-                          openNoteComment(longPressNote.id, true);
+                          activity.openNoteComment(longPressNote.id, true);
                         }
                       : undefined
                   }
@@ -2642,7 +2537,7 @@ export function RoomBoardView({
                   canWrite={canWriteComments}
                   onAdd={(body) => onNoteCommentAdd?.(openCommentNote.id, body)}
                   onDelete={onNoteCommentDelete}
-                  onClose={() => setOpenComment(null)}
+                  onClose={activity.closeComment}
                 />
               ) : null}
               {editNote !== null ? (
