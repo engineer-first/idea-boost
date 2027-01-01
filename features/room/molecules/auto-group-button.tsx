@@ -2,7 +2,8 @@
 
 import { LoaderCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useAnySurfaceOpen } from "@/components/ui/open-surfaces";
 import {
@@ -93,11 +94,11 @@ function useNoTrainingIntro(
     );
     return () => window.clearTimeout(timer);
   }, [stage]);
-  return {
-    visible: enabled && stage === "visible" && !covered,
-    dismiss: () =>
-      setStage((current) => (current === "visible" ? "done" : current)),
-  };
+  const dismiss = useCallback(
+    () => setStage((current) => (current === "visible" ? "done" : current)),
+    [],
+  );
+  return { visible: enabled && stage === "visible" && !covered, dismiss };
 }
 
 // カードの 1 グループに見本として出す付箋の枚数。
@@ -148,6 +149,26 @@ export function AutoGroupButton({
     introDelayMs,
   );
   const [hintOpen, setHintOpen] = useState(false);
+  // 頼まれずに出た吹き出しに Escape を使わせない（盤面の Escape が 2 回要る）。
+  // 吹き出しは開いている間 document で Escape を受けるので、その手前の window で消してから先へ通す。
+  // 消える動きの間も受けてしまうため、このときだけ動きを省く。
+  const [escaped, setEscaped] = useState(false);
+  const introVisible = intro.visible;
+  const dismissIntro = intro.dismiss;
+  useEffect(() => {
+    if (!introVisible) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || event.keyCode === 229)
+        return;
+      flushSync(() => {
+        dismissIntro();
+        setHintOpen(false);
+        setEscaped(true);
+      });
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [introVisible, dismissIntro]);
   const noTrainingLine = (
     <span className="inline-flex items-center gap-1">
       <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
@@ -217,8 +238,12 @@ export function AutoGroupButton({
               )
             }
             open={intro.visible || hintOpen}
+            contentClassName={
+              escaped ? "data-[state=closed]:hidden" : undefined
+            }
             onOpenChange={(next) => {
               setHintOpen(next);
+              if (next) setEscaped(false);
               if (!next) intro.dismiss();
             }}
           >

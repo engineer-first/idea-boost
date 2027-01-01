@@ -186,6 +186,21 @@ describe("AutoGroupButton", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("自動で出た吹き出しは Escape で消え、その Escape を盤面から奪わない", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    render(<AutoGroupButton {...base} />);
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    // fireEvent は、誰かが既定の動きを止める（自分の物として受ける）と false を返す。
+    expect(fireEvent.keyDown(document.body, { key: "Escape" })).toBe(true);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
   it("ボタンが現れるたびに、吹き出しを出す", () => {
     vi.useFakeTimers();
     onTestFinished(() => {
