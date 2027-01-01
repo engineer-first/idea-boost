@@ -39,6 +39,27 @@ export function isSavedRoomFlowsPath(pathname: string): boolean {
   return pathname === PATH || pathname.startsWith(`${PATH}/`);
 }
 
+// 同じ人が同じ操作で同じ内容を送ったときだけ、同じ ID になる。押し直しは主キーの重なりで見分ける。
+// 本人の ID を混ぜるので、ほかの人が同じ値を送っても別の流れになる。
+async function flowIdFor(
+  userId: string,
+  operationId: string | undefined,
+  content: string,
+): Promise<string> {
+  if (!operationId) return crypto.randomUUID();
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(
+      JSON.stringify([userId, operationId.toLowerCase(), content]),
+    ),
+  );
+  const hex = Array.from(new Uint8Array(digest, 0, 16), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  // UUID の形（version 8・variant 8）にそろえる。
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
+}
+
 type Row = {
   id: string;
   name: string;
@@ -94,33 +115,51 @@ export async function handleSavedRoomFlows(
           403,
           "アカウントが変わりました。再読み込みしてから残してください。",
         );
+      const { name, setup, operationId } = input.data;
+      const setupJson = JSON.stringify(setup);
       const flow: SavedRoomFlow = {
-        id: crypto.randomUUID(),
-        name: input.data.name,
-        setup: input.data.setup,
+        id: await flowIdFor(
+          userId,
+          operationId,
+          JSON.stringify([name, setupJson]),
+        ),
+        name,
+        setup,
         createdAt: Date.now(),
       };
       // 件数と退会の確認を追加と同じ 1 文にし、同時に押しても上限を超えず、
       // 退会の処理と重なっても退会した人の流れを残さない。
       const inserted = await env.DB.prepare(
-        "INSERT INTO saved_room_flows(id,user_id,name,setup_json,created_at) SELECT ?1,?2,?3,?4,?5 WHERE (SELECT COUNT(*) FROM saved_room_flows WHERE user_id=?2) < ?6 AND NOT EXISTS (SELECT 1 FROM users WHERE id=?2 AND deleted_at IS NOT NULL)",
+        "INSERT INTO saved_room_flows(id,user_id,name,setup_json,created_at) SELECT ?1,?2,?3,?4,?5 WHERE (SELECT COUNT(*) FROM saved_room_flows WHERE user_id=?2) < ?6 AND NOT EXISTS (SELECT 1 FROM users WHERE id=?2 AND deleted_at IS NOT NULL) ON CONFLICT(id) DO NOTHING",
       )
         .bind(
           flow.id,
           userId,
           flow.name,
-          JSON.stringify(flow.setup),
+          setupJson,
           flow.createdAt,
           SAVED_ROOM_FLOWS_LIMIT,
         )
         .run();
       if (!inserted.meta.changes && (await isDeletedAccount(env.DB, userId)))
         return error(401, "このアカウントは削除されています。");
-      if (!inserted.meta.changes)
+      if (!inserted.meta.changes) {
+        // 応答を失って押し直した操作は、もう残っている。最初に残した流れを返す。
+        const existing = await env.DB.prepare(
+          "SELECT created_at FROM saved_room_flows WHERE id=? AND user_id=?",
+        )
+          .bind(flow.id, userId)
+          .first<Pick<Row, "created_at">>();
+        if (existing)
+          return json(
+            { flow: { ...flow, createdAt: existing.created_at } },
+            201,
+          );
         return error(
           409,
           `残せる流れは${SAVED_ROOM_FLOWS_LIMIT}件までです。使わない流れを消してから残してください。`,
         );
+      }
       return json({ flow }, 201);
     }
     return error(405, "この操作は利用できません。");

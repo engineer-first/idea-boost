@@ -79,6 +79,8 @@ export function RoomFlowBuilder({
   currentUserId: string;
   initial: RoomSetup;
 }) {
+  // 残せたと分かるまで同じ値を送り、応答を失って押し直しても 2 つ残さない。
+  const operationId = useRef<string>(undefined);
   return (
     <RoomSetupBuilder
       name="setup"
@@ -87,13 +89,18 @@ export function RoomFlowBuilder({
         <SaveRoomFlowField
           setupKey={JSON.stringify(setup)}
           onSave={async (name) => {
+            operationId.current ??= crypto.randomUUID();
             const result = await saveRoomFlow({
               expectedPrincipal: currentUserId,
+              operationId: operationId.current,
               name,
               setup,
             });
             // 残せたことだけを数える。名前や設定は送らない。
-            if (result.ok) void captureAnalyticsEvent("room_flow_saved", {});
+            if (result.ok) {
+              operationId.current = undefined;
+              void captureAnalyticsEvent("room_flow_saved", {});
+            }
             return result;
           }}
         />

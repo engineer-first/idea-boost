@@ -78,11 +78,42 @@ describe("組み立ての画面で残す", () => {
     ).toHaveAttribute("role", "status");
     expect(mocks.save).toHaveBeenCalledWith({
       expectedPrincipal: ME,
+      operationId: expect.stringMatching(/^[0-9a-f-]{36}$/),
       name: "定例の30分",
       setup: FLOW.setup,
     });
     // 残せたことだけを数える。名前や設定は送らない。
     expect(mocks.capture).toHaveBeenCalledWith("room_flow_saved", {});
+  });
+});
+
+describe("残せたか分からないときの押し直し", () => {
+  it("残せるまでは同じ操作として送り、残した後は別の操作にする", async () => {
+    mocks.save
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ ok: false, error: "確かめられませんでした。" })
+      .mockResolvedValue({ ok: true, flow: FLOW });
+    render(<RoomFlowBuilder currentUserId={ME} initial={FLOW.setup} />);
+    const input = screen.getByRole("textbox", {
+      name: "この流れに名前をつけて残す",
+    });
+    const button = screen.getByRole("button", { name: "残す" });
+    fireEvent.change(input, { target: { value: "定例の30分" } });
+    for (let press = 1; press <= 2; press += 1) {
+      fireEvent.click(button);
+      await screen.findByRole("alert");
+      await vi.waitFor(() => expect(button).toBeEnabled());
+      expect(mocks.save).toHaveBeenCalledTimes(press);
+    }
+    fireEvent.click(button);
+    await screen.findByText(/「定例の30分」を残しました/);
+    fireEvent.change(input, { target: { value: "定例の30分" } });
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(4));
+    const ids = mocks.save.mock.calls.map(([sent]) => sent.operationId);
+    expect(ids[0]).toBeTruthy();
+    expect(new Set(ids.slice(0, 3)).size).toBe(1);
+    expect(ids[3]).not.toBe(ids[0]);
   });
 });
 
