@@ -88,7 +88,14 @@ if (typeof window !== "undefined") {
       // 先に走った関数が取り消していれば、もう無い。
       const callback = callbacks.get(handle);
       callbacks.delete(handle);
-      callback?.(performance.now());
+      try {
+        callback?.(performance.now());
+      } catch (error) {
+        // 1 つが失敗しても、同じコマの残りは走らせる。失敗は隠さず、テストの実行を落とす。
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
     }
   };
   window.requestAnimationFrame = (callback) => {

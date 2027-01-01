@@ -39,7 +39,10 @@ it("同じコマの中で取り消した分は走らせず、コマの中で頼�
       });
     });
     const cancelled = requestAnimationFrame(() => ran.push("取り消した"));
-    requestAnimationFrame(() => ran.push("同じコマ"));
+    requestAnimationFrame(() => {
+      ran.push("同じコマ");
+      queueMicrotask(() => ran.push("コマの終わり"));
+    });
   });
-  expect(ran).toEqual(["1 つめ", "同じコマ", "次のコマ"]);
+  expect(ran).toEqual(["1 つめ", "同じコマ", "コマの終わり", "次のコマ"]);
 });
