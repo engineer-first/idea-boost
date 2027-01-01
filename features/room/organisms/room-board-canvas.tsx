@@ -200,7 +200,7 @@ const NO_SEARCH_TARGETS: NoteSearchTarget[] = [];
 const GROUP_NAME_HEIGHT = 32;
 const NO_STROKES: readonly BoardStroke[] = [];
 const NO_BRANCHES: readonly BoardBranch[] = [];
-const NO_HIDDEN_NOTES: ReadonlySet<string> = new Set();
+const NO_LEFT_BRANCHES: ReadonlySet<string> = new Set();
 
 // 2軸マップへ運ぶマイ付箋の影も、置いた後と同じ大きさの本文にそろえ、
 // 枠から上下の p-2 を除いた高さに収まる行数で「…」に省く。
@@ -697,7 +697,7 @@ export function RoomBoardCanvas({
   onRestoreStrokes,
   shapeBoard,
   branches = NO_BRANCHES,
-  leftBranches = NO_HIDDEN_NOTES,
+  leftBranches = NO_LEFT_BRANCHES,
   onGrowBranch,
   branchStartNoteId,
   onBranchStartHandled,
@@ -733,7 +733,7 @@ export function RoomBoardCanvas({
   addPrivateNoteRequest = 0,
   privateNoteAddRef,
 }: RoomBoardCanvasProps) {
-  // ほかの人が動かしている途中の付箋は、ここで位置を重ねる（ルームの画面全体は描き直さない）。
+  // 自分・ほかの人が動かしている途中の付箋は、ここで位置を重ねる（ルームの画面全体は描き直さない）。
   const { notes, peerMovingIds } = useMovePreviewNotes(
     movePreviews,
     boardNotes,

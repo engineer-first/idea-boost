@@ -46,8 +46,7 @@ const EMPTY_NOTE = { content: "", fontSize: NOTE_DEFAULT_FONT_SIZE };
 export type BoardBranches = ReturnType<typeof useBoardBranches>;
 
 // フリーボードの枝。たたむ・枝の先に書きかけを出して書き続ける・自動で並べる部屋で
-// 書きかけも足して並べ直し、掴んだ枝を持ち運ぶ、を持つ。どれもこの画面だけのことで、
-// 保存した位置は変えない。
+// 書きかけも足して並べ直し、掴んだ枝を持ち運ぶ、を持つ。
 export function useBoardBranches({
   available,
   autoLayout,
@@ -76,7 +75,7 @@ export function useBoardBranches({
   // いま枝を足せるか。選ぶ道具で、つながっていて、決める・投票の間でないとき。
   canGrow: boolean;
   disconnected: boolean;
-  // ほかの人が動かしている途中の位置を重ねた付箋と、重ねる前の付箋。
+  // 自分・ほかの人が動かしている途中の位置を重ねた付箋と、重ねる前の付箋。
   notes: Note[];
   boardNotes: Note[];
   branches: readonly BoardBranch[];
@@ -188,7 +187,7 @@ export function useBoardBranches({
       ? new Set([...leftBranches, ...draftLeft])
       : leftBranches;
   // 板の付箋はコンテナが並べ終えて渡すが、書きかけ・送ってまだ届かない付箋・たたんだ枝は
-  // この画面だけのものなので、ここで足して並べ直す。
+  // この画面だけのものなので、ここで足して並べ直す（保存した位置は変えない）。
   // 掴んでいる途中の位置ではなく掴む前の位置で並べ、掴んだ枝は後で持ち運ぶ。
   const positions =
     autoLayout && (ownBranches || hiddenNoteIds.size > 0)
@@ -378,7 +377,6 @@ export function useBoardBranches({
   }, [startToOpen]);
 
   return {
-    available,
     autoLayout,
     growable,
     branches,
