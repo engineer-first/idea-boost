@@ -1,5 +1,4 @@
 import type { ClientErrorReport } from "@/contracts/client-error";
-import { sanitizeAnalyticsUrl } from "@/lib/analytics/analytics-privacy";
 
 // ブラウザで起きた例外を、自分たちの API へ知らせる形にする。
 // 例外の文は送らない（付箋の本文や名前が入りうる）。種類と、JS の中の位置だけを送る。
@@ -34,6 +33,36 @@ const CODES: readonly (readonly [RegExp, ClientErrorReport["code"]])[] = [
   [/React error|[Hh]ydrat/, "react"],
 ];
 
+const PAGES: readonly ClientErrorReport["page"][] = [
+  "about",
+  "account",
+  "admin",
+  "auth",
+  "completed-rooms",
+  "demo",
+  "en",
+  "feedback",
+  "guides",
+  "home",
+  "invite",
+  "login",
+  "preview",
+  "privacy",
+  "rooms",
+  "security",
+  "shared-outcomes",
+  "team-device",
+  "terms",
+  "yt",
+];
+
+/** 道の先頭だけを残す。続きには招待コードやルームの ID が入る */
+function pageOf(pathname: string): ClientErrorReport["page"] {
+  const first = pathname.split("/")[1] ?? "";
+  if (first === "") return "top";
+  return PAGES.find((known) => known === first) ?? "other";
+}
+
 const MAX_FRAMES = 3;
 const MAX_REPORTS = 5;
 
@@ -57,7 +86,7 @@ export function toClientErrorReport(
     kind,
     name: NAMES.find((known) => known === name) ?? "other",
     code: CODES.find(([pattern]) => pattern.test(message))?.[1] ?? "other",
-    page: sanitizeAnalyticsUrl(where.pathname),
+    page: pageOf(where.pathname),
     frames,
   };
 }

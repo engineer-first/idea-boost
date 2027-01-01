@@ -2,6 +2,7 @@
 // 決まりの正本は docs/loop/production-watch.md。
 //
 //   node --no-warnings scripts/loop/prod-watch.mts status [--json] [--hours 24]  今の状態を出す（書き込まない）
+//   node --no-warnings scripts/loop/prod-watch.mts show <id>...                  問題の中身と、Issue に入れる印を出す
 //   node --no-warnings scripts/loop/prod-watch.mts check [--write]               Claude を起こすか決める
 //     exit 0 起こす / 1 何もない / 2 使い方の誤り / 3 本番か GitHub を読めない
 //     --write を付けると、起こした記録と、直した後の確かめを GitHub に書く
@@ -28,21 +29,15 @@ const KNOWN_ROOTS = new Set(
     " ",
   ),
 );
-/** 次の区切りが必ず ID・招待コードになる道 */
-const ID_PARENTS = new Set([
-  "invite",
-  "rooms",
-  "completed-rooms",
-  "shared-outcomes",
-  "room-creations",
-  "images",
-  "scenes",
-  "history",
-  "mockups",
-  "touch-screens",
-  "saved-room-flows",
-]);
-const AFTER_ROOMS = new Set(["lookup", "join"]);
+/**
+ * 道の 2 つ目からの、決まった区切り。ここに無い区切りは、ID・招待コードか外の人が選んだ文字なので :id にする。
+ * 画面を足したら、ここにも足す（prod-watch.spec.ts が app/ と突き合わせる）
+ */
+const KNOWN_SEGMENTS = new Set(
+  "about access account active admin ai-connections ai-participant-seat audit auth callback chunks completed-rooms consume-ticket context continue data delete deletions display-name export feedback flow follow-through graph guest guides health history image images invite join leave link-google lookup mcp me members mockups oauth outcomes overview page prd recent-rooms recover reflection refresh register resume room-creations issue rooms saved-room-flows scenes shared-outcomes start static sync token touch-screens verification voice vote ws".split(
+    " ",
+  ),
+);
 
 /** 道の ID・招待コード・クエリを落とす。知らない道は undefined */
 export function routeOf(value: string): string | undefined {
@@ -57,27 +52,28 @@ export function routeOf(value: string): string | undefined {
   if (!KNOWN_ROOTS.has(parts[0])) return undefined;
   const safe = parts.map((part, i) => {
     if (part === "" || i === 0) return part;
-    if (ID_PARENTS.has(parts[i - 1]))
-      return AFTER_ROOMS.has(part) ? part : ":id";
-    return /^[a-z][a-z-]{0,39}$/.test(part) ? part : ":id";
+    return KNOWN_SEGMENTS.has(part) ? part : ":id";
   });
   return `/${safe.join("/")}`;
 }
 
 /** ログの文を、同じ原因が同じ文になり、人が分かる値を含まない形にする */
 export function safeText(value: string): string {
-  return value
-    .split("\n")[0]
-    .replace(/https?:\/\/\S+/g, "<url>")
-    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "<mail>")
-    .replace(/"[^"]*"|'[^']*'|`[^`]*`/g, "<str>")
-    .replace(/[^\x20-\x7e]+/g, "…")
-    .replace(/\/[\w./-]*\d[\w./-]*/g, "<path>")
-    .replace(/\b(?=[\w-]*\d)[\w-]{6,}\b/g, "<id>")
-    .replace(/\d+/g, "N")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 160);
+  return (
+    value
+      .split("\n")[0]
+      .replace(/https?:\/\/\S+/g, "<url>")
+      .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "<mail>")
+      // 引用の中には利用者の書いた文が入りうる。閉じる位置は信用できないので、始まりから後ろを全部捨てる
+      .replace(/["'`].*$/, "<str>")
+      .replace(/[^\x20-\x7e]+/g, "…")
+      .replace(/\/[\w./-]*\d[\w./-]*/g, "<path>")
+      .replace(/\b(?=[\w-]*\d)[\w-]{6,}\b/g, "<id>")
+      .replace(/\d+/g, "N")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 160)
+  );
 }
 
 /** 構造化したログの、種類を表す値だけを通す */
@@ -114,7 +110,7 @@ export type LogEvent = {
 };
 
 export type Kind =
-  "error" | "warn" | "record" | "http" | "browser" | "ai" | "slow";
+  "error" | "warn" | "record" | "http" | "browser" | "ai" | "usage" | "slow";
 
 export type Problem = {
   /** 同じ原因なら、日や版が変わっても同じ値 */
@@ -172,7 +168,7 @@ export function keyOf(e: LogEvent): Keyed | undefined {
   if (event === "client_error") {
     const name = token(source.name) ?? "Error";
     const code = token(source.code) ?? "other";
-    const page = routeOf(String(source.page ?? "")) ?? "?";
+    const page = token(source.page) ?? "other";
     // JS のファイル名は版ごとに変わるので、位置は入れず、画面で分ける
     return {
       kind: "browser",
@@ -312,9 +308,7 @@ export function bundle(
         ),
         where: uniq([
           ...sources.map((s) =>
-            s.event === "client_error"
-              ? routeOf(String(s.page ?? ""))
-              : undefined,
+            s.event === "client_error" ? token(s.page) : undefined,
           ),
           ...now.map(requestRoute),
         ]).slice(0, 5),
@@ -470,8 +464,8 @@ export function anomalyOf(p: Problem): string | undefined {
       ? `遅くなった（p95 ${p.usualValue}ms → ${p.value}ms）`
       : undefined;
   }
-  // 利用が少ないので、落ちたものは 2 回、警告と種類の記録は 5 回で「起きている」とみなす
-  const min = p.kind === "warn" || p.kind === "record" ? 5 : 2;
+  // 利用が少ないので、落ちたものは 2 回、警告・種類の記録・ブラウザの知らせは 5 回で「起きている」とみなす
+  const min = ["warn", "record", "browser", "usage"].includes(p.kind) ? 5 : 2;
   if (p.count < min || p.usualPerDay === undefined) return undefined;
   if (p.usualPerDay === 0) return "新しく出た";
   return p.count >= 10 && p.value >= p.usualPerDay * 3
@@ -484,6 +478,7 @@ const WEIGHT: Record<Kind, number> = {
   http: 10,
   browser: 10,
   ai: 5,
+  usage: 2,
   warn: 2,
   record: 1,
   slow: 1,
@@ -550,6 +545,8 @@ export function emptyStreak(log: Comment[], actor: string): number {
 }
 
 const MAX_WAKES_PER_DAY = 3;
+/** ブラウザの知らせは誰でも送れるので、起こす枠を分け、ほかの問題の枠を使わせない */
+const MAX_BROWSER_WAKES_PER_DAY = 1;
 const MAX_WAKES_PER_PROBLEM = 2;
 /** 1 回の起動で渡す数 */
 const MAX_PROBLEMS = 3;
@@ -557,7 +554,7 @@ const IMPROVE_INTERVAL_DAYS = [1, 2, 4, 7];
 
 export type Plan = {
   run: boolean;
-  mode: "anomaly" | "improve" | "none";
+  mode: "anomaly" | "browser" | "improve" | "none";
   reason: string;
   problems: (Problem & { why: string; marker: string })[];
 };
@@ -581,7 +578,10 @@ export function plan(s: {
   });
   if (s.stopped) return none("loop:stop が付いている（チームが止めている）");
   const wakes = wakesOf(s.log, s.actor);
-  const today = wakes.filter((w) => s.now - w.at < DAY);
+  const recent = wakes.filter((w) => s.now - w.at < DAY);
+  const today = recent.filter(
+    (w) => w.mode === "anomaly" || w.mode === "improve",
+  );
   if (today.length >= MAX_WAKES_PER_DAY)
     return none(
       `24 時間に ${today.length} 回起こした（上限 ${MAX_WAKES_PER_DAY}）`,
@@ -608,13 +608,15 @@ export function plan(s: {
   };
   const take = (xs: { p: Problem; why: string }[]) =>
     xs.map(({ p, why }) => ({ ...p, why, marker: markerOf(p) }));
-  const anomalies = s.problems
+  const found = s.problems
     .filter(open("anomaly"))
     .flatMap((p) => {
       const why = anomalyOf(p);
       return why ? [{ p, why }] : [];
     })
-    .sort((a, b) => byImpact(a.p, b.p))
+    .sort((a, b) => byImpact(a.p, b.p));
+  const anomalies = found
+    .filter((x) => x.p.kind !== "browser")
     .slice(0, MAX_PROBLEMS);
   if (anomalies.length > 0)
     return {
@@ -622,6 +624,18 @@ export function plan(s: {
       mode: "anomaly",
       reason: `普段と違うものが ${anomalies.length} 件`,
       problems: take(anomalies),
+    };
+  const browser = found.filter((x) => x.p.kind === "browser").slice(0, 1);
+  if (
+    browser.length > 0 &&
+    recent.filter((w) => w.mode === "browser").length <
+      MAX_BROWSER_WAKES_PER_DAY
+  )
+    return {
+      run: true,
+      mode: "browser",
+      reason: "ブラウザの例外に、普段と違うものがある",
+      problems: take(browser),
     };
 
   const streak = emptyStreak(s.log, s.actor);
@@ -633,6 +647,7 @@ export function plan(s: {
     return none(`普段と違うものは無い（次の改善は前回から ${interval} 日後）`);
   const best = s.weekly
     .filter(open("improve"))
+    .filter((p) => p.kind !== "browser")
     .filter((p) => (p.kind === "slow" ? impactOf(p) >= 10 : p.count >= 5))
     .sort(byImpact)[0];
   return best
@@ -656,8 +671,11 @@ export function verdictOf(s: {
   /** 出た後の値。遅さは要求の数（count）も見る。0 件なら undefined */
   after?: Problem;
   hours: number;
+  /** この種類の記録に欠けがある */
+  incomplete?: boolean;
 }): Verdict {
-  if (s.hours < 24) return "wait";
+  // 読めていない 0 件を「直った」と言わない
+  if (s.hours < 24 || s.incomplete) return "wait";
   const full = s.hours >= 6 * 24;
   if (s.kind === "slow") {
     if ((s.after?.count ?? 0) < MIN_SLOW_COUNT)
@@ -681,6 +699,28 @@ export function needsVerification(i: WatchIssue, actor: string): boolean {
       c.createdAt >= closedAt,
   );
 }
+/** 「減っていない」と書いた後、開き直す所で止まった Issue */
+export const needsReopen = (i: WatchIssue, actor: string): boolean =>
+  i.state === "CLOSED" &&
+  !i.notPlanned &&
+  i.closedAt !== undefined &&
+  i.comments.some(
+    (c) =>
+      c.author === actor &&
+      /^watch-verify: not-fixed/m.test(c.body) &&
+      c.createdAt >= (i.closedAt ?? ""),
+  );
+/** 読めない状態が続いている最初の時刻。読めるようになったら undefined */
+export function brokenSince(log: Comment[], actor: string): number | undefined {
+  let since: number | undefined;
+  for (const c of log) {
+    if (c.author !== actor) continue;
+    if (c.body.startsWith("watch-ok")) since = undefined;
+    else if (c.body.startsWith("watch-error:"))
+      since ??= Date.parse(c.createdAt);
+  }
+  return since;
+}
 export const failedVerifications = (i: WatchIssue, actor: string) =>
   i.comments.filter(
     (c) => c.author === actor && /^watch-verify: not-fixed/m.test(c.body),
@@ -700,23 +740,57 @@ const secret = (name: string) =>
     timeout: 30_000,
   });
 
-async function post(
+const MAX_TRIES = 5;
+const errorLine = (error: unknown) =>
+  safeText(String((error as Error).message));
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** 混んでいる（429）・一時の失敗（5xx）は、相手の言う秒数だけ待ってやり直す */
+export async function post(
   url: string,
   auth: string,
   body: unknown,
+  wait = sleep,
 ): Promise<unknown> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${auth}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!res.ok)
-    throw new Error(`${new URL(url).hostname} が ${res.status} を返した`);
-  return res.json();
+  for (let tries = 1; ; tries += 1) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${auth}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (res.ok) return res.json();
+    const retryable = res.status === 429 || res.status >= 500;
+    if (!retryable || tries >= MAX_TRIES)
+      throw new Error(
+        `${new URL(url).hostname} ${STATUS_WORDS[res.status] ?? "failed"}`,
+      );
+    const after = Number(res.headers.get("retry-after")) || 2 ** tries;
+    await wait(Math.min(after, 20) * 1000);
+  }
+}
+const STATUS_WORDS: Record<number, string> = {
+  400: "bad-request",
+  401: "unauthorized",
+  403: "forbidden",
+  429: "too-many-requests",
+};
+
+// Workers Logs は、1 度に読む量の上限がアカウントで 1 つなので、1 本ずつ送る。
+// 24 時間ぶんと 7 日ぶんの集計は同じ記録を読むので、同じ問い合わせは 1 回で済ませる。
+let queue: Promise<unknown> = Promise.resolve();
+const answers = new Map<string, Promise<unknown>>();
+function postOnce(url: string, auth: string, body: unknown): Promise<unknown> {
+  const key = JSON.stringify(body);
+  const known = answers.get(key);
+  if (known) return known;
+  const answer = queue.then(() => post(url, auth, body));
+  queue = answer.catch(() => {});
+  answers.set(key, answer);
+  return answer;
 }
 
 type Filter = { key: string; operation: string; type: string; value?: unknown };
@@ -728,7 +802,7 @@ async function telemetry(
   view: "events" | "calculations",
   parameters: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const body = (await post(
+  const body = (await postOnce(
     `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/workers/observability/telemetry/query`,
     auth,
     {
@@ -745,6 +819,10 @@ async function telemetry(
   return body.result;
 }
 
+/** 全部の行ではなく、標本から数えた結果か */
+const isSampled = (result: Record<string, unknown>) =>
+  Number(record(result.statistics).abr_level ?? 1) > 1;
+
 const neq = (key: string, value: string): Filter => ({
   key,
   operation: "neq",
@@ -758,7 +836,12 @@ const EVENT_FILTERS: Filter[][] = [
     ...["info", "log", "debug"].map((l) => neq("$metadata.level", l)),
   ],
   // 種類だけを残す構造化したログ（付箋の移動の失敗など）
-  [{ key: "event", operation: "exists", type: "string" }],
+  [
+    { key: "event", operation: "exists", type: "string" },
+    neq("event", "client_error"),
+  ],
+  // ブラウザの例外。誰でも送れるので、上の本物の記録を押し出さないよう別に読む
+  [eq("event", "client_error")],
   // 途中で止まった実行
   [
     eq("$metadata.type", "cf-worker-event"),
@@ -784,11 +867,32 @@ async function logEvents(auth: string, w: Window) {
   return {
     events: lists.flat(),
     // 上限まで返ってきたら、古い分が欠けて「普段」が少なく出る
-    truncated: lists.some((l) => l.length >= EVENT_LIMIT),
+    truncated:
+      lists.some((l) => l.length >= EVENT_LIMIT) || pages.some(isSampled),
   };
 }
 
-async function latency(auth: string, w: Window): Promise<LatencyRow[]> {
+/**
+ * 長い期間の集計は標本で返り、前後の長さが違うと比べられない（2027-01-01 に 6 日以上で 1/10）。
+ * 24 時間ずつ読んで、どの期間も同じ粒度の p95 にそろえる。
+ */
+export function daysOf(w: Window): Window[] {
+  const days: Window[] = [];
+  for (let to = w.to; to > w.from; to -= DAY)
+    days.push({ from: Math.max(w.from, to - DAY), to });
+  return days;
+}
+
+async function latency(auth: string, w: Window) {
+  const pages = await Promise.all(daysOf(w).map((d) => latencyOfDay(auth, d)));
+  return {
+    rows: pages.flatMap((p) => p.rows),
+    sampled: pages.some((p) => p.sampled),
+  };
+}
+
+async function latencyOfDay(auth: string, w: Window) {
+  let sampled = false;
   const ask = async (filters: Filter[], keys: string[]) => {
     const result = await telemetry(auth, w, "calculations", {
       filters: [eq("$metadata.type", "cf-worker-event"), ...filters],
@@ -805,7 +909,9 @@ async function latency(auth: string, w: Window): Promise<LatencyRow[]> {
         groups?: { value: unknown }[];
       }[];
     }[];
-    return (calc?.aggregates ?? []).map((a) => {
+    if (!calc) throw new Error("Workers Logs latency is empty");
+    sampled ||= isSampled(result);
+    return (calc.aggregates ?? []).map((a) => {
       const [service, ...rest] = (a.groups ?? []).map((g) => String(g.value));
       return { service, name: rest.join(" "), p95: a.value, count: a.count };
     });
@@ -835,7 +941,8 @@ async function latency(auth: string, w: Window): Promise<LatencyRow[]> {
       ["$metadata.service", "$workers.entrypoint", "$workers.eventType"],
     ),
   ]);
-  return [...requests, ...others];
+  const rows: LatencyRow[] = [...requests, ...others];
+  return { rows, sampled };
 }
 
 async function aiRows(auth: string, w: Window): Promise<AiRow[]> {
@@ -929,8 +1036,8 @@ export function usageProblems(rows: Usage[], days: number): Problem[] {
         ]
       : [];
   return [...failed, ...gone].map(({ title, r, value }) => ({
-    id: idOf("record", `posthog ${title}`),
-    kind: "record",
+    id: idOf("usage", title),
+    kind: "usage",
     title,
     count: Math.max(r.now, title.startsWith("画面") ? 5 : 0),
     usualPerDay: r.usualPerDay,
@@ -948,8 +1055,18 @@ export type Status = {
   ai: { neuronsToday: number; freePerDay: number };
   usage: Usage[];
   /** 読めなかった先・欠けているもの */
-  gaps: string[];
+  gaps: Gap[];
 };
+
+export type Source = "logs" | "latency" | "ai" | "usage";
+/** 欠けているもの。unreadable は、まったく読めなかった */
+export type Gap = { source: Source; unreadable: boolean; text: string };
+export const sourceOf = (kind: Kind): Source =>
+  kind === "slow"
+    ? "latency"
+    : kind === "ai" || kind === "usage"
+      ? kind
+      : "logs";
 
 export async function collect(now: number, hours: number): Promise<Status> {
   const from = now - hours * HOUR;
@@ -959,12 +1076,20 @@ export async function collect(now: number, hours: number): Promise<Status> {
   const usual = { from: Math.max(usualFrom, now - RETENTION), to: from };
   const usualDays = (usual.to - usual.from) / DAY;
   const days = hours / 24;
-  const gaps: string[] = [];
-  const optional = async <T,>(name: string, f: () => Promise<T>, empty: T) => {
+  const gaps: Gap[] = [];
+  const optional = async <T,>(
+    source: Source,
+    f: () => Promise<T>,
+    empty: T,
+  ) => {
     try {
       return await f();
     } catch (error) {
-      gaps.push(`${name}: ${safeText(String((error as Error).message))}`);
+      gaps.push({
+        source,
+        unreadable: true,
+        text: `${source}: ${errorLine(error)}`,
+      });
       return empty;
     }
   };
@@ -973,16 +1098,12 @@ export async function collect(now: number, hours: number): Promise<Status> {
   const [logs, fast, slow, aiNow, aiUsual, aiToday, usage] = await Promise.all([
     logEvents(cf, { from: now - RETENTION, to: now }),
     latency(cf, current),
-    usual.to > usual.from ? latency(cf, usual) : Promise.resolve([]),
-    optional("Workers AI", () => aiRows(cf, current), []),
-    optional("Workers AI（普段）", () => aiRows(cf, usual), []),
+    latency(cf, usual),
+    optional("ai", () => aiRows(cf, current), []),
+    optional("ai", () => aiRows(cf, usual), []),
+    optional("ai", () => aiRows(cf, { from: midnight, to: now }), []),
     optional(
-      "Workers AI（今日）",
-      () => aiRows(cf, { from: midnight, to: now }),
-      [],
-    ),
-    optional(
-      "PostHog",
+      "usage",
       () =>
         usageRows(secret("POSTHOG_PERSONAL_API_KEY"), {
           ...current,
@@ -992,14 +1113,27 @@ export async function collect(now: number, hours: number): Promise<Status> {
     ),
   ]);
   if (logs.truncated)
-    gaps.push("ログが 1 回の上限を超え、普段の回数が少なく出ている");
-  const slows = slowProblems(fast, slow, usualDays);
+    gaps.push({
+      source: "logs",
+      unreadable: false,
+      text: "ログの一部だけを読んでいる（上限か標本）。回数が少なく出ている",
+    });
+  if (fast.sampled || slow.sampled)
+    gaps.push({
+      source: "latency",
+      unreadable: false,
+      text: "遅さを標本から数えている",
+    });
+  // 片方の期間だけ読めると、いつもの失敗が「新しく出た」に見える
+  const readable = (source: Source) =>
+    !gaps.some((g) => g.source === source && g.unreadable);
+  const slows = slowProblems(fast.rows, slow.rows, usualDays);
   return {
     at: iso(now),
     hours,
     problems: [
       ...bundle(logs.events, { ...w, usualFrom: usual.from }),
-      ...aiProblems(aiNow, aiUsual, days, usualDays),
+      ...(readable("ai") ? aiProblems(aiNow, aiUsual, days, usualDays) : []),
       ...usageProblems(usage, days),
       ...slows,
     ].sort(byImpact),
@@ -1052,7 +1186,7 @@ export function toMarkdown(s: Status): string {
           )
       : ["- 記録なし"]),
     ...(s.gaps.length
-      ? ["## 読めなかったもの", ...s.gaps.map((g) => `- ${g}`)]
+      ? ["## 読めなかったもの", ...s.gaps.map((g) => `- ${g.text}`)]
       : []),
   ].join("\n");
 }
@@ -1218,64 +1352,117 @@ function releasedAt(commit: string, closedAt: string): number | undefined {
 const comment = (n: number, body: string) =>
   gh(["issue", "comment", String(n), "-R", REPO, "--body", body]);
 
+/** 閉じた Issue を列に戻す。2 回直して減らなければ、同じ直し方を続けず replan に回す */
+function reopen(issue: WatchIssue, failures: number): void {
+  const n = String(issue.number);
+  const labels = failures >= 2 ? "loop:ready,blocked" : "loop:ready";
+  gh([
+    "issue",
+    "edit",
+    n,
+    "-R",
+    REPO,
+    "--remove-label",
+    "claimed",
+    "--add-label",
+    labels,
+  ]);
+  gh(["issue", "reopen", n, "-R", REPO]);
+}
+
+async function verifyOne(
+  issue: WatchIssue,
+  now: number,
+  write: boolean,
+): Promise<string | undefined> {
+  const released = releasedAt(issue.mergeCommit ?? "", issue.closedAt ?? "");
+  if (!released) return undefined;
+  const hours = Math.min((now - released) / HOUR, RETENTION / HOUR);
+  if (hours < 24) return undefined;
+  const { problems, gaps } = await collect(now, hours);
+  const results = readMarkers(issue.body).map((m) => {
+    const after = problems.find((p) => p.id === m.id);
+    const incomplete = gaps.some((g) => g.source === sourceOf(m.kind));
+    return {
+      ...m,
+      after: after?.value ?? 0,
+      verdict: verdictOf({ ...m, after, hours, incomplete }),
+    };
+  });
+  const verdict = (["wait", "not-fixed", "unmeasured", "fixed"] as const).find(
+    (v) => results.some((r) => r.verdict === v),
+  );
+  if (!verdict || verdict === "wait") return undefined;
+  const numbers = results
+    .map(
+      (r) =>
+        `${r.id} ${r.kind === "slow" ? "p95" : "1 日あたり"} ${r.before} → ${r.after}`,
+    )
+    .join("、");
+  const line = `watch-verify: ${verdict} #${issue.number}（公開から ${Math.round(hours)} 時間、${numbers}）`;
+  if (write) {
+    // 先に記録する。開き直す所で止まっても、次の回が needsReopen で続きをする
+    comment(issue.number, line);
+    if (verdict === "not-fixed")
+      reopen(issue, failedVerifications(issue, ACTOR) + 1);
+  }
+  return line;
+}
+
+/** 1 回に確かめる数。1 件ごとに問い合わせが増えるため */
+const MAX_VERIFICATIONS = 3;
+
+/** 確かめの失敗で、新しい異常の判定を止めない。1 件ずつ失敗を閉じ込める */
 async function verify(
   issues: WatchIssue[],
   now: number,
   write: boolean,
-): Promise<string[]> {
-  const lines: string[] = [];
-  for (const issue of issues.filter((i) => needsVerification(i, ACTOR))) {
-    const released = releasedAt(issue.mergeCommit ?? "", issue.closedAt ?? "");
-    if (!released) continue;
-    const hours = Math.min((now - released) / HOUR, RETENTION / HOUR);
-    if (hours < 24) continue;
-    const { problems } = await collect(now, hours);
-    const results = readMarkers(issue.body).map((m) => {
-      const after = problems.find((p) => p.id === m.id);
-      return {
-        ...m,
-        after: after?.value ?? 0,
-        verdict: verdictOf({ ...m, after, hours }),
-      };
-    });
-    if (results.length === 0 || results.some((r) => r.verdict === "wait"))
-      continue;
-    const verdict = (["not-fixed", "unmeasured", "fixed"] as const).find((v) =>
-      results.some((r) => r.verdict === v),
-    ) as Verdict;
-    const numbers = results
-      .map(
-        (r) =>
-          `${r.id} ${r.kind === "slow" ? "p95" : "1 日あたり"} ${r.before} → ${r.after}`,
-      )
-      .join("、");
-    const line = `watch-verify: ${verdict} #${issue.number}（公開から ${Math.round(hours)} 時間、${numbers}）`;
-    lines.push(line);
-    if (!write) continue;
-    if (verdict === "not-fixed") {
-      const again = failedVerifications(issue, ACTOR) + 1;
-      gh(["issue", "reopen", String(issue.number), "-R", REPO]);
-      // 2 回直して減らなければ、同じ直し方を続けず replan に回す
-      gh([
-        "issue",
-        "edit",
-        String(issue.number),
-        "-R",
-        REPO,
-        "--remove-label",
-        "claimed",
-        "--add-label",
-        again >= 2 ? "loop:ready,blocked" : "loop:ready",
-      ]);
+): Promise<void> {
+  const one = async (issue: WatchIssue) => {
+    if (needsReopen(issue, ACTOR)) {
+      if (write) reopen(issue, failedVerifications(issue, ACTOR));
+      return `#${issue.number} を開き直す`;
     }
-    // 記録は開き直した後に書く。途中で失敗したら、次の回がやり直す
-    comment(issue.number, line);
+    return verifyOne(issue, now, write);
+  };
+  const due = issues.filter(
+    (i) => needsReopen(i, ACTOR) || needsVerification(i, ACTOR),
+  );
+  // 待っている Issue が前を塞がないよう、時刻で順番を回す
+  const start = due.length ? Math.floor(now / HOUR) % due.length : 0;
+  const turn = [...due.slice(start), ...due.slice(0, start)];
+  for (const issue of turn.slice(0, MAX_VERIFICATIONS)) {
+    try {
+      const line = await one(issue);
+      if (line) console.error(line);
+    } catch (error) {
+      console.error(`#${issue.number} を確かめられない: ${errorLine(error)}`);
+    }
   }
-  return lines;
 }
 
-const errorLine = (error: unknown) =>
-  safeText(String((error as Error).message));
+/** 読めないことを「何もない」と言わない。丸 1 日近く続いたら、見張りを直すために Claude を起こす */
+function unreadable(
+  log: { number: number; comments: Comment[] },
+  reason: string,
+  now: number,
+  write: boolean,
+): number {
+  console.error(`本番を読めない: ${reason}`);
+  const since = brokenSince(log.comments, ACTOR);
+  if (since === undefined) {
+    if (write) comment(log.number, `watch-error: ${reason}`);
+    return 3;
+  }
+  const woke = wakesOf(log.comments, ACTOR).some(
+    (w) => w.mode === "broken" && w.at >= since && now - w.at < 7 * DAY,
+  );
+  if (now - since < 20 * HOUR || woke) return 3;
+  if (write)
+    comment(log.number, `watch-wake: broken ${idOf("error", "broken")}`);
+  console.log("run: 見張りが 1 日近く本番を読めていない");
+  return 0;
+}
 
 async function check(write: boolean): Promise<number> {
   const now = Date.now();
@@ -1290,29 +1477,9 @@ async function check(write: boolean): Promise<number> {
   try {
     [status, week] = await Promise.all([collect(now, 24), collect(now, 168)]);
   } catch (error) {
-    // 読めないことを「何もない」と言わない。丸 1 日続いたら、見張りが止まっているので Claude を起こす
-    const id = idOf("error", "prod-watch が本番を読めない");
-    const errors = log.comments.filter(
-      (c) =>
-        c.author === ACTOR &&
-        c.body.startsWith("watch-error:") &&
-        now - Date.parse(c.createdAt) < 2 * DAY,
-    );
-    const since = errors[0] && now - Date.parse(errors[0].createdAt);
-    const woke = wakesOf(log.comments, ACTOR).some(
-      (w) => w.ids.includes(id) && now - w.at < 7 * DAY,
-    );
-    console.error(`本番を読めない: ${errorLine(error)}`);
-    if (since !== undefined && since >= 20 * HOUR && !woke) {
-      if (write) comment(log.number, `watch-wake: broken ${id}`);
-      console.log("run: 見張りが 1 日近く本番を読めていない");
-      return 0;
-    }
-    if (write && !errors.length)
-      comment(log.number, `watch-error: ${errorLine(error)}`);
-    return 3;
+    return unreadable(log, errorLine(error), now, write);
   }
-  for (const line of await verify(issues, now, write)) console.error(line);
+  await verify(issues, now, write);
   const decided = plan({
     problems: status.problems,
     weekly: week.problems,
@@ -1321,16 +1488,24 @@ async function check(write: boolean): Promise<number> {
     actor: ACTOR,
     now,
   });
+  for (const g of status.gaps) console.error(`欠けているもの: ${g.text}`);
+  const lost = status.gaps.find((g) => g.unreadable);
+  // 普段と違うものは先に渡す。無い日は、読めない先を直すほうを良くすることより先に扱う
+  if (lost && decided.mode !== "anomaly" && decided.mode !== "browser")
+    return unreadable(log, lost.text, now, write);
+  if (!lost && write && brokenSince(log.comments, ACTOR) !== undefined)
+    comment(log.number, "watch-ok");
   console.log(`${decided.run ? "run" : "skip"}: ${decided.reason}`);
-  for (const g of status.gaps) console.error(`読めなかったもの: ${g}`);
   if (!decided.run) return 1;
-  console.log(
-    JSON.stringify({ mode: decided.mode, problems: decided.problems }, null, 1),
+  // 公開の記録には、ログから来た文を書かない。中身は Claude が手元で show を打って読む
+  const lines = decided.problems.map(
+    (p) => `- ${p.id} ${p.kind} ${p.why}・${p.count} 回`,
   );
+  console.log(lines.join("\n"));
   if (write)
     comment(
       log.number,
-      `watch-wake: ${decided.mode} ${decided.problems.map((p) => p.id).join(",")}\n\n\`\`\`json\n${JSON.stringify(decided.problems, null, 1)}\n\`\`\``,
+      `watch-wake: ${decided.mode} ${decided.problems.map((p) => p.id).join(",")}\n\n${lines.join("\n")}`,
     );
   return 0;
 }
@@ -1352,9 +1527,25 @@ async function main(args: string[]): Promise<number> {
     );
     return 0;
   }
+  if (command === "show") {
+    const now = Date.now();
+    const both = await Promise.all([collect(now, 24), collect(now, 168)]);
+    const found = rest.map((id) => {
+      const [day, week] = both.map((s) => s.problems.find((p) => p.id === id));
+      // 普段と違うなら 24 時間の値、良くする候補なら 7 日の値を、直す前の値にする
+      const useDay =
+        day !== undefined && (!week || anomalyOf(day) !== undefined);
+      const p = useDay ? day : week;
+      return p
+        ? { ...p, hours: useDay ? 24 : 168, marker: markerOf(p) }
+        : { id, missing: true };
+    });
+    console.log(JSON.stringify(found, null, 1));
+    return rest.length > 0 ? 0 : 2;
+  }
   if (command === "check") return check(rest.includes("--write"));
   console.error(
-    "使い方: prod-watch.mts status [--json] [--hours N] | check [--write]",
+    "使い方: prod-watch.mts status [--json] [--hours N] | show <id>... | check [--write]",
   );
   return 2;
 }

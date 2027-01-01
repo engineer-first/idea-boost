@@ -1,5 +1,10 @@
+import { readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { ClientErrorReportSchema } from "@/contracts/client-error";
+import {
+  CLIENT_ERROR_PAGES,
+  ClientErrorReportSchema,
+} from "@/contracts/client-error";
 import {
   createClientErrorReporter,
   toClientErrorReport,
@@ -27,7 +32,7 @@ it("例外の文と、ルーム・招待コードの値を送らない", () => {
     kind: "error",
     name: "TypeError",
     code: "read-of-nullish",
-    page: "/rooms/:id",
+    page: "rooms",
     frames: ["0abc-1.js:1:2345"],
   });
   expect(ClientErrorReportSchema.safeParse(report).success).toBe(true);
@@ -49,6 +54,24 @@ it.each([
   ).toBe(code);
 });
 
+it("決めた画面の名前を、漏れなく付けられる", () => {
+  for (const page of CLIENT_ERROR_PAGES)
+    expect(
+      toClientErrorReport("render", new Error("x"), {
+        origin: ORIGIN,
+        pathname: page === "top" ? "/" : `/${page}/x`,
+      })?.page,
+    ).toBe(page);
+  // 画面を足したら、contracts/client-error.ts の一覧にも足す
+  const pages = readdirSync("app").filter(
+    (name) =>
+      statSync(join("app", name)).isDirectory() &&
+      !["api", "dev", "fonts", "mocks"].includes(name) &&
+      !name.includes("."),
+  );
+  expect(CLIENT_ERROR_PAGES).toEqual(expect.arrayContaining(pages));
+});
+
 it("自分たちの JS が関わらない例外（拡張機能など）は送らない", () => {
   const at = { origin: ORIGIN, pathname: "/" };
   expect(
@@ -67,7 +90,7 @@ it("エラー画面に替わったときは、位置が分からなくても送�
       origin: ORIGIN,
       pathname: "/home",
     }),
-  ).toMatchObject({ kind: "render", page: "/home", frames: [] });
+  ).toMatchObject({ kind: "render", page: "home", frames: [] });
 });
 
 it("同じ例外は 1 回だけ、1 つの画面から 5 件まで送る", () => {

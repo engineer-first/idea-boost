@@ -34,24 +34,40 @@ export const CLIENT_ERROR_CODES = [
   "other",
 ] as const;
 
-/** ID・招待コードを落とした画面の道（lib/analytics の置き換えと同じ記号） */
-const SAFE_SEGMENT = /^(:id|:code|[a-z][a-z-]{0,39})$/;
+/**
+ * 画面の道の先頭（/rooms/<ID> なら rooms）。続きには ID・招待コード・外の人が選んだ文字が入りうるので受け取らない。
+ * 画面を足したら、ここにも足す（client-error.spec.ts が app/ と突き合わせる）。
+ */
+export const CLIENT_ERROR_PAGES = [
+  "top",
+  "about",
+  "account",
+  "admin",
+  "auth",
+  "completed-rooms",
+  "demo",
+  "en",
+  "feedback",
+  "guides",
+  "home",
+  "invite",
+  "login",
+  "preview",
+  "privacy",
+  "rooms",
+  "security",
+  "shared-outcomes",
+  "team-device",
+  "terms",
+  "yt",
+  "other",
+] as const;
 
 export const ClientErrorReportSchema = z.strictObject({
   kind: z.enum(CLIENT_ERROR_KINDS),
   name: z.enum(CLIENT_ERROR_NAMES),
   code: z.enum(CLIENT_ERROR_CODES),
-  page: z
-    .string()
-    .max(200)
-    .refine((v) => v.startsWith("/"))
-    // 画面の側の置き換えが漏れても、ID らしい区切りはここで落とす
-    .transform((v) =>
-      v
-        .split("/")
-        .map((part) => (part === "" || SAFE_SEGMENT.test(part) ? part : ":id"))
-        .join("/"),
-    ),
+  page: z.enum(CLIENT_ERROR_PAGES),
   /** 自分たちの JS の中の位置（ファイル名:行:列） */
   frames: z
     .array(z.string().regex(/^[\w.~-]{1,80}\.js:\d{1,7}:\d{1,9}$/))

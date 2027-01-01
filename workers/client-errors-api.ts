@@ -15,6 +15,7 @@ const reply = (status: number) =>
 export async function handleClientErrorReport(
   request: Request,
   env: { CLIENT_ERROR_RATE_LIMITER?: RateLimit },
+  readBody: (request: Request, limit: number) => Promise<ArrayBuffer | null>,
 ): Promise<Response> {
   if (request.headers.get("Origin") !== new URL(request.url).origin)
     return reply(403);
@@ -23,18 +24,17 @@ export async function handleClientErrorReport(
     key: request.headers.get("CF-Connecting-IP") ?? "unknown",
   });
   if (limited && !limited.success) return reply(429);
-  if (Number(request.headers.get("Content-Length")) > CLIENT_ERROR_MAX_BYTES)
-    return reply(400);
-  const body = await request.text();
-  if (body.length > CLIENT_ERROR_MAX_BYTES) return reply(400);
+  const body = await readBody(request, CLIENT_ERROR_MAX_BYTES);
+  if (!body) return reply(400);
   let json: unknown;
   try {
-    json = JSON.parse(body);
+    json = JSON.parse(new TextDecoder().decode(body));
   } catch {
     return reply(400);
   }
   const report = ClientErrorReportSchema.safeParse(json);
   if (!report.success) return reply(400);
-  console.error({ event: "client_error", ...report.data });
+  // 誰でも送れるので、エラーの段では残さない。見張りは専用の条件で読む（本物の例外を押し出させない）。
+  console.info({ event: "client_error", ...report.data });
   return reply(204);
 }

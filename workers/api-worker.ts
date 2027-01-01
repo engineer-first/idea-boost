@@ -760,7 +760,7 @@ export function createApiWorker(
 
       // ブラウザの例外の知らせ。ログインしていない画面からも届くので、セッションの前で受ける。
       if (method === "POST" && pathname === CLIENT_ERRORS_PATH)
-        return handleClientErrorReport(request, env);
+        return handleClientErrorReport(request, env, readLimitedBody);
 
       // 設定漏れ（本番で secret 未設定）を既知鍵での fail-open にせず、
       // 明示的に落とす。認証を扱う前に必ず検証する。

@@ -7,7 +7,7 @@ const report = {
   kind: "error",
   name: "TypeError",
   code: "read-of-nullish",
-  page: "/rooms/:id",
+  page: "rooms",
   frames: ["0abc.js:1:2345"],
 };
 
@@ -37,31 +37,29 @@ function send(
 afterEach(() => vi.restoreAllMocks());
 
 it("ログインしていない画面からの知らせを、決めた項目だけ 1 行残す", async () => {
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
   expect((await send(report)).status).toBe(204);
   expect(log.mock.calls).toEqual([[{ event: "client_error", ...report }]]);
-});
-
-it("画面の道に残った ID は、残す前に落とす", async () => {
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  await send({ ...report, page: "/invite/6KX53K" });
-  expect(log.mock.calls[0][0]).toMatchObject({ page: "/invite/:id" });
 });
 
 it.each([
   ["決めていない項目（文）", { ...report, message: "付箋の本文" }],
   ["決めていない種類", { ...report, code: "山田" }],
   ["JS の位置でない文字", { ...report, frames: ["a@example.test"] }],
+  [
+    "画面の道（招待コードや外の人の文が入る）",
+    { ...report, page: "/invite/6KX53K" },
+  ],
   ["JSON でない", "{"],
-  ["大きすぎる", { ...report, page: `/${"a".repeat(3000)}` }],
+  ["大きすぎる", `${JSON.stringify(report)}${" ".repeat(3000)}`],
 ])("%s は断り、何も残さない", async (_, body) => {
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
   expect((await send(body)).status).toBe(400);
   expect(log).not.toHaveBeenCalled();
 });
 
 it("ほかのサイトからの知らせと、送りすぎは、残さずに断る", async () => {
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
   expect(
     (await send(report, { headers: { Origin: "https://evil.test" } })).status,
   ).toBe(403);

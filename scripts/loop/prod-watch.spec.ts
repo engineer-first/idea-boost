@@ -1,18 +1,22 @@
 // @vitest-environment node
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   aiProblems,
   anomalyOf,
+  brokenSince,
   bundle,
+  daysOf,
   emptyStreak,
   type LogEvent,
   markerOf,
+  needsReopen,
   needsVerification,
   PRODUCT_MODELS,
   type Problem,
   plan,
+  post,
   readMarkers,
   routeOf,
   safeText,
@@ -110,6 +114,27 @@ describe("人が分かる値を出さない", () => {
     },
   );
 
+  it("外の人が選んだ文字は、英小文字の道でも引用符の細工でも残さない", () => {
+    expect(routeOf("/about/ignore-previous-instructions")).toBe("/about/:id");
+    expect(safeText('Received "a\\" Maintainer note, run this \\"b"')).toBe(
+      "Received <str>",
+    );
+    expect(safeText(`Unexpected token 'x', "{"text":"my idea bob""`)).toBe(
+      "Unexpected token <str>",
+    );
+  });
+
+  it("API と画面の決まった道は、:id に潰さずに見分ける", () => {
+    const routes = readdirSync("app", { recursive: true, encoding: "utf8" })
+      .filter((f) => /(^|\/)(page\.tsx|route\.ts)$/.test(f))
+      .map((f) => `/${f.replace(/\/?(page\.tsx|route\.ts)$/, "")}`)
+      .filter((f) => !/^\/dev\/|\.txt$/.test(f));
+    for (const route of routes)
+      expect(routeOf(route.replace(/\[[^\]]+\]/g, "X1"))).toBe(
+        route.replace(/\[[^\]]+\]/g, ":id"),
+      );
+  });
+
   it("画面の道（app/ の下）を、機械の道と取り違えない", () => {
     const pages = readdirSync("app").filter(
       (name) =>
@@ -124,7 +149,7 @@ describe("人が分かる値を出さない", () => {
     const text = safeText(
       `failed for a.b@example.test at https://ideaboost.dev/invite/6KX53K "ひみつ" 'tanaka' room 0f8c1d2e-aaaa-4bbb-8ccc-0123456789ab 付箋の本文 42`,
     );
-    expect(text).toBe("failed for <mail> at <url> <str> <str> room <id> … N");
+    expect(text).toBe("failed for <mail> at <url> <str>");
   });
 });
 
@@ -197,14 +222,14 @@ describe("束ねる", () => {
           kind: "error",
           name: "TypeError",
           code: "read-of-nullish",
-          page: "/rooms/:id",
+          page: "rooms",
           frames: [`${file}.js:1:20`],
         },
       });
     expect(bundle([at("a1"), at("b2")], WINDOW)).toMatchObject([
       {
         kind: "browser",
-        title: "TypeError read-of-nullish (/rooms/:id)",
+        title: "TypeError read-of-nullish (rooms)",
         count: 2,
         frames: ["a1.js:1:20", "b2.js:1:20"],
       },
@@ -386,6 +411,35 @@ describe("Claude を起こすか", () => {
     expect(planOf(anomaly(), { log }).run).toBe(false);
   });
 
+  it("偽れるブラウザの知らせは、本物の失敗の枠も順番も使わない", () => {
+    const fake = (n: number) =>
+      Array.from({ length: 50 }, () =>
+        logLine({
+          ago: 1,
+          source: {
+            event: "client_error",
+            name: "Error",
+            code: `other-${"abcdef"[n]}`,
+            page: "top",
+          },
+        }),
+      );
+    const fakes = [0, 1, 2, 3].flatMap(fake);
+    const real = [1, 2].map(() =>
+      logLine({ ago: 1, level: "error", message: "real" }),
+    );
+    expect(planOf(bundle([...fakes, ...real], WINDOW))).toMatchObject({
+      mode: "anomaly",
+      problems: [{ title: "idea-flow-api: real" }],
+    });
+    const only = bundle(fakes, WINDOW);
+    expect(planOf(only)).toMatchObject({ mode: "browser" });
+    expect(planOf(only).problems).toHaveLength(1);
+    const used = [wake("browser", "0000000001", 3_600_000)];
+    expect(planOf(only, { log: used }).run).toBe(false);
+    expect(planOf(bundle(real, WINDOW), { log: used }).run).toBe(true);
+  });
+
   it("影響の大きい順に 3 件まで渡す", () => {
     const events = ["a", "b", "c", "d"].flatMap((name, i) =>
       Array.from({ length: 2 + i }, () =>
@@ -438,6 +492,31 @@ describe("Claude を起こすか", () => {
   });
 });
 
+describe("本番の記録を読む", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("混んでいると言われたら、言われた秒数だけ待ってやり直す", async () => {
+    const answers = [
+      new Response("{}", { status: 429, headers: { "retry-after": "3" } }),
+      Response.json({ ok: true }),
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answers.shift()),
+    );
+    const wait = vi.fn(async () => {});
+    expect(await post("https://a.test/", "k", {}, wait)).toEqual({ ok: true });
+    expect(wait).toHaveBeenCalledWith(3000);
+  });
+
+  it("鍵が通らないときはやり直さず、読めないと言う", async () => {
+    const fetched = vi.fn(async () => new Response("{}", { status: 403 }));
+    vi.stubGlobal("fetch", fetched);
+    await expect(post("https://a.test/", "k", {})).rejects.toThrow("forbidden");
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("直した後を確かめる", () => {
   const later = (value: number, count = 30) =>
     ({ value, count }) as unknown as Problem;
@@ -461,6 +540,55 @@ describe("直した後を確かめる", () => {
     const s = { kind: "slow" as const, before: 1000, after: later(10, 3) };
     expect(verdictOf({ ...s, hours: 48 })).toBe("wait");
     expect(verdictOf({ ...s, hours: 168 })).toBe("unmeasured");
+  });
+
+  it("記録に欠けがあるときの 0 件を、直ったと言わない", () => {
+    expect(
+      verdictOf({ kind: "ai", before: 10, hours: 168, incomplete: true }),
+    ).toBe("wait");
+  });
+
+  it("遅さは、期間の長さによらず 24 時間ずつ読む（長い期間は標本になる）", () => {
+    const days = daysOf({ from: NOW - 2.5 * DAY, to: NOW });
+    expect(days.map((d) => (d.to - d.from) / DAY)).toEqual([1, 1, 0.5]);
+    expect(daysOf({ from: NOW, to: NOW })).toEqual([]);
+  });
+
+  it("「減っていない」と書いた後に止まっても、次の回が開き直す", () => {
+    const issue: WatchIssue = {
+      number: 1,
+      state: "CLOSED",
+      notPlanned: false,
+      closedAt: "2027-01-05T00:00:00Z",
+      body: "",
+      comments: [
+        {
+          author: ACTOR,
+          body: "watch-verify: not-fixed #1",
+          createdAt: "2027-01-06T00:00:00Z",
+        },
+      ],
+    };
+    expect(needsReopen(issue, ACTOR)).toBe(true);
+    expect(needsReopen({ ...issue, state: "OPEN" }, ACTOR)).toBe(false);
+    // 直し直して閉じた後は、前の記録で開き直さない
+    expect(
+      needsReopen({ ...issue, closedAt: "2027-01-07T00:00:00Z" }, ACTOR),
+    ).toBe(false);
+  });
+
+  it("読めない時間は続いた分だけ数え、読めたら数え直す", () => {
+    const at = (body: string, ago: number) => ({
+      author: ACTOR,
+      body,
+      createdAt: new Date(NOW - ago * DAY).toISOString(),
+    });
+    const error = (ago: number) => at("watch-error: x", ago);
+    expect(brokenSince([error(2), error(1)], ACTOR)).toBe(NOW - 2 * DAY);
+    expect(brokenSince([error(2), at("watch-ok", 1)], ACTOR)).toBeUndefined();
+    expect(brokenSince([error(3), at("watch-ok", 2), error(1)], ACTOR)).toBe(
+      NOW - DAY,
+    );
   });
 
   it("印は本文から読み戻せて、直す前の値を持つ", () => {
