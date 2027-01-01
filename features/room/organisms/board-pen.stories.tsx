@@ -30,11 +30,16 @@ function Playground({ disabled }: { disabled: boolean }) {
         buildStroke({ ...draft, authorId: ME }),
       ]),
     onEraseStrokes: (ids) => {
-      setErased(strokes.filter(({ id }) => ids.includes(id)));
+      setErased((current) => [
+        ...current,
+        ...strokes.filter(({ id }) => ids.includes(id)),
+      ]);
       setStrokes(strokes.filter(({ id }) => !ids.includes(id)));
     },
-    onRestoreStrokes: (ids) =>
-      setStrokes([...strokes, ...erased.filter(({ id }) => ids.includes(id))]),
+    onRestoreStrokes: (ids) => {
+      setStrokes([...strokes, ...erased.filter(({ id }) => ids.includes(id))]);
+      setErased(erased.filter(({ id }) => !ids.includes(id)));
+    },
   });
   return (
     <div className="flex flex-col items-center gap-2 p-4">

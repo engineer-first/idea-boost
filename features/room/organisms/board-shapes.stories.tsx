@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useEffect, useState } from "react";
 import { useBoardShapeTools } from "../logic/use-board-shape-tools";
-import { useBoardShapes } from "../logic/use-board-shapes";
+import { useSampleShapeBoard } from "../logic/use-board-shapes.fixture";
 import type { CanvasTool } from "../logic/use-canvas-selection";
 import { SAMPLE_SCREEN_SHAPES } from "../molecules/board-shape.fixture";
 import {
@@ -21,12 +21,10 @@ function Playground({
   selectFirst?: boolean;
 }) {
   const [tool, setTool] = useState(initialTool);
-  const controller = useBoardShapes({
-    shapes: SAMPLE_SCREEN_SHAPES,
-    send: () => true,
-    connected: true,
-    enabled: true,
-  });
+  const controller = useSampleShapeBoard(
+    SAMPLE_SCREEN_SHAPES,
+    "11111111-1111-4111-8111-111111111111",
+  );
   const { select } = controller;
   useEffect(() => {
     if (selectFirst) select(SAMPLE_SCREEN_SHAPES[0].id, false);
