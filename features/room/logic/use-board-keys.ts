@@ -28,6 +28,7 @@ type MoveHistory = {
 // 選んだ付箋の打ち始めを待つ欄（data-note-key-target）は、付箋の表面と同じに扱う。
 const KEEPS_KEYS =
   "input, textarea:not([data-note-key-target]), select, [contenteditable='true'], [role='dialog'], [role='menu']";
+// 元に戻すは、メニューの中でも受け、読むだけの文字の欄では受けない。上と対象が違うので、まとめない。
 const KEEPS_HISTORY_KEYS =
   'input, textarea:not([data-note-key-target]), select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]:not([data-note-key-target]), [role="dialog"], [role="alertdialog"], dialog';
 const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open]';
@@ -63,7 +64,7 @@ export function useBoardKeys({
   tool: CanvasTool;
   drawingAvailable: boolean;
   onToolChange: (tool: CanvasTool) => void;
-  // コメントを書く・決定する・除外するモードに入っている間だけ渡す。Escape で抜ける。
+  // コメントを書く・決定する・除外するモードに入っている間だけ渡す。Escape で呼ぶ。
   onLeaveMode: (() => void) | undefined;
   moveHistory: MoveHistory | undefined;
   composingRef: RefObject<boolean>;
