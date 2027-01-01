@@ -17,6 +17,8 @@ export type NoteEditCardProps = {
   onDraftChange?: (noteId: string, content: string) => void;
   onDraftCompositionStart?: (noteId: string) => void;
   onDraftCompositionEnd?: (noteId: string, content: string) => void;
+  /** カードが閉じた（完了・直せなくなった）。完了は onDone で別に届く。 */
+  onEditingEnd?: (noteId: string) => void;
   /** 完了で閉じるときに、直した本文を渡す。 */
   onDone: (content: string) => void;
 };
@@ -30,6 +32,7 @@ export function NoteEditCard({
   onDraftChange,
   onDraftCompositionStart,
   onDraftCompositionEnd,
+  onEditingEnd,
   onDone,
 }: NoteEditCardProps) {
   const t = useTranslations("app.boardSheet");
@@ -41,8 +44,8 @@ export function NoteEditCard({
   const inset = useKeyboardInset();
   const style = NOTE_COLOR_STYLES[color];
   // 外れるときの後始末で最新の値を使うため、ref に写す。
-  const latestRef = useRef({ noteId, onDraftCompositionEnd });
-  latestRef.current = { noteId, onDraftCompositionEnd };
+  const latestRef = useRef({ noteId, onDraftCompositionEnd, onEditingEnd });
+  latestRef.current = { noteId, onDraftCompositionEnd, onEditingEnd };
   useEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -51,10 +54,12 @@ export function NoteEditCard({
     // 変換中のまま外れる（タイマーの一時停止・除外・ステップの変更）と compositionend が
     // 届かず、下書きが「変換中」のまま残って保存されない。外れる前に変換を終わらせる。
     return () => {
-      if (!composingRef.current) return;
-      composingRef.current = false;
       const { noteId: id, onDraftCompositionEnd: end } = latestRef.current;
-      end?.(id, textarea.value);
+      if (composingRef.current) {
+        composingRef.current = false;
+        end?.(id, textarea.value);
+      }
+      latestRef.current.onEditingEnd?.(id);
     };
   }, []);
   function finish() {

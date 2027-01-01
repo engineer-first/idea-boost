@@ -373,6 +373,7 @@ export type RoomBoardCanvasProps = BoardPrivateNotesPanelProps & {
   onDraftChange?: (noteId: string, content: string) => void;
   onDraftCompositionStart?: (noteId: string) => void;
   onDraftCompositionEnd?: (noteId: string, content: string) => void;
+  onNoteEditingEnd?: (noteId: string) => void;
   onNoteDelete: (noteId: string) => void;
   onNoteExclude?: (noteId: string) => void;
   onNoteRestore?: (noteId: string) => void;
@@ -571,6 +572,7 @@ export function RoomBoardCanvas({
   onDraftChange,
   onDraftCompositionStart,
   onDraftCompositionEnd,
+  onNoteEditingEnd,
   onNoteDelete,
   onNoteExclude = () => undefined,
   onNoteRestore = () => undefined,
@@ -1206,6 +1208,7 @@ export function RoomBoardCanvas({
           "onDraftCompositionEnd",
           onDraftCompositionEnd,
         )}
+        onEditingEnd={handler("onEditingEnd", onNoteEditingEnd)}
         onDelete={handler("onDelete", edits.deleteNote)}
         onExclude={handler("onExclude", onNoteExclude)}
         onRestore={handler("onRestore", onNoteRestore)}

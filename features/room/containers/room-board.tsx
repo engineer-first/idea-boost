@@ -537,6 +537,15 @@ export function RoomBoard({
     noteOf,
   });
   const freeBoardEditing = roomState.phase.kind === "free";
+  // 切れて閉じた編集の本文は捨てずに持つ（下の effect の suspend が受け取る）。
+  const connectionOpenRef = useRef(false);
+  connectionOpenRef.current = connectionStatus === "open";
+  const discardFreeRewrite = useCallback(
+    (noteId: string) => {
+      if (connectionOpenRef.current) freeRewrite.discard(noteId);
+    },
+    [freeRewrite.discard],
+  );
   const boardDraftValue = useCallback(
     (noteId: string) =>
       freeRewrite.draftValue(noteId) ?? drafts.draftValue(noteId),
@@ -2671,11 +2680,14 @@ export function RoomBoard({
   useEffect(() => {
     if (connectionStatus === "open") return;
     drafts.setConnected(false);
+    freeRewrite.suspend();
     if (
       connectionStatus === "auth-required" ||
       connectionStatus === "unavailable"
-    )
+    ) {
       drafts.recoverDisconnected();
+      freeRewrite.recoverDisconnected();
+    }
     // 接続し直せる切断では、離し終えた移動を再接続の後に送る。
     if (connectionStatus === "closed" || connectionStatus === "reconnecting")
       notes.suspendNoteDrag();
@@ -2692,6 +2704,8 @@ export function RoomBoard({
     moveHistory.clear,
     drafts.setConnected,
     drafts.recoverDisconnected,
+    freeRewrite.suspend,
+    freeRewrite.recoverDisconnected,
   ]);
 
   const board = (
@@ -3126,14 +3140,22 @@ export function RoomBoard({
                 freeBoardEditing ? freeRewrite.commit : drafts.blur
               }
               draftValue={boardDraftValue}
-              // フリーボードは打っている間の下書きを保存しない（確定したときに送る）。
-              onDraftChange={freeBoardEditing ? undefined : drafts.change}
+              // フリーボードは打っている間は送らない（確定したときに送る）。切れたときのために控えるだけ。
+              onDraftChange={
+                freeBoardEditing ? freeRewrite.change : drafts.change
+              }
               onDraftCompositionStart={
-                freeBoardEditing ? undefined : drafts.compositionStart
+                freeBoardEditing
+                  ? freeRewrite.compositionStart
+                  : drafts.compositionStart
               }
               onDraftCompositionEnd={
-                freeBoardEditing ? undefined : drafts.compositionEnd
+                freeBoardEditing
+                  ? freeRewrite.compositionEnd
+                  : drafts.compositionEnd
               }
+              // 編集中にステップが進んで閉じたときも捨てるので、フェーズによらず渡す。
+              onNoteEditingEnd={discardFreeRewrite}
               onNoteDelete={notes.deleteNote}
               onNoteBringToFront={notes.bringNoteToFront}
               onNoteExclude={candidates.exclude}
@@ -3161,7 +3183,9 @@ export function RoomBoard({
           </div>
         </DemoBoardFrame>
       </StepGuideAutoOpenContext>
-      <NoteDraftRecovery items={drafts.recoveries} />
+      <NoteDraftRecovery
+        items={[...drafts.recoveries, ...freeRewrite.recoveries]}
+      />
       {/* スマホ縦には ⌘V で貼る操作が無いので、貼る場所の案内は出さない（欄の一文で「画像」へ案内する）。 */}
       {freeBoardPhase && stitchPrompt.pasteGuide && !isPhoneBoard ? (
         <StitchPasteGuide

@@ -177,6 +177,8 @@ export type NoteCardProps = {
   onDraftChange?: (noteId: string, content: string) => void;
   onDraftCompositionStart?: (noteId: string) => void;
   onDraftCompositionEnd?: (noteId: string, content: string) => void;
+  /** 編集が終わった（確定・取り消し・編集できなくなった）。確定は onContentChange で別に届く。 */
+  onEditingEnd?: (noteId: string) => void;
   onDelete: (noteId: string) => void;
   onExclude?: (noteId: string) => void;
   onRestore?: (noteId: string) => void;
@@ -462,6 +464,7 @@ export function NoteCard({
   onDraftChange,
   onDraftCompositionStart,
   onDraftCompositionEnd,
+  onEditingEnd,
   onDelete,
   onExclude,
   onRestore,
@@ -727,6 +730,10 @@ export function NoteCard({
       focusHideTimeoutRef.current = null;
     }, 0);
   }, [cancelFocusActionHide]);
+
+  useEffect(() => {
+    if (!isEditing) onEditingEnd?.(note.id);
+  }, [isEditing, note.id, onEditingEnd]);
 
   // 編集に入ったときの本文を控える（Escape の取り消しで戻す先）。打った字は親の下書きに
   // 渡るので、控えるのは最初の 1 回だけにする。

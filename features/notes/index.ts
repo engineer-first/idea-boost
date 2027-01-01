@@ -26,6 +26,10 @@ export {
 } from "./logic/use-composer-draft";
 export { useDeleteUndo } from "./logic/use-delete-undo";
 export { useMoveHistory } from "./logic/use-move-history";
+export type {
+  RecoveryItem,
+  RecoveryReason,
+} from "./logic/use-note-autosave";
 export { useNoteAutosave } from "./logic/use-note-autosave";
 export { useNoteGroups } from "./logic/use-note-groups";
 export {

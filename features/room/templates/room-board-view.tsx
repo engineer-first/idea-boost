@@ -389,6 +389,7 @@ export type RoomBoardViewProps = {
   onDraftChange?: (noteId: string, content: string) => void;
   onDraftCompositionStart?: (noteId: string) => void;
   onDraftCompositionEnd?: (noteId: string, content: string) => void;
+  onNoteEditingEnd?: (noteId: string) => void;
   onNoteDelete: (noteId: string) => void;
   onNoteBringToFront: (noteId: string) => void;
   onNoteExclude?: (noteId: string) => void;
@@ -573,6 +574,7 @@ export function RoomBoardView({
   onDraftChange,
   onDraftCompositionStart,
   onDraftCompositionEnd,
+  onNoteEditingEnd,
   onNoteDelete,
   onNoteExclude = () => undefined,
   onNoteRestore = () => undefined,
@@ -1959,6 +1961,7 @@ export function RoomBoardView({
                   onDraftChange={onDraftChange}
                   onDraftCompositionStart={onDraftCompositionStart}
                   onDraftCompositionEnd={onDraftCompositionEnd}
+                  onNoteEditingEnd={onNoteEditingEnd}
                   onNoteDelete={onNoteDelete}
                   onNoteExclude={onNoteExclude}
                   onNoteRestore={onNoteRestore}
@@ -2215,6 +2218,7 @@ export function RoomBoardView({
                   onDraftChange={onDraftChange}
                   onDraftCompositionStart={onDraftCompositionStart}
                   onDraftCompositionEnd={onDraftCompositionEnd}
+                  onEditingEnd={onNoteEditingEnd}
                   onDone={(content) => {
                     onNoteContentChange(editNote.id, content);
                     noteSheet.closeEdit();

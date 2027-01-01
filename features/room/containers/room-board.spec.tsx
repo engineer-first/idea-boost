@@ -5645,6 +5645,129 @@ describe("ユーザー操作 → プロトコルメッセージ送信", () => {
     expect(socket.sent).toHaveLength(0);
   });
 
+  describe("フリーボードで付箋を直している間に回線が切れる", () => {
+    const free = { kind: "free" } as const;
+    const note = protocolNote({ content: "元の文" });
+    const field = () =>
+      within(screen.getByTestId("note-card")).getByRole("textbox");
+    function startEditing() {
+      const { socket } = connectWithSnapshot([note], { phase: free });
+      const surface = within(screen.getByTestId("note-card")).getByRole(
+        "button",
+        { name: "付箋" },
+      );
+      fireEvent.pointerDown(surface, { pointerId: 1, button: 0, buttons: 1 });
+      fireEvent.pointerUp(surface, { pointerId: 1 });
+      return socket;
+    }
+    const type = (value: string) =>
+      fireEvent.change(field(), { target: { value } });
+    function drop(socket: FakeWebSocket) {
+      vi.useFakeTimers();
+      act(() => socket.simulateUnexpectedClose());
+    }
+    const snapshot = (
+      notes: ProtocolNote[],
+      at: { phase: RoomPhase; phaseRevision: number },
+    ) => ({
+      type: "snapshot",
+      moveProtocolVersion: 1,
+      noteCreateProtocolVersion: 1,
+      notes,
+      members: [],
+      ...at,
+      sharing: null,
+      decision: null,
+      outcomePublished: false,
+      carryovers: [],
+      completedVoterIds: [],
+      timer: { status: "idle" },
+      serverNow: Date.now(),
+    });
+    async function reconnect(
+      socket: FakeWebSocket,
+      notes: ProtocolNote[],
+      at: { phase: RoomPhase; phaseRevision: number } = {
+        phase: free,
+        phaseRevision: 0,
+      },
+    ) {
+      act(() => vi.advanceTimersByTime(10_000));
+      const again = FakeWebSocket.instances.at(-1);
+      if (!again || again === socket) throw new Error("つなぎ直していません");
+      act(() => again.simulateOpen());
+      await act(async () => again.simulateServerMessage(snapshot(notes, at)));
+      return again.sent
+        .map((raw) => JSON.parse(raw))
+        .filter((message) => message.type === "note:update-content");
+    }
+    afterEach(() => vi.useRealTimers());
+
+    it("打った文を付箋に残し、つなぎ直したら送る", async () => {
+      const socket = startEditing();
+      type("打ち直した文");
+      drop(socket);
+      expect(field()).toHaveValue("打ち直した文");
+      expect(await reconnect(socket, [note])).toMatchObject([
+        { noteId: note.id, content: "打ち直した文" },
+      ]);
+    });
+
+    it("打ちかけのまま次のステップへ進んだ後で切れても、送らず、知らせも出さない", async () => {
+      const socket = startEditing();
+      type("打ちかけ");
+      const next = { phase: buildPhaseStep(4), phaseRevision: 1 };
+      await act(async () =>
+        socket.simulateServerMessage(snapshot([note], next)),
+      );
+      drop(socket);
+      expect(await reconnect(socket, [note], next)).toEqual([]);
+      expect(screen.queryByText("未反映の文章")).toBeNull();
+    });
+
+    it.each(["Escape で取り消した", "ほかの人が決めて編集が閉じた"])(
+      "%s文は、後で切れても送らない",
+      async (ending) => {
+        const socket = startEditing();
+        const theirs = { ...note, content: "ほかの人の文", contentRevision: 1 };
+        if (ending === "Escape で取り消した") {
+          fireEvent.keyDown(field(), { key: "F2" });
+          act(() =>
+            socket.simulateServerMessage({
+              type: "note:updated",
+              note: theirs,
+            }),
+          );
+          type("打ちかけ");
+          fireEvent.keyDown(field(), { key: "Escape" });
+        } else {
+          type("打ちかけ");
+          for (const decision of [
+            { phase: 3, noteId: note.id, decidedBy: USER_ID },
+            null,
+          ])
+            act(() =>
+              socket.simulateServerMessage({
+                type: "decision:updated",
+                decision,
+              }),
+            );
+          act(() =>
+            socket.simulateServerMessage({
+              type: "note:updated",
+              note: theirs,
+            }),
+          );
+        }
+        expect(field()).toHaveValue("ほかの人の文");
+        drop(socket);
+        expect(await reconnect(socket, [theirs])).toEqual([]);
+        expect(field()).toHaveValue("ほかの人の文");
+        expect(screen.queryByText("未反映の文章")).toBeNull();
+      },
+    );
+  });
+
   describe.each([
     { board: "フリーボード", phase: { kind: "free" } as const },
     { board: "個人の書くステップ", phase: buildPhaseStep(1) },
