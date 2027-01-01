@@ -52,9 +52,9 @@ npx wrangler whoami
 初期の運営者が3つの役割を兼ねる場合の例。担当が異なる場合は必要な権限だけを対象メールへ付与する。
 
 ```sh
-npm run access:grant -- shared_outcomes:read junhat6@gmail.com
-npm run access:grant -- shared_outcomes:manage_access junhat6@gmail.com
-npm run access:grant -- feedback:read junhat6@gmail.com
+npm run access:grant -- shared_outcomes:read operator@example.com
+npm run access:grant -- shared_outcomes:manage_access operator@example.com
+npm run access:grant -- feedback:read operator@example.com
 npm run access:list
 ```
 
