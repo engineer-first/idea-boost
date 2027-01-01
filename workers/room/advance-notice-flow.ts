@@ -180,7 +180,7 @@ export async function startCompletionNotice(ctx: HandlerCtx): Promise<boolean> {
 }
 
 // 完了の予告の時間が過ぎていれば、予告を消してその予告を返す。完了（成果の保全と全員への配信）は
-// RoomDO が行う。条件を満たさなくなっていれば、完了せずに予告だけを消す。
+// room-upkeep.ts が行う。条件を満たさなくなっていれば、完了せずに予告だけを消す。
 export async function takeDueCompletionNotice(
   ctx: HandlerCtx,
   now: number = Date.now(),
