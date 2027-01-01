@@ -551,6 +551,24 @@ describe("直した後を確かめる", () => {
     ).toBe("wait");
   });
 
+  it("閲覧の急な減りは、0 件を「直った」と言わない", () => {
+    const [p] = usageProblems(
+      [
+        {
+          event: "pageview",
+          result: "",
+          now: 2,
+          usualPerDay: 50,
+          people: 1,
+        },
+      ],
+      1,
+    );
+    expect(
+      verdictOf({ id: p.id, kind: p.kind, before: p.value, hours: 48 }),
+    ).toBe("unmeasured");
+  });
+
   it("誰でも送れるブラウザの知らせの欠けは、ほかの確かめを止めない", () => {
     expect(sourceOf("browser")).toBe("browser");
     for (const kind of ["error", "warn", "http", "record"] as const)

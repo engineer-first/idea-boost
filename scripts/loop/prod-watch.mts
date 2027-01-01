@@ -672,8 +672,10 @@ export function plan(s: {
 
 export type Verdict = "wait" | "fixed" | "not-fixed" | "unmeasured";
 
+const VIEWS_GONE = "画面の閲覧が急に減った";
 /** 本番に出た後の値を、直す前と比べる */
 export function verdictOf(s: {
+  id?: string;
   kind: Kind;
   before: number;
   /** 出た後の値。遅さは要求の数（count）も見る。0 件なら undefined */
@@ -684,6 +686,8 @@ export function verdictOf(s: {
 }): Verdict {
   // 読めていない 0 件を「直った」と言わない
   if (s.hours < 24 || s.incomplete) return "wait";
+  // 閲覧が戻ったかは、回数の減りでは測れない
+  if (s.id === idOf("usage", VIEWS_GONE)) return "unmeasured";
   const full = s.hours >= 6 * 24;
   if (s.kind === "slow") {
     if ((s.after?.count ?? 0) < MIN_SLOW_COUNT)
@@ -1056,7 +1060,7 @@ export function usageProblems(rows: Usage[], days: number): Problem[] {
     views.now / days < views.usualPerDay * 0.2
       ? [
           {
-            title: "画面の閲覧が急に減った",
+            title: VIEWS_GONE,
             r: { ...views, usualPerDay: 0 },
             value: views.usualPerDay,
           },
