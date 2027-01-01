@@ -44,6 +44,7 @@
 - D1 / RoomDO へのアクセスは必ず `workers/api-worker.ts` を経由し、Next から直接触らない。
 - API 境界で `contracts/` の zod スキーマによる入力検証と認可を行う。認証が必要な箇所は毎回 `getCurrentUser()` / `getSessionFromRequest()` を通し、Proxy に頼らない。レスポンスは最小限にする。
 - Server Action の ID は、ファイルの場所・関数名・使う引数の位置から決まり、公開をまたいで変わらない（`npm run build` の最後に [stable-action-ids.mts](../../scripts/stable-action-ids.mts) がそろえる。[ADR 0080](../adr/0080-keep-server-action-ids-across-releases.md)）。公開の前から開いていた画面が、前の版の引数のまま呼んでくる。
+  - `"use server"` で始まるファイルから、名前を付けて書き出す。部品や関数の中に書くとビルドが落ちる（名前が無く、順番の番号で呼ばれるため）。
   - 引数は型を信じず、入口で zod（新しく作るなら `z.strictObject`）か本人の照合で確かめる。
   - 同じ形のまま意味を変えるときは、関数名を変える。古い画面の操作は 409 で断られ、読み直すまで通らない。
   - ファイルの移動・改名でも、その 1 回の公開だけ同じことが起きる。

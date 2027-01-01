@@ -95,6 +95,17 @@ describe("操作の ID", () => {
   });
 });
 
+// 部品や関数の中に書いた "use server" には名前が無く、Next.js がファイルの中の順番の番号を付ける。
+it("関数の中に書いた操作は、順番がずれると別の操作に届くので失敗する", () => {
+  const id = builtId("鍵", "0");
+  expect(() =>
+    stableActionIds({
+      node: { [id]: entry("$$RSC_SERVER_ACTION_0", "app/home/page.tsx") },
+      edge: {},
+    }),
+  ).toThrow("app/home/page.tsx");
+});
+
 describe("ビルドの出力の書き換え", () => {
   it("前の版の画面が送る ID を、鍵の違う次の版のサーバーが知っている", async () => {
     await build("鍵1");
@@ -117,7 +128,7 @@ describe("ビルドの出力の書き換え", () => {
 
   it("引数の暗号化に使う鍵・ほかのハッシュ・文字でないファイルは変えない", async () => {
     await build("鍵1");
-    const longer = `${builtId("鍵1", "createRoom")}00`;
+    const longer = createHash("sha256").update("別の値").digest("hex");
     const image = Buffer.from([0xff, 0xd8, 0x00, 0x80, 0xe3]);
     await put("server/other.js", longer);
     await put("static/media/a.jpg", image);
@@ -140,6 +151,16 @@ describe("ビルドの出力の書き換え", () => {
     await put(COPIED_MANIFEST, JSON.stringify(manifestOf("別の鍵")));
     await expect(stabilizeActionIds(dist)).rejects.toThrow("standalone");
   });
+
+  it.each(["static/chunks/b.js", "standalone/.next/server/chunks/b.js"])(
+    "%s に、置き換えられない形で前の ID が残っていれば失敗する",
+    async (path) => {
+      await build("鍵1");
+      // 直前に 16 進の文字が続くと、ID の区切りが分からず置き換えられない。
+      await put(path, `r("\\x22${builtId("鍵1", "joinRoom", "60")}\\x22")`);
+      await expect(stabilizeActionIds(dist)).rejects.toThrow(path);
+    },
+  );
 
   it("ブラウザへ配る JS に操作の ID が見つからなければ失敗する", async () => {
     await build("鍵1");

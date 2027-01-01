@@ -41,8 +41,18 @@ export function stableActionId(
 export function stableActionIds(manifest: unknown): Map<string, string> {
   const { node, edge } = ManifestSchema.parse(manifest);
   const ids = new Map<string, string>();
-  for (const [id, entry] of [...Object.entries(node), ...Object.entries(edge)])
-    ids.set(id, stableActionId(id, entry.filename, entry.exportedName));
+  for (const [id, { filename, exportedName }] of [
+    ...Object.entries(node),
+    ...Object.entries(edge),
+  ]) {
+    // 部品や関数の中に書いた操作は、名前の代わりにファイルの中の順番で呼ばれる。上に 1 つ足すと番号がずれ、
+    // 前の版の画面のボタンが別の操作を動かすので、受け付けない。
+    if (exportedName.startsWith("$$"))
+      throw new Error(
+        `${filename} の関数の中に "use server" があります。"use server" で始まるファイルから、名前を付けて書き出してください。`,
+      );
+    ids.set(id, stableActionId(id, filename, exportedName));
+  }
   if (ids.size === 0)
     throw new Error("Server Action が 1 つも見つかりません。");
   if (new Set(ids.values()).size !== ids.size)
@@ -78,6 +88,7 @@ export async function stabilizeActionIds(distDir: string): Promise<number> {
   const manifest = join(distDir, "server", MANIFEST_NAME);
   const ids = stableActionIds(JSON.parse(await readFile(manifest, "utf8")));
   const stable = new Set(ids.values());
+  const replaced = [...ids.keys()].filter((id) => !stable.has(id));
   let sentToBrowser = false;
   // サーバーのコード・ブラウザへ配る JS・OpenNext が使う写し（standalone）を、同じ対応で書き換える。
   // どれかが古いままだと画面とサーバーの ID がずれ、どの操作も通らなくなる。
@@ -86,6 +97,10 @@ export async function stabilizeActionIds(distDir: string): Promise<number> {
     const before = await readFile(path, "latin1");
     const after = replaceActionIds(before, ids);
     if (after !== before) await writeFile(path, after, "latin1");
+    if (replaced.some((id) => after.includes(id)))
+      throw new Error(
+        `${path} に、置き換えられない Server Action があります。`,
+      );
     // 一覧は全体の 1 つのほかに、画面ごとの物と写しがある。
     if (basename(path) === MANIFEST_NAME) {
       const { node, edge } = ManifestSchema.parse(JSON.parse(after));
