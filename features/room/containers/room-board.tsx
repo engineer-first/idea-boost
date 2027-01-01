@@ -83,11 +83,7 @@ import {
   unionBounds,
 } from "../logic/board-minimap";
 import { getBoardPermissions } from "../logic/board-permissions";
-import {
-  type CanvasBounds,
-  clampCanvasCoordinate,
-  screenToWorld,
-} from "../logic/canvas-camera";
+import type { CanvasBounds } from "../logic/canvas-camera";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
 import { continuationStack } from "../logic/continuation-stack";
 import {
@@ -99,8 +95,6 @@ import { type DemoAction, nextDemoAction } from "../logic/demo-step";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
-import { presenterFollowOf } from "../logic/free-presentation";
-import { isIdeaMapViewportStep } from "../logic/idea-value-feasibility-map";
 import type { MindMapDropIntent } from "../logic/mind-map-drop";
 import { useMindMapNotes } from "../logic/mind-map-layout";
 import {
@@ -162,7 +156,8 @@ import {
   usePendingPositions,
   usePendingValues,
 } from "../logic/use-pending-values";
-import { usePresenterView } from "../logic/use-presenter-view";
+import { usePresenterFollow } from "../logic/use-presenter-follow";
+import { usePublishPresenterView } from "../logic/use-publish-presenter-view";
 import { useRoomBoardInteractions } from "../logic/use-room-board-interactions";
 import { useRoomConnection } from "../logic/use-room-connection";
 import { useRoomDisplayName } from "../logic/use-room-display-name";
@@ -649,22 +644,6 @@ export function RoomBoard({
     connectionStatus,
     send,
   });
-  // 発表者の視点に合わせる相手。本流は課題・問いの共有、フリーボードは発表の今の番の人（ADR 0048）。
-  const presenterFollow = presenterFollowOf({
-    phase: roomState.phase,
-    sharing: roomState.sharing,
-    freePresentation: freePresentation.presentation,
-  });
-  const presenterViewPresence = usePresenterView({
-    currentUserId,
-    enabled: presenterFollow.follows,
-    connectionStatus,
-    send,
-  });
-
-  const [isFollowingPresenterView, setIsFollowingPresenterView] =
-    useState(true);
-
   const phaseKey =
     roomState.phase.kind === "step"
       ? `${roomState.phase.phase}-${roomState.phase.step}`
@@ -698,139 +677,23 @@ export function RoomBoard({
       : null;
   const wordSwaps = useWordSwaps({ problem: wordSwapProblem, send: sendRaw });
 
-  const shouldFollowPresenterView = presenterFollow.follows;
-  // スマホ縦の 2 軸マップの共有は、発表者の視点の代わりに出た付箋へ寄る（案 B）。
-  // 寄るのをやめた後は「発表に戻る」で戻れるよう、同じフォローの状態で持つ。
-  const followsPresentedNotes =
-    isPhoneBoard &&
-    !shouldFollowPresenterView &&
-    isSharingStep(roomState.phase) &&
-    isIdeaMapViewportStep(roomState.phase) &&
-    roomState.sharing?.status === "active";
-
-  const previousPhaseKeyRef = useRef<string | null>(null);
-
-  const activePresenterId = presenterFollow.activePresenterId;
-  // 発表者の切り替え待ち時間中も、次の発表者の表示情報は保持する。
-  // activePresenterId は実際に発表が始まるまで null になるため、
-  // UI 表示用には startsAt を条件に含めず別途取得する。
-  const displayPresenterId = presenterFollow.displayPresenterId;
-
-  const displayPresenter =
-    displayPresenterId === null
-      ? null
-      : (roomState.sharing?.order.find(
-          (member) => member.userId === displayPresenterId,
-        ) ??
-        roomState.members.find(
-          (member) => member.userId === displayPresenterId,
-        ) ??
-        null);
-
-  const isCurrentUserPresenter =
-    activePresenterId !== null && activePresenterId === currentUserId;
+  const presenterFollow = usePresenterFollow({
+    phase: roomState.phase,
+    phaseKey,
+    sharing: roomState.sharing,
+    members: roomState.members,
+    presentation: freePresentation.presentation,
+    currentUserId,
+    connectionStatus,
+    isPhoneBoard,
+    send,
+  });
+  const { isPresenter: isCurrentUserPresenter } = presenterFollow;
   // 番が来る前に探して残した「元の場所」は、自分の発表の視点を止めない。
   useEffect(() => {
     if (isCurrentUserPresenter) holdPresenterView(false);
   }, [isCurrentUserPresenter, holdPresenterView]);
 
-  const remotePresenterView =
-    activePresenterId !== null &&
-    activePresenterId !== currentUserId &&
-    presenterViewPresence.remoteView?.userId === activePresenterId
-      ? presenterViewPresence.remoteView
-      : null;
-
-  const canFollowPresenterView = remotePresenterView !== null;
-
-  // 最後にサーバーへフォロー先として通知した発表者。
-  const lastPublishedFollowPresenterIdRef = useRef<string | null>(null);
-
-  // 次の発表者への切り替え待ち状態。
-  // この間は activePresenterId が null でも、フォロー解除を送らない。
-  const isWaitingForNextPresenter = presenterFollow.waitingForNext;
-
-  useEffect(() => {
-    // 切断時はサーバー側の WebSocket クローズ処理でフォローが解除される。
-    if (connectionStatus !== "open") {
-      lastPublishedFollowPresenterIdRef.current = null;
-      return;
-    }
-
-    const clearPublishedFollow = () => {
-      if (lastPublishedFollowPresenterIdRef.current === null) {
-        return;
-      }
-
-      lastPublishedFollowPresenterIdRef.current = null;
-
-      send({
-        type: "presenter-follow:update",
-        isFollowing: false,
-      });
-    };
-
-    // 対象フェーズ外、またはユーザーが手動でフォローを解除した場合。
-    if (!shouldFollowPresenterView || !isFollowingPresenterView) {
-      clearPublishedFollow();
-      return;
-    }
-
-    // 次の発表者が開始するまで、現在のフォロー状態を維持する。
-    if (isWaitingForNextPresenter) {
-      return;
-    }
-
-    // 発表者がいない場合は、切り替え待ち以外ではフォローを終了する。
-    if (activePresenterId === null) {
-      clearPublishedFollow();
-      return;
-    }
-
-    // 自分が発表者になった場合、自分自身へのフォローは解除する。
-    // フォローする意思（isFollowingPresenterView）は維持するので、
-    // 次に別の人が発表者になれば自動的にフォローを再開できる。
-    if (activePresenterId === currentUserId) {
-      clearPublishedFollow();
-      return;
-    }
-
-    // 同じ発表者への通知は重複して送らない。
-    if (lastPublishedFollowPresenterIdRef.current === activePresenterId) {
-      return;
-    }
-
-    // 新しい発表者へのフォローをサーバーに通知する。
-    lastPublishedFollowPresenterIdRef.current = activePresenterId;
-
-    send({
-      type: "presenter-follow:update",
-      isFollowing: true,
-    });
-  }, [
-    connectionStatus,
-    isFollowingPresenterView,
-    isWaitingForNextPresenter,
-    activePresenterId,
-    currentUserId,
-    shouldFollowPresenterView,
-    send,
-  ]);
-
-  // ステップが変わったとき、フリーボードで発表を始め直したときだけ、フォロー状態を初期化する。
-  // 発表が始まると聞く人は最初から発表者の視点に合わせ、自分で動かすと外れる。
-  const followKey =
-    roomState.phase.kind === "free"
-      ? `free-${freePresentation.presentation?.id ?? "none"}`
-      : phaseKey;
-  useEffect(() => {
-    if (previousPhaseKeyRef.current === followKey) return;
-
-    previousPhaseKeyRef.current = followKey;
-    setIsFollowingPresenterView(
-      shouldFollowPresenterView || followsPresentedNotes,
-    );
-  }, [followKey, shouldFollowPresenterView, followsPresentedNotes]);
   const sharingReactionMessageRef = useRef<SharingReactionMessageHandler>(null);
   // 前のルームから抜けて入ったときの案内。失敗が無いときに同じ欄へ出す。
   const arrival = useContext(RoomArrivalContext);
@@ -1072,7 +935,7 @@ export function RoomBoard({
       roomState.applyMessage(message, receivedAt);
     }
     cursorPresence.applyMessage(message, receivedAt);
-    presenterViewPresence.applyMessage(message);
+    presenterFollow.applyMessage(message);
     sharingReactionMessageRef.current?.applyMessage(message, receivedAt);
   }
 
@@ -1962,8 +1825,8 @@ export function RoomBoard({
     ideaMapSizeLevel: roomState.ideaMap.sizeLevel,
     sharing: roomState.sharing,
     ideaMapSizeInitialized: roomState.ideaMap.initialized,
-    presenterView: remotePresenterView,
-    isFollowingPresenter: isFollowingPresenterView,
+    presenterView: presenterFollow.remoteView,
+    isFollowingPresenter: presenterFollow.isFollowing,
     onNoteDragStart: handleNoteDragStart,
     onNoteDragMove: notes.moveNote,
     onNoteDragEnd: handleNoteDragEnd,
@@ -1971,12 +1834,7 @@ export function RoomBoard({
     onPrivateNotePublish: handlePrivateNotePublish,
     onCursorMove: cursorPresence.updateCursor,
     onCursorLeave: cursorPresence.leaveCanvas,
-    onManualPanStart: () => {
-      // 発表者自身の視点操作では、フォローする意思を解除しない。
-      if (displayPresenterId !== currentUserId) {
-        setIsFollowingPresenterView(false);
-      }
-    },
+    onManualPanStart: presenterFollow.lookAway,
   });
   // フリーボードで寄せたまとまりが画面の外に出たら、押した人の視点だけを倍率を変えずにそこへ動かす。
   const onRevealBounds = boardInteractions.onRevealBounds;
@@ -2793,111 +2651,22 @@ export function RoomBoard({
     sendRaw,
     sharedNoteCount,
   ]);
-  // 表示中のカメラがあれば、それを購読して送る（camera の描き直しを待たない）。
-  const presenterCamera =
-    boardInteractions.liveCamera ?? boardInteractions.camera;
-  // だれかが入り直すと、その人は snapshot で視点を失う。動かすのを待たずに送り直す。
-  const connectedUserKey = roomState.progress.connectedUserIds.join(",");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: つながっている人が変わったら視点を送り直す
-  useEffect(() => {
-    if (
-      !isCurrentUserPresenter ||
-      connectionStatus !== "open" ||
-      !shouldFollowPresenterView ||
-      noteSearchActive ||
-      isIdeaMapViewportStep(roomState.phase) ||
-      !roomState.members.some((member) => member.userId === currentUserId)
-    ) {
-      return;
-    }
-
-    const viewport = boardInteractions.boardScrollerRef.current;
-    if (!viewport) return;
-
-    let frameId: number | null = null;
-    let observer: ResizeObserver | null = null;
-    let disposed = false;
-    let publishedSize: { width: number; height: number } | null = null;
-
-    const publishView = (): void => {
-      if (disposed || noteSearchActiveRef.current) return;
-
-      const rect = viewport.getBoundingClientRect();
-
-      // 表示領域がまだレイアウトされていない場合は、
-      // サイズが決まったあとで再試行する。
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      // 同じ大きさのままの通知では、同じ視点を送り直さない。
-      if (
-        publishedSize?.width === rect.width &&
-        publishedSize.height === rect.height
-      )
-        return;
-      publishedSize = { width: rect.width, height: rect.height };
-
-      const insets = getBoardFitInsets(viewport);
-
-      const centerScreen = {
-        x: (insets.left + rect.width - insets.right) / 2,
-        y: (insets.top + rect.height - insets.bottom) / 2,
-      };
-
-      const camera =
-        "get" in presenterCamera ? presenterCamera.get() : presenterCamera;
-      const center = screenToWorld(centerScreen, camera);
-
-      presenterViewPresence.updateView({
-        coordinateSpace: "canvas",
-        centerX: clampCanvasCoordinate(center.x),
-        centerY: clampCanvasCoordinate(center.y),
-        zoom: camera.zoom,
-      });
-    };
-
-    // 発表者の切り替え直後ではなく、レイアウトが反映された
-    // 次のフレームで表示領域を測定する。
-    frameId = window.requestAnimationFrame(() => {
-      frameId = null;
-      publishView();
-
-      // サイズが未確定なら確定したとき、画面を回す・窓を広げるなどで
-      // 大きさが変わったときも、スクロールを待たずに視点を送り直す。
-      observer = new ResizeObserver(publishView);
-      observer.observe(viewport);
-    });
-    // パン・ズームの途中も、画面に出している視点をそのまま送る。
-    const unsubscribeCamera = (
-      "subscribe" in presenterCamera ? presenterCamera : undefined
-    )?.subscribe(() => {
-      publishedSize = null;
-      publishView();
-    });
-
-    return () => {
-      disposed = true;
-      unsubscribeCamera?.();
-
-      if (frameId !== null) {
-        window.cancelAnimationFrame(frameId);
-      }
-
-      observer?.disconnect();
-      observer = null;
-    };
-  }, [
-    isCurrentUserPresenter,
-    connectionStatus,
-    shouldFollowPresenterView,
-    connectedUserKey,
-    noteSearchActive,
-    roomState.phase,
-    roomState.members,
+  usePublishPresenterView({
+    // 検索で動いた視点は、元の場所へ戻る・自分で盤面を動かすまで送らない。
+    enabled:
+      isCurrentUserPresenter &&
+      connectionStatus === "open" &&
+      presenterFollow.follows &&
+      !noteSearchActive,
+    heldRef: noteSearchActiveRef,
     currentUserId,
-    presenterCamera,
-    boardInteractions.boardScrollerRef,
-    presenterViewPresence.updateView,
-  ]);
+    phase: roomState.phase,
+    members: roomState.members,
+    connectedUserIds: roomState.progress.connectedUserIds,
+    camera: boardInteractions.liveCamera ?? boardInteractions.camera,
+    boardScrollerRef: boardInteractions.boardScrollerRef,
+    onView: presenterFollow.updateView,
+  });
 
   useEffect(() => {
     if (connectionStatus === "open") return;
@@ -3282,25 +3051,7 @@ export function RoomBoard({
               interactions={boardInteractions}
               help={help}
               remoteCursorStore={cursorPresence.remoteCursorStore}
-              isFollowingPresenterView={
-                isFollowingPresenterView &&
-                displayPresenterId !== null &&
-                displayPresenterId !== currentUserId
-              }
-              canFollowPresenterView={
-                !isFollowingPresenterView &&
-                (canFollowPresenterView ||
-                  (followsPresentedNotes &&
-                    displayPresenterId !== currentUserId))
-              }
-              isPresenterViewOwner={isCurrentUserPresenter}
-              isPresenterViewFollowedByOthers={
-                presenterViewPresence.isFollowedByOthers
-              }
-              presenterViewName={displayPresenter?.name ?? null}
-              presenterViewColor={displayPresenter?.color ?? null}
-              onFollowPresenterView={() => setIsFollowingPresenterView(true)}
-              onUnfollowPresenterView={() => setIsFollowingPresenterView(false)}
+              {...presenterFollow.status}
               noteSearch={{
                 open: noteSearchOpen,
                 onOpenChange: setNoteSearchOpen,
@@ -3309,14 +3060,8 @@ export function RoomBoard({
                   aiFeatures && !roomState.outcomePublished
                     ? nearNoteSearch.find
                     : undefined,
-                followsPresenter:
-                  (shouldFollowPresenterView || followsPresentedNotes) &&
-                  isFollowingPresenterView &&
-                  displayPresenterId !== currentUserId,
-                onJump: () => {
-                  if (displayPresenterId !== currentUserId)
-                    setIsFollowingPresenterView(false);
-                },
+                followsPresenter: presenterFollow.movesWithPresenter,
+                onJump: presenterFollow.lookAway,
               }}
               pendingVoteOperations={notes.pendingVoteOperations}
               voteFeedback={notes.voteFeedback}
