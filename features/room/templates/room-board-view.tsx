@@ -140,6 +140,7 @@ import type { RoomNameControls } from "../logic/use-room-name";
 import { useSelectedNoteSheet } from "../logic/use-selected-note-sheet";
 import { useSharingGuideWait } from "../logic/use-sharing-guide-wait";
 import { useTimerAlert } from "../logic/use-timer-alert";
+import { useVoteStickers } from "../logic/use-vote-stickers";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
 import { useWritingAidDraft } from "../logic/use-writing-aid-draft";
 import { AdoptNoteControl } from "../molecules/adopt-note-control";
@@ -462,23 +463,6 @@ export type RoomBoardViewProps = {
   onTimerReset?: () => void;
 };
 
-type VoteStickerDrag = {
-  owner?: HTMLButtonElement;
-  stickerId: string | null;
-  kind: DotVoteKind;
-  pointerId: number;
-  startClientX: number;
-  startClientY: number;
-  clientX: number;
-  clientY: number;
-  didDrag: boolean;
-};
-
-type VoteStampPointer = {
-  clientX: number;
-  clientY: number;
-};
-
 export function RoomBoardView({
   outcomeReflection,
   outcomeMockup,
@@ -779,8 +763,6 @@ export function RoomBoardView({
     owner: HTMLElement;
   } | null>(null);
   const cancelledRootPointerRef = useRef<number | null>(null);
-  const rejectedVotePointersRef = useRef(new Set<number>());
-  const rejectedVoteClickOwnersRef = useRef(new Set<HTMLElement>());
   const suppressCanvasClickRef = useRef(false);
   const cancelRootPress = useCallback((): boolean => {
     const press = rootPressRef.current;
@@ -816,11 +798,6 @@ export function RoomBoardView({
   };
   const composingRef = useRef(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
-  const [voteStickerDrag, setVoteStickerDrag] =
-    useState<VoteStickerDrag | null>(null);
-  const [isVoteStickerReturnDropTarget, setIsVoteStickerReturnDropTarget] =
-    useState(false);
-  const voteStickerDragRef = useRef<VoteStickerDrag | null>(null);
   const cancelledCanvasKeyClicksRef = useRef(new Set<HTMLElement>());
   // フリーボードの投票モード。FigJam の投票のように、いつでも入って抜けられる（人ごとの切り替え）。
   const [freeVoteMode, setFreeVoteMode] = useState(false);
@@ -834,13 +811,6 @@ export function RoomBoardView({
   }, [freeInvesting]);
   const isFreeVoting = phase.kind === "free" && freeVoteMode;
   const isVoting = isVotingStep(phase) || isFreeVoting;
-  const [selectedVoteKind, setSelectedVoteKind] = useState<DotVoteKind | null>(
-    null,
-  );
-  const [voteStampPointer, setVoteStampPointer] =
-    useState<VoteStampPointer | null>(null);
-  // シールを持つ・引く間に、カーソルの下で票を受ける付箋（貼るときと同じ hit test）。
-  const [voteHoverNoteId, setVoteHoverNoteId] = useState<string | null>(null);
   // 付箋のコメント（ADR 0070）。書く・共有のステップ以外で、道具の列から書くモードに入って付箋を押す。
   // 開いている付箋は 1 枚だけ。write は書くために開いた（欄にフォーカスを入れる）。
   const commentsEnabled = canCommentAt(phase);
@@ -854,17 +824,9 @@ export function RoomBoardView({
     setCommentMode(false);
     setOpenComment(null);
   }
-  if (commentMode && selectedVoteKind !== null) setCommentMode(false);
   const isCommenting = commentsEnabled && commentMode;
-  const suppressPaletteSelectRef = useRef(false);
-  // 直前の押下が指かどうか。指で貼ったあとは、指の位置にシールの影を残さない。
-  const lastPointerTypeRef = useRef<string | null>(null);
   const previousPhase = useRef({ phase, phaseRevision, rollbackRevision });
-  const [isMounted, setIsMounted] = useState(false);
   const phasePermissions = getBoardPermissions(phase, decision !== null);
-  // 選択して貼る間も、ドラッグの閾値に達する前の押下中も、共有付箋の移動を止める。
-  const isVoteStickerHeld =
-    selectedVoteKind !== null || voteStickerDrag !== null;
   const isPhoneBoard = usePhoneBoard();
   // スマホ縦は下にシールの置き場などその時の操作があるので、通知は上に出して隠さない。
   // 上端のタイマーのゲージ（h-9）の下から始め、一時停止・延長のボタンを隠さない。
@@ -890,6 +852,43 @@ export function RoomBoardView({
     if (!penAvailable && isDrawingTool(chosenTool))
       setInteractionTool("select");
   }, [penAvailable, chosenTool]);
+  // 流れに沿うステップは、タイマーが動いている間だけ板を触れる。フリーボードのタイマーは
+  // 目安として押した人が始めるだけなので、止まっていても板を触れる（サーバーと同じ）。
+  const boardInteractionBlocked =
+    phase.kind !== "free" &&
+    (timer.status === "idle" || timer.status === "paused");
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+  // ハイドレーション直後の高速接続確立によるMismatchedを防ぐため、マウント完了までは接続中（非活性）扱いにする
+  const isDisconnected = isMounted ? connectionStatus !== "open" : true;
+  const votes = useVoteStickers({
+    phase,
+    stepKey: `${phaseKey}:${phaseRevision ?? ""}`,
+    isVoting,
+    isPhoneBoard,
+    handTool: interactionTool === "hand",
+    blocked: boardInteractionBlocked,
+    disconnected: isDisconnected,
+    notes,
+    confirmedNotes,
+    renderedNotes: interactions.notes,
+    rootPressRef,
+    setRootPointerPressed,
+    suppressCanvasClickRef,
+    hasOtherGesture: () =>
+      interactions.isNoteDragging ||
+      selection.hasGesture() ||
+      interactions.hasPan?.() === true,
+    onDeselectNotes: () => selection.selectNote(null),
+    onNoteVote,
+    onNoteVoteStickerMove,
+    onNoteVoteStickerRemove,
+  });
+  const cancelVoteDrag = votes.cancelDrag;
+  // シールを持ったら、コメントを書くモードを抜ける（同時に持たない）。
+  if (commentMode && votes.selectedKind !== null) setCommentMode(false);
   // スマホ縦の投票中は、指で付箋を押したときに貼るつもりが動かしてしまわないよう、
   // シールを選んでいなくても付箋の移動を止める（F1）。広い幅は今までどおり、
   // シールを持っている間だけ止める。
@@ -929,7 +928,7 @@ export function RoomBoardView({
       !groupingLocked,
     canMoveNote:
       phasePermissions.canMoveNote &&
-      !isVoteStickerHeld &&
+      !votes.isHeld &&
       !isPhoneVoting &&
       !groupingLocked,
   };
@@ -937,8 +936,8 @@ export function RoomBoardView({
     ...moveHistory,
     undo: {
       ...moveHistory.undo,
-      disabled: moveHistory.undo.disabled || isVoteStickerHeld || isPhoneVoting,
-      reason: isVoteStickerHeld
+      disabled: moveHistory.undo.disabled || votes.isHeld || isPhoneVoting,
+      reason: votes.isHeld
         ? t("moveUndoBlocked")
         : isPhoneVoting
           ? t("moveBlockedWhileVoting")
@@ -946,8 +945,8 @@ export function RoomBoardView({
     },
     redo: {
       ...moveHistory.redo,
-      disabled: moveHistory.redo.disabled || isVoteStickerHeld || isPhoneVoting,
-      reason: isVoteStickerHeld
+      disabled: moveHistory.redo.disabled || votes.isHeld || isPhoneVoting,
+      reason: votes.isHeld
         ? t("moveRedoBlocked")
         : isPhoneVoting
           ? t("moveBlockedWhileVoting")
@@ -961,8 +960,8 @@ export function RoomBoardView({
     if (
       !moveHistoryControls ||
       event.target !== document.body ||
-      isVoteStickerHeld ||
-      voteStickerDragRef.current !== null ||
+      votes.isHeld ||
+      votes.hasDrag() ||
       !(event.ctrlKey || event.metaKey) ||
       event.altKey ||
       event.key.toLowerCase() !== "z" ||
@@ -989,11 +988,6 @@ export function RoomBoardView({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
-  // 流れに沿うステップは、タイマーが動いている間だけ板を触れる。フリーボードのタイマーは
-  // 目安として押した人が始めるだけなので、止まっていても板を触れる（サーバーと同じ）。
-  const boardInteractionBlocked =
-    phase.kind !== "free" &&
-    (timer.status === "idle" || timer.status === "paused");
   // 決定ステップは、入った時点で決定するモードにしておく（2026-12-08 のオーナーの指摘：
   // ステップに入ってから下でモードを選ぶのが手間）。途中から入った人・再読み込みした人も同じ。
   // スマホ縦は候補を押すとシートで読んでから決める。それより広い幅は、はんこのカーソル
@@ -1098,46 +1092,14 @@ export function RoomBoardView({
     },
   });
 
-  const cancelVoteDrag = useCallback((): boolean => {
-    const current = voteStickerDragRef.current;
-    if (!current) return false;
-    voteStickerDragRef.current = null;
-    setVoteStickerDrag(null);
-    setIsVoteStickerReturnDropTarget(false);
-    if (rootPressRef.current?.pointerId === current.pointerId) {
-      rootPressRef.current = null;
-      setRootPointerPressed(false);
-    }
-    suppressCanvasClickRef.current = true;
-    if (current.stickerId === null) suppressPaletteSelectRef.current = true;
-    if (current.owner?.hasPointerCapture?.(current.pointerId))
-      current.owner.releasePointerCapture(current.pointerId);
-    return true;
-  }, []);
-
   // 速く振りながら離すと、捕捉を失い、ボタンが離れた移動が離す合図より先に届く。
   // 範囲選択・投票シール・押下は、離す合図を待つ間は取り消さず、待っても届かなければ取り消す。
   // 付箋の掴み（移動中）の待ちは、盤面の操作（interactions）が持つ。
   const releaseWait = useReleaseWait((pointerId) => {
-    if (voteStickerDragRef.current?.pointerId === pointerId) cancelVoteDrag();
+    if (votes.hasPointer(pointerId)) cancelVoteDrag();
     if (selection.hasPointer(pointerId)) selection.cancel();
     if (rootPressRef.current?.pointerId === pointerId) cancelRootPress();
   });
-
-  useEffect(() => {
-    if (!boardInteractionBlocked) return;
-
-    // ドラッグ中のシールとポインターキャプチャを解除する。
-    cancelVoteDrag();
-
-    // パレットで選択中のシールも解除する。
-    setSelectedVoteKind(null);
-    setVoteStampPointer(null);
-  }, [boardInteractionBlocked, cancelVoteDrag]);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
 
   useEffect(() => {
     const previous = previousPhase.current;
@@ -1234,7 +1196,7 @@ export function RoomBoardView({
     interactions.onGestureBlockedChange?.(
       selection.hasGesture() ||
         interactions.isNoteDragging ||
-        voteStickerDrag !== null ||
+        votes.isDragging ||
         rootPointerPressed,
     );
   });
@@ -1248,7 +1210,7 @@ export function RoomBoardView({
       selection.hasGesture() ||
       interactions.hasPan?.() ||
       interactions.isNoteDragging ||
-      voteStickerDragRef.current ||
+      votes.hasDrag() ||
       interactions.boardScrollerRef.current?.querySelector(
         "[data-editing='true']",
       ) ||
@@ -1280,8 +1242,7 @@ export function RoomBoardView({
     if (entering) {
       setFreeVoteMode(false);
       setFreeDecideMode(false);
-      setSelectedVoteKind(null);
-      setVoteStampPointer(null);
+      votes.release();
       setSelectedNoteId(null);
     } else setOpenComment(null);
   }
@@ -1376,12 +1337,11 @@ export function RoomBoardView({
       const canReleaseVoteSelection =
         target === document.body &&
         event.key === "Escape" &&
-        selectedVoteKind !== null;
+        votes.selectedKind !== null;
       if (!root?.contains(target) && !canReleaseVoteSelection) return;
       if (event.key === "Escape") {
-        if (selectedVoteKind !== null) {
-          setSelectedVoteKind(null);
-          setVoteStampPointer(null);
+        if (votes.selectedKind !== null) {
+          votes.release();
           event.preventDefault();
           return;
         }
@@ -1443,8 +1403,7 @@ export function RoomBoardView({
         return;
       // root外へ終端が抜けても、終了したpointerの所有だけを解放する。
       const ownsPress = rootPressRef.current?.pointerId === event.pointerId;
-      if (voteStickerDragRef.current?.pointerId === event.pointerId)
-        cancelVoteDrag();
+      if (votes.hasPointer(event.pointerId)) cancelVoteDrag();
       if (!ownsPress) return;
       cancelRootPress();
       selection.cancel();
@@ -1465,17 +1424,11 @@ export function RoomBoardView({
     };
   });
 
+  const resetVotes = votes.reset;
   useEffect(() => {
-    if (isVoting) return;
-    voteStickerDragRef.current = null;
-    setVoteStickerDrag(null);
-    setIsVoteStickerReturnDropTarget(false);
-    setSelectedVoteKind(null);
-    setVoteStampPointer(null);
-  }, [isVoting]);
+    if (!isVoting) resetVotes();
+  }, [isVoting, resetVotes]);
 
-  // ハイドレーション直後の高速接続確立によるMismatchedを防ぐため、マウント完了までは接続中（非活性）扱いにする
-  const isDisconnected = isMounted ? connectionStatus !== "open" : true;
   const canWriteComments =
     commentsEnabled &&
     onNoteCommentAdd !== undefined &&
@@ -1563,74 +1516,6 @@ export function RoomBoardView({
       stepGuideSettled,
   });
   // 1 度に出す知らせは 1 枚。重なったら、今から動く人への「あなたの番です！」を出す。
-  const voteRemaining = {
-    subjective: Math.max(
-      0,
-      DOT_VOTE_LIMITS.subjective -
-        notes.reduce(
-          (used, note) => used + note.dotVotes.subjective.ownCount,
-          0,
-        ),
-    ),
-    objective: Math.max(
-      0,
-      DOT_VOTE_LIMITS.objective -
-        notes.reduce(
-          (used, note) => used + note.dotVotes.objective.ownCount,
-          0,
-        ),
-    ),
-  }; // スマホ縦の投票は、ステップに入った時点で「イチオシ！」を持っておく（案 B）。
-  // 使い切ると「需要ありそう」へ自動で持ち替えるので、4 票なら 4 回押すだけで終わる。
-  // 自分で手放した後は、同じステップの間は持ち直さない。
-  const phoneVoteAutoHoldKeyRef = useRef<string | null>(null);
-  const phoneVoteAutoHoldKind: DotVoteKind | null =
-    voteRemaining.subjective > 0
-      ? "subjective"
-      : voteRemaining.objective > 0
-        ? "objective"
-        : null;
-  const phoneVoteAutoHoldKey =
-    isPhoneBoard && isVotingStep(phase) && !boardInteractionBlocked
-      ? `${phaseKey}:${phaseRevision ?? ""}`
-      : null;
-  useEffect(() => {
-    if (
-      phoneVoteAutoHoldKey === null ||
-      phoneVoteAutoHoldKeyRef.current === phoneVoteAutoHoldKey
-    )
-      return;
-    phoneVoteAutoHoldKeyRef.current = phoneVoteAutoHoldKey;
-    if (phoneVoteAutoHoldKind !== null)
-      setSelectedVoteKind((current) => current ?? phoneVoteAutoHoldKind);
-  }, [phoneVoteAutoHoldKey, phoneVoteAutoHoldKind]);
-
-  // 票が入る付箋は、シールを引いている間か、選んだシールがマウスに付いている間だけ見せる。
-  const voteTargetNoteId =
-    isVoting &&
-    !isDisconnected &&
-    !boardInteractionBlocked &&
-    (voteStickerDrag !== null
-      ? voteStickerDrag.didDrag
-      : selectedVoteKind !== null &&
-        voteRemaining[selectedVoteKind] > 0 &&
-        voteStampPointer !== null)
-      ? voteHoverNoteId
-      : null;
-  const selectedVoteRemaining =
-    selectedVoteKind === null ? null : voteRemaining[selectedVoteKind];
-
-  useEffect(() => {
-    if (
-      selectedVoteRemaining === null ||
-      (!isDisconnected && selectedVoteRemaining > 0)
-    ) {
-      return;
-    }
-    setSelectedVoteKind(null);
-    setVoteStampPointer(null);
-  }, [isDisconnected, selectedVoteRemaining]);
-
   // 「次のステップへ」を進められない状態。
   // - 結果ステップ: 決定が確定するまで進めない（サーバーの遷移ゲートと対の
   // UI 側の入口無効化）
@@ -1928,7 +1813,7 @@ export function RoomBoardView({
   function hasActiveCanvasGesture(): boolean {
     return Boolean(
       rootPressRef.current?.didDrag ||
-        voteStickerDragRef.current?.didDrag ||
+        votes.hasMovedDrag() ||
         selection.hasGesture() ||
         interactions.isNoteDragging ||
         interactions.isPanning ||
@@ -1954,140 +1839,6 @@ export function RoomBoardView({
     onNoteDecide(noteId);
   }
 
-  function noteElementAt(clientX: number, clientY: number): HTMLElement | null {
-    const target = document.elementFromPoint(clientX, clientY);
-    const note = target?.closest<HTMLElement>("[data-note-id]") ?? null;
-    if (!note || !renderedNotes.some(({ id }) => id === note.dataset.noteId)) {
-      return null;
-    }
-    return note;
-  }
-
-  function isExcludedVoteTarget(note: HTMLElement): boolean {
-    return confirmedNotes.some(
-      ({ id, excluded }) => id === note.dataset.noteId && excluded,
-    );
-  }
-
-  function voteTargetAt(clientX: number, clientY: number): string | null {
-    const note = noteElementAt(clientX, clientY);
-    if (!note || isExcludedVoteTarget(note)) return null;
-    return note.dataset.noteId ?? null;
-  }
-
-  function votePaletteElementAt(
-    clientX: number,
-    clientY: number,
-  ): HTMLElement | null {
-    return (
-      document
-        .elementFromPoint(clientX, clientY)
-        ?.closest<HTMLElement>("[data-vote-palette]") ?? null
-    );
-  }
-
-  function votePointerConflicts(
-    pointerId: number,
-    owner: HTMLElement,
-  ): boolean {
-    const press = rootPressRef.current;
-    const vote = voteStickerDragRef.current;
-    return !!(
-      (press && (press.pointerId !== pointerId || press.owner !== owner)) ||
-      (vote && (vote.pointerId !== pointerId || vote.owner !== owner)) ||
-      interactions.isNoteDragging ||
-      selection.hasGesture() ||
-      interactions.hasPan?.()
-    );
-  }
-
-  function rejectVotePointer(pointerId: number, owner: HTMLElement): void {
-    rejectedVotePointersRef.current.add(pointerId);
-    rejectedVoteClickOwnersRef.current.add(owner);
-    // touchの暗黙captureも、棄却したgestureの所有として残さない。
-    if (owner.hasPointerCapture?.(pointerId))
-      owner.releasePointerCapture(pointerId);
-  }
-
-  function handlePaletteStickerDragStart(
-    kind: DotVoteKind,
-    event: ReactPointerEvent<HTMLButtonElement>,
-  ) {
-    if (votePointerConflicts(event.pointerId, event.currentTarget)) {
-      rejectVotePointer(event.pointerId, event.currentTarget);
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    if (
-      isDisconnected ||
-      !isVoting ||
-      voteRemaining[kind] <= 0 ||
-      voteStickerDragRef.current ||
-      interactions.isNoteDragging ||
-      selection.hasGesture() ||
-      interactions.hasPan?.()
-    ) {
-      return;
-    }
-    suppressPaletteSelectRef.current = false;
-    suppressCanvasClickRef.current = false;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    const next: VoteStickerDrag = {
-      owner: event.currentTarget,
-      stickerId: null,
-      kind,
-      pointerId: event.pointerId,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      didDrag: false,
-    };
-    voteStickerDragRef.current = next;
-    setVoteStickerDrag(next);
-  }
-
-  function handleVoteStickerDragStart(
-    stickerId: string,
-    kind: DotVoteKind,
-    event: ReactPointerEvent<HTMLButtonElement>,
-  ) {
-    if (votePointerConflicts(event.pointerId, event.currentTarget)) {
-      rejectVotePointer(event.pointerId, event.currentTarget);
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    if (
-      isDisconnected ||
-      !isVoting ||
-      interactionTool === "hand" ||
-      voteStickerDragRef.current ||
-      interactions.isNoteDragging ||
-      selection.hasGesture() ||
-      interactions.hasPan?.()
-    ) {
-      return;
-    }
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    const next: VoteStickerDrag = {
-      owner: event.currentTarget,
-      stickerId,
-      kind,
-      pointerId: event.pointerId,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      didDrag: false,
-    };
-    voteStickerDragRef.current = next;
-    setVoteStickerDrag(next);
-  }
-
   function isInsideBoardScroller(target: EventTarget): boolean {
     return (
       target instanceof Node &&
@@ -2096,7 +1847,7 @@ export function RoomBoardView({
   }
 
   function handleRootPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
-    if (boardInteractionBlocked && voteStickerDragRef.current) {
+    if (boardInteractionBlocked && votes.hasDrag()) {
       cancelVoteDrag();
       return;
     }
@@ -2122,10 +1873,7 @@ export function RoomBoardView({
         releaseWait.wait(event.pointerId);
       }
     }
-    if (
-      event.buttons === 0 &&
-      voteStickerDragRef.current?.pointerId === event.pointerId
-    ) {
+    if (event.buttons === 0 && votes.hasPointer(event.pointerId)) {
       // シールは進める。離す合図が続けて届けば、その位置で貼る。
       releaseWait.wait(event.pointerId);
     }
@@ -2144,44 +1892,7 @@ export function RoomBoardView({
       suppressCanvasClickRef.current = true;
     }
     if (selection.hasGesture() || interactions.hasPan?.()) return;
-    if (selectedVoteKind !== null && event.pointerType !== "touch") {
-      setVoteStampPointer({
-        clientX: event.clientX,
-        clientY: event.clientY,
-      });
-      setVoteHoverNoteId(voteTargetAt(event.clientX, event.clientY));
-    }
-    const current = voteStickerDragRef.current;
-    if (current?.pointerId === event.pointerId) {
-      setVoteHoverNoteId(voteTargetAt(event.clientX, event.clientY));
-      const didDrag =
-        current.didDrag ||
-        Math.hypot(
-          event.clientX - current.startClientX,
-          event.clientY - current.startClientY,
-        ) >= DRAG_THRESHOLD_PX;
-      const next = {
-        ...current,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        didDrag,
-      };
-      setIsVoteStickerReturnDropTarget(
-        current.stickerId !== null &&
-          didDrag &&
-          !isDisconnected &&
-          isVoting &&
-          votePaletteElementAt(event.clientX, event.clientY) !== null,
-      );
-      if (!current.didDrag && didDrag && current.stickerId === null) {
-        setSelectedVoteKind(null);
-        setVoteStampPointer(null);
-      }
-      voteStickerDragRef.current = next;
-      setVoteStickerDrag(next);
-      return;
-    }
-    if (current) return;
+    if (votes.followPointer(event)) return;
     handlePointerMove(event);
     if (isNoteDragging) {
       handlePresencePointerMove(event);
@@ -2195,96 +1906,8 @@ export function RoomBoardView({
       !isInsideBoardScroller(event.target)
     )
       selection.onPointerEnd(event);
-    const current = voteStickerDragRef.current;
-    if (current?.pointerId === event.pointerId) {
-      voteStickerDragRef.current = null;
-      setVoteStickerDrag(null);
-      setIsVoteStickerReturnDropTarget(false);
-      if (current.owner?.hasPointerCapture?.(event.pointerId))
-        current.owner.releasePointerCapture(event.pointerId);
-      if (
-        current.didDrag &&
-        !isDisconnected &&
-        !boardInteractionBlocked &&
-        isVoting
-      ) {
-        event.preventDefault();
-        const stickerId = current.stickerId;
-        const isReturnDrop =
-          stickerId !== null &&
-          votePaletteElementAt(event.clientX, event.clientY) !== null;
-        if (isReturnDrop) {
-          onNoteVoteStickerRemove(stickerId);
-        } else {
-          const note = noteElementAt(event.clientX, event.clientY);
-          // 除外した付箋には貼らず、シールは元へ戻す（通知は出さない）。
-          if (note && !isExcludedVoteTarget(note)) {
-            const rect = note.getBoundingClientRect();
-            const noteId = note.dataset.noteId;
-            if (noteId && rect.width > 0 && rect.height > 0) {
-              const x = Math.min(
-                1,
-                Math.max(0, (event.clientX - rect.left) / rect.width),
-              );
-              const y = Math.min(
-                1,
-                Math.max(0, (event.clientY - rect.top) / rect.height),
-              );
-              if (current.stickerId === null) {
-                onNoteVote(noteId, current.kind, x, y);
-              } else {
-                onNoteVoteStickerMove(current.stickerId, noteId, x, y);
-              }
-            }
-          }
-        }
-      }
-      if (current.didDrag && current.stickerId === null) {
-        suppressPaletteSelectRef.current = true;
-        globalThis.setTimeout(() => {
-          suppressPaletteSelectRef.current = false;
-        }, 0);
-      }
-      voteStickerDragRef.current = null;
-      setVoteStickerDrag(null);
-      setIsVoteStickerReturnDropTarget(false);
-      return;
-    }
+    if (votes.drop(event)) return;
     handlePointerEnd(event);
-  }
-
-  function handlePaletteStickerSelect(
-    kind: DotVoteKind,
-    event: ReactMouseEvent<HTMLButtonElement>,
-  ) {
-    if (rootPressRef.current) return;
-    if (suppressPaletteSelectRef.current && event.detail !== 0) return;
-    // detail=0はEnter/Spaceによるnative activation。取消済みpointerとは分ける。
-    if (event.detail === 0) suppressPaletteSelectRef.current = false;
-    if (
-      isDisconnected ||
-      boardInteractionBlocked ||
-      !isVoting ||
-      voteRemaining[kind] <= 0 ||
-      voteStickerDragRef.current ||
-      interactions.isNoteDragging ||
-      selection.hasGesture() ||
-      interactions.hasPan?.()
-    ) {
-      return;
-    }
-    const nextKind = selectedVoteKind === kind ? null : kind;
-    if (nextKind !== null) selection.selectNote(null);
-    setSelectedVoteKind(nextKind);
-    // Enter / Space で選んだときは座標が (0, 0) になり、シールが画面の左上の角に
-    // 出てしまう。マウスが盤面の上で動いたときに出す。
-    setVoteStampPointer(
-      nextKind === null ||
-        event.detail === 0 ||
-        lastPointerTypeRef.current === "touch"
-        ? null
-        : { clientX: event.clientX, clientY: event.clientY },
-    );
   }
 
   function handleRootClickCapture(event: ReactMouseEvent<HTMLDivElement>) {
@@ -2301,14 +1924,11 @@ export function RoomBoardView({
         ? event.nativeEvent.pointerId
         : null;
     const rejectedPointerClick =
-      event.detail !== 0 &&
-      ((pointerId !== null && rejectedVotePointersRef.current.has(pointerId)) ||
-        (targetElement &&
-          rejectedVoteClickOwnersRef.current.has(targetElement)));
+      event.detail !== 0 && votes.isRejectedClick(pointerId, targetElement);
     const competingVoteClick =
       voteButton &&
       (rootPressRef.current ||
-        voteStickerDragRef.current ||
+        votes.hasDrag() ||
         interactions.isNoteDragging ||
         selection.hasGesture() ||
         interactions.hasPan?.());
@@ -2363,74 +1983,11 @@ export function RoomBoardView({
       event.stopPropagation();
       return;
     }
-    if (
-      selectedVoteKind === null ||
-      isDisconnected ||
-      boardInteractionBlocked ||
-      !isVoting ||
-      voteRemaining[selectedVoteKind] <= 0
-    ) {
-      return;
-    }
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    // スマホで指で続けて貼るときは小さなシールに当たりやすいので、シールを選んでいる間は
-    // 自分のシールの上を押しても取り消さず、その付箋へもう 1 票貼る。
-    // マウス・キーボードでは、シールの「取り消す」ボタンの名前どおり取り消す。
-    if (
-      target.closest("[data-vote-own-badge]") &&
-      (event.detail === 0 || lastPointerTypeRef.current !== "touch")
-    )
-      return;
-
-    const note = target.closest<HTMLElement>("[data-note-id]");
-    const noteId = note?.dataset.noteId;
-    if (!note || !noteId || !confirmedNotes.some(({ id }) => id === noteId)) {
-      return;
-    }
-    // 除外した付箋には貼らない。選んだシールと残りの票はそのまま（通知は出さない）。
-    if (isExcludedVoteTarget(note)) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    const rect = note.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    const x = Math.min(
-      1,
-      Math.max(0, (event.clientX - rect.left) / rect.width),
-    );
-    const y = Math.min(
-      1,
-      Math.max(0, (event.clientY - rect.top) / rect.height),
-    );
-    onNoteVote(noteId, selectedVoteKind, x, y);
-    // Enter / Space で貼ったときは座標が (0, 0) なので、左上の角に出さない。
-    // 指で貼ったときは指を離すと影が浮いたまま残るので出さない。
-    setVoteStampPointer(
-      event.detail === 0 || lastPointerTypeRef.current === "touch"
-        ? null
-        : { clientX: event.clientX, clientY: event.clientY },
-    );
-    if (voteRemaining[selectedVoteKind] === 1) {
-      // スマホ縦は使い切ったら、残っているもう一方のシールを自動で持つ（案 B）。
-      // 4 票なら 4 回押すだけで貼り終える。
-      const other: DotVoteKind =
-        selectedVoteKind === "subjective" ? "objective" : "subjective";
-      setSelectedVoteKind(
-        isPhoneBoard && isVotingStep(phase) && voteRemaining[other] > 0
-          ? other
-          : null,
-      );
-      setVoteStampPointer(null);
-    }
+    votes.stampByClick(event);
   }
 
   function handleRootPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
-    if (voteStickerDragRef.current?.pointerId === event.pointerId) {
+    if (votes.hasPointer(event.pointerId)) {
       cancelVoteDrag();
       return;
     }
@@ -2680,12 +2237,11 @@ export function RoomBoardView({
                     "cursor-grabbing select-none"
                   : isAdoptMode
                     ? "cursor-crosshair"
-                    : selectedVoteKind !== null
+                    : votes.selectedKind !== null
                       ? "cursor-crosshair"
                       : ""
               }`}
               onPointerDownCapture={(event) => {
-                lastPointerTypeRef.current = event.pointerType;
                 longPress.onPointerDown(event);
                 // 次の押下が届いたら、待っていた離す合図はもう届かない。
                 releaseWait.giveUpNow();
@@ -2695,24 +2251,7 @@ export function RoomBoardView({
                 const target =
                   element?.closest<HTMLElement>("button") ??
                   (element instanceof HTMLElement ? element : null);
-                const voteButton = target?.closest(
-                  "[data-vote-palette], [data-vote-own-badge]",
-                );
-                if (target && voteButton) {
-                  if (votePointerConflicts(event.pointerId, target)) {
-                    rejectVotePointer(event.pointerId, target);
-                    if (
-                      element !== target &&
-                      element?.hasPointerCapture?.(event.pointerId)
-                    )
-                      element.releasePointerCapture(event.pointerId);
-                    event.preventDefault();
-                    event.stopPropagation();
-                    return;
-                  }
-                  rejectedVotePointersRef.current.delete(event.pointerId);
-                  rejectedVoteClickOwnersRef.current.delete(target);
-                }
+                if (votes.onPointerDown(event, element, target)) return;
                 if (
                   !rootPressRef.current &&
                   cancelledRootPointerRef.current === event.pointerId
@@ -2730,7 +2269,7 @@ export function RoomBoardView({
                     !boardScrollerRef.current?.contains(target) &&
                     !privateSurface)
                 ) {
-                  rejectedVotePointersRef.current.delete(event.pointerId);
+                  votes.acceptPointer(event.pointerId);
                   suppressCanvasClickRef.current = false;
                   return;
                 }
@@ -2740,14 +2279,14 @@ export function RoomBoardView({
                   event.pointerType === "touch" &&
                   interactions.hasPan?.() &&
                   boardScrollerRef.current?.contains(event.target as Node) &&
-                  !voteStickerDragRef.current &&
+                  !votes.hasDrag() &&
                   !selection.hasGesture() &&
                   !interactions.isNoteDragging
                 )
                   return;
                 if (
                   rootPressRef.current ||
-                  voteStickerDragRef.current ||
+                  votes.hasDrag() ||
                   selection.hasGesture() ||
                   interactions.hasPan?.() ||
                   interactions.isNoteDragging
@@ -2755,9 +2294,9 @@ export function RoomBoardView({
                   event.stopPropagation();
                   return;
                 }
-                rejectedVotePointersRef.current.delete(event.pointerId);
+                votes.acceptPointer(event.pointerId);
                 suppressCanvasClickRef.current = false;
-                suppressPaletteSelectRef.current = false;
+                votes.acceptPaletteSelect();
                 const canvas =
                   event.target instanceof HTMLElement &&
                   !!boardScrollerRef.current?.contains(event.target) &&
@@ -2785,7 +2324,7 @@ export function RoomBoardView({
                 if (
                   event.buttons !== 0 &&
                   (cancelledRootPointerRef.current === event.pointerId ||
-                    rejectedVotePointersRef.current.has(event.pointerId))
+                    votes.isRejected(event.pointerId))
                 )
                   event.stopPropagation();
               }}
@@ -2793,7 +2332,7 @@ export function RoomBoardView({
                 longPress.onPointerEnd(event);
                 if (
                   cancelledRootPointerRef.current === event.pointerId ||
-                  rejectedVotePointersRef.current.has(event.pointerId)
+                  votes.isRejected(event.pointerId)
                 ) {
                   event.preventDefault();
                   event.stopPropagation();
@@ -2832,11 +2371,7 @@ export function RoomBoardView({
               }}
               onLostPointerCaptureCapture={(event) => {
                 // 捕捉を失っても、すぐには取り消さない。続いて届く離す合図で、離した位置を確定する。
-                const drag = voteStickerDragRef.current;
-                if (
-                  drag?.pointerId === event.pointerId &&
-                  drag.owner === event.target
-                )
+                if (votes.hasPointer(event.pointerId, event.target))
                   releaseWait.wait(event.pointerId);
                 const press = rootPressRef.current;
                 if (
@@ -2923,8 +2458,8 @@ export function RoomBoardView({
                 }
                 if (
                   moveHistoryControls &&
-                  !isVoteStickerHeld &&
-                  voteStickerDragRef.current === null &&
+                  !votes.isHeld &&
+                  !votes.hasDrag() &&
                   target instanceof HTMLElement &&
                   (event.ctrlKey || event.metaKey) &&
                   !event.altKey &&
@@ -3003,7 +2538,7 @@ export function RoomBoardView({
                   cancelRootPress();
                 handleRootPointerCancel(event);
               }}
-              onPointerLeave={() => setVoteStampPointer(null)}
+              onPointerLeave={() => votes.hideStamp()}
             >
               <BoardHeading phase={phase} />
               <RoomBoardHeader
@@ -3073,7 +2608,7 @@ export function RoomBoardView({
                 currentUserId={currentUserId}
                 completedVoterIds={completedVoterIds}
                 hasCastVote={
-                  voteRemaining.subjective + voteRemaining.objective <
+                  votes.remaining.subjective + votes.remaining.objective <
                   DOT_VOTE_LIMITS.subjective + DOT_VOTE_LIMITS.objective
                 }
                 progress={progress}
@@ -3326,7 +2861,7 @@ export function RoomBoardView({
                     selection.hasGesture() ||
                     isNoteDragging ||
                     isPanning ||
-                    voteStickerDrag !== null
+                    votes.isDragging
                   }
                   marquee={selection.marquee}
                   pendingCandidateNoteIds={pendingCandidateNoteIds}
@@ -3387,8 +2922,8 @@ export function RoomBoardView({
                   }
                   ideaMapIsDragging={ideaMapIsDragging || isNoteDragging}
                   onIdeaMapResize={onIdeaMapResize}
-                  voteRemaining={voteRemaining}
-                  selectedVoteKind={selectedVoteKind}
+                  voteRemaining={votes.remaining}
+                  selectedVoteKind={votes.selectedKind}
                   pendingVoteOperations={pendingVoteOperations}
                   dragGhost={dragGhost}
                   dragPreview={dragPreview}
@@ -3427,9 +2962,9 @@ export function RoomBoardView({
                     if (
                       !interactions.hasPan?.() &&
                       !isNoteDragging &&
-                      voteStickerDragRef.current === null &&
+                      !votes.hasDrag() &&
                       interactionTool === "select" &&
-                      selectedVoteKind === null &&
+                      votes.selectedKind === null &&
                       !isAdoptMode
                     )
                       if (selection.onPointerDown(event))
@@ -3478,11 +3013,7 @@ export function RoomBoardView({
                   }}
                   onSelect={handleNoteSelect}
                   onNoteDragStart={(noteId, event, origin) => {
-                    if (
-                      !permissions.canMoveNote ||
-                      voteStickerDragRef.current !== null
-                    )
-                      return;
+                    if (!permissions.canMoveNote || votes.hasDrag()) return;
                     noteSheet.markDragged(noteId);
                     const ids = selection.selectionRef.current;
                     if (ids.length > 1 && ids.includes(noteId)) {
@@ -3507,7 +3038,7 @@ export function RoomBoardView({
                   onNoteVote={onNoteVote}
                   onNoteVoteRemove={onNoteVoteRemove}
                   onNoteVoteStickerRemove={onNoteVoteStickerRemove}
-                  onNoteVoteStickerDragStart={handleVoteStickerDragStart}
+                  onNoteVoteStickerDragStart={votes.onPlacedStickerDragStart}
                   isAdoptMode={isAdoptMode}
                   excludeMode={isExcludeMode}
                   runoffPicks={boardRunoffPicks}
@@ -3544,7 +3075,7 @@ export function RoomBoardView({
                   }
                   presenterViewName={presenterViewName}
                   presenterViewColor={presenterViewColor}
-                  voteTargetNoteId={voteTargetNoteId}
+                  voteTargetNoteId={votes.targetNoteId}
                 />
               </PhaseTransitionStage>
               {isHmwWriting ? (
@@ -3658,15 +3189,11 @@ export function RoomBoardView({
                     {isFreeVoting ? presenterViewStatusControl : null}
                     <DotVotePalette
                       phase={dotVotePhaseOf(phase)}
-                      voteRemaining={voteRemaining}
+                      {...votes.palette}
                       pendingOperationCount={pendingVoteOperations.length}
                       feedback={voteFeedback}
                       disabled={isDisconnected}
                       interactionBlocked={boardInteractionBlocked}
-                      selectedKind={selectedVoteKind}
-                      isReturnDropTarget={isVoteStickerReturnDropTarget}
-                      onStickerSelect={handlePaletteStickerSelect}
-                      onStickerDragStart={handlePaletteStickerDragStart}
                       onWithdrawOne={onVoteWithdrawOne}
                     />
                   </div>
@@ -3699,38 +3226,20 @@ export function RoomBoardView({
                 </div>
               ) : null}
 
-              {voteStickerDrag !== null ? (
+              {votes.cursor !== null ? (
                 <div
                   aria-hidden="true"
                   className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2"
+                  data-testid={
+                    votes.isStampCursor ? "vote-stamp-cursor" : undefined
+                  }
                   style={{
-                    left: voteStickerDrag.clientX,
-                    top: voteStickerDrag.clientY,
+                    left: votes.cursor.clientX,
+                    top: votes.cursor.clientY,
                   }}
                 >
                   <DotVoteSticker
-                    kind={voteStickerDrag.kind}
-                    phase={dotVotePhaseOf(phase)}
-                    count={1}
-                    state="preview"
-                  />
-                </div>
-              ) : null}
-
-              {selectedVoteKind !== null &&
-              voteStampPointer !== null &&
-              voteStickerDrag === null ? (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2"
-                  data-testid="vote-stamp-cursor"
-                  style={{
-                    left: voteStampPointer.clientX,
-                    top: voteStampPointer.clientY,
-                  }}
-                >
-                  <DotVoteSticker
-                    kind={selectedVoteKind}
+                    kind={votes.cursor.kind}
                     phase={dotVotePhaseOf(phase)}
                     count={1}
                     state="preview"
