@@ -104,16 +104,9 @@ import {
   outcomeImageArea,
   outcomeRimBounds,
   phoneOutcomeFitBounds,
-  prdCardSpot,
 } from "../logic/outcome-rim";
 import { type PendingGrow, savedGrowNoteIds } from "../logic/pending-grows";
 import { boardMaterialsFromRoom } from "../logic/prd-board-materials";
-import {
-  type PrdCardRect,
-  prdCardRect,
-  prdCardRevealRect,
-  type SizedPrdCard,
-} from "../logic/prd-card-size";
 import { prdInlineReadable } from "../logic/prd-inline-zoom";
 import { roomStepKindOf } from "../logic/room-analytics";
 import { roomNotify } from "../logic/room-notify";
@@ -130,6 +123,7 @@ import { useBoardHistory } from "../logic/use-board-history";
 import { useBoardImageInput } from "../logic/use-board-image-input";
 import { useBoardImageTexts } from "../logic/use-board-image-texts";
 import { type BoardImageVia, useBoardImages } from "../logic/use-board-images";
+import { useBoardPrdCard, usePrdCardPlace } from "../logic/use-board-prd-card";
 import { useBoardShapes } from "../logic/use-board-shapes";
 import type { BranchGrowSettled } from "../logic/use-branch-drafts";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
@@ -152,10 +146,7 @@ import {
 import { useNearNoteSearch } from "../logic/use-near-note-search";
 import { useOutcomeBoardOpening } from "../logic/use-outcome-board-opening";
 import { useOutcomeBreak } from "../logic/use-outcome-break";
-import {
-  usePendingPositions,
-  usePendingValues,
-} from "../logic/use-pending-values";
+import { usePendingPositions } from "../logic/use-pending-values";
 import { usePresenterFollow } from "../logic/use-presenter-follow";
 import { usePublishPresenterView } from "../logic/use-publish-presenter-view";
 import { useRoomBoardInteractions } from "../logic/use-room-board-interactions";
@@ -200,7 +191,6 @@ import { OutcomeExportDialog } from "../molecules/outcome-export-dialog";
 import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
 import { OutcomeToolsDialog } from "../molecules/outcome-tools-dialog";
 import { PrdCardTool } from "../molecules/prd-card-tool";
-import type { PrdView } from "../molecules/prd-view-switch";
 import { StepGuideAutoOpenContext } from "../molecules/skipped-steps-context";
 import { SoloDemoTryBar } from "../molecules/solo-demo-try-bar";
 import { StitchPasteGuide } from "../molecules/stitch-paste-guide";
@@ -302,19 +292,13 @@ const NO_CONTINUATION_CARDS: readonly ContinuationCard[] = [];
 // 掴んで離した並べ替えを、届くまで先に並べておく長さ。
 const PENDING_BRANCH_MOVE_MS = 3_000;
 
-// 届く前の移動を重ねる札の鍵。PRD の札は 1 枚だけ。
-const PRD_CARD_KEY = "prd";
+// 届く前の移動を重ねる札の鍵。
 const graphPositionKey = (position: { cardId: string }) => position.cardId;
 const outcomePositionKey = (position: { item: string }) => position.item;
-const samePrdCard = (a: SizedPrdCard, b: SizedPrdCard) =>
-  a.x === b.x && a.y === b.y && a.width === b.width;
 const makeGraphPosition = (cardId: string, point: { x: number; y: number }) =>
   ({ cardId, ...point }) as GraphCardPosition;
 const makeOutcomePosition = (item: string, point: { x: number; y: number }) =>
   ({ item: item as OutcomeItemKey, ...point }) as OutcomeItemPosition;
-
-// 横の企画書の欄が右から入り終えるまで（prd-side-panel の 240ms）待つ時間。
-const PRD_SIDE_SETTLE_MS = 260;
 
 export function RoomBoard({
   roomId,
@@ -1446,21 +1430,8 @@ export function RoomBoard({
       : null;
   const getBoardZoom = () =>
     (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom;
-  // 盤面の札を引きずって離したら、届くまで動かした位置・変えた幅で描く（離した直後に元へ戻って見えない）。
-  const boardPrdCards = useMemo(
-    () =>
-      new Map<string, SizedPrdCard>(
-        roomState.prdCard ? [[PRD_CARD_KEY, roomState.prdCard]] : [],
-      ),
-    [roomState.prdCard],
-  );
-  const heldPrdCard = usePendingValues(boardPrdCards, samePrdCard);
-  const shownPrdCard = roomState.prdCard
-    ? (heldPrdCard.shownOf(PRD_CARD_KEY, roomState.prdCard) ??
-      roomState.prdCard)
-    : null;
-  // 札の高さは中身が決め、札が測って知らせる（決まった幅で組んだ大きさ）。
-  const [prdContentHeight, setPrdContentHeight] = useState<number | null>(null);
+  const prdPlace = usePrdCardPlace(roomState.prdCard ?? null);
+  const { card: prdCard, bounds: prdCardBounds } = prdPlace;
   const heldGraphPositions = usePendingPositions(
     roomState.graphPositions,
     graphPositionKey,
@@ -1470,10 +1441,6 @@ export function RoomBoard({
     roomState.outcomeItemPositions,
     outcomePositionKey,
     makeOutcomePosition,
-  );
-  const prdCardBounds = useMemo(
-    () => (shownPrdCard ? prdCardRect(shownPrdCard, prdContentHeight) : null),
-    [shownPrdCard, prdContentHeight],
   );
   // フリーボードの画面のカード（ADR 0046）。続きのキャンバスでは、ほかの物と一緒に選んで AI に頼む。
   const boardImages = useBoardImages({
@@ -1921,16 +1888,20 @@ export function RoomBoard({
       pathTagRects,
     ],
   );
+  // いま見えていて、物を置ける所（書く欄・道具・見出しの下を除く）。
+  const getPlacementArea = useCallback(() => {
+    const viewport = boardScrollerRef.current;
+    if (!viewport) return null;
+    const rect = viewport.getBoundingClientRect();
+    return freeBoardPlacementArea({
+      size: { width: rect.width, height: rect.height },
+      insets: getBoardFitInsets(viewport),
+      camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
+    });
+  }, [boardCamera, boardLiveCamera, boardScrollerRef]);
   const handleAddPrivateNote = useCallback(
     (content?: string): string | null => {
-      const viewport = boardScrollerRef.current;
-      if (!freeBoardPhase || !viewport) return requestAddNote(content);
-      const rect = viewport.getBoundingClientRect();
-      const area = freeBoardPlacementArea({
-        size: { width: rect.width, height: rect.height },
-        insets: getBoardFitInsets(viewport),
-        camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
-      });
+      const area = freeBoardPhase ? getPlacementArea() : null;
       if (!area) return requestAddNote(content);
       // 成果の盤面では、台紙と次の道の札の上に出さない（札が隠れて押せなくなる）。
       const height = getNoteHeight(content ?? "", NOTE_DEFAULT_FONT_SIZE);
@@ -1946,9 +1917,7 @@ export function RoomBoard({
       );
     },
     [
-      boardCamera,
-      boardLiveCamera,
-      boardScrollerRef,
+      getPlacementArea,
       freeBoardPhase,
       requestAddNote,
       outcomeRim,
@@ -1958,14 +1927,7 @@ export function RoomBoard({
   );
   const placeBoardImageSources = useCallback(
     (sources: BoardImageSource[], via: BoardImageVia) => {
-      const viewport = boardScrollerRef.current;
-      if (!viewport) return;
-      const rect = viewport.getBoundingClientRect();
-      const area = freeBoardPlacementArea({
-        size: { width: rect.width, height: rect.height },
-        insets: getBoardFitInsets(viewport),
-        camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
-      });
+      const area = getPlacementArea();
       if (!area) return;
       const obstacles = boardImageObstacles();
       void addBoardImages(
@@ -1989,9 +1951,7 @@ export function RoomBoard({
     },
     [
       addBoardImages,
-      boardCamera,
-      boardLiveCamera,
-      boardScrollerRef,
+      getPlacementArea,
       boardImageObstacles,
       isPhoneBoard,
       mockupRects,
@@ -2029,107 +1989,8 @@ export function RoomBoard({
   const prdOrigin = freeBoardPhase
     ? (roomState.continuation?.originRoomId ?? null)
     : null;
-  const prdCard = shownPrdCard;
   usePreloadContinuationPrd(prdOrigin !== null && !prdCard);
   const stitchAiPending = aiRequests.pending("stitch-prompt") !== null;
-  // PRD の開き方。盤面の札・横の欄・全画面のどれか（同じ文書）。
-  const [prdView, setPrdView] = useState<PrdView>("board");
-  const [prdSideHost, setPrdSideHost] = useState<HTMLDivElement | null>(null);
-  // 画面の指示の欄を開いたら、横の PRD は盤面の札へ戻す。
-  useEffect(() => {
-    if (stitchPrompt.open)
-      setPrdView((view) => (view === "side" ? "board" : view));
-  }, [stitchPrompt.open]);
-  const prdRevealPending = useRef(false);
-  const revealWorldCenter = boardInteractions.revealWorldCenter;
-  // 札へ寄るときは札の頭へ寄る。縦に長い札を丸ごと入れると、文字が読めない倍率まで引いてしまう。
-  // スマホ縦は札を全画面で開いて読むので、盤面では丸ごと入れる。
-  const prdCardHead = useMemo(
-    () =>
-      prdCardBounds ? prdCardRevealRect(prdCardBounds, !isPhoneBoard) : null,
-    [prdCardBounds, isPhoneBoard],
-  );
-  const revealPrdCard = useCallback(
-    (head: PrdCardRect) =>
-      revealWorldCenter?.({
-        x: head.x + head.width / 2,
-        y: head.y + head.height / 2,
-      }),
-    [revealWorldCenter],
-  );
-  const fitPrdBounds = boardInteractions.onFitBounds;
-  // 横に開いたら、欄の左に成果と道の札が収まるように寄せる（決めた事を見ながら書く）。
-  const [outcomeFitAfterSide, setOutcomeFitAfterSide] =
-    useState<CanvasBounds | null>(null);
-  useEffect(() => {
-    if (!outcomeFitAfterSide || prdView !== "side" || !prdSideHost) return;
-    // 地図と書く欄が欄の左へ寄り終えてから、残った所に合わせる。
-    const timer = window.setTimeout(() => {
-      const viewport = boardScrollerRef.current?.getBoundingClientRect();
-      const map = boardScrollerRef.current
-        ?.closest('[data-testid="room-board-view-root"]')
-        ?.querySelector('[data-testid="board-map-hud"]')
-        ?.getBoundingClientRect();
-      fitPrdBounds?.(outcomeFitAfterSide, {
-        smooth: true,
-        clearOf:
-          viewport && map
-            ? {
-                x: map.x - viewport.x,
-                y: map.y - viewport.y,
-                width: map.width,
-                height: map.height,
-              }
-            : undefined,
-      });
-      setOutcomeFitAfterSide(null);
-    }, PRD_SIDE_SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [
-    outcomeFitAfterSide,
-    prdView,
-    prdSideHost,
-    fitPrdBounds,
-    boardScrollerRef,
-  ]);
-  const changePrdView = useCallback(
-    (next: PrdView) => {
-      // 右の欄は 1 つなので、横に並べるときは画面の指示の欄を閉じる。
-      if (next === "side") {
-        stitchPrompt.setOpen(false);
-        setOutcomeFitAfterSide(
-          prdSideAvailable && outcomeRim
-            ? unionBounds([outcomeRim, ...pathTagRects])
-            : null,
-        );
-      }
-      // 盤面で開くときは、札の頭が読める倍率（100% まで）で札の所へ寄る。盤面全体を小さく見ていても読める。
-      // スマホは全画面を閉じるだけなので、押す前に見ていた所を動かさない（地図も無く、戻る道が無い）。
-      if (next === "board" && prdCardHead && !isPhoneBoard) {
-        if (fitPrdBounds) fitPrdBounds(prdCardHead, { smooth: true });
-        else revealPrdCard(prdCardHead);
-      }
-      setPrdView(next);
-    },
-    [
-      stitchPrompt.setOpen,
-      prdCardHead,
-      isPhoneBoard,
-      revealPrdCard,
-      fitPrdBounds,
-      prdSideAvailable,
-      outcomeRim,
-      pathTagRects,
-    ],
-  );
-  // 置いた札（または、ほかの人が先に置いていた札）が届いたら、札の頭が丸ごと見える所へ寄る。
-  // 区画へ寄る途中の倍率のまま中央へ動かすと、札が画面の端で切れる。
-  useEffect(() => {
-    if (!prdCardHead || !prdRevealPending.current) return;
-    prdRevealPending.current = false;
-    if (fitPrdBounds) fitPrdBounds(prdCardHead, { smooth: true });
-    else revealPrdCard(prdCardHead);
-  }, [prdCardHead, revealPrdCard, fitPrdBounds]);
   // 続きのキャンバスの右下の地図。区画は中の物の広がりから決め、物が動けば付いていく。
   const boardMapAreas = useMemo(
     () =>
@@ -2148,51 +2009,22 @@ export function RoomBoard({
     ],
   );
   const prdArea = boardMapAreas.find((area) => area.key === "prd")?.bounds;
-  // 札は成果の台紙にも重ねない（台紙の「成果」のつまみの操作が隠れて押せなくなる）。
-  const placePrdCard = useCallback(
-    (areas: readonly CanvasBounds[]) => {
-      const spot = prdCardSpot(areas, [
-        ...boardImageObstacles(),
-        ...(outcomeRim ? [outcomeRim] : []),
-      ]);
-      if (!spot) return;
-      prdRevealPending.current = !isPhoneBoard;
-      send({
-        type: "prd-card:place",
-        x: Math.round(spot.x),
-        y: Math.round(spot.y),
-      });
-    },
-    [boardImageObstacles, outcomeRim, isPhoneBoard, send],
-  );
-  const pressPrdTool = useCallback(() => {
-    // スマホ縦は盤面の札が小さいので、そのまま全画面で開く。盤面は動かさず、閉じたら押す前の見え方に戻る。
-    if (isPhoneBoard) setPrdView("full");
-    if (prdCardHead) {
-      if (!isPhoneBoard) revealPrdCard(prdCardHead);
-      return;
-    }
-    const viewport = boardScrollerRef.current;
-    if (!viewport) return;
-    const rect = viewport.getBoundingClientRect();
-    const area = freeBoardPlacementArea({
-      size: { width: rect.width, height: rect.height },
-      insets: getBoardFitInsets(viewport),
-      camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
-    });
-    if (!area) return;
-    // 見えている所に空きがあればそこ、無ければ道の札から置くときと同じ企画書の区画に置く。
-    placePrdCard(prdArea ? [area, prdArea] : [area]);
-  }, [
+  const prd = useBoardPrdCard({
+    bounds: prdCardBounds,
+    area: prdArea,
+    outcomeRim,
+    pathTagRects,
     isPhoneBoard,
-    prdCardHead,
-    revealPrdCard,
+    sideAvailable: prdSideAvailable,
     boardScrollerRef,
-    boardLiveCamera,
-    boardCamera,
-    placePrdCard,
-    prdArea,
-  ]);
+    onFitBounds: boardInteractions.onFitBounds,
+    revealWorldCenter: boardInteractions.revealWorldCenter,
+    stitchPromptOpen: stitchPrompt.open,
+    setStitchPromptOpen: stitchPrompt.setOpen,
+    getPlacementArea,
+    getObstacles: boardImageObstacles,
+    send,
+  });
   const prdMaterials = useCallback(
     () =>
       boardMaterialsFromRoom(
@@ -2352,14 +2184,7 @@ export function RoomBoard({
     // 別の道へ進んだら、画面案の依頼文の欄は閉じる（書きかけは下書きに残る）。
     stitchPrompt.setOpen(false);
     if (area && !isPhoneBoard) fitBoardBounds?.(area.bounds, { smooth: true });
-    if (prdCard || !area) {
-      pressPrdTool();
-      return;
-    }
-    // スマホ縦は盤面の札が小さいので、道具から置くときと同じく全画面で開く。
-    if (isPhoneBoard) setPrdView("full");
-    // 移る先の空いた PRD の区画に、付箋・画面と重ならないように置く（見えている所が動き終わるのを待たない）。
-    placePrdCard([area.bounds]);
+    prd.start();
   };
   const boardMap =
     continuationOrigin !== null ? (
@@ -2417,7 +2242,7 @@ export function RoomBoard({
                   const { key, bounds } = emptyAreaToStart;
                   setVisitedEmptyArea(null);
                   if (key === "mockup") startMockup(bounds);
-                  else if (key === "prd") pressPrdTool();
+                  else if (key === "prd") prd.press();
                   else
                     continuationGraph.askFromRoot({
                       x: bounds.x + BOARD_AREA_PADDING,
@@ -2434,17 +2259,16 @@ export function RoomBoard({
                 sample={demoPrdOf(demoTheme)}
                 // 横に並べられない幅になったら、横で開いていた PRD は全画面で開く。
                 view={
-                  prdView === "side" && !prdSideAvailable ? "full" : prdView
+                  prd.view === "side" && !prdSideAvailable ? "full" : prd.view
                 }
-                onViewChange={changePrdView}
-                // 横の欄を閉じても、見ている所は動かさない。
-                onCloseSide={() => setPrdView("board")}
+                onViewChange={prd.changeView}
+                onCloseSide={prd.closeSide}
                 // 文字が小さすぎる拡大率・スマホ縦では、札は読むだけにして開き方を選んでもらう。
                 inlineEditable={
                   !isPhoneBoard &&
                   prdInlineReadable(boardCamera.zoom, prdCard.width)
                 }
-                sideHost={prdSideHost}
+                sideHost={prd.sideHost}
                 sideAvailable={prdSideAvailable}
                 disabled={connectionStatus !== "open"}
                 getZoom={() =>
@@ -2455,7 +2279,7 @@ export function RoomBoard({
                   send({ type: "prd-card:move", x, y });
                   // つながっていない間は送れないので、動いたように見せない。
                   if (connectionStatus === "open")
-                    heldPrdCard.hold([[PRD_CARD_KEY, { ...prdCard, x, y }]]);
+                    prdPlace.hold({ ...prdCard, x, y });
                 }}
                 // スマホ縦は札を全画面で開いて読むので、盤面を指で動かす邪魔になる角のつまみは出さない。
                 onResize={
@@ -2464,10 +2288,10 @@ export function RoomBoard({
                     : (x, y, width) => {
                         send({ type: "prd-card:resize", x, y, width });
                         if (connectionStatus === "open")
-                          heldPrdCard.hold([[PRD_CARD_KEY, { x, y, width }]]);
+                          prdPlace.hold({ x, y, width });
                       }
                 }
-                onHeightChange={setPrdContentHeight}
+                onHeightChange={prdPlace.setContentHeight}
                 selected={boardAsk.prd.selected}
                 onSelect={boardAsk.prd.onSelect}
                 materials={prdMaterials}
@@ -2619,16 +2443,7 @@ export function RoomBoard({
     if (sharedNoteCount > 0) return;
     // ふつうの付箋と同じく見えている所を添えて送る（スマホでも画面の中に置く）。書く欄の上の
     // 手元には置かず、すぐ板に出す（選んで枝の欄を開くため）。
-    const viewport = boardScrollerRef.current;
-    const rect = viewport?.getBoundingClientRect();
-    const area =
-      viewport && rect
-        ? freeBoardPlacementArea({
-            size: { width: rect.width, height: rect.height },
-            insets: getBoardFitInsets(viewport),
-            camera: boardLiveCamera ? boardLiveCamera.get() : boardCamera,
-          })
-        : null;
+    const area = getPlacementArea();
     const operationId = crypto.randomUUID();
     // 自分で書いた付箋ではないので、元に戻すの履歴に入れない（最初の Ctrl/⌘+Z でテーマが消えないように）。
     if (
@@ -2641,9 +2456,7 @@ export function RoomBoard({
     )
       mindMapCenterOperationRef.current = operationId;
   }, [
-    boardCamera,
-    boardLiveCamera,
-    boardScrollerRef,
+    getPlacementArea,
     freeBoardStarted,
     roomId,
     roomName.name,
@@ -2822,11 +2635,11 @@ export function RoomBoard({
               sidePanel={
                 freeBoardPhase &&
                 !stitchPrompt.open &&
-                prdView === "side" &&
+                prd.view === "side" &&
                 prdOrigin &&
                 prdCard &&
                 prdSideAvailable ? (
-                  <div ref={setPrdSideHost} />
+                  <div ref={prd.setSideHost} />
                 ) : freeBoardPhase && stitchPrompt.open ? (
                   <StitchPromptPanel
                     text={stitchPrompt.text}
@@ -2893,7 +2706,7 @@ export function RoomBoard({
                             buttonClassName={buttonClassName}
                             side={side}
                             disabled={connectionStatus !== "open"}
-                            onPress={pressPrdTool}
+                            onPress={prd.press}
                           />
                         ) : null}
                       </>

@@ -31,10 +31,11 @@ import {
   prdCardScale,
   resizePrdCard,
 } from "../logic/prd-card-size";
+import type { PrdView } from "../logic/use-board-prd-card";
 import type { PrdPeer } from "../logic/use-prd-doc";
 import { DemoSampleMark } from "./demo-sample-mark";
 import { graphCardSelectedClass } from "./graph-card-body";
-import { type PrdView, PrdViewSwitch } from "./prd-view-switch";
+import { PrdViewSwitch } from "./prd-view-switch";
 
 export type PrdBoardCardSection = {
   key: PrdSectionKey;
