@@ -64,8 +64,6 @@ import {
   roomWritingStorageKey,
 } from "@/lib/room-client/room-writing-storage";
 import { getBoardFitInsets } from "../logic/board-fit-insets";
-import type { BoardImageSource } from "../logic/board-image-input";
-import { boardImageSourcesFromFiles } from "../logic/board-image-input";
 import { BOARD_AREA_PADDING, boardAreas } from "../logic/board-minimap";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
@@ -77,7 +75,6 @@ import { useMindMapNotes } from "../logic/mind-map-layout";
 import {
   nextPathClearArea,
   nextPathTags,
-  outcomeImageArea,
   outcomeRimBounds,
   phoneOutcomeFitBounds,
 } from "../logic/outcome-rim";
@@ -92,9 +89,8 @@ import { useBoardDemo } from "../logic/use-board-demo";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useBoardHistory } from "../logic/use-board-history";
-import { useBoardImageInput } from "../logic/use-board-image-input";
 import { useBoardImageTexts } from "../logic/use-board-image-texts";
-import { type BoardImageVia, useBoardImages } from "../logic/use-board-images";
+import { useBoardImages } from "../logic/use-board-images";
 import { useBoardPrdCard, usePrdCardPlace } from "../logic/use-board-prd-card";
 import { useBoardShapes } from "../logic/use-board-shapes";
 import { useCandidateOperations } from "../logic/use-candidate-operations";
@@ -140,13 +136,6 @@ import { useWordSwaps } from "../logic/use-word-swaps";
 import { AiAssistThread } from "../molecules/ai-assist-thread";
 import { BoardAreaStart } from "../molecules/board-area-start";
 import { BoardHomeContext } from "../molecules/board-home-link";
-import { BoardImageActions } from "../molecules/board-image-actions";
-import {
-  BOARD_IMAGE_LABEL_SPACE,
-  BoardImageLayer,
-} from "../molecules/board-image-layer";
-import { BoardImageTool } from "../molecules/board-image-tool";
-import { BoardImageViewer } from "../molecules/board-image-viewer";
 import {
   LazyDecidedCardShow,
   usePreloadDecidedCard,
@@ -184,6 +173,7 @@ import {
   type BoardAskCardKey,
   useBoardAsk,
 } from "./use-board-ask";
+import { useBoardImageCards } from "./use-board-image-cards";
 import {
   type ContinuationGraph,
   measureGraphCards,
@@ -998,11 +988,10 @@ export function RoomBoard({
     enabled: roomState.phase.kind === "free" && !roomState.outcomePublished,
   });
   const shapeBoard = { shapes: boardShapes.shapes, controller: boardShapes };
-  const { texts: boardImageTexts, htmlWidths: boardHtmlWidths } =
-    useBoardImageTexts({
-      roomId,
-      images: roomState.images,
-    });
+  const boardImageContents = useBoardImageTexts({
+    roomId,
+    images: roomState.images,
+  });
   // まとめマップと次に試すことの札が避ける AI のカードの枠。カードの hook は札の選びを受け取るので後で呼び、
   // ここは前の描画の枠を使う（札は物の数が変わったときだけ置き直すので、1 回遅れても動かない）。
   const [graphObstaclesForOutcome, setGraphObstaclesForOutcome] = useState<
@@ -1073,7 +1062,7 @@ export function RoomBoard({
     notes: notes.notes,
     images: boardImages.images,
     imageSelectedIds: boardImages.selectedIds,
-    imageTexts: boardImageTexts,
+    imageTexts: boardImageContents.texts,
     replaceImages: boardImages.replaceSelection,
     prdRect: prdCardBounds,
     outcomeRects: continuationOutcome.rectOf,
@@ -1259,17 +1248,10 @@ export function RoomBoard({
   const freeBoardPhase = roomState.phase.kind === "free";
   const { boardScrollerRef, camera: boardCamera } = boardInteractions;
   const boardLiveCamera = boardInteractions.liveCamera;
-  // フリーボードの画面のカード（ADR 0046）。貼った・落とした・選んだ画面を、見えている所の空きに置く。
   const imageBoardEnabled =
     freeBoardPhase &&
     connectionStatus === "open" &&
     !roomState.outcomePublished;
-  const [openImageId, setOpenImageId] = useState<string | null>(null);
-  const openImage =
-    boardImages.images.find((image) => image.id === openImageId) ?? null;
-  // 見ていた画面がほかの人に消されたら、見るのをやめる（後で戻されても勝手に開き直さない）。
-  if (openImageId !== null && openImage === null) setOpenImageId(null);
-  const { add: addBoardImages } = boardImages;
   // 板の画面を置く・並べるときに避ける物（付箋・ほかの画面・成果から続けたルームの札とその上の帯）。
   const boardImageObstacles = useCallback(
     () => [
@@ -1336,53 +1318,6 @@ export function RoomBoard({
       boardImageObstacles,
     ],
   );
-  const placeBoardImageSources = useCallback(
-    (sources: BoardImageSource[], via: BoardImageVia) => {
-      const area = getPlacementArea();
-      if (!area) return;
-      const obstacles = boardImageObstacles();
-      void addBoardImages(
-        sources,
-        (sizes) => {
-          // 成果で見えている所がいっぱいなら、成果のとなりに置き、貼った本人の画面だけをそこへ寄せる。
-          const spot = outcomeImageArea(
-            sizes,
-            area,
-            outcomeRim ? [outcomeRim, ...pathTagRects] : [],
-            mockupRects,
-            obstacles,
-            isPhoneBoard,
-          );
-          if (spot !== area) onRevealBounds?.(spot, BOARD_AREA_PADDING);
-          return spot;
-        },
-        obstacles,
-        via,
-      );
-    },
-    [
-      addBoardImages,
-      getPlacementArea,
-      boardImageObstacles,
-      isPhoneBoard,
-      mockupRects,
-      onRevealBounds,
-      outcomeRim,
-      pathTagRects,
-    ],
-  );
-  const { reject: rejectBoardImage } = boardImages;
-  useBoardImageInput({
-    enabled: imageBoardEnabled,
-    onSources: placeBoardImageSources,
-    onRejected: (via) => rejectBoardImage(via, "format"),
-    onFigma: () => rejectBoardImage("paste", "figma"),
-  });
-  // 引きずっている間は、選んだ画面の操作の列を隠す（付箋と同じ）。
-  const [boardImageDragging, setBoardImageDragging] = useState(false);
-  const selectedBoardImages = boardImages.images.filter((image) =>
-    boardImages.selectedIds.has(image.id),
-  );
   // 投資の結果（ADR 0049）。次の発表を始めるまで、右上と画面の札から見返せる。
   const investmentResult = freePresentation.investment.result;
   const shownInvestmentResult = freeBoardPhase ? investmentResult : null;
@@ -1390,6 +1325,23 @@ export function RoomBoard({
     () => investmentTotalsByImage(shownInvestmentResult),
     [shownInvestmentResult],
   );
+  const imageCards = useBoardImageCards({
+    roomId,
+    boardImages,
+    contents: boardImageContents,
+    enabled: imageBoardEnabled,
+    isPhoneBoard,
+    getPlacementArea,
+    getObstacles: boardImageObstacles,
+    outcomeRim,
+    pathTagRects,
+    mockupRects,
+    onRevealBounds,
+    getZoom: () => (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom,
+    onPick: boardAsk.onImagePick,
+    keepSelectionOnModifier: continuationOrigin !== null,
+    investmentTotals: imageInvestmentTotals,
+  });
   const investCase = freeBoardPhase ? freePresentation.investCase : null;
   const investCaseMember = investCase
     ? roomState.members.find(
@@ -1440,10 +1392,10 @@ export function RoomBoard({
     () =>
       boardMaterialsFromRoom(
         boardImages.images,
-        boardImageTexts,
+        boardImageContents.texts,
         investmentResult,
       ),
-    [boardImages.images, boardImageTexts, investmentResult],
+    [boardImages.images, boardImageContents.texts, investmentResult],
   );
   const outcomeDialogs = useOutcomeBoardDialogs({
     originRoomId: continuationOrigin,
@@ -1627,45 +1579,11 @@ export function RoomBoard({
             ) : null}
             {continuationOutcome.layer}
             {continuationGraph.layer}
-            <BoardImageLayer
-              images={boardImages.images}
-              srcOf={(imageId) => `/api/rooms/${roomId}/images/${imageId}`}
-              codeTexts={boardImageTexts}
-              htmlWidths={boardHtmlWidths}
-              selectedIds={boardImages.selectedIds}
-              disabled={!imageBoardEnabled}
-              getZoom={() =>
-                (boardLiveCamera ? boardLiveCamera.get() : boardCamera).zoom
-              }
-              onSelect={(imageId, additive) => {
-                boardImages.select(imageId, additive);
-                boardAsk.onImagePick(additive);
-              }}
-              keepSelectionOnModifier={continuationOrigin !== null}
-              onMove={boardImages.move}
-              onDelete={boardImages.removeSelected}
-              onOpen={setOpenImageId}
-              onClearSelection={boardImages.clearSelection}
-              onDraggingChange={setBoardImageDragging}
-              investmentTotals={imageInvestmentTotals}
-            />
+            {imageCards.layer}
           </>
         ),
         actions: (() => {
-          const imageActions =
-            selectedBoardImages.length > 0 && !boardImageDragging ? (
-              <BoardImageActions
-                count={selectedBoardImages.length}
-                canArrange={boardImages.canArrange}
-                disabled={!imageBoardEnabled}
-                onArrange={() => boardImages.arrange(boardImageObstacles())}
-                onOpen={() => {
-                  const only = selectedBoardImages[0];
-                  if (only) setOpenImageId(only.id);
-                }}
-                onDelete={() => boardImages.removeSelected()}
-              />
-            ) : null;
+          const images = imageCards.actions;
           // 続きのキャンバスでは、選んだ物すべての頼む欄を下の決まった場所に出す（画面を選んでいれば、画面の操作を上に並べる）。
           const ask = continuationGraph.actions;
           if (ask)
@@ -1673,52 +1591,23 @@ export function RoomBoard({
               boxes: ask.boxes,
               placed: ask.placed,
               placement: "ask" as const,
-              node: imageActions ? (
+              node: images ? (
                 // 画面の操作を押しても、カードや札の選びを外さない。
                 <div
                   data-graph-keep=""
                   data-board-ask=""
                   className="flex w-full flex-col items-center gap-2"
                 >
-                  {imageActions}
+                  {images.node}
                   {ask.node}
                 </div>
               ) : (
                 ask.node
               ),
             };
-          if (!imageActions) return null;
-          return {
-            // 「画面 n」の札も含めた枠にし、操作の列が札を隠さないようにする。
-            boxes: selectedBoardImages.map((image) => ({
-              x: image.x,
-              y: image.y - BOARD_IMAGE_LABEL_SPACE,
-              width: image.width,
-              height: image.height + BOARD_IMAGE_LABEL_SPACE,
-            })),
-            placed: [],
-            node: imageActions,
-          };
+          return images && { ...images, placed: [] };
         })(),
-        tool: (buttonClassName: string, side: "top" | "right") => (
-          <BoardImageTool
-            buttonClassName={buttonClassName}
-            side={side}
-            pending={boardImages.pending}
-            notice={boardImages.notice}
-            disabled={!imageBoardEnabled}
-            onFiles={(files) => {
-              void boardImageSourcesFromFiles(files).then(
-                ({ sources, rejected }) => {
-                  if (sources.length > 0)
-                    placeBoardImageSources(sources, "pick");
-                  if (rejected) rejectBoardImage("pick", "format");
-                },
-              );
-            }}
-            onDismissNotice={boardImages.dismissNotice}
-          />
-        ),
+        tool: imageCards.tool,
       }
     : undefined;
   const boardHistory = useBoardHistory({
@@ -2274,13 +2163,7 @@ export function RoomBoard({
           onDismiss={stitchPrompt.dismissPasteGuide}
         />
       ) : null}
-      <BoardImageViewer
-        image={openImage}
-        src={openImage ? `/api/rooms/${roomId}/images/${openImage.id}` : null}
-        codeText={openImage ? boardImageTexts[openImage.id] : undefined}
-        htmlWidth={openImage ? boardHtmlWidths[openImage.id] : undefined}
-        onClose={() => setOpenImageId(null)}
-      />
+      {imageCards.viewer}
       <OutcomeBoardDialogs
         dialogs={outcomeDialogs}
         originRoomId={continuationOrigin}
