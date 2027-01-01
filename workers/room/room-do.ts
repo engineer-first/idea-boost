@@ -47,9 +47,7 @@ import {
 } from "./ai-requests";
 import {
   graphPositionHandlers,
-  graphPositionsForSnapshot,
   outcomeItemPositionHandlers,
-  outcomeItemPositionsForSnapshot,
 } from "./continuation-board-positions";
 import { entryLockHandlers, isEntryLocked } from "./entry-lock";
 import { memberAvatarHandlers } from "./member-avatar-handlers";
@@ -70,13 +68,14 @@ import {
   OutcomeReflectionStorage,
 } from "./outcome-reflection";
 import { readPrdBoardMaterials } from "./prd-board-materials";
-import { prdCardForSnapshot, prdCardHandlers } from "./prd-card";
+import { prdCardHandlers } from "./prd-card";
 import {
   markDeletionRequested,
   sharedOutcomeDisplayId,
   syncRetentionFromEnv,
 } from "./retention";
 import { getRoomName, roomNameHandlers } from "./room-name";
+import { type SnapshotScope, sendSnapshot } from "./room-snapshot";
 
 // 1ルーム = 1 Durable Object の権威サーバー（façade）。
 // エントリポイント（RPC / WebSocket）だけを持ち、
@@ -113,7 +112,6 @@ import {
   isLobby,
   isSharingStep,
   isVotingStep,
-  notePhaseOf,
   type RoomPhase,
 } from "../../contracts/phase";
 import {
@@ -148,9 +146,8 @@ import {
   ROOM_DO_BASELINE,
   ROOM_DO_MIGRATIONS,
 } from "../room-do-migrations";
-import { filterVisible, projectNoteForViewer } from "../visibility";
 import { adoptionFocusHandlers } from "./adoption-focus-handlers";
-import { broadcastAdvanceNotice, getAdvanceNotice } from "./advance-notice";
+import { broadcastAdvanceNotice } from "./advance-notice";
 import {
   completeDueAdvanceNotice,
   reconcileAdvanceNotice,
@@ -162,7 +159,6 @@ import {
   forgetAiSeatOwner,
   isAiSeatUsable,
   joinAiSeat,
-  listAiSeats,
   readAiRoom,
   voteAiNote,
   writeAiNote,
@@ -173,24 +169,17 @@ import {
   autoGroupingHandlers,
   generateAutoGrouping,
 } from "./auto-grouping";
-import {
-  boardBranchHandlers,
-  listBoardBranches,
-  listLeftBranches,
-} from "./board-branches";
+import { boardBranchHandlers } from "./board-branches";
 import { boardFeatureHandlers } from "./board-features";
-import { getBoardFeatures } from "./board-features-store";
 import {
   addBoardImage,
   boardImageHandlers,
-  listBoardImages,
   readBoardImage,
   readBoardImageBody,
 } from "./board-images";
 import { boardModeHandlers } from "./board-mode";
-import { getBoardMode } from "./board-mode-store";
-import { boardShapeHandlers, listBoardShapes } from "./board-shapes";
-import { boardStrokeHandlers, listBoardStrokes } from "./board-strokes";
+import { boardShapeHandlers } from "./board-shapes";
+import { boardStrokeHandlers } from "./board-strokes";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
   attachContinuation,
@@ -213,29 +202,23 @@ import {
   readCompletion,
 } from "./completed-rooms";
 import { decisionHandlers } from "./decision-handlers";
-import { getCarryovers, getDecision } from "./decisions";
 import { demoNoteHandlers } from "./demo-notes";
 import { demoRoomHandlers } from "./demo-room";
-import { getDemoTheme, isDemoRoom, readDemoRoom } from "./demo-room-store";
-import { flowStepsHandlers, getFlowSteps } from "./flow-steps";
+import { getDemoTheme, isDemoRoom } from "./demo-room-store";
+import { flowStepsHandlers } from "./flow-steps";
 import {
   broadcastInvestmentResult,
   forgetInvestmentPresenterName,
   forgetInvestor,
-  getInvestmentResult,
-  isInvestmentEligible,
-  myInvestments,
 } from "./free-investment";
 import {
   appendFreePresentationMember,
   broadcastFreePresentation,
-  currentFreePresenterId,
   departFreePresenter,
   freePresentationHandlers,
-  getFreePresentation,
 } from "./free-presentation";
 import { groupArrangeHandlers } from "./group-arrange";
-import { groupHandlers, listBoardGroups } from "./groups";
+import { groupHandlers } from "./groups";
 import type { HandlerCtx, MessageHandlers } from "./handler-context";
 import { hostHandlers } from "./host-transfer";
 import {
@@ -244,10 +227,7 @@ import {
   ideaMapHandlers,
   isIdeaMapVisiblePhase,
 } from "./idea-map";
-import {
-  getIdeaMapSettings,
-  ideaMapSettingsHandlers,
-} from "./idea-map-settings";
+import { ideaMapSettingsHandlers } from "./idea-map-settings";
 import { memberRemovalHandlers } from "./member-removal";
 import {
   findMember,
@@ -271,7 +251,6 @@ import {
 import {
   expireMoveOperations,
   moveHandlers,
-  moveRevisions,
   releaseConnectionMoves,
   syncMovePresence,
 } from "./move-operations";
@@ -283,13 +262,12 @@ import {
 import { noteCommentHandlers } from "./note-comments";
 import { noteHandlers } from "./note-handlers";
 import { noteStyleHandlers } from "./note-style";
-import { getNoteStyle } from "./note-style-store";
 import { noteUndeleteHandlers } from "./note-undelete";
-import { broadcastNoteUpdated, findNote, listNotes } from "./notes";
-import { outcomeBreakHandlers, outcomeBreakSeenFor } from "./outcome-break";
+import { broadcastNoteUpdated, findNote } from "./notes";
+import { outcomeBreakHandlers } from "./outcome-break";
 import { canPublishOutcome } from "./outcome-publish";
 import { completeExpiredPhaseTransition, phaseHandlers } from "./phase";
-import { getRollbackTarget, rollbackHandlers } from "./phase-rollback";
+import { rollbackHandlers } from "./phase-rollback";
 import {
   getPendingPhaseTransition,
   getPhase,
@@ -304,7 +282,6 @@ import {
   syncProgressConnectedUsers,
 } from "./progress";
 import {
-  isAdditionalWriting,
   ProgressHistoryStorage,
   recordProgressTransition,
 } from "./progress-history";
@@ -328,12 +305,10 @@ import {
   appendSharingMember,
   completeSharingWithoutTurns,
   getSharingState,
-  resetSharingForPhase,
 } from "./sharing-state";
-import { getSkippedSteps, skippedStepsHandlers } from "./skipped-steps";
+import { skippedStepsHandlers } from "./skipped-steps";
 import { startPhaseHandlers } from "./start-phase";
-import { getStartPhase } from "./start-phase-store";
-import { getStepMinutes, stepMinutesHandlers } from "./step-minutes";
+import { stepMinutesHandlers } from "./step-minutes";
 import {
   generateStitchPromptExamples,
   StitchPromptService,
@@ -346,7 +321,6 @@ import {
   readTouchScreen,
   saveTouchPages,
   touchScreenHandlers,
-  touchScreensForSnapshot,
 } from "./touch-screens";
 import { listCompletedVoterIds } from "./votes";
 import {
@@ -609,6 +583,17 @@ export class RoomDO extends DurableObject {
 
   private get sql(): SqlStorage {
     return this.ctx.storage.sql;
+  }
+
+  private get snapshotScope(): SnapshotScope {
+    return {
+      sql: this.sql,
+      broadcaster: this.broadcaster,
+      recipeConsult: this.recipeConsult,
+      stitchPrompt: this.stitchPrompt,
+      writingInterviews: this.writingInterviews,
+      aiRequests: this.aiRequests,
+    };
   }
 
   // ------------------------------------------------------------
@@ -2484,7 +2469,7 @@ export class RoomDO extends DurableObject {
       this.sql,
       this.broadcaster,
     );
-    this.sendSnapshot(server, userId);
+    sendSnapshot(this.snapshotScope, server, userId);
     if (progressConnectionsChanged)
       this.broadcaster.broadcastToAllExceptSocket(
         {
@@ -3145,153 +3130,7 @@ export class RoomDO extends DurableObject {
       const attachment =
         socket.deserializeAttachment() as SocketAttachment | null;
       if (!attachment) continue;
-      this.sendSnapshot(socket, attachment.userId);
+      sendSnapshot(this.snapshotScope, socket, attachment.userId);
     }
-  }
-
-  // 接続直後に現在状態を丸ごと届ける（再接続の復帰パスも兼ねる）。
-  private sendSnapshot(ws: WebSocket, userId: string): void {
-    const phase = getPhase(this.sql);
-    // 更新前から共有中のルームも、最初の接続で一度だけ順番を作る。
-    if (isSharingStep(phase) && !getSharingState(this.sql)) {
-      resetSharingForPhase(this.sql, phase);
-    }
-    const ideaMapState = buildIdeaMapServerState(
-      this.sql,
-      this.broadcaster,
-      phase,
-    );
-    const notes = filterVisible(
-      { viewerId: userId },
-      listNotes(this.sql, userId, notePhaseOf(phase) ?? undefined),
-    ).map((note) => projectNoteForViewer({ viewerId: userId, phase }, note));
-
-    this.broadcaster.sendTo(ws, {
-      type: "snapshot",
-      roomName: getRoomName(this.sql),
-      entryLocked: isEntryLocked(this.sql),
-      stepMinutes: getStepMinutes(this.sql),
-      ideaMapSettings: getIdeaMapSettings(this.sql),
-      skippedSteps: getSkippedSteps(this.sql),
-      flowSteps: getFlowSteps(this.sql),
-      boardMode: getBoardMode(this.sql),
-      startPhase: getStartPhase(this.sql),
-      demo: readDemoRoom(this.sql, userId) ?? undefined,
-      boardFeatures: getBoardFeatures(this.sql),
-      noteStyle: getNoteStyle(this.sql),
-      strokes: phase.kind === "free" ? listBoardStrokes(this.sql) : undefined,
-      shapes: phase.kind === "free" ? listBoardShapes(this.sql) : undefined,
-      images: phase.kind === "free" ? listBoardImages(this.sql) : undefined,
-      branches:
-        phase.kind === "free" ? listBoardBranches(this.sql, userId) : undefined,
-      leftBranches:
-        phase.kind === "free" ? listLeftBranches(this.sql, userId) : undefined,
-      continuation: readContinuation(this.sql) ?? undefined,
-      ...prdCardForSnapshot(this.sql),
-      graphPositions: graphPositionsForSnapshot(this.sql),
-      outcomeItemPositions: outcomeItemPositionsForSnapshot(this.sql),
-      ...touchScreensForSnapshot(this.sql, this.broadcaster, userId),
-      recipeConsult: this.recipeConsult.state(),
-      // 下書きは本人の分だけ入れる。
-      stitchPrompt:
-        phase.kind === "free" ? this.stitchPrompt.state(userId) : undefined,
-      // 一区切りの案内を見たかは、本人の分だけ入れる。
-      outcomeBreakSeen: outcomeBreakSeenFor(this.sql, userId),
-      // 個人の付箋から作るインタビューなので、本人の分だけ入れる。
-      writingInterviews: this.writingInterviews.list(userId),
-      aiRequests:
-        phase.kind === "free" ? this.aiRequests.state(userId) : undefined,
-      cardRequests:
-        phase.kind === "free" && isContinuationRoom(this.sql)
-          ? this.aiRequests.cards.list(userId)
-          : undefined,
-      freePresentation:
-        phase.kind === "free" ? getFreePresentation(this.sql) : undefined,
-      // 途中の額は本人の分だけ。ほかの人の額と途中の合計は入れない（ADR 0049）。
-      // 結果は、フリーボードから決定へ進んだ後も見返せるよう、フェーズを問わず入れる。
-      freeInvestment: {
-        mine: myInvestments(this.sql, userId),
-        eligible: isInvestmentEligible(this.sql, userId),
-        result: getInvestmentResult(this.sql),
-      },
-      moveProtocolVersion: 1,
-      shareProtocolVersion: 1,
-      noteCreateProtocolVersion: 1,
-      ...moveRevisions(this.sql),
-      sharing: getSharingState(this.sql),
-      notes,
-      // フェーズ2では既存のフェーズ1グループも表示しない。
-      groups: listBoardGroups(this.sql, userId, phase),
-      members: listMembers(this.sql),
-      aiSeats: listAiSeats(this.sql),
-      phase,
-      phaseRevision: getPhaseRevision(this.sql),
-      ...(isAdditionalWriting(this.sql, phase)
-        ? { isAdditionalWriting: true }
-        : {}),
-      pendingPhaseTransition: getPendingPhaseTransition(this.sql),
-      rollbackTarget: getRollbackTarget(this.sql),
-      rollbackRevision: Number(
-        this.sql
-          .exec("SELECT rollback_revision FROM room_state WHERE id=1")
-          .one().rollback_revision,
-      ),
-      ideaMapSizeLevel: ideaMapState.sizeLevel,
-      ideaMapSizeInitialized: ideaMapState.initialized,
-      ideaMapDragging: ideaMapState.isDragging,
-      decision:
-        phase.kind === "step"
-          ? getDecision(this.sql, phase.phase)
-          : phase.kind === "free"
-            ? getDecision(this.sql, 3)
-            : null,
-      outcomePublished:
-        this.sql
-          .exec("SELECT outcome_published FROM room_state WHERE id = 1")
-          .one().outcome_published === 1,
-      carryovers:
-        phase.kind === "step" ? getCarryovers(this.sql, phase.phase) : [],
-      completedVoterIds:
-        phase.kind === "step" && isVotingStep(phase)
-          ? listCompletedVoterIds(this.sql, phase.phase)
-          : [],
-      progress: getProgressState(
-        this.sql,
-        this.broadcaster,
-        phase,
-        getPhaseRevision(this.sql),
-      ),
-      advanceNotice: getAdvanceNotice(this.sql),
-      timer: getTimerState(this.sql),
-      serverNow: Date.now(),
-    });
-    // 今の発表者。フリーボードは発表（ADR 0048）の今の番の人、それ以外は共有の発表者。
-    const sharing = getSharingState(this.sql);
-    const activePresenterId =
-      phase.kind === "free"
-        ? currentFreePresenterId(this.sql)
-        : sharing?.status === "active" &&
-            sharing.startsAt === null &&
-            sharing.currentIndex !== null
-          ? (sharing.order[sharing.currentIndex]?.userId ?? null)
-          : null;
-    if (activePresenterId) {
-      this.broadcaster.sendTo(ws, {
-        type: "presenter-follow:status",
-        presenterUserId: activePresenterId,
-        isFollowed: this.broadcaster.isPresenterFollowed(activePresenterId),
-      });
-    }
-    // フリーボードの発表では、入り直した聞く人へ今の視点を渡す（ADR 0048）。
-    const presenterView =
-      phase.kind === "free" && activePresenterId && activePresenterId !== userId
-        ? this.broadcaster.presenterViewOf(activePresenterId)
-        : null;
-    if (activePresenterId && presenterView)
-      this.broadcaster.sendTo(ws, {
-        type: "view:updated",
-        userId: activePresenterId,
-        view: presenterView,
-      });
   }
 }
