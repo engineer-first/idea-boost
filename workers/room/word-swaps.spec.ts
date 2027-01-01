@@ -278,6 +278,40 @@ describe("AI の答えを課題の文に当てはめる", () => {
     ]);
   });
 
+  it("入れ替える言葉の終わりの「の」「に」が文の助詞と重なるときは、1 つにする", () => {
+    expect(
+      toWordSwapParts("週末の部屋で、夜に本を読めない", {
+        slots: [
+          {
+            kind: "when",
+            word: "週末",
+            swaps: ["雨の日の", "連休", "落としもの"],
+          },
+          { kind: "what", word: "夜", swaps: ["早朝に", "食後", "移動中に"] },
+        ],
+      }),
+    ).toEqual([
+      { kind: "when", words: ["週末", "雨の日", "連休", "落としもの"] },
+      { text: "の部屋で、" },
+      { kind: "what", words: ["夜", "早朝", "食後", "移動中"] },
+      { text: "に本を読めない" },
+    ]);
+  });
+
+  it("「に」「の」が言葉の一部なら削らず、「子どもの」の助詞は外す", () => {
+    const swapped = (sentence: string, word: string, swaps: string[]) =>
+      toWordSwapParts(sentence, { slots: [{ kind: "what", word, swaps }] })[0];
+    expect(
+      swapped("えびに当たるのが怖い", "えび", ["かに", "うに", "生がき"]),
+    ).toEqual({ kind: "what", words: ["えび", "かに", "うに", "生がき"] });
+    expect(
+      swapped("学生の荷物が多い", "学生", ["子どもの", "旅行者の", "くだもの"]),
+    ).toEqual({
+      kind: "what",
+      words: ["学生", "子ども", "旅行者", "くだもの"],
+    });
+  });
+
   it("使える言葉が 1 つも無ければ失敗にする", () => {
     for (const slots of [
       [],
