@@ -570,6 +570,24 @@ describe("作成を押した後の開始待ち", () => {
     expect(screen.getByText("開始待ち")).toBeInTheDocument();
   });
 
+  it("置き場所を渡すと、作成の欄の外のその場所に出す", async () => {
+    render(
+      <>
+        <CreateRoomSection
+          currentUserId={USER}
+          opening={opening}
+          openingContainerId="opening-host"
+        />
+        <div id="opening-host" />
+      </>,
+    );
+    await click();
+    expect(document.getElementById("opening-host")).toHaveTextContent(
+      "開始待ち",
+    );
+    await waitFor(() => expect(m.push).toHaveBeenCalledOnce());
+  });
+
   it("作れなかったら開始待ちを消し、ホームでやり直せる", async () => {
     m.create.mockResolvedValue({ ok: false, outcome: "unknown", error: "x" });
     render(<CreateRoomSection currentUserId={USER} opening={opening} />);
@@ -610,8 +628,10 @@ it("移動が完了しない場合は保存済みの同じルームへ再試行�
     expect(result.current.pending).toBe(true);
     act(() => result.current.onSubmit("別のルーム"));
     expect(m.issue).toHaveBeenCalledOnce();
+    expect(result.current.opening).toBe(true);
     act(() => vi.advanceTimersByTime(15_000));
     expect(result.current.pending).toBe(false);
+    expect(result.current.opening).toBe(false);
     expect(result.current.message).toContain("もう一度");
     await act(async () => result.current.onSubmit(""));
     expect(m.create).toHaveBeenCalledOnce();

@@ -50,7 +50,7 @@ export type RoomCreationControls = {
   reauthentication?: RoomEntryOperation;
   onCancelReauthentication: () => void;
   pending: boolean;
-  /** 新しいルームを作って、その開始待ちへ移る間。前回の続きを開くときは含めない。 */
+  /** 新しいルームを作って、その開始待ちへ移る間。前回の続きを開くとき・失敗後のやり直しは含めない。 */
   opening: boolean;
   onSubmit: (name: string, start?: PendingRoomStart) => void;
   intentName?: string;

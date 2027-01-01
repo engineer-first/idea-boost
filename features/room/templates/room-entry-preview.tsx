@@ -36,8 +36,9 @@ export function RoomCreatingPreview({
       <RoomLobbyView
         creating
         phase={{ kind: "lobby" }}
-        // 作った本人 1 人で始まる。席の大きさを合わせるために 1 人分だけ渡す。
+        // 作った本人 1 人で始まる。移った後と席の数・大きさを合わせるため、1 人分と AI の空き席を渡す。
         members={[{ userId: currentUserId, name: "\u00a0", color: "yellow" }]}
+        onInviteAi={noop}
         currentUserId={currentUserId}
         inviteCode="000000"
         inviteUrl=""

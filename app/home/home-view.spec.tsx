@@ -1,5 +1,11 @@
 // ホーム template の単体テスト。
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -13,7 +19,12 @@ vi.mock("@/features/room-lifecycle/logic/room-creation-storage", () => ({
 }));
 
 // CreateRoomSection / JoinRoomSection の Server Actions は描画だけでは
-// 呼ばれないため、ここではモックせずそのまま import する。
+// 呼ばれないため、ここではモックせずそのまま import する。作成の受付だけは押して確かめる。
+const issue = vi.hoisted(() => vi.fn());
+vi.mock("@/features/room-lifecycle/logic/actions", async (original) => ({
+  ...(await original<object>()),
+  issueRoomCreation: issue,
+}));
 
 import { OUTCOME_NOTE_COLORS } from "@/features/room";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
@@ -53,6 +64,24 @@ describe("HomeView", () => {
     );
     expect(screen.getByRole("textbox", { name: "招待コード" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "参加する" })).toBeDisabled();
+  });
+
+  it("作成を押すとホームの上に開始待ちを重ね、作れなければホームへ戻す", async () => {
+    let fail = (_: unknown) => {};
+    issue.mockReturnValue(
+      new Promise((resolve) => {
+        fail = resolve;
+      }),
+    );
+    renderView();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "新しいルームを作成" }),
+    );
+    const preview = await screen.findByTestId("room-creating-preview");
+    // スクロールする枠の外に置き、ホームの位置に左右されない。
+    expect(screen.getByTestId("home-view")).not.toContainElement(preview);
+    await act(async () => fail({ ok: false }));
+    await waitFor(() => expect(preview).not.toBeInTheDocument());
   });
 
   it("招待された人の入口は、見出しの頭の言葉だけで分かり、説明文を出さない", () => {
