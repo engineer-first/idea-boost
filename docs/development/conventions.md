@@ -10,7 +10,7 @@
 | `features/` | ユーザーに見える機能単位のドメイン UI。公開境界は `index.ts` |
 | `components/ui/` | ドメインを知らない汎用部品。`components/schema-diagrams/`・`components/design-tokens/` は Storybook 専用 |
 | `contracts/` | クライアント・サーバー共通の zod 境界スキーマ。`*.fixture.ts` はテスト・stories 専用で、本番から import しない |
-| `workers/` | `api-worker.ts` が D1 / RoomDO への唯一の入口。`room/room-do.ts` は 1 ルーム = 1 DO の façade で、ドメインロジックは同じディレクトリのモジュールに分ける |
+| `workers/` | `api-worker.ts` が D1 / RoomDO への唯一の入口で、全員に効く確かめと振り分けだけを持つ。処理は `rooms-api.ts`（ルーム）・`account-api.ts`（本人）・`operator-api.ts`（運営）へ分ける。`room/room-do.ts` は 1 ルーム = 1 DO、`account/account-do.ts` は 1 人 = 1 DO の façade で、ドメインロジックは同じディレクトリのモジュールに分ける |
 | `lib/` | ドメイン非依存のインフラ。React コンポーネントとドメイン文言を置かない（文言は feature の notify） |
 
 依存方向は `app → features → components/ui・lib → contracts`。細則と許可エッジの正本は [ast-grep ルール](../../rules/ast-grep)（`npm run lint:boundaries`）。エッジを増やすときは循環がないことを確かめ、[feature-dependencies-one-way.yml](../../rules/ast-grep/feature-dependencies-one-way.yml) を更新する。

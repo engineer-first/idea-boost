@@ -45,7 +45,9 @@ UI / Server Actions / api-worker / RoomDOの境界を保つ。ブラウザにセ
 ## コード・設定から確認する
 
 - 配信とバインディング：[app設定](../../wrangler.jsonc)、[API設定](../../workers/wrangler.jsonc)、[API転送](../../workers/app-worker.ts)
-- ルームの入口：[RoomDO](../../workers/room/room-do.ts)、[操作を受けるかの決まり](../../workers/room/message-rules.ts)、[進行](../../workers/room/phase.ts)、[可視性](../../workers/visibility.ts)
+- ルームの入口：[RoomDO](../../workers/room/room-do.ts)、[操作を受けるかの決まり](../../workers/room/message-rules.ts)、[進行](../../workers/room/phase.ts)（[進めてよいか](../../workers/room/advance-conditions.ts)・[移行の確定](../../workers/room/advance-commit.ts)）、[付箋を動かす](../../workers/room/move-operations.ts)、[1 人へ届ける今の状態](../../workers/room/room-snapshot.ts)、[可視性](../../workers/visibility.ts)
+- API の入口：[確かめと振り分け](../../workers/api-worker.ts)、[ルーム](../../workers/rooms-api.ts)、[本人](../../workers/account-api.ts)、[運営](../../workers/operator-api.ts)
+- 参加：[AccountDO](../../workers/account/account-do.ts)、[入る・移る手順](../../workers/account/participation-move.ts)、[参加の索引](../../workers/account/participation-index.ts)
 - 保存と投影：[成果保全](../../workers/room/shared-outcome-storage.ts)、[進行記録](../../workers/room/progress-history.ts)、[完了ルーム](../../workers/room/completed-rooms.ts)
 - スキーマ：[D1 migrations](../../workers/migrations/)、[RoomDO migrations](../../workers/room-do-migrations/)。現在の図はStorybookの`Schema/*`を生成して確認する
 - 依存：Storybookの`Dependencies/*`。手書きの変動するfeature一覧を正本にしない
