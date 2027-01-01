@@ -101,28 +101,30 @@ it.each([
   },
 );
 
-it("文言に無い文字の Noto は FullNotoFont で読み、公開ページを初めて開いた人には load の後に読む", async () => {
-  documentLang.value = "ja";
-  const { default: RootLayout } = await import("./layout");
-  const tree = await RootLayout({ children: <main>本文</main> });
-  const markup = renderToStaticMarkup(tree);
-  expect(fullNoto.afterLoad).toEqual([true]);
-  expect(markup).not.toContain("Zen");
-  expect(fonts.zen).not.toHaveBeenCalled();
-});
+it.each([
+  ["公開ページ", "ja"],
+  ["ログインや招待の画面", null],
+])(
+  "ログインしていない人の%sでは、文言に無い文字の Noto を load の後に読む",
+  async (_name, lang) => {
+    documentLang.value = lang;
+    const { default: RootLayout } = await import("./layout");
+    const tree = await RootLayout({ children: <main>本文</main> });
+    const markup = renderToStaticMarkup(tree);
+    expect(fullNoto.afterLoad).toEqual([true]);
+    expect(markup).not.toContain("Zen");
+    expect(fonts.zen).not.toHaveBeenCalled();
+  },
+);
 
 it.each([
-  ["公開ページでない画面", null, null],
-  [
-    "ログインした人の公開ページ",
-    "ja",
-    { sub: "user-1", kind: "account" as const },
-  ],
+  ["アプリの画面", null],
+  ["公開ページ", "ja"],
 ])(
-  "%sでは、文言に無い文字の Noto を最初から読む",
-  async (_name, lang, user) => {
+  "ログインした人の%sでは、文言に無い文字の Noto を最初から読む",
+  async (_name, lang) => {
     documentLang.value = lang;
-    currentUser.value = user;
+    currentUser.value = { sub: "user-1", kind: "account" };
     const { default: RootLayout } = await import("./layout");
     renderToStaticMarkup(await RootLayout({ children: <main>本文</main> }));
     expect(fullNoto.afterLoad).toEqual([false]);
@@ -164,7 +166,7 @@ it("公開ページを未ログインで開くと、Noto は読み込みが終�
   expect(script).toContain("load");
 });
 
-it("公開ページでない画面は、最初から Noto を使う", async () => {
+it("公開ページでない画面は、最初から文言用の Noto を使う", async () => {
   const { default: RootLayout } = await import("./layout");
   const markup = renderToStaticMarkup(
     await RootLayout({ children: <main>本文</main> }),

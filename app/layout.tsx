@@ -84,7 +84,7 @@ export default async function RootLayout({
           <script>{FONTS_AFTER_LOAD_SCRIPT}</script>
           {/* JavaScript が動かない端末では、最初から Noto を使う。 */}
           <noscript>
-            <style>{`:root.${FONTS_DEFERRED_CLASS}{--font-body:var(--font-noto-sans-jp-site),var(--font-noto-sans-jp,ui-sans-serif,system-ui,sans-serif)}`}</style>
+            <style>{`:root.${FONTS_DEFERRED_CLASS}{--font-body:var(--font-noto-sans-jp-site),var(--font-noto-sans-jp,"IB Noto Sans JP Fallback",ui-sans-serif,system-ui,sans-serif)}`}</style>
           </noscript>
         </head>
       ) : null}
@@ -114,7 +114,9 @@ export default async function RootLayout({
               </div>
             )}
             <Toaster />
-            <FullNotoFont afterLoad={publicPage} />
+            {/* @font-face だけで約 100 KB あり、最初の表示を止める CSS になる。まだ端末に残っていない人が多い、
+                ログイン前の画面（公開ページ・ログイン・招待）では load の後に読む。 */}
+            <FullNotoFont afterLoad={!user} />
           </AppMessages>
         </NextIntlClientProvider>
       </body>

@@ -1,5 +1,5 @@
 // 文言に無い文字（付箋の本文など）を描く Google Fonts の Noto Sans JP は、文字ごとの @font-face が
-// 約 100 KB あり、最初の表示を止める CSS になる。公開ページを初めて開いた人には load の後に読む。
+// 約 100 KB あり、最初の表示を止める CSS になる。ログインしていない人には load の後に読む。
 import { act, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -64,5 +64,20 @@ it("文言用の Noto を一度読み終えた人には、load を待たずに�
   });
   localStorage.setItem(FONTS_READY_STORAGE_KEY, "1");
   render(<FullNotoFont afterLoad />);
+  expect(fontVariable()).toContain("--font-noto-sans-jp");
+});
+
+it("load の前にログインして afterLoad でなくなったら、load を待たずに読む", () => {
+  Object.defineProperty(document, "readyState", {
+    configurable: true,
+    get: () => "interactive",
+  });
+  const { rerender } = render(<FullNotoFont afterLoad />);
+  expect(fontVariable()).toBeUndefined();
+  rerender(<FullNotoFont afterLoad={false} />);
+  expect(fontVariable()).toContain("--font-noto-sans-jp");
+
+  // 読み直さずにログアウトしても、読んだフォントを外さない。
+  rerender(<FullNotoFont afterLoad />);
   expect(fontVariable()).toContain("--font-noto-sans-jp");
 });
