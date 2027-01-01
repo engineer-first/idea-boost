@@ -311,6 +311,27 @@ describe("成果から PRD を組み立てるグラフ", () => {
       room.socket.ws.close();
     });
 
+    it("直した文に半分だけの文字が混じっても、同じ文の送り直しを、ほかの人の直しと取り違えない", async () => {
+      const room = await complete();
+      const card = await create(room.roomId, { instruction: "画面を 3 つ" });
+      await answer(room.roomId, card.id, "AI の回答");
+      const edit = () =>
+        request(room.roomId, host, {
+          action: "edit",
+          cardId: card.id,
+          body: "予約の画面\ud83d",
+          seenEditedAt: null,
+        });
+      expect((await edit()).status).toBe(200);
+      const again = await edit();
+      expect(again.status).toBe(200);
+      const graph = (await again.json()) as GraphResponse;
+      expect(
+        graph.cards.find((item) => item.id === card.id)?.answer?.edited,
+      ).toBe("予約の画面\ufffd");
+      room.socket.ws.close();
+    });
+
     it("画面が書かせる長さ（2 万字）まで直せる", async () => {
       const room = await complete();
       const card = await create(room.roomId, { instruction: "長い回答" });
