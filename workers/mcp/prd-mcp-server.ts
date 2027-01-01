@@ -17,7 +17,11 @@ import type { ApiWorkerEnv } from "../api-worker";
 import { listCompletedRooms } from "../completed-rooms-api";
 import { namedDurableObject } from "../lib/durable-object-location";
 import { isCreationPublished } from "../lib/room-creation";
-import { answerMyRequest, waitForMyRequests } from "./ai-request-tools";
+import {
+  answerMyRequest,
+  type ConnectionState,
+  waitForMyRequests,
+} from "./ai-request-tools";
 import { answerCard, CARD_NOT_FOUND, cardContextFor } from "./card-answer";
 import { ROOM_INSTRUCTIONS, ROOM_TOOLS, runRoomTool } from "./room-mcp-tools";
 
@@ -287,13 +291,15 @@ function rpcError(
 /**
  * トークンを確かめた後の MCP の呼び出し。userId は本人が許可したときのアカウント。
  * connectedAt はその許可をした時刻（記録の無い古い許可は null）。
+ * connection は、長く待つ道具が、待つ間もその許可を使ってよいかを確かめ直す。
  */
 export async function handlePrdMcp(
   request: Request,
   env: ApiWorkerEnv,
   userId: string,
-  waitUntil: (promise: Promise<unknown>) => void = () => {},
-  connectedAt: number | null = null,
+  waitUntil: (promise: Promise<unknown>) => void,
+  connectedAt: number | null,
+  connection: () => Promise<ConnectionState>,
 ): Promise<Response> {
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
@@ -353,6 +359,7 @@ export async function handlePrdMcp(
           call.data.arguments,
           call.data._meta?.progressToken,
           waitUntil,
+          connection,
         );
       const result = await runTool(
         env,

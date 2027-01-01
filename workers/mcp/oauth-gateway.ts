@@ -23,6 +23,7 @@ import { findUserIdentityById } from "../lib/db";
 import { namedDurableObject } from "../lib/durable-object-location";
 import { getSessionFromRequest } from "../lib/session";
 import { accountStub } from "../room-participation-api";
+import type { ConnectionState } from "./ai-request-tools";
 import { handlePrdMcp } from "./prd-mcp-server";
 
 /**
@@ -69,19 +70,16 @@ function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
         const props = PropsSchema.safeParse(
           (ctx as ExecutionContext & { props?: unknown }).props,
         );
+        if (!props.success) return new Response(null, { status: 401 });
+        const { userId, connectedAt = null } = props.data;
         // 許可した後に退会した・許可ドメインから外れたアカウントのトークンは使わせない。
-        if (
-          !props.success ||
-          !(await isAllowedAccount(handlerEnv, props.data.userId))
-        )
-          return new Response(null, { status: 401 });
         // 外した後は、消し切れずに残った許可のトークンも使わせない（revokeMcpGrants は KV の一覧に
         // 載った分しか消せない）。確かめられなければ通さず、やり直してもらう。
-        const connection = await connectionState(
-          handlerEnv,
-          props.data.userId,
-          props.data.connectedAt ?? null,
-        );
+        const currentState = async (): Promise<ConnectionState> =>
+          (await isAllowedAccount(handlerEnv, userId))
+            ? connectionState(handlerEnv, userId, connectedAt)
+            : "disconnected";
+        const connection = await currentState();
         if (connection === "disconnected")
           return new Response(null, { status: 401 });
         if (connection === "unknown")
@@ -89,9 +87,10 @@ function options(env: ApiWorkerEnv): OAuthProviderOptions<ApiWorkerEnv> {
         return handlePrdMcp(
           request,
           handlerEnv,
-          props.data.userId,
+          userId,
           (promise) => ctx.waitUntil(promise),
-          props.data.connectedAt ?? null,
+          connectedAt,
+          () => currentState().catch(() => "unknown"),
         );
       },
     },
@@ -327,7 +326,7 @@ async function connectionState(
   env: ApiWorkerEnv,
   userId: string,
   connectedAt: number | null,
-): Promise<"connected" | "disconnected" | "unknown"> {
+): Promise<ConnectionState> {
   try {
     return (await accountStub(env, userId).aiConnectionAllowed(connectedAt))
       ? "connected"
