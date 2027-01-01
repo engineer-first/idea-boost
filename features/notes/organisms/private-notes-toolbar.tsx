@@ -488,11 +488,13 @@ export function PrivateNotesToolbar({
       pendingComposerCreationRef.current = {
         operationId,
         content,
-        knownNoteIds: new Set(notes.map((note) => note.id)),
+        knownNoteIds: new Set(
+          (composerOwnNotes ?? notes).map((note) => note.id),
+        ),
       };
       return true;
     },
-    [notes, onAdd],
+    [composerOwnNotes, notes, onAdd],
   );
   const pendingCreationFocusRef = useRef<{
     operationId: string;

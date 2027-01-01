@@ -2296,16 +2296,19 @@ describe("書きかけの文を再読み込みの後に戻す", () => {
     expect(sessionStorage.length).toBe(0);
   });
 
-  it("同じ本文の付箋が前からあっても、送っている途中の文を捨てない", () => {
-    const notes = [
-      buildNote({ id: "old", visibility: "private", content: "同じ文" }),
-    ];
-    render(<PrivateNotesToolbar {...base} notes={notes} />);
-    write("同じ文");
-    fireEvent.keyDown(composer(), { key: "Enter" });
-    reload({ notes });
-    expect(composer()).toHaveValue("同じ文");
-  });
+  it.each(["notes", "composerOwnNotes"])(
+    "同じ本文の付箋が前からあっても、送っている途中の文を捨てない（%s）",
+    (prop) => {
+      const existing = {
+        [prop]: [buildNote({ id: "old", content: "同じ文" })],
+      };
+      render(<PrivateNotesToolbar {...base} {...existing} />);
+      write("同じ文");
+      fireEvent.keyDown(composer(), { key: "Enter" });
+      reload(existing);
+      expect(composer()).toHaveValue("同じ文");
+    },
+  );
 
   it("送った文が共有済みの付箋になっていれば、二重に戻さない", () => {
     render(<PrivateNotesToolbar {...base} />);
