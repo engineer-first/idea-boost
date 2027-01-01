@@ -70,8 +70,8 @@ export type ContinuationOutcome = {
   outcome: RoomOutcome | null;
   /** 元の成果の次の一歩。保存・共有の文に入れる。 */
   steps: readonly NextStep[];
-  /** 盤面で開いた次の一歩の欄が読んだ・保存した一歩に置き換える。 */
-  replaceSteps: (steps: readonly NextStep[]) => void;
+  /** 盤面で開いた次の一歩の欄が読んだ・保存した一歩に置き換える。出している版より古ければ何もしない。 */
+  replaceSteps: (steps: readonly NextStep[], revision: number) => void;
 };
 
 const NO_STEPS: readonly NextStep[] = [];
@@ -124,10 +124,9 @@ export function useContinuationOutcome({
     steps: boolean;
   } | null>(null);
 
-  // 中身が入れ替わった回数。その前に始めた読み直しの古い結果は使わない。
-  const stepsChanges = useRef(0);
-  // 読んで出している版。同じ版なら中身も同じなので、読み直すたびに盤面を描き直さない。
-  const shownRevision = useRef<number | null>(null);
+  // 出している版。返事は頼んだ順に届くとは限らないので、これより新しい版だけを出す。
+  // 同じ版なら中身も同じなので、読み直すたびに盤面を描き直さない。
+  const shownRevision = useRef(-1);
 
   useEffect(() => {
     if (!originRoomId) return;
@@ -160,9 +159,8 @@ export function useContinuationOutcome({
         if (!request.signal.aborted) finish("room");
       }
     })();
-    shownRevision.current = null;
+    shownRevision.current = -1;
     async function loadSteps() {
-      const startedAt = stepsChanges.current;
       try {
         const response = await fetch(`${base}/follow-through`, {
           cache: "no-store",
@@ -170,14 +168,9 @@ export function useContinuationOutcome({
         });
         if (!response.ok) return;
         const data = FollowThroughResponseSchema.parse(await response.json());
-        if (
-          request.signal.aborted ||
-          stepsChanges.current !== startedAt ||
-          data.revision === shownRevision.current
-        )
+        if (request.signal.aborted || data.revision <= shownRevision.current)
           return;
         shownRevision.current = data.revision;
-        stepsChanges.current += 1;
         setSteps({ id, steps: data.plan.steps });
       } catch {
         // 読めなければ札を出さない（出ている札はそのままにする）。
@@ -197,10 +190,9 @@ export function useContinuationOutcome({
   }, [originRoomId]);
 
   const replaceSteps = useCallback(
-    (next: readonly NextStep[]) => {
-      if (!originRoomId) return;
-      stepsChanges.current += 1;
-      shownRevision.current = null;
+    (next: readonly NextStep[], revision: number) => {
+      if (!originRoomId || revision <= shownRevision.current) return;
+      shownRevision.current = revision;
       setSteps({ id: originRoomId, steps: next });
     },
     [originRoomId],

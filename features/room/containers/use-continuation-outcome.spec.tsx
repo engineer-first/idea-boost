@@ -37,7 +37,13 @@ function Texts(props: ContinuationOutcomeOptions) {
   return <pre data-testid="texts">{JSON.stringify(outcome.texts)}</pre>;
 }
 
-function Replaceable({ steps }: { steps: readonly NextStep[] }) {
+function Replaceable({
+  steps,
+  revision,
+}: {
+  steps: readonly NextStep[];
+  revision: number;
+}) {
   const outcome = useContinuationOutcome({
     originRoomId: origin,
     continuation,
@@ -48,7 +54,10 @@ function Replaceable({ steps }: { steps: readonly NextStep[] }) {
   return (
     <>
       {outcome.layer}
-      <button type="button" onClick={() => outcome.replaceSteps(steps)}>
+      <button
+        type="button"
+        onClick={() => outcome.replaceSteps(steps, revision)}
+      >
         保存した
       </button>
     </>
@@ -298,7 +307,10 @@ describe("ほかの人が保存した次に試すこと", () => {
       plan: { ...response.plan, steps: [{ ...step, action }] },
     };
   };
-  function open(first: ReturnType<typeof followThroughResponseFixture>) {
+  function open(
+    first: ReturnType<typeof followThroughResponseFixture>,
+    savedRevision = 2,
+  ) {
     vi.useFakeTimers();
     const answer = { followThrough: first };
     vi.stubGlobal(
@@ -311,7 +323,12 @@ describe("ほかの人が保存した次に試すこと", () => {
         ),
       ),
     );
-    render(<Replaceable steps={plan(0, "自分が直した一歩").plan.steps} />);
+    render(
+      <Replaceable
+        steps={plan(savedRevision, "自分が直した一歩").plan.steps}
+        revision={savedRevision}
+      />,
+    );
     return { answer };
   }
   const wait = (ms: number) =>
@@ -362,5 +379,33 @@ describe("ほかの人が保存した次に試すこと", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存した" }));
     await act(async () => finish(Response.json(plan(1, "5 人に聞く"))));
     expect(card()).toHaveTextContent("自分が直した一歩");
+  });
+
+  it("盤面にもう出ている新しい中身を、後から届いた古い版の返事で戻さない", async () => {
+    open(plan(3, "ほかの人が直した一歩"), 2);
+    await wait(0);
+    fireEvent.click(screen.getByRole("button", { name: "保存した" }));
+    expect(card()).toHaveTextContent("ほかの人が直した一歩");
+  });
+
+  it("保存した後に届いた読み直しが新しい版なら、待たずに出す", async () => {
+    open(plan(1, "5 人に聞く"), 2);
+    await wait(0);
+    let finish: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    );
+    await wait(5_000);
+    fireEvent.click(screen.getByRole("button", { name: "保存した" }));
+    await act(async () =>
+      finish(Response.json(plan(3, "ほかの人が直した一歩"))),
+    );
+    expect(card()).toHaveTextContent("ほかの人が直した一歩");
   });
 });
