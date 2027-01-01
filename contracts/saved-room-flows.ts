@@ -34,9 +34,11 @@ export type SavedRoomFlowsResponse = z.infer<
   typeof SavedRoomFlowsResponseSchema
 >;
 
-// 持ち主と ID はサーバーが決める。送るのは名前と設定一式、操作した本人の確認だけ。
+// 持ち主と流れの ID はサーバーが決める。送るのは名前と設定一式、操作した本人の確認、操作の見分けだけ。
 export const SaveRoomFlowInputSchema = z.strictObject({
   expectedPrincipal: z.guid(),
+  /** 応答を失って押し直した操作を、同じ操作と見分ける値。公開の前から開いていた画面は送らない。 */
+  operationId: z.guid().optional(),
   name: SavedRoomFlowNameSchema,
   setup: RoomSetupSchema,
 });

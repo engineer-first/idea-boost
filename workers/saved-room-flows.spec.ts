@@ -161,6 +161,56 @@ describe("残した流れ", () => {
     expect(await list(a)).toHaveLength(SAVED_ROOM_FLOWS_LIMIT);
   });
 
+  it("応答を失って押し直しても、同じ操作は 1 つだけ残す", async () => {
+    const a = someone();
+    const b = someone();
+    const operationId = crypto.randomUUID();
+    const press = (user: TestUser, name = "定例") =>
+      call("/api/me/room-flows", user, "POST", {
+        expectedPrincipal: user.sub,
+        operationId,
+        name,
+        setup: QUICK,
+      });
+    const first = await press(a);
+    expect(first.status).toBe(201);
+    const again = await press(a);
+    expect(again.status).toBe(201);
+    // 押し直しにも、最初に残した流れをそのまま返す。
+    expect(await again.json()).toEqual(await first.json());
+    expect(await list(a)).toHaveLength(1);
+    // 名前を変えて押し直したら、別の流れとして残す。
+    expect((await press(a, "振り返り")).status).toBe(201);
+    expect((await list(a)).map((flow) => flow.name).sort()).toEqual(
+      ["定例", "振り返り"].sort(),
+    );
+    // ほかの人が同じ値を送っても、その人の流れとして残り、元の人の流れは見えない。
+    const other = (await (await press(b)).json()) as { flow: { id: string } };
+    expect((await list(b)).map((flow) => flow.id)).toEqual([other.flow.id]);
+    expect((await list(a)).some((flow) => flow.id === other.flow.id)).toBe(
+      false,
+    );
+  });
+
+  it("上限の最後の 1 件も、押し直しを断らずに残した流れを返す", async () => {
+    const a = someone();
+    for (let index = 1; index < SAVED_ROOM_FLOWS_LIMIT; index += 1)
+      expect((await save(a, `流れ${index}`)).status).toBe(201);
+    const input = {
+      expectedPrincipal: a.sub,
+      operationId: crypto.randomUUID(),
+      name: "最後",
+      setup: QUICK,
+    };
+    for (let press = 0; press < 2; press += 1)
+      expect((await call("/api/me/room-flows", a, "POST", input)).status).toBe(
+        201,
+      );
+    expect(await list(a)).toHaveLength(SAVED_ROOM_FLOWS_LIMIT);
+    // 別の操作は、これまでどおり上限で断る。
+    expect((await save(a, "多すぎる")).status).toBe(409);
+  });
+
   it("今の形で読めない設定は一覧から外す", async () => {
     const a = someone();
     expect((await save(a, "定例")).status).toBe(201);
