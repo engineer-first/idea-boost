@@ -11,6 +11,7 @@ import {
   type TouchScreenState,
   type TouchWriting,
   touchOpBlocked,
+  touchTextKeys,
 } from "@/contracts/touch-screen-ops";
 
 export type TouchEdit = {
@@ -54,6 +55,10 @@ export type TouchBoardState = {
   drafts: readonly TouchDraft[];
   /** もう「元に戻す」に入れた、自分の AI の直しの依頼。 */
   aiEdits: ReadonlySet<string>;
+  /** この画面から送った操作。届いた直しが自分の物かを見分ける。 */
+  sentIds: ReadonlySet<string>;
+  /** ほかの人が最後に書いた文。鍵は `<カード>:<文の鍵>`。元に戻すときに、消さないために使う。 */
+  othersTexts: ReadonlyMap<string, string>;
 };
 export const EMPTY_TOUCH_BOARD: TouchBoardState = {
   screens: [],
@@ -62,6 +67,8 @@ export const EMPTY_TOUCH_BOARD: TouchBoardState = {
   undo: [],
   drafts: [],
   aiEdits: new Set(),
+  sentIds: new Set(),
+  othersTexts: new Map(),
 };
 /** 自分の AI の直しも、自分の操作と同じように元に戻せるようにする。 */
 function rememberAiEdits(
@@ -142,6 +149,55 @@ export function shownTouchText(
   return pages ? readTouchText(pages, key) : null;
 }
 
+/** 送って返事の無い、自分の文か。 */
+function isOwnText(
+  state: TouchBoardState,
+  cardId: string,
+  key: string,
+  text: string,
+): boolean {
+  return (
+    shownTouchText(state, cardId, key) === text ||
+    state.pending.some(
+      (edit) =>
+        edit.cardId === cardId &&
+        edit.ops.some(
+          (op) => op.op === "set" && op.key === key && op.text === text,
+        ),
+    ) ||
+    state.drafts.some(
+      (draft) =>
+        draft.cardId === cardId &&
+        draft.key === key &&
+        draft.sent.some((item) => item.text === text),
+    )
+  );
+}
+
+/** 届いた画面で変わった文のうち、自分が送った物でない文を覚える。 */
+function rememberOthersTexts(
+  state: TouchBoardState,
+  screens: readonly TouchScreenState[],
+): TouchBoardState["othersTexts"] {
+  const found = screens.flatMap(({ cardId, pages }) => {
+    const known = state.screens.find((item) => item.cardId === cardId);
+    if (!known) return [];
+    return pages
+      .flatMap((page) => page.parts.flatMap(touchTextKeys))
+      .flatMap((key): [string, string][] => {
+        const text = readTouchText(pages, key);
+        return text &&
+          text !== readTouchText(known.pages, key) &&
+          !isOwnText(state, cardId, key, text)
+          ? [[`${cardId}:${key}`, text]]
+          : [];
+      });
+  });
+  return found.length > 0
+    ? new Map([...state.othersTexts, ...found])
+    : state.othersTexts;
+}
+
 export function receiveTouchMessage(
   state: TouchBoardState,
   message: ServerMessage,
@@ -152,6 +208,7 @@ export function receiveTouchMessage(
       return rememberAiEdits(
         {
           ...state,
+          othersTexts: rememberOthersTexts(state, message.touchScreens ?? []),
           screens: message.touchScreens ?? [],
           writings: message.touchWritings ?? [],
           pending: [],
@@ -182,8 +239,13 @@ export function receiveTouchMessage(
     case "touch-screen:updated": {
       const { screen, operationId } = message;
       const known = state.screens.find((item) => item.cardId === screen.cardId);
+      const mine = !!operationId && state.sentIds.has(operationId);
       return {
         ...state,
+        othersTexts:
+          mine || (known && known.revision >= screen.revision)
+            ? state.othersTexts
+            : rememberOthersTexts(state, [screen]),
         screens: !known
           ? [...state.screens, screen]
           : known.revision >= screen.revision
@@ -273,6 +335,7 @@ export function addTouchEdit(
 ): TouchBoardState {
   return {
     ...state,
+    sentIds: new Set(state.sentIds).add(edit.operationId),
     pending: [...state.pending, edit],
     undo: undo
       ? rememberTouchUndo(state, { ...edit, ops: undo }).undo
@@ -301,6 +364,26 @@ function applicableOps(pages: readonly TouchPage[], ops: readonly TouchOp[]) {
   });
 }
 
+/** 足した物を消して戻すと、中にあるほかの人の書いた文まで消えるか。 */
+function erasesOthersText(
+  state: TouchBoardState,
+  { cardId, ops }: TouchEdit,
+): boolean {
+  const pages = touchPagesOf({ ...state, drafts: [] }, cardId) ?? [];
+  const parts = pages.flatMap((page) => page.parts);
+  return ops.some((op) => {
+    if (op.op !== "remove" && op.op !== "remove-item") return false;
+    return parts.flatMap(touchTextKeys).some((key) => {
+      const text = state.othersTexts.get(`${cardId}:${key}`);
+      return (
+        text !== undefined &&
+        touchOpBlocked(op, [key]) &&
+        readTouchText(pages, key) === text
+      );
+    });
+  });
+}
+
 /**
  * 次に元に戻す操作。ほかの人がその後に直した・消した物は戻せないので飛ばす。
  * ほかの人が書いている物は、書き終えるまで戻さない（null）。
@@ -319,7 +402,7 @@ export function nextTouchUndo(
     rest = rest.filter((item) => item !== entry);
     const ops = entry.partial
       ? applicableOps(pages, entry.ops)
-      : applyTouchOps(pages, entry.ops)
+      : applyTouchOps(pages, entry.ops) && !erasesOthersText(state, entry)
         ? entry.ops
         : [];
     if (ops.length === 0) continue;
