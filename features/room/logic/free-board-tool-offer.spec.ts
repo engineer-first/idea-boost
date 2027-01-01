@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FREE_BOARD_OFFER_SETTLE_MS,
   FREE_BOARD_TIMER_OFFER_IDLE_MS,
+  FREE_BOARD_VOTE_OFFER_NOTES,
   type FreeBoardToolOfferInput,
   nextFreeBoardToolOffer,
   useFreeBoardToolOffer,
@@ -52,7 +53,10 @@ describe("nextFreeBoardToolOffer", () => {
 
 describe("useFreeBoardToolOffer", () => {
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = "";
+  });
 
   const props = {
     active: true,
@@ -102,5 +106,33 @@ describe("useFreeBoardToolOffer", () => {
     act(() => vi.advanceTimersByTime(1_000));
     act(() => vi.advanceTimersByTime(FREE_BOARD_OFFER_SETTLE_MS));
     expect(result.current.offer).toBe("timer");
+  });
+
+  it("タイマーと投票は、押すたびに新しい合図を出して右上の欄を開き、差し出すのをやめる", () => {
+    const { result } = renderHook(
+      (input: typeof props) => useFreeBoardToolOffer(input),
+      { initialProps: { ...props, noteCount: FREE_BOARD_VOTE_OFFER_NOTES } },
+    );
+    act(() => vi.advanceTimersByTime(FREE_BOARD_OFFER_SETTLE_MS));
+    expect(result.current.offer).toBe("vote");
+    expect(result.current.request).toBeNull();
+
+    act(() => result.current.take("vote"));
+    expect(result.current.offer).toBeNull();
+    expect(result.current.request).toEqual({ tool: "vote", key: 1 });
+    act(() => result.current.take("timer"));
+    expect(result.current.request).toEqual({ tool: "timer", key: 2 });
+  });
+
+  it("「書く」は右上の欄を開かず、書く欄にフォーカスを入れる", () => {
+    document.body.innerHTML =
+      '<div data-testid="free-board-composer"><textarea></textarea></div>';
+    const { result } = renderHook(
+      (input: typeof props) => useFreeBoardToolOffer(input),
+      { initialProps: props },
+    );
+    act(() => result.current.take("write"));
+    expect(document.activeElement).toBe(document.querySelector("textarea"));
+    expect(result.current.request).toBeNull();
   });
 });

@@ -12,6 +12,11 @@ export const FREE_BOARD_TIMER_OFFER_IDLE_MS = 120_000;
 /** 盤面の様子がこれだけ変わらなかったら差し出す。読み込み直後や書いている途中にちらつかせない。 */
 export const FREE_BOARD_OFFER_SETTLE_MS = 2_000;
 
+type FreeBoardToolRequest = {
+  tool: Exclude<FreeBoardToolOffer, "write">;
+  key: number;
+};
+
 export type FreeBoardToolOfferInput = {
   /** つながっていて、差し出してよい画面か。 */
   active: boolean;
@@ -54,6 +59,10 @@ export function useFreeBoardToolOffer({
   offer: FreeBoardToolOffer | null;
   /** 閉じる・押したとき。同じ道具はもう差し出さない。 */
   close: () => void;
+  /** 差し出した道具を開く。「書く」は書く欄にフォーカスを入れる。 */
+  take: (offer: FreeBoardToolOffer) => void;
+  /** 右上の欄で開く道具。押すたびに key が変わる。 */
+  request: FreeBoardToolRequest | null;
 } {
   const [offered, setOffered] = useState<ReadonlySet<FreeBoardToolOffer>>(
     () => new Set(),
@@ -119,5 +128,20 @@ export function useFreeBoardToolOffer({
     });
   }, []);
 
-  return { offer: shown, close };
+  const [request, setRequest] = useState<FreeBoardToolRequest | null>(null);
+  const take = (offer: FreeBoardToolOffer) => {
+    close();
+    if (offer === "write") {
+      // 書く欄は盤面の下の部品の中にあるので、画面から探して書き始められるようにする。
+      document
+        .querySelector<HTMLTextAreaElement>(
+          '[data-testid="free-board-composer"] textarea',
+        )
+        ?.focus();
+      return;
+    }
+    setRequest((current) => ({ tool: offer, key: (current?.key ?? 0) + 1 }));
+  };
+
+  return { offer: shown, close, take, request };
 }

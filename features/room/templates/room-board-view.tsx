@@ -26,7 +26,6 @@ import type { RoomContinuation } from "@/contracts/canvas-continuation";
 import { feedbackTargetOf } from "@/contracts/feedback";
 import {
   boardFlowStepsOf,
-  defaultStepKeyOf,
   type FlowSteps,
   isGroupingLockedStep,
   readFlowSteps,
@@ -44,7 +43,6 @@ import {
   isPhaseStep,
   isResultStep,
   isSharingStep,
-  isVotingStep,
   type RoomPhase,
 } from "@/contracts/phase";
 import type {
@@ -77,21 +75,16 @@ import {
 import { HmwHintCharacter, useHmwHintNudge } from "@/features/hmw";
 import type { MovePreviewStore, Note } from "@/features/notes";
 import { NOTE_COLOR_STYLES } from "@/features/room-members";
-import {
-  advanceNoticeStopOf,
-  isBoardAdvanceBlocked,
-} from "../logic/advance-notice";
+import { isBoardAdvanceBlocked } from "../logic/advance-notice";
 import { boardCompletionOf } from "../logic/board-completion";
 import { getBoardFitInsets } from "../logic/board-fit-insets";
 import { getBoardPermissions } from "../logic/board-permissions";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
+import { decidedOutcomeOf } from "../logic/decided-outcome";
 import type { BranchToolAction } from "../logic/free-board-branches";
 import { FreeBoardRoomContext } from "../logic/free-board-room-context";
-import {
-  type FreeBoardToolOffer,
-  useFreeBoardToolOffer,
-} from "../logic/free-board-tool-offer";
+import { useFreeBoardToolOffer } from "../logic/free-board-tool-offer";
 import { localizeIdeaMapSettings } from "../logic/idea-map-axis";
 import {
   getIdeaMapWorldLayout,
@@ -103,12 +96,12 @@ import type { RemoteCursorStore } from "../logic/remote-cursor-store";
 import type { Decision, Member } from "../logic/room-reducer";
 import { notesWorldBounds } from "../logic/screen-area";
 import { getSharingTimeUpRole } from "../logic/sharing-time-up-role";
-import { getStepGuideSlides } from "../logic/step-guide-copy";
 import {
   AUTO_GROUP_ENTRANCE_MS,
   useAutoGroupEntrance,
 } from "../logic/use-auto-group-entrance";
 import { useBoardActivity } from "../logic/use-board-activity";
+import { useBoardAlerts } from "../logic/use-board-alerts";
 import type { BoardFeatureControls } from "../logic/use-board-features";
 import type { BoardHelpControls } from "../logic/use-board-help";
 import { useBoardHudLayout } from "../logic/use-board-hud-layout";
@@ -127,7 +120,6 @@ import { useDecisionSmile } from "../logic/use-decision-smile";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import type { MemberRemovalControls } from "../logic/use-member-removal";
 import { useNoteLongPress } from "../logic/use-note-long-press";
-import { useOwnTurnAlert } from "../logic/use-own-turn-alert";
 import { usePhaseTransition } from "../logic/use-phase-transition";
 import type { RoomBoardInteractions } from "../logic/use-room-board-interactions";
 import type { RoomDisplayNameControls } from "../logic/use-room-display-name";
@@ -135,13 +127,11 @@ import type { RoomEntryLockControls } from "../logic/use-room-entry-lock";
 import type { RoomNameControls } from "../logic/use-room-name";
 import { useRootPress } from "../logic/use-root-press";
 import { useSelectedNoteSheet } from "../logic/use-selected-note-sheet";
-import { useSharingGuideWait } from "../logic/use-sharing-guide-wait";
-import { useTimerAlert } from "../logic/use-timer-alert";
 import { useVoteStickers } from "../logic/use-vote-stickers";
 import { usePhoneBoard, useWideBoard } from "../logic/use-wide-board";
 import { useWritingAidDraft } from "../logic/use-writing-aid-draft";
 import { AdoptNoteControl } from "../molecules/adopt-note-control";
-import { AdvanceNoticeBand } from "../molecules/advance-notice-band";
+import { AdvanceNoticeOverlay } from "../molecules/advance-notice-overlay";
 import {
   AutoGroupButton,
   type AutoGroupButtonProps,
@@ -156,10 +146,7 @@ import {
   DemoNotesButton,
   type DemoNotesButtonProps,
 } from "../molecules/demo-notes-button";
-import type {
-  FreeBoardPresentationProps,
-  FreeBoardTool,
-} from "../molecules/free-board-session-control";
+import type { FreeBoardPresentationProps } from "../molecules/free-board-session-control";
 import {
   FreeBoardToolOfferActions,
   useFreeBoardToolOfferMessage,
@@ -1199,37 +1186,16 @@ export function RoomBoardView({
         phase.phase,
       ),
   });
-  const timerAlert = useTimerAlert({
+  const alerts = useBoardAlerts({
+    phase,
     timer,
-    serverOffsetMs: timerServerOffsetMs,
-    active:
-      !isDisconnected &&
-      (phase.kind === "step" || phase.kind === "free") &&
-      !outcomePublished,
-  });
-  // ステップガイドは全面を覆うので、開いている間は「あなたの番です！」を待たせ、閉じてから出す。
-  const [settledStepGuideKey, setSettledStepGuideKey] = useState<string | null>(
-    null,
-  );
-  const stepGuideKey = phase.kind === "step" ? defaultStepKeyOf(phase) : null;
-  const stepGuideSettled =
-    stepGuideKey !== null &&
-    (settledStepGuideKey === stepGuideKey ||
-      getStepGuideSlides(stepGuideKey).length === 0);
-  useSharingGuideWait({
-    sharing,
-    active: !isDisconnected && isSharingStep(phase) && !outcomePublished,
-    guideSettled: stepGuideSettled,
-    onChange: onSharingGuide,
-  });
-  const ownTurnAlert = useOwnTurnAlert({
+    timerServerOffsetMs,
     sharing,
     currentUserId,
-    active:
-      !isDisconnected &&
-      isSharingStep(phase) &&
-      !outcomePublished &&
-      stepGuideSettled,
+    isDisconnected,
+    outcomePublished,
+    advanceNoticeShown: shownAdvanceNotice !== null,
+    onSharingGuide,
   });
   // 「次のステップへ」を進められない状態。
   // - 結果ステップ: 決定が確定するまで進めない（サーバーの遷移ゲートと対の
@@ -1280,26 +1246,6 @@ export function RoomBoardView({
   // キャラがふだんのぞいている所。話すときはここから飛び出し、話し終えると戻る。
   const characterPerchRef = useRef<HTMLDivElement>(null);
   const decisionSmile = useDecisionSmile({ phaseKey, decidedNoteId });
-  const [freeToolRequest, setFreeToolRequest] = useState<{
-    tool: FreeBoardTool;
-    key: number;
-  } | null>(null);
-  const takeFreeToolOffer = (offer: FreeBoardToolOffer) => {
-    freeToolOffer.close();
-    if (offer === "write") {
-      // 書く欄は盤面の下の部品の中にあるので、画面から探して書き始められるようにする。
-      document
-        .querySelector<HTMLTextAreaElement>(
-          '[data-testid="free-board-composer"] textarea',
-        )
-        ?.focus();
-      return;
-    }
-    setFreeToolRequest((current) => ({
-      tool: offer,
-      key: (current?.key ?? 0) + 1,
-    }));
-  };
   // 完了できるか。並べ替えたルームは流れの最後のステップで、アイデアの決定が無くても完了できる。
   const completion = boardCompletionOf({
     phase,
@@ -1309,40 +1255,21 @@ export function RoomBoardView({
   });
   const hasFinalDecision =
     phase.kind === "free" ? decision?.phase === 3 : completion.canComplete;
-  const outcomeIdea =
-    decision?.phase === 3
-      ? (notes.find((note) => note.id === decision.noteId)?.content ?? null)
-      : null;
-  // フリーボードから進んだ部屋とアイデアから始めた部屋は課題・問いを決めていないので、
-  // 決めたアイデアだけで成果を組み立てる。
-  const decidedOutcome =
-    outcomeIdea === null
-      ? null
-      : freeBoardRoom || phase.kind === "free" || startPhase === 3
-        ? { issue: null, hmw: null, idea: outcomeIdea }
-        : // 自由に並べたルームは、決めていない課題・問いを空けたまま、決めたものだけで組み立てる。
-          phase.kind === "step" && phase.stepKind !== undefined
-          ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
-          : hmwDecidedIssue !== null && decidedHmw !== null
-            ? { issue: hmwDecidedIssue, hmw: decidedHmw, idea: outcomeIdea }
-            : null;
-  // 参加者が 1 人（AI の席は数えない）なら、成果の見出しで「チーム」と言わない（ADR 0037）。
-  const outcome =
-    decidedOutcome !== null && members.length === 1
-      ? { ...decidedOutcome, solo: true as const }
-      : decidedOutcome;
+  const outcome = decidedOutcomeOf({
+    phase,
+    decision,
+    notes,
+    issue: hmwDecidedIssue,
+    hmw: decidedHmw,
+    freeBoardRoom,
+    startPhase,
+    memberCount: members.length,
+  });
   const decisionContent =
     decision === null
       ? null
       : (notes.find((note) => note.id === decision.noteId)?.content ??
         t("selectedContent"));
-  // 1 度に出す知らせは 1 枚。重なったら、今から動く人への「あなたの番です！」を出す。
-  // 時間切れの予告の帯は「時間になりました」も伝えるので、同じ知らせを中央に重ねて帯の文を隠さない。
-  const boardAlert = ownTurnAlert
-    ? "yourTurn"
-    : timerAlert === "timeUp" && shownAdvanceNotice !== null
-      ? null
-      : timerAlert;
   // スマホ縦は、決めた後の「確定済み」の帯を出さない。取り消しは付箋のはんこを押す（案 B）。
   // 下の台（選択・決定・除外）も出さない。押すと決め、除外は付箋の長押しで出す。決選投票の付箋選びの間だけ出す。
   const phaseLoopControls =
@@ -1380,7 +1307,7 @@ export function RoomBoardView({
     phase.kind !== "free" &&
     !groupingLocked;
   const autoGroupEntrance = useAutoGroupEntrance(
-    showsAutoGroup && stepGuideSettled ? phaseKey : null,
+    showsAutoGroup && alerts.stepGuideSettled ? phaseKey : null,
   );
   const autoGroupControl =
     autoGrouping && showsAutoGroup ? (
@@ -1526,26 +1453,6 @@ export function RoomBoardView({
     receipt: noteCreationReceipt,
     onAdd: handleAddPrivateNote,
   });
-
-  const advanceNoticeCause =
-    shownAdvanceNotice?.trigger === "member"
-      ? shownAdvanceNotice.initiatorUserId === currentUserId
-        ? "self"
-        : "member"
-      : (shownAdvanceNotice?.trigger ?? "member");
-  // 接続中が 1 人の投票のステップは、1 票で進める（ADR 0037 の 1 人の例外）。
-  const soloVoting =
-    isVotingStep(phase) && progress?.connectedUserIds.length === 1;
-  const advanceNoticeStop =
-    shownAdvanceNotice === null
-      ? null
-      : advanceNoticeStopOf({
-          trigger: shownAdvanceNotice.trigger,
-          timerEnded: timer.status === "ended",
-          extensionUsed:
-            timer.status === "ended" && timer.extensionUsed === true,
-          soloVoting,
-        });
 
   const hasMoveHistory = moveHistory !== undefined;
   const hmwHintAvailableHeight = useBoardHudLayout({
@@ -1748,7 +1655,7 @@ export function RoomBoardView({
                 isRemovingMember={isRemovingMember}
                 isDisconnected={isDisconnected}
                 isPhaseTransitioning={phaseTransition !== null}
-                onStepGuideSettled={setSettledStepGuideKey}
+                onStepGuideSettled={alerts.onStepGuideSettled}
                 connectionStatus={connectionStatus}
                 members={members}
                 aiSeatCount={aiSeatCount}
@@ -1790,7 +1697,7 @@ export function RoomBoardView({
                   phase.kind === "free" ? freePresentation : undefined
                 }
                 freePresentationStatus={freePresentationStatus}
-                freeToolRequest={freeToolRequest}
+                freeToolRequest={freeToolOffer.request}
                 freeGrouping={
                   phase.kind === "free" && boardFeatures
                     ? {
@@ -1839,7 +1746,7 @@ export function RoomBoardView({
                 ? sharingReactionDisplay
                 : null}
               <BoardAlert
-                kind={boardAlert}
+                kind={alerts.kind}
                 isWriting={isPersonalWritingStep(phase)}
               />
               {isAdoptMode && interactionTool === "hand" ? (
@@ -2093,7 +2000,7 @@ export function RoomBoardView({
                           freeToolOfferMessage && freeToolOffer.offer ? (
                             <FreeBoardToolOfferActions
                               offer={freeToolOffer.offer}
-                              onTake={takeFreeToolOffer}
+                              onTake={freeToolOffer.take}
                               onClose={freeToolOffer.close}
                             />
                           ) : undefined
@@ -2248,48 +2155,19 @@ export function RoomBoardView({
               ) : null}
               {shownAdvanceNotice &&
               (phase.kind === "step" || phase.kind === "free") ? (
-                // 後ろの盤面は薄暗くするが、予告の間も操作できるよう、暗い面は操作を受け取らない。
-                <div
-                  className="pointer-events-none absolute inset-0 z-[45] flex items-center bg-foreground/15"
-                  data-testid="advance-notice-overlay"
-                >
-                  <div className="pointer-events-auto w-full">
-                    <AdvanceNoticeBand
-                      key={shownAdvanceNotice.noticeId}
-                      cause={advanceNoticeCause}
-                      initiatorName={
-                        members.find(
-                          (member) =>
-                            member.userId ===
-                            shownAdvanceNotice.initiatorUserId,
-                        )?.name
-                      }
-                      phase={phase}
-                      runoff={shownAdvanceNotice.runoff === true}
-                      completes={shownAdvanceNotice.completes === true}
-                      endsAt={shownAdvanceNotice.endsAt}
-                      serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
-                      soloVoting={soloVoting}
-                      durationMs={advanceNoticeDurationMs}
-                      stop={
-                        advanceNoticeStop === "extend"
-                          ? {
-                              kind: "extend",
-                              onStop: onTimerExtend,
-                              disabled: isDisconnected,
-                            }
-                          : advanceNoticeStop === "hold"
-                            ? {
-                                kind: "hold",
-                                onStop: () => onHoldAdvanceNotice?.(),
-                                disabled:
-                                  isDisconnected || !onHoldAdvanceNotice,
-                              }
-                            : null
-                      }
-                    />
-                  </div>
-                </div>
+                <AdvanceNoticeOverlay
+                  notice={shownAdvanceNotice}
+                  phase={phase}
+                  members={members}
+                  currentUserId={currentUserId}
+                  connectedCount={progress?.connectedUserIds.length}
+                  timer={timer}
+                  serverOffsetMs={advanceNotice?.serverOffsetMs ?? 0}
+                  durationMs={advanceNoticeDurationMs}
+                  isDisconnected={isDisconnected}
+                  onHold={onHoldAdvanceNotice}
+                  onExtend={onTimerExtend}
+                />
               ) : null}
               {isVoting ? (
                 <div
