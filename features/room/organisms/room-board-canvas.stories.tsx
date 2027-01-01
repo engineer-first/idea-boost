@@ -28,12 +28,10 @@ import { canPublishNoteInTurn } from "@/contracts/sharing";
 import { useRoomNotes } from "@/features/notes";
 import { getBoardPermissions } from "../logic/board-permissions";
 import { fitCanvasCamera } from "../logic/canvas-camera";
+import { IDEA_MAP_FIT_PADDING } from "../logic/canvas-fit";
 import type { RenderedRemoteCursorPresence } from "../logic/cursor-presence";
 import { getIdeaMapWorldLayout } from "../logic/idea-value-feasibility-map";
-import {
-  IDEA_MAP_FIT_PADDING,
-  useCanvasCamera,
-} from "../logic/use-canvas-camera";
+import { useCanvasCamera } from "../logic/use-canvas-camera";
 import { useRoomBoardInteractions } from "../logic/use-room-board-interactions";
 import { RoomBoardCanvas } from "./room-board-canvas";
 import { buildMovePerformanceNotes } from "./room-board-canvas.fixture";

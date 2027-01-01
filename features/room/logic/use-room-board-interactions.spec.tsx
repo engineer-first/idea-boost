@@ -10,9 +10,9 @@ import {
   buildSharingState,
 } from "@/contracts/room-protocol.fixture";
 import { fitCanvasCamera } from "./canvas-camera";
+import { IDEA_MAP_FIT_PADDING } from "./canvas-fit";
 import { getIdeaMapWorldLayout } from "./idea-value-feasibility-map";
 import { ideaMapNoteWorldCenter } from "./presented-note";
-import { IDEA_MAP_FIT_PADDING } from "./use-canvas-camera";
 import { useRoomBoardInteractions } from "./use-room-board-interactions";
 import { mockPhoneWidth } from "./use-wide-board.fixture";
 
