@@ -40,10 +40,10 @@ export { useRoomNotes } from "./logic/use-room-notes";
 export {
   type NoteBranchKey,
   NoteCard,
-  type VoteBadgePlacement,
 } from "./molecules/note-card";
 export { NoteDraftRecovery } from "./molecules/note-draft-recovery";
 export { NoteGroupCard } from "./molecules/note-group-card";
+export type { VoteBadgePlacement } from "./molecules/note-vote-badge";
 export {
   bubbleBorderColor,
   type DecideHintKind,
