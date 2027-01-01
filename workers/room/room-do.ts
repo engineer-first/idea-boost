@@ -76,6 +76,7 @@ import {
 } from "./retention";
 import { getRoomName, roomNameHandlers } from "./room-name";
 import { type SnapshotScope, sendSnapshot } from "./room-snapshot";
+import { OUTCOME_PRESERVE_FAILED, RoomUpkeep } from "./room-upkeep";
 
 // 1ルーム = 1 Durable Object の権威サーバー（façade）。
 // エントリポイント（RPC / WebSocket）だけを持ち、
@@ -119,7 +120,6 @@ import {
   type DotVoteKind,
   type ProtocolMember,
   parseClientMessage,
-  type ServerMessage,
   type TimerState,
   WS_CLOSE_AUTH_REQUIRED,
   WS_CLOSE_AUTH_REQUIRED_REASON,
@@ -147,13 +147,7 @@ import {
   ROOM_DO_MIGRATIONS,
 } from "../room-do-migrations";
 import { adoptionFocusHandlers } from "./adoption-focus-handlers";
-import { broadcastAdvanceNotice } from "./advance-notice";
-import {
-  completeDueAdvanceNotice,
-  reconcileAdvanceNotice,
-  startCompletionNotice,
-  takeDueCompletionNotice,
-} from "./advance-notice-flow";
+import { startCompletionNotice } from "./advance-notice-flow";
 import {
   detachAiSeat,
   forgetAiSeatOwner,
@@ -266,7 +260,7 @@ import { noteUndeleteHandlers } from "./note-undelete";
 import { broadcastNoteUpdated, findNote } from "./notes";
 import { outcomeBreakHandlers } from "./outcome-break";
 import { canPublishOutcome } from "./outcome-publish";
-import { completeExpiredPhaseTransition, phaseHandlers } from "./phase";
+import { phaseHandlers } from "./phase";
 import { rollbackHandlers } from "./phase-rollback";
 import {
   getPendingPhaseTransition,
@@ -298,7 +292,6 @@ import {
   passDepartedPresenter,
   releaseSharingGuideWait,
   sharingHandlers,
-  startPendingSharingTurn,
 } from "./sharing";
 import { sharingReactionHandlers } from "./sharing-reactions";
 import {
@@ -314,7 +307,7 @@ import {
   StitchPromptService,
   stitchPromptHandlers,
 } from "./stitch-prompt";
-import { getTimerState, handleTimerAlarm, timerHandlers } from "./timer";
+import { getTimerState, timerHandlers } from "./timer";
 import { applyAiEdit } from "./touch-ai-edit";
 import {
   createTouchScreen,
@@ -399,14 +392,6 @@ const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
   ...sharingReactionHandlers,
 };
 
-const OUTCOME_PRESERVE_FAILED = {
-  type: "error",
-  code: "invalid-message",
-  kind: "failure",
-  message:
-    "完了時点の内容を保全できませんでした。接続を確認してもう一度お試しください。",
-} as const satisfies ServerMessage;
-
 export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
   private readonly autoGrouping: AutoGroupingService;
@@ -427,6 +412,7 @@ export class RoomDO extends DurableObject {
   private readonly history: ProgressHistoryStorage;
   private readonly completed: CompletedRoomStorage;
   private readonly participation: ParticipationCheck;
+  private readonly upkeep: RoomUpkeep;
   // 外部I/Oで受信順が逆転しないよう接続ごとに処理を連ねる。
   // 未完了のイベントだけを保持し、共有状態・移動結果は従来どおりSQLが持つ。
   private readonly socketMessages = new WeakMap<WebSocket, Promise<void>>();
@@ -463,6 +449,14 @@ export class RoomDO extends DurableObject {
       settings.operatorOutcomeAccess,
     );
     this.completed = new CompletedRoomStorage(ctx, env.DB, this.history);
+    this.upkeep = new RoomUpkeep({
+      storage: ctx.storage,
+      broadcaster: this.broadcaster,
+      internalCtx: (userId) => this.internalCtx(userId),
+      recordSharedActivity: () => this.outcomes.recordSharedActivity(),
+      preserveSharedOutcome: (...args) => this.preserveSharedOutcome(...args),
+      flushSharedOutcome: () => this.flushSharedOutcome(),
+    });
     this.followThrough = new OutcomeFollowThroughStorage(ctx, this.completed);
     this.prd = new OutcomePrdStorage(ctx, this.completed);
     this.prdDoc = new OutcomePrdDoc(ctx, this.completed, this.prd, (userId) =>
@@ -1245,8 +1239,8 @@ export class RoomDO extends DurableObject {
       storage: this.ctx.storage,
       broadcaster: this.broadcaster,
     });
-    await this.advanceSharingAfterExtendedTimer();
-    await this.reconcileAdvanceNotice();
+    await this.upkeep.advanceSharingAfterExtendedTimer();
+    await this.upkeep.reconcileAdvanceNotice();
     await syncRoomAlarm(this.ctx.storage, this.sql);
   }
 
@@ -2484,7 +2478,7 @@ export class RoomDO extends DurableObject {
         server,
       );
     // 時間切れのまま誰もいなかったルームでは、戻ってきた人に予告を出す。
-    await this.reconcileAdvanceNotice();
+    await this.upkeep.reconcileAdvanceNotice();
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -2683,8 +2677,8 @@ export class RoomDO extends DurableObject {
         getPhase(this.sql),
         getPhaseRevision(this.sql),
       );
-    await this.advanceSharingAfterExtendedTimer();
-    await this.reconcileAdvanceNotice();
+    await this.upkeep.advanceSharingAfterExtendedTimer();
+    await this.upkeep.reconcileAdvanceNotice();
   }
 
   override async webSocketError(ws: WebSocket, _error: unknown): Promise<void> {
@@ -2721,176 +2715,11 @@ export class RoomDO extends DurableObject {
       broadcastIdeaMapState(this.sql, this.broadcaster);
 
     if (!(await this.processExpiredTransition())) return;
-    if (isRoomClosed(this.sql)) {
-      // 導入前の完了では fixCompletion を通っていないため、残った進行予約も止める。
-      this.ctx.storage.transactionSync(() => {
-        this.sql.exec("DELETE FROM pending_phase_transition");
-        this.sql.exec("DELETE FROM advance_notice");
-        this.sql.exec("DELETE FROM sharing_state");
-        this.sql.exec("DELETE FROM free_presentation");
-        this.sql.exec("DELETE FROM free_investment_entries");
-        this.sql.exec("DELETE FROM free_investment_eligible");
-        this.sql.exec("DELETE FROM free_investment_departed");
-        this.sql.exec(
-          "UPDATE timer_state SET status='idle',ends_at=NULL,remaining_ms=NULL,duration_ms=NULL WHERE id=1",
-        );
-      });
-      await this.flushSharedOutcome();
-      await syncRoomAlarm(this.ctx.storage, this.sql);
-      return;
-    }
-    await startPendingSharingTurn({
-      sql: this.sql,
-      storage: this.ctx.storage,
-      broadcaster: this.broadcaster,
-    });
-    // 予告の時間が過ぎていれば工程を進める。進んだ工程ではタイマーは idle に戻る。
-    const internalCtx: HandlerCtx = {
-      ...this.createHandlerCtx({} as WebSocket, ""),
-      authorizeMutation: undefined,
-      reply: () => {},
-    };
-    const completion = await takeDueCompletionNotice(internalCtx);
-    if (completion) {
-      if (await this.publishOutcome()) return;
-      // 保全できなかったときは予告だけが消え、もう一度押せる。理由は押した人にだけ返す。
-      broadcastAdvanceNotice(this.broadcaster, null, "unmet");
-      if (completion.initiatorUserId)
-        this.broadcaster.sendToUser(
-          completion.initiatorUserId,
-          OUTCOME_PRESERVE_FAILED,
-        );
-    }
-    if (await completeDueAdvanceNotice(internalCtx)) await this.recordAdvance();
-    await handleTimerAlarm(this.sql, this.broadcaster);
-    await this.advanceSharingAfterExtendedTimer();
-    await this.reconcileAdvanceNotice();
-    await this.flushSharedOutcome();
-    await syncRoomAlarm(this.ctx.storage, this.sql);
+    await this.upkeep.onAlarm();
   }
 
-  // 予告を今の共有状態に合わせる（advance-notice-flow.ts）。クライアントの要求ではない内部操作
-  // として呼ぶので、期限・在籍の再検査（authorizeMutation）は付けない。
-  private async reconcileAdvanceNotice(
-    options: { votesJustCompleted?: boolean } = {},
-  ): Promise<boolean> {
-    if (isRoomClosed(this.sql)) return false;
-    const advanced = await reconcileAdvanceNotice(
-      {
-        ...this.createHandlerCtx({} as WebSocket, ""),
-        authorizeMutation: undefined,
-        reply: () => {},
-      },
-      options,
-    );
-    if (advanced) await this.recordAdvance();
-    return advanced;
-  }
-
-  // 同じ瞬間の盤面と再試行情報を永続化してから、完了を全員へ配る。保全できなければ false。
-  private async publishOutcome(): Promise<boolean> {
-    try {
-      await this.preserveSharedOutcome(true, Date.now(), true);
-    } catch {
-      return false;
-    }
-    syncMovePresence(this.sql, this.broadcaster);
-    this.broadcaster.broadcastToAll({
-      type: "outcome:published",
-      published: true,
-    });
-    return true;
-  }
-
-  // 工程が進んだ後の、共有の活動の記録と成果の保全。
-  private async recordAdvance(): Promise<void> {
-    await this.outcomes.recordSharedActivity();
-    try {
-      await this.preserveSharedOutcome();
-    } catch {
-      /* 工程の履歴は遷移と同じtransactionで保全済み。 */
-    }
-  }
-
-  // 共有で延長した1分が終わったら、発表者を交代する。工程は進めない
-  // （共有以外の工程の時間切れは、予告を経て進む）。
-  private async advanceSharingAfterExtendedTimer(): Promise<boolean> {
-    const timer = getTimerState(this.sql);
-    const phase = getPhase(this.sql);
-    if (
-      isRoomClosed(this.sql) ||
-      !isSharingStep(phase) ||
-      timer.status !== "ended" ||
-      !timer.extensionUsed
-    )
-      return false;
-
-    const sharing = getSharingState(this.sql);
-    if (sharing?.status !== "active" || sharing.currentIndex === null)
-      return false;
-    const presenter = sharing.order[sharing.currentIndex];
-    if (!presenter) return false;
-    // 期限到来はRoomDOの内部操作として、通常の交代と同じ検査を通す。
-    await sharingHandlers["sharing:advance"](
-      {
-        ...this.createHandlerCtx({} as WebSocket, presenter.userId),
-        authorizeMutation: undefined,
-        reply: () => {},
-      },
-      {
-        type: "sharing:advance",
-        revision: sharing.revision,
-        outcome: "done",
-      },
-    );
-    if (getSharingState(this.sql)?.revision === sharing.revision) return false;
-    await this.recordAdvance();
-    return true;
-  }
-
-  private async processExpiredTransition(): Promise<boolean> {
-    const outcome = readOutcomeState(this.sql);
-    if (outcome && outcome.expires_at <= Date.now()) {
-      // 期限後の再開が未削除の過去記録を延命しないよう、共有操作より先に削除する。
-      await this.flushSharedOutcome();
-      const remaining = readOutcomeState(this.sql);
-      if (
-        remaining?.saved_json ||
-        remaining?.pending_json ||
-        this.sql.exec("SELECT 1 FROM progress_history LIMIT 1").toArray()
-          .length > 0
-      )
-        return false;
-    }
-    if (isRoomClosed(this.sql)) return true;
-    const ctx = this.createHandlerCtx({} as WebSocket, "");
-    const before = getPhaseRevision(this.sql);
-    try {
-      await completeExpiredPhaseTransition({
-        ...ctx,
-        authorizeMutation: undefined,
-        reply: () => {},
-      });
-    } catch {
-      this.sql.exec("DELETE FROM pending_phase_transition WHERE id=1");
-      this.broadcaster.broadcastToAll({
-        type: "error",
-        code: "invalid-message",
-        kind: "failure",
-        message: "進行の記録を保存できませんでした。もう一度お試しください。",
-      });
-      await syncRoomAlarm(this.ctx.storage, this.sql);
-      return true;
-    }
-    if (getPhaseRevision(this.sql) !== before) {
-      await this.outcomes.recordSharedActivity();
-      try {
-        await this.preserveSharedOutcome();
-      } catch {
-        /* 履歴の保全は移行と同時に成立済み */
-      }
-    }
-    return true;
+  private processExpiredTransition(): Promise<boolean> {
+    return this.upkeep.processExpiredTransition();
   }
 
   // ------------------------------------------------------------
@@ -2960,7 +2789,8 @@ export class RoomDO extends DurableObject {
         return;
       }
       if (await startCompletionNotice(ctx)) return;
-      if (!(await this.publishOutcome())) ctx.reply(OUTCOME_PRESERVE_FAILED);
+      if (!(await this.upkeep.publishOutcome()))
+        ctx.reply(OUTCOME_PRESERVE_FAILED);
       return;
     }
     const affectsOutcome =
@@ -3044,14 +2874,14 @@ export class RoomDO extends DurableObject {
     )
       await syncRoomAlarm(this.ctx.storage, this.sql);
     // 延長の期限切れで交代したら、一巡した時の予告を出してから終える。
-    if (!rejected && (await this.advanceSharingAfterExtendedTimer())) {
-      await this.reconcileAdvanceNotice();
+    if (!rejected && (await this.upkeep.advanceSharingAfterExtendedTimer())) {
+      await this.upkeep.reconcileAdvanceNotice();
       return;
     }
     // 票の出し入れ・採用の取り消し・延長などで、予告の前提が変わっていれば合わせる。
     // 工程が進んだ後の記録は reconcile 側で済ませる。
     if (
-      await this.reconcileAdvanceNotice({
+      await this.upkeep.reconcileAdvanceNotice({
         votesJustCompleted: votingProgressChanged,
       })
     )
@@ -3064,17 +2894,9 @@ export class RoomDO extends DurableObject {
       "noteId" in message &&
       typeof message.noteId === "string" &&
       findNote(this.sql, message.noteId)?.visibility === "shared";
-    if (getPhaseRevision(this.sql) !== phaseBefore) {
-      await this.outcomes.recordSharedActivity();
-      try {
-        await this.preserveSharedOutcome();
-      } catch {
-        /* 履歴は移行と同時に保全済み */
-      }
-    } else if (
-      before !== after ||
-      (!rejected && (sharedVote || sharedDragEnded))
-    )
+    if (getPhaseRevision(this.sql) !== phaseBefore)
+      await this.upkeep.recordAdvance();
+    else if (before !== after || (!rejected && (sharedVote || sharedDragEnded)))
       await this.preserveSharedOutcome();
     else if (!rejected && affectsSharedActivity) {
       const activityAfter = JSON.stringify({
@@ -3085,6 +2907,14 @@ export class RoomDO extends DurableObject {
       if (activityBefore !== activityAfter)
         await this.outcomes.recordSharedActivity();
     }
+  }
+
+  private internalCtx(userId = ""): HandlerCtx {
+    return {
+      ...this.createHandlerCtx({} as WebSocket, userId),
+      authorizeMutation: undefined,
+      reply: () => {},
+    };
   }
 
   private createHandlerCtx(
