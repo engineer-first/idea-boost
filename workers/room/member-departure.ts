@@ -6,7 +6,7 @@ import {
   WS_CLOSE_LEFT_ROOM_REASON,
   WS_CLOSE_REMOVED_FROM_ROOM_REASON,
 } from "../../contracts/room-protocol";
-import { forgetAiSeatOwner } from "./ai-seats";
+import { forgetAiSeatOwner, suspendAiSeat } from "./ai-seats";
 import { syncRoomAlarm } from "./alarms";
 import type { RoomBroadcaster, SocketAttachment } from "./broadcast";
 import { isContinuationRoom } from "./canvas-continuation";
@@ -94,6 +94,7 @@ export class MemberDeparture {
         );
       beforeRemove?.();
       removeMember(this.sql, userId);
+      suspendAiSeat(this.sql, userId);
       // 依頼文の雛形の、自分だけの下書き（ADR 0047）。抜けた後の退会はこのルームに届かないことがあるので、ここで消す。
       // 一区切りの案内を見た印は、別のルームに移って盤面に戻っても出さないよう残す（退会は元の成果から届ける）。
       this.sql.exec("DELETE FROM stitch_prompt_drafts WHERE user_id=?", userId);

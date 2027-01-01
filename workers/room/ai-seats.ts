@@ -131,6 +131,17 @@ export function hasAiSeat(sql: SqlStorage, ownerUserId: string): boolean {
   return findSeat(sql, ownerUserId) !== null;
 }
 
+/**
+ * 参加者がルームを離れた。招待コードで先に入った AI の席も、参加者の席として扱い、
+ * 本人が入り直すまで使えないようにする（参加してから作った席と同じ）。
+ */
+export function suspendAiSeat(sql: SqlStorage, ownerUserId: string): void {
+  sql.exec(
+    "UPDATE ai_seats SET via = 'member' WHERE owner_user_id = ?1",
+    ownerUserId,
+  );
+}
+
 /** 退会した人の AI の席は残し（付箋の印のため）、本人とのつながりだけを切る。 */
 export function forgetAiSeatOwner(sql: SqlStorage, ownerUserId: string): void {
   sql.exec(
