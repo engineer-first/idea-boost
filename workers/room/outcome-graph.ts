@@ -197,7 +197,9 @@ export class OutcomeGraphStorage {
           kind: "invalid",
           error: "直せるのは、回答の入った AI のカードだけです。",
         };
-      if (action.body === row.edited)
+      // 半分だけの文字は保存すると別の字になるので、先にそろえてから保存した文と比べる。
+      const body = action.body.toWellFormed();
+      if (body === row.edited)
         return { kind: "ok", value: this.respond(viewer, userId) };
       // 直し始めた後にほかの人が直していたら、黙って差し替えずに今の文を返す。
       if (
@@ -209,7 +211,7 @@ export class OutcomeGraphStorage {
       this.sql.exec(
         "INSERT INTO outcome_graph_answer_edits(card_id,body,edited_at) VALUES(?,?,?) ON CONFLICT(card_id) DO UPDATE SET body=excluded.body,edited_at=excluded.edited_at",
         action.cardId,
-        action.body,
+        body,
         // 同じミリ秒に 2 回直しても、見ていた文を取り違えない。
         Math.max(Date.now(), (row.edited_at ?? 0) + 1),
       );
