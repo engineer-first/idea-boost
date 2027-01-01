@@ -144,9 +144,6 @@ import { DecisionCelebration } from "../molecules/decision-celebration";
 import { DemoAgainBar } from "../molecules/demo-again-bar";
 import { DemoBar } from "../molecules/demo-bar";
 import { DemoBoardFrame } from "../molecules/demo-board-frame";
-import { FreeInvestmentResultPanel } from "../molecules/free-investment-result";
-import { FreeInvestmentStepper } from "../molecules/free-investment-stepper";
-import { FreePresentationStatus } from "../molecules/free-presentation-status";
 import { NextPathTags, OutcomeRim } from "../molecules/outcome-rim";
 import { PrdCardTool } from "../molecules/prd-card-tool";
 import { StepGuideAutoOpenContext } from "../molecules/skipped-steps-context";
@@ -180,6 +177,7 @@ import {
   useContinuationGraph,
 } from "./use-continuation-graph";
 import { useContinuationOutcome } from "./use-continuation-outcome";
+import { useFreePresentationParts } from "./use-free-presentation-parts";
 
 const renderSharingReactionControls = (disabled: boolean) => (
   <RoomSharingReactionControls disabled={disabled} />
@@ -260,7 +258,6 @@ export function RoomBoard({
     key: string,
     values?: Record<string, string | number>,
   ) => string;
-  const tFreePresentation = useTranslations("app.freePresentation");
   const tAiAssist = useTranslations("app.aiAssist");
   const completionNavigationStarted = useRef(false);
   const [isNextPhasePending, setIsNextPhasePending] = useState(false);
@@ -1320,10 +1317,9 @@ export function RoomBoard({
   );
   // 投資の結果（ADR 0049）。次の発表を始めるまで、右上と画面の札から見返せる。
   const investmentResult = freePresentation.investment.result;
-  const shownInvestmentResult = freeBoardPhase ? investmentResult : null;
   const imageInvestmentTotals = useMemo(
-    () => investmentTotalsByImage(shownInvestmentResult),
-    [shownInvestmentResult],
+    () => investmentTotalsByImage(freeBoardPhase ? investmentResult : null),
+    [freeBoardPhase, investmentResult],
   );
   const imageCards = useBoardImageCards({
     roomId,
@@ -1342,12 +1338,14 @@ export function RoomBoard({
     keepSelectionOnModifier: continuationOrigin !== null,
     investmentTotals: imageInvestmentTotals,
   });
-  const investCase = freeBoardPhase ? freePresentation.investCase : null;
-  const investCaseMember = investCase
-    ? roomState.members.find(
-        (member) => member.userId === investCase.presenter.userId,
-      )
-    : undefined;
+  const presentationParts = useFreePresentationParts({
+    enabled: freeBoardPhase,
+    freePresentation,
+    currentUserId,
+    members: roomState.members,
+    connectedUserIds: roomState.progress.connectedUserIds,
+    connected: connectionStatus === "open",
+  });
   // 続きのキャンバスの PRD の札（ADR 0052）。中身は元の成果の PRD で、ここは位置だけを持つ。
   const prdOrigin = freeBoardPhase
     ? (roomState.continuation?.originRoomId ?? null)
@@ -1752,62 +1750,7 @@ export function RoomBoard({
               reactionChoices={renderSharingReactionChoices}
               loginReturnHref={`/rooms/${roomId}`}
               boardImages={imageBoard}
-              freePresentation={
-                freeBoardPhase
-                  ? {
-                      presenting: freePresentation.presentation !== null,
-                      investing: freePresentation.investing,
-                      onStart: freePresentation.start,
-                      onStop: freePresentation.stop,
-                    }
-                  : undefined
-              }
-              freePresentationStatus={
-                freeBoardPhase && freePresentation.presentation ? (
-                  <FreePresentationStatus
-                    presentation={freePresentation.presentation}
-                    currentUserId={currentUserId}
-                    members={roomState.members}
-                    connectedUserIds={roomState.progress.connectedUserIds}
-                    disabled={connectionStatus !== "open"}
-                    onAdvance={freePresentation.advance}
-                    onMove={freePresentation.move}
-                    onStop={freePresentation.stop}
-                    investment={
-                      freePresentation.presentation.invest
-                        ? {
-                            mine: freePresentation.investment.mine,
-                            totals:
-                              investmentResult?.presentationId ===
-                              freePresentation.presentation.id
-                                ? investmentResult.totals
-                                : null,
-                            onClose: freePresentation.closeInvestment,
-                          }
-                        : undefined
-                    }
-                  />
-                ) : shownInvestmentResult ? (
-                  <FreeInvestmentResultPanel
-                    result={shownInvestmentResult}
-                    members={roomState.members}
-                  />
-                ) : undefined
-              }
-              freeInvestmentControl={
-                investCase ? (
-                  <FreeInvestmentStepper
-                    investCase={investCase}
-                    name={
-                      investCaseMember?.name ||
-                      investCase.presenter.name ||
-                      tFreePresentation("formerMember")
-                    }
-                    disabled={connectionStatus !== "open"}
-                    onChange={freePresentation.invest}
-                  />
-                ) : undefined
-              }
+              {...presentationParts}
               sidePanel={
                 freeBoardPhase &&
                 !stitchPrompt.open &&
