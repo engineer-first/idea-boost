@@ -36,13 +36,7 @@ import type {
 import { DEMO_NOTICE_MS } from "@/contracts/demo-room";
 import type { SetDisplayNameInput } from "@/contracts/display-name";
 import type { NextStep } from "@/contracts/outcome-follow-through";
-import {
-  isPersonalWritingStep,
-  isPhaseStep,
-  isResultStep,
-  isVotingStep,
-  type RoomPhase,
-} from "@/contracts/phase";
+import { isPhaseStep, type RoomPhase } from "@/contracts/phase";
 import type { ClientMessage, ServerMessage } from "@/contracts/room-protocol";
 import { canPublishNoteInTurn } from "@/contracts/sharing";
 import {
@@ -77,7 +71,6 @@ import { getBoardPermissions } from "../logic/board-permissions";
 import { continuationFitAreas } from "../logic/continuation-fit-areas";
 import { continuationStack } from "../logic/continuation-stack";
 import { demoPrdOf } from "../logic/demo-outcome";
-import { type DemoAction, nextDemoAction } from "../logic/demo-step";
 import { freeBoardPlacementArea } from "../logic/free-board-placement-area";
 import { investmentTotalsByImage } from "../logic/free-investment";
 import { useMindMapNotes } from "../logic/mind-map-layout";
@@ -95,6 +88,7 @@ import type { Member } from "../logic/room-reducer";
 import { useAiRequests } from "../logic/use-ai-requests";
 import { useAutoGrouping } from "../logic/use-auto-grouping";
 import { useBoardBranchEdits } from "../logic/use-board-branch-edits";
+import { useBoardDemo } from "../logic/use-board-demo";
 import { useBoardFeatures } from "../logic/use-board-features";
 import { useBoardHelp } from "../logic/use-board-help";
 import { useBoardHistory } from "../logic/use-board-history";
@@ -107,9 +101,7 @@ import { useCandidateOperations } from "../logic/use-candidate-operations";
 import { useCardRequests } from "../logic/use-card-requests";
 import { useCursorPresence } from "../logic/use-cursor-presence";
 import { useDecidedCard } from "../logic/use-decided-card";
-import { useDemoAnalyticsMark } from "../logic/use-demo-analytics-mark";
 import { useDemoNotes, useDemoNotesRequested } from "../logic/use-demo-notes";
-import { useDemoSamplesWriting } from "../logic/use-demo-samples-writing";
 import { useFirstNoteAnalytics } from "../logic/use-first-note-analytics";
 import type { FreeBoardHoldState } from "../logic/use-free-board-hold";
 import { useFreeBoardRewrite } from "../logic/use-free-board-rewrite";
@@ -141,8 +133,6 @@ import { useRoomDisplayName } from "../logic/use-room-display-name";
 import { useRoomEntryLock } from "../logic/use-room-entry-lock";
 import { useRoomName } from "../logic/use-room-name";
 import { useRoomState } from "../logic/use-room-state";
-import { useSoloDemo } from "../logic/use-solo-demo";
-import { useSoloDemoTurn } from "../logic/use-solo-demo-turn";
 import { useStitchPrompt } from "../logic/use-stitch-prompt";
 import { useTouchScreens } from "../logic/use-touch-screens";
 import { usePhoneBoard, useSidePanelBoard } from "../logic/use-wide-board";
@@ -791,62 +781,16 @@ export function RoomBoard({
     router.replace(`/completed-rooms/${encodeURIComponent(roomId)}`);
   }, [roomId, outcomePublished, router]);
 
-  // 展示のデモ：進行役は同じ位置のボタンを押していくだけで、最後まで進められる。
-  const demo = roomState.demo;
-  // 成果から続くキャンバスは別のルームだが、デモの続きなので印を変えない。
-  useDemoAnalyticsMark(roomState.continuation ? undefined : demo);
-  const demoAction = demo?.isFacilitator
-    ? nextDemoAction(demo, {
-        phase: roomState.phase,
-        ownContents: notes.notes
-          .filter((note) => note.authorId === currentUserId)
-          .map((note) => note.content),
-        hasVoted: roomState.completedVoterIds.includes(currentUserId),
-        hasDecision: roomState.decision !== null,
-      })
-    : null;
-  const showsDemoBar = !!demo && !roomState.outcomePublished;
-  const demoActionDisabled =
-    connectionStatus !== "open" ||
-    isNextPhasePending ||
-    isLeaving ||
-    roomState.advanceNotice.notice !== null;
-  const handleDemoAction = (action: DemoAction) => {
-    if (action === "fill")
-      send({
-        type: "demo:fill",
-        expectedPhaseRevision: roomState.phaseRevision,
-      });
-    else if (action === "next") phaseActions.next();
-    else send({ type: "outcome:publish" });
-  };
-  // 1 人で見るデモでは見本が自動で入り、押すのは「次へ」だけにする。
-  const soloDemo = useSoloDemo(roomState.continuation?.originRoomId ?? roomId);
-  const demoTurn = useSoloDemoTurn({
-    solo: soloDemo && showsDemoBar,
-    // 課題と問いは今までどおり見本で進め、アイデアだけ自分で投票して決める。
-    ownTurn:
-      roomState.phase.kind === "step" &&
-      roomState.phase.phase === 3 &&
-      (isVotingStep(roomState.phase) || isResultStep(roomState.phase)),
-    votes: notes.notes.reduce(
-      (sum, { dotVotes }) =>
-        sum + dotVotes.subjective.ownCount + dotVotes.objective.ownCount,
-      0,
-    ),
-    action: demoAction,
-    disabled: demoActionDisabled,
-    phaseRevision: roomState.phaseRevision,
-    onFill: () => handleDemoAction("fill"),
+  const { demo } = roomState;
+  const boardDemo = useBoardDemo({
+    state: roomState,
+    roomId,
+    notes: notes.notes,
+    currentUserId,
+    blocked: connectionStatus !== "open" || isNextPhasePending || isLeaving,
+    send,
+    onNext: phaseActions.next,
   });
-  const fillsDemo = demoTurn.filling && !demoTurn.ownTurn;
-  const demoBoardRef = useRef<HTMLDivElement>(null);
-  const demoSamplesWriting = useDemoSamplesWriting({
-    writing: soloDemo && showsDemoBar && isPersonalWritingStep(roomState.phase),
-    filling: demoTurn.filling,
-    boardRef: demoBoardRef,
-  });
-  const demoLeadsNext = showsDemoBar && demoAction !== null;
 
   // フリーボードのペン。線は RoomDO から届いてから板に描く。
   const handleAddStroke = useCallback(
@@ -1236,7 +1180,7 @@ export function RoomBoard({
   // 1 人で見るデモのスマホ縦では、全体を収めると付箋の文が読めない。2 列に並んだ付箋を幅いっぱいに出す。
   const soloDemoFit = useMemo(
     () =>
-      soloDemo &&
+      boardDemo.solo &&
       isPhoneBoard &&
       roomState.phase.kind === "step" &&
       roomState.phase.phase !== 3 &&
@@ -1248,7 +1192,7 @@ export function RoomBoard({
             height: getNoteHeight(content, fontSize) + SOLO_DEMO_HEADROOM,
           }))
         : undefined,
-    [soloDemo, isPhoneBoard, roomState.phase, boardNotes],
+    [boardDemo.solo, isPhoneBoard, roomState.phase, boardNotes],
   );
   const boardInteractions = useRoomBoardInteractions({
     freeBoardRoom: roomState.boardMode === "free",
@@ -1861,27 +1805,26 @@ export function RoomBoard({
         value={demo === undefined ? "wait" : demo ? "skip" : "open"}
       >
         <DemoBoardFrame
-          boardRef={demoBoardRef}
-          leadsNext={demoLeadsNext}
-          autoHoldVote={soloDemo && showsDemoBar}
-          writingSamples={demoSamplesWriting}
-          onTouch={demoTurn.touch}
-          className={`flex h-full min-h-0 flex-col ${showsDemoBar ? (demo?.isFacilitator ? "max-[639px]:[--demo-bar-height:85px]" : "max-[639px]:[--demo-bar-height:65px]") : ""}`}
+          {...boardDemo.frame}
+          className={`flex h-full min-h-0 flex-col ${boardDemo.bar ? (demo?.isFacilitator ? "max-[639px]:[--demo-bar-height:85px]" : "max-[639px]:[--demo-bar-height:65px]") : ""}`}
         >
-          {demo && showsDemoBar ? (
+          {boardDemo.bar ? (
             <DemoBar
-              action={fillsDemo ? "next" : demoAction}
-              disabled={demoActionDisabled || fillsDemo}
-              onAction={handleDemoAction}
-              quiet={demoTurn.ownTurn}
+              {...boardDemo.bar}
               inviteUrl={
-                demo.isFacilitator && !soloDemo
+                demo?.isFacilitator && !boardDemo.solo
                   ? withDemoLinkMark(inviteUrl)
                   : undefined
               }
             />
           ) : null}
-          {demoTheme ? soloDemo ? <SoloDemoTryBar /> : <DemoAgainBar /> : null}
+          {demoTheme ? (
+            boardDemo.solo ? (
+              <SoloDemoTryBar />
+            ) : (
+              <DemoAgainBar />
+            )
+          ) : null}
           <div
             className="min-h-0 flex-1"
             data-trail-gathered={outcomeDialogs.trailGathered}
