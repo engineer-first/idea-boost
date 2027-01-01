@@ -81,8 +81,8 @@ function saveNextTurn(sql: SqlStorage, state: SharingState): void {
   state.status = state.currentIndex === null ? "complete" : "active";
   state.startsAt =
     state.currentIndex === null ? null : Date.now() + TURN_NOTICE_MS;
-  // 案内を待たせた記録は、その番だけのもの。
-  delete state.guide;
+  // 待っている途中の記録だけを消す。待ち終えた印と上限は残し、番が移っても戻っても待たせ直さない。
+  if (state.guide === "reading") delete state.guide;
   saveSharingState(sql, state);
   // 最後の番が終わって一巡したら、次のステップへの予告を出す印を付ける。
   if (state.status === "complete") armSharingDoneNotice(sql, state.revision);
@@ -167,15 +167,6 @@ async function saveStart(
   broadcastSharing(ctx);
 }
 
-// 案内の待ちを終え、いつもの予告を出してから1人目の発表を始める。
-function endGuideWait(ctx: SharingScope, sharing: SharingState): Promise<void> {
-  return saveStart(ctx, {
-    ...sharing,
-    guide: "done",
-    startsAt: Date.now() + TURN_NOTICE_MS,
-  });
-}
-
 // 案内を読んでいる人がもういなければ、上限を待たずに始める。閉じた時と、接続が切れた時に呼ぶ。
 export async function releaseSharingGuideWait(
   ctx: SharingScope,
@@ -191,7 +182,9 @@ export async function releaseSharingGuideWait(
     )
   )
     return;
-  await endGuideWait(ctx, sharing);
+  // 印は残さない。先に閉じた人の知らせの後に、まだ読んでいる人の知らせが届いても待てるようにする。
+  const { guide: _reading, ...rest } = sharing;
+  await saveStart(ctx, { ...rest, startsAt: Date.now() + TURN_NOTICE_MS });
 }
 
 export const sharingHandlers: MessageHandlers<
@@ -219,12 +212,15 @@ export const sharingHandlers: MessageHandlers<
       await releaseSharingGuideWait(ctx);
       return;
     }
-    // 後から読み始めた人がいても、上限は延ばさない。
     if (sharing.guide === "reading") return;
+    const guideUntil =
+      sharing.guideUntil ?? Date.now() + SHARING_GUIDE_WAIT_MAX_MS;
+    if (guideUntil <= Date.now()) return;
     await saveStart(ctx, {
       ...sharing,
       guide: "reading",
-      startsAt: Date.now() + SHARING_GUIDE_WAIT_MAX_MS,
+      guideUntil,
+      startsAt: guideUntil,
     });
   },
   "sharing:start": async (ctx, message) => {
@@ -281,8 +277,13 @@ export async function startPendingSharingTurn(
     await syncRoomAlarm(ctx.storage, ctx.sql);
     return true;
   }
+  // 上限まで待った。いつもの予告を出してから1人目の発表を始める。
   if (sharing.guide === "reading") {
-    await endGuideWait(ctx, sharing);
+    await saveStart(ctx, {
+      ...sharing,
+      guide: "done",
+      startsAt: Date.now() + TURN_NOTICE_MS,
+    });
     return true;
   }
   const serverNow = Date.now();
@@ -292,6 +293,7 @@ export async function startPendingSharingTurn(
     endsAt: serverNow + sharing.durationMs,
   };
   sharing.startsAt = null;
+  sharing.guide = "done";
   await ctx.storage.transaction(async () => {
     saveSharingState(ctx.sql, sharing);
     saveTimerState(ctx.sql, timer);

@@ -108,7 +108,7 @@ describe("1人目の発表は、案内を読み終えてから計時する", () 
     send(member, finished(revision));
     await vi.waitFor(async () => {
       const released = await sharingOf(roomId);
-      expect(released.guide).toBe("done");
+      expect(released.guide).toBeUndefined();
       expect(released.startsAt).toBeLessThanOrEqual(Date.now() + 2_000);
     });
     await reachStart(roomId);
@@ -149,7 +149,7 @@ describe("1人目の発表は、案内を読み終えてから計時する", () 
     await nextOfType(owner, "sharing:updated");
     member.close();
     await vi.waitFor(async () => {
-      expect((await sharingOf(roomId)).guide).toBe("done");
+      expect((await sharingOf(roomId)).guide).toBeUndefined();
     });
     owner.close();
   });
@@ -160,9 +160,46 @@ describe("1人目の発表は、案内を読み終えてから計時する", () 
     await nextOfType(owner, "sharing:updated");
     await env.ROOM_DO.get(env.ROOM_DO.idFromName(roomId)).leave(guest.sub);
     await vi.waitFor(async () => {
-      expect((await sharingOf(roomId)).guide).toBe("done");
+      expect((await sharingOf(roomId)).guide).toBeUndefined();
     });
     owner.close();
+  });
+
+  it("先に閉じた人がいても、後から届いた読んでいる人を待つ。上限は延ばさない", async () => {
+    const { roomId, owner, member, revision } = await enterSharing();
+    send(owner, reading(revision));
+    const first = await nextOfType(member, "sharing:updated");
+    send(owner, finished(revision));
+    await nextOfType(member, "sharing:updated");
+    send(member, reading(revision));
+    await vi.waitFor(async () => {
+      const waiting = await sharingOf(roomId);
+      expect(waiting.guide).toBe("reading");
+      expect(waiting.startsAt).toBe(first.sharing.startsAt);
+    });
+    owner.close();
+    member.close();
+  });
+
+  it("一度始まったら、番が移っても戻っても、案内で待たせられない", async () => {
+    const { roomId, owner, member, revision } = await enterSharing();
+    await reachStart(roomId);
+    send(owner, { type: "sharing:advance", revision, outcome: "passed" });
+    await vi.waitFor(async () => {
+      expect((await sharingOf(roomId)).currentIndex).toBe(1);
+    });
+    const second = await sharingOf(roomId);
+    send(member, reading(second.revision));
+    // 断られる操作の返事が来たら、その前の「読んでいる」も届き終えている。
+    send(member, { type: "sharing:reclaim", revision: second.revision });
+    await nextOfType(member, "error");
+    await reachStart(roomId);
+    expect(await sharingOf(roomId)).toMatchObject({
+      startsAt: null,
+      timer: { status: "running" },
+    });
+    owner.close();
+    member.close();
   });
 
   it("2人目以降の番・始まった番・古い番は、案内で止められない", async () => {

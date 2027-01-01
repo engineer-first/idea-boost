@@ -446,8 +446,10 @@ export const SharingStateSchema = z.object({
   durationMs: z.int().min(1).max(TIMER_MAX_DURATION_MS),
   startsAt: TimerMillisecondsSchema.nullable(),
   // 1人目の番を、進め方の案内を読んでいる人のために待たせているか。誰が読んでいるかは入れない。
-  // reading：待っている（startsAt は待つ上限） / done：待ち終えた（もう待たせない）。
+  // reading：待っている（startsAt は待つ上限） / done：計時が始まったか上限まで待った（もう待たせない）。
   guide: z.enum(["reading", "done"]).optional(),
+  // 最初に待たせた時に決める、待つ上限の時刻。後から読み始めた人がいても延ばさない。
+  guideUntil: TimerMillisecondsSchema.optional(),
 });
 /** 共有に入ったとき、案内を読んでいる人を待つ上限。読み終えない人がいても、ここで始める。 */
 export const SHARING_GUIDE_WAIT_MAX_MS = 30_000;
