@@ -17,6 +17,7 @@ vi.mock("@/lib/analytics/capture-event", () => ({
 
 const box = buildBoxShape({ z: 1 });
 type BoxUpdate = Extract<BoardShapeUpdate, { width: number }>;
+type TextUpdate = Extract<BoardShapeUpdate, { text: string }>;
 const boxUpdate = toBoardShapeUpdate(box) as BoxUpdate;
 const label = buildTextShape({ z: 2 });
 
@@ -86,6 +87,105 @@ describe("useBoardShapes", () => {
     expect(send).toHaveBeenLastCalledWith({
       type: "shape:update",
       shapes: [moved],
+    });
+  });
+
+  it("動かした後にほかの人が直した文は、取り消しでもやり直しでも残す", () => {
+    const { send, hook } = setup();
+    const was = toBoardShapeUpdate(label) as TextUpdate;
+    const show = (shape: TextUpdate) =>
+      hook.rerender({
+        shapes: [box, { ...shape, authorId: label.authorId }],
+        connected: true,
+      });
+    act(() => hook.result.current.update([{ ...was, x: 300 }]));
+    show({ ...was, x: 300 });
+    const text = "ほかの人の文";
+    show({ ...was, x: 300, text });
+    act(() => hook.result.current.undo());
+    expect(send).toHaveBeenLastCalledWith({
+      type: "shape:update",
+      shapes: [{ ...was, text }],
+    });
+    show({ ...was, text });
+    act(() => hook.result.current.redo());
+    expect(send).toHaveBeenLastCalledWith({
+      type: "shape:update",
+      shapes: [{ ...was, x: 300, text }],
+    });
+  });
+
+  it("消した物を戻してすぐ、動かしたのも戻し、やり直しても、最後は動かした位置になる", () => {
+    const { send, hook } = setup();
+    const moved = { ...box, x: box.x + 300 };
+    const show = (...shapes: BoardShape[]) =>
+      hook.rerender({ shapes, connected: true });
+    act(() => hook.result.current.update([toBoardShapeUpdate(moved)]));
+    show(moved, label);
+    act(() => hook.result.current.remove([box.id]));
+    show(label);
+    act(() => hook.result.current.undo());
+    act(() => hook.result.current.undo());
+    // 戻した物だけが届き、位置を戻した返事はまだ無い。
+    show(moved, label);
+    act(() => hook.result.current.redo());
+    expect(send).toHaveBeenLastCalledWith({
+      type: "shape:update",
+      shapes: [toBoardShapeUpdate(moved)],
+    });
+  });
+
+  it("消した物を戻した返事の前に続けて取り消しても、前の取り消しを失わない", () => {
+    const { send, hook } = setup();
+    const moved = { ...box, x: box.x + 300 };
+    const red = { ...moved, color: "red" as const };
+    const show = (...shapes: BoardShape[]) =>
+      hook.rerender({ shapes, connected: true });
+    act(() => hook.result.current.update([toBoardShapeUpdate(moved)]));
+    show(moved, label);
+    act(() => hook.result.current.update([toBoardShapeUpdate(red)]));
+    show(red, label);
+    act(() => hook.result.current.remove([box.id]));
+    show(label);
+    act(() => hook.result.current.undo());
+    act(() => hook.result.current.undo());
+    show(red, label);
+    act(() => hook.result.current.undo());
+    expect(send).toHaveBeenLastCalledWith({
+      type: "shape:update",
+      shapes: [boxUpdate],
+    });
+  });
+
+  it("送った書き換えの返事が長く無くても、取り消しは前の形を送る", () => {
+    vi.useFakeTimers();
+    const { send, hook } = setup();
+    act(() => hook.result.current.update([{ ...boxUpdate, x: 300 }]));
+    act(() => void vi.advanceTimersByTime(6000));
+    act(() => hook.result.current.undo());
+    vi.useRealTimers();
+    expect(send).toHaveBeenLastCalledWith({
+      type: "shape:update",
+      shapes: [boxUpdate],
+    });
+  });
+
+  it("自分が直した後にほかの人も直した文は、取り消しで戻さない", () => {
+    const { send, hook } = setup();
+    act(() => hook.result.current.commitText(label.id, "私の文"));
+    hook.rerender({
+      shapes: [box, { ...label, text: "私の文" }],
+      connected: true,
+    });
+    hook.rerender({
+      shapes: [box, { ...label, text: "ほかの人の文" }],
+      connected: true,
+    });
+    send.mockClear();
+    act(() => hook.result.current.undo());
+    expect(send).not.toHaveBeenCalled();
+    expect(hook.result.current.shapes[1]).toMatchObject({
+      text: "ほかの人の文",
     });
   });
 
