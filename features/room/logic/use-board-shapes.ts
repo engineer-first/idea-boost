@@ -64,6 +64,36 @@ function sameShape(a: BoardShapeUpdate, b: BoardShapeUpdate): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+// 位置は届くときに小数 1 桁へ丸まるので、その差は同じとみなす。
+function sameValue(a: unknown, b: unknown): boolean {
+  return typeof a === "number" && typeof b === "number"
+    ? Math.abs(a - b) < 0.1
+    : a === b;
+}
+
+// 自分の操作（from から to へ）が変えた所だけを、今の形に当てる。ほかの人がその後に変えた所は残す。
+// 自分の変えた所がどれも残っていなければ null。今がもう to と同じなのは、返事がまだ届いていないだけの
+// ことがあるので、残っているとみなして送る。
+// 重なり順は、ほかの物を足しただけでもサーバーが振り直すので、見比べずに当てる。
+function replay(
+  current: BoardShapeUpdate,
+  from: BoardShapeUpdate,
+  to: BoardShapeUpdate,
+): BoardShapeUpdate | null {
+  const now = new Map<string, unknown>(Object.entries(current));
+  const before = new Map<string, unknown>(Object.entries(from));
+  const own = Object.entries(to).filter(
+    ([key, value]) =>
+      before.get(key) !== value &&
+      (key === "z" ||
+        sameValue(now.get(key), before.get(key)) ||
+        sameValue(now.get(key), value)),
+  );
+  return own.length === 0
+    ? null
+    : ({ ...current, ...Object.fromEntries(own) } as BoardShapeUpdate);
+}
+
 function idsOf(message: ShapeMessage): string[] {
   return message.type === "shape:update"
     ? message.shapes.map((shape) => shape.id)
@@ -107,6 +137,7 @@ export function useBoardShapes({
   );
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
+  const removedRef = useRef(new Map<string, BoardShape>());
   const seqRef = useRef(0);
   const timersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
@@ -187,16 +218,28 @@ export function useBoardShapes({
     [],
   );
 
-  // 送る操作を手元にも重ねる。戻す（restore）は控えの形を手元で持たないので、届いてから出す。
+  // 送る操作を手元にも重ねる。続けて戻したときに見比べられるよう、消した物の形を控えておき、戻す（restore）ときに出す。
   const sendAndHold = useCallback(
     (message: ShapeMessage) => {
       latest.current.send(message);
-      if (message.type === "shape:delete")
+      const byId = new Map(
+        latest.current.shapes.map((shape) => [shape.id, shape]),
+      );
+      if (message.type === "shape:delete") {
+        for (const id of message.shapeIds) {
+          const shape = byId.get(id);
+          if (shape) removedRef.current.set(id, shape);
+        }
         hold(message.shapeIds.map((id) => ({ id, shape: null })));
-      if (message.type === "shape:update") {
-        const byId = new Map(
-          latest.current.shapes.map((shape) => [shape.id, shape]),
+      }
+      if (message.type === "shape:restore")
+        hold(
+          message.shapeIds.flatMap((id) => {
+            const shape = removedRef.current.get(id);
+            return shape && !byId.has(id) ? [{ id, shape }] : [];
+          }),
         );
+      if (message.type === "shape:update") {
         hold(
           message.shapes.flatMap((shape) => {
             const current = byId.get(shape.id);
@@ -361,14 +404,37 @@ export function useBoardShapes({
     [add],
   );
 
+  // 履歴の操作を送る。書き換えは、板の今の形と見比べて自分が変えた所だけを戻す。
+  const replayEntry = useCallback(
+    (message: ShapeMessage, from: ShapeMessage) => {
+      if (message.type !== "shape:update" || from.type !== "shape:update") {
+        sendAndHold(message);
+        return;
+      }
+      const byId = new Map(
+        latest.current.shapes.map((shape) => [shape.id, shape]),
+      );
+      const before = new Map(from.shapes.map((shape) => [shape.id, shape]));
+      const shapes = message.shapes.flatMap((shape) => {
+        const shown = byId.get(shape.id);
+        const was = before.get(shape.id);
+        // 板に無い物は見比べられない。そのまま送り、消えていればサーバーが飛ばす。
+        if (!shown || !was) return [shape];
+        return replay(toBoardShapeUpdate(shown), was, shape) ?? [];
+      });
+      if (shapes.length > 0) sendAndHold({ type: "shape:update", shapes });
+    },
+    [sendAndHold],
+  );
+
   const undo = useCallback(() => {
     const entry = undoStack.at(-1);
     if (!entry || !isReady(latest.current)) return;
     setUndoStack(undoStack.slice(0, -1));
     setRedoStack([...redoStack, { ...entry, undoneAt: latest.current.now() }]);
-    sendAndHold(entry.undo);
+    replayEntry(entry.undo, entry.redo);
     setChosenIds(new Set());
-  }, [undoStack, redoStack, sendAndHold]);
+  }, [undoStack, redoStack, replayEntry]);
 
   const redo = useCallback(() => {
     const entry = redoStack.at(-1);
@@ -378,8 +444,8 @@ export function useBoardShapes({
       ...undoStack,
       { undo: entry.undo, redo: entry.redo, at: entry.at },
     ]);
-    sendAndHold(entry.redo);
-  }, [undoStack, redoStack, sendAndHold]);
+    replayEntry(entry.redo, entry.undo);
+  }, [undoStack, redoStack, replayEntry]);
 
   const active = enabled && connected;
   return {
