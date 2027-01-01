@@ -2,37 +2,17 @@
 
 // ボード画面の進行レールと操作 HUD。
 
-import {
-  Check,
-  ChevronDown,
-  ChevronUp,
-  DoorOpen,
-  Flag,
-  Lock,
-  LogOut,
-  MessageSquare,
-  MoreHorizontal,
-  Pencil,
-  Undo2,
-  UserPlus,
-} from "lucide-react";
-import Link from "next/link";
-import { useLocale, useTranslations } from "next-intl";
+import { Check, ChevronDown, ChevronUp, Flag, Undo2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import {
   type ReactNode,
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { useToasterCardLook } from "@/components/ui/sonner";
 import { Hint, TooltipProvider } from "@/components/ui/tooltip";
 import { defaultStepKeyOf } from "@/contracts/flow-steps";
@@ -53,13 +33,7 @@ import type {
 import { canWaitForSharingGuide } from "@/contracts/sharing-guide";
 import type { StepMinutesMap } from "@/contracts/step-minutes";
 import { AiConnectButton } from "@/features/ai-connect";
-import { SignOutControl } from "@/features/auth";
-import {
-  buildInviteMessage,
-  CopyInviteButton,
-  InviteUrlActions,
-} from "@/features/invite";
-import { MemberAvatar, MemberSelection } from "@/features/room-members";
+import { MemberAvatar } from "@/features/room-members";
 import { canRestartWriting } from "../logic/back-actions";
 import type { RoomScreenConnectionStatus } from "../logic/connection-status";
 import { useFreeBoardRoom } from "../logic/free-board-room-context";
@@ -105,6 +79,7 @@ import {
 } from "../molecules/phase-step-trail";
 import { RoomConnectionNotice } from "../molecules/room-connection-notice";
 import { RoomMembersPopover } from "../molecules/room-members-popover";
+import { RoomMenu } from "../molecules/room-menu";
 import { RunoffStartButton } from "../molecules/runoff-start-button";
 import { SharingAnnouncement } from "../molecules/sharing-announcement";
 import { SharingPresenter } from "../molecules/sharing-presenter";
@@ -113,10 +88,6 @@ import {
   type StepGuideController,
   StepOneOnboardingSlide,
 } from "../molecules/step-one-onboarding-slide";
-import {
-  TimerSoundControl,
-  TimerSoundVolume,
-} from "../molecules/timer-sound-control";
 import styles from "./room-board-header.module.css";
 import { RoomTimer } from "./room-timer";
 import { RoomTimerGauge } from "./room-timer-gauge";
@@ -324,7 +295,6 @@ export function RoomBoardHeader({
   const nextPhaseMessages = useTranslations("app.boardNextPhase");
   const contextMessages = useTranslations("app.boardContext");
   const sharingMessages = useTranslations("app.boardSharing");
-  const locale = useLocale() === "en" ? "en" : "ja";
   const controlsAreaRef = useRef<HTMLDivElement>(null);
   const isIdeaMapWorkspaceStep =
     isPhaseStep(phase, 3, 2) || isIdeaMappingStep(phase);
@@ -414,43 +384,10 @@ export function RoomBoardHeader({
     activeSharing.currentIndex === activeSharing.order.length - 1;
   const canCompleteSharing = activeSharing?.status === "complete";
   const sharingDuration = activeSharing?.durationMs ?? 180000;
-  const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const canSelectMember = !outcomePublished && onSelectMember;
   const roomActionDisabled =
     isDisconnected || isNextPhasePending || isRemovingMember || isLeaving;
-  const roomMenuTriggerRef = useRef<HTMLButtonElement>(null);
-  const roomMenuContentRef = useRef<HTMLDivElement>(null);
-  const inviteContentRef = useRef<HTMLDivElement>(null);
-  const feedbackOpening = useRef(false);
-  // スマホ縦で「…」から参加者一覧を開くとき。メニューが閉じてフォーカスを戻すと一覧が外を
-  // 押されたとみなして閉じるので、戻さずに閉じ終わってから一覧を開く。
-  const membersOpening = useRef(false);
-  useEffect(() => {
-    if (!roomMenuOpen) return;
-    const handleOutsidePointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (
-        !(target instanceof Node) ||
-        roomMenuTriggerRef.current?.contains(target) ||
-        roomMenuContentRef.current?.contains(target) ||
-        inviteContentRef.current?.contains(target) ||
-        (target instanceof Element &&
-          target.closest("[data-phase-rollback-dialog]"))
-      )
-        return;
-      // ボードのパン開始はpointerdownの伝播を止めるため、その前に判定する。
-      // 元のクリックやドラッグは消費せず、通常の操作へ渡す。
-      setRoomMenuOpen(false);
-    };
-    document.addEventListener("pointerdown", handleOutsidePointerDown, true);
-    return () =>
-      document.removeEventListener(
-        "pointerdown",
-        handleOutsidePointerDown,
-        true,
-      );
-  }, [roomMenuOpen]);
   const isCurrentVotingStep = isVotingStep(phase);
   const votingAlone =
     progress.connectedUserIds.length === 1 &&
@@ -614,11 +551,6 @@ export function RoomBoardHeader({
     isFinalStep &&
     (isResultStep(phase) ||
       (phase.kind === "step" && phase.stepKind !== undefined));
-  const currentMember = members.find(
-    (member) => member.userId === currentUserId,
-  );
-  const leaveLabel = t(isLeaving ? "leaving" : "leave");
-
   // 接続の状態を受け取る前と、自分が切れて手元の接続一覧が古い間は、発表者の切断と言わない。
   const isPresenterDisconnected =
     presenter !== null &&
@@ -1334,292 +1266,60 @@ export function RoomBoardHeader({
                 variant="hud"
               />
             )}
-            <Popover open={roomMenuOpen} onOpenChange={setRoomMenuOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-10 w-8 shrink-0 p-0"
-                  aria-label={t("openRoomMenu")}
-                  ref={roomMenuTriggerRef}
-                  data-testid="room-menu-trigger"
-                  // スマホ縦は参加者一覧を「…」から開くので、外す確認を閉じたらここへ戻す（案 B）。
-                  data-member-menu-origin={usesPhoneStepBar || undefined}
-                >
-                  <MoreHorizontal aria-hidden="true" />
-                </Button>
-              </PopoverTrigger>
-              {/* 右端を操作欄の外枠＋円形タイマーの外枠（2px）まで広げ、開いたメニューの横からタイマーがはみ出さないようにする。 */}
-              <PopoverContent
-                ref={roomMenuContentRef}
-                alignOffset={-9}
-                className={
-                  isPhaseOnePrivateNoteEntry ? "z-[70] w-80 p-2" : "w-80 p-2"
-                }
-                aria-label={t("roomMenu")}
-                onCloseAutoFocus={(event) => {
-                  if (membersOpening.current) {
-                    event.preventDefault();
-                    membersOpening.current = false;
-                    setMembersOpen(true);
-                    return;
-                  }
-                  if (!feedbackOpening.current) return;
-                  event.preventDefault();
-                  feedbackOpening.current = false;
-                }}
-              >
-                {usesPhoneStepBar ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="mb-1 h-10 w-full justify-start px-2 font-normal"
-                    onClick={() => {
-                      membersOpening.current = true;
-                      setRoomMenuOpen(false);
-                    }}
-                  >
-                    {aiSeatCount > 0
-                      ? t("participantsCountWithAi", {
-                          count: members.length,
-                          ai: aiSeatCount,
-                        })
-                      : t("participantsCount", { count: members.length })}
-                  </Button>
-                ) : null}
-                {/* スマホ縦の上の帯は「→」だけにし、決選投票はメニューから始める（案 B）。 */}
-                {usesPhoneStepBar && (showsNextStep || showsFinalCompletion) ? (
+            <RoomMenu
+              overComposer={isPhaseOnePrivateNoteEntry}
+              onOpenMembers={
+                usesPhoneStepBar ? () => setMembersOpen(true) : undefined
+              }
+              memberCount={members.length}
+              aiSeatCount={aiSeatCount}
+              runoff={
+                usesPhoneStepBar && (showsNextStep || showsFinalCompletion) ? (
                   <div className="mb-1 flex [&>*]:w-full">
                     {runoffButton("label")}
                   </div>
-                ) : null}
-                <div className="mb-1">
-                  {!outcomePublished && onRenameRoom ? (
-                    <Hint label={t("changeTheme")}>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="h-auto min-h-10 w-full items-center justify-between gap-2 px-2 py-2 text-left font-normal"
-                        // aria-label は付けない。付けると今のテーマ名が読み上げから消える。
-                        disabled={
-                          isDisconnected || isLeaving || roomNameDisabled
-                        }
-                        onClick={() => {
-                          setRoomMenuOpen(false);
-                          onRenameRoom();
-                        }}
-                      >
-                        <span className="min-w-0 flex-1 break-all whitespace-normal text-base leading-6">
-                          <span className="text-muted-foreground">
-                            {t("theme")}
-                          </span>
-                          <span className="font-medium">
-                            {roomName ?? t("unsetTheme")}
-                          </span>
-                        </span>
-                        <Pencil
-                          className="size-3.5 shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      </Button>
-                    </Hint>
-                  ) : (
-                    <p className="min-w-0 break-all px-2 py-2 text-base leading-6">
-                      <span className="text-muted-foreground">
-                        {t("theme")}
-                      </span>
-                      <span className="font-medium">
-                        {roomName ?? t("unsetTheme")}
-                      </span>
-                    </p>
-                  )}
-                </div>
-                {currentMember ? (
-                  <>
-                    <MemberSelection
-                      name={
-                        onEditSelf
-                          ? t("renameMember", { name: currentMember.name })
-                          : currentMember.name
-                      }
-                      onSelect={
-                        !outcomePublished && onEditSelf
-                          ? () => {
-                              setRoomMenuOpen(false);
-                              onEditSelf();
-                            }
-                          : undefined
-                      }
-                      disabled={isDisconnected || isLeaving}
-                      className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left"
-                    >
-                      <MemberAvatar
-                        name={currentMember.name}
-                        avatarId={currentMember.avatarId}
-                        color={currentMember.color}
-                        size={32}
-                        isMe
-                        isConnected={
-                          progress.progressRevision > 0
-                            ? progress.connectedUserIds.includes(
-                                currentMember.userId,
-                              )
-                            : undefined
-                        }
-                      />
-                      <span className="min-w-0 flex-1 break-words text-base font-medium">
-                        {currentMember.name}
-                      </span>
-                      {onEditSelf && !outcomePublished ? (
-                        <Pencil
-                          className="size-3 shrink-0 text-muted-foreground"
-                          aria-hidden
-                        />
-                      ) : null}
-                    </MemberSelection>
-                    <div
-                      aria-hidden="true"
-                      className="my-1 border-b border-border"
-                    />
-                  </>
-                ) : null}
-
-                <div className="flex flex-col gap-1">
-                  <div className="relative flex h-10 items-center px-2 pr-12 text-base">
-                    {t("timerSound")}
-                    <TimerSoundControl {...timerSoundControls} />
-                  </div>
-                  {/* 音が鳴る間だけ、大きさを選べる。 */}
-                  {timerSoundControls.enabled ? (
-                    <TimerSoundVolume
-                      volume={timerSoundControls.volume}
-                      onVolumeChange={timerSoundControls.onVolumeChange}
-                    />
-                  ) : null}
-                  {/* 成果公開後のルームには参加できないため招待を出さない。 */}
-                  {!outcomePublished && inviteAvailable ? (
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="h-10 w-full justify-start gap-3 px-2 font-normal"
-                        >
-                          <UserPlus aria-hidden="true" className="size-4" />
-                          {t("invite")}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        ref={inviteContentRef}
-                        align="end"
-                        className={
-                          isPhaseOnePrivateNoteEntry ? "z-[70] w-80" : "w-80"
-                        }
-                        aria-label={t("inviteToRoom")}
-                      >
-                        <p className="mb-1 text-base font-semibold">
-                          {t("inviteToRoom")}
-                        </p>
-                        <p className="mb-4 text-xs leading-5 text-muted-foreground">
-                          {t("inviteDescription")}
-                        </p>
-
-                        <div
-                          className="flex flex-col gap-4"
-                          data-testid="board-view-invite"
-                        >
-                          <div className="min-w-0">
-                            <span className="block text-xs text-muted-foreground">
-                              {t("inviteCode")}
-                            </span>
-                            <CopyInviteButton
-                              value={inviteCode}
-                              itemLabel={t("inviteCode")}
-                              className="mt-1"
-                            />
-                          </div>
-                          {entryLock?.supported ? (
-                            <EntryLockSwitch controls={entryLock} />
-                          ) : null}
-                          <div className="min-w-0">
-                            <InviteUrlActions
-                              value={inviteUrl}
-                              message={buildInviteMessage({
-                                roomName,
-                                inviteCode,
-                                inviteUrl,
-                                locale,
-                              })}
-                            />
-                          </div>
-                        </div>
-                      </PopoverContent>
-                    </Popover>
-                  ) : null}
-                  {onOpenFeedback ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="h-10 w-full justify-start gap-3 px-2 font-normal"
-                      onClick={() => {
-                        feedbackOpening.current = true;
-                        setRoomMenuOpen(false);
-                        onOpenFeedback(roomMenuTriggerRef.current);
-                      }}
-                    >
-                      <MessageSquare aria-hidden="true" className="size-4" />
-                      {t("feedback")}
-                    </Button>
-                  ) : null}
-                  {rollbackTarget &&
-                  onRollbackPhase &&
-                  !isNextPhasePending &&
-                  !outcomePublished ? (
-                    <PhaseRollbackDialog
-                      key={`${phaseRevision}:${isDisconnected}:${JSON.stringify(rollbackTarget)}`}
-                      phase={phase}
-                      target={rollbackTarget}
-                      disabled={isDisconnected || isRemovingMember || isLeaving}
-                      onConfirm={onRollbackPhase}
-                    />
-                  ) : null}
-                  {outcomePublished ? (
-                    <Button
-                      variant="ghost"
-                      className="h-10 w-full justify-start gap-3 px-2 font-normal"
-                      asChild
-                    >
-                      <Link href="/home">{t("backHome")}</Link>
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="h-10 w-full justify-start gap-3 px-2 font-normal text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      disabled={isLeaving || isRemovingMember}
-                      data-testid="leave-button"
-                      onClick={() => {
-                        setRoomMenuOpen(false);
-                        onLeaveClick();
-                      }}
-                    >
-                      <DoorOpen className="size-4" aria-hidden="true" />
-                      {leaveLabel}
-                    </Button>
-                  )}
-                  {signOutAction ? (
-                    <SignOutControl
-                      sessionKind={sessionKind}
-                      signOutAction={signOutAction}
-                      variant="ghost"
-                      size="default"
-                      className="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal px-2 text-left font-normal"
-                      icon={<LogOut className="size-4" aria-hidden="true" />}
-                    />
-                  ) : null}
-                </div>
-              </PopoverContent>
-            </Popover>
+                ) : null
+              }
+              rollback={
+                rollbackTarget &&
+                onRollbackPhase &&
+                !isNextPhasePending &&
+                !outcomePublished ? (
+                  <PhaseRollbackDialog
+                    key={`${phaseRevision}:${isDisconnected}:${JSON.stringify(rollbackTarget)}`}
+                    phase={phase}
+                    target={rollbackTarget}
+                    disabled={isDisconnected || isRemovingMember || isLeaving}
+                    onConfirm={onRollbackPhase}
+                  />
+                ) : null
+              }
+              roomName={roomName}
+              onRenameRoom={outcomePublished ? undefined : onRenameRoom}
+              renameDisabled={
+                isDisconnected || isLeaving || Boolean(roomNameDisabled)
+              }
+              self={members.find((member) => member.userId === currentUserId)}
+              selfConnected={
+                progress.progressRevision > 0
+                  ? progress.connectedUserIds.includes(currentUserId)
+                  : undefined
+              }
+              selfDisabled={isDisconnected || isLeaving}
+              onEditSelf={outcomePublished ? undefined : onEditSelf}
+              sound={timerSoundControls}
+              inviteAvailable={!outcomePublished && inviteAvailable}
+              inviteCode={inviteCode}
+              inviteUrl={inviteUrl}
+              entryLock={entryLock}
+              onOpenFeedback={onOpenFeedback}
+              published={outcomePublished}
+              isLeaving={isLeaving}
+              leaveDisabled={isLeaving || isRemovingMember}
+              onLeave={onLeaveClick}
+              signOutAction={signOutAction}
+              sessionKind={sessionKind}
+            />
           </fieldset>
           {showsTimer && phase.kind !== "free" ? (
             <div
@@ -1682,39 +1382,5 @@ export function RoomBoardHeader({
         </div>
       </div>
     </TooltipProvider>
-  );
-}
-
-function EntryLockSwitch({ controls }: { controls: RoomEntryLockControls }) {
-  const t = useTranslations("app.boardEntryLock");
-  const descriptionId = useId();
-  return (
-    <div className="flex flex-col gap-1 border-t border-border pt-3">
-      <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm font-medium has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-        <span className="flex items-center gap-2">
-          <Lock aria-hidden="true" className="size-4" />
-          {t("label")}
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          data-testid="entry-lock-switch"
-          className="size-5 accent-primary"
-          checked={controls.locked}
-          aria-checked={controls.locked}
-          disabled={controls.disabled || controls.pending}
-          aria-describedby={descriptionId}
-          onChange={(event) => controls.setLocked(event.currentTarget.checked)}
-        />
-      </label>
-      <p id={descriptionId} className="text-xs leading-5 text-muted-foreground">
-        {controls.locked ? t("lockedDescription") : t("unlockedDescription")}
-      </p>
-      {controls.error ? (
-        <p role="alert" className="text-xs leading-5 text-destructive">
-          {controls.error}
-        </p>
-      ) : null}
-    </div>
   );
 }
