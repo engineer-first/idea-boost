@@ -40,18 +40,10 @@ import {
 import { SessionExpiresAtSchema } from "../../contracts/session";
 import { meteredAi } from "../ai-usage";
 import { namedDurableObject } from "../lib/durable-object-location";
-import {
-  AiRequestService,
-  aiRequestHandlers,
-  type TakenAiRequest,
-} from "./ai-requests";
-import {
-  graphPositionHandlers,
-  outcomeItemPositionHandlers,
-} from "./continuation-board-positions";
-import { entryLockHandlers, isEntryLocked } from "./entry-lock";
-import { memberAvatarHandlers } from "./member-avatar-handlers";
-import { applyAccountName, memberNameHandlers } from "./member-name";
+import { AiRequestService, type TakenAiRequest } from "./ai-requests";
+import { isEntryLocked } from "./entry-lock";
+import { applyAccountName } from "./member-name";
+import { handleClientMessage } from "./message-handling";
 import {
   FollowThroughConflict,
   OutcomeFollowThroughStorage,
@@ -68,20 +60,22 @@ import {
   OutcomeReflectionStorage,
 } from "./outcome-reflection";
 import { readPrdBoardMaterials } from "./prd-board-materials";
-import { prdCardHandlers } from "./prd-card";
 import {
   markDeletionRequested,
   sharedOutcomeDisplayId,
   syncRetentionFromEnv,
 } from "./retention";
-import { getRoomName, roomNameHandlers } from "./room-name";
+import { getRoomName } from "./room-name";
 import { type SnapshotScope, sendSnapshot } from "./room-snapshot";
-import { OUTCOME_PRESERVE_FAILED, RoomUpkeep } from "./room-upkeep";
+import { RoomUpkeep } from "./room-upkeep";
 
 // 1ルーム = 1 Durable Object の権威サーバー（façade）。
 // エントリポイント（RPC / WebSocket）だけを持ち、
 // ドメインロジックは workers/room/ の各モジュールに委譲する:
+// - message-handling.ts … 参加者の操作 1 つの流れ（断る・処理へ渡す・後始末）
 // - message-gate.ts / message-rules.ts … 参加者の操作を処理へ渡す前に断る 1 か所と、操作ごとの決まり
+// - room-upkeep.ts … 操作や接続の変化の後と alarm で、進行を今の状態に合わせる
+// - room-snapshot.ts … 1 人へ届ける、ルームの今の状態の全体
 // - members.ts … メンバーシップ・表示色の真実
 // - phase-store.ts / phase.ts … 進行状態 (lobby / phase1-4) の真実と、進行操作の受け口
 // - timer.ts   … ルーム共有タイマーの真実（遷移は純粋関数）
@@ -109,12 +103,7 @@ import type {
   CompletedSceneKind,
   LeaveOutcomeAccess,
 } from "../../contracts/completed-rooms";
-import {
-  isLobby,
-  isSharingStep,
-  isVotingStep,
-  type RoomPhase,
-} from "../../contracts/phase";
+import { isLobby, isSharingStep, type RoomPhase } from "../../contracts/phase";
 import {
   type ClientMessage,
   type DotVoteKind,
@@ -146,8 +135,6 @@ import {
   ROOM_DO_BASELINE,
   ROOM_DO_MIGRATIONS,
 } from "../room-do-migrations";
-import { adoptionFocusHandlers } from "./adoption-focus-handlers";
-import { startCompletionNotice } from "./advance-notice-flow";
 import {
   detachAiSeat,
   forgetAiSeatOwner,
@@ -158,22 +145,12 @@ import {
   writeAiNote,
 } from "./ai-seats";
 import { syncRoomAlarm } from "./alarms";
-import {
-  AutoGroupingService,
-  autoGroupingHandlers,
-  generateAutoGrouping,
-} from "./auto-grouping";
-import { boardBranchHandlers } from "./board-branches";
-import { boardFeatureHandlers } from "./board-features";
+import { AutoGroupingService, generateAutoGrouping } from "./auto-grouping";
 import {
   addBoardImage,
-  boardImageHandlers,
   readBoardImage,
   readBoardImageBody,
 } from "./board-images";
-import { boardModeHandlers } from "./board-mode";
-import { boardShapeHandlers } from "./board-shapes";
-import { boardStrokeHandlers } from "./board-strokes";
 import { RoomBroadcaster, type SocketAttachment } from "./broadcast";
 import {
   attachContinuation,
@@ -195,11 +172,7 @@ import {
   isRoomClosed,
   readCompletion,
 } from "./completed-rooms";
-import { decisionHandlers } from "./decision-handlers";
-import { demoNoteHandlers } from "./demo-notes";
-import { demoRoomHandlers } from "./demo-room";
 import { getDemoTheme, isDemoRoom } from "./demo-room-store";
-import { flowStepsHandlers } from "./flow-steps";
 import {
   broadcastInvestmentResult,
   forgetInvestmentPresenterName,
@@ -209,20 +182,13 @@ import {
   appendFreePresentationMember,
   broadcastFreePresentation,
   departFreePresenter,
-  freePresentationHandlers,
 } from "./free-presentation";
-import { groupArrangeHandlers } from "./group-arrange";
-import { groupHandlers } from "./groups";
-import type { HandlerCtx, MessageHandlers } from "./handler-context";
-import { hostHandlers } from "./host-transfer";
+import type { HandlerCtx } from "./handler-context";
 import {
   broadcastIdeaMapState,
   buildIdeaMapServerState,
-  ideaMapHandlers,
   isIdeaMapVisiblePhase,
 } from "./idea-map";
-import { ideaMapSettingsHandlers } from "./idea-map-settings";
-import { memberRemovalHandlers } from "./member-removal";
 import {
   findMember,
   isMember,
@@ -231,47 +197,22 @@ import {
   type UpsertMemberResult,
   upsertMember,
 } from "./members";
-import {
-  checkMessage,
-  outsiderReply,
-  ParticipationCheck,
-  unconfirmedReply,
-} from "./message-gate";
-import {
-  isBoardMutation,
-  optimisticOperationIdOf,
-  ruleOf,
-} from "./message-rules";
+import { ParticipationCheck } from "./message-gate";
 import {
   expireMoveOperations,
-  moveHandlers,
   releaseConnectionMoves,
   syncMovePresence,
 } from "./move-operations";
-import {
-  generateNearNotes,
-  NearNoteSearchService,
-  nearNoteSearchHandlers,
-} from "./near-note-search";
-import { noteCommentHandlers } from "./note-comments";
-import { noteHandlers } from "./note-handlers";
-import { noteStyleHandlers } from "./note-style";
-import { noteUndeleteHandlers } from "./note-undelete";
+import { generateNearNotes, NearNoteSearchService } from "./near-note-search";
 import { broadcastNoteUpdated, findNote } from "./notes";
-import { outcomeBreakHandlers } from "./outcome-break";
-import { canPublishOutcome } from "./outcome-publish";
-import { phaseHandlers } from "./phase";
-import { rollbackHandlers } from "./phase-rollback";
 import {
   getPendingPhaseTransition,
   getPhase,
   getPhaseRevision,
   savePhase,
 } from "./phase-store";
-import { presenceHandlers } from "./presence";
 import {
   broadcastProgress,
-  bumpProgressRevision,
   getProgressState,
   syncProgressConnectedUsers,
 } from "./progress";
@@ -279,48 +220,30 @@ import {
   ProgressHistoryStorage,
   recordProgressTransition,
 } from "./progress-history";
-import {
-  generateRecipeConsult,
-  RecipeConsultService,
-  recipeConsultHandlers,
-} from "./recipe-consult";
-import { replyShareStatus } from "./share-operations";
+import { generateRecipeConsult, RecipeConsultService } from "./recipe-consult";
 import { SharedOutcomeStorage } from "./shared-outcome-storage";
-import { captureSharedOutcome, readOutcomeState } from "./shared-outcomes";
+import { readOutcomeState } from "./shared-outcomes";
 import {
   broadcastSharing,
   passDepartedPresenter,
   releaseSharingGuideWait,
-  sharingHandlers,
 } from "./sharing";
-import { sharingReactionHandlers } from "./sharing-reactions";
 import {
   appendSharingMember,
   completeSharingWithoutTurns,
-  getSharingState,
 } from "./sharing-state";
-import { skippedStepsHandlers } from "./skipped-steps";
-import { startPhaseHandlers } from "./start-phase";
-import { stepMinutesHandlers } from "./step-minutes";
 import {
   generateStitchPromptExamples,
   StitchPromptService,
-  stitchPromptHandlers,
 } from "./stitch-prompt";
-import { getTimerState, timerHandlers } from "./timer";
+import { getTimerState } from "./timer";
 import { applyAiEdit } from "./touch-ai-edit";
 import {
   createTouchScreen,
   readTouchScreen,
   saveTouchPages,
-  touchScreenHandlers,
 } from "./touch-screens";
-import { listCompletedVoterIds } from "./votes";
-import {
-  generateWordSwaps,
-  WordSwapService,
-  wordSwapHandlers,
-} from "./word-swaps";
+import { generateWordSwaps, WordSwapService } from "./word-swaps";
 import {
   generateWritingInterview,
   WritingInterviewService,
@@ -333,64 +256,6 @@ export const USER_ID_HEADER = "X-Idea-Boost-User-Id";
 
 // 旧api-workerとの入力互換用。ルーム認可には使用しない。
 export const HOST_ID_HEADER = "X-Idea-Boost-Host-Id";
-
-const clientMessageHandlers: MessageHandlers<ClientMessage["type"]> = {
-  ...hostHandlers,
-  ...memberRemovalHandlers,
-  ...memberNameHandlers,
-  ...memberAvatarHandlers,
-  ...roomNameHandlers,
-  ...entryLockHandlers,
-  ...stepMinutesHandlers,
-  ...ideaMapSettingsHandlers,
-  ...skippedStepsHandlers,
-  ...flowStepsHandlers,
-  ...boardModeHandlers,
-  ...startPhaseHandlers,
-  ...boardFeatureHandlers,
-  ...noteStyleHandlers,
-  ...boardStrokeHandlers,
-  ...boardShapeHandlers,
-  ...noteCommentHandlers,
-  ...boardImageHandlers,
-  ...boardBranchHandlers,
-  ...noteUndeleteHandlers,
-  ...recipeConsultHandlers,
-  ...stitchPromptHandlers,
-  ...outcomeBreakHandlers,
-  ...prdCardHandlers,
-  ...graphPositionHandlers,
-  ...outcomeItemPositionHandlers,
-  ...touchScreenHandlers,
-  ...aiRequestHandlers,
-  ...freePresentationHandlers,
-  ...adoptionFocusHandlers,
-  ...noteHandlers,
-  ...moveHandlers,
-  "note:share:status": (ctx, message) => {
-    if (!replyShareStatus(ctx, message.operationId))
-      ctx.reply({
-        type: "note:share:result",
-        operationId: message.operationId,
-        status: "unknown",
-      });
-  },
-  ...decisionHandlers,
-  ...groupHandlers,
-  ...autoGroupingHandlers,
-  ...nearNoteSearchHandlers,
-  ...wordSwapHandlers,
-  ...groupArrangeHandlers,
-  ...demoNoteHandlers,
-  ...demoRoomHandlers,
-  ...ideaMapHandlers,
-  ...phaseHandlers,
-  ...rollbackHandlers,
-  ...timerHandlers,
-  ...sharingHandlers,
-  ...presenceHandlers,
-  ...sharingReactionHandlers,
-};
 
 export class RoomDO extends DurableObject {
   private readonly reflection: OutcomeReflectionStorage;
@@ -2726,187 +2591,26 @@ export class RoomDO extends DurableObject {
   // プロトコル処理
   // ------------------------------------------------------------
 
-  private async handleClientMessage(
+  private handleClientMessage(
     ws: WebSocket,
     attachment: SocketAttachment,
     message: ClientMessage,
   ): Promise<void> {
-    if (
-      !ruleOf(message).transient &&
-      !(await this.participation.mayOperate(attachment.userId))
-    ) {
-      this.broadcaster.sendTo(ws, unconfirmedReply(message));
-      return;
-    }
-    if (!isMember(this.sql, attachment.userId)) {
-      this.broadcaster.sendTo(ws, outsiderReply(message));
-      return;
-    }
-    const ctx = this.createHandlerCtx(
+    return handleClientMessage(
+      {
+        storage: this.ctx.storage,
+        broadcaster: this.broadcaster,
+        participation: this.participation,
+        upkeep: this.upkeep,
+        writingInterviews: this.writingInterviews,
+        createHandlerCtx: (...args) => this.createHandlerCtx(...args),
+        recordSharedActivity: () => this.outcomes.recordSharedActivity(),
+        preserveSharedOutcome: () => this.preserveSharedOutcome(),
+      },
       ws,
       attachment.userId,
-      optimisticOperationIdOf(message),
+      message,
     );
-    if (message.type === "note:share:status") {
-      clientMessageHandlers["note:share:status"](ctx, message);
-      return;
-    }
-    if (
-      (message.type === "note:publish" || message.type === "note:unpublish") &&
-      message.operationId &&
-      replyShareStatus(ctx, message.operationId)
-    )
-      return;
-    if (message.type === "note:move:status") {
-      moveHandlers["note:move:status"](ctx, message);
-      syncMovePresence(this.sql, this.broadcaster);
-      return;
-    }
-    const gate = checkMessage(this.sql, message);
-    if (gate.refusal !== null) {
-      ctx.reply({ type: "error", code: "forbidden", message: gate.refusal });
-      return;
-    }
-    const { phase } = gate;
-    // message.type とペイロード型の相関は TS がインデックスアクセス越しに
-    // 追えないため、呼び出し時だけ widening する。網羅性は
-    // clientMessageHandlers の型注釈で担保済み。
-    const handler = clientMessageHandlers[message.type] as (
-      ctx: HandlerCtx,
-      message: ClientMessage,
-    ) => void | Promise<void>;
-    // 完了も、次のステップへ進むときと同じ予告を出してから確定する（alarm の takeDueCompletionNotice）。
-    if (
-      message.type === "outcome:publish" &&
-      canPublishOutcome(this.sql, phase)
-    ) {
-      if (
-        this.sql
-          .exec("SELECT outcome_published FROM room_state WHERE id=1")
-          .one().outcome_published === 1
-      ) {
-        ctx.reply({ type: "outcome:published", published: true });
-        return;
-      }
-      if (await startCompletionNotice(ctx)) return;
-      if (!(await this.upkeep.publishOutcome()))
-        ctx.reply(OUTCOME_PRESERVE_FAILED);
-      return;
-    }
-    const affectsOutcome =
-      (isBoardMutation(message) || message.type === "demo:fill") &&
-      !message.type.startsWith("note:drag:") &&
-      (!message.type.startsWith("note:move:") ||
-        message.type === "note:move:commit" ||
-        message.type === "note:move:inverse");
-    const phaseBefore = getPhaseRevision(this.sql);
-    const votingProgressBefore = (() => {
-      const phase = getPhase(this.sql);
-      return phase.kind === "step" && isVotingStep(phase)
-        ? JSON.stringify(listCompletedVoterIds(this.sql, phase.phase).sort())
-        : null;
-    })();
-    const before = affectsOutcome
-      ? JSON.stringify(captureSharedOutcome(this.sql, 0))
-      : null;
-    const affectsSharedActivity =
-      message.type === "room:rename" ||
-      message.type.startsWith("timer:") ||
-      message.type.startsWith("sharing:");
-    const activityBefore = affectsSharedActivity
-      ? JSON.stringify({
-          timer: getTimerState(this.sql),
-          sharing: getSharingState(this.sql),
-          roomName: getRoomName(this.sql),
-        })
-      : null;
-    let rejected = false;
-    const reply = ctx.reply;
-    ctx.reply = (response) => {
-      if (response.type === "error") rejected = true;
-      reply(response);
-    };
-    let sharedDragEnded = false;
-    ctx.onSharedDragEnd = () => {
-      sharedDragEnded = true;
-    };
-    await handler(ctx, message);
-    // 1 人のルームで書いた枚数がそろったら、インタビューを 1 回作る（ADR 0056）。
-    if (
-      !rejected &&
-      !isDemoRoom(this.sql) &&
-      (message.type === "note:create" || message.type === "note:update-content")
-    )
-      this.writingInterviews.maybeGenerate(ctx.userId);
-    const votingProgressChanged = (() => {
-      if (rejected || votingProgressBefore === null) return false;
-      const phase = getPhase(this.sql);
-      return (
-        phase.kind === "step" &&
-        isVotingStep(phase) &&
-        JSON.stringify(listCompletedVoterIds(this.sql, phase.phase).sort()) !==
-          votingProgressBefore
-      );
-    })();
-    if (
-      !rejected &&
-      (message.type.startsWith("note:vote") || message.type === "demo:fill")
-    ) {
-      const currentProgressPhase = getPhase(this.sql);
-      if (
-        currentProgressPhase.kind === "step" &&
-        isVotingStep(currentProgressPhase)
-      ) {
-        if (votingProgressChanged) bumpProgressRevision(this.sql);
-        broadcastProgress(
-          this.sql,
-          this.broadcaster,
-          currentProgressPhase,
-          getPhaseRevision(this.sql),
-        );
-      }
-    }
-    if (isBoardMutation(message) || message.type === "member:remove")
-      syncMovePresence(this.sql, this.broadcaster);
-    if (
-      message.type.startsWith("note:move:") ||
-      message.type.startsWith("note:drag:")
-    )
-      await syncRoomAlarm(this.ctx.storage, this.sql);
-    // 延長の期限切れで交代したら、一巡した時の予告を出してから終える。
-    if (!rejected && (await this.upkeep.advanceSharingAfterExtendedTimer())) {
-      await this.upkeep.reconcileAdvanceNotice();
-      return;
-    }
-    // 票の出し入れ・採用の取り消し・延長などで、予告の前提が変わっていれば合わせる。
-    // 工程が進んだ後の記録は reconcile 側で済ませる。
-    if (
-      await this.upkeep.reconcileAdvanceNotice({
-        votesJustCompleted: votingProgressChanged,
-      })
-    )
-      return;
-    const after = affectsOutcome
-      ? JSON.stringify(captureSharedOutcome(this.sql, 0))
-      : null;
-    const sharedVote =
-      message.type.startsWith("note:vote") &&
-      "noteId" in message &&
-      typeof message.noteId === "string" &&
-      findNote(this.sql, message.noteId)?.visibility === "shared";
-    if (getPhaseRevision(this.sql) !== phaseBefore)
-      await this.upkeep.recordAdvance();
-    else if (before !== after || (!rejected && (sharedVote || sharedDragEnded)))
-      await this.preserveSharedOutcome();
-    else if (!rejected && affectsSharedActivity) {
-      const activityAfter = JSON.stringify({
-        timer: getTimerState(this.sql),
-        sharing: getSharingState(this.sql),
-        roomName: getRoomName(this.sql),
-      });
-      if (activityBefore !== activityAfter)
-        await this.outcomes.recordSharedActivity();
-    }
   }
 
   private internalCtx(userId = ""): HandlerCtx {
