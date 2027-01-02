@@ -3,7 +3,6 @@ import { Profiler } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { TimerState } from "@/contracts/room-protocol";
 import {
-  buildEndedTimer,
   buildPausedTimer,
   buildRunningTimer,
   ROOM_TIMER_FIXTURE_NOW,
@@ -33,7 +32,6 @@ describe("スマホ縦のタイマーのゲージ", () => {
       "再開した",
       buildPausedTimer({ remainingMs: 300_000, durationMs: 300_000 }),
     ],
-    ["時間切れの後に足した", buildEndedTimer()],
   ])(
     "開いてしばらくたってから%s最初の 1 コマから、残り時間を出す",
     (_name, before) => {

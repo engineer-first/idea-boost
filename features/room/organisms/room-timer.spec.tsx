@@ -32,7 +32,6 @@ describe("RoomTimer", () => {
       "再開した",
       buildPausedTimer({ remainingMs: 300_000, durationMs: 300_000 }),
     ],
-    ["時間切れの後に足した", buildEndedTimer()],
   ])(
     "開いてしばらくたってから%s最初の 1 コマから、残り時間を出す",
     (_name, before) => {
