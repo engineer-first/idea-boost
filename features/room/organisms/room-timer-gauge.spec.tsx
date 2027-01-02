@@ -1,6 +1,9 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import { Profiler } from "react";
 import { describe, expect, it, vi } from "vitest";
+import type { TimerState } from "@/contracts/room-protocol";
 import {
+  buildPausedTimer,
   buildRunningTimer,
   ROOM_TIMER_FIXTURE_NOW,
 } from "./room-timer.fixture";
@@ -23,6 +26,34 @@ function props() {
 }
 
 describe("スマホ縦のタイマーのゲージ", () => {
+  it.each<[string, TimerState]>([
+    ["始めた", { status: "idle" }],
+    [
+      "再開した",
+      buildPausedTimer({ remainingMs: 300_000, durationMs: 300_000 }),
+    ],
+  ])(
+    "開いてしばらくたってから%s最初の 1 コマから、残り時間を出す",
+    (_name, before) => {
+      const shown: (string | null)[] = [];
+      let current = ROOM_TIMER_FIXTURE_NOW;
+      const now = () => current;
+      // 画面に描くたびに、出ている文を控える（後から直っても、途中の 1 コマを見逃さない）。
+      const view = (timer: TimerState) => (
+        <Profiler
+          id="timer"
+          onRender={() => shown.push(screen.getByRole("timer").textContent)}
+        >
+          <RoomTimerGauge {...props()} now={now} timer={timer} />
+        </Profiler>
+      );
+      const { rerender } = render(view(before));
+      current += 38_000;
+      shown.length = 0;
+      rerender(view(buildRunningTimer({ now: current })));
+      expect(new Set(shown)).toEqual(new Set(["05:00"]));
+    },
+  );
   it("上の段の下端と発表の案内の高さをボードに書き、外すと消す", () => {
     const root = document.createElement("div");
     root.dataset.testid = "room-board-view-root";
