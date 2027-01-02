@@ -7,7 +7,7 @@ import type { BoardPermissions } from "./board-permissions";
 
 // 決定のステップで自分が選んでいるモード。自分の画面だけが持ち、RoomDO にも載せない。
 // ほかの人が切り替え・決定・取り消しをしても、自分が選んだモードは変えない。
-// deciding は、自分が付箋を押してから決定が届くまでの間（モードの外に見せ、もう 1 枚を押させない）。
+// deciding は、自分が付箋を押してから決定が届く・断られる・切れるまでの間（モードの外に見せ、もう 1 枚を押させない）。
 // exclude は「除外」のはんこを手に取っている間（押した付箋を除外し、除外した付箋は戻す）。
 type DecisionChoice = "decide" | "normal" | "deciding" | "exclude";
 
@@ -55,7 +55,7 @@ export function useDecisionMode({
   candidatePending: boolean;
   // 進む予告が出ている間など、決選投票の入口と付箋選びを押せなくする（付箋を決めるのは止めない）。
   controlsDisabled: boolean;
-  // サーバーが操作を断った回数。どの操作への断りかは届かないので、増えたことだけを見る。
+  // どの操作にも結び付かない断りが届いた回数。決定への断りかは分からないので、増えたことだけを見る。
   refusalCount?: number;
   outcomePublished: boolean;
   hasActiveGesture: () => boolean;
@@ -85,7 +85,8 @@ export function useDecisionMode({
     // フリーボードは、決まったら決定するモードを抜け、普通の板に戻す。
     if (decidedNoteId !== null) onLeaveFreeDecide();
   }
-  // 返事を待つ間に断られた・切れたら、決定はもう届かないので、押せる状態に戻す。
+  // 返事を待つ間に断られた・切れたら、決定が届かないことがあるので、押せる状態に戻す。
+  // 実は決まっていて 2 回目を送っても、決定のステップではサーバーが断る。
   // スマホ縦は下の台が無く、待ったままだと自分では抜けられない。
   const [seenRefusalCount, setSeenRefusalCount] = useState(refusalCount);
   const refused = seenRefusalCount !== refusalCount;

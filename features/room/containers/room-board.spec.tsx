@@ -3676,7 +3676,7 @@ describe("サーバーメッセージ → 画面反映", () => {
     socket.sent.length = 0;
     press();
     expectSent(socket, { type: "note:decide", noteId: NOTE_ID });
-    // 届いた決定を待つ間は、もう 1 枚を押させない。
+    // 送った決定の返事を待つ間は、もう 1 枚を押させない。
     expect(
       screen.queryByRole("button", { name: /^採用する付箋:/ }),
     ).not.toBeInTheDocument();
