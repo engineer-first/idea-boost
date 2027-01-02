@@ -7,7 +7,7 @@ import type { BoardPermissions } from "./board-permissions";
 
 // 決定のステップで自分が選んでいるモード。自分の画面だけが持ち、RoomDO にも載せない。
 // ほかの人が切り替え・決定・取り消しをしても、自分が選んだモードは変えない。
-// deciding は、自分が付箋を押してから決定が届くまでの間（モードの外に見せ、もう 1 枚を押させない）。
+// deciding は、自分が付箋を押してから決定が届く・断られる・切れるまでの間（モードの外に見せ、もう 1 枚を押させない）。
 // exclude は「除外」のはんこを手に取っている間（押した付箋を除外し、除外した付箋は戻す）。
 type DecisionChoice = "decide" | "normal" | "deciding" | "exclude";
 
@@ -31,6 +31,7 @@ export function useDecisionMode({
   connected,
   candidatePending,
   controlsDisabled,
+  refusalCount = 0,
   outcomePublished,
   hasActiveGesture,
   onLeaveFreeDecide,
@@ -54,12 +55,15 @@ export function useDecisionMode({
   candidatePending: boolean;
   // 進む予告が出ている間など、決選投票の入口と付箋選びを押せなくする（付箋を決めるのは止めない）。
   controlsDisabled: boolean;
+  // どの操作にも結び付かない断りが届いた回数。決定への断りかは分からないので、増えたことだけを見る。
+  refusalCount?: number;
   outcomePublished: boolean;
   hasActiveGesture: () => boolean;
   onLeaveFreeDecide: () => void;
   onStopCommenting: () => void;
   onDeselectNotes: () => void;
-  onNoteDecide: (noteId: string) => void;
+  // 送れなかったら false を返す。
+  onNoteDecide: (noteId: string) => unknown;
   onRunoff: (noteIds: string[]) => void;
   onDecisionClear: (() => void) | undefined;
 }) {
@@ -81,6 +85,13 @@ export function useDecisionMode({
     // フリーボードは、決まったら決定するモードを抜け、普通の板に戻す。
     if (decidedNoteId !== null) onLeaveFreeDecide();
   }
+  // 返事を待つ間に断られた・切れたら、決定が届かないことがあるので、押せる状態に戻す。
+  // 実は決まっていて 2 回目を送っても、決定のステップではサーバーが断る。
+  // スマホ縦は下の台が無く、待ったままだと自分では抜けられない。
+  const [seenRefusalCount, setSeenRefusalCount] = useState(refusalCount);
+  const refused = seenRefusalCount !== refusalCount;
+  if (refused) setSeenRefusalCount(refusalCount);
+  if (choice === "deciding" && (refused || !connected)) setChoice("decide");
 
   const isResult = phase.kind === "step" && isResultStep(phase);
   // 決選投票に回せる付箋（今のフェーズの共有の付箋。除外したものも選び直せる）。
@@ -120,8 +131,7 @@ export function useDecisionMode({
         !notes.some((note) => note.id === noteId && !note.excluded)
       )
         return;
-      setChoice("deciding");
-      onNoteDecide(noteId);
+      if (onNoteDecide(noteId) !== false) setChoice("deciding");
     },
     // 自分で確定を取り消した人は、普通のモードを選んでいても決定するモードに入り、そのまま選び直せる。
     // ほかの参加者の画面のモードは変えない。

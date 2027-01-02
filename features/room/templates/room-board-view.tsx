@@ -212,6 +212,8 @@ export type RoomBoardViewProps = {
   confirmedNotes?: Note[];
   pendingCandidateNoteIds?: string[];
   isCandidatePending?: boolean;
+  /** サーバーが操作を断った回数（どの操作にも結び付かない断りだけ）。 */
+  refusalCount?: number;
   groups: PersistentGroup[];
   inviteCode: string;
   inviteUrl: string;
@@ -423,7 +425,7 @@ export type RoomBoardViewProps = {
     stickerId?: string;
   }>;
   voteFeedback: { state: "confirmed" | "failed"; message: string } | null;
-  onNoteDecide: (noteId: string) => void;
+  onNoteDecide: (noteId: string) => unknown;
   onDecisionClear?: () => void;
   onPublishOutcome: () => void;
   onRestartWriting?: () => void;
@@ -462,6 +464,7 @@ export function RoomBoardView({
   confirmedNotes = notes,
   pendingCandidateNoteIds = [],
   isCandidatePending = false,
+  refusalCount,
   groups,
   inviteCode,
   inviteUrl,
@@ -855,6 +858,7 @@ export function RoomBoardView({
     connected: connectionStatus === "open",
     candidatePending: isCandidatePending,
     controlsDisabled: loopControlsDisabled,
+    refusalCount,
     outcomePublished,
     hasActiveGesture: () => pointer.hasActiveGesture(),
     onLeaveFreeDecide: activity.leaveFreeDecide,

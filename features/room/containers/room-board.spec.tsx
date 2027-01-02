@@ -3639,6 +3639,49 @@ describe("サーバーメッセージ → 画面反映", () => {
     );
   });
 
+  // スマホ縦は下の台が無いので、押せないままだと、やめることも選び直すこともできない。
+  it.each<[string, (socket: FakeWebSocket, press: () => void) => void]>([
+    [
+      "送れなかった",
+      (socket, press) => {
+        // 閉じ始めていて送れないが、切れた知らせはまだ届いていない。
+        socket.readyState = 2;
+        press();
+        socket.readyState = 1;
+      },
+    ],
+    [
+      "サーバーに断られた",
+      (socket, press) => {
+        press();
+        act(() =>
+          socket.simulateServerMessage({
+            type: "error",
+            code: "forbidden",
+            message: "この操作は許可されていません",
+          }),
+        );
+      },
+    ],
+  ])("スマホ縦でも、決定を%sら、もう一度押せる", (_name, fail) => {
+    mockPhoneWidth();
+    const { socket } = connectWithSnapshot([protocolNote()], {
+      phase: buildPhaseStep(5),
+    });
+    const press = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "採用する付箋: 最初の付箋" }),
+      );
+    fail(socket, press);
+    socket.sent.length = 0;
+    press();
+    expectSent(socket, { type: "note:decide", noteId: NOTE_ID });
+    // 送った決定の返事を待つ間は、もう 1 枚を押させない。
+    expect(
+      screen.queryByRole("button", { name: /^採用する付箋:/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("決選投票は選んだ付箋と今の工程を phase:runoff で送り、予告が届くまで押せなくする", () => {
     const secondId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     const { socket } = connectWithSnapshot(

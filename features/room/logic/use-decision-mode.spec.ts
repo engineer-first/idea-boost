@@ -101,6 +101,23 @@ describe("useDecisionMode", () => {
     expect(props.onNoteDecide).toHaveBeenCalledExactlyOnceWith("a");
   });
 
+  it("決定の返事を待つ間に切れたら、つなぎ直した後にもう一度押せる", () => {
+    const { result, rerender, props } = setup();
+    act(() => result.current.adoptNote("a"));
+    expect(result.current.isAdopting).toBe(false);
+    rerender({ ...props, connected: false });
+    expect(result.current.isAdopting).toBe(false);
+    rerender(props);
+    expect(result.current.isAdopting).toBe(true);
+  });
+
+  it("返事を待っていないときに断りが届いても、選んでいるモードは変えない", () => {
+    const { result, rerender, props } = setup();
+    act(() => result.current.leave());
+    rerender({ ...props, refusalCount: 1 });
+    expect(result.current.isAdopting).toBe(false);
+  });
+
   it.each([
     ["決定のステップ", buildPhaseStep(5), true],
     ["フリーボード", { kind: "free" }, true],
