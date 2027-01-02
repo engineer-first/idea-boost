@@ -260,6 +260,7 @@ export function RoomBoard({
   const tAiAssist = useTranslations("app.aiAssist");
   const completionNavigationStarted = useRef(false);
   const [isNextPhasePending, setIsNextPhasePending] = useState(false);
+  const [refusalCount, setRefusalCount] = useState(0);
   // 成果画面の「テキストを保存」「成果をコピー」の文に入れる、決めた次の一歩。
   const [outcomeNextSteps, setOutcomeNextSteps] = useState<readonly NextStep[]>(
     [],
@@ -691,6 +692,7 @@ export function RoomBoard({
         board: roomState.phase?.kind === "free" ? "free" : "step",
       });
       setIsNextPhasePending(false);
+      setRefusalCount((count) => count + 1);
       return;
     }
 
@@ -1812,6 +1814,7 @@ export function RoomBoard({
               )}
               pendingCandidateNoteIds={candidates.pendingNoteIds}
               isCandidatePending={candidates.isPending}
+              refusalCount={refusalCount}
               groups={noteGroups.groups}
               hmwDecidedIssue={hmwDecidedIssue}
               decidedHmw={decidedHmw}

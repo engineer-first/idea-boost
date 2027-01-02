@@ -31,6 +31,7 @@ export function useDecisionMode({
   connected,
   candidatePending,
   controlsDisabled,
+  refusalCount = 0,
   outcomePublished,
   hasActiveGesture,
   onLeaveFreeDecide,
@@ -54,12 +55,15 @@ export function useDecisionMode({
   candidatePending: boolean;
   // 進む予告が出ている間など、決選投票の入口と付箋選びを押せなくする（付箋を決めるのは止めない）。
   controlsDisabled: boolean;
+  // サーバーが操作を断った回数。どの操作への断りかは届かないので、増えたことだけを見る。
+  refusalCount?: number;
   outcomePublished: boolean;
   hasActiveGesture: () => boolean;
   onLeaveFreeDecide: () => void;
   onStopCommenting: () => void;
   onDeselectNotes: () => void;
-  onNoteDecide: (noteId: string) => void;
+  // 送れなかったら false を返す。
+  onNoteDecide: (noteId: string) => unknown;
   onRunoff: (noteIds: string[]) => void;
   onDecisionClear: (() => void) | undefined;
 }) {
@@ -81,6 +85,12 @@ export function useDecisionMode({
     // フリーボードは、決まったら決定するモードを抜け、普通の板に戻す。
     if (decidedNoteId !== null) onLeaveFreeDecide();
   }
+  // 返事を待つ間に断られた・切れたら、決定はもう届かないので、押せる状態に戻す。
+  // スマホ縦は下の台が無く、待ったままだと自分では抜けられない。
+  const [seenRefusalCount, setSeenRefusalCount] = useState(refusalCount);
+  const refused = seenRefusalCount !== refusalCount;
+  if (refused) setSeenRefusalCount(refusalCount);
+  if (choice === "deciding" && (refused || !connected)) setChoice("decide");
 
   const isResult = phase.kind === "step" && isResultStep(phase);
   // 決選投票に回せる付箋（今のフェーズの共有の付箋。除外したものも選び直せる）。
@@ -120,8 +130,7 @@ export function useDecisionMode({
         !notes.some((note) => note.id === noteId && !note.excluded)
       )
         return;
-      setChoice("deciding");
-      onNoteDecide(noteId);
+      if (onNoteDecide(noteId) !== false) setChoice("deciding");
     },
     // 自分で確定を取り消した人は、普通のモードを選んでいても決定するモードに入り、そのまま選び直せる。
     // ほかの参加者の画面のモードは変えない。
