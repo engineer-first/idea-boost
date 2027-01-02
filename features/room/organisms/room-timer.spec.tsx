@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Profiler } from "react";
 import { describe, expect, it, vi } from "vitest";
+import type { TimerState } from "@/contracts/room-protocol";
 import { RoomTimer } from "./room-timer";
 import {
   buildEndedTimer,
@@ -24,6 +26,35 @@ function props() {
 }
 
 describe("RoomTimer", () => {
+  it.each<[string, TimerState]>([
+    ["始めた", { status: "idle" }],
+    [
+      "再開した",
+      buildPausedTimer({ remainingMs: 300_000, durationMs: 300_000 }),
+    ],
+    ["時間切れの後に足した", buildEndedTimer()],
+  ])(
+    "開いてしばらくたってから%s最初の 1 コマから、残り時間を出す",
+    (_name, before) => {
+      const shown: (string | null)[] = [];
+      let current = ROOM_TIMER_FIXTURE_NOW;
+      const now = () => current;
+      // 画面に描くたびに、出ている文を控える（後から直っても、途中の 1 コマを見逃さない）。
+      const view = (timer: TimerState) => (
+        <Profiler
+          id="timer"
+          onRender={() => shown.push(screen.getByRole("timer").textContent)}
+        >
+          <RoomTimer {...props()} now={now} timer={timer} />
+        </Profiler>
+      );
+      const { rerender } = render(view(before));
+      current += 38_000;
+      shown.length = 0;
+      rerender(view(buildRunningTimer({ now: current })));
+      expect(new Set(shown)).toEqual(new Set(["05:00"]));
+    },
+  );
   it("円の中の数字は、未開始と時間切れで設定時間を、計時中と停止中は残り時間を数字で出す", () => {
     const { rerender } = render(
       <RoomTimer {...props()} timer={{ status: "idle" }} />,

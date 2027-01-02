@@ -48,6 +48,7 @@ import {
 import { captureAnalyticsEvent } from "@/lib/analytics/capture-event";
 import { cn } from "@/lib/utils";
 import { getRoomTimerDisplay } from "../logic/room-timer-display";
+import { useRunningNow } from "../logic/use-running-now";
 
 const MINUTE_MS = 60_000;
 /** 始める前に選べる長さの候補。既定は 5 分。 */
@@ -181,19 +182,8 @@ export function FreeBoardSessionControl({
     FREE_INVESTMENT_DEFAULT_BUDGET,
   );
   const investing = presentation?.investing ?? false;
-  const [now, setNow] = useState(getNow);
   const counting = timer.status === "running";
-  // 計っていない間の now は古い。描いた後に直すと、始めた直後の 1 コマに長い残り時間が出るので、描く前に直す。
-  const [wasCounting, setWasCounting] = useState(counting);
-  if (wasCounting !== counting) {
-    setWasCounting(counting);
-    setNow(getNow());
-  }
-  useEffect(() => {
-    if (!counting) return;
-    const id = setInterval(() => setNow(getNow()), 1000);
-    return () => clearInterval(id);
-  }, [counting, getNow]);
+  const now = useRunningNow(counting, getNow, 1000);
 
   // タイマーのどの操作が使われているかを数える（長さは分だけ。docs/operations/analytics.md）。
   const track = (action: "extend" | "pause" | "resume" | "reset") =>

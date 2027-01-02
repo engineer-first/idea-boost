@@ -7,6 +7,7 @@ import { Hint } from "@/components/ui/tooltip";
 import type { TimerState } from "@/contracts/room-protocol";
 import { getRoomTimerDisplay } from "../logic/room-timer-display";
 import { useFloatingTimer } from "../logic/use-floating-timer";
+import { useRunningNow } from "../logic/use-running-now";
 import { TimerClockFace } from "../molecules/timer-clock-face";
 import styles from "./room-timer.module.css";
 
@@ -46,7 +47,7 @@ export function RoomTimer({
 }: RoomTimerProps) {
   const locale = useLocale();
   const t = useTranslations("app.boardTimer");
-  const [now, setNow] = useState(getNow);
+  const now = useRunningNow(timer.status === "running", getNow, 100);
   const [collapsed, setCollapsed] = useState(false);
   const ref = useRef<HTMLFieldSetElement>(null);
   const circleRef = useRef<HTMLButtonElement>(null);
@@ -73,13 +74,6 @@ export function RoomTimer({
     !ended && (timer.status === "running" || timer.status === "paused");
   const { dragging, ...floating } = useFloatingTimer(ref, expanded, !paused);
 
-  useEffect(() => {
-    if (timer.status !== "running") return;
-    const tick = () => setNow(getNow());
-    tick();
-    const interval = window.setInterval(tick, 100);
-    return () => window.clearInterval(interval);
-  }, [timer.status, getNow]);
   useEffect(() => {
     if (!hasActions) setCollapsed(false);
   }, [hasActions]);

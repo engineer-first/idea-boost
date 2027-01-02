@@ -2,10 +2,11 @@
 
 import { Play } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Hint } from "@/components/ui/tooltip";
 import { getRoomTimerDisplay } from "../logic/room-timer-display";
 import { usePhoneTopRow } from "../logic/use-phone-top-row";
+import { useRunningNow } from "../logic/use-running-now";
 import { type RoomTimerProps, TIMER_DEFAULT_DURATION_MS } from "./room-timer";
 
 export type RoomTimerGaugeProps = Omit<RoomTimerProps, "fitEdge">;
@@ -29,7 +30,7 @@ export function RoomTimerGauge({
 }: RoomTimerGaugeProps) {
   const locale = useLocale();
   const t = useTranslations("app.boardTimer");
-  const [now, setNow] = useState(getNow);
+  const now = useRunningNow(timer.status === "running", getNow, 250);
   const gaugeRef = useRef<HTMLDivElement>(null);
   usePhoneTopRow(gaugeRef);
   // フリーボード：長さを選んで始め、時間切れの後も始め直せる。
@@ -46,14 +47,6 @@ export function RoomTimerGauge({
   // 時間切れはサーバーが終了にしてから受け付けるので、画面の残り0秒では待つ。
   const idle =
     timer.status === "idle" || (restartable && timer.status === "ended");
-
-  useEffect(() => {
-    if (timer.status !== "running") return;
-    const tick = () => setNow(getNow());
-    tick();
-    const interval = window.setInterval(tick, 250);
-    return () => window.clearInterval(interval);
-  }, [timer.status, getNow]);
 
   const durationLabel =
     locale === "en"
